@@ -1,3 +1,8 @@
+## v0.46.0 — 2026-11-28
+
+### Features
+- **plugins:** `Plugin.check_connection(options, identity)` answers a `ConnectionCheck` (connected, unauthorized, error, not_configured) with the organization's own options and a minter of its OIDC identity (#916, #917)
+
 ## v0.45.0 — 2026-11-28
 
 ### Features
