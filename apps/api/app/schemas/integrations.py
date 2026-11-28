@@ -131,10 +131,19 @@ class PluginRow(BaseModel):
     needs: list[str] = []
     options: list[PluginOption] = []
     error: str | None = None
+    checks: bool = False
 
 
 class Plugins(BaseModel):
     plugins: list[PluginRow]
+
+
+class ConnectionResult(BaseModel):
+    plugin: str
+    status: str | None = None
+    detail: str = ""
+    facts: dict[str, str] = {}
+    checked_at: UtcDateTime | None = None
 
 
 class PluginOptions(BaseModel):

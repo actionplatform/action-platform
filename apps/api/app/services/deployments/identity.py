@@ -4,10 +4,15 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from sqlalchemy import select
+
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
 from app.core.db.models import App, Organization, Project
 from app.services.identity.issuer import IdentityIssuer, subject_for
+
+CHECK_PROJECT = "connection"
+CHECK_APP = "check"
 
 
 class AppIdentity:
@@ -43,6 +48,36 @@ class AppIdentity:
                 project=project_slug,
                 app=app.name,
                 stage=stage,
+            )
+
+        return mint
+
+    def for_organization(
+        self, organization: Organization
+    ) -> Callable[[str], str] | None:
+        """The token a deploy of the organization's first app would carry; an organization without apps gets the one of a stand-in app, which every trust policy written for the organization still matches."""
+        if self.sealer is None:
+            return None
+
+        with self.database.session() as db:
+            found = db.execute(
+                select(Project.slug, App.name)
+                .join(App, App.project_id == Project.id)
+                .where(Project.organization_id == organization.id)
+                .order_by(Project.slug, App.name)
+            ).first()
+
+        project_slug, app_name = found if found else (CHECK_PROJECT, CHECK_APP)
+        subject = subject_for(organization.slug, project_slug, app_name)
+        issuer = IdentityIssuer(self.database, self.sealer, self.issuer_url)
+
+        def mint(audience: str) -> str:
+            return issuer.mint(
+                subject,
+                audience,
+                organization=organization.slug,
+                project=project_slug,
+                app=app_name,
             )
 
         return mint

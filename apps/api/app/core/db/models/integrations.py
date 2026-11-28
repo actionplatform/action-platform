@@ -108,6 +108,21 @@ class PluginOption(Base):
     )
 
 
+class PluginCheck(Base):
+    """The last answer of a plugin's connection check for an organization."""
+
+    __tablename__ = "plugin_check"
+
+    organization_id: Mapped[str] = mapped_column(
+        KEY, ForeignKey("organization.id", ondelete="CASCADE"), primary_key=True
+    )
+    plugin: Mapped[str] = mapped_column(SHORT, primary_key=True)
+    status: Mapped[str] = mapped_column(SHORT, nullable=False)
+    detail: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    facts: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    checked_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=now)
+
+
 class SigningKey(Base):
     __tablename__ = "signing_key"
 

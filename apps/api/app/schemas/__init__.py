@@ -44,6 +44,7 @@ from app.schemas.deployments import (
 )
 from app.schemas.integrations import (
     AddHostRequest,
+    ConnectionResult,
     GitHubAppManifestRequest,
     HostOwnerRequest,
     HostRow,
@@ -211,6 +212,7 @@ __all__ = [
     "Ok",
     "OrganizationRow",
     "PermissionInfo",
+    "ConnectionResult",
     "PluginRow",
     "Plugins",
     "ProjectPick",

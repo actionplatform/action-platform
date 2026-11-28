@@ -7,6 +7,7 @@ from typing import Any
 from action_platform.plugins import registry
 from app.core.auth.crypto import Sealer
 from app.core.errors import NotFound
+from app.services.integrations.plugins.checks import checkable
 from app.services.integrations.plugins.options import DbOptions
 
 
@@ -22,8 +23,16 @@ class PluginManager:
 
         return DbOptions(self.database, slug, organization_id, self.sealer)
 
+    def checks(self, slug: str) -> bool:
+        """Whether the plugin this image runs can tell if an organization's options work."""
+        return any(
+            r.slug == slug and checkable(r.plugin)
+            for r in registry.installed().enabled()
+        )
+
     def catalog(self) -> dict:
         plugins = registry.installed()
+        capable = {r.slug for r in plugins.enabled() if checkable(r.plugin)}
 
         return {
             "plugins": [
@@ -37,6 +46,7 @@ class PluginManager:
                     "needs": row["needs"],
                     "options": row["options"],
                     "error": None,
+                    "checks": row["slug"] in capable,
                 }
                 for row in plugins.rows()
             ]
