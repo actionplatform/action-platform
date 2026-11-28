@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import unittest
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from tests.test_access import GateCase
 
@@ -201,7 +201,7 @@ class HostBudgetStoreTest(GateCase):
         self.assertIsNone(store.load("https://api.github.com/repos/a/b/tags"))
 
     def test_the_meter_writes_the_freshest_quota_once(self):
-        from datetime import datetime, timedelta
+        from datetime import timedelta
 
         from action_platform.core.rest import Limit
         from app.core.shared.clock import now
