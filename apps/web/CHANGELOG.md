@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.48.0 — 2026-11-28
+
+### Features
+- **web:** icons for the `static`, `cli`, `mobile` and `desktop` project types in the new app flow and the catalog; a new scope starts on the kind of the app's project type (#882)
+
 ## v0.47.0 — 2026-11-28
 
 ### Features
