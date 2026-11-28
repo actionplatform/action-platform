@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from action_platform.abc import Connection, Plugin
+from action_platform.abc import Connection, ConnectionCheck, Plugin
 from action_platform.core.flow import gitflow
 from action_platform.core.scaffold.catalog import Matrix, with_plugin_clouds
 from action_platform.core.wiring import wired
@@ -350,3 +350,58 @@ class ConnectionsTest(TempCase):
 
     def test_a_credential_never_shows_its_token(self):
         self.assertNotIn("s3cret", repr(Credential("github", "s3cret", "me")))
+
+
+class Checked(Plugin):
+    slug = "checked"
+
+    def __init__(self, answer=None, boom=False):
+        self.answer = answer
+        self.boom = boom
+        self.seen = None
+
+    def check_connection(self, options, identity=None):
+        if self.boom:
+            raise RuntimeError("down")
+
+        self.seen = (options, identity)
+
+        return self.answer
+
+
+class ConnectionCheckTest(TempCase):
+    def plugins(self, plugin):
+        return Plugins(
+            [Loaded(plugin, "apx-checked", "1.0.0")],
+            PluginState(file=Path(self.tmp_path) / "p.json"),
+        )
+
+    def test_a_plugin_without_a_check_says_nothing(self):
+        self.assertIsNone(
+            self.plugins(Example()).check_connection("example", mock.Mock())
+        )
+
+    def test_the_answer_and_the_identity_reach_the_plugin_untouched(self):
+        answer = ConnectionCheck("connected", "ok", {"version": "1"})
+        plugin = Checked(answer)
+        options, identity = mock.Mock(), mock.Mock()
+
+        got = self.plugins(plugin).check_connection("checked", options, identity)
+
+        self.assertIs(got, answer)
+        self.assertTrue(got.ok)
+        self.assertEqual(plugin.seen, (options, identity))
+
+    def test_a_plugin_that_raises_answers_error(self):
+        got = self.plugins(Checked(boom=True)).check_connection("checked", mock.Mock())
+
+        self.assertEqual(got.status, "error")
+        self.assertIn("down", got.detail)
+        self.assertFalse(got.ok)
+
+    def test_a_disabled_plugin_is_refused(self):
+        plugins = self.plugins(Checked())
+        plugins.disable("checked")
+
+        with self.assertRaises(PluginError):
+            plugins.check_connection("checked", mock.Mock())
