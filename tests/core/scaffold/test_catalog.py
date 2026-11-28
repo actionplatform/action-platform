@@ -197,6 +197,26 @@ class PlainRepositoryTest(TempCase):
         (self.tmp_path / "app.rb").write_text("")
         self.assertEqual(detect_language(self.tmp_path), "ruby")
 
+    def test_package_json_does_not_outweigh_another_languages_sources(self):
+        (self.tmp_path / "package.json").write_text('{"scripts": {"build": "gulp"}}')
+        self.assertEqual(detect_language(self.tmp_path), "node")
+
+        (self.tmp_path / "composer.json").write_text("{}")
+        self.assertEqual(detect_language(self.tmp_path), "php")
+        (self.tmp_path / "composer.json").unlink()
+
+        (self.tmp_path / "index.js").write_text("")
+        for name in ("a.php", "b.php"):
+            (self.tmp_path / name).write_text("")
+        self.assertEqual(detect_language(self.tmp_path), "php")
+
+    def test_package_json_still_wins_with_more_node_sources(self):
+        (self.tmp_path / "package.json").write_text("{}")
+        (self.tmp_path / "a.ts").write_text("")
+        (self.tmp_path / "b.ts").write_text("")
+        (self.tmp_path / "a.php").write_text("")
+        self.assertEqual(detect_language(self.tmp_path), "node")
+
     def test_plain_repository_is_one_template_that_resolves_under_any_type(self):
         (self.tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\n')
         matrix = plain_matrix(
