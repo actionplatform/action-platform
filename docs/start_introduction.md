@@ -26,7 +26,7 @@ Action Platform makes that setup one step and keeps it the same afterwards:
 
 | Capability | In short | Read |
 |---|---|---|
-| Templates | Start a web app, library, job, automation, docs site or browser extension in Python, Go, Node, Java, Kotlin, Ruby, PHP or Rust. Add your own template repositories. | [Templates](concept_templates.md) |
+| Templates | Start a web app, static site, worker, job, automation, library, command-line tool, mobile or desktop app, docs site or browser extension in Python, Go, Node, Java, Kotlin, Ruby, PHP or Rust. Add your own template repositories. | [Templates](concept_templates.md) |
 | Adoption | Bring existing repositories, or a whole GitHub organization, onto the platform without rewriting their history or their CI. | [Adopting repositories](use_adopting.md) |
 | Git-flow | `<kind>/<code>` branches and Conventional Commits, checked by git hooks, CI and branch protection on the code host. | [Git-flow](concept_git_flow.md) |
 | Releases | Semantic versions from `LAST_VERSION`, release candidates from any branch other than `main`, changelog, tag and host release in one step. | [Releases](concept_releases.md) |

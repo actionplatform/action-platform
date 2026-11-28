@@ -148,6 +148,8 @@ A release stays what it is: a tag on the repository, one row in `release`, cut w
 
 The kind says what runs at the scope: `web`, `job`, `worker`, `static` or `library`. It is recorded, validated and shown (the scope table, the `deploy.stage` readiness check); it does not change how a deploy is verified or diagnosed yet.
 
+A scope given no kind takes the default of the app's project type (`[project] type`): `web` for web and empty, `static` for static and docs, `worker` for worker, `job` for job and automation, `library` for library, plugin, cli, mobile and desktop — the last three ship release artifacts (binaries, installers, an EAS build) through the repository's own workflow. A type the platform does not know defaults to `web`; a templates repository sets another with `scope_kind` on its `types` row.
+
 ## Data model
 
 ```mermaid
@@ -178,7 +180,7 @@ An app has no scopes until someone creates them.
 
 ## Creating scopes
 
-Three ways, all producing the same name, kind and criticality (kind defaults to `web`, criticality to `low`):
+Three ways, all producing the same name, kind and criticality (kind defaults to the [kind of the project type](#kinds), criticality to `low`):
 
 - **Web**: the app's **Scopes** tab, **New scope**.
 - **MCP**: the `create_scope` tool on the hosted platform.
@@ -189,9 +191,9 @@ Editing a scope changes its kind and criticality, never its name; deleting it is
 ## API
 
 ```
-GET    projects/{p}/apps/{a}/scopes                      the app's scopes, with the kinds and criticalities that exist
-POST   projects/{p}/apps/{a}/scopes                      {name, kind, criticality}
-PUT    projects/{p}/apps/{a}/scopes/{name}               {kind, criticality}
+GET    projects/{p}/apps/{a}/scopes                      the app's scopes, the kinds and criticalities that exist, default_kind
+POST   projects/{p}/apps/{a}/scopes                      {name, kind?, criticality}
+PUT    projects/{p}/apps/{a}/scopes/{name}               {kind?, criticality}: no kind keeps the scope's
 DELETE projects/{p}/apps/{a}/scopes/{name}               refused while a deploy to it is running
 POST   apps/{id}/deploy {scope, version, dry_run, force}  stage is accepted as the same thing
 GET    projects/{p}/apps/{a}/releases/{tag}/readiness    one row per scope
@@ -200,7 +202,7 @@ POST   projects/{p}/apps/{a}/releases/{tag}/readiness    {stage?}: queue the che
 
 ## Web
 
-- The app's **Scopes** tab: the table of scopes — name, kind, criticality, what each accepts — and **New scope** (Name, Kind, Criticality). A scope's menu edits or deletes it.
+- The app's **Scopes** tab: the table of scopes — name, kind, criticality, what each accepts — and **New scope** (Name, Kind — starting on the kind of the app's project type —, Criticality). A scope's menu edits or deletes it.
 - **Deploy**: pick the release and the scope; the form refuses a release the scope does not accept and a blocked readiness unless *Deploy anyway* is ticked.
 - **Releases**: the release page lists the verdict and the checks per scope.
 - Criticality badge tones: `test` and `low` neutral, `medium` warning, `high` and `critical` danger.

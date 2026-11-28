@@ -14,6 +14,11 @@ action-platform init --list
 | `job` | python (basic) | runs once and exits with a status code, logs to stdout, config from env, tests; cron, Dokploy and Jenkinsfile schedule examples |
 | `docs` | mkdocs, markdown | mkdocs: Material theme, strict build in CI; markdown: plain pages, `AGENTS.md`/`CLAUDE.md`, an example agent skill, link and format checks in CI, no build |
 | `plugin` | chrome | Manifest V3, popup, background, tests, store zip |
+| `static` | from the templates repository | a site built to files, served from a CDN or object storage |
+| `worker` | from the templates repository | a long-running process that consumes a queue |
+| `cli` | from the templates repository | a command-line app released as binaries on GitHub releases |
+| `mobile` | from the templates repository | an Expo / React Native app built and submitted through EAS |
+| `desktop` | from the templates repository | a Tauri app released as installers on GitHub releases |
 | `empty` | — | `platform.toml` + code quality only |
 
 | Cloud | Comes from | For | Adds |
@@ -22,6 +27,20 @@ action-platform init --list
 | `dokploy` | the [apx-dokploy](https://github.com/actionplatform/apx-dokploy) plugin | `web` in Python, Node, Go, Java, Kotlin, Ruby | a Dockerfile, compose file, `DEPLOY.md` and a GitHub workflow that publishes the image on every release |
 | `aws/amplify` | the templates repository | `web` in Node | `amplify.yml`, security headers, start-job workflow, IAM policy |
 | `docker` | the templates repository | `web` in Python, Node, Go, Java, Kotlin, Ruby | Dockerfile per language, compose |
+
+A type is whatever `projects/<type>/...` the index lists: a new one needs no platform change. The index's `types` rows (`id`, `label`, `description`, `scope_kind`) describe them; for a type the index leaves out the platform uses its own label, description and default scope kind:
+
+| Type | Releases | Default scope kind |
+|------|----------|--------------------|
+| `web`, `empty` | an image or a function the platform deploys | `web` |
+| `static`, `docs` | built files | `static` |
+| `worker` | a process that consumes a queue | `worker` |
+| `job`, `automation` | a command that runs and exits | `job` |
+| `library`, `plugin` | a package on a registry or a store | `library` |
+| `cli`, `desktop` | binaries on a GitHub release, built by the repository's workflow | `library` |
+| `mobile` | an EAS build, triggered by the repository's workflow | `library` |
+
+`cli`, `mobile` and `desktop` follow the same release versioning as any app (`LAST_VERSION`, a `v<version>` tag); a deploy to their scope dispatches the repository's own workflow (a dispatched target, no provider needed) and nothing runs on a platform host.
 
 An installed plugin's overlays join the catalog next to the repository's.
 
