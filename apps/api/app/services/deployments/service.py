@@ -221,9 +221,11 @@ class DeploymentsService:
 
     def release_of(self, id: str, version: Optional[str]) -> Optional[str]:
         """The version a deploy will ship: the one named, else the release the clone's HEAD sits on; None when there is none to ship."""
+        deployer = self._tool(id).deployer
+
         try:
-            return self._tool(id).deployer.release_tag(version)[1]
-        except ActionPlatformError:
+            return deployer.release_tag(version)[1]
+        except DeployError:
             return version
 
     def destroy(self, id: str, stages: tuple[str, ...] | None = None) -> None:
