@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, ArrowLeft, ChevronRight, Cloud, FolderGit2, LayoutDashboard, LayoutTemplate, Menu, Plug, Rocket, Settings, Shield, Target, Users, Workflow, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, Cloud, FolderGit2, LayoutDashboard, LayoutTemplate, Menu, Plug, Rocket, Settings, Shield, Target, Users, Workflow, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -42,7 +42,6 @@ export const appItems: { tab: string; label: string; icon: typeof FolderGit2 }[]
   { tab: "scopes", label: "Scopes", icon: Target },
   { tab: "deployments", label: "Deployments", icon: Cloud },
   { tab: "pipelines", label: "Pipelines", icon: Workflow },
-  { tab: "activity", label: "Activity", icon: Activity },
   { tab: "settings", label: "Settings", icon: Settings },
 ];
 

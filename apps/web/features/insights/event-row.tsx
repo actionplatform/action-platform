@@ -6,7 +6,7 @@ import { relativeTime } from "@/lib/time";
 
 export const ICON: Record<string, typeof Activity> = { deployment: Cloud, release: Tag, pull_request: GitPullRequest, ci_run: Workflow, protection: ShieldCheck };
 export const TONE: Record<string, "success" | "danger" | "neutral" | "warning" | "info"> = { verified: "success", success: "success", failure: "danger", running: "info", queued: "info", merged: "success", open: "neutral", applied: "success", enabled: "success", drift: "warning", failed: "danger", disabled: "neutral" };
-const TAB: Record<string, string> = { deployment: "deployments", release: "releases", ci_run: "pipelines", pull_request: "", protection: "activity?kind=protection" };
+const TAB: Record<string, string> = { deployment: "deployments", release: "releases", ci_run: "pipelines", pull_request: "", protection: "settings" };
 
 export function eventHref(e: Pick<DashboardEvent, "kind" | "project_id" | "app_id">): string {
   const tab = TAB[e.kind];
