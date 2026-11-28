@@ -229,6 +229,77 @@ class ProtectionTest(GateCase):
         self.assertTrue(all(r["mode"] == "inactive" for r in state["rules"]))
         self.assertEqual(self.activity()[0]["status"], "failed")
 
+    def unavailable(self, signature: str, age_hours: int) -> None:
+        from datetime import timedelta
+
+        from app.core.db.models import AppProtection
+        from app.core.shared.clock import now
+
+        self.configure({"gitflow": {"protection": {"enforce": True}}})
+        state = {
+            "host": "gitlab",
+            "active": False,
+            "error": "Not available: private repositories on GitHub Free can't have rulesets.",
+            "unavailable": "plan",
+            "signature": signature,
+        }
+
+        with self.app.state.db.session() as s:
+            s.add(
+                AppProtection(
+                    app_id="a1",
+                    state=json.dumps(state),
+                    enforced=True,
+                    checked_at=now() - timedelta(hours=age_hours),
+                    applied_at=now() - timedelta(hours=age_hours),
+                )
+            )
+
+        self.gitlab.host.calls.clear()
+
+    def sweep_protection(self) -> None:
+        from app.services.jobs import JobQueue
+        from app.services.protection import ProtectionSweep
+
+        ProtectionSweep(self.app.state.db, JobQueue(self.app.state.db)).run()
+        self.run_jobs()
+
+    def test_a_plan_that_cannot_have_rules_is_not_asked_again_within_hours(self):
+        self.unavailable("private:free", 1)
+        self.sweep_protection()
+
+        self.assertEqual(self.gitlab.host.calls, [])
+        view = self.client.get(BASE, headers=self.h()).json()
+        self.assertEqual(view["state"]["unavailable"], "plan")
+
+    def test_an_unchanged_repository_costs_two_reads_and_no_rules_call(self):
+        from app.repositories.protection import ProtectionStore
+
+        self.unavailable("private:free", 7)
+
+        with mock.patch.object(
+            GitlabProtection, "signature", return_value="private:free"
+        ) as signature:
+            self.sweep_protection()
+
+        self.assertEqual(signature.call_count, 1)
+        self.assertEqual(self.gitlab.host.calls, [])
+
+        with self.app.state.db.session() as s:
+            self.assertEqual(ProtectionStore(s).state("a1")["unavailable"], "plan")
+
+    def test_a_repository_made_public_is_tried_again(self):
+        self.unavailable("private:free", 7)
+
+        with mock.patch.object(
+            GitlabProtection, "signature", return_value="public:free"
+        ):
+            self.sweep_protection()
+
+        self.assertNotEqual(self.gitlab.host.calls, [])
+        state = self.client.get(BASE, headers=self.h()).json()["state"]
+        self.assertIsNone(state["unavailable"])
+
     def test_viewers_read_but_cannot_change(self):
         from app.core.db.models import Member
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import tempfile
+from datetime import timedelta
 from pathlib import Path
 from typing import Any, Callable, Optional
 
@@ -27,6 +28,7 @@ from action_platform.providers.protection import (
 from app.core.auth.crypto import Sealer
 from app.core.db.models import App
 from app.core.errors import Invalid
+from app.core.shared.clock import now
 from app.repositories.protection import ProtectionStore
 from app.schemas.common import SourceCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
@@ -42,6 +44,7 @@ from app.services.workspace.git_auth import git_auth
 from app.services.workspace.state import GitStateService
 
 GIT_ERRORS = (ActionPlatformError, subprocess.CalledProcessError, OSError)
+RECHECK_UNAVAILABLE = timedelta(hours=6)
 CI_FILES = (".github/workflows", ".gitlab-ci.yml", "bitbucket-pipelines.yml")
 NEEDS = {"administration": "write", "contents": "write"}
 PERMISSION_LABEL = {"administration": "Administration", "contents": "Contents"}
@@ -170,6 +173,11 @@ class ProtectionService:
         if not self.enforced(organization_id, app):
             return None
 
+        held = self._unavailable(organization_id, app)
+
+        if held is not None:
+            return held
+
         current = self.check(organization_id, app)
         row = self.store.of(app.id)
 
@@ -188,6 +196,46 @@ class ProtectionService:
         )
 
         return self.apply(organization_id, app, "platform")
+
+    def _unavailable(
+        self, organization_id: str, app: App
+    ) -> Optional[ProtectionState]:
+        """The stored state when the host cannot have rules on this repository and nothing about the repository changed since: no rules are tried again."""
+        stored = self.store.state(app.id)
+        row = self.store.of(app.id)
+
+        if not stored or not stored.get("unavailable") or row is None:
+            return None
+
+        state = ProtectionState.from_dict(stored)
+
+        if row.checked_at is not None and now() - row.checked_at < RECHECK_UNAVAILABLE:
+            return state
+
+        if self._signature(organization_id, app) != stored.get("signature"):
+            return None
+
+        self.store.save(app.id, stored, True)
+
+        return state
+
+    def _signature(self, organization_id: str, app: App) -> Optional[str]:
+        creds = self.credentials(organization_id, app)
+        repo = self.context.repo_of(app)
+
+        if creds is None or not creds.token or not creds.kind or not repo:
+            return None
+
+        try:
+            return self.build(
+                creds.kind,
+                repo,
+                creds.token,
+                base_url=creds.base_url,
+                username=creds.username,
+            ).signature()
+        except ActionPlatformError:
+            return None
 
     def _record_apply(
         self, app: App, state: ProtectionState, actor: Optional[str]

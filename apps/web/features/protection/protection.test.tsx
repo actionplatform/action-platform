@@ -61,6 +61,7 @@ describe("protection model", () => {
     expect(summaryOf(protection({ state: null })).label).toBe("Pending");
     expect(summaryOf(protection({ state: { ...protection().state!, error: "the GitHub App lacks a permission" } })).label).toBe("Not kept");
     expect(summaryOf(protection({ enforce: false })).label).toBe("Not enforced");
+    expect(summaryOf(protection({ state: { ...protection().state!, active: false, error: "x", unavailable: "plan" } })).label).toBe("Not available");
     expect(summaryOf(protection()).label).toBe("Partly active");
   });
 });
@@ -135,5 +136,23 @@ describe("ProtectionPanel", () => {
     expect(screen.getByRole("button", { name: "1 off" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "1 off" }));
     expect(screen.getByText("Branch names")).toBeInTheDocument();
+  });
+
+  it("says plainly when the plan cannot have rules and hides what cannot work", () => {
+    const refused = { ...protection().state!, active: false, error: "Not available: private repositories on GitHub Free can't have rulesets.", unavailable: "plan", rules: [] };
+    render(<ProtectionPanel projectId="p" appId="a" initial={protection({ state: refused })} canEdit />);
+    expect(screen.getByText("Not available: private repositories on GitHub Free can't have rulesets.")).toBeInTheDocument();
+    expect(screen.getByText(/make the repository public/)).toBeInTheDocument();
+    expect(screen.getByText(/upgrade the organization to GitHub Team/)).toBeInTheDocument();
+    expect(screen.getByText(/direct pushes are not blocked/)).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Apply now" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Check again" })).toBeInTheDocument();
+    expect(screen.queryByText(/Not applied/)).not.toBeInTheDocument();
+  });
+
+  it("names the organization default in words", () => {
+    render(<ProtectionPanel projectId="p" appId="a" initial={protection({ source: "organization", organization_default: false })} canEdit />);
+    expect(screen.getByRole("radio", { name: /Organization default/ })).toBeInTheDocument();
   });
 });

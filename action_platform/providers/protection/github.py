@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import urllib.parse
 from typing import Any, Optional
 
@@ -15,6 +16,7 @@ from action_platform.core.flow.protection import (
     PULL_REQUEST,
     REQUIRED_CHECKS,
     Identity,
+    UNAVAILABLE_PLAN,
     Policy,
     ProtectionState,
     check_rules,
@@ -23,6 +25,10 @@ from action_platform.providers.protection.http import HostRefused, Send, sender
 
 RULESET = "action-platform git-flow"
 NAMES_RULESET = "action-platform git-flow names"
+PLAN_REFUSAL = re.compile(r"upgrade to github pro|make this repository public", re.I)
+PLAN_UNAVAILABLE = (
+    "Not available: private repositories on GitHub Free can't have rulesets."
+)
 PULL_REQUEST_PARAMETERS = {
     "required_approving_review_count": 0,
     "dismiss_stale_reviews_on_push": False,
@@ -161,6 +167,36 @@ class GithubProtection(BranchProtection):
 
         return self.send("GET", f"/repos/{self.repo}/rulesets/{found['id']}", None)
 
+    def _refused(self, state: ProtectionState, e: HostRefused) -> ProtectionState:
+        if not plan_refused(e):
+            return state.refuse(refusal(e))
+
+        state.refuse(PLAN_UNAVAILABLE)
+        state.unavailable = UNAVAILABLE_PLAN
+        state.signature = self.signature()
+
+        return state
+
+    def signature(self) -> Optional[str]:
+        try:
+            repo = self.send("GET", f"/repos/{self.repo}", None) or {}
+            owner = repo.get("owner") or {}
+            visibility = "private" if repo.get("private") else "public"
+
+            if owner.get("type") != "Organization":
+                return f"{visibility}:{(owner.get('type') or 'user').lower()}"
+
+            org = (
+                self.send("GET", f"/orgs/{urllib.parse.quote(owner['login'])}", None)
+                or {}
+            )
+        except HostRefused:
+            return None
+
+        return (
+            f"{visibility}:{((org.get('plan') or {}).get('name') or 'unknown').lower()}"
+        )
+
     def enterprise(self) -> bool:
         """Whether the repository's owner is an organization on GitHub Enterprise, the only plan with commit metadata rules."""
         try:
@@ -189,7 +225,7 @@ class GithubProtection(BranchProtection):
             current = self._find(RULESET)
             names = self._find(NAMES_RULESET)
         except HostRefused as e:
-            return state.refuse(refusal(e))
+            return self._refused(state, e)
 
         if current is None:
             state.refuse(f"no `{RULESET}` ruleset on the repository")
@@ -334,7 +370,7 @@ class GithubProtection(BranchProtection):
         try:
             self._put(RULESET, self.ruleset(policy))
         except HostRefused as e:
-            return state.refuse(refusal(e))
+            return self._refused(state, e)
 
         if self.enterprise():
             try:
@@ -384,6 +420,10 @@ class GithubProtection(BranchProtection):
         return tuple(sorted(found))
 
 
+def plan_refused(e: HostRefused) -> bool:
+    return e.status == 403 and bool(PLAN_REFUSAL.search(e.detail or str(e)))
+
+
 def refusal(e: HostRefused) -> str:
     detail = e.detail or str(e)
 
@@ -393,4 +433,11 @@ def refusal(e: HostRefused) -> str:
     return f"GitHub answered {e.status or 'an error'}: {detail}"
 
 
-__all__ = ["GithubProtection", "NAMES_RULESET", "RULESET", "refusal"]
+__all__ = [
+    "GithubProtection",
+    "NAMES_RULESET",
+    "PLAN_UNAVAILABLE",
+    "RULESET",
+    "plan_refused",
+    "refusal",
+]

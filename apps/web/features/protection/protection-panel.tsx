@@ -13,7 +13,7 @@ import { useJobLog } from "@/features/jobs";
 import type { Protection, RuleMode } from "@/lib/protection";
 import { relativeTime } from "@/lib/time";
 import { applyProtection, checkProtection, readProtection, setProtection } from "./actions";
-import { MODE_LABEL, MODE_TONE, type Setting, enforceOf, settingOf, summaryOf } from "./model";
+import { MODE_LABEL, MODE_TONE, type Setting, enforceOf, settingOf, summaryOf, unavailableOf } from "./model";
 
 const PART_CLASS = "rounded-md border px-2 py-0.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground";
 
@@ -32,7 +32,8 @@ export function ProtectionPanel({ projectId, appId, initial, canEdit }: { projec
   const setting = settingOf(protection);
   const summary = summaryOf(protection);
   const state = protection.state;
-  const defaultLabel = `Organization default (${protection.organization_default ? "on" : "off"})`;
+  const defaultLabel = `Organization default: ${protection.organization_default ? "on" : "off"}`;
+  const unavailable = protection.enforce && unavailableOf(state);
 
   const run = (kind: "setting" | "apply" | "check", action: () => Promise<{ ok: true; data: Protection } | { ok: false; error: string }>, done: (p: Protection) => string) => {
     setBusy(kind);
@@ -79,21 +80,25 @@ export function ProtectionPanel({ projectId, appId, initial, canEdit }: { projec
       />
       <PanelBody className="space-y-4 text-sm">
         <div className="space-y-1.5">
-          <div className="text-xs text-secondary">Enforce on the code host</div>
-          {canEdit ? (
-            <SegmentedControl<Setting> label="Enforce branch protection" value={setting} onChange={change} options={[{ id: "default", label: "Default", hint: `organization: ${protection.organization_default ? "on" : "off"}` }, { id: "on", label: "On" }, { id: "off", label: "Off" }]} />
-          ) : (
-            <p>{setting === "default" ? defaultLabel : setting === "on" ? "On" : "Off"}</p>
-          )}
-          {summary.parts && state ? (
-            <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-secondary">
-              <span>{state.rules.length} {state.rules.length === 1 ? "rule" : "rules"}</span>
-              {summary.parts.map((p) => (
-                <button key={p.mode} type="button" aria-pressed={filter === p.mode} onClick={() => setFilter(filter === p.mode ? null : p.mode)} className={`${PART_CLASS} ${filter === p.mode ? "border-foreground text-foreground" : "border-border hover:bg-surface-hover"}`}>{p.text}</button>
-              ))}
-            </div>
-          ) : (
-            <p className="text-[13px] text-secondary">{summary.detail}</p>
+          {unavailable ? <PlanUnavailable /> : (
+            <>
+              <div className="text-xs text-secondary">Enforce on the code host</div>
+              {canEdit ? (
+                <SegmentedControl<Setting> label="Enforce branch protection" value={setting} onChange={change} options={[{ id: "default", label: "Organization default", hint: protection.organization_default ? "on" : "off" }, { id: "on", label: "On" }, { id: "off", label: "Off" }]} />
+              ) : (
+                <p>{setting === "default" ? defaultLabel : setting === "on" ? "On" : "Off"}</p>
+              )}
+              {summary.parts && state ? (
+                <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-secondary">
+                  <span>{state.rules.length} {state.rules.length === 1 ? "rule" : "rules"}</span>
+                  {summary.parts.map((p) => (
+                    <button key={p.mode} type="button" aria-pressed={filter === p.mode} onClick={() => setFilter(filter === p.mode ? null : p.mode)} className={`${PART_CLASS} ${filter === p.mode ? "border-foreground text-foreground" : "border-border hover:bg-surface-hover"}`}>{p.text}</button>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[13px] text-secondary">{summary.detail}</p>
+              )}
+            </>
           )}
           {busy === "setting" && <p className="text-[13px] text-secondary">Saving…</p>}
           {notice && <p role="status" className="text-[13px] text-foreground">{notice}</p>}
@@ -110,7 +115,7 @@ export function ProtectionPanel({ projectId, appId, initial, canEdit }: { projec
           </dl>
         )}
 
-        {state && state.rules.length > 0 && (
+        {state && !unavailable && state.rules.length > 0 && (
           <div className="-mx-4 border-y border-border-subtle">
             <Table columns={COLUMNS} aria-label="Rules on the code host">
               <thead><tr><Th>Rule</Th><Th>State</Th><Th hideBelow="md">Detail</Th></tr></thead>
@@ -135,8 +140,8 @@ export function ProtectionPanel({ projectId, appId, initial, canEdit }: { projec
         )}
 
         <div className="flex flex-wrap items-center gap-3">
-          {canEdit && <Button size="sm" loading={busy === "apply" || !!job} disabled={pending || !!job} onClick={() => run("apply", () => applyProtection(projectId, appId), () => "Queued — the rules are applied on the code host in the background.")}>Apply now</Button>}
-          <Button size="sm" variant="outline" loading={busy === "check"} disabled={pending} onClick={() => run("check", () => checkProtection(projectId, appId), () => "Read from the code host just now.")}><RefreshCw className="size-3.5" strokeWidth={1.75} /> Check host</Button>
+          {canEdit && !unavailable && <Button size="sm" loading={busy === "apply" || !!job} disabled={pending || !!job} onClick={() => run("apply", () => applyProtection(projectId, appId), () => "Queued — the rules are applied on the code host in the background.")}>Apply now</Button>}
+          <Button size="sm" variant="outline" loading={busy === "check"} disabled={pending} onClick={() => run("check", () => checkProtection(projectId, appId), () => "Read from the code host just now.")}><RefreshCw className="size-3.5" strokeWidth={1.75} /> {unavailable ? "Check again" : "Check host"}</Button>
           <span className="text-[13px] text-secondary">
             {protection.checked_at ? `Checked ${relativeTime(protection.checked_at)}` : "Never checked"}
             {protection.applied_at ? ` · applied ${relativeTime(protection.applied_at)}` : ""}
@@ -144,6 +149,20 @@ export function ProtectionPanel({ projectId, appId, initial, canEdit }: { projec
         </div>
       </PanelBody>
     </Panel>
+  );
+}
+
+function PlanUnavailable() {
+  return (
+    <div className="space-y-2 rounded-md border border-border p-3 text-[13px]">
+      <p className="text-foreground">Not available: private repositories on GitHub Free can&apos;t have rulesets.</p>
+      <p className="text-secondary">To enforce git-flow on the host, either:</p>
+      <ul className="list-disc space-y-1 pl-5 text-secondary">
+        <li>make the repository public;</li>
+        <li>upgrade the organization to GitHub Team;</li>
+        <li>or keep platform checks only: the gitflow and conventional-commit CI checks still run, but direct pushes are not blocked.</li>
+      </ul>
+    </div>
   );
 }
 
