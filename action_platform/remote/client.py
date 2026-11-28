@@ -35,6 +35,7 @@ from action_platform.remote.schemas import (
     AppRow,
     BranchRow,
     BranchStarted,
+    CheckedOut,
     Commit,
     AppHost,
     CiHostRow,
@@ -360,9 +361,9 @@ class Remote:
             ),
         )
 
-    def checkout(self, id: str, branch: str) -> AppEntry:
+    def checkout(self, id: str, branch: str) -> CheckedOut:
         return _as(
-            AppEntry,
+            CheckedOut,
             self._call("POST", f"projects/-/apps/{id}/checkout", {"branch": branch}),
         )
 

@@ -111,6 +111,10 @@ class GitflowRules(BaseModel):
     exceptions_on_protected: list[str]
 
 
+class CheckedOut(BaseModel):
+    branch: str
+
+
 class BranchStarted(BaseModel):
     branch: str
     base: str
@@ -709,6 +713,7 @@ __all__ = [
     "ProjectInfo",
     "GitflowRules",
     "BranchStarted",
+    "CheckedOut",
     "GitflowReport",
     "PullRequestPlan",
     "PullRequestOpened",

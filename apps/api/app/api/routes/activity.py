@@ -41,8 +41,8 @@ def checkout(
     id: str,
     body: schemas.CheckoutRequest,
     flow: FlowDep,
-) -> dict:
-    return flow.checkout(id, body.branch)
+) -> schemas.CheckedOut:
+    return schemas.CheckedOut(**flow.checkout(id, body.branch))
 
 
 @router.get("/{id}/pull-request")

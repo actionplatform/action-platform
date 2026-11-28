@@ -86,7 +86,7 @@ def register(mcp: Any, remote: Remote) -> None:
         return remote.start_branch(id, kind, code, slug, True)
 
     @tool(mcp, annotations=REACHES_OUT)
-    def checkout_branch(id: AppId, branch: str) -> schemas.AppEntry:
+    def checkout_branch(id: AppId, branch: str) -> schemas.CheckedOut:
         """Check the app out on another branch of its remote. Refuses while there are uncommitted changes."""
         return remote.checkout(id, branch)
 
