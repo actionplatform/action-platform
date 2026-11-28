@@ -42,8 +42,8 @@ class RequestCredentialsCase(GateCase):
 
     def service(self):
         from app.api.dependencies.services import get_deployments
-        from app.repositories.workspace.source import get_registry
         from app.repositories.configuration.config_store import ConfigStore
+        from app.repositories.workspace.source import get_registry
 
         database = self.app.state.db
         registry = get_registry()
