@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.41.0 — 2026-11-28
+
+### Features
+- **deploy:** blue-green moves traffic in blocks (`block_size`), waits between swaps (`swap_interval_seconds`), checks health between them (`monitored`) and tolerates `max_failures` failed health checks (#785)
+
 ## v0.40.0 — 2026-11-28
 
 ### Features
