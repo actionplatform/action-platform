@@ -18,3 +18,4 @@ export { ProjectSettings } from "./list/project-settings";
 export { ProjectsView } from "./list/projects-view";
 export { ProjectCardSkeleton } from "./list/project-card-skeleton";
 export { AdoptionView } from "./adoption/adoption-view";
+export { ProjectTabs } from "./project-tabs";
