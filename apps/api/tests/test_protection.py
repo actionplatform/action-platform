@@ -18,6 +18,50 @@ except ImportError:
 
 BASE = "/api/v1/projects/p1/apps/a1/protection"
 PROJECT = "/projects/acme%2Fdemo"
+GITFLOW = """on:
+  pull_request:
+jobs:
+  gitflow:
+    runs-on: ubuntu-latest
+"""
+COMMITS = """on: [pull_request]
+jobs:
+  conventional-commit:
+    runs-on: ubuntu-latest
+"""
+
+
+class HostFiles:
+    """The repository as the code host's API answers it: files by path, the directories they sit in."""
+
+    def __init__(self, files: dict[str, str] | None = None) -> None:
+        self.files = dict(files or {})
+        self.reads: list[tuple[str, str, str]] = []
+        self.tokens: list[str] = []
+
+    def reader(self, credentials, repo):
+        self.tokens.append(credentials.token)
+        reader = mock.Mock()
+        reader.file.side_effect = self.file
+        reader.listing.side_effect = self.listing
+
+        return reader
+
+    def file(self, repo, ref, path):
+        self.reads.append((repo, ref, path))
+
+        return self.files.get(path)
+
+    def listing(self, repo, ref, path):
+        return [name for name in self.files if name.rpartition("/")[0] == path]
+
+
+def patch_host(case, files: HostFiles) -> None:
+    patcher = mock.patch(
+        "app.services.protection.service.host_reader", side_effect=files.reader
+    )
+    patcher.start()
+    case.addCleanup(patcher.stop)
 
 
 class GitlabHost:
@@ -100,6 +144,8 @@ class ProtectionTest(GateCase):
         )
         patcher.start()
         self.addCleanup(patcher.stop)
+        self.host_files = HostFiles()
+        patch_host(self, self.host_files)
         self.connect("gitlab", "glpat")
         self.configure({"source_host": {"kind": "gitlab", "repo": "acme/demo"}})
 
@@ -364,6 +410,8 @@ class GithubProtectionTest(GateCase):
         ConfigStore(self.app.state.db).set(
             self.registry_id, {"source_host": {"kind": "github", "repo": "acme/demo"}}
         )
+        self.host_files = HostFiles()
+        patch_host(self, self.host_files)
 
     def store_app(self, key: str | None = "pem") -> None:
         from app.core.db.models import OAuthApp
@@ -490,6 +538,53 @@ class GithubProtectionTest(GateCase):
 
         policy = build.return_value.apply.call_args.args[0]
         self.assertIn("jenkins/ci", policy.checks)
+
+    def test_checks_come_from_the_ci_files_on_the_host_without_a_clone(self):
+        from action_platform.core.flow.repository import Repository
+
+        self.store_app()
+        self.host_files.files.update(
+            {
+                ".github/workflows/gitflow.yml": GITFLOW,
+                ".github/workflows/conventional-commit.yml": COMMITS,
+                ".github/workflows/notes.md": "pull_request",
+            }
+        )
+        installation = Installation(
+            "77", "acme", True, {"administration": "write", "contents": "write"}
+        )
+
+        with mock.patch.object(
+            Repository, "clone", side_effect=AssertionError("protection cloned")
+        ):
+            state, build, _ = self.apply(installation=installation)
+
+        policy = build.return_value.apply.call_args.args[0]
+        self.assertEqual(policy.checks, ("gitflow", "conventional-commit"))
+        self.assertEqual(policy.branches, ("main",))
+        self.assertEqual(self.host_files.tokens, ["ghs_installation"])
+        self.assertNotIn(
+            ("acme/demo", "main", ".github/workflows/notes.md"), self.host_files.reads
+        )
+        self.assertIsNone(state["error"])
+
+    def test_a_repository_the_host_does_not_answer_is_the_reason_not_no_checks(self):
+        from action_platform.core.exception import ProviderError
+
+        self.store_app()
+        self.host_files.listing = mock.Mock(
+            side_effect=ProviderError("GET /contents → 403: Resource not accessible")
+        )
+        installation = Installation(
+            "77", "acme", True, {"administration": "write", "contents": "write"}
+        )
+
+        state, build, _ = self.apply(installation=installation)
+
+        self.assertFalse(state["active"])
+        self.assertIn("cannot read acme/demo on github", state["error"])
+        self.assertIn("403", state["error"])
+        build.return_value.apply.assert_not_called()
 
     def release(self, state: dict):
         from app.core.db.models import App, AppProtection

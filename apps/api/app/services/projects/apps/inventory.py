@@ -8,12 +8,10 @@ from pathlib import Path
 from typing import Optional
 
 
-from action_platform.abc.source_host import ReadsRepository
 from action_platform.core import rest
-from action_platform.core.exception import ConfigError, ProviderError
+from action_platform.core.exception import ProviderError
 from action_platform.core.flow.remote import remote_refs
 from action_platform.core.scaffold.installer import InstallError, install
-from action_platform.providers.source import build_source_host
 from app.core.shared.urls import GitUrl
 from action_platform.core.files import CONFIG_FILE
 from app.services.workspace import git_auth as auth
@@ -23,6 +21,7 @@ from app.schemas import InstallSpec, SourceCredentials
 from app.services.projects.apps.base import AppsBase
 from app.services.workspace.checkout import Workspaces
 from app.services.workspace.facts import AppFacts
+from app.services.workspace.host import host_reader
 from app.services.workspace.remote_snapshot import RemoteSnapshot
 from app.services.workspace.snapshot import SnapshotService
 from app.services.workspace.manifest import AppManifest
@@ -156,7 +155,7 @@ class AppInventory(AppsBase):
         """Sync without a clone when the host answers what one would; None leaves it to the clone."""
         entry = self.registry.get(id)
         repo = GitUrl(entry.url).repo if entry.url else None
-        reader = _reader(credentials, repo) if repo else None
+        reader = host_reader(credentials, repo) if repo else None
 
         if reader is None or repo is None:
             return None
@@ -194,23 +193,3 @@ class AppInventory(AppsBase):
 
     def detail(self, id: str) -> dict:
         return AppFacts(self.registry, self.configs).detail(id)
-
-
-def _reader(
-    credentials: Optional[SourceCredentials], repo: str
-) -> Optional[ReadsRepository]:
-    if credentials is None or not credentials.kind:
-        return None
-
-    try:
-        source = build_source_host(
-            credentials.kind,
-            repo,
-            base_url=credentials.base_url,
-            token=credentials.token,
-            username=credentials.username,
-        )
-    except ConfigError:
-        return None
-
-    return source if isinstance(source, ReadsRepository) else None

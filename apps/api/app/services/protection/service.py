@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import subprocess
 import tempfile
 from datetime import timedelta
 from pathlib import Path
@@ -11,6 +10,7 @@ from typing import Any, Callable, Optional
 from sqlalchemy.orm import Session as DbSession
 
 from action_platform.abc.branch_protection import BranchProtection
+from action_platform.abc.source_host import ReadsRepository
 from action_platform.core.exception import ActionPlatformError, ConfigError
 from action_platform.core.flow.protection import (
     Identity,
@@ -20,7 +20,6 @@ from action_platform.core.flow.protection import (
     declared_checks,
     protected_branches,
 )
-from action_platform.core.flow.repository import Repository
 from action_platform.providers.protection import (
     PROTECTION_KINDS,
     build_branch_protection,
@@ -39,13 +38,11 @@ from app.services.integrations.hosts.github_app import (
     Installation,
 )
 from app.services.workspace.app_context import AppContext
-from app.services.workspace.checkout import Workspaces
-from app.services.workspace.git_auth import git_auth
-from app.services.workspace.state import GitStateService
+from app.services.workspace.host import host_reader, host_refs
 
-GIT_ERRORS = (ActionPlatformError, subprocess.CalledProcessError, OSError)
 RECHECK_UNAVAILABLE = timedelta(hours=6)
-CI_FILES = (".github/workflows", ".gitlab-ci.yml", "bitbucket-pipelines.yml")
+WORKFLOWS = ".github/workflows"
+CI_FILES = {"gitlab": ".gitlab-ci.yml", "bitbucket": "bitbucket-pipelines.yml"}
 NEEDS = {"administration": "write", "contents": "write"}
 PERMISSION_LABEL = {"administration": "Administration", "contents": "Contents"}
 
@@ -317,10 +314,6 @@ class ProtectionService:
             return None, None, "the app has no repository on the host"
 
         spec = self.spec(app)
-
-        with git_auth(creds):
-            branches, declared = self._repository(app, spec, creds.kind)
-
         token, identity, reason = creds.token, None, None
 
         if creds.kind == "github":
@@ -328,6 +321,14 @@ class ProtectionService:
 
             if acting is not None:
                 token, identity = acting
+
+        reading = (
+            creds
+            if token == creds.token
+            else creds.model_copy(update={"token": token, "username": None})
+        )
+        branches, declared, unread = self._repository(app, spec, reading, repo)
+        reason = "; ".join(r for r in (unread, reason) if r) or None
 
         provider = self.build(
             creds.kind,
@@ -403,30 +404,32 @@ class ProtectionService:
         return (token, Identity("github_app", github.app_id, github.name)), None
 
     def _repository(
-        self, app: App, spec: ProtectionSpec, kind: str
-    ) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        self, app: App, spec: ProtectionSpec, creds: SourceCredentials, repo: str
+    ) -> tuple[tuple[str, ...], tuple[str, ...], Optional[str]]:
+        """The branches to protect and the checks the CI declares on the default one, read from the host; with why they could not be, when that failed."""
+        reader = host_reader(creds, repo)
+
+        if reader is None:
+            return spec.branches, (), f"the platform cannot read {repo} on {creds.kind}"
+
         try:
-            names = [
-                b["name"]
-                for b in GitStateService(self.context.registry).branches(
-                    app.registry_id
-                )
-            ]
-            entry, root = Workspaces(self.context.registry).checkout(app.registry_id)
-        except GIT_ERRORS:
-            return spec.branches, ()
+            url = self.context.registry.get(app.registry_id).url
 
-        branches = protected_branches(spec, names)
-        source = (
-            entry.default_branch
-            if entry.default_branch in branches
-            else (branches[0] if branches else "")
-        )
+            if not url:
+                return spec.branches, (), f"the app has no url to read {repo} from"
 
-        if not source:
-            return branches, ()
+            refs = host_refs(url, creds)
+            branches = protected_branches(spec, list(refs.branches))
+            source = (
+                refs.default_branch
+                if refs.default_branch in branches
+                else (branches[0] if branches else "")
+            )
+            checks = ci_checks(reader, repo, source, creds.kind) if source else ()
+        except ActionPlatformError as e:
+            return spec.branches, (), f"cannot read {repo} on {creds.kind}: {e}"
 
-        return branches, ci_checks(root, source, kind)
+        return branches, checks, None
 
     def _ci_contexts(
         self, organization_id: str, app: App, provider: BranchProtection
@@ -442,30 +445,34 @@ class ProtectionService:
         return provider.contexts(host.base_url)
 
 
-def ci_checks(root: Path, branch: str, kind: str) -> tuple[str, ...]:
-    """The platform checks declared by the CI files on `branch` of the clone, whatever is checked out."""
-    repo = Repository(root)
-    ref = f"origin/{branch}"
+def ci_checks(
+    reader: ReadsRepository, repo: str, branch: str, kind: str
+) -> tuple[str, ...]:
+    """The platform checks declared by the CI files on `branch`, read from the host."""
+    names = [CI_FILES[kind]] if kind in CI_FILES else []
 
-    try:
-        listed = repo.run(["ls-tree", "-r", "--name-only", ref, "--", *CI_FILES])
-    except GIT_ERRORS:
-        return ()
+    if kind in ("", "github"):
+        names += [
+            name
+            for name in reader.listing(repo, branch, WORKFLOWS)
+            if Path(name).suffix in (".yml", ".yaml")
+        ]
 
     with tempfile.TemporaryDirectory() as tmp:
         base = Path(tmp)
 
-        for name in listed.splitlines():
-            if not name or ".." in Path(name).parts:
+        for name in names:
+            if not name or ".." in Path(name).parts or Path(name).is_absolute():
+                continue
+
+            text = reader.file(repo, branch, name)
+
+            if text is None:
                 continue
 
             target = base / name
             target.parent.mkdir(parents=True, exist_ok=True)
-
-            try:
-                target.write_text(repo.run(["show", f"{ref}:{name}"]))
-            except GIT_ERRORS:
-                continue
+            target.write_text(text)
 
         return declared_checks(base, kind)
 
