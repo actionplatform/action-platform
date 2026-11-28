@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.47.0 — 2026-11-28
+
+### Features
+- **web:** Apply now follows the queued protection job and shows the result when it finishes (#815)
+- **web:** a deploy to a scope with one running is queued instead of disabled (#821)
+
 ## v0.46.1 — 2026-11-28
 
 ### Bug Fixes

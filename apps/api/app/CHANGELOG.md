@@ -1,3 +1,16 @@
+## v0.56.0 — 2026-11-28
+
+### Features
+- **api:** each job kind declares the locks it holds — `workspace:<app>` for release, push, install and destroy, `protection:<app>`, `deploy:<app>:<scope>` for deploy and rollout steps — instead of one lock per app; a sync that reads the code host holds none and takes the clone's lock only when it falls back to the clone (#821)
+- **api:** a second deploy to a scope is queued behind the running one, or behind a rollout still running there, instead of answering 409; a paused rollout or one waiting for approval still refuses it (#821)
+- **api:** jobs carry a priority (migration 0037): user work first, scheduled work next, the sync sweep and its syncs last; a request joining a queued job raises its priority (#833)
+- **api:** one organization runs at most `AP_WORKER_ORG_CAP` jobs at once across every worker (`--org-cap`, default 4, 0 for none) (#833)
+- **api:** `action-platform-api worker --exclude-kinds`; a worker without `--kinds` or `--exclude-kinds` takes every kind and names unknown ones on start (#836)
+- **deploy:** the compose files run `worker` (every kind but sync and the sweeps) and `worker-sync` (sync, sync_sweep, protection_sweep) in place of `worker` and `worker-deploy`; `AP_SYNC_CONCURRENCY` replaces `AP_DEPLOY_CONCURRENCY` (#836)
+
+### Fixes
+- **api:** applying branch protection queues the protection job and answers 202 with its id instead of "the app is busy with another job" (#815)
+
 ## v0.55.2 — 2026-11-28
 
 ### Fixes
