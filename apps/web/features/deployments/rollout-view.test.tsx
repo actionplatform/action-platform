@@ -1,5 +1,10 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@/features/jobs", () => ({
+  LiveLog: ({ jobId, live, title }: { jobId: string; live: boolean; title: string }) => <div data-testid="log" data-job={jobId} data-live={String(live)}>{title}</div>,
+}));
+
 import { DeploymentControls } from "./deployment-controls";
 import { type DeploymentStep, controlsFor, currentWeight } from "./strategies";
 import { StepTimeline } from "./step-timeline";
@@ -35,6 +40,29 @@ describe("StepTimeline", () => {
     expect(screen.queryByText("p95 above budget")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Health check/ }));
     expect(screen.getByText("p95 above budget")).toBeInTheDocument();
+  });
+
+  it("opens the running step on its live log", () => {
+    render(<StepTimeline steps={[step(0, "deploy_new", "running", { job_id: "j1" })]} />);
+    const log = screen.getByTestId("log");
+    expect(log).toHaveAttribute("data-job", "j1");
+    expect(log).toHaveAttribute("data-live", "true");
+    expect(log).toHaveTextContent("Deploy new version log");
+  });
+
+  it("loads a finished step's log only when it is expanded", () => {
+    render(<StepTimeline steps={[step(0, "deploy_new", "succeeded", { job_id: "j2" })]} />);
+    expect(screen.queryByTestId("log")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Deploy new version/ }));
+    expect(screen.getByTestId("log")).toHaveAttribute("data-live", "false");
+    fireEvent.click(screen.getByRole("button", { name: /Deploy new version/ }));
+    expect(screen.queryByTestId("log")).not.toBeInTheDocument();
+  });
+
+  it("shows no toggle for a step without a job or a result", () => {
+    render(<StepTimeline steps={[step(0, "deploy_new", "succeeded")]} />);
+    expect(screen.getByRole("button", { name: /Deploy new version/ })).toBeDisabled();
+    expect(screen.queryByTestId("log")).not.toBeInTheDocument();
   });
 
   it("says so when nothing ran yet", () => {
