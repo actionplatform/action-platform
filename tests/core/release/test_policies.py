@@ -1,5 +1,7 @@
 """[release] strategy and changelog: the core's own, or a plugin's through the entry-point groups."""
 
+import importlib
+import sys
 import unittest
 from unittest import mock
 
@@ -7,7 +9,7 @@ from action_platform.abc import ChangelogRenderer, ReleaseStrategy
 from action_platform.core import module
 from action_platform.core.config import Config
 from action_platform.core.exception import ConfigError
-from action_platform.core.release import strategies
+from action_platform.core.release import policies
 
 
 class Calver(ReleaseStrategy):
@@ -41,12 +43,12 @@ class StrategiesTest(unittest.TestCase):
 
     def test_unknown_names_are_config_errors(self):
         with self.assertRaises(ConfigError) as caught:
-            strategies.strategy("nope")
+            policies.strategy("nope")
 
         self.assertIn("semver", str(caught.exception))
 
         with self.assertRaises(ConfigError):
-            strategies.renderer("nope")
+            policies.renderer("nope")
 
     def test_a_plugin_strategy_and_renderer_are_picked_by_name(self):
         config = Config()
@@ -66,3 +68,13 @@ class StrategiesTest(unittest.TestCase):
             self.assertEqual(
                 config.changelog.render("2026.09.1", ["a"]), "## 2026.09.1\na\n"
             )
+
+
+class OldPathTest(unittest.TestCase):
+    def test_the_old_module_is_the_new_one_and_warns(self):
+        sys.modules.pop("action_platform.core.release.strategies", None)
+
+        with self.assertWarnsRegex(DeprecationWarning, "moved to .*policies"):
+            old = importlib.import_module("action_platform.core.release.strategies")
+
+        self.assertIs(old, policies)

@@ -16,7 +16,7 @@ from action_platform.abc.source_host import SourceHost
 from action_platform.core import module, wiring
 from action_platform.core.exception import ConfigError
 from action_platform.core.flow.protection import ProtectionSpec
-from action_platform.core.release import strategies
+from action_platform.core.release import policies
 from action_platform.core.release.components import parse as parse_components
 from action_platform.core.scopes import ScopeSpec, parse_scopes
 from action_platform.core.targets import TargetSpec, parse_targets
@@ -204,14 +204,12 @@ class Config:
     @property
     def release_strategy(self) -> ReleaseStrategy:
         """`[release] strategy`, semver unless platform.toml or a plugin says otherwise."""
-        return strategies.strategy(self._release_spec.get("strategy") or "semver")
+        return policies.strategy(self._release_spec.get("strategy") or "semver")
 
     @property
     def changelog(self) -> ChangelogRenderer:
         """`[release] changelog`, conventional unless platform.toml or a plugin says otherwise."""
-        return strategies.renderer(
-            self._release_spec.get("changelog") or "conventional"
-        )
+        return policies.renderer(self._release_spec.get("changelog") or "conventional")
 
     @classmethod
     def from_toml(cls, path: Path, tokens: SourceTokens | None = None) -> Config:
