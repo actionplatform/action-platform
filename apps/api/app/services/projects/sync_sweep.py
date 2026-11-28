@@ -12,6 +12,7 @@ from app.core.db.database import Database
 from app.core.db.models import App, Job, Project
 from app.core.shared.clock import now
 from app.repositories.integrations.host_budget import blocked_until, host_key_of
+from app.services.jobs.queue import LOWEST
 
 SWEEP = "sync_sweep"
 SWEEP_EVERY = timedelta(minutes=1)
@@ -60,7 +61,7 @@ class SyncSweep:
             )
 
         if waiting is None:
-            self.queue.enqueue(SWEEP, {}, run_after=now() + after)
+            self.queue.enqueue(SWEEP, {}, run_after=now() + after, priority=LOWEST)
 
     def run(self) -> dict[str, int]:
         self.schedule()
@@ -108,6 +109,7 @@ class SyncSweep:
                 organization_id=organization_id,
                 app_id=app_id,
                 dedupe_key="sync",
+                priority=LOWEST,
             )
 
         return {"apps": len(wanted), "deferred": deferred}

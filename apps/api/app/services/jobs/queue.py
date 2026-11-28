@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
-from sqlalchemy import func, select, text, update
+from sqlalchemy import func, or_, select, text, update
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.db.database import Database
@@ -81,6 +81,8 @@ BACKOFF = timedelta(seconds=30)
 BUSY_AGAIN = timedelta(seconds=5)
 ROLLOUT_AGAIN = timedelta(seconds=30)
 LIVE = ("queued", "running")
+LOWEST, SCHEDULED, USER = 0, 1, 2
+ORG_CAP = 4
 DEPLOYING = ("deploy", "deploy_step")
 
 
@@ -98,7 +100,9 @@ class JobQueue:
         app_id: Optional[str] = None,
         dedupe_key: Optional[str] = None,
         run_after: Optional[datetime] = None,
+        priority: int = USER,
     ) -> Job:
+        """`priority`: USER first, SCHEDULED next, LOWEST last; a request that joins a live job under `dedupe_key` raises that job's priority to its own."""
         with self.database.session() as s:
             if dedupe_key:
                 live = s.scalar(
@@ -111,6 +115,10 @@ class JobQueue:
                 )
 
                 if live is not None:
+                    if live.priority < priority:
+                        live.priority = priority
+                        live.updated_at = now()
+
                     return live
 
                 for stale in s.scalars(
@@ -131,6 +139,7 @@ class JobQueue:
                 dedupe_key=dedupe_key,
                 payload=json.dumps(payload),
                 run_after=run_after or now(),
+                priority=priority,
             )
             s.add(job)
             s.flush()
@@ -291,19 +300,36 @@ class JobQueue:
 
             return {str(loads(j.payload).get("project_id") or "") for j in rows} - {""}
 
-    def claim(self, worker: str, kinds: Optional[list[str]] = None) -> Optional[Job]:
+    def claim(
+        self,
+        worker: str,
+        kinds: Optional[list[str]] = None,
+        org_cap: Optional[int] = ORG_CAP,
+    ) -> Optional[Job]:
+        """The due job to run next: highest priority, then oldest; an organization with `org_cap` jobs running waits for one to end (none or 0 caps nothing)."""
         moment = now()
 
         with self.database.session() as s:
             query = (
                 select(Job)
                 .where(Job.status == "queued", Job.run_after <= moment)
-                .order_by(Job.created_at)
+                .order_by(Job.priority.desc(), Job.created_at)
                 .limit(1)
             )
 
             if kinds:
                 query = query.where(Job.kind.in_(kinds))
+
+            if org_cap:
+                full = (
+                    select(Job.organization_id)
+                    .where(Job.status == "running", Job.organization_id.is_not(None))
+                    .group_by(Job.organization_id)
+                    .having(func.count() >= org_cap)
+                )
+                query = query.where(
+                    or_(Job.organization_id.is_(None), Job.organization_id.not_in(full))
+                )
 
             if self.database.dialect == "postgresql":
                 query = query.with_for_update(skip_locked=True)

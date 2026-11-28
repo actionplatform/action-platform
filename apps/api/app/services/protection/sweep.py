@@ -14,6 +14,7 @@ from app.core.db.models import Job
 from app.core.shared.clock import now
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.protection import ProtectionStore
+from app.services.jobs.queue import SCHEDULED
 
 SWEEP_EVERY = timedelta(hours=1)
 SWEEP = "protection_sweep"
@@ -34,7 +35,7 @@ class ProtectionSweep:
             )
 
         if waiting is None:
-            self.queue.enqueue(SWEEP, {}, run_after=now() + after)
+            self.queue.enqueue(SWEEP, {}, run_after=now() + after, priority=SCHEDULED)
 
     def run(self) -> dict[str, int]:
         self.schedule()
@@ -57,6 +58,7 @@ class ProtectionSweep:
                 organization_id=org,
                 app_id=app_id,
                 dedupe_key="reconcile",
+                priority=SCHEDULED,
             )
             queued += 1
 

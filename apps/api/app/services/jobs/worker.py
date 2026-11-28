@@ -26,7 +26,7 @@ from app.services.organization import InvitationSender
 from app.services.jobs import JobQueue, handlers as _handlers  # noqa: F401 — registers the job kinds
 from app.services.jobs.locks import DEPLOY, Busy, JobLocks, keys_of
 from app.services.jobs.logs import JobLogs
-from app.services.jobs.queue import ROLLOUT_AGAIN, loads
+from app.services.jobs.queue import ORG_CAP, ROLLOUT_AGAIN, loads
 from app.services.jobs.registry import JobServices, handlers, locks_of
 from app.services.jobs.workers import BEAT_EVERY, Workers
 from app.services.protection import ProtectionSweep
@@ -69,6 +69,7 @@ class Worker:
         self.name = name or worker_name()
         self.workers = Workers(database)
         self.started_at = now()
+        self.org_cap: Optional[int] = ORG_CAP
 
         if registry is None:
             configure_registry(database)
@@ -92,8 +93,10 @@ class Worker:
         once: bool = False,
         concurrency: int = 1,
         kinds: Optional[list[str]] = None,
+        org_cap: Optional[int] = ORG_CAP,
     ) -> int:
-        """Claim and run jobs until the queue is empty (`once`) or forever; `concurrency` jobs at a time, each on its own thread, `kinds` to take only some."""
+        """Claim and run jobs until the queue is empty (`once`) or forever; `concurrency` jobs at a time, each on its own thread, `kinds` to take only some, at most `org_cap` running at once per organization across every worker."""
+        self.org_cap = org_cap
         wanted = [k for k in (kinds or list(self.handlers)) if k in self.handlers]
 
         if not once and SWEEP in wanted:
@@ -161,7 +164,7 @@ class Worker:
 
         while True:
             self.queue.reap()
-            job = self.queue.claim(self.name, kinds)
+            job = self.queue.claim(self.name, kinds, self.org_cap)
 
             if job is None:
                 if once:
@@ -186,7 +189,7 @@ class Worker:
                 live = {f for f in live if not f.done()}
                 self.queue.reap()
                 job = (
-                    self.queue.claim(self.name, kinds)
+                    self.queue.claim(self.name, kinds, self.org_cap)
                     if len(live) < concurrency
                     else None
                 )
