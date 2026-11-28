@@ -223,6 +223,19 @@ class SourceBitbucket(SourceHost):
             self._headers(),
         )
 
+    def listing(self, repo: str, ref: str, path: str) -> list[str]:
+        try:
+            rows = rest.get_values(
+                f"{self.api}/repositories/{repo}/src/{urllib.parse.quote(ref, safe='')}/{urllib.parse.quote(path.strip('/'))}/?pagelen=100",
+                self._headers(),
+            )
+        except rest.Missing:
+            return []
+
+        return [
+            r["path"] for r in rows if r.get("type") == "commit_file" and r.get("path")
+        ]
+
     def tags(self, repo: str) -> list[TagRow]:
         return [
             TagRow(
