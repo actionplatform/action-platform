@@ -1,27 +1,20 @@
-import { Activity } from "lucide-react";
 import { PageHeader } from "@/components/layout/page";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Panel } from "@/components/ui/panel";
 import { dashboardOf } from "@/lib/insights";
+import { pageQuery, paginate } from "@/lib/page";
 import { requireOrg } from "@/lib/session";
-import { EventRow, grouped } from "@/features/insights";
+import { EventsTable, grouped } from "@/features/insights";
 
 export const dynamic = "force-dynamic";
 
-export default async function ActivityPage() {
+export default async function ActivityPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { org } = await requireOrg();
+  const query = pageQuery(await searchParams);
   const data = await dashboardOf();
-  const groups = grouped(data.events);
+  const page = paginate(grouped(data.events), query);
   return (
     <>
       <PageHeader title="Activity" description={`Releases, deployments, CI runs and pull requests across ${org.name}.`} />
-      <Panel>
-        {groups.length === 0 ? (
-          <EmptyState icon={Activity} title="Nothing yet" text="Releases, deployments, CI runs and pull requests land here as the apps sync." />
-        ) : (
-          <ul className="divide-y divide-border-subtle">{groups.map((g, i) => <EventRow key={`${g.event.kind}-${g.event.app_id}-${i}`} event={g.event} count={g.count} />)}</ul>
-        )}
-      </Panel>
+      <EventsTable page={page} />
     </>
   );
 }

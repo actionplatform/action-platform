@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Cell, DataTable, Inline } from "@/components/ui/data-table";
 import { Select } from "@/components/ui/select";
+import type { Paged } from "@/lib/page";
 import { CI_LABELS, type Pipelines, type PipelineRun, duration, runHref } from "@/lib/ci-kinds";
 import { relativeTime } from "@/lib/time";
 import { RunBadge, RunIcon } from "./run-badge";
@@ -21,9 +22,9 @@ const STATUSES = [
 
 const KIND_LABEL: Record<string, string> = { ci: "CI", cd: "CD", scheduled: "Scheduled" };
 
-type Props = { base: string; data: Pipelines; job: string; status: string; connectHref: string | null };
+type Props = { page: Paged<PipelineRun>; base: string; data: Pipelines; job: string; status: string; connectHref: string | null };
 
-export function PipelinesTable({ base, data, job, status, connectHref }: Props) {
+export function PipelinesTable({ page, base, data, job, status, connectHref }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -32,6 +33,7 @@ export function PipelinesTable({ base, data, job, status, connectHref }: Props) 
 
   const filter = (key: "job" | "status", value: string) => {
     const q = new URLSearchParams(params.toString());
+    q.delete("page");
     if (value) q.set(key, value);
     else q.delete(key);
     router.replace(`${pathname}${q.size ? `?${q.toString()}` : ""}`, { scroll: false });
@@ -46,7 +48,8 @@ export function PipelinesTable({ base, data, job, status, connectHref }: Props) 
       ))}
       <DataTable
         title="Pipelines"
-        rows={data.runs}
+        rows={page.items}
+        paging={page}
         rowKey={(r) => `${r.job}#${r.number}`}
         noun={["run", "runs"]}
         meta={connected ? CI_LABELS[data.kind] ?? data.kind : undefined}

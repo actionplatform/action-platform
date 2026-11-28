@@ -1,17 +1,15 @@
 "use client";
 
 import { ShieldCheck } from "lucide-react";
-import { useSearchParams } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Cell, DataTable } from "@/components/ui/data-table";
-import { pageQuery, paginate } from "@/lib/page";
+import { usePaged } from "@/lib/use-paged";
 import type { AccessChange } from "@/lib/v1";
 
 const TONE = { planned: "neutral", applied: "success", refused: "danger", failed: "danger" } as const;
 
 export function ChangeTable({ title, changes, pageKey }: { title: string; changes: AccessChange[]; pageKey: string }) {
-  const params = useSearchParams();
-  const page = paginate(changes, pageQuery(Object.fromEntries(params.entries()), pageKey));
+  const page = usePaged(changes, pageKey);
 
   return (
     <DataTable

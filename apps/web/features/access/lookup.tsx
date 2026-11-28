@@ -1,21 +1,22 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { KeyRound, Search } from "lucide-react";
 import { useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Panel, PanelHeader } from "@/components/ui/panel";
-import { Cell } from "@/components/ui/data-table";
-import { TBody, Table, Td, Th, Tr } from "@/components/ui/table";
+import { Cell, DataTable } from "@/components/ui/data-table";
 import { SegmentedControl } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { call } from "@/lib/call";
+import { usePaged } from "@/lib/use-paged";
 import type { AccessWho } from "@/lib/v1";
 import { lookup } from "./actions";
 import { ChangeTable } from "./change-table";
 
 type View = "person" | "service";
+type AccessGrant = NonNullable<AccessWho["grants"]>[number];
 
 export function AccessLookup({ services }: { services: string[] }) {
   const [view, setView] = useState<View>("person");
@@ -68,23 +69,7 @@ export function AccessLookup({ services }: { services: string[] }) {
               </div>
             )}
             {grants.length > 0 ? (
-              <div className="rounded-lg border border-border">
-                <Table columns={[{ width: 12 }, { width: 22 }, { width: 18, hideBelow: "lg" }, { width: 22 }, { width: 12 }, { width: 14, hideBelow: "lg" }]}>
-                  <thead><tr><Th>Service</Th><Th>Account</Th><Th hideBelow="lg">Member</Th><Th>Resource</Th><Th>Level</Th><Th hideBelow="lg">Why</Th></tr></thead>
-                  <TBody>
-                    {grants.map((g, i) => (
-                      <Tr key={`${g.service}:${g.account}:${g.resource}:${i}`}>
-                        <Td><Cell mono>{g.service}</Cell></Td>
-                        <Td><Cell mono>{g.account}</Cell></Td>
-                        <Td hideBelow="lg"><Cell title={g.person ?? "belongs to no member"}>{g.person ?? <span className="text-secondary">belongs to no member</span>}</Cell></Td>
-                        <Td><Cell mono>{g.resource}</Cell></Td>
-                        <Td><Cell mono>{g.level}</Cell></Td>
-                        <Td hideBelow="lg"><Cell muted>{g.source ?? ""}</Cell></Td>
-                      </Tr>
-                    ))}
-                  </TBody>
-                </Table>
-              </div>
+              <GrantTable grants={grants} />
             ) : (
               !who.errors?.length && <p className="text-secondary">No grants found.</p>
             )}
@@ -95,5 +80,28 @@ export function AccessLookup({ services }: { services: string[] }) {
         )}
       </div>
     </Panel>
+  );
+}
+
+function GrantTable({ grants }: { grants: AccessGrant[] }) {
+  const page = usePaged(grants, "grants");
+  return (
+    <DataTable
+      title="Grants"
+      rows={page.items}
+      paging={page}
+      pageKey="grants"
+      rowKey={(g) => `${g.service}:${g.account}:${g.resource}:${g.level}`}
+      noun={["grant", "grants"]}
+      empty={{ icon: KeyRound, title: "No grants found" }}
+      columns={[
+        { key: "service", label: "Service", width: 12, render: (g) => <Cell mono>{g.service}</Cell> },
+        { key: "account", label: "Account", width: 22, render: (g) => <Cell mono>{g.account}</Cell> },
+        { key: "member", label: "Member", width: 18, hideBelow: "lg", render: (g) => <Cell title={g.person ?? "belongs to no member"}>{g.person ?? <span className="text-secondary">belongs to no member</span>}</Cell> },
+        { key: "resource", label: "Resource", width: 22, render: (g) => <Cell mono>{g.resource}</Cell> },
+        { key: "level", label: "Level", width: 12, render: (g) => <Cell mono>{g.level}</Cell> },
+        { key: "why", label: "Why", width: 14, hideBelow: "lg", render: (g) => <Cell muted>{g.source ?? ""}</Cell> },
+      ]}
+    />
   );
 }
