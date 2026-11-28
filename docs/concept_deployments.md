@@ -211,7 +211,7 @@ A deploy picks a **strategy**: how the new release replaces the one running. The
 |---|---|---|---|
 | `recreate` | — | `deploy_new` (the target's own `deploy`) → `retire_old` (skipped when the target has no such operation) | nothing |
 | `rolling` | `batch_percent` 25 (1–100), `pause_seconds` 60 | `replace` a batch, pause, … until 100% | `replace` |
-| `blue_green` | `bake_seconds` 300, `keep_old_seconds` 0 | `deploy_new` at weight 0 → `health` → `shift` 100 → bake → keep old → `retire_old` | `deploy_new`, `health`, `shift`, `retire_old` |
+| `blue_green` | `bake_seconds` 300, `keep_old_seconds` 0, `block_size` 100 (1–100), `swap_interval_seconds` 0, `monitored` true, `max_failures` 0 | `deploy_new` at weight 0 → `health` → `shift` `block_size`, then per swap pause `swap_interval_seconds` → `health` (when `monitored`) → `shift` the next block, until 100 → bake → keep old → `retire_old`; `max_failures` failed `health` steps are recorded as `health_tolerated` events and the plan goes on | `deploy_new`, `health`, `shift`, `retire_old` |
 | `canary` | `steps` `[{weight, pause_seconds}]`, default 5/300, 25/300, 50/300, 100/0; the last weight is 100 | `deploy_new` at weight 0 → per step `shift` weight → pause → `health` → `retire_old` | `deploy_new`, `shift`, `health`, `retire_old` |
 | `shadow` | `duration_seconds` 600 | `deploy_new` at weight 0 → `mirror` on → pause → `health` → `mirror` off → `retire_old` with `retire = "new"`: the shadow copy goes, the old version keeps serving | `deploy_new`, `mirror`, `health`, `retire_old` |
 
