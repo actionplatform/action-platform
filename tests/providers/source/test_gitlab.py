@@ -82,6 +82,44 @@ class DeleteRepositoryTest(unittest.TestCase):
 
         self.assertEqual(len(seen), 4)
 
+    def test_a_project_already_pending_deletion_is_removed_for_good(self):
+        pending = {
+            "id": 7,
+            "marked_for_deletion_on": "2026-11-29",
+            "path_with_namespace": "ada/playground-empty-deletion_scheduled-7",
+        }
+        seen = self.run_delete(
+            {
+                ("GET", "/projects/ada%2Fplayground-empty"): pending,
+                ("GET", "/projects/7"): pending,
+            }
+        )
+
+        self.assertNotIn(("DELETE", "/projects/7", (200, 202, 204)), seen)
+        self.assertEqual(
+            seen[-1][1],
+            "/projects/7?permanently_remove=true&full_path=ada%2Fplayground-empty-deletion_scheduled-7",
+        )
+
+    def test_already_marked_for_deletion_goes_on_to_the_permanent_removal(self):
+        seen = self.run_delete(
+            {
+                ("GET", "/projects/ada%2Fplayground-empty"): {"id": 7},
+                ("DELETE", "/projects/7"): ProviderError(
+                    "DELETE → 400: Project has already been marked for deletion"
+                ),
+                ("GET", "/projects/7"): {
+                    "marked_for_deletion_on": "2026-11-29",
+                    "path_with_namespace": "ada/x-deletion_scheduled-7",
+                },
+            }
+        )
+
+        self.assertEqual(
+            seen[-1][1],
+            "/projects/7?permanently_remove=true&full_path=ada%2Fx-deletion_scheduled-7",
+        )
+
     def test_a_missing_project_is_already_gone(self):
         seen = self.run_delete(
             {
