@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import fnmatch
+import logging
 from dataclasses import asdict
 from typing import Optional
 
 from action_platform.abc.source_host import ReadsRepository
+from action_platform.core import rest
 from action_platform.core.context import CommitRow, TagRow
+from action_platform.core.exception import ProviderError
 from action_platform.core.files import CONFIG_FILE, LAST_VERSION_FILE
 from action_platform.core.flow import gitflow
 from action_platform.core.flow.remote import RemoteRefs
@@ -17,11 +20,16 @@ from action_platform.core.release.release import STABLE_BRANCHES
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.snapshots import SnapshotStore
+from app.core.shared.urls import GitUrl
+from app.schemas import SourceCredentials
+from app.services.workspace.host import host_reader, host_refs
 from app.services.workspace.facts import same_toml
 from app.services.workspace.manifest import describe
-from app.services.workspace.snapshot import COMMITS
 
 VERSION_TAG = "v[0-9]*"
+COMMITS = 50
+
+log = logging.getLogger(__name__)
 
 
 class RemoteSnapshot:
@@ -103,6 +111,34 @@ class RemoteSnapshot:
             return False
 
         return found[0].get("refs_digest") == refs.digest
+
+
+def from_host(
+    registry: Registry,
+    configs: ConfigStore,
+    id: str,
+    credentials: Optional[SourceCredentials],
+) -> Optional[dict]:
+    """The snapshot of `id` built from its host; None when the host cannot read the repository or did not answer, leaving it to the clone."""
+    url = registry.get(id).url
+    repo = GitUrl(url).repo if url else None
+    reader = host_reader(credentials, repo) if repo else None
+
+    if reader is None or repo is None:
+        return None
+
+    try:
+        return RemoteSnapshot(registry, reader, repo, configs).take(
+            id, host_refs(url, credentials)
+        )
+    except rest.RateLimited:
+        raise
+    except ProviderError:
+        log.warning(
+            "snapshot of %s from the host failed; using the clone", id, exc_info=True
+        )
+
+        return None
 
 
 def _commit(c: CommitRow) -> dict:

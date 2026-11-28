@@ -1,4 +1,4 @@
-"""What several contexts need about one app: the repository it points at, its stored configuration, the tags of its clone."""
+"""What several contexts need about one app: the repository it points at and its stored configuration."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ from app.core.db.models import App
 from app.core.shared.urls import GitUrl
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
-from app.services.workspace.state import GitStateService
 
 
 class AppContext:
@@ -30,9 +29,3 @@ class AppContext:
 
     def config_of(self, app: App) -> Config:
         return self.configs.config_of(app.registry_id)
-
-    def tags_of(self, app: App) -> list[dict]:
-        try:
-            return GitStateService(self.registry).releases(app.registry_id)
-        except ActionPlatformError:
-            return []

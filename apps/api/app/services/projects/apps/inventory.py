@@ -21,7 +21,6 @@ from app.repositories.workspace.snapshots import SnapshotStore
 from app.schemas import InstallSpec, SourceCredentials
 from app.services.projects.apps.base import AppsBase
 from app.services.workspace.checkout import Workspaces
-from app.services.workspace.facts import AppFacts
 from app.services.workspace.host import host_reader
 from app.services.workspace.remote_snapshot import RemoteSnapshot
 from app.services.workspace.snapshot import SnapshotService
@@ -194,6 +193,3 @@ class AppInventory(AppsBase):
         SnapshotService(self.registry, self.configs).forget(id)
         self.registry.remove(id)
         Workspaces(self.registry).drop(id, Path(entry.path))
-
-    def detail(self, id: str) -> dict:
-        return AppFacts(self.registry, self.configs).detail(id)

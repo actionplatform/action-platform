@@ -9,6 +9,7 @@ same token through a credential helper injected via the environment.
 from __future__ import annotations
 
 from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Iterator, Optional
 
 from action_platform.core.config import Config
@@ -22,6 +23,9 @@ GIT_USERNAMES = {
     "gitlab": "oauth2",
     "bitbucket": "x-token-auth",
 }
+CREDENTIALS: ContextVar[Optional[SourceCredentials]] = ContextVar(
+    "ap_source_credentials", default=None
+)
 HELPER = '!f() { printf \'username=%s\\npassword=%s\\n\' "$AP_GIT_USER" "$AP_GIT_TOKEN"; }; f'
 
 
@@ -41,6 +45,11 @@ def apply(config: Config, creds: Optional[SourceCredentials]) -> Config:
     return config
 
 
+def current() -> Optional[SourceCredentials]:
+    """The credentials of the innermost `git_auth` block this code runs in."""
+    return CREDENTIALS.get()
+
+
 @contextmanager
 def git_auth(creds: Optional[SourceCredentials]) -> Iterator[None]:
     """Make every git subprocess in this block authenticate with `creds`.
@@ -57,6 +66,8 @@ def git_auth(creds: Optional[SourceCredentials]) -> Iterator[None]:
     if creds is None:
         yield
         return
+
+    held = CREDENTIALS.set(creds)
 
     env: dict[str, str] = {}
     origin = connection_origin(creds.kind, creds.base_url) if creds.token else None
@@ -85,3 +96,4 @@ def git_auth(creds: Optional[SourceCredentials]) -> Iterator[None]:
     finally:
         git.AUTH_ORIGIN.reset(scope)
         git.AUTH_ENV.reset(token)
+        CREDENTIALS.reset(held)
