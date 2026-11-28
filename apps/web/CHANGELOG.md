@@ -1,3 +1,8 @@
+## v0.51.0 — 2026-11-28
+
+### Features
+- **web:** the main menu collapses to the icon rail and expands to full labels with section groups, the organization name and the user name; toggle above the avatar or with `[`, tooltips on collapsed icons, choice kept in a cookie (#925)
+
 ## v0.50.0 — 2026-11-28
 
 ### Features
