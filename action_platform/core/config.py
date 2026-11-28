@@ -281,8 +281,8 @@ def _build_target(spec: TargetSpec) -> DeployTarget:
 
 
 def _dispatched_inner(spec: TargetSpec) -> DeployTarget:
-    """The provider a dispatched target verifies with; a job that takes the release as a parameter is started and followed without one."""
-    if spec.version_parameter and spec.kind not in _providers():
+    """The provider a dispatched target verifies with; a kind with none is started and followed, and its run's result is the deploy's."""
+    if spec.kind not in _providers():
         return wiring.builder("unverified_target")(spec.name)
 
     return _build_target(spec)

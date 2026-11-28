@@ -352,11 +352,11 @@ def test_a_jenkins_job_dispatches_a_kind_with_no_provider(tmp_path, monkeypatch)
     assert target.diagnose(context(tmp_path)).status == "unknown"
 
 
-def test_a_workflow_still_needs_a_provider_for_its_kind():
-    import pytest
-
-    from action_platform.core.exception import ConfigError
-
+def test_a_workflow_dispatches_a_kind_with_no_provider_on_the_tag(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr("action_platform.providers.deploy.dispatched.POLL_SECONDS", 0)
+    runner = FakeRunner(["running", "success"])
     config = Config.from_dict(
         {
             "project": {"name": "app"},
@@ -364,8 +364,8 @@ def test_a_workflow_still_needs_a_provider_for_its_kind():
             "deploy": {
                 "targets": [
                     {
-                        "name": "site",
-                        "kind": "aws/amplify",
+                        "name": "hostinger",
+                        "kind": "hostinger",
                         "run_by": "github_actions",
                         "workflow": "deploy.yml",
                     }
@@ -373,6 +373,41 @@ def test_a_workflow_still_needs_a_provider_for_its_kind():
             },
         }
     )
+    target = config.dispatched()[0]
+    target.runner = runner
 
-    with pytest.raises(ConfigError, match="no provider installed"):
-        config.dispatched()
+    result = target.deploy(context(tmp_path))
+
+    assert runner.started == [
+        ("deploy.yml", "v1.2.0", {"version": "1.2.0", "registry": "hostinger"})
+    ]
+    assert result.ok is True
+    assert result.url == "https://github.com/o/r/actions/runs/7"
+
+
+def test_a_failed_workflow_fails_a_kind_with_no_provider(tmp_path, monkeypatch):
+    monkeypatch.setattr("action_platform.providers.deploy.dispatched.POLL_SECONDS", 0)
+    runner = FakeRunner(["failure"])
+    config = Config.from_dict(
+        {
+            "project": {"name": "app"},
+            "source_host": {"kind": "github", "repo": "acme/app"},
+            "deploy": {
+                "targets": [
+                    {
+                        "name": "hostinger",
+                        "kind": "hostinger",
+                        "run_by": "github_actions",
+                        "workflow": "deploy.yml",
+                    }
+                ]
+            },
+        }
+    )
+    target = config.dispatched()[0]
+    target.runner = runner
+
+    result = target.deploy(context(tmp_path))
+
+    assert result.ok is False
+    assert "failure" in result.error
