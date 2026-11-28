@@ -6,7 +6,7 @@ const HEIGHT = 110;
 
 export function acceptedNote(accepted: Finding[]): string | null {
   if (accepted.length === 0) return null;
-  const parts = accepted.map((f) => `${f.package} in ${f.apps.map((a) => a.name).join(", ")}, until ${longDate(f.accepted_risk!.until)}${f.fixed_in ? "" : " — no compatible fix yet"}`);
+  const parts = accepted.map((f) => `${f.package} in ${f.apps.map((a) => a.name).join(", ")}${f.accepted_risk!.until ? `, until ${longDate(f.accepted_risk!.until)}` : ""}${f.fixed_in ? "" : " — no compatible fix yet"}`);
   return `${accepted.length} accepted ${accepted.length === 1 ? "risk" : "risks"}: ${parts.join("; ")}.`;
 }
 

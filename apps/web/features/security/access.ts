@@ -1,9 +1,4 @@
-import { ROLES } from "@/lib/permissions";
+type Grants = Record<string, boolean>;
 
-function atLeast(role: string | null, minimum: (typeof ROLES)[number]): boolean {
-  const have = ROLES.findIndex((r) => r === role);
-  return have !== -1 && have <= ROLES.indexOf(minimum);
-}
-
-export const canScan = (role: string | null) => atLeast(role, "developer");
-export const canAcceptRisk = (role: string | null) => atLeast(role, "admin");
+export const canScan = (grants: Grants) => !!grants["app.sync"];
+export const canAcceptRisk = (grants: Grants) => !!grants["project.manage"];

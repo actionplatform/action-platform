@@ -36,8 +36,8 @@ export default async function SecurityPage({ params, searchParams }: { params: P
           weeks={trend.weeks}
           accepted={everything.items.filter((f) => f.accepted_risk)}
           filter={filter}
-          canScan={canScan(session.role)}
-          canAccept={canAcceptRisk(session.role)}
+          canScan={canScan(session.grants)}
+          canAccept={canAcceptRisk(session.grants)}
         />
       </>
     );

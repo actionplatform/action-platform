@@ -31,7 +31,7 @@ const DESCRIPTION = "Known vulnerabilities in the dependencies of every app in t
 export function SecurityView({ projectId, report, apps, weeks, accepted, filter, canScan, canAccept }: Props) {
   const [picked, setPicked] = useState<string | null>(null);
   const selected = report.items.find((f) => key(f) === picked) ?? report.items[0] ?? null;
-  const never = report.scanned_at === null;
+  const never = !report.scanned_at;
   const sources = sourcesLabel([...new Set(apps.flatMap((a) => a.sources))]);
 
   const status = report.scanning ? (

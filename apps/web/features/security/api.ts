@@ -1,24 +1,13 @@
 import { client, unwrap } from "@/lib/api";
-import type { AppSecurity, Filter, Report, RiskInput, TrendWeek } from "./types";
+import type { Filter, RiskInput } from "./types";
 
-type Reply = { data?: unknown; error?: unknown; response: Response };
-type Http = {
-  GET: (path: string, init: unknown) => Promise<Reply>;
-  POST: (path: string, init: unknown) => Promise<Reply>;
-};
-
-const http = client as unknown as Http;
-const BASE = "/api/v1/projects/{project_id}/security";
-
-function at(projectId: string, query: Record<string, string | number> = {}) {
-  return { params: { path: { project_id: projectId }, query } };
-}
+const root = (projectId: string) => ({ project_id: projectId });
 
 export const security = {
   report: async (projectId: string, filter: Filter, page: number, perPage: number) =>
-    unwrap(await http.GET(BASE, at(projectId, { filter, page, per_page: perPage }))) as Report,
-  apps: async (projectId: string) => unwrap(await http.GET(`${BASE}/apps`, at(projectId))) as { items: AppSecurity[] },
-  trend: async (projectId: string, weeks = 5) => unwrap(await http.GET(`${BASE}/trend`, at(projectId, { weeks }))) as { weeks: TrendWeek[] },
-  scan: async (projectId: string) => unwrap(await http.POST(`${BASE}/scan`, at(projectId))) as { jobs: string[] },
-  accept: async (projectId: string, body: RiskInput) => unwrap(await http.POST(`${BASE}/risks`, { ...at(projectId), body })),
+    unwrap(await client.GET("/api/v1/projects/{project_id}/security", { params: { path: root(projectId), query: { filter, page, per_page: perPage } } })),
+  apps: async (projectId: string) => unwrap(await client.GET("/api/v1/projects/{project_id}/security/apps", { params: { path: root(projectId) } })),
+  trend: async (projectId: string, weeks = 5) => unwrap(await client.GET("/api/v1/projects/{project_id}/security/trend", { params: { path: root(projectId), query: { weeks } } })),
+  scan: async (projectId: string) => unwrap(await client.POST("/api/v1/projects/{project_id}/security/scan", { params: { path: root(projectId) } })),
+  accept: async (projectId: string, body: RiskInput) => unwrap(await client.POST("/api/v1/projects/{project_id}/security/risks", { params: { path: root(projectId) }, body })),
 };

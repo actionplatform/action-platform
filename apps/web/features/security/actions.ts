@@ -9,7 +9,7 @@ import type { RiskInput } from "./types";
 
 export async function scanProject(projectId: string): Promise<Result> {
   const { session } = await requireOrg();
-  if (!canScan(session.role)) return { ok: false, error: "Scanning needs the developer role or higher." };
+  if (!canScan(session.grants)) return { ok: false, error: "You do not have permission to scan this project." };
   try {
     await security.scan(projectId);
     refreshProject(projectId);
@@ -21,7 +21,7 @@ export async function scanProject(projectId: string): Promise<Result> {
 
 export async function acceptRisk(projectId: string, input: RiskInput): Promise<Result> {
   const { session } = await requireOrg();
-  if (!canAcceptRisk(session.role)) return { ok: false, error: "Accepting a risk needs the admin role." };
+  if (!canAcceptRisk(session.grants)) return { ok: false, error: "You do not have permission to accept a risk." };
   if (!input.reason.trim() || !input.until) return { ok: false, error: "Give a reason and an end date." };
   try {
     await security.accept(projectId, { ...input, reason: input.reason.trim() });

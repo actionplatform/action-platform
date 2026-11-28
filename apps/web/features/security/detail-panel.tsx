@@ -14,15 +14,15 @@ function Label({ children }: { children: string }) {
   return <h3 className="text-xs uppercase tracking-wide text-secondary">{children}</h3>;
 }
 
-export function RiskAcceptedTag({ until, className }: { until: string; className?: string }) {
-  return <span className={cn("text-xs text-muted-foreground", className)}>Risk accepted until {longDate(until)}</span>;
+export function RiskAcceptedTag({ until, className }: { until?: string | null; className?: string }) {
+  return <span className={cn("text-xs text-muted-foreground", className)}>Risk accepted{until ? ` until ${longDate(until)}` : ""}</span>;
 }
 
 export function DetailPanel({ projectId, finding, canAccept }: { projectId: string; finding: Finding; canAccept: boolean }) {
   const [accepting, setAccepting] = useState(false);
   const prs = finding.apps.filter((a) => a.fix_pr);
   const paths = finding.apps.filter((a) => a.path.length > 0);
-  const cvss = finding.cvss === null ? "CVSS —" : `CVSS ${finding.cvss.toFixed(1)}`;
+  const cvss = finding.cvss == null ? "CVSS —" : `CVSS ${finding.cvss.toFixed(1)}`;
 
   return (
     <aside aria-label="Vulnerability detail" className="flex min-w-0 flex-col gap-4 rounded-lg border border-border bg-surface p-4">

@@ -43,7 +43,7 @@ export function ByAppTable({ apps }: { apps: AppSecurity[] }) {
                 <Count n={a.high} strong="text-foreground/85" />
                 <Count n={a.medium} strong="text-foreground/70" />
                 <Count n={a.low} strong="text-foreground/55" />
-                <Td className="font-mono text-xs">{a.production ? `${a.production.scope} v${a.production.version.replace(/^v/, "")}` : <span className="text-muted-foreground">not deployed</span>}</Td>
+                <Td className="font-mono text-xs">{a.production ? `${a.production.scope} v${(a.production.version ?? "").replace(/^v/, "")}` : <span className="text-muted-foreground">not deployed</span>}</Td>
                 <Td className="text-[13px] text-secondary">{sourcesLabel(a.sources)}</Td>
               </tr>
             ))}
