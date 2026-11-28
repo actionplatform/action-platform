@@ -94,10 +94,16 @@ class Worker:
         concurrency: int = 1,
         kinds: Optional[list[str]] = None,
         org_cap: Optional[int] = ORG_CAP,
+        exclude: Optional[list[str]] = None,
     ) -> int:
-        """Claim and run jobs until the queue is empty (`once`) or forever; `concurrency` jobs at a time, each on its own thread, `kinds` to take only some, at most `org_cap` running at once per organization across every worker."""
+        """Claim and run jobs until the queue is empty (`once`) or forever; `concurrency` jobs at a time, each on its own thread, every kind but `exclude` or only `kinds`, at most `org_cap` running at once per organization across every worker."""
         self.org_cap = org_cap
-        wanted = [k for k in (kinds or list(self.handlers)) if k in self.handlers]
+        wanted = self.taken(kinds, exclude)
+
+        if not wanted:
+            raise ActionPlatformError(
+                "the worker takes no job kind: check --kinds and --exclude-kinds"
+            )
 
         if not once and SWEEP in wanted:
             self._schedule_sweep()
@@ -110,6 +116,23 @@ class Worker:
                 return self._run_serial(interval, once, wanted)
 
             return self._run_pool(interval, once, concurrency, wanted)
+
+    def taken(
+        self, kinds: Optional[list[str]] = None, exclude: Optional[list[str]] = None
+    ) -> list[str]:
+        """The registered kinds this worker claims: `kinds` or every one, less `exclude`."""
+        skip = set(exclude or ())
+
+        return [
+            k
+            for k in (kinds or sorted(self.handlers))
+            if k in self.handlers and k not in skip
+        ]
+
+    def unknown(self, *lists: Optional[list[str]]) -> list[str]:
+        return sorted(
+            {k for names in lists for k in names or () if k not in self.handlers}
+        )
 
     def _schedule_sweep(self) -> None:
         try:

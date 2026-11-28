@@ -27,7 +27,12 @@ def run(
     kinds: str = typer.Option(
         "",
         "--kinds",
-        help="Only these job kinds, comma-separated (e.g. deploy,destroy); default every kind",
+        help="Only these job kinds, comma-separated (e.g. sync,sync_sweep); default every kind",
+    ),
+    exclude_kinds: str = typer.Option(
+        "",
+        "--exclude-kinds",
+        help="Every job kind but these, comma-separated (e.g. sync,sync_sweep,protection_sweep)",
     ),
     org_cap: int = typer.Option(
         ORG_CAP,
@@ -63,11 +68,21 @@ def run(
         Secrets(settings.api.auth_secret) if settings.api.auth_secret else None,
         name or None,
     )
-    only = [k.strip() for k in kinds.split(",") if k.strip()] or None
+    only = _names(kinds) or None
+    skip = _names(exclude_kinds) or None
+    unknown = worker.unknown(only, skip)
+
+    if unknown:
+        typer.echo(f"unknown job kinds ignored: {', '.join(unknown)}", err=True)
+
     typer.echo(
         f"worker {worker.name} on {database.dialect}"
         + (f" · {concurrency} at a time" if concurrency > 1 else "")
-        + (f" · {', '.join(only)}" if only else "")
+        + (
+            f" · {', '.join(worker.taken(only, skip))}"
+            if only or skip
+            else " · every kind"
+        )
     )
     done = worker.run(
         interval=interval,
@@ -75,10 +90,15 @@ def run(
         concurrency=concurrency,
         kinds=only,
         org_cap=org_cap,
+        exclude=skip,
     )
 
     if once:
         typer.echo(f"{done} job(s) done")
+
+
+def _names(value: str) -> list[str]:
+    return [k.strip() for k in value.split(",") if k.strip()]
 
 
 def _check(database: Database, name: str) -> int:
