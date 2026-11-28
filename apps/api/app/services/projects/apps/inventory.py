@@ -9,6 +9,7 @@ from typing import Optional
 
 
 from action_platform.abc.source_host import ReadsRepository
+from action_platform.core import rest
 from action_platform.core.exception import ConfigError, ProviderError
 from action_platform.core.flow.remote import remote_refs
 from action_platform.core.scaffold.installer import InstallError, install
@@ -168,6 +169,8 @@ class AppInventory(AppsBase):
 
             if not snapshot.unchanged(id, refs):
                 snapshot.take(id, refs)
+        except rest.RateLimited:
+            raise
         except ProviderError:
             log.warning(
                 "sync of %s from the host failed; using the clone", id, exc_info=True

@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Optional
 
-from sqlalchemy import DateTime, ForeignKey, Index, Text, func
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db.models.base import KEY, SHORT, Base, now
@@ -116,3 +116,34 @@ class SigningKey(Base):
     private_sealed: Mapped[str] = mapped_column(Text, nullable=False)
     public_pem: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=now)
+
+
+class HostResponse(Base):
+    """The last answer of a code-host endpoint for an app, with the validators that let the host answer 304."""
+
+    __tablename__ = "host_response"
+
+    app_id: Mapped[str] = mapped_column(
+        KEY, ForeignKey("app.id", ondelete="CASCADE"), primary_key=True
+    )
+    key: Mapped[str] = mapped_column(SHORT, primary_key=True)
+    etag: Mapped[Optional[str]] = mapped_column(Text)
+    last_modified: Mapped[Optional[str]] = mapped_column(Text)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    stored_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=now, server_default=func.now()
+    )
+
+
+class HostBudget(Base):
+    """What a code-host credential has left of its API quota, as the last answer reported it."""
+
+    __tablename__ = "host_budget"
+
+    host_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    remaining: Mapped[Optional[int]] = mapped_column(Integer)
+    quota: Mapped[Optional[int]] = mapped_column(Integer)
+    reset_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    observed_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=now, server_default=func.now()
+    )

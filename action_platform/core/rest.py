@@ -5,8 +5,12 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.request
-from datetime import datetime, timezone
-from typing import Any, Callable, Optional
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from typing import Any, Callable, Mapping, Optional, Protocol
 
 from action_platform.core import destination
 from action_platform.core.exception import ProviderError
@@ -14,6 +18,100 @@ from action_platform.core.exception import ProviderError
 
 class Missing(ProviderError):
     """The host answered 404."""
+
+
+class RateLimited(ProviderError):
+    """The host refused because the quota of the credential is spent, until `reset_at`."""
+
+    def __init__(self, message: str, reset_at: Optional[datetime] = None) -> None:
+        super().__init__(message)
+        self.reset_at = reset_at
+
+
+@dataclass(frozen=True)
+class Limit:
+    remaining: Optional[int]
+    limit: Optional[int]
+    reset_at: Optional[datetime]
+
+
+@dataclass(frozen=True)
+class Cached:
+    etag: Optional[str]
+    last_modified: Optional[str]
+    body: Any
+
+
+class ResponseCache(Protocol):
+    def load(self, url: str) -> Optional[Cached]: ...
+
+    def store(self, url: str, cached: Cached) -> None: ...
+
+
+class Meter(Protocol):
+    def observe(self, limit: Limit) -> None: ...
+
+
+@dataclass(frozen=True)
+class Transport:
+    cache: Optional[ResponseCache] = None
+    meter: Optional[Meter] = None
+
+
+_transport: ContextVar[Transport] = ContextVar("rest_transport", default=Transport())
+
+
+@contextmanager
+def transport(
+    cache: Optional[ResponseCache] = None, meter: Optional[Meter] = None
+) -> Iterator[None]:
+    """Within the block, GETs revalidate against `cache` (a 304 costs no quota on GitHub) and every answer's quota headers reach `meter`."""
+    token = _transport.set(Transport(cache, meter))
+
+    try:
+        yield
+    finally:
+        _transport.reset(token)
+
+
+def limit_of(headers: Mapping[str, str]) -> Optional[Limit]:
+    """The quota a response reports: `X-RateLimit-*` (GitHub), `RateLimit-*` (GitLab), `Retry-After`."""
+
+    def number(*names: str) -> Optional[int]:
+        for name in names:
+            value = headers.get(name)
+
+            if value is not None and value.strip().lstrip("-").isdigit():
+                return int(value)
+
+        return None
+
+    remaining = number("x-ratelimit-remaining", "ratelimit-remaining")
+    reset = number("x-ratelimit-reset", "ratelimit-reset")
+    retry = number("retry-after")
+    reset_at = None
+
+    if reset is not None:
+        reset_at = datetime.fromtimestamp(reset, timezone.utc).replace(tzinfo=None)
+    elif retry is not None:
+        reset_at = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(
+            seconds=retry
+        )
+
+    if remaining is None and reset_at is None:
+        return None
+
+    if remaining is None and retry is not None:
+        remaining = 0
+
+    return Limit(remaining, number("x-ratelimit-limit", "ratelimit-limit"), reset_at)
+
+
+def _spent(code: int, limit: Optional[Limit], detail: str) -> bool:
+    if code not in (403, 429) or limit is None:
+        return False
+
+    return limit.remaining == 0 or "rate limit" in detail.lower()
 
 
 def call(
@@ -24,6 +122,15 @@ def call(
     ok: tuple[int, ...] = (200, 201, 204),
 ) -> Any:
     data = json.dumps(body).encode() if body is not None else None
+    current = _transport.get()
+    cached = current.cache.load(url) if current.cache and method == "GET" else None
+    revalidate = {}
+
+    if cached is not None and cached.etag:
+        revalidate["if-none-match"] = cached.etag
+    elif cached is not None and cached.last_modified:
+        revalidate["if-modified-since"] = cached.last_modified
+
     req = urllib.request.Request(
         url,
         data=data,
@@ -32,6 +139,7 @@ def call(
             "accept": "application/json",
             "user-agent": "action-platform",
             **({"content-type": "application/json"} if data is not None else {}),
+            **revalidate,
             **headers,
         },
     )
@@ -39,12 +147,24 @@ def call(
     try:
         with destination.urlopen(req, timeout=60) as res:
             raw = res.read()
+            _observe(current, res.headers)
 
             if res.status not in ok:
                 raise ProviderError(f"{method} {url} → {res.status}")
 
-            return json.loads(raw) if raw else None
+            parsed = json.loads(raw) if raw else None
+            etag, modified = res.headers.get("etag"), res.headers.get("last-modified")
+
+            if current.cache and method == "GET" and (etag or modified):
+                current.cache.store(url, Cached(etag, modified, parsed))
+
+            return parsed
     except urllib.error.HTTPError as e:
+        _observe(current, e.headers)
+
+        if e.code == 304 and cached is not None:
+            return cached.body
+
         raw = e.read().decode(errors="replace")
         try:
             payload = json.loads(raw)
@@ -58,11 +178,29 @@ def call(
         except ValueError:
             detail = raw or e.reason
 
+        limit = limit_of(e.headers)
+
+        if _spent(e.code, limit, str(detail)):
+            raise RateLimited(
+                f"{method} {url} → {e.code}: {detail}",
+                limit.reset_at if limit else None,
+            ) from e
+
         error = Missing if e.code == 404 else ProviderError
 
         raise error(f"{method} {url} → {e.code}: {detail}") from e
     except urllib.error.URLError as e:
         raise ProviderError(f"cannot reach {url}: {e.reason}") from e
+
+
+def _observe(current: Transport, headers: Mapping[str, str]) -> None:
+    if current.meter is None:
+        return
+
+    limit = limit_of(headers)
+
+    if limit is not None:
+        current.meter.observe(limit)
 
 
 def text(url: str, headers: dict[str, str]) -> Optional[str]:

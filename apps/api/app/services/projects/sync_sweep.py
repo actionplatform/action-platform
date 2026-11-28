@@ -11,6 +11,7 @@ from sqlalchemy import or_, select
 from app.core.db.database import Database
 from app.core.db.models import App, Job, Project
 from app.core.shared.clock import now
+from app.repositories.integrations.host_budget import blocked_until, host_key_of
 
 SWEEP = "sync_sweep"
 SWEEP_EVERY = timedelta(minutes=1)
@@ -22,6 +23,9 @@ INTERVALS = (
 )
 COLD = timedelta(hours=6)
 NEVER = timedelta(hours=1)
+RATE_LIMIT_PAUSE = timedelta(minutes=15)
+WEBHOOK_WINDOW = timedelta(days=7)
+SAFETY_NET = timedelta(hours=6)
 
 
 def interval(last_change: Optional[datetime], at: datetime) -> timedelta:
@@ -31,6 +35,16 @@ def interval(last_change: Optional[datetime], at: datetime) -> timedelta:
     age = at - last_change
 
     return next((every for within, every in INTERVALS if age < within), COLD)
+
+
+def webhook_connected(app: App, at: datetime) -> bool:
+    return app.last_webhook_at is not None and at - app.last_webhook_at < WEBHOOK_WINDOW
+
+
+def webhook_seen(app: App, at: datetime) -> None:
+    """A delivery just reached the app: the sweep only checks on it again as a safety net."""
+    app.last_webhook_at = at
+    app.next_sync_at = at + SAFETY_NET
 
 
 class SyncSweep:
@@ -61,9 +75,27 @@ class SyncSweep:
                 .limit(BATCH)
             ).all()
             wanted = []
+            deferred = 0
+            blocked: dict[str, Optional[datetime]] = {}
 
             for app, organization_id in due:
+                key = host_key_of(organization_id, app.source_host_id)
+
+                if key not in blocked:
+                    blocked[key] = blocked_until(self.database, key, at)
+
+                if blocked[key] is not None:
+                    app.next_sync_at = blocked[key] + timedelta(
+                        seconds=random.uniform(0, 60)
+                    )
+                    deferred += 1
+                    continue
+
                 every = interval(app.last_change_at, at)
+
+                if webhook_connected(app, at):
+                    every = max(every, SAFETY_NET)
+
                 app.next_sync_at = at + every + every * random.uniform(0, 0.1)
                 wanted.append((app.id, app.registry_id, organization_id))
 
@@ -78,7 +110,16 @@ class SyncSweep:
                 dedupe_key="sync",
             )
 
-        return {"apps": len(wanted)}
+        return {"apps": len(wanted), "deferred": deferred}
+
+    def defer(self, app_id: str, until: datetime) -> None:
+        """The host's quota is spent: try this app again once it is back."""
+        with self.database.session() as s:
+            app = s.get(App, app_id)
+
+            if app is not None:
+                app.next_sync_at = until + timedelta(seconds=random.uniform(0, 60))
+                s.commit()
 
     def changed(self, app_id: str) -> None:
         """The app just changed: sync it soon again."""
@@ -89,7 +130,9 @@ class SyncSweep:
 
             if app is not None:
                 app.last_change_at = at
-                app.next_sync_at = at + interval(at, at)
+                app.next_sync_at = at + (
+                    SAFETY_NET if webhook_connected(app, at) else interval(at, at)
+                )
                 s.commit()
 
 

@@ -17,7 +17,9 @@ from app.core.shared.urls import GitUrl
 from app.repositories.projects import ProjectsRepository
 from app.repositories.workspace.registry import Registry
 from app.services.integrations.hosts.directory import IntegrationsDirectory
+from app.core.shared.clock import now
 from app.services.jobs import JobQueue
+from app.services.projects.sync_sweep import webhook_seen
 
 GITHUB_EVENTS = {"push", "pull_request", "release", "workflow_run", "create", "delete"}
 GITLAB_EVENTS = {
@@ -90,8 +92,11 @@ class Webhooks:
             return {"event": delivery.event, "repo": delivery.repo, "queued": []}
 
         queued = []
+        at = now()
 
         for app, org in self._apps_for(organization_id, delivery.repo, delivery.kind):
+            webhook_seen(app, at)
+            self.db.commit()
             job = self.queue.enqueue(
                 "sync",
                 {
