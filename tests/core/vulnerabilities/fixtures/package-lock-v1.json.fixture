@@ -1,0 +1,9 @@
+{
+  "name": "old",
+  "lockfileVersion": 1,
+  "dependencies": {
+    "lodash": {"version": "4.17.20"},
+    "express": {"version": "4.17.1", "requires": {"qs": "6.7.0"},
+      "dependencies": {"qs": {"version": "6.7.0"}}}
+  }
+}

@@ -26,7 +26,7 @@ _locks: dict[str, tuple[str, ...]] = {}
 
 
 def register(kind: str, factory: Factory, locks: Iterable[str] = ()) -> None:
-    """`locks` names what a job of `kind` holds while it runs: `workspace` (the app's clone), `protection`, `deploy` (the app and the job's scope)."""
+    """`locks` names what a job of `kind` holds while it runs: `workspace` (the app's clone), `protection`, `security`, `deploy` (the app and the job's scope)."""
     _factories[kind] = factory
     _locks[kind] = tuple(locks)
 

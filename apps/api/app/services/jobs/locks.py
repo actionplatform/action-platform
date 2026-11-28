@@ -1,4 +1,4 @@
-"""Locks a job holds while it runs, one per resource it uses — the app's clone, its protection, a deployment to one scope — across threads, workers and hosts sharing the database."""
+"""Locks a job holds while it runs, one per resource it uses — the app's clone, its protection, its security scan, a deployment to one scope — across threads, workers and hosts sharing the database."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ NAMESPACE = 7_788_002
 WORKSPACE = "workspace"
 PROTECTION = "protection"
 DEPLOY = "deploy"
+SECURITY = "security"
 log = logging.getLogger(__name__)
 
 _local: dict[str, threading.Lock] = {}

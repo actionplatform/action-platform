@@ -45,8 +45,15 @@ from app.core.db.models.protection import (
     ProtectionEvent,
 )
 from app.core.db.models.scopes import Scope
+from app.core.db.models.security import (
+    AcceptedRisk,
+    SecurityScan,
+    VulnerabilityFinding,
+    VulnerabilityRecord,
+)
 
 __all__ = [
+    "AcceptedRisk",
     "Account",
     "ApiToken",
     "ApiTokenClient",
@@ -82,6 +89,7 @@ __all__ = [
     "RegistryEntry",
     "Release",
     "Scope",
+    "SecurityScan",
     "ReleaseReadiness",
     "SHORT",
     "Session",
@@ -94,6 +102,8 @@ __all__ = [
     "TemplateSource",
     "User",
     "Verification",
+    "VulnerabilityFinding",
+    "VulnerabilityRecord",
     "Worker",
     "now",
 ]

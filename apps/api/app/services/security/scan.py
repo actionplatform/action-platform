@@ -1,0 +1,322 @@
+"""One app scanned: its lockfiles read from the code host without a clone at the default branch and at the release each scope runs, matched against OSV.dev, the findings kept."""
+
+from __future__ import annotations
+
+import json
+import logging
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+
+from sqlalchemy import select
+
+from action_platform.abc.source_host import ReadsRepository
+from action_platform.core import rest
+from action_platform.core.exception import ActionPlatformError
+from action_platform.core.vulnerabilities import (
+    Finding,
+    Hit,
+    Inventory,
+    OsvClient,
+    Scanner,
+    findings,
+)
+from app.core.db.database import Database
+from app.core.db.models import App, Deployment, Organization, Project, Release
+from app.core.shared.clock import now
+from app.core.shared.urls import GitUrl
+from app.repositories.configuration.config_store import ConfigStore
+from app.repositories.integrations.host_budget import (
+    QuotaMeter,
+    ResponseStore,
+    host_key_of,
+)
+from app.repositories.security import Place, SecurityStore, Seen
+from app.repositories.workspace.registry import Registry
+from app.schemas import SourceCredentials
+from app.services.integrations.hosts.directory import IntegrationsDirectory
+from app.services.workspace.host import host_reader, host_refs
+
+NO_LOCKFILE = "no lockfile found"
+log = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class Outcome:
+    places: list[Place]
+    lockfiles: list[str]
+    findings: int
+    error: str | None = None
+    rate_limited_until: datetime | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "places": [p.as_dict() for p in self.places],
+            "lockfiles": self.lockfiles,
+            "findings": self.findings,
+            "error": self.error,
+            "rate_limited_until": self.rate_limited_until.isoformat()
+            if self.rate_limited_until
+            else None,
+        }
+
+
+def deployed(db: Any, app_id: str) -> dict[str, tuple[str, str | None]]:
+    """Each scope the app was deployed to with success, and the version and tag it runs now."""
+    rows = db.execute(
+        select(Deployment.stage, Deployment.version, Release.tag)
+        .outerjoin(Release, Release.id == Deployment.release_id)
+        .where(
+            Deployment.app_id == app_id,
+            Deployment.status == "success",
+            Deployment.stage.is_not(None),
+        )
+        .order_by(Deployment.finished_at.desc(), Deployment.started_at.desc())
+    )
+    out: dict[str, tuple[str, str | None]] = {}
+
+    for stage, version, tag in rows:
+        if stage and stage not in out:
+            out[stage] = (version, tag)
+
+    return out
+
+
+def tag_candidates(version: str, tag: str | None) -> list[str]:
+    if tag:
+        return [tag]
+
+    if not version:
+        return []
+
+    return [version] if version.startswith("v") else [f"v{version}", version]
+
+
+class SecurityScan:
+    def __init__(
+        self,
+        database: Database,
+        sealer: Any,
+        registry: Registry,
+        configs: ConfigStore | None = None,
+        osv: OsvClient | None = None,
+    ) -> None:
+        self.database = database
+        self.sealer = sealer
+        self.registry = registry
+        self.configs = configs or ConfigStore(database)
+        self.osv = osv or OsvClient()
+
+    def run(self, app_id: str) -> Outcome:
+        with self.database.session() as db:
+            app = db.get(App, app_id)
+
+            if app is None:
+                raise ActionPlatformError(f"no app {app_id}")
+
+            project = db.get(Project, app.project_id)
+            organization = db.get(Organization, project.organization_id)
+            directory = IntegrationsDirectory(db, self.sealer)
+            creds = directory.credentials_for(
+                organization.id, directory.app_host_id(organization.id, app)
+            )
+            credentials = SourceCredentials(**creds.as_dict()) if creds else None
+            scopes = deployed(db, app.id)
+            host_key = host_key_of(organization.id, app.source_host_id)
+
+        repo, url, branch = self._where(app, credentials)
+        reader = host_reader(credentials, repo)
+        at = now()
+
+        if reader is None:
+            kind = credentials.kind if credentials else "no connected host"
+            return self._failed(
+                app.id,
+                at,
+                f"the platform cannot read {repo or 'the repository'} on {kind}",
+            )
+
+        meter = QuotaMeter(self.database, host_key)
+
+        try:
+            with rest.transport(
+                cache=ResponseStore(self.database, app.id), meter=meter
+            ):
+                if not branch:
+                    branch = host_refs(url, credentials).default_branch or "main"
+
+                read, known = self._read(reader, repo, app, branch, scopes)
+        except rest.RateLimited as e:
+            until = e.reset_at
+            return self._failed(
+                app.id,
+                at,
+                "the code host's quota is spent"
+                + (f" until {until.isoformat()}" if until else ""),
+                until,
+            )
+        except ActionPlatformError as e:
+            return self._failed(app.id, at, f"cannot read {repo}: {e}")
+        finally:
+            meter.flush()
+
+        lockfiles = sorted({f for _, inv in read for f in inv.lockfiles})
+
+        if not lockfiles:
+            return self._failed(app.id, at, NO_LOCKFILE, places=known)
+
+        packages = list({p.key: p for _, inv in read for p in inv.packages}.values())
+
+        try:
+            found = findings(packages, self.osv, self._cached)
+        except ActionPlatformError as e:
+            return self._failed(
+                app.id, at, f"OSV.dev did not answer: {e}", places=known
+            )
+
+        self._keep(found, at)
+        by_key: dict[tuple[str, str, str], list[Finding]] = {}
+
+        for item in found:
+            by_key.setdefault(item.package.key, []).append(item)
+
+        total = 0
+
+        with self.database.session() as db:
+            store = SecurityStore(db)
+
+            for place, inventory in read:
+                seen = [
+                    _seen(pkg, item)
+                    for pkg in inventory.packages
+                    for item in by_key.get(pkg.key, ())
+                ]
+                total += len(seen)
+                store.apply(app.id, place, seen, at)
+
+            store.forget_places(app.id, known, at)
+            store.scanned(app.id, at, known, lockfiles, None)
+            db.commit()
+
+        return Outcome(known, lockfiles, total)
+
+    def _where(
+        self, app: App, credentials: SourceCredentials | None
+    ) -> tuple[str, str, str]:
+        data = self.configs.get(app.registry_id) or {}
+        repo = str((data.get("source_host") or {}).get("repo") or "")
+
+        try:
+            entry = self.registry.get(app.registry_id)
+            url, branch = entry.url, entry.default_branch
+        except ActionPlatformError:
+            url, branch = "", ""
+
+        if not repo and url:
+            repo = GitUrl(url).repo
+
+        return repo, url, branch
+
+    def _roots(self, app: App) -> list[str]:
+        try:
+            components = self.configs.config_of(app.registry_id).components
+        except ActionPlatformError:
+            return [""]
+
+        return [""] + [
+            c.path.strip("/")
+            for c in components.values()
+            if c.path and c.path.strip("/") not in ("", ".")
+        ]
+
+    def _read(
+        self,
+        reader: ReadsRepository,
+        repo: str,
+        app: App,
+        branch: str,
+        scopes: dict[str, tuple[str, str | None]],
+    ) -> tuple[list[tuple[Place, Inventory]], list[Place]]:
+        """What each place holds; a scope whose release cannot be read is still known, so its findings are neither refreshed nor fixed."""
+        scanner = Scanner(reader, repo)
+        roots = self._roots(app)
+        main = Place("branch", branch, branch)
+        read = [(main, scanner.inventory(branch, roots))]
+        known = [main]
+
+        for scope, (version, tag) in sorted(scopes.items()):
+            candidates = tag_candidates(version, tag)
+            place = Place("scope", scope, candidates[0] if candidates else "", version)
+            known.append(place)
+
+            for ref in candidates:
+                inventory = scanner.inventory(ref, roots)
+
+                if inventory.lockfiles:
+                    read.append((Place("scope", scope, ref, version), inventory))
+                    break
+
+        return read, known
+
+    def _cached(self, hit: Hit) -> dict[str, Any] | None:
+        with self.database.session() as db:
+            row = SecurityStore(db).record(hit.id)
+
+            if row is None or (hit.modified and row.modified != hit.modified):
+                return None
+
+            return json.loads(row.data)
+
+    def _keep(self, found: list[Finding], at: datetime) -> None:
+        records = {f.advisory.osv_id: f for f in found}
+
+        if not records:
+            return
+
+        with self.database.session() as db:
+            store = SecurityStore(db)
+
+            for osv_id, item in records.items():
+                row = store.record(osv_id)
+
+                if row is None or row.modified != item.advisory.modified:
+                    store.keep_record(osv_id, item.advisory.modified, item.record, at)
+
+            db.commit()
+
+    def _failed(
+        self,
+        app_id: str,
+        at: datetime,
+        error: str,
+        until: datetime | None = None,
+        places: list[Place] | None = None,
+    ) -> Outcome:
+        with self.database.session() as db:
+            SecurityStore(db).scanned(app_id, at, places or [], [], error)
+            db.commit()
+
+        log.info("security scan of %s: %s", app_id, error)
+
+        return Outcome(places or [], [], 0, error, until)
+
+
+def _seen(pkg: Any, item: Finding) -> Seen:
+    a = item.advisory
+
+    return Seen(
+        ecosystem=pkg.ecosystem,
+        package=pkg.name,
+        package_version=pkg.version,
+        manifest=pkg.manifest,
+        direct=pkg.direct,
+        path=pkg.path,
+        vuln_id=a.id,
+        osv_id=a.osv_id,
+        aliases=a.aliases,
+        summary=a.summary,
+        severity=a.severity,
+        score=a.score,
+        fix=a.fix,
+        references=a.references,
+    )
