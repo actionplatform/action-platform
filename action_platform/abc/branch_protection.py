@@ -31,3 +31,7 @@ class BranchProtection(ABC):
     def contexts(self, origin: str) -> tuple[str, ...]:
         """Status contexts reported on recent pull requests by a CI living at `origin` (a Jenkins, say)."""
         return ()
+
+    def signature(self) -> Optional[str]:
+        """What decides whether the host can enforce rules on this repository at all (visibility, plan), cheap to read; None when the host cannot tell."""
+        return None

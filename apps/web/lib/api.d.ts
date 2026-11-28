@@ -4294,6 +4294,7 @@ export interface components {
             changed_by?: string | null;
             bypass?: string | null;
             fix?: components["schemas"]["ProtectionFix"] | null;
+            unavailable?: string | null;
         };
         PullRequestPage: {
             items: components["schemas"]["PullRequestRow"][];

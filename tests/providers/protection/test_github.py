@@ -13,6 +13,7 @@ from action_platform.core.flow.protection import (
 )
 from action_platform.providers.protection.github import (
     NAMES_RULESET,
+    PLAN_UNAVAILABLE,
     RULESET,
     GithubProtection,
 )
@@ -163,8 +164,38 @@ class ApplyTest(unittest.TestCase):
         state = GithubProtection(REPO, "t", app=APP, send=sim.host).apply(policy())
 
         self.assertFalse(state.active)
-        self.assertIn("Upgrade to GitHub Pro", state.error)
+        self.assertEqual(state.unavailable, "plan")
+        self.assertEqual(state.error, PLAN_UNAVAILABLE)
+        self.assertEqual(state.signature, "public:team")
         self.assertTrue(all(r.mode == INACTIVE for r in state.rules))
+
+    def test_another_403_is_not_a_plan_limit(self):
+        sim = GithubSimulator()
+        sim.host.routes[("GET", f"{BASE}/rulesets?includes_parents=false")] = refused(
+            403, "Resource not accessible by integration"
+        )
+        state = GithubProtection(REPO, "t", app=APP, send=sim.host).apply(policy())
+
+        self.assertIsNone(state.unavailable)
+        self.assertIn("Resource not accessible", state.error)
+
+    def test_the_signature_reads_visibility_and_plan_in_two_gets(self):
+        sim = GithubSimulator(plan="free")
+        sim.host.routes[("GET", BASE)] = {
+            "private": True,
+            "owner": {"login": "acme", "type": "Organization"},
+        }
+        provider = GithubProtection(REPO, "t", app=APP, send=sim.host)
+
+        self.assertEqual(provider.signature(), "private:free")
+        self.assertEqual(len(sim.host.calls), 2)
+
+        sim.host.routes[("GET", BASE)] = {
+            "private": False,
+            "owner": {"login": "acme", "type": "Organization"},
+        }
+
+        self.assertEqual(provider.signature(), "public:free")
 
 
 class DriftTest(unittest.TestCase):

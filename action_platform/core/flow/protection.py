@@ -18,6 +18,8 @@ NATIVE = "native"
 CHECK = "check"
 INACTIVE = "inactive"
 
+UNAVAILABLE_PLAN = "plan"
+
 DIRECT_PUSH = "direct_push"
 FORCE_PUSH = "force_push"
 DELETION = "deletion"
@@ -147,6 +149,8 @@ class ProtectionState:
     error: Optional[str] = None
     changed_by: Optional[str] = None
     bypass: Optional[str] = None
+    unavailable: Optional[str] = None
+    signature: Optional[str] = None
 
     @property
     def active(self) -> bool:
@@ -177,6 +181,8 @@ class ProtectionState:
             "error": self.error,
             "changed_by": self.changed_by,
             "bypass": self.bypass,
+            "unavailable": self.unavailable,
+            "signature": self.signature,
         }
 
     @classmethod
@@ -194,6 +200,8 @@ class ProtectionState:
             error=data.get("error"),
             changed_by=data.get("changed_by"),
             bypass=data.get("bypass"),
+            unavailable=data.get("unavailable"),
+            signature=data.get("signature"),
         )
 
 

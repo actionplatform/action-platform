@@ -30,6 +30,7 @@ class ProtectionState(BaseModel):
     changed_by: Optional[str] = None
     bypass: Optional[str] = None
     fix: Optional[ProtectionFix] = None
+    unavailable: Optional[str] = None
 
 
 class Protection(BaseModel):
