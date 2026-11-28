@@ -86,6 +86,38 @@ class ScopesTest(GateCase):
         missing = self.client.delete(f"{self.base}/staging", headers=self.h())
         self.assertEqual(missing.status_code, 404)
 
+    def test_a_scope_without_kind_takes_the_kind_of_the_project_type(self):
+        from app.repositories.configuration.config_store import ConfigStore
+
+        ConfigStore(self.app.state.db).set(
+            self.registry_id, {"project": {"name": "demo", "type": "desktop"}}
+        )
+
+        self.assertEqual(
+            self.client.get(self.base, headers=self.h()).json()["default_kind"],
+            "library",
+        )
+
+        self.scope("releases", "low")
+        created = self.client.post(
+            self.base,
+            json={"name": "web", "kind": "web", "criticality": "low"},
+            headers=self.h(),
+        ).json()["items"]
+        kinds = {s["name"]: s["kind"] for s in created}
+        self.assertEqual(kinds, {"releases": "library", "web": "web"})
+
+        updated = self.client.put(
+            f"{self.base}/releases", json={"criticality": "high"}, headers=self.h()
+        ).json()["items"]
+        row = next(s for s in updated if s["name"] == "releases")
+        self.assertEqual((row["kind"], row["criticality"]), ("library", "high"))
+
+    def test_an_app_without_a_type_defaults_to_web(self):
+        self.assertEqual(
+            self.client.get(self.base, headers=self.h()).json()["default_kind"], "web"
+        )
+
     def test_a_deploy_needs_an_existing_scope_and_scope_is_an_alias_of_stage(self):
         self.scope("prod", "high")
         headers = self.h()

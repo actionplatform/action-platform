@@ -135,7 +135,12 @@ class MatrixView:
                 for s in self.m.services
             ],
             "types": [
-                {"id": t.id, "label": t.label, "description": t.description}
+                {
+                    "id": t.id,
+                    "label": t.label,
+                    "description": t.description,
+                    "scope_kind": t.scope_kind,
+                }
                 for t in self.m.type_infos
             ],
             "stacks": [

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.config import Config
 from action_platform.core.exception import ConfigError
+from action_platform.core.project_types import DEFAULT_SCOPE_KIND, scope_kind_for
 from action_platform.core.scopes import CRITICALITIES, KINDS, ScopeSpec, parse_scopes
 from app.core.db.models import App, Scope
 from app.core.errors import Conflict, Invalid, NotFound
@@ -40,8 +41,12 @@ class ScopesService:
 
         return row
 
+    def default_kind(self, app: App) -> str:
+        """The kind a new scope takes when none is given: the default of the app's project type."""
+        return scope_kind_for(self.configs.config_of(app.registry_id).project_type)
+
     def create(self, app: App, body: dict[str, Any], user_id: str | None) -> Scope:
-        spec = self._spec(body)
+        spec = self._spec({**body, "kind": body.get("kind") or self.default_kind(app)})
 
         if self.store.get(app.id, spec.name) is not None:
             raise Conflict(f"scope {spec.name!r} exists")
@@ -50,7 +55,7 @@ class ScopesService:
 
     def update(self, app: App, name: str, body: dict[str, Any]) -> Scope:
         row = self.get(app, name)
-        spec = self._spec({**body, "name": name})
+        spec = self._spec({**body, "name": name, "kind": body.get("kind") or row.kind})
 
         return self.store.update(row, spec)
 
@@ -76,7 +81,7 @@ class ScopesService:
 
         item = {
             "name": name,
-            "kind": body.get("kind") or "web",
+            "kind": body.get("kind") or DEFAULT_SCOPE_KIND,
             "criticality": body.get("criticality") or "low",
         }
 

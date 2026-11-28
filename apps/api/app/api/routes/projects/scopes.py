@@ -33,7 +33,9 @@ def _row(scope: Scope) -> schemas.ScopeRow:
 
 def _page(service: ScopesService, app) -> schemas.Scopes:
     return schemas.Scopes(
-        items=[_row(s) for s in service.of(app)], **ScopesService.vocabulary()
+        items=[_row(s) for s in service.of(app)],
+        default_kind=service.default_kind(app),
+        **ScopesService.vocabulary(),
     )
 
 
