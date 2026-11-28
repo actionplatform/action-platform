@@ -21,7 +21,7 @@ from action_platform.core.context import (
     TagRow,
 )
 from action_platform.core.exception import ProviderError
-from action_platform.providers.source import rest
+from action_platform.core import rest
 
 
 class SourceGitlab(SourceHost):

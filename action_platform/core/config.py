@@ -13,7 +13,7 @@ from action_platform.abc.ci_runner import CIRunner
 from action_platform.abc.deploy_target import DeployTarget
 from action_platform.abc.release_strategy import ReleaseStrategy
 from action_platform.abc.source_host import SourceHost
-from action_platform.core import module
+from action_platform.core import module, wiring
 from action_platform.core.exception import ConfigError
 from action_platform.core.flow.protection import ProtectionSpec
 from action_platform.core.release import strategies
@@ -21,13 +21,6 @@ from action_platform.core.release.components import parse as parse_components
 from action_platform.core.scopes import ScopeSpec, parse_scopes
 from action_platform.core.targets import TargetSpec, parse_targets
 from action_platform.options import SourceTokens
-from action_platform.providers.ci.factory import build_ci_runner
-from action_platform.providers.deploy import BUILTIN_DEPLOY_TARGETS
-from action_platform.providers.deploy.dispatched import (
-    DispatchedTarget,
-    UnverifiedTarget,
-)
-from action_platform.providers.source import build_source_host
 
 
 class Config:
@@ -137,7 +130,7 @@ class Config:
     ) -> list[DeployTarget]:
         """The targets a CI runs for the platform — `run_by = "github_actions"`, a CI server's job with `observe = false` and the like — each wrapped so a deploy starts the run and follows it; `keep` picks which before they are built."""
         return [
-            DispatchedTarget(
+            wiring.builder("dispatched_target")(
                 _dispatched_inner(spec),
                 self._runner_for(spec),
                 spec.job if spec.server else spec.workflow,
@@ -165,7 +158,7 @@ class Config:
                 f"{spec.name} is run by {spec.run_by}, but platform.toml names no source host"
             )
 
-        return build_ci_runner(
+        return wiring.builder("ci_runner")(
             spec.run_by,
             repo=self.source_host.repo,
             token=self.source_host.token,
@@ -257,7 +250,7 @@ def _build_source_host(cfg: dict, tokens: SourceTokens) -> SourceHost | None:
     if not kind:
         return None
 
-    return build_source_host(
+    return wiring.builder("source_host")(
         kind,
         cfg.get("repo", ""),
         cfg.get("base_url"),
@@ -267,7 +260,7 @@ def _build_source_host(cfg: dict, tokens: SourceTokens) -> SourceHost | None:
 
 
 def _providers() -> dict[str, type]:
-    return {**BUILTIN_DEPLOY_TARGETS, **module.load_deploy_targets()}
+    return {**wiring.builder("deploy_targets")(), **module.load_deploy_targets()}
 
 
 def _build_target(spec: TargetSpec) -> DeployTarget:
@@ -290,7 +283,7 @@ def _build_target(spec: TargetSpec) -> DeployTarget:
 def _dispatched_inner(spec: TargetSpec) -> DeployTarget:
     """The provider a dispatched target verifies with; a job that takes the release as a parameter is started and followed without one."""
     if spec.version_parameter and spec.kind not in _providers():
-        return UnverifiedTarget(spec.name)
+        return wiring.builder("unverified_target")(spec.name)
 
     return _build_target(spec)
 

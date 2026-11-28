@@ -60,12 +60,23 @@ forbidden_modules =
     app
 
 [importlinter:contract:core-protocols]
-name = core reaches plugins, mcp, cli and remote only through its ports
+name = core reaches providers, plugins, mcp, cli and remote only through its ports
 type = forbidden
 source_modules =
     action_platform.core
 forbidden_modules =
+    action_platform.bootstrap
+    action_platform.providers
     action_platform.plugins
     action_platform.mcp
     action_platform.cli
     action_platform.remote
+
+[importlinter:contract:providers-below-surfaces]
+name = providers never import the CLI or the MCP server
+type = forbidden
+source_modules =
+    action_platform.providers
+forbidden_modules =
+    action_platform.cli
+    action_platform.mcp

@@ -28,7 +28,7 @@ from action_platform.core.context import (
     TagRow,
 )
 from action_platform.core.exception import ProviderError
-from action_platform.providers.source import rest
+from action_platform.core import rest
 
 
 REPO_NAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]*)/[A-Za-z0-9._-]+$")

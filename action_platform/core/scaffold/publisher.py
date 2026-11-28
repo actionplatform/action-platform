@@ -7,13 +7,13 @@ from pathlib import Path
 from typing import Protocol
 
 from action_platform.abc.source_host import SupportsRepoCreation
+from action_platform.core import wiring
 from action_platform.core.config import Config
 from action_platform.core.exception import TemplateError
+from action_platform.core.files import CONFIG_FILE
 from action_platform.core.flow.repository import Repository
 from action_platform.core.manifest import Manifest
 from action_platform.core.wiring import wired
-from action_platform.providers.source import build_source_host
-from action_platform.core.files import CONFIG_FILE
 
 
 class SourceCredentialsLike(Protocol):
@@ -89,7 +89,7 @@ class Publisher:
             and credentials.token
             and config.source_host is not None
         ):
-            config.source_host = build_source_host(
+            config.source_host = wiring.builder("source_host")(
                 credentials.kind,
                 config.source_host.repo,
                 base_url=credentials.base_url,

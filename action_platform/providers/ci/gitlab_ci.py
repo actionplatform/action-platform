@@ -11,7 +11,7 @@ from urllib.parse import quote
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.context import Run, RunRef
 from action_platform.core.exception import ProviderError
-from action_platform.providers.source import rest
+from action_platform.core import rest
 
 STATUSES = {
     "created": "queued",

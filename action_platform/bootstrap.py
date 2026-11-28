@@ -10,6 +10,7 @@ from action_platform.core.facade import ActionPlatform
 from action_platform.core.files import CONFIG_FILE
 from action_platform.env import load
 from action_platform.observability import observe
+from action_platform.providers import builtin
 from action_platform.settings import Settings, settings
 
 
@@ -30,3 +31,8 @@ def project(root: Optional[Path] = None) -> ActionPlatform:
     root = root or Path.cwd()
 
     return ActionPlatform(config=Config.from_toml(root / CONFIG_FILE), repo_root=root)
+
+
+def compose() -> None:
+    """The composition root: hand the core the providers the package ships. `core.wiring.compose` runs it once, on the first build that needs one."""
+    builtin.register()
