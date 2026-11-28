@@ -1,3 +1,11 @@
+## v0.55.2 — 2026-11-28
+
+### Fixes
+- **api:** branch protection reads the branches and the CI files from the code host instead of a clone; a repository the host does not answer is the state's error, not "no checks" (#818)
+- **api:** an app without a snapshot is read from its host with the call's credentials; the imports report why the tags could not be read instead of importing none (#842)
+- **api:** `projects/-/apps/{id}` takes the platform app id as well as the registry id; the checkout route answers the branch it checked out (#831)
+- **api:** a deploy no longer hides a failed checkout behind the version asked for (#850)
+
 ## v0.55.1 — 2026-11-28
 
 ### Features
