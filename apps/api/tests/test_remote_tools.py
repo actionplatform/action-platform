@@ -767,3 +767,25 @@ class LocalHostedToolsTest(AppToolsCase):
         logs = self.call(self.local, "job_logs", job_id=job.id)
 
         self.assertEqual((logs["lines"], logs["finished"]), ([], False))
+
+
+class SecurityToolsTest(RemoteToolsCase):
+    def test_read_the_project_then_scan_it(self):
+        self.register()
+        server = self.server()
+
+        never = self.call(server, "project_security", project="web")
+
+        self.assertIsNone(never["scanned_at"])
+        self.assertEqual(never["items"], [])
+        queued = self.call(server, "scan_project_security", project="web")
+        self.assertEqual(len(queued["jobs"]), 1)
+        self.assertTrue(self.call(server, "project_security", project="p1")["scanning"])
+
+    def test_a_read_only_token_cannot_scan(self):
+        self.register()
+        server = self.server("read")
+
+        self.assertIn(
+            "app.sync", self.refused(server, "scan_project_security", project="web")
+        )

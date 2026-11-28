@@ -18,6 +18,7 @@ from action_platform.mcp.tools.remote import (
     jobs,
     matrix,
     protection,
+    security,
 )
 from action_platform.remote.client import Remote
 
@@ -31,6 +32,7 @@ MODULES = (
     jobs,
     ci,
     protection,
+    security,
     adoption,
     matrix,
     access,

@@ -824,6 +824,7 @@ class RemoteToolsTest(TempCase):
 
 CONCERNS = {
     "protection": {"protection_status", "apply_protection"},
+    "security": {"project_security", "scan_project_security"},
     "directory": {
         "whoami",
         "list_organizations",

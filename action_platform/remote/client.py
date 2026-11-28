@@ -38,6 +38,7 @@ from action_platform.remote.resources import (
     JobsAPI,
     MatrixAPI,
     ProtectionAPI,
+    SecurityAPI,
 )
 from action_platform.remote.resources.base import (
     INIT_SECONDS,
@@ -140,6 +141,7 @@ class Remote(
     DeployAPI,
     CiAPI,
     ProtectionAPI,
+    SecurityAPI,
     AdoptionAPI,
     MatrixAPI,
     DirectoryAPI,
