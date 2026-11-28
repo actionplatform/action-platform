@@ -7,8 +7,8 @@ from pathlib import Path
 MARKERS = [
     ("pyproject.toml", "python"),
     ("go.mod", "go"),
-    ("package.json", "node"),
     ("composer.json", "php"),
+    ("package.json", "node"),
     ("pom.xml", "java"),
     ("Cargo.toml", "rust"),
     ("Gemfile", "ruby"),
@@ -47,7 +47,11 @@ SKIP_DIRS = {
 
 
 class LanguageDetector:
-    """By manifest file first (pyproject.toml, go.mod, package.json…), then by the most common source extension."""
+    """By manifest file first (pyproject.toml, go.mod, composer.json…), then by the most common source extension.
+
+    A package.json does not outweigh sources: composer.json comes before it, and without one,
+    a language with more source files than node wins over it.
+    """
 
     def __init__(self, root: Path) -> None:
         self.root = Path(root)
@@ -60,6 +64,11 @@ class LanguageDetector:
         return ""
 
     def by_extension(self) -> str:
+        counts = self.extension_counts()
+
+        return max(counts, key=counts.__getitem__) if counts else ""
+
+    def extension_counts(self) -> dict[str, int]:
         counts: dict[str, int] = {}
 
         for path in self.root.rglob("*"):
@@ -71,10 +80,18 @@ class LanguageDetector:
             if language and path.is_file():
                 counts[language] = counts.get(language, 0) + 1
 
-        return max(counts, key=counts.__getitem__) if counts else ""
+        return counts
 
     def detect(self) -> str:
-        return self.by_marker() or self.by_extension()
+        language = self.by_marker()
+
+        if language != "node":
+            return language or self.by_extension()
+
+        counts = self.extension_counts()
+        top = max(counts, key=counts.__getitem__, default="node")
+
+        return top if counts.get(top, 0) > counts.get("node", 0) else "node"
 
 
 def detect_language(root: Path) -> str:
