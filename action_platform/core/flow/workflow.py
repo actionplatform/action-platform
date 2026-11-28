@@ -13,7 +13,7 @@ from action_platform.core.context import PRRef
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.flow import gitflow as rules
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.release import changelog
 from action_platform.core.wiring import Wiring, slot, wired
 

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from sqlalchemy import delete, select
 
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repository import Repository
 from app.core.db.models import Draft
 
 

@@ -540,7 +540,7 @@ class GithubProtectionTest(GateCase):
         self.assertIn("jenkins/ci", policy.checks)
 
     def test_checks_come_from_the_ci_files_on_the_host_without_a_clone(self):
-        from action_platform.core.flow.repository import Repository
+        from action_platform.core.flow.local.repository import Repository
 
         self.store_app()
         self.host_files.files.update(

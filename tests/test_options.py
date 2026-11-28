@@ -1,10 +1,10 @@
-"""action_platform.options — one configuration slice per concern, parsed from a mapping."""
+"""action_platform.runtime.options — one configuration slice per concern, parsed from a mapping."""
 
 import unittest
 from dataclasses import FrozenInstanceError
 from pathlib import Path
 
-from action_platform.options import (
+from action_platform.runtime.options import (
     ApiConfig,
     DatabaseConfig,
     GitConfig,

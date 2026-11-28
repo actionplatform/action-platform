@@ -8,7 +8,7 @@ import unittest
 from action_platform.core import config as config_module
 from action_platform.core.config import Config
 from action_platform.core.exception import ConfigError
-from action_platform.options import SourceTokens
+from action_platform.runtime.options import SourceTokens
 from tests.support import TempCase
 
 BASE = '[project]\nname = "my-api"\nlanguage = "python"\n'

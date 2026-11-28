@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import typer
 
-from action_platform.settings import settings
+from action_platform.runtime.settings import settings
 from app.api import app as server
 
 

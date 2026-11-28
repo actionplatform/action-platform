@@ -10,7 +10,7 @@ from rich.console import Console
 from action_platform.core.manifest import Manifest
 from action_platform.core.scaffold.catalog import load_matrix
 from action_platform.core.wiring import wired
-from action_platform.logging import logger
+from action_platform.runtime.logging import logger
 
 app = typer.Typer(
     help="Apply deploy overlays to an existing project.", no_args_is_help=True

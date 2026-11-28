@@ -6,7 +6,7 @@ import shutil
 import unittest
 from unittest import mock
 
-from action_platform.settings import settings
+from action_platform.runtime.settings import settings
 from tests.test_access import GateCase
 
 try:
@@ -18,7 +18,7 @@ except ImportError:
 @unittest.skipUnless(TestClient, "fastapi is not installed")
 class SnapshotTest(GateCase):
     def test_first_read_takes_it_and_later_reads_skip_git(self):
-        from action_platform.core.flow.repository import Repository
+        from action_platform.core.flow.local.repository import Repository
 
         registry_id = self.register()
         detail = self.client.get(f"/api/v1/apps/{registry_id}", headers=self.h()).json()

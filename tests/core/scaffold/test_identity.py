@@ -8,7 +8,7 @@ from unittest import mock
 
 from action_platform.core.exception import ProviderError, TemplateError
 from action_platform.core.scaffold import identity
-from action_platform.options import SourceTokens
+from action_platform.runtime.options import SourceTokens
 
 
 def ran(stdout: str, code: int = 0) -> subprocess.CompletedProcess:

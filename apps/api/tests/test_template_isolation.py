@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from action_platform.core.exception import TemplateError
-from action_platform.core.flow import git as core_git
+from action_platform.core.flow.local import git as core_git
 from action_platform.core.scaffold import sources as core_sources
 from action_platform.core.scaffold.sources import LocalTemplateStore, TemplateSource
 from action_platform.testing.fixtures import git, template_repo

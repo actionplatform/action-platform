@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 
 from action_platform.core.exception import ActionPlatformError
-from action_platform.settings import settings
+from action_platform.runtime.settings import settings
 from app.core.auth.secrets import Secrets
 from app.core.db import Database
 from app.services.auth.service import AuthService

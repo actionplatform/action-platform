@@ -19,7 +19,7 @@ SHARED = (
     "action_platform.core.service_access.provider",
     "action_platform.core.service_access.spec",
     "action_platform.core.wiring",
-    "action_platform.logging",
+    "action_platform.runtime.logging",
 )
 
 RULES = {

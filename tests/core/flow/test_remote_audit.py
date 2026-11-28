@@ -1,12 +1,12 @@
-"""action_platform.core.flow.remote_audit — the git-flow audit over what a host compares, without a clone."""
+"""action_platform.core.flow.hosted.remote_audit — the git-flow audit over what a host compares, without a clone."""
 
 from __future__ import annotations
 
 import unittest
 
 from action_platform.core.context import CommitRow, TagRow
-from action_platform.core.flow.remote import RemoteRefs
-from action_platform.core.flow.remote_audit import audit
+from action_platform.core.flow.hosted.remote import RemoteRefs
+from action_platform.core.flow.hosted.remote_audit import audit
 
 
 def c(sha: str, subject: str) -> CommitRow:

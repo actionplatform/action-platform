@@ -6,7 +6,7 @@ from pathlib import Path
 import tomllib
 
 from action_platform.core.files import CONFIG_FILE, LAST_VERSION_FILE
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repository import Repository
 from app.core.errors import Invalid
 
 

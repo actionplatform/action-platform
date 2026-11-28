@@ -13,7 +13,7 @@ from action_platform.core.exception import TemplateError
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.scaffold.language import detect_language
 from action_platform.core.scaffold.sources import LocalTemplateStore, TemplateSource
-from action_platform.logging import logger
+from action_platform.runtime.logging import logger
 
 
 @dataclass

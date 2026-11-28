@@ -7,7 +7,7 @@ from pathlib import Path
 import tomllib
 
 from action_platform.core.files import CONFIG_FILE
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repository import Repository
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
 from app.services.workspace.checkout import Workspaces

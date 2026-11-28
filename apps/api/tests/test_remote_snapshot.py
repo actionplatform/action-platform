@@ -34,7 +34,7 @@ class RemoteSnapshotTest(GateCase):
         self.registry = get_registry()
 
     def refs(self, master="m1"):
-        from action_platform.core.flow.remote import RemoteRefs
+        from action_platform.core.flow.hosted.remote import RemoteRefs
 
         return RemoteRefs(
             branches={"main": master, "feature/7-x": "f1"},
@@ -84,7 +84,7 @@ class RemoteSnapshotTest(GateCase):
             )
 
     def test_sync_builds_the_snapshot_from_the_host_without_cloning(self):
-        from action_platform.core.flow.repository import Repository
+        from action_platform.core.flow.local.repository import Repository
         from app.repositories.workspace.snapshots import SnapshotStore
 
         with (
@@ -208,7 +208,7 @@ class RemoteSnapshotTest(GateCase):
     def no_clone(self):
         import subprocess
 
-        from action_platform.core.flow.repository import Repository
+        from action_platform.core.flow.local.repository import Repository
 
         return mock.patch.object(
             Repository,

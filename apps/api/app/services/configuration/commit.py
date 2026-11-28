@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from action_platform.core.flow import gitflow
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.flow.workflow import BranchError
 from action_platform.core.wiring import wired
 from app.core.errors import Conflict, Invalid

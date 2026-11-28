@@ -7,7 +7,7 @@ from datetime import datetime
 
 from sqlalchemy import select
 
-from action_platform.core.origin import Origin
+from action_platform.core.security.origin import Origin
 from app.core.db.models import SourceHost
 from app.core.shared.clock import now
 from app.core.shared.credentials import Credentials, connection_origin

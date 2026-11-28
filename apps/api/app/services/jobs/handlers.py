@@ -12,7 +12,7 @@ from action_platform.core.context import DeployResult
 from action_platform.core.exception import ActionPlatformError, ProviderError
 from action_platform.core.rollout import strategy as strategy_of, validate_safety
 from action_platform.core.scopes import shape_of
-from action_platform.settings import settings
+from action_platform.runtime.settings import settings
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
 from app.core.db.models import App, AppProtection, Organization, Project, Release

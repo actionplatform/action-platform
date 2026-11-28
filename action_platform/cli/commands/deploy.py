@@ -14,9 +14,9 @@ from action_platform.core.config import Config
 from action_platform.core.exception import ActionPlatformError, DeployError
 from action_platform.core.facade import ActionPlatform
 from action_platform.core.files import CONFIG_FILE
-from action_platform.logging import logger
 from action_platform.remote.client import Remote
 from action_platform.remote.schemas import AppRef, ProjectRow
+from action_platform.runtime.logging import logger
 
 console = Console()
 

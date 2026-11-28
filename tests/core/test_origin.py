@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from action_platform.core.origin import Origin, OriginError
+from action_platform.core.security.origin import Origin, OriginError
 
 
 class OriginTest(unittest.TestCase):

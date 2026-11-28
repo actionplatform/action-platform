@@ -55,8 +55,8 @@ class SentryTest(ApiCase):
     def test_initialises_only_with_a_dsn(self):
         import sentry_sdk
 
-        from action_platform.observability import observe
-        from action_platform.options import ObservabilityConfig
+        from action_platform.runtime.observability import observe
+        from action_platform.runtime.options import ObservabilityConfig
 
         seen: dict = {}
         self.patch(sentry_sdk, "init", lambda **kw: seen.update(kw))

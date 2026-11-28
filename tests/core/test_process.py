@@ -2,7 +2,7 @@ import logging
 import sys
 
 from action_platform.core.process import stream
-from action_platform.logging import attach, capture, emit, logger
+from action_platform.runtime.logging import attach, capture, emit, logger
 from action_platform.testing.fixtures import TempCase
 
 

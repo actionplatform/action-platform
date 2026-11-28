@@ -7,7 +7,7 @@ import subprocess
 import threading
 import unittest
 
-from action_platform.core.flow import git
+from action_platform.core.flow.local import git
 from action_platform.testing.fixtures import TempCase
 
 try:

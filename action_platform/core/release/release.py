@@ -10,12 +10,12 @@ from action_platform.core.config import Config
 from action_platform.core.context import Context
 from action_platform.core.exception import ReleaseError
 from action_platform.core.files import CHANGELOG_FILE, LAST_VERSION_FILE
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.release import changelog
 from action_platform.core.release.components import Component, resolve
 from action_platform.core.release.versioning import VersionFiles
 from action_platform.core.wiring import slot, wired
-from action_platform.logging import logger
+from action_platform.runtime.logging import logger
 
 STABLE_BRANCHES = {"main", "master"}
 

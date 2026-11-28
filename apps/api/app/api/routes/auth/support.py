@@ -6,7 +6,7 @@ from fastapi import Depends, Header, HTTPException, Request
 from sqlalchemy import select
 
 from action_platform.core.access import Grant, grants_of, parse_scopes
-from action_platform.settings import settings
+from action_platform.runtime.settings import settings
 from app.api.dependencies import get_auth
 from app.api.ratelimit import RateLimiter
 from app.core.auth.cookies import SessionCookie

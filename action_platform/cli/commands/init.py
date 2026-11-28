@@ -13,7 +13,7 @@ from action_platform.core.exception import TemplateError
 from action_platform.core.scaffold import identity
 from action_platform.core.scaffold.catalog import Matrix, load_matrix
 from action_platform.core.wiring import wired
-from action_platform.logging import logger
+from action_platform.runtime.logging import logger
 
 CI_PROVIDERS = ["github", "gitlab", "jenkins", "bitbucket"]
 

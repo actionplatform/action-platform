@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
-from action_platform.core import destination
+from action_platform.core.security import destination
 from action_platform.core.service_access.provider import AccessError
 
 LINK = re.compile(r'<([^>]+)>;\s*rel="next"(?:;\s*results="(true|false)")?')

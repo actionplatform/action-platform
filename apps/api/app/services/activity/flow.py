@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from action_platform.core.flow import git
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local import git
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.wiring import wired
 from app.core.errors import Conflict, Invalid, NotFound
 from app.repositories.configuration.config_store import ConfigStore

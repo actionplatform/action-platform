@@ -12,7 +12,7 @@ import tomllib
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.files import CHANGELOG_FILE, CONFIG_FILE
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.manifest import toml_str
 from action_platform.core.release.components import parse as parse_components
 from action_platform.core.scaffold.catalog import Matrix, load_matrix

@@ -12,7 +12,7 @@ from unittest import mock
 
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.exception import ProviderError
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.scaffold.scaffolder import Scaffolder
 from action_platform.testing.fixtures import TempCase, git, platform_repo
 

@@ -4,8 +4,8 @@ from dataclasses import dataclass, field, replace
 from typing import Optional
 
 from action_platform.core.exception import ActionPlatformError
-from action_platform.core.origin import Origin
-from action_platform.settings import settings
+from action_platform.core.security.origin import Origin
+from action_platform.runtime.settings import settings
 
 PUBLIC_HOSTS = {
     "github": "https://github.com",

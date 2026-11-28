@@ -7,9 +7,9 @@ import urllib.error
 import urllib.request
 
 from action_platform.abc.deploy_target import DeployTarget
-from action_platform.core import destination
 from action_platform.core.context import Check, Context, DeployResult
 from action_platform.core.exception import DeployError, ProviderError
+from action_platform.core.security import destination
 
 
 class PipelinePublishedTarget(DeployTarget):

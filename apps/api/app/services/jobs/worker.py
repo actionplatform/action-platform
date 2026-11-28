@@ -14,7 +14,7 @@ from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.plugins import registry as plugin_registry
-from action_platform.settings import settings
+from action_platform.runtime.settings import settings
 from app.core.auth.crypto import Sealer
 from app.core.auth.secrets import Secrets
 from app.core.db.database import Database

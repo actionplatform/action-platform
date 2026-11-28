@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 
 from action_platform.core.context import CommitRow, TagRow
-from action_platform.core.flow.remote import RemoteRefs
+from action_platform.core.flow.hosted.remote import RemoteRefs
 from tests.test_access import GateCase
 
 try:
@@ -112,7 +112,7 @@ class CloneFreeCase(GateCase):
             self.addCleanup(patcher.stop)
 
     def patches(self) -> list:
-        from action_platform.core.flow.repository import Repository
+        from action_platform.core.flow.local.repository import Repository
         from action_platform.providers.source.github import SourceGithub
 
         refused = subprocess.CalledProcessError(

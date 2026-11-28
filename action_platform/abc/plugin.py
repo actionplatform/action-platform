@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Optional
 
-from action_platform.logging import attach
+from action_platform.runtime.logging import attach
 
 if TYPE_CHECKING:
     from action_platform.abc.options import Options

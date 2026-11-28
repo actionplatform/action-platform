@@ -10,7 +10,7 @@ from typing import Any
 
 from sqlalchemy import delete, func, select
 
-from action_platform.logging import attach, capture
+from action_platform.runtime.logging import attach, capture
 from app.core.db.database import Database
 from app.core.db.models import Job, JobLog
 from app.core.shared.clock import now

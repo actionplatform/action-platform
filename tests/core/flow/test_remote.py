@@ -1,12 +1,12 @@
-"""action_platform.core.flow.remote — a remote's branches, tags and default branch from `git ls-remote`, without a clone."""
+"""action_platform.core.flow.hosted.remote — a remote's branches, tags and default branch from `git ls-remote`, without a clone."""
 
 from __future__ import annotations
 
 import subprocess
 import unittest
 
-from action_platform.core.flow.remote import parse, remote_refs
-from action_platform.core.flow.repo.sync import SyncError
+from action_platform.core.flow.hosted.remote import parse, remote_refs
+from action_platform.core.flow.local.repo.sync import SyncError
 
 LISTING = (
     "ref: refs/heads/master\tHEAD\n"

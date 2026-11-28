@@ -10,7 +10,7 @@ from pathlib import Path
 from action_platform.core import rest
 from action_platform.core.exception import ProviderError
 from action_platform.core.files import CONFIG_FILE
-from action_platform.core.flow.remote import remote_refs
+from action_platform.core.flow.hosted.remote import remote_refs
 from action_platform.core.scaffold.installer import InstallError, install
 from app.core.errors import Invalid, NeedsInstall
 from app.core.shared.urls import GitUrl

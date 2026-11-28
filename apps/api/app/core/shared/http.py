@@ -7,8 +7,8 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
-from action_platform.core import destination
 from action_platform.core.exception import ProviderError
+from action_platform.core.security import destination
 
 TIMEOUT = 15
 USER_AGENT = "action-platform"

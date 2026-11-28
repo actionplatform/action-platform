@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from action_platform.core.files import CHANGELOG_FILE, LAST_VERSION_FILE
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.release.components import Component
 from action_platform.core.release.versioning import SEMVER_RE, VersionFiles
 

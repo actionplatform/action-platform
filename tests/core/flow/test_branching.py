@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.flow.workflow import BranchError, GitFlow, branch_name
 from tests.support import TempCase, git, repo_with_origin
 

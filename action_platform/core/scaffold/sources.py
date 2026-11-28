@@ -11,15 +11,15 @@ from pathlib import Path
 
 from action_platform.abc.template_store import TemplateStore
 from action_platform.core.exception import TemplateError
-from action_platform.core.flow.git import (
+from action_platform.core.flow.local.git import (
     BadRef,
     UnsafeUrl,
     check_ref,
     check_remote_url,
     git_env,
 )
-from action_platform.logging import logger
-from action_platform.options import CACHE, TemplatesConfig
+from action_platform.runtime.logging import logger
+from action_platform.runtime.options import CACHE, TemplatesConfig
 
 URL = re.compile(r"^https://[A-Za-z0-9.-]+(:\d+)?/[^\s]+$")
 

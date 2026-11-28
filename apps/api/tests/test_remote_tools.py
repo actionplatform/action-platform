@@ -401,7 +401,7 @@ class ReadinessAndJobToolsTest(AppToolsCase):
         )
 
     def test_a_background_deploy_answers_with_a_job_whose_log_can_be_followed(self):
-        from action_platform.logging import emit
+        from action_platform.runtime.logging import emit
         from app.services.jobs import registry
         from app.services.jobs.worker import Worker
 

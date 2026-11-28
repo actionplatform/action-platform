@@ -18,7 +18,7 @@ from action_platform.core.rollout.support import strategy_check
 from action_platform.core.scopes import ScopeSpec, shape_check, shape_of
 from action_platform.core.targets import VERSION, TargetSpec
 from action_platform.core.wiring import slot, wired
-from action_platform.logging import logger
+from action_platform.runtime.logging import logger
 
 LOCKFILES = {
     "pyproject.toml": ("uv.lock", "poetry.lock", "pdm.lock", "requirements.txt"),

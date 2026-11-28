@@ -9,7 +9,7 @@ import urllib.request
 from collections.abc import Callable
 from typing import Any
 
-from action_platform.settings import settings
+from action_platform.runtime.settings import settings
 
 log = logging.getLogger("action_platform.catalog")
 TIMEOUT = 5

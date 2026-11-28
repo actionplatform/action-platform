@@ -40,7 +40,7 @@ class TextTest(unittest.TestCase):
 
     def opened(self, answer):
         return mock.patch(
-            "action_platform.core.destination.urlopen", side_effect=[answer]
+            "action_platform.core.security.destination.urlopen", side_effect=[answer]
         )
 
     def test_a_long_body_comes_back_whole(self):
@@ -80,7 +80,7 @@ class ErrorDetailTest(unittest.TestCase):
     def failing(self, body: str) -> str:
         with (
             mock.patch(
-                "action_platform.core.destination.urlopen",
+                "action_platform.core.security.destination.urlopen",
                 side_effect=[refused(404, body)],
             ),
             self.assertRaises(AccessError) as caught,

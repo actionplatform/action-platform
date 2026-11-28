@@ -10,7 +10,7 @@ from email.utils import make_msgid
 from typing import Protocol
 
 from action_platform.core.exception import ConfigError, ProviderError
-from action_platform.options import Env, secret
+from action_platform.runtime.options import Env, secret
 
 SECURITY = ("starttls", "ssl", "none")
 TIMEOUT = 15

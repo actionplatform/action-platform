@@ -2,7 +2,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from action_platform.core.flow import gitflow
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.release.release import STABLE_BRANCHES
 from action_platform.core.wiring import wired
 from app.repositories.workspace.registry import Registry

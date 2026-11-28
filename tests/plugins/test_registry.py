@@ -73,7 +73,7 @@ class PluginsTest(TempCase):
     def test_a_plugins_logger_reaches_the_job_sink(self):
         import logging
 
-        from action_platform.logging import capture
+        from action_platform.runtime.logging import capture
 
         seen: list[str] = []
         loaded = Loaded(self.example, "apx-example", "1.0.0")
@@ -89,7 +89,7 @@ class PluginsTest(TempCase):
     def test_discovery_attaches_every_plugin_found(self):
         import logging
 
-        from action_platform.logging import capture
+        from action_platform.runtime.logging import capture
 
         ep = mock.Mock()
         ep.name = "example"

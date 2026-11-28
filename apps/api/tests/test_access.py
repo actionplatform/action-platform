@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from action_platform.settings import settings
+from action_platform.runtime.settings import settings
 from action_platform.testing.fixtures import TempCase, git
 from app.repositories.base import DirectoryError
 from tests.support import migrated_url, plug_ci_server, seeded_repo
@@ -315,8 +315,8 @@ class AppsTest(GateCase):
     def test_get_routes_clone_with_the_organizations_credentials(self):
         import shutil
 
-        from action_platform.core.flow import git as core_git
-        from action_platform.core.flow.repository import Repository
+        from action_platform.core.flow.local import git as core_git
+        from action_platform.core.flow.local.repository import Repository
         from app.core.db.models import App, OrganizationSetting, SourceHost
 
         registry_id = self.register()
