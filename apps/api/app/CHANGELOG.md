@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.55.0 — 2026-11-28
+
+### Features
+- **api:** an organization can be renamed with `PATCH /api/v1/organization` (#822)
+- **api:** an organization's slug can be changed through the same route; the previous slugs keep resolving to it (#827)
+
 ## v0.54.0 — 2026-11-28
 
 ### Features
