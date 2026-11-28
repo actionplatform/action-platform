@@ -291,9 +291,9 @@ class AppsTest(GateCase):
         seen = {}
         original = AppService.sync
 
-        def spy(service, id, credentials=None, reset=False):
+        def spy(service, id, credentials=None, reset=False, **kwargs):
             seen["credentials"] = credentials.model_dump() if credentials else None
-            return original(service, id, credentials, reset=reset)
+            return original(service, id, credentials, reset=reset, **kwargs)
 
         self.patch(AppService, "sync", spy)
         res = self.client.post(
