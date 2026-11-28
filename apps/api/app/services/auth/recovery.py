@@ -3,13 +3,13 @@
 import hashlib
 import secrets
 from datetime import timedelta
-from html import escape
 from typing import Optional
 
 from sqlalchemy import delete, select
 
 from app.core.auth.passwords import hash_password, verify_password
 from app.core.db.models import Account, User, Verification
+from app.core.shared.email_layout import Action, Content, origin, render
 from app.core.shared.mail import Mail
 from app.services.auth.base import PASSWORD_MIN, PROVIDER, AuthBase, new_id, now
 from app.services.auth.errors import AuthError
@@ -25,19 +25,20 @@ def _digest(token: str) -> str:
 
 def reset_mail(user: User, link: str) -> Mail:
     minutes = int(RESET_TTL.total_seconds() // 60)
-    text = (
-        f"Hi {user.name},\n\n"
-        "Someone asked to reset the password of your Action Platform account. "
-        f"Open this link within {minutes} minutes to choose a new one:\n\n"
-        f"{link}\n\n"
-        "If it was not you, ignore this email: your password stays the same."
-    )
-    html = (
-        f"<p>Hi {escape(user.name)},</p>"
-        "<p>Someone asked to reset the password of your Action Platform account. "
-        f"Open this link within {minutes} minutes to choose a new one:</p>"
-        f'<p><a href="{escape(link)}">Reset your password</a></p>'
-        "<p>If it was not you, ignore this email: your password stays the same.</p>"
+    text, html = render(
+        Content(
+            title="Reset your password",
+            preheader=f"Choose a new password. The link works for {minutes} minutes.",
+            greeting=f"Hi {user.name},",
+            paragraphs=[
+                "Someone asked to reset the password of your Action Platform account. "
+                f"Use the button below within {minutes} minutes to choose a new one."
+            ],
+            action=Action("Reset password", link),
+            reason="You received this email because a password reset was requested for this address.",
+            ignore="If it was not you, ignore this email: your password stays the same.",
+            instance=origin(link),
+        )
     )
 
     return Mail(user.email, "Reset your Action Platform password", text, html)

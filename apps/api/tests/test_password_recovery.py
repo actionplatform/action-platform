@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
 
@@ -37,7 +38,7 @@ class PasswordRecoveryTest(AuthCase):
         )
 
     def token(self) -> str:
-        link = urlparse(self.outbox.sent[-1].text.split("\n\n")[2])
+        link = urlparse(re.search(r"https?://\S+", self.outbox.sent[-1].text).group(0))
         self.assertEqual(
             f"{link.scheme}://{link.netloc}{link.path}",
             "https://ap.example.com/reset-password",

@@ -77,7 +77,7 @@ def send_test_email(
         )
 
     try:
-        mailer.send(probe_mail(caller.user))
+        mailer.send(probe_mail(caller.user, request.app.state.public_url))
     except ProviderError as e:
         return schemas.TestEmailOut(sent=False, to=to, error=str(e))
 
