@@ -7,7 +7,7 @@ from html import escape
 from typing import Optional, Sequence, Union
 from urllib.parse import urlsplit
 
-BRAND = "action-platform"
+BRAND = "Action Platform"
 FONT = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 MONO = "'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace"
 

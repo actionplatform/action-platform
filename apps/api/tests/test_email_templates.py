@@ -67,7 +67,7 @@ class EmailsTest(unittest.TestCase):
                 self.assertTrue(mail.subject)
                 self.assertTrue(mail.text.strip())
                 self.assertTrue(mail.html.startswith("<!doctype html>"))
-                self.assertIn("action-platform", mail.html)
+                self.assertIn("Action Platform", mail.html)
                 self.assertIn("https://platform.example.com", mail.text)
 
     def test_reset(self):
@@ -89,7 +89,10 @@ class EmailsTest(unittest.TestCase):
         self.assertEqual(
             mail.subject, "Ana Souza invited you to Acme Inc. on Action Platform"
         )
-        self.assertIn("Ana Souza invited you to join Acme Inc. on Action Platform as developer.", mail.text)
+        self.assertIn(
+            "Ana Souza invited you to join Acme Inc. on Action Platform as developer.",
+            mail.text,
+        )
         self.assertIn("2026-12-05 UTC", mail.text)
         self.assertIn("Google", mail.text)
         self.assertIn(link, mail.text)
