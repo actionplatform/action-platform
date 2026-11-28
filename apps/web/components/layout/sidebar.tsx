@@ -1,15 +1,17 @@
 "use client";
 
-import { ArrowLeft, Cloud, LayoutDashboard, Menu, Rocket, Settings, Target, Workflow, X } from "lucide-react";
+import { ArrowLeft, Cloud, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, Rocket, Settings, Target, Workflow, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Logo } from "@/components/logo";
+import { Tooltip } from "@/components/ui/tooltip";
 import { appPath } from "@/lib/app-routes";
+import { RAIL_SHORTCUT, saveRail, typingTarget } from "@/lib/rail";
 import type { Org } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { OrgSwitcher } from "./org-switcher";
-import { type Destination, pageActive, visibleDestinations } from "./nav";
+import { type Destination, groupDestinations, pageActive, visibleDestinations } from "./nav";
 import { type AppScope, useScope } from "./scope";
 import { RailUserMenu, UserMenu } from "./user-menu";
 
@@ -27,12 +29,13 @@ const on = "border-border bg-surface-selected text-foreground";
 const off = "border-transparent text-secondary hover:bg-surface-hover hover:text-foreground";
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground";
 
-type Props = { versions: { web: string; api: string; lib: string }; user: { name: string; email: string }; org: Org; orgs: Org[]; showAdmin?: boolean };
+type Props = { versions: { web: string; api: string; lib: string }; user: { name: string; email: string }; org: Org; orgs: Org[]; showAdmin?: boolean; defaultExpanded?: boolean };
 
-export function Sidebar({ versions, user, org, orgs, showAdmin = false }: Props) {
+export function Sidebar({ versions, user, org, orgs, showAdmin = false, defaultExpanded = false }: Props) {
   const pathname = usePathname();
   const { scope } = useScope();
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const destinations = visibleDestinations(showAdmin);
   const isActive = (href: string) => pageActive(pathname, href);
   const current = destinations.find((d) => isActive(d.href));
@@ -43,6 +46,22 @@ export function Sidebar({ versions, user, org, orgs, showAdmin = false }: Props)
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
+
+  const toggle = useCallback(() => {
+    setExpanded((v) => {
+      saveRail(!v);
+      return !v;
+    });
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== RAIL_SHORTCUT || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || typingTarget(e.target)) return;
+      toggle();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [toggle]);
 
   useEffect(() => {
     if (!open) return;
@@ -95,18 +114,41 @@ export function Sidebar({ versions, user, org, orgs, showAdmin = false }: Props)
   return (
     <>
       <div className="sticky top-0 hidden h-screen shrink-0 self-start md:flex">
-        <div className="relative z-10 flex w-[72px] flex-col items-center border-r border-border bg-sidebar py-3.5">
-          <Logo className="size-6" />
-          <div className="mt-3.5">
-            <OrgSwitcher org={org} orgs={orgs} compact />
-          </div>
-          <nav aria-label="Main" className="mt-3.5 flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto py-0.5">
-            {destinations.map((d) => (
-              <RailLink key={d.href} destination={d} active={isActive(d.href)} />
-            ))}
+        <div className={cn("relative z-10 flex flex-col border-r border-border bg-sidebar py-3.5 transition-[width] duration-200 ease-out motion-reduce:transition-none", expanded ? "w-[232px] items-stretch px-3" : "w-[72px] items-center")}>
+          {expanded ? (
+            <div className="flex items-center gap-1">
+              <Logo className="ml-1.5 size-6 shrink-0" />
+              <div className="min-w-0 flex-1">
+                <OrgSwitcher org={org} orgs={orgs} />
+              </div>
+            </div>
+          ) : (
+            <>
+              <Logo className="size-6" />
+              <div className="mt-3.5">
+                <OrgSwitcher org={org} orgs={orgs} compact />
+              </div>
+            </>
+          )}
+          <nav aria-label="Main" className={cn("mt-3.5 flex min-h-0 flex-1 flex-col overflow-y-auto py-0.5", expanded ? "gap-3" : "items-center gap-1.5")}>
+            {expanded
+              ? groupDestinations(destinations).map((g) => (
+                  <div key={g.name} role="group" aria-label={g.name} className="flex flex-col gap-0.5">
+                    <div className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{g.name}</div>
+                    {g.items.map((d) => (
+                      <RailLink key={d.href} destination={d} active={isActive(d.href)} expanded />
+                    ))}
+                  </div>
+                ))
+              : destinations.map((d) => (
+                  <Tooltip key={d.href} label={d.label}>
+                    <RailLink destination={d} active={isActive(d.href)} />
+                  </Tooltip>
+                ))}
           </nav>
-          <div className="mt-3.5">
-            <RailUserMenu name={user.name} email={user.email} versions={versions} />
+          <div className={cn("mt-3.5 flex flex-col gap-1.5", !expanded && "items-center")}>
+            <RailToggle expanded={expanded} onToggle={toggle} />
+            <RailUserMenu name={user.name} email={user.email} versions={versions} expanded={expanded} />
           </div>
         </div>
         <aside
@@ -139,17 +181,43 @@ export function Sidebar({ versions, user, org, orgs, showAdmin = false }: Props)
   );
 }
 
-function RailLink({ destination: { href, label, short, icon: Icon }, active }: { destination: Destination; active: boolean }) {
+function RailLink({ destination: { href, label, short, icon: Icon }, active, expanded = false }: { destination: Destination; active: boolean; expanded?: boolean }) {
   return (
     <Link
       href={href}
-      aria-label={label}
+      aria-label={expanded ? undefined : label}
       aria-current={active ? "page" : undefined}
-      className={cn("flex h-[52px] w-14 shrink-0 flex-col items-center justify-center gap-1.5 rounded-[10px] transition-colors", focus, active ? "bg-surface-selected text-foreground" : "text-secondary hover:bg-surface-hover hover:text-foreground")}
+      className={cn(
+        "flex shrink-0 items-center justify-center rounded-[10px] transition-colors",
+        expanded ? "h-10 flex-row justify-start gap-3 px-3 text-sm" : "h-[52px] w-14 flex-col gap-1.5",
+        focus,
+        active ? "bg-surface-selected text-foreground" : "text-secondary hover:bg-surface-hover hover:text-foreground",
+      )}
     >
-      <Icon className="size-5" strokeWidth={1.75} aria-hidden="true" />
-      <span className="text-[10px] leading-none" aria-hidden="true">{short}</span>
+      <Icon className={expanded ? "size-[18px] shrink-0" : "size-5"} strokeWidth={1.75} aria-hidden="true" />
+      {expanded ? <span className="truncate">{label}</span> : <span className="text-[10px] leading-none" aria-hidden="true">{short}</span>}
     </Link>
+  );
+}
+
+function RailToggle({ expanded, onToggle }: { expanded: boolean; onToggle: () => void }) {
+  const label = expanded ? "Collapse menu" : "Expand menu";
+  const Icon = expanded ? PanelLeftClose : PanelLeftOpen;
+  return (
+    <Tooltip label={label} shortcut={RAIL_SHORTCUT} className={expanded ? "flex" : undefined}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={expanded}
+        aria-keyshortcuts={RAIL_SHORTCUT}
+        onClick={onToggle}
+        className={cn("flex h-10 items-center rounded-[10px] text-secondary transition-colors hover:bg-surface-hover hover:text-foreground", focus, expanded ? "w-full gap-3 px-3 text-sm" : "w-14 justify-center")}
+      >
+        <Icon className="size-[18px] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        {expanded && <span className="flex-1 truncate text-left">Collapse</span>}
+        {expanded && <kbd className="rounded border border-border px-1 font-mono text-[11px]">{RAIL_SHORTCUT}</kbd>}
+      </button>
+    </Tooltip>
   );
 }
 

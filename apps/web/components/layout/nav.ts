@@ -19,16 +19,16 @@ export const ORGANIZATION_PAGES: SubPage[] = [
   { href: "/organization/sessions", label: "Sessions", icon: KeyRound },
 ];
 
-export type Destination = { href: string; label: string; short: string; icon: LucideIcon; hint?: string; pages?: SubPage[]; admin?: boolean };
+export type Destination = { href: string; label: string; short: string; icon: LucideIcon; hint?: string; pages?: SubPage[]; admin?: boolean; group: string };
 
 export const DESTINATIONS: Destination[] = [
-  { href: "/dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard },
-  { href: "/projects", label: "Projects", short: "Projects", icon: FolderGit2 },
-  { href: "/templates", label: "Templates", short: "Templates", icon: LayoutTemplate },
-  { href: "/connect", label: "Connect", short: "Connect", icon: Plug, hint: "Code hosts, pipelines and destinations", pages: CONNECT_PAGES },
-  { href: "/organization", label: "Team", short: "Team", icon: Users, hint: "People and what they can do", pages: ORGANIZATION_PAGES },
-  { href: "/settings", label: "Settings", short: "Settings", icon: Settings },
-  { href: "/admin", label: "Admin", short: "Admin", icon: Shield, admin: true },
+  { href: "/dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard, group: "Workspace" },
+  { href: "/projects", label: "Projects", short: "Projects", icon: FolderGit2, group: "Workspace" },
+  { href: "/templates", label: "Templates", short: "Templates", icon: LayoutTemplate, group: "Workspace" },
+  { href: "/connect", label: "Connect", short: "Connect", icon: Plug, group: "Integrations", hint: "Code hosts, pipelines and destinations", pages: CONNECT_PAGES },
+  { href: "/organization", label: "Team", short: "Team", icon: Users, group: "Organization", hint: "People and what they can do", pages: ORGANIZATION_PAGES },
+  { href: "/settings", label: "Settings", short: "Settings", icon: Settings, group: "Organization" },
+  { href: "/admin", label: "Admin", short: "Admin", icon: Shield, admin: true, group: "Organization" },
 ];
 
 export function visibleDestinations(showAdmin: boolean): Destination[] {
@@ -41,4 +41,14 @@ export function subNavPages(pages: SubPage[]): { href: string; label: string; ex
 
 export function pageActive(pathname: string, href: string, exact?: boolean): boolean {
   return exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export function groupDestinations(destinations: Destination[]): { name: string; items: Destination[] }[] {
+  const groups: { name: string; items: Destination[] }[] = [];
+  for (const d of destinations) {
+    const last = groups[groups.length - 1];
+    if (last?.name === d.group) last.items.push(d);
+    else groups.push({ name: d.group, items: [d] });
+  }
+  return groups;
 }
