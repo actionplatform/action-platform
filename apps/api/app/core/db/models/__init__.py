@@ -32,6 +32,7 @@ from app.core.db.models.organization import (
     Member,
     Organization,
     OrganizationSetting,
+    OrganizationSlugAlias,
     Team,
     TeamMember,
 )
@@ -68,6 +69,7 @@ __all__ = [
     "OAuthApp",
     "Organization",
     "OrganizationSetting",
+    "OrganizationSlugAlias",
     "PluginOption",
     "Project",
     "ProtectionDefault",

@@ -1,8 +1,9 @@
 """The organization as its members see it: identity, access, members, teams, invitations, settings, template sources."""
 
+import re
 from typing import Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.common import AppRef, Named, UtcDateTime
 
@@ -147,18 +148,47 @@ class InviteRequest(BaseModel):
     team_ids: list[str] = []
 
 
-class OrganizationRename(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
+SLUG = re.compile(r"^[a-z0-9][a-z0-9-]*[a-z0-9]$")
+
+
+class OrganizationUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    slug: Optional[str] = Field(default=None, min_length=2, max_length=63)
 
     @field_validator("name")
     @classmethod
-    def trimmed(cls, value: str) -> str:
+    def trimmed(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+
         value = value.strip()
 
         if not value:
             raise ValueError("name is required")
 
         return value
+
+    @field_validator("slug")
+    @classmethod
+    def lowercase_words(cls, value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+
+        value = value.strip()
+
+        if not SLUG.match(value):
+            raise ValueError(
+                "slug may only hold lowercase letters, digits and hyphens, and must start and end with a letter or digit"
+            )
+
+        return value
+
+    @model_validator(mode="after")
+    def something_to_change(self) -> "OrganizationUpdate":
+        if self.name is None and self.slug is None:
+            raise ValueError("send a name, a slug, or both")
+
+        return self
 
 
 class OrganizationInfo(BaseModel):
