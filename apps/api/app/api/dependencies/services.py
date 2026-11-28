@@ -17,6 +17,7 @@ from app.services.configuration.commit import CommitService
 from app.services.configuration.service import ConfigurationService
 from app.services.deployments import (
     AppCiRunners,
+    AppHostCredentials,
     DeployEnv,
     DeploymentRecords,
     DeploymentsService,
@@ -157,6 +158,9 @@ def get_deployments(
         registry,
         env=dict(guard.env),
         configs=configs,
+        credentials=AppHostCredentials(
+            request.app.state.db, request.app.state.sealer
+        ).of_registry(id),
         ci=AppCiRunners(db, request.app.state.sealer).of_registry(id),
         guard=guard,
     )
