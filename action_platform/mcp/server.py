@@ -3,17 +3,22 @@
 from __future__ import annotations
 
 import argparse
-from typing import Optional
 
 from mcp.server.mcpserver import MCPServer
 
 from action_platform import __version__
 from action_platform.bootstrap import bootstrap
 from action_platform.mcp import annotations, prompts
-from action_platform.mcp.tools import remote as remote_tools
-from action_platform.remote.client import Remote
-from action_platform.mcp.tools import ci, flow, lifecycle, matrix, project
+from action_platform.mcp.tools import (
+    ci,
+    flow,
+    lifecycle,
+    matrix,
+    project,
+    remote as remote_tools,
+)
 from action_platform.plugins import registry
+from action_platform.remote.client import Remote
 
 INSTRUCTIONS = """Scaffold, deploy and operate projects on the Action Platform.
 
@@ -88,7 +93,7 @@ import_organization, set_app_ci to connect the pipeline that already builds
 an app, record_deployment for what it shipped."""
 
 
-def build(remote: Optional[str] = None) -> MCPServer:
+def build(remote: str | None = None) -> MCPServer:
     """Assemble the server. Local: tools call the core modules directly — same code path as the CLI.
     Remote: tools call a hosted platform with the token from `action-platform login`."""
     if remote is not None:
@@ -136,7 +141,7 @@ def _name_the_client(client: Remote):
     return middleware
 
 
-def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="action-platform-mcp",
         description="Expose the Action Platform as MCP tools.",
@@ -160,7 +165,7 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def main(argv: Optional[list[str]] = None) -> None:
+def main(argv: list[str] | None = None) -> None:
     bootstrap("mcp")
     args = parse_args(argv)
     mcp = build(remote=args.remote)

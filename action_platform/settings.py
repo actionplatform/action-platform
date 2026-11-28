@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import os
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from action_platform.core import files
 from action_platform.options import (
@@ -58,11 +59,11 @@ class Settings:
     database: DatabaseConfig
     observability: ObservabilityConfig
 
-    def __init__(self, env: Optional[Env] = None) -> None:
+    def __init__(self, env: Env | None = None) -> None:
         self._env = env
 
     @classmethod
-    def from_env(cls, env: Optional[Env] = None) -> "Settings":
+    def from_env(cls, env: Env | None = None) -> Settings:
         return cls(env)
 
     @property

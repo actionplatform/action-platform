@@ -1,38 +1,37 @@
 """Create and shape a project: init, cloud overlay, services, platform.toml."""
 
 from pathlib import Path
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any
 
 from pydantic import Field
 
-from action_platform.core.wiring import wired
-from action_platform.core.scaffold import installer as installing
-from action_platform.core.manifest import Manifest
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.manifest import Manifest
+from action_platform.core.scaffold import identity, installer as installing
 from action_platform.core.scaffold.catalog import (
     Matrix,
     load_matrix,
     with_plugin_clouds,
 )
 from action_platform.core.scaffold.sources import LocalTemplateStore
-from action_platform.core.scaffold import identity
+from action_platform.core.wiring import wired
 from action_platform.mcp import schemas
-from action_platform.mcp.annotations import READ_ONLY, REACHES_OUT, WRITES_LOCAL, tool
+from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, WRITES_LOCAL, tool
 
 ProjectDir = Annotated[
-    Optional[str], Field(description="Project directory; default is the cwd.")
+    str | None, Field(description="Project directory; default is the cwd.")
 ]
 
 
 TemplateSourceArg = Annotated[
-    Optional[str],
+    str | None,
     Field(
         description="Templates repository as url[@ref]; default is the official one. Use the same value given to list_matrix."
     ),
 ]
 
 
-def _root(project: Optional[str]) -> Path:
+def _root(project: str | None) -> Path:
     return Path(project).resolve() if project else Path.cwd()
 
 
@@ -71,30 +70,30 @@ def register(mcp: Any) -> None:
     def init_project(
         type: Annotated[str, Field(description="web, library, docs, plugin, empty")],
         name: Annotated[str, Field(description="Human name; the slug is derived.")],
-        stack: Optional[str] = None,
-        template: Optional[str] = None,
+        stack: str | None = None,
+        template: str | None = None,
         ci: Annotated[
             str, Field(description="github, gitlab, jenkins or bitbucket")
         ] = "github",
         cloud: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="Deploy overlay. "
                 + described("cloud", [c.name for c in matrix.clouds])
             ),
         ] = None,
         output: Annotated[
-            Optional[str], Field(description="Parent directory; default is the cwd.")
+            str | None, Field(description="Parent directory; default is the cwd.")
         ] = None,
         source: TemplateSourceArg = None,
         owner: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="Account or organization that owns the repository; default the account the host's credentials on this machine belong to. Ask the user when unsure."
             ),
         ] = None,
         author: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="Author in the manifest and LICENSE; default git config user.name"
             ),
@@ -104,7 +103,7 @@ def register(mcp: Any) -> None:
             Field(description="mit, apache-2.0 or none (no LICENSE); ask the user"),
         ] = "none",
         host: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="github, gitlab or bitbucket; default gitlab or bitbucket when ci names it, else github"
             ),
@@ -188,7 +187,7 @@ def register(mcp: Any) -> None:
     def service_add(
         service: ServiceName,
         provider: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description=(
                     f"One of the service's providers ({', '.join(providers)})"
@@ -215,19 +214,19 @@ def register(mcp: Any) -> None:
         project: ProjectDir = None,
         type: Annotated[str, Field(description="web, library, docs, plugin")] = "web",
         language: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="python, go, node, php, java, rust, ruby; default detected from the repo"
             ),
         ] = None,
         ci: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="github, gitlab, jenkins, bitbucket, or none for no pipeline files; default platform.toml, else the CI the repository already has, else the one of its remote"
             ),
         ] = None,
         version: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="LAST_VERSION to start from; default the newest release tag, else the manifest's version, else the newest CHANGELOG entry, else 0.0.0"
             ),

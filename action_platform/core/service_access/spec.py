@@ -23,7 +23,7 @@ class Grant:
         return asdict(self)
 
     @classmethod
-    def of(cls, row: dict[str, Any]) -> "Grant":
+    def of(cls, row: dict[str, Any]) -> Grant:
         return cls(
             str(row["service"]),
             str(row["account"]),
@@ -71,7 +71,7 @@ class Mapping:
         return asdict(self)
 
     @classmethod
-    def of(cls, data: Any) -> "Mapping":
+    def of(cls, data: Any) -> Mapping:
         if not isinstance(data, dict):
             return cls()
 

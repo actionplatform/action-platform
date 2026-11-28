@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any
 
 
 @dataclass(frozen=True)
@@ -14,9 +14,9 @@ class Credential:
     kind: str
     token: str
     login: str = ""
-    api_url: Optional[str] = None
-    scopes: Optional[tuple[str, ...]] = None
-    app: Optional[str] = None
+    api_url: str | None = None
+    scopes: tuple[str, ...] | None = None
+    app: str | None = None
 
     def __repr__(self) -> str:
         return f"Credential(kind={self.kind!r}, login={self.login!r})"
@@ -43,6 +43,6 @@ class Options(ABC):
     def all(self) -> dict[str, Any]:
         """Every option of the plugin."""
 
-    def credential(self, kind: str) -> Optional[Credential]:
+    def credential(self, kind: str) -> Credential | None:
         """The organization's connection of `kind`, when the plugin declared it in `connections` and the organization connected it; None on a machine."""
         return None

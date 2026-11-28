@@ -5,14 +5,15 @@ from __future__ import annotations
 import ipaddress
 import socket
 import urllib.request
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Mapping, Optional, Union
+from typing import Any
 
 from action_platform.core.exception import ProviderError
 from action_platform.core.origin import Origin, OriginError
 
-Network = Union[ipaddress.IPv4Network, ipaddress.IPv6Network]
-Address = Union[ipaddress.IPv4Address, ipaddress.IPv6Address]
+Network = ipaddress.IPv4Network | ipaddress.IPv6Network
+Address = ipaddress.IPv4Address | ipaddress.IPv6Address
 
 SAFE_HEADERS = frozenset({"accept", "user-agent"})
 
@@ -31,7 +32,7 @@ class NetworkPolicy:
     hosts: tuple[str, ...] = ()
 
     @classmethod
-    def from_env(cls, env: Mapping[str, str]) -> "NetworkPolicy":
+    def from_env(cls, env: Mapping[str, str]) -> NetworkPolicy:
         """`AP_ALLOW_PRIVATE_NETWORKS=1` admits private, loopback and unique-local ranges (never link-local, where cloud metadata lives); a comma-separated list of CIDR ranges and host names admits exactly those."""
         raw = env.get("AP_ALLOW_PRIVATE_NETWORKS", "").strip()
 
@@ -99,7 +100,7 @@ def _resolve(host: str, port: int) -> list[Address]:
     except OSError:
         return []
 
-    return [ipaddress.ip_address(info[4][0].split("%", 1)[0]) for info in infos]
+    return [ipaddress.ip_address(str(info[4][0]).split("%", 1)[0]) for info in infos]
 
 
 POLICY: list[NetworkPolicy] = [NetworkPolicy()]
@@ -150,7 +151,7 @@ class Redirects(urllib.request.HTTPRedirectHandler):
 OPENER = urllib.request.build_opener(Redirects)
 
 
-def urlopen(request: urllib.request.Request, timeout: Optional[float] = None) -> Any:
+def urlopen(request: urllib.request.Request, timeout: float | None = None) -> Any:
     """`urllib.request.urlopen` for a request that may carry credentials: the destination is checked first and every redirect after."""
     network_policy().check(request.full_url)
 

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from html import escape
-from typing import Optional, Sequence, Union
 from urllib.parse import urlsplit
 
 BRAND = "Action Platform"
@@ -17,8 +17,8 @@ class Strong:
     text: str
 
 
-Part = Union[str, Strong]
-Paragraph = Union[str, Sequence[Part]]
+Part = str | Strong
+Paragraph = str | Sequence[Part]
 
 
 @dataclass(frozen=True)
@@ -32,7 +32,7 @@ class Content:
     title: str
     paragraphs: Sequence[Paragraph]
     preheader: str = ""
-    action: Optional[Action] = None
+    action: Action | None = None
     reason: str = ""
     ignore: str = ""
     instance: str = ""

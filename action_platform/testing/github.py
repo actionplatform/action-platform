@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import urllib.parse
-from typing import Any, Optional
+from typing import Any
 
 from action_platform.core.service_access import Http, Response
 
@@ -30,7 +30,7 @@ class FakeHttp(Http):
         raise NotImplementedError
 
 
-def _paged(items: list, q: dict, size: Optional[int], url: str) -> Response:
+def _paged(items: list, q: dict, size: int | None, url: str) -> Response:
     if size is None:
         return Response(200, items)
 
@@ -46,7 +46,7 @@ def _paged(items: list, q: dict, size: Optional[int], url: str) -> Response:
 
 
 class FakeGitHub(FakeHttp):
-    def __init__(self, page: Optional[int] = None) -> None:
+    def __init__(self, page: int | None = None) -> None:
         super().__init__("github", "https://api.github.com")
         self.page = page
         self.members: dict[str, str] = {}
@@ -58,7 +58,7 @@ class FakeGitHub(FakeHttp):
         self.rules: dict[str, list] = {}
         self.alerts: dict[str, bool] = {}
         self.denied: set[str] = set()
-        self.scopes: Optional[str] = "admin:org, repo"
+        self.scopes: str | None = "admin:org, repo"
         self.installations: list[dict] = []
         self.app_owner: dict = {"login": "ana", "type": "User"}
 

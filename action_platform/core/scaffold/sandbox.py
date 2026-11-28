@@ -30,7 +30,7 @@ def sandboxed_env(context: dict[str, Any]) -> SandboxedStrictEnvironment:
 
 def render(request: dict[str, Any]) -> str:
     for module in (generate, hooks, prompt):
-        setattr(module, "create_env_with_context", sandboxed_env)
+        module.create_env_with_context = sandboxed_env
 
     return cookiecutter(
         request["template"],

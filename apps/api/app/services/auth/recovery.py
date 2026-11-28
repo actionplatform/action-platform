@@ -3,7 +3,6 @@
 import hashlib
 import secrets
 from datetime import timedelta
-from typing import Optional
 
 from sqlalchemy import delete, select
 
@@ -45,7 +44,7 @@ def reset_mail(user: User, link: str) -> Mail:
 
 
 class Recovery(AuthBase):
-    def request_password_reset(self, email: str) -> Optional[tuple[User, str]]:
+    def request_password_reset(self, email: str) -> tuple[User, str] | None:
         """The user and a fresh reset token when `email` belongs to an account with a password; None otherwise, so the caller answers the same either way."""
         user = self.db.scalar(select(User).where(User.email == email.strip().lower()))
 
@@ -123,7 +122,7 @@ class Recovery(AuthBase):
         return self.set_password(user, password, keep)
 
     def set_password(
-        self, user: User, password: str, keep: Optional[str] = None
+        self, user: User, password: str, keep: str | None = None
     ) -> tuple[int, int]:
         """A new password for the user: every session but `keep` ends and every API token is revoked, which signs out the CLI and MCP; the counts of both."""
         if len(password) < PASSWORD_MIN:
@@ -150,7 +149,7 @@ class Recovery(AuthBase):
 
         return self.end_sessions(user.id, keep), self.revoke_tokens_of(user.id)
 
-    def _credential(self, user_id: str) -> Optional[Account]:
+    def _credential(self, user_id: str) -> Account | None:
         return self.db.scalar(
             select(Account).where(
                 Account.user_id == user_id, Account.provider_id == PROVIDER

@@ -4,28 +4,31 @@ from __future__ import annotations
 
 import json
 import logging
-from typing import Any, Optional
+from typing import Any
 
 from action_platform.abc.ci_runner import CIRunner
-from action_platform.core.context import DeployResult
 from action_platform.core import rest
+from action_platform.core.context import DeployResult
 from action_platform.core.exception import ActionPlatformError, ProviderError
+from action_platform.core.rollout import strategy as strategy_of, validate_safety
 from action_platform.core.scopes import shape_of
 from action_platform.settings import settings
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
-from app.core.db.models import App, Organization, Project, Release
+from app.core.db.models import App, AppProtection, Organization, Project, Release
 from app.core.shared.clock import now
 from app.core.shared.urls import GitUrl
 from app.repositories.configuration.config_store import ConfigStore
-from app.repositories.workspace.registry import Registry
-from app.repositories.workspace.snapshots import SnapshotStore
 from app.repositories.integrations.host_budget import (
     QuotaMeter,
     ResponseStore,
     host_key_of,
 )
-from app.services.projects.sync_sweep import RATE_LIMIT_PAUSE, SyncSweep
+from app.repositories.projects import ProjectsRepository
+from app.repositories.releases import ReadinessStore
+from app.repositories.scopes import ScopeStore
+from app.repositories.workspace.registry import Registry
+from app.repositories.workspace.snapshots import SnapshotStore
 from app.schemas import (
     DeployRequest,
     PushRequest,
@@ -35,19 +38,16 @@ from app.schemas import (
 )
 from app.services.activity import ActivityService
 from app.services.ci import CiService
-from app.services.projects.apps import AppService
-from action_platform.core.rollout import strategy as strategy_of, validate_safety
 from app.services.deployments import (
     AppCiRunners,
     DeployEnv,
     DeploymentRecords,
+    DeploymentsService,
     Rollout,
     stepped,
 )
-from app.services.integrations.hosts.directory import IntegrationsDirectory
-from app.services.projects.organization_import.directory import ImportDirectory
-from app.services.projects.adoption import BulkInstall, InstallOptions
 from app.services.deployments.identity import AppIdentity
+from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.jobs.context import JobContext
 from app.services.jobs.locks import (
     DEPLOY,
@@ -56,28 +56,27 @@ from app.services.jobs.locks import (
     JobLocks,
     keys_of,
 )
+from app.services.jobs.queue import MAX_ATTEMPTS, JobQueue
 from app.services.jobs.registry import JobServices, register
-from app.repositories.projects import ProjectsRepository
-from app.services.projects import ProjectService
-from app.services.projects.organization_import import OrganizationImport
 from app.services.organization.removal import OrganizationRemoval
-from app.services.scopes import ScopesService
-from app.services.deployments import DeploymentsService
+from app.services.projects import ProjectService
+from app.services.projects.adoption import BulkInstall, InstallOptions
+from app.services.projects.apps import AppService
+from app.services.projects.organization_import import OrganizationImport
+from app.services.projects.organization_import.directory import ImportDirectory
+from app.services.projects.sync_sweep import RATE_LIMIT_PAUSE, SyncSweep
+from app.services.protection import ProtectionService, ProtectionSweep
 from app.services.releases import (
     ReadinessRequests,
     ReadinessService,
-    ReleaseStore,
     ReleasesService,
+    ReleaseStore,
     tag_of,
 )
-from app.repositories.releases import ReadinessStore
-from app.repositories.scopes import ScopeStore
-from app.services.jobs.queue import MAX_ATTEMPTS, JobQueue
-from app.services.workspace.snapshot import SnapshotService
+from app.services.scopes import ScopesService
 from app.services.workspace import git_auth as auth
 from app.services.workspace.app_context import AppContext
-from app.services.protection import ProtectionService, ProtectionSweep
-from app.core.db.models import AppProtection
+from app.services.workspace.snapshot import SnapshotService
 
 log = logging.getLogger(__name__)
 
@@ -86,7 +85,7 @@ class JobHandlers:
     def __init__(
         self,
         database: Database,
-        sealer: Optional[Sealer],
+        sealer: Sealer | None,
         registry: Registry,
         invites: Any = None,
     ) -> None:
@@ -97,7 +96,7 @@ class JobHandlers:
         self.configs = ConfigStore(database)
 
     @classmethod
-    def of(cls, services: JobServices) -> "JobHandlers":
+    def of(cls, services: JobServices) -> JobHandlers:
         return cls(
             services.database, services.sealer, services.registry, services.invites
         )
@@ -154,7 +153,7 @@ class JobHandlers:
 
         return {"rate_limited_until": until.isoformat(), "reason": str(error)}
 
-    def _digest(self, registry_id: str) -> Optional[str]:
+    def _digest(self, registry_id: str) -> str | None:
         found = SnapshotStore(self.database).get(registry_id)
 
         return found[0].get("refs_digest") if found else None
@@ -162,13 +161,13 @@ class JobHandlers:
     def sync_sweep(self, payload: dict[str, Any]) -> Any:
         return SyncSweep(self.database, JobQueue(self.database)).run()
 
-    def _host_credentials(self, ctx: JobContext) -> Optional[SourceCredentials]:
+    def _host_credentials(self, ctx: JobContext) -> SourceCredentials | None:
         """The app's source host token, for jobs nobody signed — a webhook's sync, a deploy or a tear-down whose clone is gone."""
         return self._app_credentials(ctx.organization, ctx.app)
 
     def _app_credentials(
-        self, organization: Optional[Organization], app: Optional[App]
-    ) -> Optional[SourceCredentials]:
+        self, organization: Organization | None, app: App | None
+    ) -> SourceCredentials | None:
         if app is None or organization is None:
             return None
 
@@ -181,7 +180,7 @@ class JobHandlers:
         return SourceCredentials(**creds.as_dict()) if creds else None
 
     def _deploy_env(
-        self, organization: Optional[Organization], app: Optional[App]
+        self, organization: Organization | None, app: App | None
     ) -> dict[str, Any]:
         guard = DeployEnv(self.database, self.sealer).connections(organization, app)
 
@@ -381,7 +380,7 @@ class JobHandlers:
             }
 
     def _deploy_service(
-        self, ctx: JobContext, stage: Optional[str], credentials: Any
+        self, ctx: JobContext, stage: str | None, credentials: Any
     ) -> DeploymentsService:
         identity = AppIdentity(self.database, self.sealer, settings.api.public_url)
 
@@ -518,7 +517,7 @@ class JobHandlers:
         with auth.git_auth(credentials):
             return rollout.advance(payload)
 
-    def _scopes(self, app: Optional[App]) -> list[dict]:
+    def _scopes(self, app: App | None) -> list[dict]:
         if app is None:
             return []
 
@@ -696,7 +695,7 @@ class JobHandlers:
 
         return result
 
-    def import_activity(self, payload: dict[str, Any]) -> dict[str, Optional[str]]:
+    def import_activity(self, payload: dict[str, Any]) -> dict[str, str | None]:
         """Releases and pull requests copied from the code host into the platform's tables."""
         if not payload.get("app_id") or not payload.get("organization_id"):
             return {}

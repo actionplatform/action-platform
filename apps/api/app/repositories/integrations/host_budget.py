@@ -5,10 +5,9 @@ from __future__ import annotations
 import hashlib
 import json
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 
 from action_platform.core.rest import Cached, Limit
-
 from app.core.db.models import HostBudget, HostResponse, now
 
 RESERVE = 50
@@ -19,7 +18,7 @@ class ResponseStore:
         self.database = database
         self.app_id = app_id
 
-    def load(self, url: str) -> Optional[Cached]:
+    def load(self, url: str) -> Cached | None:
         with self.database.session() as s:
             row = s.get(HostResponse, (self.app_id, _key(url)))
 
@@ -49,7 +48,7 @@ class QuotaMeter:
     def __init__(self, database: Any, host_key: str) -> None:
         self.database = database
         self.host_key = host_key
-        self.latest: Optional[Limit] = None
+        self.latest: Limit | None = None
 
     def observe(self, limit: Limit) -> None:
         self.latest = limit
@@ -74,7 +73,7 @@ class QuotaMeter:
         self.latest = None
 
 
-def blocked_until(database: Any, host_key: str, at: datetime) -> Optional[datetime]:
+def blocked_until(database: Any, host_key: str, at: datetime) -> datetime | None:
     """When the credential's quota comes back, if it is spent or nearly so right now."""
     with database.session() as s:
         row = s.get(HostBudget, host_key)
@@ -88,7 +87,7 @@ def blocked_until(database: Any, host_key: str, at: datetime) -> Optional[dateti
     return None
 
 
-def host_key_of(organization_id: Optional[str], source_host_id: Optional[str]) -> str:
+def host_key_of(organization_id: str | None, source_host_id: str | None) -> str:
     return source_host_id or f"organization:{organization_id}"
 
 

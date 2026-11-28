@@ -1,7 +1,5 @@
 """Projects and the apps registered in them, with what was imported for each."""
 
-from typing import Optional
-
 from pydantic import BaseModel
 
 from app.schemas.common import Named, SourceCredentials, SourceSpec, UtcDateTime
@@ -9,8 +7,8 @@ from app.schemas.common import Named, SourceCredentials, SourceSpec, UtcDateTime
 
 class InstallSpec(BaseModel):
     type: str = "web"
-    language: Optional[str] = None
-    ci: Optional[str] = None
+    language: str | None = None
+    ci: str | None = None
 
 
 class InstallReport(BaseModel):
@@ -22,33 +20,33 @@ class InstallReport(BaseModel):
 
 class AddAppRequest(BaseModel):
     url: str
-    name: Optional[str] = None
-    install: Optional[InstallSpec] = None
-    credentials: Optional[SourceCredentials] = None
+    name: str | None = None
+    install: InstallSpec | None = None
+    credentials: SourceCredentials | None = None
 
 
 class SyncRequest(BaseModel):
-    credentials: Optional[SourceCredentials] = None
+    credentials: SourceCredentials | None = None
     reset: bool = False
 
 
 class InitRequest(BaseModel):
     type: str
-    stack: Optional[str] = None
-    template: Optional[str] = None
+    stack: str | None = None
+    template: str | None = None
     name: str
     description: str = ""
-    package_name: Optional[str] = None
-    github_owner: Optional[str] = None
-    author: Optional[str] = None
+    package_name: str | None = None
+    github_owner: str | None = None
+    author: str | None = None
     license: str = "none"
-    ci: Optional[str] = None
-    cloud: Optional[str] = None
+    ci: str | None = None
+    cloud: str | None = None
     git_init: bool = True
     push: bool = True
     private: bool = True
-    source: Optional[SourceSpec] = None
-    credentials: Optional[SourceCredentials] = None
+    source: SourceSpec | None = None
+    credentials: SourceCredentials | None = None
 
 
 class InitResult(BaseModel):
@@ -57,13 +55,13 @@ class InitResult(BaseModel):
     path: str
     url: str
     template: str
-    cloud: Optional[str] = None
+    cloud: str | None = None
     pushed: bool
 
 
 class PushRequest(BaseModel):
     private: bool = True
-    credentials: Optional[SourceCredentials] = None
+    credentials: SourceCredentials | None = None
 
 
 class PushResult(BaseModel):
@@ -73,60 +71,60 @@ class PushResult(BaseModel):
 
 class Installed(BaseModel):
     installed: list[str]
-    report: Optional[InstallReport] = None
+    report: InstallReport | None = None
 
 
 class AppInProject(BaseModel):
     id: str
     name: str
     registry_id: str
-    source_host_id: Optional[str] = None
-    last_synced_at: Optional[UtcDateTime] = None
+    source_host_id: str | None = None
+    last_synced_at: UtcDateTime | None = None
 
 
 class ProjectRow(BaseModel):
     id: str
     name: str
     slug: str
-    description: Optional[str] = None
-    team: Optional[Named] = None
+    description: str | None = None
+    team: Named | None = None
     apps: list[AppInProject]
-    organization: Optional[Named] = None
-    created_at: Optional[UtcDateTime] = None
-    updated_at: Optional[UtcDateTime] = None
+    organization: Named | None = None
+    created_at: UtcDateTime | None = None
+    updated_at: UtcDateTime | None = None
     tearing_down: bool = False
 
 
 class CreateProjectRequest(BaseModel):
     name: str
-    description: Optional[str] = ""
+    description: str | None = ""
 
 
 class ProjectTeam(BaseModel):
-    team_id: Optional[str] = None
+    team_id: str | None = None
 
 
 class ProjectTeamRequest(BaseModel):
     project_id: str
-    team_id: Optional[str] = None
+    team_id: str | None = None
 
 
 class AddAppToProject(BaseModel):
     url: str
-    install: Optional[InstallSpec] = None
+    install: InstallSpec | None = None
 
 
 class AppAdded(BaseModel):
     id: str
     registry_id: str
     name: str
-    installed: Optional[list[str]] = None
-    report: Optional[InstallReport] = None
+    installed: list[str] | None = None
+    report: InstallReport | None = None
 
 
 class InitAppInProject(InitRequest):
-    source_host_id: Optional[str] = None
-    template_source: Optional[str] = None
+    source_host_id: str | None = None
+    template_source: str | None = None
 
 
 class AppInitialized(BaseModel):
@@ -137,7 +135,7 @@ class AppInitialized(BaseModel):
 
 
 class AppHostRequest(BaseModel):
-    source_host_id: Optional[str] = None
+    source_host_id: str | None = None
 
 
 class ReleaseRow(BaseModel):
@@ -145,14 +143,14 @@ class ReleaseRow(BaseModel):
     tag: str
     component: str = ""
     version: str = ""
-    name: Optional[str] = None
-    body: Optional[str] = None
-    url: Optional[str] = None
-    author: Optional[str] = None
-    sha: Optional[str] = None
+    name: str | None = None
+    body: str | None = None
+    url: str | None = None
+    author: str | None = None
+    sha: str | None = None
     prerelease: bool
     draft: bool
-    published_at: Optional[UtcDateTime] = None
+    published_at: UtcDateTime | None = None
     source: str
     synced_at: UtcDateTime
     readiness: dict[str, str] = {}
@@ -167,7 +165,7 @@ class ScopeRow(BaseModel):
 
 
 class ScopeRequest(BaseModel):
-    name: Optional[str] = None
+    name: str | None = None
     kind: str = "web"
     criticality: str = "low"
 
@@ -184,24 +182,24 @@ class ReadinessCheck(BaseModel):
     detail: str = ""
     level: str = "target"
     severity: str = "error"
-    fix: Optional[str] = None
-    target: Optional[str] = None
+    fix: str | None = None
+    target: str | None = None
 
 
 class ReadinessRow(BaseModel):
     stage: str
     status: str
     verdict: str
-    ok: Optional[bool] = None
+    ok: bool | None = None
     checks: list[ReadinessCheck] = []
-    job_id: Optional[str] = None
-    checked_at: Optional[UtcDateTime] = None
-    updated_at: Optional[UtcDateTime] = None
+    job_id: str | None = None
+    checked_at: UtcDateTime | None = None
+    updated_at: UtcDateTime | None = None
 
 
 class ReadinessRequest(BaseModel):
-    stage: Optional[str] = None
-    strategy: Optional[str] = None
+    stage: str | None = None
+    strategy: str | None = None
 
 
 class ReadinessQueued(BaseModel):
@@ -214,21 +212,21 @@ class PullRequestRow(BaseModel):
     number: int
     title: str
     url: str
-    author: Optional[str] = None
+    author: str | None = None
     head: str
     base: str
     state: str
     draft: bool
     created_at: UtcDateTime
     updated_at: UtcDateTime
-    merged_at: Optional[UtcDateTime] = None
+    merged_at: UtcDateTime | None = None
     source: str
 
 
 class Imports(BaseModel):
     releases: list[ReleaseRow]
     pull_requests: list[PullRequestRow]
-    errors: dict[str, Optional[str]] = {}
+    errors: dict[str, str | None] = {}
 
 
 class ReleasePage(BaseModel):
@@ -248,8 +246,8 @@ class PullRequestPage(BaseModel):
 class ProjectInstallRequest(BaseModel):
     apps: list[str] = []
     type: str = "web"
-    ci: Optional[str] = None
-    language: Optional[str] = None
+    ci: str | None = None
+    language: str | None = None
     code: str = "platform"
     dry_run: bool = True
 
@@ -269,10 +267,10 @@ class AdoptionRow(BaseModel):
     name: str
     registry_id: str
     state: str
-    reason: Optional[str] = None
-    language: Optional[str] = None
-    ci: Optional[str] = None
-    version: Optional[str] = None
-    branch: Optional[str] = None
-    pull_request: Optional[AdoptionPullRequest] = None
-    checked_at: Optional[UtcDateTime] = None
+    reason: str | None = None
+    language: str | None = None
+    ci: str | None = None
+    version: str | None = None
+    branch: str | None = None
+    pull_request: AdoptionPullRequest | None = None
+    checked_at: UtcDateTime | None = None

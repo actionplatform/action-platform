@@ -90,14 +90,18 @@ class Runner(unittest.TestCase):
     def test_without_a_url_the_setting_is_named(self):
         options = FileOptions("acme_ci", Path(self.tmp.name))
 
-        with mock.patch.dict("os.environ", {}, clear=True):
-            with self.assertRaisesRegex(ConfigError, "AP_ACME_CI_URL"):
-                ci.runner("acme_ci", options)
+        with (
+            mock.patch.dict("os.environ", {}, clear=True),
+            self.assertRaisesRegex(ConfigError, "AP_ACME_CI_URL"),
+        ):
+            ci.runner("acme_ci", options)
 
     def test_no_server_installed_says_so(self):
-        with mock.patch("action_platform.core.module.load_ci_runners", return_value={}):
-            with self.assertRaisesRegex(ConfigError, "none is installed"):
-                ci.runner()
+        with (
+            mock.patch("action_platform.core.module.load_ci_runners", return_value={}),
+            self.assertRaisesRegex(ConfigError, "none is installed"),
+        ):
+            ci.runner()
 
 
 class Answers(unittest.TestCase):

@@ -1,16 +1,13 @@
 from pathlib import Path
-from typing import Optional
 
-
-from action_platform.core.wiring import wired
 from action_platform.core.flow import git
 from action_platform.core.flow.repository import Repository
-from app.services.workspace import git_auth as auth
+from action_platform.core.wiring import wired
+from app.core.errors import Conflict, Invalid, NotFound
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
 from app.schemas import PullRequestRequest, StartBranchRequest
-from app.services.workspace import Workspaces
-from app.core.errors import Conflict, Invalid, NotFound
+from app.services.workspace import Workspaces, git_auth as auth
 from app.services.workspace.snapshot import SnapshotService
 
 
@@ -39,7 +36,7 @@ class FlowService:
     def _snapshot(self, id: str) -> None:
         SnapshotService(self.registry, self.configs).take(id)
 
-    def plan_branch(self, id: str, kind: str, code: str, slug: Optional[str]) -> dict:
+    def plan_branch(self, id: str, kind: str, code: str, slug: str | None) -> dict:
         branch = wired.gitflow(self._repo(id)).plan_branch(kind, code or "code", slug)
 
         return {"branch": branch.name, "base": branch.base, "pushed": False}

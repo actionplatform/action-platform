@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
@@ -25,13 +23,13 @@ class FreshConnections(ConnectionsReads, OAuthAppsReads):
     def __init__(
         self,
         db: DbSession,
-        sealer: Optional[Sealer] = None,
-        connections: Optional[ConnectionProviders] = None,
+        sealer: Sealer | None = None,
+        connections: ConnectionProviders | None = None,
     ) -> None:
         super().__init__(db, sealer)
         self.connections = connections or connection_providers()
 
-    def credential(self, organization_id: str, kind: str) -> Optional[Credential]:
+    def credential(self, organization_id: str, kind: str) -> Credential | None:
         if self.sealer is None:
             return None
 

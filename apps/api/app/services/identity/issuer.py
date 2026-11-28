@@ -6,7 +6,7 @@ import base64
 import json
 import secrets
 import time
-from typing import Any, Optional
+from typing import Any
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
@@ -34,9 +34,7 @@ def _int(value: int) -> str:
 
 
 class IdentityIssuer:
-    def __init__(
-        self, database: Database, sealer: Optional[Sealer], issuer: str
-    ) -> None:
+    def __init__(self, database: Database, sealer: Sealer | None, issuer: str) -> None:
         self.database = database
         self.sealer = sealer
         self.issuer = issuer.rstrip("/")
@@ -163,7 +161,7 @@ class IdentityIssuer:
         return f"{signing_input}.{_b64(signature)}"
 
 
-def subject_for(organization: str, project: Optional[str], app: Optional[str]) -> str:
+def subject_for(organization: str, project: str | None, app: str | None) -> str:
     parts = [f"org:{organization}"]
 
     if project:
@@ -176,9 +174,9 @@ def subject_for(organization: str, project: Optional[str], app: Optional[str]) -
 
 
 def aws_session_tags(
-    organization: Optional[str] = None,
-    project: Optional[str] = None,
-    app: Optional[str] = None,
+    organization: str | None = None,
+    project: str | None = None,
+    app: str | None = None,
     **_: Any,
 ) -> dict[str, Any]:
     """The session tags STS copies from a token for one app: `action-platform:prefix` = `ap-<org>-<project>-<app>`, the prefix a connected account's deploy role and boundary scope every resource by. Nothing for a token about a whole organization."""

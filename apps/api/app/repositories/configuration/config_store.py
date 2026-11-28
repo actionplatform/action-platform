@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import json
-import tomllib
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
+
+import tomllib
 
 from action_platform.core.config import Config
-from action_platform.core.manifest.manifest import dump_toml
 from action_platform.core.files import CONFIG_FILE
+from action_platform.core.manifest.manifest import dump_toml
 from app.core.db.models import AppConfig
 
 TABLES = (
@@ -28,15 +29,13 @@ class ConfigStore:
     def __init__(self, database: Any) -> None:
         self.database = database
 
-    def get(self, registry_id: str) -> Optional[dict]:
+    def get(self, registry_id: str) -> dict | None:
         with self.database.session() as s:
             row = s.get(AppConfig, registry_id)
 
             return json.loads(row.data) if row else None
 
-    def set(
-        self, registry_id: str, data: dict, file_hash: Optional[str] = None
-    ) -> dict:
+    def set(self, registry_id: str, data: dict, file_hash: str | None = None) -> dict:
         clean = {k: v for k, v in data.items() if k in TABLES}
 
         with self.database.session() as s:
@@ -69,7 +68,7 @@ class ConfigStore:
 
         return self.adopt_text(registry_id, file.read_text() if file.exists() else None)
 
-    def adopt_text(self, registry_id: str, text: Optional[str]) -> bool:
+    def adopt_text(self, registry_id: str, text: str | None) -> bool:
         """`adopt` for a platform.toml read from the host instead of a clone."""
         if text is None:
             return False
@@ -111,7 +110,7 @@ class ConfigStore:
             registry_id, file.read_text() if file.exists() else None
         )
 
-    def resolve_text(self, registry_id: str, text: Optional[str]) -> dict:
+    def resolve_text(self, registry_id: str, text: str | None) -> dict:
         """`resolve` for a platform.toml read from the host instead of a clone."""
         stored = self.get(registry_id)
 

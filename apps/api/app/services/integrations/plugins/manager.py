@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from action_platform.plugins import registry
 from app.core.auth.crypto import Sealer
@@ -11,7 +11,7 @@ from app.services.integrations.plugins.options import DbOptions
 
 
 class PluginManager:
-    def __init__(self, database: Any, sealer: Optional[Sealer] = None) -> None:
+    def __init__(self, database: Any, sealer: Sealer | None = None) -> None:
         self.database = database
         self.sealer = sealer
 

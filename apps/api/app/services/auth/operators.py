@@ -1,7 +1,6 @@
 """What an operator does from inside the API container: list, create, disable and enable users."""
 
 import secrets
-from typing import Optional
 
 from sqlalchemy import select
 
@@ -61,8 +60,8 @@ class Operators(AuthBase):
         self,
         name: str,
         email: str,
-        password: Optional[str] = None,
-        organization: Optional[Organization] = None,
+        password: str | None = None,
+        organization: Organization | None = None,
         role: str = "developer",
     ) -> User:
         """A new account; without `password` it gets an unguessable one and is meant to receive a set-password link."""

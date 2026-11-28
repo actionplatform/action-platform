@@ -3,20 +3,20 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any
 
 from app.core.access.rules import rule_for
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
 from app.core.db.models import App, Organization
-from app.services.access.enrich import enrich
 from app.services.access.directory import AccessDirectory
+from app.services.access.enrich import enrich
 
 
 @dataclass
 class JobContext:
-    organization: Optional[Organization]
-    app: Optional[App]
+    organization: Organization | None
+    app: App | None
     body: dict[str, Any]
     payload: dict[str, Any]
 
@@ -26,8 +26,8 @@ class JobContext:
 
     @classmethod
     def of(
-        cls, payload: dict[str, Any], database: Database, sealer: Optional[Sealer]
-    ) -> "JobContext":
+        cls, payload: dict[str, Any], database: Database, sealer: Sealer | None
+    ) -> JobContext:
         with database.session() as db:
             directory = AccessDirectory(db, sealer)
             organization = (

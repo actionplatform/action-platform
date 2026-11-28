@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import datetime
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from app.core.shared.credentials import OAuthApp
@@ -14,9 +14,9 @@ class TokenGrant:
     """What the provider's token endpoint answered: the tokens, when they expire, the scopes granted and who granted them."""
 
     access: str
-    refresh: Optional[str] = None
-    expires_at: Optional[datetime] = None
-    scopes: Optional[tuple[str, ...]] = None
+    refresh: str | None = None
+    expires_at: datetime | None = None
+    scopes: tuple[str, ...] | None = None
     login: str = ""
 
 
@@ -44,7 +44,7 @@ class ConnectionProvider(ABC):
     def refresh(self, app: "OAuthApp", refresh_token: str) -> TokenGrant:
         """Trade a refresh token for a new grant."""
 
-    def stored_base_url(self, app: "OAuthApp") -> Optional[str]:
+    def stored_base_url(self, app: "OAuthApp") -> str | None:
         """The API base to keep on the connection, None for the public instance."""
         return self.api_base(app) if app.base_url else None
 

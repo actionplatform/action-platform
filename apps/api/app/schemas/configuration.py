@@ -1,25 +1,24 @@
 from __future__ import annotations
 
-from typing import Optional
-
 from pydantic import BaseModel
+
 from app.schemas.common import SourceCredentials, SourceSpec
 
 
 class CloudRequest(BaseModel):
     target: str
-    source: Optional[SourceSpec | str] = None
+    source: SourceSpec | str | None = None
 
 
 class ServiceRequest(BaseModel):
     name: str
-    provider: Optional[str] = None
-    source: Optional[SourceSpec | str] = None
+    provider: str | None = None
+    source: SourceSpec | str | None = None
 
 
 class AppConfigBody(BaseModel):
     content: str
-    mirrored: Optional[bool] = None
+    mirrored: bool | None = None
 
 
 class Changes(BaseModel):
@@ -30,7 +29,7 @@ class Changes(BaseModel):
 class CommitBranch(BaseModel):
     kind: str
     code: str
-    slug: Optional[str] = None
+    slug: str | None = None
 
 
 class CommitPullRequest(BaseModel):
@@ -41,13 +40,13 @@ class CommitPullRequest(BaseModel):
 class CommitRequest(BaseModel):
     message: str
     push: bool = True
-    branch: Optional[CommitBranch] = None
+    branch: CommitBranch | None = None
     pull_request: bool = False
-    credentials: Optional[SourceCredentials] = None
+    credentials: SourceCredentials | None = None
 
 
 class CommitResult(BaseModel):
     sha: str
     branch: str
     pushed: bool
-    pull_request: Optional[CommitPullRequest] = None
+    pull_request: CommitPullRequest | None = None

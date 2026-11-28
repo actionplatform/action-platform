@@ -2,9 +2,8 @@
 
 from fastapi import APIRouter
 
-from app.schemas.integrations import Plugins
-from app.schemas.integrations import PluginOptions
 from app.api.dependencies import CallerDep, OrgDep, PluginsDep, allowed
+from app.schemas.integrations import PluginOptions, Plugins
 from app.services.integrations.plugins.options import secret_keys
 
 router = APIRouter(prefix="/api/v1/plugins", tags=["plugins"])

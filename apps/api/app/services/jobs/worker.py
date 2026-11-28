@@ -6,10 +6,11 @@ import socket
 import threading
 import time
 import uuid
-from datetime import timedelta
+from collections.abc import Iterator
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from contextlib import contextmanager
-from typing import Any, Iterator, Optional
+from datetime import timedelta
+from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.plugins import registry as plugin_registry
@@ -22,16 +23,19 @@ from app.core.shared.clock import now
 from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.source import configure_registry, get_registry
 from app.services.integrations import plugins
-from app.services.organization import InvitationSender
-from app.services.jobs import JobQueue, handlers as _handlers  # noqa: F401 — registers the job kinds
+from app.services.jobs import (  # noqa: F401 — registers the job kinds
+    JobQueue,
+    handlers as _handlers,
+)
 from app.services.jobs.locks import DEPLOY, Busy, JobLocks, keys_of
 from app.services.jobs.logs import JobLogs
 from app.services.jobs.queue import ORG_CAP, ROLLOUT_AGAIN, loads
 from app.services.jobs.registry import JobServices, handlers, locks_of
 from app.services.jobs.workers import BEAT_EVERY, Workers
+from app.services.organization import InvitationSender
+from app.services.projects.sync_sweep import SWEEP as SYNC_SWEEP, SyncSweep
 from app.services.protection import ProtectionSweep
 from app.services.protection.sweep import SWEEP
-from app.services.projects.sync_sweep import SWEEP as SYNC_SWEEP, SyncSweep
 
 log = logging.getLogger("action_platform.worker")
 
@@ -56,9 +60,9 @@ class Worker:
     def __init__(
         self,
         database: Database,
-        secrets: Optional[Secrets],
-        name: Optional[str] = None,
-        registry: Optional[Registry] = None,
+        secrets: Secrets | None,
+        name: str | None = None,
+        registry: Registry | None = None,
     ) -> None:
         self.database = database
         self.secrets = secrets
@@ -69,7 +73,7 @@ class Worker:
         self.name = name or worker_name()
         self.workers = Workers(database)
         self.started_at = now()
-        self.org_cap: Optional[int] = ORG_CAP
+        self.org_cap: int | None = ORG_CAP
 
         if registry is None:
             configure_registry(database)
@@ -92,9 +96,9 @@ class Worker:
         interval: float = 2.0,
         once: bool = False,
         concurrency: int = 1,
-        kinds: Optional[list[str]] = None,
-        org_cap: Optional[int] = ORG_CAP,
-        exclude: Optional[list[str]] = None,
+        kinds: list[str] | None = None,
+        org_cap: int | None = ORG_CAP,
+        exclude: list[str] | None = None,
     ) -> int:
         """Claim and run jobs until the queue is empty (`once`) or forever; `concurrency` jobs at a time, each on its own thread, every kind but `exclude` or only `kinds`, at most `org_cap` running at once per organization across every worker."""
         self.org_cap = org_cap
@@ -118,7 +122,7 @@ class Worker:
             return self._run_pool(interval, once, concurrency, wanted)
 
     def taken(
-        self, kinds: Optional[list[str]] = None, exclude: Optional[list[str]] = None
+        self, kinds: list[str] | None = None, exclude: list[str] | None = None
     ) -> list[str]:
         """The registered kinds this worker claims: `kinds` or every one, less `exclude`."""
         skip = set(exclude or ())
@@ -129,7 +133,7 @@ class Worker:
             if k in self.handlers and k not in skip
         ]
 
-    def unknown(self, *lists: Optional[list[str]]) -> list[str]:
+    def unknown(self, *lists: list[str] | None) -> list[str]:
         return sorted(
             {k for names in lists for k in names or () if k not in self.handlers}
         )
@@ -178,9 +182,10 @@ class Worker:
 
     def _idle(self, interval: float) -> None:
         """Sleep until something is enqueued or `interval` passes — whichever the database allows."""
-        if self.listener is None or not self.listener.wait(interval):
-            if self.listener is None:
-                time.sleep(interval)
+        if self.listener is None:
+            time.sleep(interval)
+        else:
+            self.listener.wait(interval)
 
     def _run_serial(self, interval: float, once: bool, kinds: list[str]) -> int:
         done = 0

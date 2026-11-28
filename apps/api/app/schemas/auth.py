@@ -1,4 +1,4 @@
-from typing import Literal, Optional
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -9,22 +9,22 @@ class SignUpRequest(BaseModel):
     name: str
     email: str
     password: str
-    invitation_id: Optional[str] = None
-    setup_token: Optional[str] = None
+    invitation_id: str | None = None
+    setup_token: str | None = None
 
 
 class SignInRequest(BaseModel):
     email: str
     password: str
-    ip_address: Optional[str] = None
-    user_agent: Optional[str] = None
+    ip_address: str | None = None
+    user_agent: str | None = None
 
 
 class UserOut(BaseModel):
     id: str
     name: str
     email: str
-    image: Optional[str] = None
+    image: str | None = None
 
 
 class SessionOut(BaseModel):
@@ -34,9 +34,9 @@ class SessionOut(BaseModel):
     expires_at: UtcDateTime
     created_at: UtcDateTime
     updated_at: UtcDateTime
-    ip_address: Optional[str] = None
-    user_agent: Optional[str] = None
-    active_organization_id: Optional[str] = None
+    ip_address: str | None = None
+    user_agent: str | None = None
+    active_organization_id: str | None = None
 
 
 class OrganizationOut(BaseModel):
@@ -57,9 +57,9 @@ class GoogleSigned(Signed):
 class IdentityOut(BaseModel):
     user: UserOut
     session: SessionOut
-    organization: Optional[OrganizationOut] = None
+    organization: OrganizationOut | None = None
     organizations: list[OrganizationOut]
-    role: Optional[str] = None
+    role: str | None = None
     grants: dict[str, bool]
 
 
@@ -68,8 +68,8 @@ class BrowserSessionOut(BaseModel):
     created_at: UtcDateTime
     updated_at: UtcDateTime
     expires_at: UtcDateTime
-    ip_address: Optional[str] = None
-    user_agent: Optional[str] = None
+    ip_address: str | None = None
+    user_agent: str | None = None
     current: bool
 
 
@@ -80,8 +80,8 @@ class ActiveOrganizationRequest(BaseModel):
 class CreateOrganizationRequest(BaseModel):
     name: str
     slug: str
-    git_author_name: Optional[str] = None
-    git_author_email: Optional[str] = None
+    git_author_name: str | None = None
+    git_author_email: str | None = None
 
 
 class AddMemberRequest(BaseModel):
@@ -98,8 +98,8 @@ class MemberAdded(BaseModel):
 
 
 class DeviceCodeRequest(BaseModel):
-    client_id: Optional[str] = None
-    scope: Optional[str] = None
+    client_id: str | None = None
+    scope: str | None = None
 
 
 class DeviceCodeOut(BaseModel):
@@ -114,7 +114,7 @@ class DeviceCodeOut(BaseModel):
 class DeviceTokenRequest(BaseModel):
     grant_type: str
     device_code: str
-    client_id: Optional[str] = None
+    client_id: str | None = None
 
 
 class DeviceTokenOut(BaseModel):
@@ -126,9 +126,9 @@ class DeviceTokenOut(BaseModel):
 
 class GrantIn(BaseModel):
     scope: list[str] = Field(default_factory=list)
-    organization_id: Optional[str] = None
-    project_id: Optional[str] = None
-    app_id: Optional[str] = None
+    organization_id: str | None = None
+    project_id: str | None = None
+    app_id: str | None = None
 
 
 class GrantOut(GrantIn):
@@ -139,13 +139,13 @@ class DeviceRequestOut(BaseModel):
     status: str
     requested: list[str]
     grant: GrantOut
-    client_id: Optional[str] = None
+    client_id: str | None = None
     expires_at: UtcDateTime
 
 
 class DeviceDecision(BaseModel):
     user_code: str
-    grant: Optional[GrantIn] = None
+    grant: GrantIn | None = None
 
 
 class DeviceDecisionOut(BaseModel):
@@ -155,9 +155,9 @@ class DeviceDecisionOut(BaseModel):
 class IssueTokenRequest(BaseModel):
     name: str
     scope: str
-    organization_id: Optional[str] = None
-    project_id: Optional[str] = None
-    app_id: Optional[str] = None
+    organization_id: str | None = None
+    project_id: str | None = None
+    app_id: str | None = None
 
 
 class TokenIssued(BaseModel):
@@ -166,10 +166,10 @@ class TokenIssued(BaseModel):
     token_type: str = "Bearer"
     scope: list[str]
     expires_at: UtcDateTime
-    organization: Optional[dict] = None
-    organizations: Optional[list[dict]] = None
-    project: Optional[Named] = None
-    app: Optional[AppRef] = None
+    organization: dict | None = None
+    organizations: list[dict] | None = None
+    project: Named | None = None
+    app: AppRef | None = None
 
 
 class TokenClientOut(BaseModel):
@@ -182,30 +182,30 @@ class TokenOut(BaseModel):
     id: str
     name: str
     scope: list[str]
-    organization: Optional[Named] = None
-    project: Optional[Named] = None
-    app: Optional[Named] = None
+    organization: Named | None = None
+    project: Named | None = None
+    app: Named | None = None
     created_at: UtcDateTime
     expires_at: UtcDateTime
-    last_used_at: Optional[UtcDateTime] = None
+    last_used_at: UtcDateTime | None = None
     clients: list[TokenClientOut]
 
 
 class VerifyTokenRequest(BaseModel):
     token: str
-    client: Optional[str] = None
+    client: str | None = None
 
 
 class TokenClaimsOut(BaseModel):
     id: str
     user: UserOut
-    organization: Optional[OrganizationOut] = None
+    organization: OrganizationOut | None = None
     organizations: list[OrganizationOut]
     all_organizations: bool
     scope: list[str]
-    project_id: Optional[str] = None
-    app_id: Optional[str] = None
-    role: Optional[str] = None
+    project_id: str | None = None
+    app_id: str | None = None
+    role: str | None = None
 
 
 class AuthStatus(BaseModel):
@@ -232,8 +232,8 @@ class GoogleCallbackRequest(BaseModel):
     code: str
     state: str
     verifier: str
-    ip_address: Optional[str] = None
-    user_agent: Optional[str] = None
+    ip_address: str | None = None
+    user_agent: str | None = None
 
 
 class ForgotPasswordRequest(BaseModel):
@@ -266,9 +266,9 @@ class ChangePasswordRequest(BaseModel):
 
 class OpenInvitation(BaseModel):
     id: str
-    email: Optional[str] = None
-    login: Optional[str] = None
-    host_kind: Optional[str] = None
+    email: str | None = None
+    login: str | None = None
+    host_kind: str | None = None
     role: str
     status: str
     expired: bool

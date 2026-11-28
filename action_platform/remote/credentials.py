@@ -6,7 +6,6 @@ import json
 import os
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Optional
 
 from action_platform.core.home import home
 
@@ -22,7 +21,7 @@ class Credentials:
     scope: str = ""
 
 
-def load() -> Optional[Credentials]:
+def load() -> Credentials | None:
     env_server, env_token = os.environ.get("AP_SERVER"), os.environ.get("AP_TOKEN")
 
     if env_server and env_token:

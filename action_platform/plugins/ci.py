@@ -7,8 +7,9 @@ from __future__ import annotations
 
 import dataclasses
 import os
+from collections.abc import Callable
 from datetime import datetime
-from typing import Any, Callable, Optional
+from typing import Any
 
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.exception import ConfigError, ProviderError
@@ -24,7 +25,7 @@ def server_kinds() -> tuple[str, ...]:
     return tuple(k for k in ci_kinds() if k not in CI_RUNNERS.classes)
 
 
-def setting(kind: str, key: str, options: Optional[Options] = None) -> Optional[str]:
+def setting(kind: str, key: str, options: Options | None = None) -> str | None:
     found = os.environ.get(f"AP_{kind}_{key}".upper().replace("-", "_"))
 
     if not found:
@@ -33,7 +34,7 @@ def setting(kind: str, key: str, options: Optional[Options] = None) -> Optional[
     return str(found) if found else None
 
 
-def runner(kind: str = "", options: Optional[Options] = None) -> CIRunner:
+def runner(kind: str = "", options: Options | None = None) -> CIRunner:
     """The runner of CI server `kind` — the only one installed when empty — connected with its settings."""
     kinds = server_kinds()
 
@@ -78,7 +79,7 @@ def plain(value: Any) -> Any:
     if isinstance(value, dict):
         return {k: plain(v) for k, v in value.items()}
 
-    if isinstance(value, (list, tuple)):
+    if isinstance(value, list | tuple):
         return [plain(v) for v in value]
 
     return value
@@ -121,8 +122,8 @@ def log(
     job: str,
     number: int,
     start: int = 0,
-    node: Optional[str] = None,
-    limit: Optional[int] = None,
+    node: str | None = None,
+    limit: int | None = None,
 ) -> dict[str, Any]:
     """One window of a run's log, secrets masked."""
     found = plain(_ask(ci.log, job, number, start, node or None, limit))

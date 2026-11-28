@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any
 
 from pydantic import Field
 
 from action_platform.mcp import schemas
-from action_platform.mcp.annotations import READ_ONLY, REACHES_OUT, tool
+from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import AppId, app_in_project, org_of
 from action_platform.remote.client import Remote
 
@@ -30,7 +30,7 @@ def register(mcp: Any, remote: Remote) -> None:
     def apply_protection(
         id: AppId,
         enforce: Annotated[
-            Optional[bool],
+            bool | None,
             Field(
                 description="true turns enforcement on for this app and queues a job that applies the rules (job_id; kept and reapplied when the host drifts), false off; null leaves the setting and queues a job that applies the rules once (job_id)"
             ),

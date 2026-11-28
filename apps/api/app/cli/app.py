@@ -5,17 +5,19 @@ import sys
 
 import typer
 
-from action_platform.core.exception import ActionPlatformError
 from action_platform.bootstrap import bootstrap
 from action_platform.core.destination import NetworkPolicy, guard_networks
+from action_platform.core.exception import ActionPlatformError
 from app import api_version
-from app.cli import db as db_cmd
-from app.cli import email as email_cmd
-from app.cli import serve as serve_cmd
-from app.cli import setup as setup_cmd
-from app.cli import tokens as tokens_cmd
-from app.cli import users as users_cmd
-from app.cli import worker as worker_cmd
+from app.cli import (
+    db as db_cmd,
+    email as email_cmd,
+    serve as serve_cmd,
+    setup as setup_cmd,
+    tokens as tokens_cmd,
+    users as users_cmd,
+    worker as worker_cmd,
+)
 
 app = typer.Typer(
     name="action-platform-api",

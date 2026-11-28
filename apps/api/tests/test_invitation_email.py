@@ -3,7 +3,6 @@ from __future__ import annotations
 from datetime import timedelta
 
 from action_platform.core.exception import ProviderError
-
 from app.core.db.models import Invitation
 from app.core.shared.clock import now
 from tests.test_import_github import ImportCase

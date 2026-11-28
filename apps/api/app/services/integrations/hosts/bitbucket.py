@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
 from urllib.parse import urlencode
 
 from action_platform.core.exception import ProviderError
@@ -29,7 +28,7 @@ class BitbucketProvider(HostProvider):
     def api_base(self, app: OAuthApp) -> str:
         return API
 
-    def stored_base_url(self, app: OAuthApp) -> Optional[str]:
+    def stored_base_url(self, app: OAuthApp) -> str | None:
         return None
 
     def authorize_url(self, app: OAuthApp, origin: str, state: str) -> str:
@@ -44,7 +43,7 @@ class BitbucketProvider(HostProvider):
 
     def exchange_code(
         self, app: OAuthApp, origin: str, code: str
-    ) -> tuple[str, Optional[str], Optional[datetime]]:
+    ) -> tuple[str, str | None, datetime | None]:
         data = http.post_form(
             "https://bitbucket.org/site/oauth2/access_token",
             {
@@ -59,7 +58,7 @@ class BitbucketProvider(HostProvider):
 
     def refresh(
         self, app: OAuthApp, refresh_token: str
-    ) -> tuple[str, Optional[str], Optional[datetime]]:
+    ) -> tuple[str, str | None, datetime | None]:
         data = http.post_form(
             "https://bitbucket.org/site/oauth2/access_token",
             {"grant_type": "refresh_token", "refresh_token": refresh_token},
@@ -68,7 +67,7 @@ class BitbucketProvider(HostProvider):
 
         return TokenResponse(data).read()
 
-    def identity(self, app: OAuthApp, access_token: str) -> tuple[str, Optional[str]]:
+    def identity(self, app: OAuthApp, access_token: str) -> tuple[str, str | None]:
         user = http.get_json(f"{API}/user", {"authorization": f"Bearer {access_token}"})
 
         login = user.get("username") or user.get("nickname")
@@ -78,15 +77,15 @@ class BitbucketProvider(HostProvider):
 
         return login, user.get("display_name")
 
-    def subject(self, app: OAuthApp, access_token: str) -> Optional[str]:
+    def subject(self, app: OAuthApp, access_token: str) -> str | None:
         user = http.get_json(f"{API}/user", {"authorization": f"Bearer {access_token}"})
 
         return user.get("uuid") or None
 
-    def owner(self, access_token: str, installation_id: Optional[str]) -> Optional[str]:
+    def owner(self, access_token: str, installation_id: str | None) -> str | None:
         return self.first_workspace(access_token)
 
-    def first_workspace(self, access_token: str) -> Optional[str]:
+    def first_workspace(self, access_token: str) -> str | None:
         """The workspace new repositories default to: owned first, then collaborated, then any."""
         try:
             data = http.get_json(
@@ -105,7 +104,7 @@ class BitbucketProvider(HostProvider):
 
         return chosen["workspace"]["slug"] if chosen else None
 
-    def access(self, creds: Credentials, app_slug: Optional[str]) -> AccessReport:
+    def access(self, creds: Credentials, app_slug: str | None) -> AccessReport:
         auth = (
             BasicAuth.header(creds.username, creds.token)
             if creds.username

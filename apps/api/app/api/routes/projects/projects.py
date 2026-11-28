@@ -1,13 +1,11 @@
 """Projects: listing, creation, team assignment, deletion."""
 
-from typing import Optional, Union
-
 from fastapi import APIRouter, Response
 
 from app.api.dependencies import (
+    CallerDep,
     LegacyOrganizationQuery,
     OrganizationHeader,
-    CallerDep,
     OrgDep,
     ProjectsDep,
     ProjectsRepoDep,
@@ -19,9 +17,8 @@ from app.api.dependencies import (
     requested_org,
     required_org,
 )
-from app.schemas import common
+from app.schemas import common, projects as schemas
 from app.schemas.common import Page, paged
-from app.schemas import projects as schemas
 from app.services.access.job_dispatcher import JobDispatcher
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
@@ -33,9 +30,9 @@ def projects(
     view: ProjectViewDep,
     x_organization: OrganizationHeader = None,
     organization: LegacyOrganizationQuery = None,
-    page: Optional[int] = None,
+    page: int | None = None,
     per: int = 10,
-) -> Union[list[schemas.ProjectRow], Page[schemas.ProjectRow]]:
+) -> list[schemas.ProjectRow] | Page[schemas.ProjectRow]:
     org = requested_org(caller, x_organization, organization)
 
     if org is None:

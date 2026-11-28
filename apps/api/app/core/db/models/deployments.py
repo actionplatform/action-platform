@@ -1,7 +1,6 @@
 """Deployments: a release arriving at one of the app's targets, whoever executed it."""
 
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import (
     DateTime,
@@ -54,32 +53,32 @@ class Deployment(Base):
     )
     target: Mapped[str] = mapped_column(SHORT, nullable=False)
     kind: Mapped[str] = mapped_column(SHORT, nullable=False)
-    stage: Mapped[Optional[str]] = mapped_column(SHORT)
+    stage: Mapped[str | None] = mapped_column(SHORT)
     version: Mapped[str] = mapped_column(SHORT, nullable=False)
-    release_id: Mapped[Optional[str]] = mapped_column(
+    release_id: Mapped[str | None] = mapped_column(
         KEY, ForeignKey("release.id", ondelete="SET NULL")
     )
-    sha: Mapped[Optional[str]] = mapped_column(Text)
+    sha: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(SHORT, nullable=False)
     executor: Mapped[str] = mapped_column(SHORT, nullable=False)
     external_ref: Mapped[str] = mapped_column(SHORT, nullable=False)
-    job_id: Mapped[Optional[str]] = mapped_column(KEY)
-    ci_run_id: Mapped[Optional[str]] = mapped_column(KEY)
-    url: Mapped[Optional[str]] = mapped_column(Text)
-    actor: Mapped[Optional[str]] = mapped_column(Text)
-    error: Mapped[Optional[str]] = mapped_column(Text)
-    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    verified_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    job_id: Mapped[str | None] = mapped_column(KEY)
+    ci_run_id: Mapped[str | None] = mapped_column(KEY)
+    url: Mapped[str | None] = mapped_column(Text)
+    actor: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime)
     synced_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )
     strategy: Mapped[str] = mapped_column(
         SHORT, nullable=False, default="recreate", server_default="recreate"
     )
-    strategy_config: Mapped[Optional[str]] = mapped_column(Text)
-    safety: Mapped[Optional[str]] = mapped_column(Text)
-    operations: Mapped[Optional[str]] = mapped_column(Text)
+    strategy_config: Mapped[str | None] = mapped_column(Text)
+    safety: Mapped[str | None] = mapped_column(Text)
+    operations: Mapped[str | None] = mapped_column(Text)
     app: Mapped[App] = relationship(foreign_keys=[app_id])
 
 
@@ -107,11 +106,11 @@ class DeploymentStep(Base):
     attempts: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
-    job_id: Mapped[Optional[str]] = mapped_column(KEY)
-    not_before: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    result: Mapped[Optional[str]] = mapped_column(Text)
+    job_id: Mapped[str | None] = mapped_column(KEY)
+    not_before: Mapped[datetime | None] = mapped_column(DateTime)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime)
+    result: Mapped[str | None] = mapped_column(Text)
 
 
 class DeploymentEvent(Base):
@@ -129,8 +128,8 @@ class DeploymentEvent(Base):
     )
     kind: Mapped[str] = mapped_column(SHORT, nullable=False)
     title: Mapped[str] = mapped_column(Text, nullable=False)
-    detail: Mapped[Optional[str]] = mapped_column(Text)
-    actor: Mapped[Optional[str]] = mapped_column(Text)
+    detail: Mapped[str | None] = mapped_column(Text)
+    actor: Mapped[str | None] = mapped_column(Text)
     at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )

@@ -3,16 +3,17 @@
 from __future__ import annotations
 
 import json
-import tomllib
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+import tomllib
+
+from action_platform.core import extensions
 from action_platform.core.exception import TemplateError
+from action_platform.core.files import CONFIG_FILE
 from action_platform.core.scaffold.language import detect_language
 from action_platform.core.scaffold.sources import LocalTemplateStore, TemplateSource
-from action_platform.core import extensions
 from action_platform.logging import logger
-from action_platform.core.files import CONFIG_FILE
 
 
 @dataclass
@@ -104,7 +105,7 @@ class Matrix:
     stack_infos: list[StackInfo] = field(default_factory=list)
 
     @classmethod
-    def from_json(cls, path: Path) -> "Matrix":
+    def from_json(cls, path: Path) -> Matrix:
         if not path.exists():
             raise TemplateError(f"index.json not found at {path}")
 
@@ -116,7 +117,7 @@ class Matrix:
         return cls.from_dict(data)
 
     @classmethod
-    def from_dict(cls, data: dict) -> "Matrix":
+    def from_dict(cls, data: dict) -> Matrix:
         """The shape of `index.json`: `types`, `stacks`, `projects`, `clouds`, `services`, each a list of objects with an `id`."""
         leaves = []
 

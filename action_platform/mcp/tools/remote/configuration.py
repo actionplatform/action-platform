@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any
 
 from pydantic import Field
 
 from action_platform.mcp import schemas
-from action_platform.mcp.annotations import READ_ONLY, REACHES_OUT, tool
+from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import AppId
 from action_platform.remote.client import Remote
 
@@ -30,7 +30,7 @@ def register(mcp: Any, remote: Remote) -> None:
         id: AppId,
         target: Annotated[str, Field(description="aws/lambda, aws/amplify, docker")],
         source: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="Name of a custom template repository from list_matrix; default official"
             ),
@@ -43,9 +43,9 @@ def register(mcp: Any, remote: Remote) -> None:
     def add_service(
         id: AppId,
         name: Annotated[str, Field(description="postgres, ...")],
-        provider: Optional[str] = None,
+        provider: str | None = None,
         source: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="Name of a custom template repository from list_matrix; default official"
             ),
@@ -59,13 +59,13 @@ def register(mcp: Any, remote: Remote) -> None:
         id: AppId,
         message: Annotated[str, Field(description="Conventional Commit message")],
         branch_kind: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="With branch_code: commit on a new <kind>/<code> branch first"
             ),
         ] = None,
-        branch_code: Optional[str] = None,
-        branch_slug: Optional[str] = None,
+        branch_code: str | None = None,
+        branch_slug: str | None = None,
         pull_request: Annotated[
             bool, Field(description="Push and open a pull request for the branch")
         ] = False,

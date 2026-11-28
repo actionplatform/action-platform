@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 from action_platform.core.context import Check
 from action_platform.core.exception import DeployError
@@ -26,7 +26,7 @@ class Support:
     supported: bool
     native: bool = False
     missing: tuple[str, ...] = ()
-    reason: Optional[str] = None
+    reason: str | None = None
 
     def as_dict(self) -> dict:
         return {
@@ -38,13 +38,13 @@ class Support:
         }
 
 
-def operations_of(target: "DeployTarget") -> Optional["TargetOperations"]:
+def operations_of(target: DeployTarget) -> TargetOperations | None:
     found = getattr(target, "operations", None)
 
     return found() if callable(found) else None
 
 
-def support(target: "DeployTarget", strategy: str) -> Support:
+def support(target: DeployTarget, strategy: str) -> Support:
     chosen = strategy_of(strategy)
     ops = operations_of(target)
     name = getattr(target, "name", "the target")
@@ -66,15 +66,15 @@ def support(target: "DeployTarget", strategy: str) -> Support:
     )
 
 
-def supports_all(target: "DeployTarget") -> list[Support]:
+def supports_all(target: DeployTarget) -> list[Support]:
     return [support(target, id) for id in STRATEGIES]
 
 
 def plan_for(
-    target: "DeployTarget",
+    target: DeployTarget,
     strategy: str,
-    config: Optional[dict] = None,
-    safety: Optional[dict] = None,
+    config: dict | None = None,
+    safety: dict | None = None,
 ) -> list[StepSpec]:
     chosen = strategy_of(strategy)
     found = support(target, chosen.id)
@@ -88,7 +88,7 @@ def plan_for(
     return chosen.plan(config, safety)
 
 
-def strategy_check(targets: list["DeployTarget"], strategy: str) -> Check:
+def strategy_check(targets: list[DeployTarget], strategy: str) -> Check:
     chosen = strategy_of(strategy)
     refused = [s for s in (support(t, chosen.id) for t in targets) if not s.supported]
 

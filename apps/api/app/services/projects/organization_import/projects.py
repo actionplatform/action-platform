@@ -1,7 +1,5 @@
 """Host projects → platform projects; the repositories linked to a project become its apps."""
 
-from typing import Optional, Union
-
 from app.core.db.models import Project
 from app.repositories.base import DirectoryError
 from app.services.projects.organization_import.step import ImportStep
@@ -9,7 +7,7 @@ from app.services.projects.organization_import.step import ImportStep
 
 class ProjectImporter(ImportStep):
     def run(
-        self, login: str, wanted: dict[Union[int, str], Optional[str]]
+        self, login: str, wanted: dict[int | str, str | None]
     ) -> dict[str, Project]:
         """Returns owner/name (lowercase) → the platform project a repository belongs to through a wanted host project. `wanted` maps the host project number (or key) to the platform project its apps go into, or None for one named after it."""
         targets: dict[str, Project] = {}
@@ -30,7 +28,7 @@ class ProjectImporter(ImportStep):
 
         return targets
 
-    def _target_for(self, remote: dict, chosen: Optional[str]) -> Project:
+    def _target_for(self, remote: dict, chosen: str | None) -> Project:
         if chosen:
             project = self.writes.project(self.organization_id, chosen)
 

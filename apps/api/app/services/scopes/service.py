@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy.orm import Session as DbSession
 
@@ -40,7 +40,7 @@ class ScopesService:
 
         return row
 
-    def create(self, app: App, body: dict[str, Any], user_id: Optional[str]) -> Scope:
+    def create(self, app: App, body: dict[str, Any], user_id: str | None) -> Scope:
         spec = self._spec(body)
 
         if self.store.get(app.id, spec.name) is not None:

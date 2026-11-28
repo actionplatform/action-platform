@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import urllib.parse
-from typing import Any, Optional
+from typing import Any
 
 from action_platform.abc.branch_protection import BranchProtection
 from action_platform.core.flow.protection import (
@@ -39,8 +39,8 @@ class GitlabProtection(BranchProtection):
         self,
         repo: str,
         token: str,
-        base_url: Optional[str] = None,
-        send: Optional[Send] = None,
+        base_url: str | None = None,
+        send: Send | None = None,
     ) -> None:
         self.repo = repo
         self.id = urllib.parse.quote(repo, safe="")
@@ -48,10 +48,10 @@ class GitlabProtection(BranchProtection):
             f"{(base_url or 'https://gitlab.com').rstrip('/')}/api/v4",
             {"authorization": f"Bearer {token}"},
         )
-        self._me: Optional[Identity] = None
-        self._premium: Optional[bool] = None
+        self._me: Identity | None = None
+        self._premium: bool | None = None
 
-    def identity(self) -> Optional[Identity]:
+    def identity(self) -> Identity | None:
         if self._me is None:
             try:
                 me = self.send("GET", "/user", None) or {}
@@ -144,8 +144,8 @@ class GitlabProtection(BranchProtection):
 
         return {("level", str(MAINTAINER))}
 
-    def _branches(self, policy: Policy) -> dict[str, Optional[dict[str, Any]]]:
-        rows: dict[str, Optional[dict[str, Any]]] = {}
+    def _branches(self, policy: Policy) -> dict[str, dict[str, Any] | None]:
+        rows: dict[str, dict[str, Any] | None] = {}
 
         for b in policy.branches:
             try:

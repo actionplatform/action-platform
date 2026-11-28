@@ -1,6 +1,5 @@
 """Accepting an invitation bound to a code-host login: the person proves the login through the host's OAuth app, then joins."""
 
-from typing import Optional
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from sqlalchemy.orm import Session as DbSession
@@ -23,7 +22,7 @@ class InvitationProof:
     def __init__(
         self,
         db: DbSession,
-        sealer: Optional[Sealer],
+        sealer: Sealer | None,
         secrets: Secrets,
         providers: HostProviders,
     ) -> None:

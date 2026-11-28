@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy import select
 
@@ -45,7 +45,7 @@ class AdoptionStore(DirectoryBase):
 
         return row
 
-    def pull_request_state(self, app_id: str, number: Optional[int]) -> Optional[str]:
+    def pull_request_state(self, app_id: str, number: int | None) -> str | None:
         """The state the code host last reported for that pull request, once its activity was imported."""
         if number is None:
             return None
@@ -57,8 +57,8 @@ class AdoptionStore(DirectoryBase):
         )
 
     def open_pull_request(
-        self, app_id: str, row: Optional[AppAdoption], branch: str
-    ) -> Optional[dict[str, Any]]:
+        self, app_id: str, row: AppAdoption | None, branch: str
+    ) -> dict[str, Any] | None:
         """The install pull request still open for the app: the one a run opened, else one the code host reported from `branch`."""
         if (
             row is not None

@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal, Optional
+from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
 from action_platform.mcp import schemas
-from action_platform.mcp.annotations import DESTRUCTIVE, READ_ONLY, REACHES_OUT, tool
+from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import OrgId
 from action_platform.remote.client import Remote
-
 
 Role = Literal["owner", "admin", "deployer", "developer", "viewer"]
 UserId = Annotated[str, Field(description="User id from list_members")]
@@ -90,7 +89,7 @@ def register(mcp: Any, remote: Remote) -> None:
     def assign_project_team(
         project_id: Annotated[str, Field(description="Project id from list_projects")],
         team_id: Annotated[
-            Optional[str], Field(description="Team id from list_teams; null unassigns")
+            str | None, Field(description="Team id from list_teams; null unassigns")
         ] = None,
         organization: OrgId = None,
     ) -> schemas.Ok:

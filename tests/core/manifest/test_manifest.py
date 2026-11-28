@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import tomllib
 import unittest
 
-from action_platform.core.manifest.manifest import dump_toml
+import tomllib
 
 from action_platform.core.exception import TemplateError
 from action_platform.core.manifest import (
@@ -18,6 +17,7 @@ from action_platform.core.manifest import (
     write_service,
     write_source_host,
 )
+from action_platform.core.manifest.manifest import dump_toml
 from tests.support import TempCase
 
 BASE = '[project]\nname = "x"\ntype = "web"\nlanguage = "python"\n'

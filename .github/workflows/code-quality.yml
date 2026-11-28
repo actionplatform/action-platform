@@ -14,6 +14,7 @@ jobs:
       pull-requests: read
     outputs:
       api: ${{ github.event_name != 'pull_request' || steps.filter.outputs.api == 'true' }}
+      lib: ${{ github.event_name != 'pull_request' || steps.filter.outputs.lib == 'true' }}
       web: ${{ github.event_name != 'pull_request' || steps.filter.outputs.web == 'true' }}
     steps:
       - uses: actions/checkout@v5
@@ -28,6 +29,11 @@ jobs:
               - "pyproject.toml"
               - "poetry.lock"
               - ".importlinter"
+              - ".github/workflows/code-quality.yml"
+            lib:
+              - "action_platform/**"
+              - "pyproject.toml"
+              - "poetry.lock"
               - ".github/workflows/code-quality.yml"
             web:
               - "apps/web/**"
@@ -61,6 +67,15 @@ jobs:
       - run: |
           python="$(poetry run python -c 'import sys; print(sys.executable)')"
           cd apps/api && PYTHONPATH=.:../.. "$python" -c "import sys; from importlinter.cli import lint_imports_command; sys.argv = ['lint-imports', '--config', '../../.importlinter']; sys.exit(lint_imports_command())"
+
+  types:
+    needs: changes
+    if: needs.changes.outputs.lib == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actionplatform/ci-github/setup@v1
+      - run: poetry run mypy
 
   web:
     needs: changes

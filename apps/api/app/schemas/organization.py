@@ -1,7 +1,6 @@
 """The organization as its members see it: identity, access, members, teams, invitations, settings, template sources."""
 
 import re
-from typing import Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -12,23 +11,23 @@ class OrganizationRow(BaseModel):
     id: str
     name: str
     slug: str
-    role: Optional[str] = None
-    role_label: Optional[str] = None
+    role: str | None = None
+    role_label: str | None = None
     permissions: dict[str, bool]
     grantable_scopes: list[str]
 
 
 class Me(BaseModel):
     user: dict
-    organization: Optional[dict] = None
-    organizations: Optional[list[dict]] = None
-    role: Optional[str] = None
-    role_label: Optional[str] = None
-    scope: Optional[list[str]] = None
+    organization: dict | None = None
+    organizations: list[dict] | None = None
+    role: str | None = None
+    role_label: str | None = None
+    scope: list[str] | None = None
     permissions: dict[str, bool]
-    token: Optional[str] = None
-    project: Optional[Named] = None
-    app: Optional[AppRef] = None
+    token: str | None = None
+    project: Named | None = None
+    app: AppRef | None = None
 
 
 class RoleInfo(BaseModel):
@@ -60,7 +59,7 @@ class AccessCatalog(BaseModel):
 
 class IssueRequest(BaseModel):
     scope: str
-    name: Optional[str] = None
+    name: str | None = None
 
 
 class Issued(BaseModel):
@@ -69,10 +68,10 @@ class Issued(BaseModel):
     id: str
     scope: str
     expires_at: UtcDateTime
-    organization: Optional[dict] = None
-    organizations: Optional[list[dict]] = None
-    project: Optional[Named] = None
-    app: Optional[AppRef] = None
+    organization: dict | None = None
+    organizations: list[dict] | None = None
+    project: Named | None = None
+    app: AppRef | None = None
 
 
 class TeamMemberRow(BaseModel):
@@ -85,7 +84,7 @@ class TeamRow(BaseModel):
     id: str
     name: str
     slug: str
-    description: Optional[str] = None
+    description: str | None = None
     members: list[TeamMemberRow]
     projects: list[Named]
 
@@ -100,7 +99,7 @@ class MemberRow(BaseModel):
 
 class CreateTeamRequest(BaseModel):
     name: str
-    description: Optional[str] = ""
+    description: str | None = ""
 
 
 class TeamMemberRequest(BaseModel):
@@ -123,22 +122,22 @@ class MemberRoleRequest(BaseModel):
 
 class TeamUpdate(BaseModel):
     name: str
-    description: Optional[str] = ""
+    description: str | None = ""
 
 
 class InvitationRow(BaseModel):
     id: str
-    email: Optional[str] = None
-    login: Optional[str] = None
-    host_kind: Optional[str] = None
+    email: str | None = None
+    login: str | None = None
+    host_kind: str | None = None
     teams: list[str] = []
-    role: Optional[str] = None
+    role: str | None = None
     status: str
     expires_at: UtcDateTime
     created_at: UtcDateTime
     inviter: str
-    emailed_at: Optional[UtcDateTime] = None
-    email_error: Optional[str] = None
+    emailed_at: UtcDateTime | None = None
+    email_error: str | None = None
     email_state: str = "off"
 
 
@@ -152,12 +151,12 @@ SLUG = re.compile(r"^[a-z0-9][a-z0-9-]*[a-z0-9]$")
 
 
 class OrganizationUpdate(BaseModel):
-    name: Optional[str] = Field(default=None, min_length=1, max_length=100)
-    slug: Optional[str] = Field(default=None, min_length=2, max_length=63)
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    slug: str | None = Field(default=None, min_length=2, max_length=63)
 
     @field_validator("name")
     @classmethod
-    def trimmed(cls, value: Optional[str]) -> Optional[str]:
+    def trimmed(cls, value: str | None) -> str | None:
         if value is None:
             return None
 
@@ -170,7 +169,7 @@ class OrganizationUpdate(BaseModel):
 
     @field_validator("slug")
     @classmethod
-    def lowercase_words(cls, value: Optional[str]) -> Optional[str]:
+    def lowercase_words(cls, value: str | None) -> str | None:
         if value is None:
             return None
 
@@ -207,11 +206,11 @@ class TemplateSourceRow(BaseModel):
     name: str
     url: str
     ref: str
-    source_host_id: Optional[str] = None
+    source_host_id: str | None = None
     created_at: UtcDateTime
 
 
 class AddTemplateSource(BaseModel):
     name: str
     url: str
-    ref: Optional[str] = ""
+    ref: str | None = ""

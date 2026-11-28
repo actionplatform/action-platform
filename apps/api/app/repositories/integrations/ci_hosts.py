@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from sqlalchemy import select
 
 from app.core.db.models import CiHost
@@ -28,7 +26,7 @@ class CiHostsReads(DirectoryBase):
             )
         )
 
-    def ci_host(self, organization_id: str, id: str) -> Optional[CiHost]:
+    def ci_host(self, organization_id: str, id: str) -> CiHost | None:
         return self.db.scalar(
             select(CiHost).where(
                 CiHost.id == id, CiHost.organization_id == organization_id
@@ -36,8 +34,8 @@ class CiHostsReads(DirectoryBase):
         )
 
     def ci_credentials_for(
-        self, organization_id: str, id: Optional[str]
-    ) -> Optional[Credentials]:
+        self, organization_id: str, id: str | None
+    ) -> Credentials | None:
         if not id or self.sealer is None:
             return None
 
@@ -63,7 +61,7 @@ class CiHostsWrites(CiHostsReads):
         name: str,
         base_url: str,
         token: str,
-        username: Optional[str] = None,
+        username: str | None = None,
     ) -> CiHost:
         if self.sealer is None:
             raise DirectoryError("auth secret is not configured")

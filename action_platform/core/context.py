@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Literal, Optional
+from typing import Literal
 
 
 @dataclass
@@ -33,7 +34,7 @@ class ReleaseRow:
     sha: str | None
     prerelease: bool
     draft: bool
-    published_at: Optional[datetime]
+    published_at: datetime | None
     source: str
 
 
@@ -44,7 +45,7 @@ class CommitRow:
     sha: str
     subject: str
     author: str | None
-    date: Optional[datetime]
+    date: datetime | None
 
 
 @dataclass
@@ -53,7 +54,7 @@ class TagRow:
 
     name: str
     sha: str
-    date: Optional[datetime]
+    date: datetime | None
     subject: str | None
 
 
@@ -69,9 +70,9 @@ class PullRequestRow:
     base: str
     state: Literal["open", "merged", "closed"]
     draft: bool
-    created_at: Optional[datetime]
-    updated_at: Optional[datetime]
-    merged_at: Optional[datetime]
+    created_at: datetime | None
+    updated_at: datetime | None
+    merged_at: datetime | None
     source: str
 
 
@@ -126,7 +127,7 @@ class Run:
     branch: str | None = None
     sha: str | None = None
     trigger: str | None = None
-    started_at: Optional[datetime] = None
+    started_at: datetime | None = None
     duration_ms: int | None = None
     name: str | None = None
     params: dict[str, str] = field(default_factory=dict)
@@ -193,9 +194,9 @@ class Context:
     stage: str = ""
     criticality: str = ""
     tag: str = ""
-    identity: Optional[Callable[[str], str]] = None
+    identity: Callable[[str], str] | None = None
     observed: bool = False
 
-    def identity_token(self, audience: str) -> Optional[str]:
+    def identity_token(self, audience: str) -> str | None:
         """A short-lived OIDC token the platform signs for this deploy, for `audience` (`sts.amazonaws.com`…); None when nothing can issue one — a plain machine without a login."""
         return self.identity(audience) if self.identity else None

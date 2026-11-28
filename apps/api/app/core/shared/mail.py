@@ -7,7 +7,7 @@ import ssl
 from dataclasses import dataclass
 from email.message import EmailMessage
 from email.utils import make_msgid
-from typing import Optional, Protocol
+from typing import Protocol
 
 from action_platform.core.exception import ConfigError, ProviderError
 from action_platform.options import Env, secret
@@ -21,7 +21,7 @@ class Mail:
     to: str
     subject: str
     text: str
-    html: Optional[str] = None
+    html: str | None = None
 
 
 class Mailer(Protocol):
@@ -40,7 +40,7 @@ class SmtpConfig:
     security: str = "starttls"
 
     @classmethod
-    def from_env(cls, env: Env) -> "SmtpConfig":
+    def from_env(cls, env: Env) -> SmtpConfig:
         security = (env.get("AP_SMTP_SECURITY") or cls.security).lower()
 
         if security not in SECURITY:
@@ -131,7 +131,7 @@ class SmtpMailer:
         return message
 
 
-def mailer_from_env(env: Env) -> Optional[Mailer]:
+def mailer_from_env(env: Env) -> Mailer | None:
     """The mailer `AP_SMTP_*` describe, or None when `AP_SMTP_HOST` is not set."""
     config = SmtpConfig.from_env(env)
 

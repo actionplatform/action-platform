@@ -175,9 +175,11 @@ class PlanTest(unittest.TestCase):
             ("shadow", {"duration_seconds": "long"}),
             ("recreate", {"x": 1}),
         ):
-            with self.subTest(name=name, config=config):
-                with self.assertRaises(ConfigError):
-                    strategy(name).validate(config)
+            with (
+                self.subTest(name=name, config=config),
+                self.assertRaises(ConfigError),
+            ):
+                strategy(name).validate(config)
 
         with self.assertRaises(ConfigError):
             strategy("teleport")

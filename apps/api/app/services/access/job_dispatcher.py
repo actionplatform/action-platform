@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Optional
+from typing import Any
 
 from pydantic import TypeAdapter, ValidationError
 
@@ -49,13 +49,13 @@ class JobDispatcher:
 
     def job_for(
         self,
-        organization: Optional[Organization],
-        app: Optional[App],
+        organization: Organization | None,
+        app: App | None,
         caller: Caller,
         path: str,
         method: str,
-        body: Optional[dict[str, Any]],
-    ) -> Optional[str]:
+        body: dict[str, Any] | None,
+    ) -> str | None:
         """The job a sync, push, release or deploy becomes; None for every other call and for a release or deploy dry run, which run inline."""
         queued = ASYNC_PATH.match(path)
 

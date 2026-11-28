@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Optional
 
 ROLES = ("owner", "admin", "deployer", "developer", "viewer")
 PERMISSIONS = (
@@ -66,7 +65,7 @@ SCOPE_INFO = {
 }
 
 
-def normalize_role(value: Optional[str]) -> Optional[str]:
+def normalize_role(value: str | None) -> str | None:
     if not value:
         return None
 
@@ -76,23 +75,26 @@ def normalize_role(value: Optional[str]) -> Optional[str]:
     return value if value in ROLES else None
 
 
-def can(role: Optional[str], permission: str) -> bool:
+def can(role: str | None, permission: str) -> bool:
     normalized = normalize_role(role)
 
-    return bool(normalized) and permission in GRANTS[normalized]
+    if not normalized:
+        return False
+
+    return permission in GRANTS[normalized]
 
 
-def grants_of(role: Optional[str]) -> dict[str, bool]:
+def grants_of(role: str | None) -> dict[str, bool]:
     return {p: can(role, p) for p in PERMISSIONS}
 
 
-def parse_scopes(value: Optional[str]) -> list[str]:
+def parse_scopes(value: str | None) -> list[str]:
     parts = {p for p in (value or "").replace(",", " ").split() if p in SCOPES}
 
     return [s for s in SCOPES if s in parts]
 
 
-def scope_allows(scopes: list[str], permission: Optional[str]) -> bool:
+def scope_allows(scopes: list[str], permission: str | None) -> bool:
     if "read" not in scopes:
         return False
 
@@ -102,7 +104,7 @@ def scope_allows(scopes: list[str], permission: Optional[str]) -> bool:
     return any(permission in SCOPE_PERMISSIONS[s] for s in scopes)
 
 
-def grantable_scopes(role: Optional[str]) -> list[str]:
+def grantable_scopes(role: str | None) -> list[str]:
     return [
         s
         for s in SCOPES
@@ -115,9 +117,9 @@ class Grant:
     """What a token may reach: scopes, one organization or all, optionally one project or one app."""
 
     scope: list[str] = field(default_factory=list)
-    organization_id: Optional[str] = None
-    project_id: Optional[str] = None
-    app_id: Optional[str] = None
+    organization_id: str | None = None
+    project_id: str | None = None
+    app_id: str | None = None
 
     def format(self) -> str:
         parts = list(self.scope)
@@ -134,8 +136,8 @@ class Grant:
         return " ".join(parts)
 
     @classmethod
-    def parse(cls, value: Optional[str]) -> "Grant":
-        ids: dict[str, Optional[str]] = {"org": None, "project": None, "app": None}
+    def parse(cls, value: str | None) -> Grant:
+        ids: dict[str, str | None] = {"org": None, "project": None, "app": None}
 
         for part in (value or "").replace(",", " ").split():
             key, _, id = part.partition(":")

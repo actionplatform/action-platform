@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import select
 
@@ -23,9 +22,7 @@ class ConnectionsReads(DirectoryBase):
             )
         )
 
-    def connection(
-        self, organization_id: str, kind: str
-    ) -> Optional[ServiceConnection]:
+    def connection(self, organization_id: str, kind: str) -> ServiceConnection | None:
         return self.db.scalar(
             select(ServiceConnection).where(
                 ServiceConnection.organization_id == organization_id,
@@ -41,11 +38,11 @@ class ConnectionsWrites(ConnectionsReads):
         kind: str,
         login: str,
         access_token: str,
-        refresh_token: Optional[str],
-        expires_at: Optional[datetime],
-        scopes: Optional[tuple[str, ...]],
-        base_url: Optional[str],
-        connected_by: Optional[str] = None,
+        refresh_token: str | None,
+        expires_at: datetime | None,
+        scopes: tuple[str, ...] | None,
+        base_url: str | None,
+        connected_by: str | None = None,
     ) -> ServiceConnection:
         if self.sealer is None:
             raise DirectoryError("auth secret is not configured")

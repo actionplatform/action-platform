@@ -16,9 +16,7 @@ from app.api.dependencies import (
     org_dict,
     requested_org,
 )
-from app.schemas import common
-from app.schemas import organization as schemas
-
+from app.schemas import common, organization as schemas
 from app.services.organization.sessions import TokenMinter
 
 router = APIRouter(prefix="/api/v1", tags=["identity"])

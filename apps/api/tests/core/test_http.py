@@ -22,14 +22,16 @@ class HttpClientTest(unittest.TestCase):
             }
         }
 
-        with mock.patch.object(
-            client, "get_json", side_effect=lambda url, headers: pages[url]
-        ) as get:
-            with self.assertRaises(DestinationError):
-                client.get_values(
-                    "https://api.bitbucket.org/2.0/repositories/ws",
-                    {"authorization": "Bearer t"},
-                )
+        with (
+            mock.patch.object(
+                client, "get_json", side_effect=lambda url, headers: pages[url]
+            ) as get,
+            self.assertRaises(DestinationError),
+        ):
+            client.get_values(
+                "https://api.bitbucket.org/2.0/repositories/ws",
+                {"authorization": "Bearer t"},
+            )
 
         self.assertEqual(get.call_count, 1)
 
@@ -45,11 +47,13 @@ class HttpClientTest(unittest.TestCase):
             self.assertEqual(client.get_values(first, {}), [1, 2])
 
     def test_requests_go_through_the_destination_policy(self):
-        with mock.patch(
-            "action_platform.core.destination.urlopen",
-            side_effect=DestinationError("refused"),
-        ) as opened:
-            with self.assertRaises(DestinationError):
-                HttpClient().get_json("https://10.0.0.5/api", {"authorization": "x"})
+        with (
+            mock.patch(
+                "action_platform.core.destination.urlopen",
+                side_effect=DestinationError("refused"),
+            ) as opened,
+            self.assertRaises(DestinationError),
+        ):
+            HttpClient().get_json("https://10.0.0.5/api", {"authorization": "x"})
 
         self.assertEqual(opened.call_args.args[0].full_url, "https://10.0.0.5/api")

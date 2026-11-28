@@ -3,19 +3,20 @@
 from __future__ import annotations
 
 import copy
-from typing import Any, Callable, Optional, Union
+from collections.abc import Callable
+from typing import Any
 
 from action_platform.providers.protection.http import HostRefused
 
-Answer = Union[Any, HostRefused, Callable[[Optional[dict]], Any]]
+Answer = Any | HostRefused | Callable[[dict | None], Any]
 
 
 class FakeHost:
-    def __init__(self, routes: Optional[dict[tuple[str, str], Answer]] = None) -> None:
+    def __init__(self, routes: dict[tuple[str, str], Answer] | None = None) -> None:
         self.routes: dict[tuple[str, str], Answer] = dict(routes or {})
-        self.calls: list[tuple[str, str, Optional[dict]]] = []
+        self.calls: list[tuple[str, str, dict | None]] = []
 
-    def __call__(self, method: str, path: str, body: Optional[dict] = None) -> Any:
+    def __call__(self, method: str, path: str, body: dict | None = None) -> Any:
         self.calls.append((method, path, copy.deepcopy(body)))
         answer = self.routes.get(
             (method, path),
@@ -30,7 +31,7 @@ class FakeHost:
 
         return copy.deepcopy(answer)
 
-    def sent(self, method: str) -> list[tuple[str, Optional[dict]]]:
+    def sent(self, method: str) -> list[tuple[str, dict | None]]:
         return [(p, b) for m, p, b in self.calls if m == method]
 
 

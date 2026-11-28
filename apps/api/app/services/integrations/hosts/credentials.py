@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy.orm import Session as DbSession
 
@@ -21,15 +20,15 @@ class FreshCredentials(HostsReads, OAuthAppsReads):
     def __init__(
         self,
         db: DbSession,
-        sealer: Optional[Sealer] = None,
-        providers: Optional[HostProviders] = None,
+        sealer: Sealer | None = None,
+        providers: HostProviders | None = None,
     ) -> None:
         super().__init__(db, sealer)
         self.providers = providers or host_providers()
 
     def credentials_for(
-        self, organization_id: str, host_id: Optional[str]
-    ) -> Optional[Credentials]:
+        self, organization_id: str, host_id: str | None
+    ) -> Credentials | None:
         if not host_id or self.sealer is None:
             return None
 
@@ -43,7 +42,7 @@ class FreshCredentials(HostsReads, OAuthAppsReads):
 
         return super().credentials_for(organization_id, host_id)
 
-    def app_host_id(self, organization_id: str, app: App) -> Optional[str]:
+    def app_host_id(self, organization_id: str, app: App) -> str | None:
         """The app's host, or the connected host its repository's URL belongs to once that one is gone; the app keeps the new link."""
         if app.source_host_id and self.host(organization_id, app.source_host_id):
             return app.source_host_id
@@ -87,7 +86,7 @@ class FreshCredentials(HostsReads, OAuthAppsReads):
 
     def _refresh(
         self, kind: str, refresh_token: str
-    ) -> tuple[str, Optional[str], Optional[datetime]]:
+    ) -> tuple[str, str | None, datetime | None]:
         app = self.oauth_app(kind)
 
         if app is None:

@@ -19,7 +19,6 @@ import os
 import shutil
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Optional
 
 from sqlalchemy import select
 from ulid import ULID
@@ -109,7 +108,7 @@ class DbStore:
                 )
             ]
 
-    def row(self, id: str) -> Optional[dict]:
+    def row(self, id: str) -> dict | None:
         with self.database.session() as s:
             r = s.get(RegistryEntry, id)
 
@@ -142,9 +141,7 @@ class DbStore:
 
 
 class Registry:
-    def __init__(
-        self, store: DbStore, drafts=None, root: Optional[Path] = None
-    ) -> None:
+    def __init__(self, store: DbStore, drafts=None, root: Path | None = None) -> None:
         self.root = root or home()
         self.file = self.root / "apps.json"
         self.workspaces = settings.workspaces.root
@@ -199,7 +196,7 @@ class Registry:
 
         return self._entry(row)
 
-    def by_url(self, url: str) -> Optional[Entry]:
+    def by_url(self, url: str) -> Entry | None:
         return next((row for row in self._load() if row.url == url), None)
 
     def new_id(self) -> str:

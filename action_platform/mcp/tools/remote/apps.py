@@ -2,21 +2,21 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Optional, Union
+from typing import Annotated, Any
 
 from pydantic import Field
 
+from action_platform.core.exception import ActionPlatformError
 from action_platform.mcp import schemas
-from action_platform.mcp.annotations import DESTRUCTIVE, READ_ONLY, REACHES_OUT, tool
+from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import (
     AppId,
-    ProjectId,
     OrgId,
+    ProjectId,
+    app_in_project,
     org_of,
     project_of,
-    app_in_project,
 )
-from action_platform.core.exception import ActionPlatformError
 from action_platform.remote.client import Remote
 
 
@@ -31,13 +31,13 @@ def register(mcp: Any, remote: Remote) -> None:
         project: ProjectId,
         url: Annotated[str, Field(description="Git url; the platform clones it")],
         install_type: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="web, library, docs, plugin or empty: install the platform (platform.toml, code quality, CI, hooks) when the repository has none"
             ),
         ] = None,
         install_ci: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="github, gitlab, jenkins, bitbucket, or none for no pipeline files; default the CI the repository already has, else the one of its remote"
             ),
@@ -88,7 +88,7 @@ def register(mcp: Any, remote: Remote) -> None:
         return remote.delete_project(row.id, repositories, org_of(row))
 
     @tool(mcp, annotations=REACHES_OUT)
-    def sync_app(id: AppId) -> Union[schemas.AppEntry, schemas.JobQueued]:
+    def sync_app(id: AppId) -> schemas.AppEntry | schemas.JobQueued:
         """git fetch + fast-forward the platform's clone. Run before auditing or releasing. Runs as a job on the platform's worker and is followed until it ends; one still running after 15 minutes answers with its job id."""
         return remote.sync_app(id)
 
@@ -102,14 +102,14 @@ def register(mcp: Any, remote: Remote) -> None:
         project: ProjectId,
         type: Annotated[str, Field(description="web, library, docs, plugin, empty")],
         name: Annotated[str, Field(description="Human name; the slug is derived")],
-        stack: Optional[str] = None,
-        template: Optional[str] = None,
+        stack: str | None = None,
+        template: str | None = None,
         ci: Annotated[
             str, Field(description="github, gitlab, jenkins or bitbucket")
         ] = "github",
-        cloud: Optional[str] = None,
+        cloud: str | None = None,
         source: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="Name of a custom template repository from list_matrix; default official"
             ),
@@ -125,13 +125,13 @@ def register(mcp: Any, remote: Remote) -> None:
             Field(description="mit, apache-2.0 or none (no LICENSE); ask the user"),
         ] = "none",
         owner: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="Account or organization on the code host that owns the new repository; default the host's default owner"
             ),
         ] = None,
         host: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="Code host id or name from list_hosts that creates the repository; default the organization's only host, the one whose default owner is `owner`, or the only one of the kind `ci` names"
             ),
@@ -164,9 +164,9 @@ def register(mcp: Any, remote: Remote) -> None:
 def source_host_of(
     remote: Remote,
     project: schemas.ProjectRow,
-    host: Optional[str],
-    owner: Optional[str],
-    ci: Optional[str] = None,
+    host: str | None,
+    owner: str | None,
+    ci: str | None = None,
 ) -> str:
     hosts = remote.hosts(organization=org_of(project))
 

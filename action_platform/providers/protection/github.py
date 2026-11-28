@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import re
 import urllib.parse
-from typing import Any, Optional
+from typing import Any
 
 from action_platform.abc.branch_protection import BranchProtection
 from action_platform.core.flow.protection import (
@@ -15,8 +16,8 @@ from action_platform.core.flow.protection import (
     NATIVE,
     PULL_REQUEST,
     REQUIRED_CHECKS,
-    Identity,
     UNAVAILABLE_PLAN,
+    Identity,
     Policy,
     ProtectionState,
     check_rules,
@@ -45,9 +46,9 @@ class GithubProtection(BranchProtection):
         self,
         repo: str,
         token: str,
-        base_url: Optional[str] = None,
-        app: Optional[Identity] = None,
-        send: Optional[Send] = None,
+        base_url: str | None = None,
+        app: Identity | None = None,
+        send: Send | None = None,
     ) -> None:
         self.repo = repo
         self.app = app
@@ -60,7 +61,7 @@ class GithubProtection(BranchProtection):
             },
         )
 
-    def identity(self) -> Optional[Identity]:
+    def identity(self) -> Identity | None:
         return self.app
 
     def ruleset(self, policy: Policy) -> dict[str, Any]:
@@ -147,7 +148,7 @@ class GithubProtection(BranchProtection):
             bypass=f"GitHub App {policy.identity.name}" if policy.identity else None,
         )
 
-    def _find(self, name: str) -> Optional[dict[str, Any]]:
+    def _find(self, name: str) -> dict[str, Any] | None:
         listing = self.send(
             "GET", f"/repos/{self.repo}/rulesets?includes_parents=false", None
         )
@@ -177,7 +178,7 @@ class GithubProtection(BranchProtection):
 
         return state
 
-    def signature(self) -> Optional[str]:
+    def signature(self) -> str | None:
         try:
             repo = self.send("GET", f"/repos/{self.repo}", None) or {}
             owner = repo.get("owner") or {}
@@ -339,7 +340,7 @@ class GithubProtection(BranchProtection):
             "commit_message_pattern": policy.commit_pattern,
         }
 
-    def _changed_by(self, current: dict[str, Any]) -> Optional[str]:
+    def _changed_by(self, current: dict[str, Any]) -> str | None:
         try:
             history = self.send(
                 "GET",
@@ -373,10 +374,8 @@ class GithubProtection(BranchProtection):
             return self._refused(state, e)
 
         if self.enterprise():
-            try:
+            with contextlib.suppress(HostRefused):
                 self._put(NAMES_RULESET, self.names_ruleset(policy))
-            except HostRefused:
-                pass
 
         return self.status(policy)
 

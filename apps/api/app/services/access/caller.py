@@ -1,14 +1,13 @@
 from dataclasses import dataclass, field
-from typing import Optional
 
 from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.access import PERMISSIONS, can, parse_scopes, scope_allows
 from app.core.auth.cookies import SessionCookie
 from app.core.auth.jwt import looks_like_jwt
-from app.services.auth.service import AuthService
 from app.core.db.models import Organization, User
 from app.repositories.organization import OrganizationRepository
+from app.services.auth.service import AuthService
 
 
 @dataclass
@@ -16,25 +15,25 @@ class Caller:
     """Who is calling `/api/v1`: the person, the organizations they belong to (with role), and what the token — if any — limits them to."""
 
     user: User
-    organizations: list[tuple[Organization, Optional[str]]]
-    organization: Optional[Organization]
+    organizations: list[tuple[Organization, str | None]]
+    organization: Organization | None
     all_organizations: bool
-    scope: Optional[list[str]]
-    token_id: Optional[str]
-    project_id: Optional[str]
-    app_id: Optional[str]
-    session_token: Optional[str]
-    client: Optional[str] = None
+    scope: list[str] | None
+    token_id: str | None
+    project_id: str | None
+    app_id: str | None
+    session_token: str | None
+    client: str | None = None
     aliases: dict[str, str] = field(default_factory=dict)
     extra: dict = field(default_factory=dict)
 
-    def role_in(self, organization_id: Optional[str]) -> Optional[str]:
+    def role_in(self, organization_id: str | None) -> str | None:
         return next(
             (role for org, role in self.organizations if org.id == organization_id),
             None,
         )
 
-    def member_of(self, id_or_slug: str) -> Optional[Organization]:
+    def member_of(self, id_or_slug: str) -> Organization | None:
         current = next(
             (
                 org
@@ -56,7 +55,7 @@ class Caller:
         )
 
     def allows(
-        self, organization_id: Optional[str], permission: Optional[str]
+        self, organization_id: str | None, permission: str | None
     ) -> tuple[bool, str]:
         role = self.role_in(organization_id) if organization_id else None
 
@@ -71,7 +70,7 @@ class Caller:
 
         return True, ""
 
-    def permissions_in(self, organization_id: Optional[str]) -> dict[str, bool]:
+    def permissions_in(self, organization_id: str | None) -> dict[str, bool]:
         role = self.role_in(organization_id) if organization_id else None
 
         return {
@@ -92,7 +91,7 @@ class Caller:
 
 def resolve_caller(
     headers: dict[str, str], db: DbSession, auth: AuthService
-) -> Optional[Caller]:
+) -> Caller | None:
     directory = OrganizationRepository(db)
     authorization = headers.get("authorization", "")
     bearer = (

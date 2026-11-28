@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
@@ -38,10 +38,10 @@ class ProtectionStore:
         row.updated_at = now()
         self.db.flush()
 
-    def of(self, app_id: str) -> Optional[AppProtection]:
+    def of(self, app_id: str) -> AppProtection | None:
         return self.db.get(AppProtection, app_id)
 
-    def state(self, app_id: str) -> Optional[dict[str, Any]]:
+    def state(self, app_id: str) -> dict[str, Any] | None:
         row = self.of(app_id)
 
         return json.loads(row.state) if row and row.state else None
@@ -77,9 +77,9 @@ class ProtectionStore:
         app_id: str,
         kind: str,
         title: str,
-        detail: Optional[str] = None,
-        actor: Optional[str] = None,
-        at: Optional[datetime] = None,
+        detail: str | None = None,
+        actor: str | None = None,
+        at: datetime | None = None,
     ) -> ProtectionEvent:
         event = ProtectionEvent(
             id=new_id(),

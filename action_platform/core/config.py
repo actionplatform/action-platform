@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 import tomllib
 
@@ -214,14 +214,14 @@ class Config:
         )
 
     @classmethod
-    def from_toml(cls, path: Path, tokens: SourceTokens | None = None) -> "Config":
+    def from_toml(cls, path: Path, tokens: SourceTokens | None = None) -> Config:
         if not path.exists():
             raise ConfigError(f"platform.toml not found at {path}")
 
         return cls.from_dict(tomllib.loads(path.read_text()), tokens=tokens)
 
     @classmethod
-    def from_dict(cls, data: dict, tokens: SourceTokens | None = None) -> "Config":
+    def from_dict(cls, data: dict, tokens: SourceTokens | None = None) -> Config:
         """The same tables platform.toml holds, from wherever they were kept — the file, or the hosted platform's database.
 
         `tokens` are the code-host credentials the source host gets; None

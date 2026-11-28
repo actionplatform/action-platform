@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from sqlalchemy import select
 
 from action_platform.core.exception import ConfigError
-from app.core.db.database import Database
 from app.core.auth.crypto import Sealer
+from app.core.db.database import Database
 from app.core.db.models import App, Organization, PluginOption, Project
 from app.services.integrations.plugins.connections import (
     ConnectionGuard,
@@ -23,15 +21,15 @@ class DeployEnv:
     def __init__(
         self,
         database: Database,
-        sealer: Optional[Sealer] = None,
-        policy: Optional[SharedConnections] = None,
+        sealer: Sealer | None = None,
+        policy: SharedConnections | None = None,
     ) -> None:
         self.database = database
         self.sealer = sealer
         self.policy = policy
 
     def for_app(
-        self, organization: Optional[Organization], app: Optional[App]
+        self, organization: Organization | None, app: App | None
     ) -> dict[str, str]:
         return self.connections(organization, app).env
 
@@ -48,7 +46,7 @@ class DeployEnv:
         return self.connections(organization, app)
 
     def connections(
-        self, organization: Optional[Organization], app: Optional[App]
+        self, organization: Organization | None, app: App | None
     ) -> ConnectionGuard:
         """The deploy environment of `app` and the guard its targets pass: nothing from another organization, nothing from the platform the policy does not grant."""
         policy = self.policy or SharedConnections.from_settings()
@@ -89,7 +87,7 @@ class DeployEnv:
         for row in rows:
             value = decode(row.value, self.sealer)
 
-            if isinstance(value, (str, int, float)) and not isinstance(value, bool):
+            if isinstance(value, str | int | float) and not isinstance(value, bool):
                 env[env_name(row.plugin, row.key)] = str(value)
 
         return ConnectionGuard(env, policy.allows(organization))

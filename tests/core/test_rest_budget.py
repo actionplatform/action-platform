@@ -78,10 +78,12 @@ class ConditionalTest(unittest.TestCase):
 
             return Response([1], etag='"v1"')
 
-        with mock.patch.object(rest.destination, "urlopen", side_effect=answer):
-            with rest.transport(cache=cache):
-                first = rest.call("GET", "https://api.example/x", {})
-                second = rest.call("GET", "https://api.example/x", {})
+        with (
+            mock.patch.object(rest.destination, "urlopen", side_effect=answer),
+            rest.transport(cache=cache),
+        ):
+            first = rest.call("GET", "https://api.example/x", {})
+            second = rest.call("GET", "https://api.example/x", {})
 
         self.assertEqual((first, second), ([1], [1]))
         self.assertNotIn("If-none-match", sent[0])
@@ -99,9 +101,11 @@ class ConditionalTest(unittest.TestCase):
             seen.update(dict(req.header_items()))
             raise failure(304)
 
-        with mock.patch.object(rest.destination, "urlopen", side_effect=answer):
-            with rest.transport(cache=cache):
-                body = rest.call("GET", "https://api.example/x", {})
+        with (
+            mock.patch.object(rest.destination, "urlopen", side_effect=answer),
+            rest.transport(cache=cache),
+        ):
+            body = rest.call("GET", "https://api.example/x", {})
 
         self.assertEqual(body, [2])
         self.assertEqual(seen["If-modified-since"], "Wed, 21 Oct 2026 07:28:00 GMT")
@@ -139,15 +143,17 @@ class QuotaTest(unittest.TestCase):
     def test_every_answer_reaches_the_meter(self):
         meter = Meter()
 
-        with mock.patch.object(
-            rest.destination,
-            "urlopen",
-            return_value=Response(
-                [], x_ratelimit_remaining="10", x_ratelimit_reset="1800000000"
+        with (
+            mock.patch.object(
+                rest.destination,
+                "urlopen",
+                return_value=Response(
+                    [], x_ratelimit_remaining="10", x_ratelimit_reset="1800000000"
+                ),
             ),
+            rest.transport(meter=meter),
         ):
-            with rest.transport(meter=meter):
-                rest.call("GET", "https://api.example/x", {})
+            rest.call("GET", "https://api.example/x", {})
 
         self.assertEqual(meter.seen[0].remaining, 10)
 
@@ -159,26 +165,32 @@ class QuotaTest(unittest.TestCase):
             x_ratelimit_reset="1800000000",
         )
 
-        with mock.patch.object(rest.destination, "urlopen", side_effect=error):
-            with self.assertRaises(rest.RateLimited) as caught:
-                rest.call("GET", "https://api.example/x", {})
+        with (
+            mock.patch.object(rest.destination, "urlopen", side_effect=error),
+            self.assertRaises(rest.RateLimited) as caught,
+        ):
+            rest.call("GET", "https://api.example/x", {})
 
         self.assertEqual(caught.exception.reset_at.year, 2027)
 
     def test_retry_after_alone_is_a_spent_quota(self):
         error = failure(429, {"message": "slow down"}, retry_after="30")
 
-        with mock.patch.object(rest.destination, "urlopen", side_effect=error):
-            with self.assertRaises(rest.RateLimited):
-                rest.call("GET", "https://api.example/x", {})
+        with (
+            mock.patch.object(rest.destination, "urlopen", side_effect=error),
+            self.assertRaises(rest.RateLimited),
+        ):
+            rest.call("GET", "https://api.example/x", {})
 
     def test_a_plain_403_stays_a_provider_error(self):
-        with mock.patch.object(
-            rest.destination,
-            "urlopen",
-            side_effect=failure(403, {"message": "forbidden"}),
+        with (
+            mock.patch.object(
+                rest.destination,
+                "urlopen",
+                side_effect=failure(403, {"message": "forbidden"}),
+            ),
+            self.assertRaises(rest.ProviderError) as caught,
         ):
-            with self.assertRaises(rest.ProviderError) as caught:
-                rest.call("GET", "https://api.example/x", {})
+            rest.call("GET", "https://api.example/x", {})
 
         self.assertNotIsInstance(caught.exception, rest.RateLimited)

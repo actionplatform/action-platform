@@ -5,7 +5,6 @@ from __future__ import annotations
 from action_platform.core.exception import ConfigError
 from action_platform.providers.deploy.pipeline_published import PipelinePublishedTarget
 
-
 TEST_INDEX = "https://test.pypi.org"
 
 

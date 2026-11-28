@@ -4,20 +4,19 @@ from fastapi import APIRouter, HTTPException, Response
 
 from app.api.dependencies import (
     CallerDep,
+    IntegrationsDep,
     OrgDep,
     ProjectsDep,
-    IntegrationsDep,
     ProjectsRepoDep,
     QueueDep,
     allowed,
     app_of,
     imports_of,
+    project_of,
     pull_requests_page,
     releases_page,
-    project_of,
 )
-from app.schemas import common
-from app.schemas import projects as schemas
+from app.schemas import common, projects as schemas
 from app.services.access.job_dispatcher import JobDispatcher
 
 router = APIRouter(prefix="/api/v1", tags=["management"])

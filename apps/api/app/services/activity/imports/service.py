@@ -1,9 +1,9 @@
 """Releases and pull requests of an app, imported from its code host into the `release` and `pull_request` tables; the clone's tags land in `release` too, so every tag has a row."""
 
 import uuid
-from datetime import datetime
 from dataclasses import asdict
-from typing import Any, Optional
+from datetime import datetime
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
@@ -17,8 +17,8 @@ from action_platform.core.context import PullRequestRow, ReleaseRow
 from action_platform.core.exception import ConfigError, ProviderError
 from action_platform.providers.source import build_source_host
 from app.core.db.models import PullRequest
-from app.repositories.releases.store import ReleaseStore
 from app.core.shared.credentials import Credentials
+from app.repositories.releases.store import ReleaseStore
 
 
 class ActivityService:
@@ -28,7 +28,7 @@ class ActivityService:
         self.db = db
 
     @staticmethod
-    def source_for(creds: Credentials, repo: str) -> Optional[SourceHost]:
+    def source_for(creds: Credentials, repo: str) -> SourceHost | None:
         """The library's provider for the host, carrying the request's token — the same class the CLI releases and opens pull requests with."""
         try:
             return build_source_host(
@@ -50,7 +50,7 @@ class ActivityService:
         return source.releases(repo)
 
     def remote_pull_requests(
-        self, creds: Credentials, repo: str, since: Optional[datetime] = None
+        self, creds: Credentials, repo: str, since: datetime | None = None
     ) -> list[PullRequestRow]:
         source = self.source_for(creds, repo)
 
@@ -60,7 +60,7 @@ class ActivityService:
         return source.pull_requests(repo, since=since)
 
     def sync_releases(
-        self, app_id: str, creds: Optional[Credentials], repo: Optional[str]
+        self, app_id: str, creds: Credentials | None, repo: str | None
     ) -> int:
         if creds is None or not repo:
             raise ProviderError("no source host")
@@ -90,7 +90,7 @@ class ActivityService:
         return ReleaseStore(self.db).from_tags(app_id, tags)
 
     def sync_pull_requests(
-        self, app_id: str, creds: Optional[Credentials], repo: Optional[str]
+        self, app_id: str, creds: Credentials | None, repo: str | None
     ) -> int:
         if creds is None or not repo:
             raise ProviderError("no source host")
@@ -123,11 +123,11 @@ class ActivityService:
     def sync_all(
         self,
         app_id: str,
-        creds: Optional[Credentials],
-        repo: Optional[str],
-        tags: Optional[list[dict[str, Any]]] = None,
-    ) -> dict[str, Optional[str]]:
-        errors: dict[str, Optional[str]] = {}
+        creds: Credentials | None,
+        repo: str | None,
+        tags: list[dict[str, Any]] | None = None,
+    ) -> dict[str, str | None]:
+        errors: dict[str, str | None] = {}
 
         if tags is not None:
             self.sync_tags(app_id, tags)

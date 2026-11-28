@@ -1,10 +1,8 @@
 """Access on the organization's services — GitHub, built in, and those the bundled plugins own — who, audit, sync, grant, revoke, offboard, and the read-only GitHub checks, for the caller's organization; every route needs `org.manage`, every change is a dry run unless `apply`."""
 
-from typing import Optional, Union
-
 from fastapi import APIRouter, Request
 
-from app.api.dependencies import CallerDep, OrgDep, OrganizationRepoDep, allowed
+from app.api.dependencies import CallerDep, OrganizationRepoDep, OrgDep, allowed
 from app.schemas import service_access as schemas
 from app.schemas.common import page_bounds
 from app.services.service_access import ServiceAccess
@@ -28,10 +26,10 @@ def audit(
     org: OrgDep,
     caller: CallerDep,
     repo: OrganizationRepoDep,
-    service: Optional[str] = None,
-    page: Optional[int] = None,
+    service: str | None = None,
+    page: int | None = None,
     per: int = 10,
-) -> Union[schemas.Audit, schemas.AuditPage]:
+) -> schemas.Audit | schemas.AuditPage:
     answer = _service(request, org, caller, repo).audit(service)
 
     if page is None:
@@ -58,8 +56,8 @@ def grants(
     org: OrgDep,
     caller: CallerDep,
     repo: OrganizationRepoDep,
-    person: Optional[str] = None,
-    service: Optional[str] = None,
+    person: str | None = None,
+    service: str | None = None,
 ) -> schemas.Who:
     return _service(request, org, caller, repo).who(person, service)
 
@@ -130,8 +128,8 @@ def who(
     org: OrgDep,
     caller: CallerDep,
     repo: OrganizationRepoDep,
-    person: Optional[str] = None,
-    service: Optional[str] = None,
+    person: str | None = None,
+    service: str | None = None,
 ) -> schemas.Who:
     return _service(request, org, caller, repo).who(person, service)
 
@@ -186,7 +184,7 @@ def github_branch_protection(
     org: OrgDep,
     caller: CallerDep,
     directory: OrganizationRepoDep,
-    repo: Optional[str] = None,
+    repo: str | None = None,
 ) -> schemas.BranchProtection:
     return _service(request, org, caller, directory).github_branch_protection(repo)
 
@@ -197,6 +195,6 @@ def github_repo_settings(
     org: OrgDep,
     caller: CallerDep,
     directory: OrganizationRepoDep,
-    repo: Optional[str] = None,
+    repo: str | None = None,
 ) -> schemas.OrgSettings:
     return _service(request, org, caller, directory).github_repo_settings(repo)

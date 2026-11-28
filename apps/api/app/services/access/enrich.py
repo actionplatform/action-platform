@@ -1,5 +1,5 @@
 import re
-from typing import Any, Optional
+from typing import Any
 
 from app.core.access.rules import Rule
 from app.core.db.models import App, Organization
@@ -10,8 +10,8 @@ SOURCE_BODY = re.compile(r"^apps/(init|[^/]+/(cloud|services))$")
 
 def enrich(
     directory: AccessDirectory,
-    organization: Optional[Organization],
-    app: Optional[App],
+    organization: Organization | None,
+    app: App | None,
     path: str,
     parsed: dict[str, Any],
     rule: Rule,
@@ -21,7 +21,7 @@ def enrich(
     if organization is None:
         return parsed
 
-    if SOURCE_BODY.match(path) and isinstance(parsed.get("source"), (str, dict)):
+    if SOURCE_BODY.match(path) and isinstance(parsed.get("source"), str | dict):
         parsed["source"] = directory.owned_source_spec(
             organization.id, parsed["source"]
         )
@@ -35,7 +35,7 @@ def enrich(
 def credentials_for(
     directory: AccessDirectory,
     organization: Organization,
-    app: Optional[App],
+    app: App | None,
     parsed: dict[str, Any],
 ) -> dict[str, Any]:
     if app is not None:

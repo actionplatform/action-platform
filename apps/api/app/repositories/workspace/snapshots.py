@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 
 from app.core.db.models import AppSnapshot
 
@@ -13,7 +13,7 @@ class SnapshotStore:
     def __init__(self, database: Any) -> None:
         self.database = database
 
-    def get(self, registry_id: str) -> Optional[tuple[dict, datetime]]:
+    def get(self, registry_id: str) -> tuple[dict, datetime] | None:
         with self.database.session() as s:
             row = s.get(AppSnapshot, registry_id)
 

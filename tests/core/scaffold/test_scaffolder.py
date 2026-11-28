@@ -5,8 +5,8 @@ from __future__ import annotations
 import tomllib
 
 from action_platform.core.exception import TemplateError
-from action_platform.core.scaffold.scaffolder import generate_project
 from action_platform.core.scaffold.catalog import Leaf
+from action_platform.core.scaffold.scaffolder import generate_project
 from tests.support import TempCase
 
 

@@ -6,8 +6,8 @@ from app.api.dependencies import (
     CallerDep,
     ConnectionProvidersDep,
     HostProvidersDep,
-    OrgDep,
     IntegrationsDep,
+    OrgDep,
     allowed,
 )
 from app.schemas import integrations as schemas

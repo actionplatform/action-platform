@@ -8,9 +8,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections import deque
+from collections.abc import Iterator
 from dataclasses import dataclass, field
-from typing import Any, Iterator, Optional
-
+from typing import Any
 
 from action_platform.core import destination
 from action_platform.core.service_access.provider import AccessError
@@ -36,7 +36,7 @@ class Http:
         self.headers = headers
         self.timeout = timeout
 
-    def url(self, path: str, query: Optional[dict[str, Any]] = None) -> str:
+    def url(self, path: str, query: dict[str, Any] | None = None) -> str:
         url = (
             self._on_base(path)
             if path.startswith("http")
@@ -61,8 +61,8 @@ class Http:
         method: str,
         path: str,
         body: Any = None,
-        query: Optional[dict[str, Any]] = None,
-        form: Optional[dict[str, Any]] = None,
+        query: dict[str, Any] | None = None,
+        form: dict[str, Any] | None = None,
     ) -> Response:
         headers = {
             "accept": "application/json",
@@ -103,8 +103,8 @@ class Http:
         method: str,
         path: str,
         body: Any = None,
-        query: Optional[dict[str, Any]] = None,
-        form: Optional[dict[str, Any]] = None,
+        query: dict[str, Any] | None = None,
+        form: dict[str, Any] | None = None,
         ok: tuple[int, ...] = (),
     ) -> Any:
         res = self.send(method, path, body, query, form)
@@ -119,8 +119,8 @@ class Http:
     def text(
         self,
         path: str,
-        query: Optional[dict[str, Any]] = None,
-        tail_lines: Optional[int] = None,
+        query: dict[str, Any] | None = None,
+        tail_lines: int | None = None,
     ) -> str:
         """A plain-text body — a console log, a raw file — read as a stream, never cut; with `tail_lines` only its last lines are kept."""
         headers = {
@@ -149,9 +149,9 @@ class Http:
                 f"{self.service}: cannot reach {urllib.parse.urlsplit(self.base).netloc}: {e.reason}"
             ) from e
 
-    def pages(self, path: str, query: Optional[dict[str, Any]] = None) -> Iterator[Any]:
+    def pages(self, path: str, query: dict[str, Any] | None = None) -> Iterator[Any]:
         """Every item of a listing that pages through a `Link: rel="next"` header — GitHub's and Sentry's."""
-        url: Optional[str] = self.url(path, query)
+        url: str | None = self.url(path, query)
 
         while url:
             res = self.send("GET", url)
@@ -165,7 +165,7 @@ class Http:
             url = _next(res.headers.get("link", ""))
 
 
-def _next(link: str) -> Optional[str]:
+def _next(link: str) -> str | None:
     for target, results in LINK.findall(link):
         if results != "false":
             return target

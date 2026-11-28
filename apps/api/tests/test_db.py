@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import unittest
-from unittest import mock
 from datetime import datetime, timedelta, timezone
+from unittest import mock
 
 from sqlalchemy import inspect, select
 
@@ -132,18 +132,18 @@ class DatabaseTest(TempCase):
         db = Database(self.url())
         db.migrate()
 
-        with self.assertRaises(RuntimeError):
-            with db.session() as s:
-                s.add(Organization(id="o1", name="Acme", slug="acme"))
-                raise RuntimeError("boom")
+        with self.assertRaises(RuntimeError), db.session() as s:
+            s.add(Organization(id="o1", name="Acme", slug="acme"))
+            raise RuntimeError("boom")
 
         with db.session() as s:
             self.assertIsNone(s.get(Organization, "o1"))
 
     def test_job_dedupe_and_defaults(self):
+        from sqlalchemy.exc import IntegrityError
+
         from app.core.db import Database
         from app.core.db.models import Job
-        from sqlalchemy.exc import IntegrityError
 
         db = Database(self.url())
         db.migrate()
@@ -161,9 +161,8 @@ class DatabaseTest(TempCase):
                 timedelta(minutes=1),
             )
 
-        with self.assertRaises(IntegrityError):
-            with db.session() as s:
-                s.add(Job(id="j2", kind="sync", app_id="a1", dedupe_key="a1"))
+        with self.assertRaises(IntegrityError), db.session() as s:
+            s.add(Job(id="j2", kind="sync", app_id="a1", dedupe_key="a1"))
 
     def test_url_normalization(self):
         from app.core.db import normalize_url
@@ -178,9 +177,8 @@ class DatabaseTest(TempCase):
         self.assertEqual(normalize_url("sqlite:///x.db"), "sqlite:///x.db")
 
     def test_empty_url_is_a_config_error(self):
-        from app.core.db import Database
-
         from action_platform.core.exception import ConfigError
+        from app.core.db import Database
 
         with self.assertRaises(ConfigError):
             Database("")
@@ -215,9 +213,8 @@ class BootTest(TempCase):
         self.assertEqual(app.state.db.current_revision(), app.state.db.head_revision())
 
     def test_build_without_url_refuses(self):
-        from app.api.app import build
-
         from action_platform.core.exception import ConfigError
+        from app.api.app import build
 
         with self.assertRaisesRegex(ConfigError, "AP_DATABASE_URL"):
             build(database_url="")

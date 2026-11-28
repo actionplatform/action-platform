@@ -19,7 +19,7 @@ class CredentialsError(ActionPlatformError):
     pass
 
 
-def connection_origin(kind: Optional[str], base_url: Optional[str]) -> Optional[Origin]:
+def connection_origin(kind: str | None, base_url: str | None) -> Origin | None:
     """The one origin a connection's token is good for: its base URL's, else the public instance of its kind; None when neither names one, so the token goes nowhere."""
     origin = Origin.parse(base_url if base_url else PUBLIC_HOSTS.get(kind or ""))
 
@@ -33,12 +33,12 @@ def connection_origin(kind: Optional[str], base_url: Optional[str]) -> Optional[
 class Credentials:
     kind: str
     token: str
-    username: Optional[str]
-    base_url: Optional[str]
-    owner: Optional[str]
+    username: str | None
+    base_url: str | None
+    owner: str | None
 
     @property
-    def origin(self) -> Optional[Origin]:
+    def origin(self) -> Origin | None:
         return connection_origin(self.kind, self.base_url)
 
     def as_dict(self) -> dict:
@@ -55,15 +55,15 @@ class Credentials:
 class AppKey:
     app_id: str
     private_key: str = field(repr=False)
-    slug: Optional[str] = None
+    slug: str | None = None
 
 
 @dataclass(frozen=True)
 class OAuthApp:
     client_id: str
     client_secret: str
-    base_url: Optional[str]
-    slug: Optional[str] = None
+    base_url: str | None
+    slug: str | None = None
 
     @classmethod
     def from_env(cls, kind: str) -> Optional["OAuthApp"]:

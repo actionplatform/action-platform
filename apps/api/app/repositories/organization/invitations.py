@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from typing import Optional
 
 from sqlalchemy import select
 
@@ -49,7 +48,7 @@ class InvitationsWrites(InvitationsReads):
         inviter_id: str,
         email: str,
         role: str,
-        team_ids: Optional[list[str]] = None,
+        team_ids: list[str] | None = None,
     ) -> Invitation:
         email = email.strip().lower()
 
@@ -85,8 +84,8 @@ class InvitationsWrites(InvitationsReads):
         host_kind: str,
         login: str,
         role: str,
-        team_ids: Optional[list[str]] = None,
-        host_user_id: Optional[str] = None,
+        team_ids: list[str] | None = None,
+        host_user_id: str | None = None,
     ) -> Invitation:
         """An invitation for whoever proves they own `login` on the code host, for people the host shows no email for. `host_user_id` is the account's immutable id: when present it is what must match, the login is only shown."""
         login = login.strip()
@@ -123,11 +122,11 @@ class InvitationsWrites(InvitationsReads):
         organization_id: str,
         inviter_id: str,
         role: str,
-        team_ids: Optional[list[str]],
-        email: Optional[str] = None,
-        host_kind: Optional[str] = None,
-        host_login: Optional[str] = None,
-        host_user_id: Optional[str] = None,
+        team_ids: list[str] | None,
+        email: str | None = None,
+        host_kind: str | None = None,
+        host_login: str | None = None,
+        host_user_id: str | None = None,
     ) -> Invitation:
         moment = now()
         invitation = Invitation(
@@ -150,7 +149,7 @@ class InvitationsWrites(InvitationsReads):
         return invitation
 
     def bind_invitation_host_user(
-        self, invitation: Invitation, host_user_id: Optional[str]
+        self, invitation: Invitation, host_user_id: str | None
     ) -> None:
         """Bind a login invitation that has no host account id yet to `host_user_id`; one already bound keeps its id."""
         if not host_user_id or not invitation.host_login or invitation.host_user_id:
@@ -169,7 +168,7 @@ class InvitationsWrites(InvitationsReads):
         invitation.team_ids = json.dumps(sorted(waiting | set(team_ids)))
         self.db.flush()
 
-    def record_invitation_email(self, id: str, error: Optional[str]) -> None:
+    def record_invitation_email(self, id: str, error: str | None) -> None:
         invitation = self.db.get(Invitation, id)
 
         if invitation is None:
@@ -211,7 +210,7 @@ class InvitationsWrites(InvitationsReads):
             invitation.status = "canceled"
             self.db.flush()
 
-    def invitation(self, id: str) -> Optional[tuple[Invitation, User, Organization]]:
+    def invitation(self, id: str) -> tuple[Invitation, User, Organization] | None:
         row = self.db.execute(
             select(Invitation, User, Organization)
             .join(User, User.id == Invitation.inviter_id)
@@ -225,8 +224,8 @@ class InvitationsWrites(InvitationsReads):
         self,
         id: str,
         user: User,
-        verified_login: Optional[str] = None,
-        verified_subject: Optional[str] = None,
+        verified_login: str | None = None,
+        verified_subject: str | None = None,
     ) -> Organization:
         """Make `user` a member with the invitation's role and put them in its teams. A login invitation needs what the host just proved: the account's immutable id when the invitation holds one, else its login."""
         found = self.invitation(id)

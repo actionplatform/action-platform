@@ -60,9 +60,11 @@ class TextTest(unittest.TestCase):
             self.assertEqual(self.http.text("log"), "ação\n")
 
     def test_an_error_names_the_call_and_never_the_page(self):
-        with self.opened(refused(404, PAGE)):
-            with self.assertRaises(AccessError) as caught:
-                self.http.text("job/x/1/consoleText")
+        with (
+            self.opened(refused(404, PAGE)),
+            self.assertRaises(AccessError) as caught,
+        ):
+            self.http.text("job/x/1/consoleText")
 
         message = str(caught.exception)
         self.assertEqual(
@@ -76,11 +78,14 @@ class ErrorDetailTest(unittest.TestCase):
         self.http = Http("jenkins", "https://ci.example", {})
 
     def failing(self, body: str) -> str:
-        with mock.patch(
-            "action_platform.core.destination.urlopen", side_effect=[refused(404, body)]
+        with (
+            mock.patch(
+                "action_platform.core.destination.urlopen",
+                side_effect=[refused(404, body)],
+            ),
+            self.assertRaises(AccessError) as caught,
         ):
-            with self.assertRaises(AccessError) as caught:
-                self.http.call("GET", "job/x/api/json")
+            self.http.call("GET", "job/x/api/json")
 
         return str(caught.exception)
 

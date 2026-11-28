@@ -7,7 +7,7 @@ An option the plugin declares with kind `secret` is sealed at rest (`{"$sealed":
 from __future__ import annotations
 
 import json
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy import delete, select
 
@@ -18,12 +18,12 @@ from app.core.db.database import Database
 from app.core.db.models import PluginOption
 from app.repositories.base import HOST_KINDS
 from app.services.integrations.connections.credentials import FreshConnections
+from app.services.integrations.hosts.credentials import FreshCredentials
 from app.services.integrations.plugins.connections import (
     PLATFORM,
     SharedConnections,
     owner_of,
 )
-from app.services.integrations.hosts.credentials import FreshCredentials
 
 SEALED = "$sealed"
 
@@ -43,7 +43,7 @@ def is_sealed(raw: str) -> bool:
     return isinstance(value, dict) and set(value) == {SEALED}
 
 
-def encode(value: Any, secret: bool, sealer: Optional[Sealer]) -> str:
+def encode(value: Any, secret: bool, sealer: Sealer | None) -> str:
     if not secret:
         return json.dumps(value)
 
@@ -55,7 +55,7 @@ def encode(value: Any, secret: bool, sealer: Optional[Sealer]) -> str:
     return json.dumps({SEALED: sealer.seal(json.dumps(value))})
 
 
-def decode(raw: str, sealer: Optional[Sealer]) -> Any:
+def decode(raw: str, sealer: Sealer | None) -> Any:
     value = json.loads(raw)
 
     if not (isinstance(value, dict) and set(value) == {SEALED}):
@@ -69,7 +69,7 @@ def decode(raw: str, sealer: Optional[Sealer]) -> Any:
     return json.loads(sealer.open(value[SEALED]))
 
 
-def reseal(database: Database, sealer: Optional[Sealer]) -> int:
+def reseal(database: Database, sealer: Sealer | None) -> int:
     """Seal every secret still stored in plain text — the rows written before secrets were sealed. Returns how many."""
     if sealer is None:
         return 0
@@ -93,8 +93,8 @@ class DbOptions(Options):
         database: Database,
         slug: str,
         organization_id: str = PLATFORM,
-        sealer: Optional[Sealer] = None,
-        policy: Optional[SharedConnections] = None,
+        sealer: Sealer | None = None,
+        policy: SharedConnections | None = None,
     ) -> None:
         self.database = database
         self.slug = slug
@@ -138,7 +138,7 @@ class DbOptions(Options):
             )
             s.commit()
 
-    def credential(self, kind: str) -> Optional[Credential]:
+    def credential(self, kind: str) -> Credential | None:
         if self.organization_id == PLATFORM or not registry.installed().declares(
             self.slug, kind
         ):
@@ -156,7 +156,7 @@ class DbOptions(Options):
 
         return found
 
-    def _host_credential(self, s: Any, kind: str) -> Optional[Credential]:
+    def _host_credential(self, s: Any, kind: str) -> Credential | None:
         reads = FreshCredentials(s, self.sealer)
         hosts = sorted(
             (h for h in reads.hosts_of(self.organization_id) if h.kind == kind),

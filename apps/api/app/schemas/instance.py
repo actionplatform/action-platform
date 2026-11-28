@@ -1,7 +1,5 @@
 """The instance's health: what anyone may probe, and what an owner sees."""
 
-from typing import Optional
-
 from pydantic import BaseModel
 
 from app.schemas.common import UtcDateTime
@@ -27,16 +25,16 @@ class QueueRow(BaseModel):
     group: str
     queued: int
     running: int
-    oldest_queued_seconds: Optional[int] = None
+    oldest_queued_seconds: int | None = None
     worker_running: bool
 
 
 class SmtpOut(BaseModel):
     configured: bool
-    host: Optional[str] = None
-    port: Optional[int] = None
-    security: Optional[str] = None
-    sender: Optional[str] = None
+    host: str | None = None
+    port: int | None = None
+    security: str | None = None
+    sender: str | None = None
 
 
 class GoogleOut(BaseModel):
@@ -67,4 +65,4 @@ class InstanceHealthOut(Health):
 class TestEmailOut(BaseModel):
     sent: bool
     to: str
-    error: Optional[str] = None
+    error: str | None = None

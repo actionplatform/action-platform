@@ -7,7 +7,6 @@ from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
 
 from action_platform.core.exception import ProviderError
-
 from tests.test_auth import AuthCase
 
 

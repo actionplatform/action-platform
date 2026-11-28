@@ -1,6 +1,6 @@
 """Jobs the API queued for the worker."""
 
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel
@@ -23,19 +23,19 @@ class JobOut(BaseModel):
     id: str
     kind: str
     status: str
-    app_id: Optional[str] = None
+    app_id: str | None = None
     attempts: int
     no_worker: bool = False
-    stage: Optional[str] = None
-    dry_run: Optional[bool] = None
-    version: Optional[str] = None
-    by: Optional[str] = None
-    started_at: Optional[UtcDateTime] = None
-    result: Optional[Any] = None
-    error: Optional[str] = None
+    stage: str | None = None
+    dry_run: bool | None = None
+    version: str | None = None
+    by: str | None = None
+    started_at: UtcDateTime | None = None
+    result: Any | None = None
+    error: str | None = None
     created_at: UtcDateTime
     updated_at: UtcDateTime
-    finished_at: Optional[UtcDateTime] = None
+    finished_at: UtcDateTime | None = None
 
 
 class JobPage(BaseModel):
@@ -129,11 +129,11 @@ def jobs(
     caller: CallerDep,
     directory: ProjectsRepoDep,
     queue: QueueDep,
-    kinds: Optional[str] = None,
+    kinds: str | None = None,
     page: int = 1,
     per: int = 10,
-    kind: Annotated[Optional[str], Query(include_in_schema=False)] = None,
-    limit: Annotated[Optional[int], Query(include_in_schema=False)] = None,
+    kind: Annotated[str | None, Query(include_in_schema=False)] = None,
+    limit: Annotated[int | None, Query(include_in_schema=False)] = None,
 ) -> JobPage:
     found = directory.app_by_registry_id(app)
 

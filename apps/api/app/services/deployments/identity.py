@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Callable, Optional
+from collections.abc import Callable
 
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
@@ -12,7 +12,7 @@ from app.services.identity.issuer import IdentityIssuer, subject_for
 
 class AppIdentity:
     def __init__(
-        self, database: Database, sealer: Optional[Sealer], issuer_url: str
+        self, database: Database, sealer: Sealer | None, issuer_url: str
     ) -> None:
         self.database = database
         self.sealer = sealer
@@ -20,10 +20,10 @@ class AppIdentity:
 
     def minter(
         self,
-        organization: Optional[Organization],
-        app: Optional[App],
-        stage: Optional[str] = None,
-    ) -> Optional[Callable[[str], str]]:
+        organization: Organization | None,
+        app: App | None,
+        stage: str | None = None,
+    ) -> Callable[[str], str] | None:
         """What `ctx.identity_token(audience)` calls — None when the platform cannot sign."""
         if organization is None or app is None or self.sealer is None:
             return None

@@ -1,7 +1,5 @@
 """The organization's dashboard, an app's activity and a release's timeline."""
 
-from typing import Optional
-
 from fastapi import APIRouter, Request
 
 from app.api.dependencies import (
@@ -41,7 +39,7 @@ def app_activity(
     caller: CallerDep,
     writes: ProjectsRepoDep,
     db: DbDep,
-    kind: Optional[str] = None,
+    kind: str | None = None,
     limit: int = 50,
 ) -> schemas.AppActivity:
     project = project_of(writes, org, project_id)

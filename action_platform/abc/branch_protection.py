@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from action_platform.core.flow.protection import (
@@ -17,21 +17,21 @@ class BranchProtection(ABC):
     kind: str
 
     @abstractmethod
-    def identity(self) -> Optional["Identity"]:
+    def identity(self) -> Identity | None:
         """The account the platform pushes with on this host, the only one a protected branch lets push; None when the host cannot tell."""
 
     @abstractmethod
-    def status(self, policy: "Policy") -> "ProtectionState":
+    def status(self, policy: Policy) -> ProtectionState:
         """What the host enforces now, rule by rule, with what differs from `policy` in `drift`. Reads only."""
 
     @abstractmethod
-    def apply(self, policy: "Policy") -> "ProtectionState":
+    def apply(self, policy: Policy) -> ProtectionState:
         """Make the host enforce `policy`, then answer `status`. Raises nothing for a host that refuses: the state says why."""
 
     def contexts(self, origin: str) -> tuple[str, ...]:
         """Status contexts reported on recent pull requests by a CI living at `origin` (a Jenkins, say)."""
         return ()
 
-    def signature(self) -> Optional[str]:
+    def signature(self) -> str | None:
         """What decides whether the host can enforce rules on this repository at all (visibility, plan), cheap to read; None when the host cannot tell."""
         return None

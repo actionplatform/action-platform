@@ -2,8 +2,7 @@
 
 from app.core.db.models import Organization, Project
 from app.repositories.projects import ProjectsRepository
-from app.schemas import common
-from app.schemas import projects as schemas
+from app.schemas import common, projects as schemas
 from app.services.access.caller import Caller
 from app.services.jobs import JobQueue
 

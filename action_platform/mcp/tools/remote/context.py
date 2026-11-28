@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any
 
 from pydantic import Field
 
@@ -18,7 +18,7 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(mcp, annotations=READ_ONLY)
     def current_context(
         project: Annotated[
-            Optional[str],
+            str | None,
             Field(description="Local directory to recognise; default is the cwd"),
         ] = None,
     ) -> schemas.CurrentContext:

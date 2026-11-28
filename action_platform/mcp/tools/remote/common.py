@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Optional
+from typing import Annotated
 
 from pydantic import Field
 
@@ -16,7 +16,7 @@ ProjectId = Annotated[
     Field(description="Project id or slug from list_projects; apps live in projects"),
 ]
 OrgId = Annotated[
-    Optional[str],
+    str | None,
     Field(
         description="Organization id or slug; needed only when the token spans every organization (see whoami)"
     ),
@@ -32,13 +32,13 @@ def repo_key(url: str) -> str:
     return "/".join(parts[-2:]).lower() if len(parts) >= 2 else ""
 
 
-def org_of(row: schemas.ProjectRow) -> Optional[str]:
+def org_of(row: schemas.ProjectRow) -> str | None:
     """The organization a project row names when the token spans every organization; None when it does not need saying."""
     return row.organization.id if row.organization else None
 
 
 def project_of(
-    remote: Remote, project: str, organization: Optional[str] = None
+    remote: Remote, project: str, organization: str | None = None
 ) -> schemas.ProjectRow:
     """The project row for an id or slug; a name the platform does not know is an error the agent can read."""
     for row in remote.projects(organization=organization):

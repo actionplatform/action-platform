@@ -1,7 +1,5 @@
 """CI servers and the runs of an app."""
 
-from typing import Optional
-
 from pydantic import BaseModel
 
 from app.schemas.common import UtcDateTime
@@ -12,26 +10,26 @@ class CiHostRow(BaseModel):
     kind: str
     name: str
     base_url: str
-    username: Optional[str] = None
+    username: str | None = None
     created_at: UtcDateTime
 
 
 class AddCiHostRequest(BaseModel):
     kind: str
-    name: Optional[str] = ""
+    name: str | None = ""
     base_url: str
     token: str
-    username: Optional[str] = ""
+    username: str | None = ""
 
 
 class CiLink(BaseModel):
     kind: str
-    ci_host_id: Optional[str] = None
+    ci_host_id: str | None = None
     job: str = ""
 
 
 class CiLinkRequest(BaseModel):
-    ci_host_id: Optional[str] = None
+    ci_host_id: str | None = None
     job: str = ""
 
 
@@ -40,20 +38,20 @@ class CiRunRow(BaseModel):
     source: str
     number: int
     status: str
-    name: Optional[str] = None
-    url: Optional[str] = None
-    branch: Optional[str] = None
-    sha: Optional[str] = None
-    trigger: Optional[str] = None
-    started_at: Optional[UtcDateTime] = None
-    duration_ms: Optional[int] = None
+    name: str | None = None
+    url: str | None = None
+    branch: str | None = None
+    sha: str | None = None
+    trigger: str | None = None
+    started_at: UtcDateTime | None = None
+    duration_ms: int | None = None
     synced_at: UtcDateTime
 
 
 class CiRuns(BaseModel):
     link: CiLink
     runs: list[CiRunRow]
-    error: Optional[str] = None
+    error: str | None = None
     total: int = 0
     page: int = 1
     per: int = 10
@@ -65,7 +63,7 @@ class CiStartRequest(BaseModel):
 
 class CiStarted(BaseModel):
     id: str
-    url: Optional[str] = None
+    url: str | None = None
     ref: str
 
 
@@ -84,13 +82,13 @@ class CiPipelineRun(BaseModel):
     job: str
     number: int
     status: str
-    name: Optional[str] = None
-    url: Optional[str] = None
-    branch: Optional[str] = None
-    sha: Optional[str] = None
-    trigger: Optional[str] = None
-    started_at: Optional[UtcDateTime] = None
-    duration_ms: Optional[int] = None
+    name: str | None = None
+    url: str | None = None
+    branch: str | None = None
+    sha: str | None = None
+    trigger: str | None = None
+    started_at: UtcDateTime | None = None
+    duration_ms: int | None = None
 
 
 class CiPipelines(BaseModel):
@@ -104,14 +102,14 @@ class CiStage(BaseModel):
     id: str
     name: str
     status: str
-    started_at: Optional[UtcDateTime] = None
-    duration_ms: Optional[int] = None
-    parent_id: Optional[str] = None
+    started_at: UtcDateTime | None = None
+    duration_ms: int | None = None
+    parent_id: str | None = None
 
 
 class CiChange(BaseModel):
     sha: str
-    author: Optional[str] = None
+    author: str | None = None
     message: str = ""
 
 
@@ -132,9 +130,9 @@ class CiRunDetail(BaseModel):
     parameters: dict[str, str] = {}
     causes: list[str] = []
     changes: list[CiChange] = []
-    stages: Optional[list[CiStage]] = None
-    pending_inputs: Optional[list[CiPendingInput]] = None
-    waiting: Optional[str] = None
+    stages: list[CiStage] | None = None
+    pending_inputs: list[CiPendingInput] | None = None
+    waiting: str | None = None
     supports: CiSupports
 
 
@@ -161,12 +159,12 @@ class CiTestReport(BaseModel):
 
 
 class CiTests(BaseModel):
-    report: Optional[CiTestReport] = None
+    report: CiTestReport | None = None
 
 
 class CiArtifact(BaseModel):
     path: str
-    size: Optional[int] = None
+    size: int | None = None
 
 
 class CiArtifacts(BaseModel):
@@ -181,25 +179,25 @@ class CiAppRef(BaseModel):
 
 
 class CiQueueRow(BaseModel):
-    since: Optional[UtcDateTime] = None
-    why: Optional[str] = None
-    app: Optional[CiAppRef] = None
+    since: UtcDateTime | None = None
+    why: str | None = None
+    app: CiAppRef | None = None
 
 
 class CiExecutorRow(BaseModel):
     node: str
     busy: bool
-    number: Optional[int] = None
-    app: Optional[CiAppRef] = None
+    number: int | None = None
+    app: CiAppRef | None = None
 
 
 class CiHostActivity(BaseModel):
     id: str
     name: str
     kind: str
-    queue: Optional[list[CiQueueRow]] = None
-    executors: Optional[list[CiExecutorRow]] = None
-    error: Optional[str] = None
+    queue: list[CiQueueRow] | None = None
+    executors: list[CiExecutorRow] | None = None
+    error: str | None = None
 
 
 class CiActivity(BaseModel):

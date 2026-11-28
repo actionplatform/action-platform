@@ -1,6 +1,6 @@
 """Finishing an OAuth connection: the provider's answer becomes a connected host of the organization."""
 
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 from action_platform.core.exception import ActionPlatformError
 from app.core.db.models import Organization
@@ -28,7 +28,7 @@ class HostConnector:
         provider: str,
         origin: str,
         code: str,
-        installation_id: Optional[str],
+        installation_id: str | None,
     ) -> None:
         """Trade the code for tokens, read who signed in, store the host. Raises HostConnectError with the problem to show."""
         app = self.writes.oauth_app(provider)

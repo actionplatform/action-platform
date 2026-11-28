@@ -1,7 +1,6 @@
 import unittest
 
 from action_platform.core.service_access import AccessError
-
 from action_platform.providers.access.github.checks import Org
 from action_platform.testing.github import FakeGitHub
 

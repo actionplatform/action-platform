@@ -8,7 +8,6 @@ from unittest import mock
 
 from action_platform.core.exception import ConfigError, ProviderError
 from action_platform.testing.fixtures import TempCase
-
 from app.core.shared.mail import Mail, SmtpConfig, SmtpMailer, mailer_from_env
 
 
@@ -118,8 +117,10 @@ class SmtpMailerTest(unittest.TestCase):
                 SmtpMailer(self.config()).send(Mail("ana@example.com", "Hi", "body"))
 
     def test_an_unreachable_server_is_a_provider_error(self):
-        with mock.patch(
-            "app.core.shared.mail.smtplib.SMTP", side_effect=OSError("refused")
+        with (
+            mock.patch(
+                "app.core.shared.mail.smtplib.SMTP", side_effect=OSError("refused")
+            ),
+            self.assertRaises(ProviderError),
         ):
-            with self.assertRaises(ProviderError):
-                SmtpMailer(self.config()).send(Mail("ana@example.com", "Hi", "body"))
+            SmtpMailer(self.config()).send(Mail("ana@example.com", "Hi", "body"))

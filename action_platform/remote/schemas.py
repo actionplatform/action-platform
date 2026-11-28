@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Annotated, Any, Optional, Union
+from typing import Annotated, Any
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
@@ -24,7 +24,7 @@ class Open(BaseModel):
 
 class MatrixProject(BaseModel):
     type: str
-    stack: Optional[str] = None
+    stack: str | None = None
     template: str
     default: bool = False
     description: str = ""
@@ -52,7 +52,7 @@ class Matrix(Open):
 class Generated(BaseModel):
     path: str
     template: str
-    cloud: Optional[str] = None
+    cloud: str | None = None
     owner: str = ""
     author: str = ""
     license: str = "none"
@@ -91,14 +91,14 @@ class InstallPlan(BaseModel):
     kept: list[str]
     hooks_installed: bool
     hooks_preserved: list[str]
-    hooks_skipped: Optional[str] = None
+    hooks_skipped: str | None = None
     dry_run: bool
 
 
 class ProjectInfo(Open):
-    name: Optional[str] = None
-    type: Optional[str] = None
-    language: Optional[str] = None
+    name: str | None = None
+    type: str | None = None
+    language: str | None = None
 
 
 class GitflowRules(BaseModel):
@@ -143,9 +143,9 @@ class PullRequestOpened(BaseModel):
 
 class HooksInstalled(BaseModel):
     installed: bool
-    directory: Optional[str] = None
+    directory: str | None = None
     preserved: list[str]
-    skipped: Optional[str] = None
+    skipped: str | None = None
 
 
 class ReleasePlan(BaseModel):
@@ -159,8 +159,8 @@ class DeployResult(BaseModel):
     target: str
     ok: bool
     version: str
-    url: Optional[str] = None
-    error: Optional[str] = None
+    url: str | None = None
+    error: str | None = None
 
 
 class RolledBack(BaseModel):
@@ -172,25 +172,25 @@ class DeployTargetRow(Open):
     kind: str
     run_by: str
     stages: list[str] = []
-    workflow: Optional[str] = None
-    job: Optional[str] = None
+    workflow: str | None = None
+    job: str | None = None
 
 
 class DeploymentRow(Open):
     id: str
     target: str
     kind: str
-    stage: Optional[str] = None
+    stage: str | None = None
     version: str
     status: str
     executor: str
-    synced_at: Optional[str] = None
-    url: Optional[str] = None
-    actor: Optional[str] = None
-    error: Optional[str] = None
-    started_at: Optional[str] = None
-    finished_at: Optional[str] = None
-    verified_at: Optional[str] = None
+    synced_at: str | None = None
+    url: str | None = None
+    actor: str | None = None
+    error: str | None = None
+    started_at: str | None = None
+    finished_at: str | None = None
+    verified_at: str | None = None
 
 
 class ScopeSpecRow(Open):
@@ -222,19 +222,19 @@ class ReadinessCheck(Open):
     detail: str = ""
     level: str = "target"
     severity: str = "error"
-    fix: Optional[str] = None
-    target: Optional[str] = None
+    fix: str | None = None
+    target: str | None = None
 
 
 class ReadinessRow(Open):
     stage: str
     status: str
     verdict: str
-    ok: Optional[bool] = None
+    ok: bool | None = None
     checks: list[ReadinessCheck] = Field(default_factory=list)
-    job_id: Optional[str] = None
-    checked_at: Optional[UtcDateTime] = None
-    updated_at: Optional[UtcDateTime] = None
+    job_id: str | None = None
+    checked_at: UtcDateTime | None = None
+    updated_at: UtcDateTime | None = None
 
 
 class ReadinessQueued(Open):
@@ -245,23 +245,23 @@ class ReadinessQueued(Open):
 class JobQueued(Open):
     job: str
     poll: str
-    status: Optional[str] = None
+    status: str | None = None
 
 
 class HostRow(Open):
     id: str
     kind: str
     name: str
-    base_url: Optional[str] = None
-    username: Optional[str] = None
-    default_owner: Optional[str] = None
+    base_url: str | None = None
+    username: str | None = None
+    default_owner: str | None = None
     auth_kind: str
-    login: Optional[str] = None
+    login: str | None = None
     created_at: UtcDateTime
 
 
 class AppHost(Open):
-    source_host_id: Optional[str] = None
+    source_host_id: str | None = None
 
 
 class CiHostRow(Open):
@@ -269,18 +269,18 @@ class CiHostRow(Open):
     kind: str
     name: str
     base_url: str
-    username: Optional[str] = None
+    username: str | None = None
     created_at: UtcDateTime
 
 
 class CiHostTest(Open):
     ok: bool
-    error: Optional[str] = None
+    error: str | None = None
 
 
 class CiLink(Open):
     kind: str
-    ci_host_id: Optional[str] = None
+    ci_host_id: str | None = None
     job: str = ""
 
 
@@ -289,20 +289,20 @@ class CiRunRow(Open):
     source: str
     number: int
     status: str
-    name: Optional[str] = None
-    url: Optional[str] = None
-    branch: Optional[str] = None
-    sha: Optional[str] = None
-    trigger: Optional[str] = None
-    started_at: Optional[UtcDateTime] = None
-    duration_ms: Optional[int] = None
+    name: str | None = None
+    url: str | None = None
+    branch: str | None = None
+    sha: str | None = None
+    trigger: str | None = None
+    started_at: UtcDateTime | None = None
+    duration_ms: int | None = None
     synced_at: UtcDateTime
 
 
 class CiRuns(Open):
     link: CiLink
     runs: list[CiRunRow]
-    error: Optional[str] = None
+    error: str | None = None
     total: int = 0
     page: int = 1
     per: int = 10
@@ -310,7 +310,7 @@ class CiRuns(Open):
 
 class CiStarted(Open):
     id: str
-    url: Optional[str] = None
+    url: str | None = None
     ref: str
 
 
@@ -318,34 +318,34 @@ class ImportOrganization(Open):
     login: str
     name: str
     kind: str
-    avatar: Optional[str] = None
+    avatar: str | None = None
 
 
 class ImportOrganizations(Open):
     organizations: list[ImportOrganization]
-    install_url: Optional[str] = None
+    install_url: str | None = None
 
 
 class ImportRepository(Open):
     full_name: str
     name: str
-    description: Optional[str] = None
+    description: str | None = None
     private: bool
     archived: bool
     fork: bool
-    language: Optional[str] = None
+    language: str | None = None
     default_branch: str
     url: str
-    pushed_at: Optional[str] = None
-    imported_as: Optional[str] = None
+    pushed_at: str | None = None
+    imported_as: str | None = None
 
 
 class ImportProject(Open):
-    number: Union[int, str]
+    number: int | str
     title: str
-    description: Optional[str] = None
+    description: str | None = None
     closed: bool
-    url: Optional[str] = None
+    url: str | None = None
     repositories: list[str]
     exists: bool
 
@@ -353,7 +353,7 @@ class ImportProject(Open):
 class ImportTeam(Open):
     slug: str
     name: str
-    description: Optional[str] = None
+    description: str | None = None
     members: list[str]
     repositories: list[str]
     exists: bool
@@ -362,8 +362,8 @@ class ImportTeam(Open):
 class ImportPerson(Open):
     login: str
     name: str
-    email: Optional[str] = None
-    avatar: Optional[str] = None
+    email: str | None = None
+    avatar: str | None = None
     role: str = "member"
     status: str
 
@@ -382,26 +382,26 @@ class ImportPreview(Open):
 class Deployments(Open):
     targets: list[DeployTargetRow]
     deployments: list[DeploymentRow]
-    error: Optional[str] = None
+    error: str | None = None
 
 
 class Diagnosis(BaseModel):
     target: str
     ok: bool
     status: str
-    url: Optional[str] = None
+    url: str | None = None
     details: dict[str, str]
 
 
 class WhoAmI(BaseModel):
     server: str
-    user: Optional[dict[str, Any]] = None
-    organization: Optional[dict[str, Any]] = None
-    organizations: Optional[list[dict[str, Any]]] = None
+    user: dict[str, Any] | None = None
+    organization: dict[str, Any] | None = None
+    organizations: list[dict[str, Any]] | None = None
     spans_every_organization: bool
-    role: Optional[str] = None
-    scope: Optional[list[str]] = None
-    limited_to: dict[str, Optional[dict[str, Any]]]
+    role: str | None = None
+    scope: list[str] | None = None
+    limited_to: dict[str, dict[str, Any] | None]
     can: dict[str, bool]
 
 
@@ -409,8 +409,8 @@ class OrganizationRow(Open):
     id: str
     name: str
     slug: str
-    role: Optional[str] = None
-    role_label: Optional[str] = None
+    role: str | None = None
+    role_label: str | None = None
     permissions: dict[str, bool] = Field(default_factory=dict)
     grantable_scopes: list[str] = Field(default_factory=list)
 
@@ -430,17 +430,17 @@ class ProjectRow(Open):
     id: str
     name: str
     slug: str
-    description: Optional[str] = None
-    team: Optional[Named] = None
+    description: str | None = None
+    team: Named | None = None
     apps: list[AppRef] = Field(default_factory=list)
-    organization: Optional[Named] = None
+    organization: Named | None = None
 
 
 class TeamRow(Open):
     id: str
     name: str
     slug: str
-    description: Optional[str] = None
+    description: str | None = None
     members: list[dict[str, Any]] = Field(default_factory=list)
     projects: list[Named] = Field(default_factory=list)
 
@@ -450,16 +450,16 @@ class MemberRow(Open):
     name: str
     email: str
     role: str
-    role_label: Optional[str] = None
+    role_label: str | None = None
 
 
 class InvitationRow(Open):
     id: str
-    email: Optional[str] = None
-    login: Optional[str] = None
-    host_kind: Optional[str] = None
+    email: str | None = None
+    login: str | None = None
+    host_kind: str | None = None
     teams: list[str] = Field(default_factory=list)
-    role: Optional[str] = None
+    role: str | None = None
     status: str
     expires_at: UtcDateTime
     created_at: UtcDateTime
@@ -478,7 +478,7 @@ class PluginOptions(Open):
 class Created(Open):
     id: str
     name: str
-    slug: Optional[str] = None
+    slug: str | None = None
 
 
 class Ok(Open):
@@ -487,15 +487,15 @@ class Ok(Open):
 
 class CurrentContext(BaseModel):
     directory: str
-    remote: Optional[str] = None
-    branch: Optional[str] = None
-    organization: Optional[dict[str, Any]] = None
-    project: Optional[dict[str, Any]] = None
-    app: Optional[dict[str, Any]] = None
-    role: Optional[str] = None
-    scope: Optional[list[str]] = None
-    can: Optional[dict[str, bool]] = None
-    hint: Optional[str] = None
+    remote: str | None = None
+    branch: str | None = None
+    organization: dict[str, Any] | None = None
+    project: dict[str, Any] | None = None
+    app: dict[str, Any] | None = None
+    role: str | None = None
+    scope: list[str] | None = None
+    can: dict[str, bool] | None = None
+    hint: str | None = None
 
 
 class AppRow(Open):
@@ -503,10 +503,10 @@ class AppRow(Open):
     name: str
     url: str
     exists: bool = True
-    language: Optional[str] = None
-    type: Optional[str] = None
-    last_version: Optional[str] = None
-    branch: Optional[str] = None
+    language: str | None = None
+    type: str | None = None
+    last_version: str | None = None
+    branch: str | None = None
 
 
 class InstallReport(Open):
@@ -520,8 +520,8 @@ class AppAdded(Open):
     id: str
     registry_id: str
     name: str
-    installed: Optional[list[str]] = None
-    report: Optional[InstallReport] = None
+    installed: list[str] | None = None
+    report: InstallReport | None = None
 
 
 class Removed(Open):
@@ -535,7 +535,7 @@ class AppEntry(Open):
     url: str
     path: str = ""
     default_branch: str = ""
-    installed: Optional[list[str]] = None
+    installed: list[str] | None = None
 
 
 class AppDetail(Open):
@@ -547,34 +547,34 @@ class AppDetail(Open):
     deploy: dict[str, Any] = Field(default_factory=dict)
     release: dict[str, Any] = Field(default_factory=dict)
     services: dict[str, Any] = Field(default_factory=dict)
-    last_version: Optional[str] = None
-    branch: Optional[str] = None
-    latest_tag: Optional[str] = None
-    clean: Optional[bool] = None
+    last_version: str | None = None
+    branch: str | None = None
+    latest_tag: str | None = None
+    clean: bool | None = None
 
 
 class Commit(Open):
     sha: str
     subject: str
-    author: Optional[str] = None
-    date: Optional[str] = None
+    author: str | None = None
+    date: str | None = None
 
 
 class BranchRow(Open):
     name: str
-    date: Optional[str] = None
-    kind: Optional[str] = None
+    date: str | None = None
+    kind: str | None = None
     protected: bool = False
     stable: bool = False
-    problem: Optional[str] = None
+    problem: str | None = None
 
 
 class ReleaseRow(Open):
     tag: str
     version: str
-    date: Optional[str] = None
-    sha: Optional[str] = None
-    subject: Optional[str] = None
+    date: str | None = None
+    sha: str | None = None
+    subject: str | None = None
     prerelease: bool = False
     latest: bool = False
 
@@ -583,7 +583,7 @@ class ReleasePreview(Open):
     current: str
     next: str
     changelog: str
-    branch: Optional[str] = None
+    branch: str | None = None
     prerelease: bool = False
     dry_run: bool
 
@@ -593,14 +593,14 @@ class ManifestText(BaseModel):
 
 
 class ConfigurationChanged(Open):
-    installed: Optional[list[str]] = None
+    installed: list[str] | None = None
 
 
 class Committed(Open):
     sha: str
     branch: str
     pushed: bool
-    pull_request: Optional[dict[str, Any]] = None
+    pull_request: dict[str, Any] | None = None
 
 
 class Initialized(Open):
@@ -614,17 +614,17 @@ class Me(Open):
     """Who a token acts as: `/api/v1/me`, before whoami shapes it for an agent."""
 
     user: dict[str, Any] = Field(default_factory=dict)
-    organization: Optional[dict[str, Any]] = None
-    organizations: Optional[list[dict[str, Any]]] = None
-    role: Optional[str] = None
-    role_label: Optional[str] = None
-    scope: Optional[list[str]] = None
+    organization: dict[str, Any] | None = None
+    organizations: list[dict[str, Any]] | None = None
+    role: str | None = None
+    role_label: str | None = None
+    scope: list[str] | None = None
     permissions: dict[str, bool] = Field(default_factory=dict)
-    project: Optional[dict[str, Any]] = None
-    app: Optional[dict[str, Any]] = None
+    project: dict[str, Any] | None = None
+    app: dict[str, Any] | None = None
 
     @property
-    def role_name(self) -> Optional[str]:
+    def role_name(self) -> str | None:
         """The role as people read it: its label when the platform sends one."""
         return self.role_label or self.role
 
@@ -634,20 +634,20 @@ class Job(Open):
     kind: str
     status: str
     attempts: int = 0
-    app_id: Optional[str] = None
-    stage: Optional[str] = None
-    version: Optional[str] = None
-    error: Optional[str] = None
+    app_id: str | None = None
+    stage: str | None = None
+    version: str | None = None
+    error: str | None = None
     result: Any = None
-    created_at: Optional[str] = None
-    updated_at: Optional[str] = None
-    finished_at: Optional[str] = None
+    created_at: str | None = None
+    updated_at: str | None = None
+    finished_at: str | None = None
 
 
 class LogLine(Open):
     seq: int
     line: str
-    at: Optional[str] = None
+    at: str | None = None
 
 
 class JobLogs(Open):
@@ -661,7 +661,7 @@ class Version(Open):
     version: str
     api: str
     ready: bool = True
-    database: Optional[str] = None
+    database: str | None = None
 
 
 class ProtectionRule(Open):
@@ -678,9 +678,9 @@ class ProtectionState(Open):
     checks: list[str] = []
     rules: list[ProtectionRule] = []
     drift: list[str] = []
-    error: Optional[str] = None
-    changed_by: Optional[str] = None
-    bypass: Optional[str] = None
+    error: str | None = None
+    changed_by: str | None = None
+    bypass: str | None = None
 
 
 class Protection(Open):
@@ -688,10 +688,10 @@ class Protection(Open):
     source: str
     organization_default: bool
     branches: list[str] = []
-    state: Optional[ProtectionState] = None
-    checked_at: Optional[UtcDateTime] = None
-    applied_at: Optional[UtcDateTime] = None
-    job_id: Optional[str] = None
+    state: ProtectionState | None = None
+    checked_at: UtcDateTime | None = None
+    applied_at: UtcDateTime | None = None
+    job_id: str | None = None
 
 
 __all__ = [

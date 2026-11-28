@@ -1,17 +1,16 @@
 from __future__ import annotations
 
-from typing import Optional
-
 from pydantic import BaseModel
+
 from app.schemas.common import SourceCredentials
 
 
 class StartBranchRequest(BaseModel):
     kind: str
     code: str
-    slug: Optional[str] = None
+    slug: str | None = None
     push: bool = True
-    credentials: Optional[SourceCredentials] = None
+    credentials: SourceCredentials | None = None
 
 
 class BranchResult(BaseModel):
@@ -29,11 +28,11 @@ class CheckedOut(BaseModel):
 
 
 class PullRequestRequest(BaseModel):
-    base: Optional[str] = None
-    title: Optional[str] = None
-    body: Optional[str] = None
+    base: str | None = None
+    title: str | None = None
+    body: str | None = None
     draft: bool = False
-    credentials: Optional[SourceCredentials] = None
+    credentials: SourceCredentials | None = None
 
 
 class PullRequestProposal(BaseModel):

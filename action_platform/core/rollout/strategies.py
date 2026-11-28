@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, Callable, Optional
+from typing import Any
 
 from action_platform.core.exception import ConfigError
 
@@ -34,9 +35,9 @@ class StepSpec:
 def integer(
     default: int,
     minimum: int,
-    maximum: Optional[int] = None,
-    title: Optional[str] = None,
-    description: Optional[str] = None,
+    maximum: int | None = None,
+    title: str | None = None,
+    description: str | None = None,
 ) -> dict:
     found: dict[str, Any] = {"type": "integer", "minimum": minimum, "default": default}
 
@@ -47,12 +48,12 @@ def integer(
 
 
 def boolean(
-    default: bool, title: Optional[str] = None, description: Optional[str] = None
+    default: bool, title: str | None = None, description: str | None = None
 ) -> dict:
     return {"type": "boolean", "default": default, **_labels(title, description)}
 
 
-def _labels(title: Optional[str], description: Optional[str]) -> dict[str, str]:
+def _labels(title: str | None, description: str | None) -> dict[str, str]:
     found = {"title": title, "description": description}
 
     return {k: v for k, v in found.items() if v is not None}
@@ -163,9 +164,9 @@ class Strategy:
     config_schema: dict
     needs: tuple[str, ...]
     steps: Callable[[dict], list[StepSpec]]
-    check: Optional[Callable[[dict], None]] = None
+    check: Callable[[dict], None] | None = None
 
-    def validate(self, config: Optional[dict]) -> dict:
+    def validate(self, config: dict | None) -> dict:
         found = normalize(self.config_schema, config, self.id)
 
         if self.check is not None:
@@ -173,9 +174,7 @@ class Strategy:
 
         return found
 
-    def plan(
-        self, config: Optional[dict], safety: Optional[dict] = None
-    ) -> list[StepSpec]:
+    def plan(self, config: dict | None, safety: dict | None = None) -> list[StepSpec]:
         return with_safety(self.steps(self.validate(config)), validate_safety(safety))
 
     def as_dict(self) -> dict[str, Any]:
@@ -381,7 +380,7 @@ STRATEGIES: dict[str, Strategy] = {
 DEFAULT = "recreate"
 
 
-def strategy(id: Optional[str]) -> Strategy:
+def strategy(id: str | None) -> Strategy:
     found = STRATEGIES.get(id or DEFAULT)
 
     if found is None:
@@ -392,7 +391,7 @@ def strategy(id: Optional[str]) -> Strategy:
     return found
 
 
-def validate_safety(safety: Optional[dict]) -> dict:
+def validate_safety(safety: dict | None) -> dict:
     return normalize(SAFETY_SCHEMA, safety, "safety")
 
 

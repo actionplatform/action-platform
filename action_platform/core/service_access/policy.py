@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import replace
 from datetime import datetime, timezone
-from typing import Iterable, Optional
 
 from action_platform.core.service_access.provider import AccessProvider as Provider
 from action_platform.core.service_access.spec import Grant, Mapping, Op, Person, spec
@@ -57,7 +57,7 @@ def desired(
 
 
 def diff(
-    want: set[Grant], live: Iterable[Grant], accounts: Optional[set[str]] = None
+    want: set[Grant], live: Iterable[Grant], accounts: set[str] | None = None
 ) -> list[Op]:
     """The changes that turn `live` into `want`; with `accounts`, only those accounts are touched. An account the service already knows is named the way the service spells it."""
     if accounts is not None:
@@ -95,7 +95,7 @@ def bootstrap(
     people: list[Person],
     live: dict[str, list[Grant]],
     providers: dict[str, Provider],
-    links: Optional[dict[str, dict[str, str]]] = None,
+    links: dict[str, dict[str, str]] | None = None,
 ) -> Mapping:
     """Import what each service holds today: link members to accounts (given links, then the ones already known, then an email that is the account itself), record each linked member's access that no role or team explains as their own grants, and keep every other account's access as found. Only the services in `live` are imported; a sync right after changes nothing on them."""
     result = Mapping.of(mapping.as_dict())
@@ -130,9 +130,9 @@ def bootstrap(
             owner = result.owner_of(service, g.account)
 
             if owner and owner in emails:
-                kept = explained.get(g.key)
+                granted = explained.get(g.key)
 
-                if kept is None or kept.level != g.level:
+                if granted is None or granted.level != g.level:
                     result.grants.setdefault(owner, []).append(
                         spec(service, g.resource, g.level)
                     )

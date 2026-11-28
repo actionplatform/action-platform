@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from app.core.db.models import Organization
 from app.core.errors import Conflict, Invalid
 from app.repositories.organization import OrganizationRepository
@@ -39,7 +37,7 @@ class OrganizationNaming:
         self.directory = directory
 
     def apply(
-        self, organization: Organization, name: Optional[str], slug: Optional[str]
+        self, organization: Organization, name: str | None, slug: str | None
     ) -> Organization:
         if slug is not None and slug != organization.slug:
             self.check_slug(organization, slug)

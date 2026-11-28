@@ -1,7 +1,6 @@
 """Organizations, their members, invitations, teams and settings."""
 
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import (
     DateTime,
@@ -22,11 +21,11 @@ class Organization(Base):
     id: Mapped[str] = mapped_column(KEY, primary_key=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     slug: Mapped[str] = mapped_column(SHORT, nullable=False, unique=True)
-    logo: Mapped[Optional[str]] = mapped_column(Text)
+    logo: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )
-    metadata_: Mapped[Optional[str]] = mapped_column("metadata", Text)
+    metadata_: Mapped[str | None] = mapped_column("metadata", Text)
 
 
 class OrganizationSlugAlias(Base):
@@ -71,12 +70,12 @@ class Invitation(Base):
     organization_id: Mapped[str] = mapped_column(
         KEY, ForeignKey("organization.id", ondelete="CASCADE"), nullable=False
     )
-    email: Mapped[Optional[str]] = mapped_column(SHORT)
-    host_kind: Mapped[Optional[str]] = mapped_column(SHORT)
-    host_login: Mapped[Optional[str]] = mapped_column(SHORT)
-    host_user_id: Mapped[Optional[str]] = mapped_column(SHORT)
-    team_ids: Mapped[Optional[str]] = mapped_column(Text)
-    role: Mapped[Optional[str]] = mapped_column(SHORT)
+    email: Mapped[str | None] = mapped_column(SHORT)
+    host_kind: Mapped[str | None] = mapped_column(SHORT)
+    host_login: Mapped[str | None] = mapped_column(SHORT)
+    host_user_id: Mapped[str | None] = mapped_column(SHORT)
+    team_ids: Mapped[str | None] = mapped_column(Text)
+    role: Mapped[str | None] = mapped_column(SHORT)
     status: Mapped[str] = mapped_column(SHORT, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
@@ -85,8 +84,8 @@ class Invitation(Base):
     inviter_id: Mapped[str] = mapped_column(
         KEY, ForeignKey("user.id", ondelete="CASCADE"), nullable=False
     )
-    emailed_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    email_error: Mapped[Optional[str]] = mapped_column(Text)
+    emailed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    email_error: Mapped[str | None] = mapped_column(Text)
     organization: Mapped[Organization] = relationship(foreign_keys=[organization_id])
     inviter: Mapped[User] = relationship(foreign_keys=[inviter_id])
 
@@ -100,7 +99,7 @@ class Team(Base):
     )
     name: Mapped[str] = mapped_column(Text, nullable=False)
     slug: Mapped[str] = mapped_column(SHORT, nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(Text)
+    description: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )
@@ -145,21 +144,21 @@ class ApiToken(Base):
     user_id: Mapped[str] = mapped_column(
         KEY, ForeignKey("user.id", ondelete="CASCADE"), nullable=False
     )
-    organization_id: Mapped[Optional[str]] = mapped_column(
+    organization_id: Mapped[str | None] = mapped_column(
         KEY, ForeignKey("organization.id", ondelete="CASCADE")
     )
     name: Mapped[str] = mapped_column(Text, nullable=False)
     scope: Mapped[str] = mapped_column(SHORT, nullable=False)
-    project_id: Mapped[Optional[str]] = mapped_column(KEY)
-    app_id: Mapped[Optional[str]] = mapped_column(KEY)
+    project_id: Mapped[str | None] = mapped_column(KEY)
+    app_id: Mapped[str | None] = mapped_column(KEY)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
-    last_used_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    revoked_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime)
     user: Mapped[User] = relationship(foreign_keys=[user_id])
-    organization: Mapped[Optional[Organization]] = relationship(
+    organization: Mapped[Organization | None] = relationship(
         foreign_keys=[organization_id]
     )
 

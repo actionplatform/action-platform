@@ -1,6 +1,6 @@
 """Finishing a service's OAuth connection: the provider's answer becomes the organization's connection of that kind."""
 
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
 
 from action_platform.core.exception import ActionPlatformError
 from app.core.db.models import Organization
@@ -24,7 +24,7 @@ class ConnectionConnector:
         kind: str,
         origin: str,
         code: str,
-        user_id: Optional[str] = None,
+        user_id: str | None = None,
     ) -> None:
         """Trade the code for tokens and store them. Raises HostConnectError with the problem to show."""
         app = self.writes.oauth_app(kind)

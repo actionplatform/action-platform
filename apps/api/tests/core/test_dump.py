@@ -7,7 +7,6 @@ import unittest
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.testing.fixtures import TempCase
-
 from app.core.db.dump import Postgres
 
 URL = (

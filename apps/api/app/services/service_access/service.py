@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.service_access import (
@@ -88,7 +88,7 @@ class ServiceAccess:
     def __init__(
         self,
         database: Database,
-        sealer: Optional[Sealer],
+        sealer: Sealer | None,
         repo: OrganizationRepository,
         organization_id: str,
         caller_id: str,
@@ -128,10 +128,10 @@ class ServiceAccess:
 
         return Access(directory, providers, errors)
 
-    def audit(self, service: Optional[str] = None) -> Audit:
+    def audit(self, service: str | None = None) -> Audit:
         return self.engine().audit(service)
 
-    def who(self, person: Optional[str] = None, service: Optional[str] = None) -> Who:
+    def who(self, person: str | None = None, service: str | None = None) -> Who:
         return self.engine().who(person, service)
 
     def sync(self, body: Any) -> Plan:
@@ -157,10 +157,10 @@ class ServiceAccess:
             body.person, body.apply, body.remove_from_platform
         )
 
-    def github_branch_protection(self, repo: Optional[str] = None) -> BranchProtection:
+    def github_branch_protection(self, repo: str | None = None) -> BranchProtection:
         return self._github().branch_protection(repo)
 
-    def github_repo_settings(self, repo: Optional[str] = None) -> OrgSettings:
+    def github_repo_settings(self, repo: str | None = None) -> OrgSettings:
         return self._github().repo_settings(repo)
 
     def _github(self) -> GitHubConnection:

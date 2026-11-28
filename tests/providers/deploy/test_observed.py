@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-import unittest
 import io
+import unittest
 import urllib.error
 from unittest import mock
 
+from action_platform.core.config import Config
 from action_platform.core.context import Context
 from action_platform.core.exception import ConfigError, DeployError, ProviderError
-from action_platform.core.config import Config
 from action_platform.providers.deploy import (
     DeployDocker,
     DeployGo,
@@ -236,12 +236,14 @@ class JsonFetchTest(unittest.TestCase):
         with mock.patch("urllib.request.urlopen", side_effect=fail(404)):
             self.assertIsNone(PipelinePublishedTarget._json("https://x/y.json"))
 
-        with mock.patch("urllib.request.urlopen", side_effect=fail(500)):
-            with self.assertRaises(ProviderError):
-                PipelinePublishedTarget._json("https://x/y.json")
-
-        with mock.patch(
-            "urllib.request.urlopen", return_value=self.response(b"<html>")
+        with (
+            mock.patch("urllib.request.urlopen", side_effect=fail(500)),
+            self.assertRaises(ProviderError),
         ):
-            with self.assertRaises(ProviderError):
-                PipelinePublishedTarget._json("https://x/y.json")
+            PipelinePublishedTarget._json("https://x/y.json")
+
+        with (
+            mock.patch("urllib.request.urlopen", return_value=self.response(b"<html>")),
+            self.assertRaises(ProviderError),
+        ):
+            PipelinePublishedTarget._json("https://x/y.json")

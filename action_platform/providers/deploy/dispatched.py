@@ -27,12 +27,12 @@ from action_platform.core.context import (
     Run,
     RunRef,
 )
-from action_platform.core.targets import EMBEDDED_EXECUTORS
 from action_platform.core.exception import (
     ActionPlatformError,
     DeployError,
     ProviderError,
 )
+from action_platform.core.targets import EMBEDDED_EXECUTORS
 from action_platform.logging import logger
 from action_platform.providers.deploy.pipeline_published import (
     PipelinePublishedTarget,

@@ -9,7 +9,7 @@ import json
 import secrets
 import time
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import urlencode
 
 from sqlalchemy import select
@@ -38,7 +38,7 @@ class GoogleConfig:
     client_secret: str = ""
 
     @classmethod
-    def from_env(cls, env: Env) -> "GoogleConfig":
+    def from_env(cls, env: Env) -> GoogleConfig:
         return cls(
             client_id=env.get("AP_GOOGLE_CLIENT_ID", ""),
             client_secret=secret("AP_GOOGLE_CLIENT_SECRET", env=env),
@@ -60,7 +60,7 @@ class GoogleProfile:
     subject: str
     email: str
     name: str
-    image: Optional[str]
+    image: str | None
 
 
 def _b64(data: bytes) -> str:
@@ -90,7 +90,7 @@ class GoogleClient:
         self,
         config: GoogleConfig,
         secrets: Secrets,
-        client: Optional[HttpClient] = None,
+        client: HttpClient | None = None,
     ) -> None:
         self.config = config
         self.key = secrets.subkey("sign-in-state")
@@ -140,7 +140,7 @@ class GoogleClient:
 
         return self._profile(tokens.get("id_token")), payload.get("next") or "/projects"
 
-    def _profile(self, id_token: Optional[str]) -> GoogleProfile:
+    def _profile(self, id_token: str | None) -> GoogleProfile:
         claims = self._claims(id_token)
 
         if (
@@ -168,7 +168,7 @@ class GoogleClient:
         )
 
     @staticmethod
-    def _claims(id_token: Optional[str]) -> dict[str, Any]:
+    def _claims(id_token: str | None) -> dict[str, Any]:
         """The ID token's claims. It came straight from Google's token endpoint over TLS, which OpenID Connect accepts in place of checking its signature."""
         parts = (id_token or "").split(".")
 
@@ -192,7 +192,7 @@ class GoogleClient:
 
         return f"{body}.{self._mac(body)}"
 
-    def _verify(self, raw: str) -> Optional[dict[str, Any]]:
+    def _verify(self, raw: str) -> dict[str, Any] | None:
         body, dot, mac = (raw or "").rpartition(".")
 
         if not dot or not hmac.compare_digest(mac, self._mac(body)):
@@ -216,8 +216,8 @@ class GoogleAccounts(AuthBase):
     def sign_in_with_google(
         self,
         profile: GoogleProfile,
-        ip: Optional[str] = None,
-        user_agent: Optional[str] = None,
+        ip: str | None = None,
+        user_agent: str | None = None,
     ) -> tuple[User, Session]:
         """The user Google vouches for: the one already linked, the one with that email (linked now), or a new one when an owner invited that email; sign-up stays closed otherwise."""
         user = self._linked(profile.subject) or self.db.scalar(
@@ -239,7 +239,7 @@ class GoogleAccounts(AuthBase):
 
         return user, self.open_session(user, ip, user_agent)
 
-    def _linked(self, subject: str) -> Optional[User]:
+    def _linked(self, subject: str) -> User | None:
         account = self.db.scalar(
             select(Account).where(
                 Account.provider_id == GOOGLE, Account.account_id == subject
@@ -295,7 +295,7 @@ class GoogleAccounts(AuthBase):
             )
         )
 
-    def pending_invitation_of(self, email: str) -> Optional[str]:
+    def pending_invitation_of(self, email: str) -> str | None:
         return self.db.scalar(
             select(Invitation.id).where(
                 Invitation.email == email,

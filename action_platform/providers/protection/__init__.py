@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from action_platform.abc.branch_protection import BranchProtection
 from action_platform.core.exception import ProviderError
 from action_platform.core.flow.protection import Identity
@@ -18,9 +16,9 @@ def build_branch_protection(
     kind: str,
     repo: str,
     token: str,
-    base_url: Optional[str] = None,
-    username: Optional[str] = None,
-    app: Optional[Identity] = None,
+    base_url: str | None = None,
+    username: str | None = None,
+    app: Identity | None = None,
 ) -> BranchProtection:
     if kind == "github":
         return GithubProtection(repo, token, base_url, app)

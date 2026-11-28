@@ -7,7 +7,6 @@ import subprocess
 from action_platform.core.flow.git import check_ref
 from action_platform.core.flow.repo.branches import Branches
 
-
 NO_UPSTREAM = (
     "no upstream configured",
     "HEAD does not point to a branch",

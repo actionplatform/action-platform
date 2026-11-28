@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-import tomllib
 from unittest import mock
+
+import tomllib
 
 from action_platform.cli.commands import init
 from action_platform.core.exception import TemplateError

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
-from typing import Optional
 from urllib.parse import urlencode
 
 from action_platform.core.exception import ProviderError
@@ -30,7 +29,7 @@ class GitlabProvider(HostProvider):
     def api_base(self, app: OAuthApp) -> str:
         return f"{self.web_base(app)}/api/v4"
 
-    def stored_base_url(self, app: OAuthApp) -> Optional[str]:
+    def stored_base_url(self, app: OAuthApp) -> str | None:
         return self.web_base(app) if app.base_url else None
 
     def authorize_url(self, app: OAuthApp, origin: str, state: str) -> str:
@@ -46,7 +45,7 @@ class GitlabProvider(HostProvider):
 
     def exchange_code(
         self, app: OAuthApp, origin: str, code: str
-    ) -> tuple[str, Optional[str], Optional[datetime]]:
+    ) -> tuple[str, str | None, datetime | None]:
         data = http.post_form(
             f"{self.web_base(app)}/oauth/token",
             {
@@ -62,7 +61,7 @@ class GitlabProvider(HostProvider):
 
     def refresh(
         self, app: OAuthApp, refresh_token: str
-    ) -> tuple[str, Optional[str], Optional[datetime]]:
+    ) -> tuple[str, str | None, datetime | None]:
         data = http.post_form(
             f"{self.web_base(app)}/oauth/token",
             {
@@ -75,7 +74,7 @@ class GitlabProvider(HostProvider):
 
         return TokenResponse(data).read()
 
-    def identity(self, app: OAuthApp, access_token: str) -> tuple[str, Optional[str]]:
+    def identity(self, app: OAuthApp, access_token: str) -> tuple[str, str | None]:
         user = http.get_json(
             f"{self.api_base(app)}/user", {"authorization": f"Bearer {access_token}"}
         )
@@ -85,17 +84,17 @@ class GitlabProvider(HostProvider):
 
         return user["username"], user.get("name")
 
-    def subject(self, app: OAuthApp, access_token: str) -> Optional[str]:
+    def subject(self, app: OAuthApp, access_token: str) -> str | None:
         user = http.get_json(
             f"{self.api_base(app)}/user", {"authorization": f"Bearer {access_token}"}
         )
 
         return str(user["id"]) if user.get("id") is not None else None
 
-    def owner(self, access_token: str, installation_id: Optional[str]) -> Optional[str]:
+    def owner(self, access_token: str, installation_id: str | None) -> str | None:
         return None
 
-    def access(self, creds: Credentials, app_slug: Optional[str]) -> AccessReport:
+    def access(self, creds: Credentials, app_slug: str | None) -> AccessReport:
         api = (
             re.sub(
                 r"/api/v4$",

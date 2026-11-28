@@ -11,14 +11,14 @@ from app.api.routes.auth.support import (
     current_session,
     organization_out,
 )
-from app.services.auth.service import (
-    now,
-)
 from app.core.db.models import (
     Session,
 )
-from app.schemas import auth as schemas
 from app.repositories.organization import OrganizationRepository
+from app.schemas import auth as schemas
+from app.services.auth.service import (
+    now,
+)
 from app.services.organization.invitations import InvitationProof
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])

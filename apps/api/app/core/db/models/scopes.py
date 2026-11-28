@@ -1,7 +1,6 @@
 """Where an app's releases are deployed: one row per scope, with its kind and its criticality."""
 
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import DateTime, ForeignKey, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -21,7 +20,7 @@ class Scope(Base):
     name: Mapped[str] = mapped_column(SHORT, nullable=False)
     kind: Mapped[str] = mapped_column(SHORT, nullable=False, default="web")
     criticality: Mapped[str] = mapped_column(SHORT, nullable=False, default="low")
-    created_by: Mapped[Optional[str]] = mapped_column(KEY)
+    created_by: Mapped[str | None] = mapped_column(KEY)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )

@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import functools
 import importlib
+from collections.abc import Callable
 from dataclasses import dataclass
 from importlib.metadata import entry_points
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Optional
+from typing import TYPE_CHECKING, Any
 
 from action_platform.abc.plugin import Plugin, Surface
-from action_platform.core.wiring import wired
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.wiring import wired
 from action_platform.logging import attach, logger
 from action_platform.plugins.options import FileOptions, Options
 from action_platform.plugins.state import PluginState
@@ -53,7 +54,7 @@ class PluginTools:
     """The `mcp` a plugin registers on: every tool comes out as `<slug>_<name>` (hyphens in the slug become underscores — MCP clients accept `[A-Za-z0-9_-]` only) through the server's own decorator (schemas, readable errors) and refuses to run while the plugin is disabled."""
 
     def __init__(
-        self, mcp: Any, slug: str, plugins: "Plugins", decorator: Callable
+        self, mcp: Any, slug: str, plugins: Plugins, decorator: Callable
     ) -> None:
         self.mcp = mcp
         self.slug = slug
@@ -105,16 +106,14 @@ class Slots:
 
 
 class Plugins:
-    def __init__(
-        self, found: list[Loaded], state: Optional[PluginState] = None
-    ) -> None:
+    def __init__(self, found: list[Loaded], state: PluginState | None = None) -> None:
         self.found = found
         self.state = state or PluginState.load()
         self.seen_stamp = self.state.stamp()
         self.options_factory: Callable[[str], Options] = _options_factory
 
     @classmethod
-    def discover(cls, state: Optional[PluginState] = None) -> "Plugins":
+    def discover(cls, state: PluginState | None = None) -> Plugins:
         plugins = cls(cls.find(), state)
         present = {row.slug for row in plugins.found}
 
@@ -130,7 +129,7 @@ class Plugins:
         return plugins
 
     @staticmethod
-    def find(known: Optional[set[str]] = None) -> list[Loaded]:
+    def find(known: set[str] | None = None) -> list[Loaded]:
         """Every plugin the entry points name; `known` skips slugs already loaded, so a refresh brings only what was installed since."""
         found: list[Loaded] = []
         importlib.invalidate_caches()
@@ -261,7 +260,7 @@ class Plugins:
         ]
 
     def register(
-        self, mcp: Any = None, cli: Any = None, decorator: Optional[Callable] = None
+        self, mcp: Any = None, cli: Any = None, decorator: Callable | None = None
     ) -> None:
         """Hand every enabled plugin the surfaces this process has: the MCP server with its tool decorator, the Typer app, and the core's wiring."""
         self._mcp, self._cli, self._decorator = mcp, cli, decorator
@@ -328,8 +327,8 @@ class Plugins:
         return self.options_factory(slug)
 
     def access_providers(
-        self, options_for: Optional[Callable[[str], Options]] = None
-    ) -> tuple[dict[str, "AccessProvider"], dict[str, str]]:
+        self, options_for: Callable[[str], Options] | None = None
+    ) -> tuple[dict[str, AccessProvider], dict[str, str]]:
         """Access on every service an enabled plugin owns and its options configure, by service name; and why the ones that tried could not be built, by service or plugin slug."""
         options_for = options_for or self.options_for
         providers: dict[str, AccessProvider] = {}
@@ -372,13 +371,13 @@ class Plugins:
 
         return rows
 
-    def after_release(self, ctx: "Context") -> None:
+    def after_release(self, ctx: Context) -> None:
         self._each("after_release", ctx)
 
-    def after_deploy(self, results: list["DeployResult"]) -> None:
+    def after_deploy(self, results: list[DeployResult]) -> None:
         self._each("after_deploy", results)
 
-    def after_pull_request(self, ref: "PRRef") -> None:
+    def after_pull_request(self, ref: PRRef) -> None:
         self._each("after_pull_request", ref)
 
     def _each(self, hook: str, payload: Any) -> None:
@@ -389,7 +388,7 @@ class Plugins:
                 logger.warning(f"plugin {row.slug}.{hook} failed: {e}")
 
 
-_current: Optional[Plugins] = None
+_current: Plugins | None = None
 _options_factory: Callable[[str], Options] = FileOptions
 
 

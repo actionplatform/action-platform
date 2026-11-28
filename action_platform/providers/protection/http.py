@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import re
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
-from action_platform.core import destination
+from action_platform.core import destination, rest
 from action_platform.core.exception import ProviderError
-from action_platform.core import rest
 
 STATUS = re.compile(r"→ (\d{3})(?::\s*(.*))?$", re.S)
 
-Send = Callable[[str, str, Optional[dict]], Any]
+Send = Callable[[str, str, dict | None], Any]
 
 
 class HostRefused(ProviderError):
@@ -24,7 +24,7 @@ class HostRefused(ProviderError):
 def sender(api: str, headers: dict[str, str]) -> Send:
     """A `send(method, path_or_url, body)` bound to `api`; an absolute URL (a pagination link) must stay on `api`'s origin."""
 
-    def send(method: str, path: str, body: Optional[dict] = None) -> Any:
+    def send(method: str, path: str, body: dict | None = None) -> Any:
         url = (
             destination.same_origin(path, api)
             if path.startswith("http")

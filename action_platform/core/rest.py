@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.request
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Mapping, Optional, Protocol
+from email.message import Message
+from typing import Any, Protocol
 
 from action_platform.core import destination
 from action_platform.core.exception import ProviderError
@@ -23,27 +24,27 @@ class Missing(ProviderError):
 class RateLimited(ProviderError):
     """The host refused because the quota of the credential is spent, until `reset_at`."""
 
-    def __init__(self, message: str, reset_at: Optional[datetime] = None) -> None:
+    def __init__(self, message: str, reset_at: datetime | None = None) -> None:
         super().__init__(message)
         self.reset_at = reset_at
 
 
 @dataclass(frozen=True)
 class Limit:
-    remaining: Optional[int]
-    limit: Optional[int]
-    reset_at: Optional[datetime]
+    remaining: int | None
+    limit: int | None
+    reset_at: datetime | None
 
 
 @dataclass(frozen=True)
 class Cached:
-    etag: Optional[str]
-    last_modified: Optional[str]
+    etag: str | None
+    last_modified: str | None
     body: Any
 
 
 class ResponseCache(Protocol):
-    def load(self, url: str) -> Optional[Cached]: ...
+    def load(self, url: str) -> Cached | None: ...
 
     def store(self, url: str, cached: Cached) -> None: ...
 
@@ -54,16 +55,18 @@ class Meter(Protocol):
 
 @dataclass(frozen=True)
 class Transport:
-    cache: Optional[ResponseCache] = None
-    meter: Optional[Meter] = None
+    cache: ResponseCache | None = None
+    meter: Meter | None = None
 
 
-_transport: ContextVar[Transport] = ContextVar("rest_transport", default=Transport())
+DIRECT = Transport()
+
+_transport: ContextVar[Transport] = ContextVar("rest_transport", default=DIRECT)
 
 
 @contextmanager
 def transport(
-    cache: Optional[ResponseCache] = None, meter: Optional[Meter] = None
+    cache: ResponseCache | None = None, meter: Meter | None = None
 ) -> Iterator[None]:
     """Within the block, GETs revalidate against `cache` (a 304 costs no quota on GitHub) and every answer's quota headers reach `meter`."""
     token = _transport.set(Transport(cache, meter))
@@ -74,10 +77,10 @@ def transport(
         _transport.reset(token)
 
 
-def limit_of(headers: Mapping[str, str]) -> Optional[Limit]:
+def limit_of(headers: Mapping[str, str] | Message) -> Limit | None:
     """The quota a response reports: `X-RateLimit-*` (GitHub), `RateLimit-*` (GitLab), `Retry-After`."""
 
-    def number(*names: str) -> Optional[int]:
+    def number(*names: str) -> int | None:
         for name in names:
             value = headers.get(name)
 
@@ -107,7 +110,7 @@ def limit_of(headers: Mapping[str, str]) -> Optional[Limit]:
     return Limit(remaining, number("x-ratelimit-limit", "ratelimit-limit"), reset_at)
 
 
-def _spent(code: int, limit: Optional[Limit], detail: str) -> bool:
+def _spent(code: int, limit: Limit | None, detail: str) -> bool:
     if code not in (403, 429) or limit is None:
         return False
 
@@ -118,7 +121,7 @@ def call(
     method: str,
     url: str,
     headers: dict[str, str],
-    body: Optional[dict] = None,
+    body: dict | None = None,
     ok: tuple[int, ...] = (200, 201, 204),
 ) -> Any:
     data = json.dumps(body).encode() if body is not None else None
@@ -193,7 +196,7 @@ def call(
         raise ProviderError(f"cannot reach {url}: {e.reason}") from e
 
 
-def _observe(current: Transport, headers: Mapping[str, str]) -> None:
+def _observe(current: Transport, headers: Mapping[str, str] | Message) -> None:
     if current.meter is None:
         return
 
@@ -203,7 +206,7 @@ def _observe(current: Transport, headers: Mapping[str, str]) -> None:
         current.meter.observe(limit)
 
 
-def text(url: str, headers: dict[str, str]) -> Optional[str]:
+def text(url: str, headers: dict[str, str]) -> str | None:
     """The body of a GET as text, for endpoints that answer a file as it is; None on 404."""
     req = urllib.request.Request(
         url, method="GET", headers={"user-agent": "action-platform", **headers}
@@ -228,7 +231,7 @@ def location(
     url: str,
     headers: dict[str, str],
     ok: tuple[int, ...] = (200, 201, 202),
-) -> Optional[str]:
+) -> str | None:
     """`call` for an endpoint that answers where its result will be: the `Location` header, or None."""
     req = urllib.request.Request(
         url,
@@ -259,7 +262,7 @@ def get_pages(
     url: str,
     headers: dict[str, str],
     limit: int = 20,
-    enough: Optional[Callable[[list[Any]], bool]] = None,
+    enough: Callable[[list[Any]], bool] | None = None,
 ) -> list[Any]:
     """Every row of a `per_page`/`page` paginated listing (GitHub, GitLab), up to `limit` pages, or until `enough` says a page was the last one needed."""
     out: list[Any] = []
@@ -282,11 +285,11 @@ def get_pages(
 def get_values(
     url: str,
     headers: dict[str, str],
-    enough: Optional[Callable[[list[Any]], bool]] = None,
+    enough: Callable[[list[Any]], bool] | None = None,
 ) -> list[Any]:
     """Every row of a `values`/`next` paginated listing (Bitbucket), or until `enough` says a page was the last one needed; a `next` off the listing's origin is refused."""
     out: list[Any] = []
-    next_url: Optional[str] = url
+    next_url: str | None = url
 
     while next_url:
         data = call("GET", destination.same_origin(next_url, url), headers) or {}
@@ -297,7 +300,7 @@ def get_values(
     return out
 
 
-def parse_utc(value: Optional[str]) -> Optional[datetime]:
+def parse_utc(value: str | None) -> datetime | None:
     """An ISO timestamp from a provider, as naive UTC."""
     if not value:
         return None
@@ -312,8 +315,8 @@ def parse_utc(value: Optional[str]) -> Optional[datetime]:
 
 
 def older_than(
-    since: Optional[datetime], field: str
-) -> Optional[Callable[[list[Any]], bool]]:
+    since: datetime | None, field: str
+) -> Callable[[list[Any]], bool] | None:
     """For a listing sorted by `field` newest first: a page whose last row is older than `since` is the last one needed."""
     if since is None:
         return None

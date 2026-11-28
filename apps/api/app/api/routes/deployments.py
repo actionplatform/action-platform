@@ -1,7 +1,5 @@
 """App › Deployments: deploy a release, diagnose what is live."""
 
-from typing import Optional
-
 from fastapi import APIRouter, Depends
 
 from app.api.dependencies import DeploymentsDep, legacy_surface
@@ -28,6 +26,6 @@ def app_deploy(
 def app_diagnose(
     id: str,
     deployments: DeploymentsDep,
-    stage: Optional[str] = None,
+    stage: str | None = None,
 ) -> list[schemas.Diagnosis]:
     return deployments.diagnose(id, stage)

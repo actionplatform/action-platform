@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
 from app.core.errors import NotFound
@@ -44,7 +44,7 @@ class SnapshotService:
     def forget(self, id: str) -> None:
         self.store.delete(id)
 
-    def read(self, id: str) -> tuple[dict, Optional[datetime]]:
+    def read(self, id: str) -> tuple[dict, datetime | None]:
         """The snapshot; an app without one gets it from its host with the credentials of the call, from the clone when the host cannot read it."""
         found = self.store.get(id)
 

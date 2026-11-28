@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from action_platform.abc.ci_runner import CIRunner
-from action_platform.core.facade import ActionPlatform
 from action_platform.core.context import Check
+from action_platform.core.facade import ActionPlatform
 from app.core.db.database import Database
 from app.core.db.models import App, Release
 from app.core.errors import Conflict, NotFound
@@ -16,8 +17,7 @@ from app.repositories.workspace.registry import Registry
 from app.schemas import SourceCredentials
 from app.services.integrations.plugins.connections import ConnectionGuard
 from app.services.jobs import JobQueue
-from app.services.workspace import Workspaces
-from app.services.workspace import git_auth as auth
+from app.services.workspace import Workspaces, git_auth as auth
 
 
 class ReadinessService:
@@ -44,9 +44,9 @@ class ReadinessService:
         id: str,
         tag: str,
         stage: str,
-        shape: Optional[str] = None,
-        scopes: Optional[list[dict[str, Any]]] = None,
-        strategy: Optional[str] = None,
+        shape: str | None = None,
+        scopes: list[dict[str, Any]] | None = None,
+        strategy: str | None = None,
     ) -> list[Check]:
         _, root = Workspaces(self.registry).checkout(id)
         config = auth.apply(self.configs.config(id, root), self.credentials)
@@ -90,7 +90,7 @@ class ReadinessRequests:
         tag: str,
         stages: tuple[str, ...],
         user_id: Any = None,
-        strategy: Optional[str] = None,
+        strategy: str | None = None,
     ) -> list[str]:
         ids: list[str] = []
 
@@ -152,7 +152,7 @@ class ReadinessRequests:
         }
 
     def assert_deployable(
-        self, app: App, version: Optional[str], stage: str, force: bool
+        self, app: App, version: str | None, stage: str, force: bool
     ) -> None:
         """A deploy of a release whose readiness for `stage` failed is refused unless forced; a release never checked, or still being checked, passes."""
         if force or not version:

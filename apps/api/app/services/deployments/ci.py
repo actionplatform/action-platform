@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
@@ -15,11 +13,11 @@ from app.services.integrations.hosts.directory import IntegrationsDirectory
 
 
 class AppCiRunners:
-    def __init__(self, db: DbSession, sealer: Optional[Sealer]) -> None:
+    def __init__(self, db: DbSession, sealer: Sealer | None) -> None:
         self.db = db
         self.directory = IntegrationsDirectory(db, sealer)
 
-    def of(self, app: Optional[App]) -> list[CIRunner]:
+    def of(self, app: App | None) -> list[CIRunner]:
         if app is None or not app.ci_host_id:
             return []
 

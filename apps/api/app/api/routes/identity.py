@@ -2,8 +2,8 @@
 
 from fastapi import APIRouter, HTTPException, Request
 
+from app.api.dependencies import CallerDep, OrgDep, ProjectsRepoDep, allowed
 from app.schemas import identity as schemas
-from app.api.dependencies import CallerDep, ProjectsRepoDep, OrgDep, allowed
 from app.services.identity import TTL, IdentityIssuer, subject_for
 
 router = APIRouter(tags=["identity"])

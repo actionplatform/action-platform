@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Optional, Union
+from typing import Annotated, Any
 
 from pydantic import Field
 
 from action_platform.mcp import schemas
-from action_platform.mcp.annotations import READ_ONLY, REACHES_OUT, tool
+from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import AppId
 from action_platform.remote.client import Remote
 
@@ -48,18 +48,18 @@ def register(mcp: Any, remote: Remote) -> None:
             bool, Field(description="true only computes the next version and changelog")
         ] = True,
         branch: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="Release from this branch instead of the current one; the clone must be clean. main/master cut a stable version, anything else an rc"
             ),
         ] = None,
         component: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="Release one component of the app's platform.toml (tag <component>/vX.Y.Z) instead of the repository; default the repository"
             ),
         ] = None,
-    ) -> Union[schemas.ReleasePreview, schemas.JobQueued]:
+    ) -> schemas.ReleasePreview | schemas.JobQueued:
         """Bump, changelog, tag and publish a release on the platform.
 
         Defaults to a dry run: show `next`, `branch` and `prerelease`, then
@@ -80,7 +80,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ],
         code: Annotated[str, Field(description="Issue or ticket code: 42, PROJ-123")],
-        slug: Optional[str] = None,
+        slug: str | None = None,
     ) -> schemas.BranchStarted:
         """Start a git-flow branch on the app: right base, create <kind>/<code>[-slug], push it; the app is then checked out on it."""
         return remote.start_branch(id, kind, code, slug, True)
@@ -92,7 +92,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(mcp, annotations=READ_ONLY)
     def propose_pull_request(
-        id: AppId, base: Optional[str] = None, title: Optional[str] = None
+        id: AppId, base: str | None = None, title: str | None = None
     ) -> schemas.PullRequestPlan:
         """Compute the pull request for the clone's current branch: target, title, body, commits. Nothing is opened."""
         return remote.propose_pr(id, base, title)
@@ -100,9 +100,9 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(mcp, annotations=REACHES_OUT)
     def open_pull_request(
         id: AppId,
-        base: Optional[str] = None,
-        title: Optional[str] = None,
-        body: Optional[str] = None,
+        base: str | None = None,
+        title: str | None = None,
+        body: str | None = None,
         draft: bool = False,
     ) -> schemas.PullRequestOpened:
         """Open the pull request on the code host with the platform's credentials. Confirm with the user first."""

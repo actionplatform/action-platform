@@ -10,7 +10,7 @@ from action_platform.core.service_access import (
     Person,
     spec,
 )
-from action_platform.plugins import Loaded, PluginState, Plugins, registry
+from action_platform.plugins import Loaded, Plugins, PluginState, registry
 from action_platform.testing.access import MemoryDirectory, MemoryProvider
 from tests.support import TempCase
 

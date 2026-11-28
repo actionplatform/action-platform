@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import re
-import tomllib
 from pathlib import Path
+
+import tomllib
 
 from action_platform.core.exception import TemplateError
 from action_platform.core.files import CONFIG_FILE
@@ -44,7 +45,7 @@ def toml_value(value: object) -> str:
     if isinstance(value, bool):
         return "true" if value else "false"
 
-    if isinstance(value, (int, float)):
+    if isinstance(value, int | float):
         return str(value)
 
     if isinstance(value, list):
@@ -114,7 +115,7 @@ class Manifest:
         self.path = Path(path)
 
     @classmethod
-    def of(cls, project: Path) -> "Manifest":
+    def of(cls, project: Path) -> Manifest:
         return cls(Path(project) / CONFIG_FILE)
 
     @property

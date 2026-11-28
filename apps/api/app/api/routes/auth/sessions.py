@@ -1,7 +1,5 @@
 """Sign up, sign in, sign out, the current session and the browser sessions of a user."""
 
-from typing import Optional, Union
-
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import func, select
 
@@ -15,15 +13,15 @@ from app.api.routes.auth.support import (
     limited,
     signed,
 )
-from app.services.auth.service import (
-    AuthService,
-)
 from app.core.db.models import (
     Organization,
     Session,
 )
 from app.schemas import auth as schemas
 from app.schemas.common import Page, paged
+from app.services.auth.service import (
+    AuthService,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -103,10 +101,10 @@ def set_active_organization(
 @router.get("/sessions")
 def sessions(
     auth: AuthDep,
-    page: Optional[int] = None,
+    page: int | None = None,
     per: int = 10,
     session: Session = Depends(current_session),
-) -> Union[list[schemas.BrowserSessionOut], Page[schemas.BrowserSessionOut]]:
+) -> list[schemas.BrowserSessionOut] | Page[schemas.BrowserSessionOut]:
     rows = auth.sessions_of(session.user_id)
 
     ordered = sorted(

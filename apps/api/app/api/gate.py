@@ -2,7 +2,8 @@
 
 import json
 import re
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -21,7 +22,7 @@ MAX_BODY = 2 * 1024 * 1024
 
 class AccessGate:
     def __init__(
-        self, app: ASGIApp, state: Any, repo_of: Callable[[str], Optional[str]]
+        self, app: ASGIApp, state: Any, repo_of: Callable[[str], str | None]
     ) -> None:
         self.app = app
         self.state = state
@@ -186,7 +187,7 @@ class AccessGate:
         send: Send,
         status: int,
         payload: Any,
-        extra: Optional[list[tuple[bytes, bytes]]] = None,
+        extra: list[tuple[bytes, bytes]] | None = None,
     ) -> None:
         data = json.dumps(payload).encode()
         await send(

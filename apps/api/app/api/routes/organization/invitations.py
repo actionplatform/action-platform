@@ -1,19 +1,17 @@
 """Invitations into the organization."""
 
-from typing import Optional, Union
-
-from app.core.shared import people
 from fastapi import APIRouter
 
 from app.api.dependencies import (
     CallerDep,
     InvitationSenderDep,
-    OrgDep,
     OrganizationRepoDep,
+    OrgDep,
     allowed,
 )
 from app.core.db.models import Invitation, User
 from app.core.errors import Conflict, Forbidden, NotFound
+from app.core.shared import people
 from app.repositories.organization import OrganizationRepository
 from app.repositories.organization.invitations import invitation_team_ids
 from app.schemas import organization as schemas
@@ -51,9 +49,9 @@ def invitations(
     caller: CallerDep,
     writes: OrganizationRepoDep,
     sender: InvitationSenderDep,
-    page: Optional[int] = None,
+    page: int | None = None,
     per: int = 10,
-) -> Union[list[schemas.InvitationRow], Page[schemas.InvitationRow]]:
+) -> list[schemas.InvitationRow] | Page[schemas.InvitationRow]:
     allowed(caller, org, "org.manage")
 
     return paged(

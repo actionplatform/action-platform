@@ -3,21 +3,21 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any
 
 from pydantic import Field
 
-from action_platform.core.wiring import wired
 from action_platform.core.flow import gitflow
+from action_platform.core.wiring import wired
 from action_platform.mcp import schemas
-from action_platform.mcp.annotations import READ_ONLY, REACHES_OUT, WRITES_LOCAL, tool
+from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, WRITES_LOCAL, tool
 
 ProjectDir = Annotated[
-    Optional[str], Field(description="Project directory; default is the cwd.")
+    str | None, Field(description="Project directory; default is the cwd.")
 ]
 
 
-def _root(project: Optional[str]) -> Path:
+def _root(project: str | None) -> Path:
     return Path(project).resolve() if project else Path.cwd()
 
 
@@ -66,7 +66,7 @@ def register(mcp: Any) -> None:
             Field(description="Issue or ticket code: 42, PROJ-123, 1.4.0 for release"),
         ],
         slug: Annotated[
-            Optional[str], Field(description="Optional words appended as a slug")
+            str | None, Field(description="Optional words appended as a slug")
         ] = None,
         project: ProjectDir = None,
         push: Annotated[bool, Field(description="Push the new branch upstream")] = True,
@@ -84,7 +84,7 @@ def register(mcp: Any) -> None:
     def gitflow_audit(
         project: ProjectDir = None,
         since: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="Check commits after this ref; default is the merge base with develop/main"
             ),
@@ -108,10 +108,10 @@ def register(mcp: Any) -> None:
     def propose_pull_request(
         project: ProjectDir = None,
         base: Annotated[
-            Optional[str], Field(description="Target branch; default from git-flow")
+            str | None, Field(description="Target branch; default from git-flow")
         ] = None,
         title: Annotated[
-            Optional[str], Field(description="Default: first commit on the branch")
+            str | None, Field(description="Default: first commit on the branch")
         ] = None,
     ) -> schemas.PullRequestPlan:
         """Compute the pull request for the current branch: target, title and a body grouped by commit type.
@@ -133,10 +133,10 @@ def register(mcp: Any) -> None:
     def open_pull_request(
         project: ProjectDir = None,
         base: Annotated[
-            Optional[str], Field(description="Target branch; default from git-flow")
+            str | None, Field(description="Target branch; default from git-flow")
         ] = None,
-        title: Optional[str] = None,
-        body: Optional[str] = None,
+        title: str | None = None,
+        body: str | None = None,
         draft: bool = False,
     ) -> schemas.PullRequestOpened:
         """Open the pull request on the source host, pushing the branch first if needed. Confirm with the user before calling."""

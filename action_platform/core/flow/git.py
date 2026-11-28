@@ -10,7 +10,6 @@ from urllib.parse import urlsplit
 from action_platform.core.origin import Origin
 from action_platform.options import GitConfig
 
-
 AUTH_ENV: ContextVar[dict[str, str] | None] = ContextVar("git_auth_env", default=None)
 AUTH_ORIGIN: ContextVar[Origin | None] = ContextVar("git_auth_origin", default=None)
 
@@ -105,14 +104,14 @@ def git_env(config: GitConfig | None = None) -> dict[str, str]:
     env.setdefault("GIT_COMMITTER_EMAIL", policy.author_email)
     extra = {**(AUTH_ENV.get() or {})}
     count = int(extra.get("GIT_CONFIG_COUNT", "0"))
-    policy = {
+    protocols = {
         "protocol.allow": "never",
         "protocol.https.allow": "always",
         "protocol.http.allow": "always" if policy.allow_insecure_http else "never",
         "protocol.file.allow": "always" if policy.allow_file_urls else "user",
     }
 
-    for key, value in policy.items():
+    for key, value in protocols.items():
         extra[f"GIT_CONFIG_KEY_{count}"] = key
         extra[f"GIT_CONFIG_VALUE_{count}"] = value
         count += 1

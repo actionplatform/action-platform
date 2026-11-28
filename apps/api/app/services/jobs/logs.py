@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any, Iterator, Optional
+from typing import Any
 
 from sqlalchemy import delete, func, select
 
@@ -125,7 +126,7 @@ class JobLogs:
             s.execute(delete(JobLog).where(JobLog.job_id == job_id))
 
     @staticmethod
-    def view(job: Optional[Job], rows: list[JobLog], after: int = 0) -> dict[str, Any]:
+    def view(job: Job | None, rows: list[JobLog], after: int = 0) -> dict[str, Any]:
         finished = job is None or job.status in ("done", "failed")
 
         return {

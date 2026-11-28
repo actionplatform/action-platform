@@ -184,10 +184,10 @@ class GithubDirectory(HostDirectory):
         """GitHub Projects (v2) of the organization or user, with the repositories linked to each."""
         owner = "user" if self.is_user(login) else "organization"
         query = (
-            "query($login: String!, $after: String) { %s(login: $login) { "
+            f"query($login: String!, $after: String) {{ {owner}(login: $login) {{ "
             "projectsV2(first: 50, after: $after) { nodes { number title shortDescription closed url "
             "repositories(first: 100) { nodes { nameWithOwner } } } "
-            "pageInfo { hasNextPage endCursor } } } }" % owner
+            "pageInfo { hasNextPage endCursor } } } }"
         )
         rows: list[dict[str, Any]] = []
         after = None

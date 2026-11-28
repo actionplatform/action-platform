@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from action_platform.abc.source_host import ReadsRepository
 from action_platform.core.exception import ConfigError
 from action_platform.core.flow.remote import RemoteRefs, remote_refs
@@ -13,8 +11,8 @@ from app.services.workspace import git_auth as auth
 
 
 def host_reader(
-    credentials: Optional[SourceCredentials], repo: str
-) -> Optional[ReadsRepository]:
+    credentials: SourceCredentials | None, repo: str
+) -> ReadsRepository | None:
     """The host behind `credentials` when it reads `repo` without a clone; None when it cannot."""
     if credentials is None or not credentials.kind or not repo:
         return None
@@ -33,7 +31,7 @@ def host_reader(
     return source if isinstance(source, ReadsRepository) else None
 
 
-def host_refs(url: str, credentials: Optional[SourceCredentials]) -> RemoteRefs:
+def host_refs(url: str, credentials: SourceCredentials | None) -> RemoteRefs:
     """The branches, tags and default branch of the remote at `url`, asked with `credentials`."""
     with auth.git_auth(credentials):
         return remote_refs(url)

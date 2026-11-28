@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Iterable, Optional
+from typing import Any
 
 from action_platform.core.exception import ConfigError
 from action_platform.core.flow.gitflow import KINDS, PROTECTED, TYPES
@@ -65,12 +66,12 @@ BITBUCKET_STEP = re.compile(r"^\s+name:\s*[\"']?([^\"'#]+?)[\"']?\s*(#.*)?$")
 class ProtectionSpec:
     """`[gitflow.protection]`: `enforce` (None when the table does not say), the branches to protect (empty: the git-flow ones the repository has) and the status checks always required, on top of those the CI declares or reports."""
 
-    enforce: Optional[bool] = None
+    enforce: bool | None = None
     branches: tuple[str, ...] = ()
     checks: tuple[str, ...] = ()
 
     @classmethod
-    def parse(cls, gitflow: Any) -> "ProtectionSpec":
+    def parse(cls, gitflow: Any) -> ProtectionSpec:
         if not gitflow:
             return cls()
 
@@ -117,7 +118,7 @@ class Identity:
 class Policy:
     branches: tuple[str, ...]
     checks: tuple[str, ...]
-    identity: Optional[Identity]
+    identity: Identity | None
     branch_pattern: str = BRANCH_PATTERN
     commit_pattern: str = COMMIT_PATTERN
 
@@ -146,17 +147,17 @@ class ProtectionState:
     checks: tuple[str, ...] = ()
     rules: list[RuleState] = field(default_factory=list)
     drift: list[str] = field(default_factory=list)
-    error: Optional[str] = None
-    changed_by: Optional[str] = None
-    bypass: Optional[str] = None
-    unavailable: Optional[str] = None
-    signature: Optional[str] = None
+    error: str | None = None
+    changed_by: str | None = None
+    bypass: str | None = None
+    unavailable: str | None = None
+    signature: str | None = None
 
     @property
     def active(self) -> bool:
         return self.error is None and any(r.mode == NATIVE for r in self.rules)
 
-    def rule(self, name: str) -> Optional[RuleState]:
+    def rule(self, name: str) -> RuleState | None:
         return next((r for r in self.rules if r.rule == name), None)
 
     def set(self, rule: str, mode: str, detail: str = "") -> None:
@@ -164,7 +165,7 @@ class ProtectionState:
         self.rules.append(RuleState(rule, mode, detail))
         self.rules.sort(key=lambda r: RULES.index(r.rule))
 
-    def refuse(self, reason: str) -> "ProtectionState":
+    def refuse(self, reason: str) -> ProtectionState:
         self.error = reason
         self.rules = [RuleState(r, INACTIVE, reason) for r in RULES]
 
@@ -186,7 +187,7 @@ class ProtectionState:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "ProtectionState":
+    def from_dict(cls, data: dict[str, Any]) -> ProtectionState:
         return cls(
             host=data.get("host", ""),
             branches=tuple(data.get("branches") or ()),
@@ -289,8 +290,8 @@ def _github(workflows: Path) -> set[str]:
 def _github_jobs(lines: list[str]) -> set[str]:
     names: set[str] = set()
     in_jobs = False
-    job: Optional[str] = None
-    named: Optional[str] = None
+    job: str | None = None
+    named: str | None = None
 
     def close() -> None:
         if job is not None:

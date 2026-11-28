@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 import typer
 from pydantic import BaseModel
 
@@ -27,8 +25,8 @@ def _print(model: BaseModel) -> None:
 
 @app.command("branch-protection")
 def branch_protection(
-    repo: Optional[str] = typer.Option(None, help="Only this repository"),
-    organization: Optional[str] = Organization,
+    repo: str | None = typer.Option(None, help="Only this repository"),
+    organization: str | None = Organization,
 ) -> None:
     """Protection of each repository's default branch."""
     _print(Remote.from_credentials().github_branch_protection(repo, organization))
@@ -36,8 +34,8 @@ def branch_protection(
 
 @app.command("repo-settings")
 def repo_settings(
-    repo: Optional[str] = typer.Option(None, help="Only this repository"),
-    organization: Optional[str] = Organization,
+    repo: str | None = typer.Option(None, help="Only this repository"),
+    organization: str | None = Organization,
 ) -> None:
     """Settings of each repository."""
     _print(Remote.from_credentials().github_repo_settings(repo, organization))

@@ -1,7 +1,6 @@
 """Integrations: code hosts, service connections, OAuth apps, template sources, plugin options, signing keys."""
 
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -20,17 +19,17 @@ class SourceHost(Base):
     )
     kind: Mapped[str] = mapped_column(SHORT, nullable=False)
     name: Mapped[str] = mapped_column(Text, nullable=False)
-    base_url: Mapped[Optional[str]] = mapped_column(Text)
-    username: Mapped[Optional[str]] = mapped_column(Text)
+    base_url: Mapped[str | None] = mapped_column(Text)
+    username: Mapped[str | None] = mapped_column(Text)
     token_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
-    default_owner: Mapped[Optional[str]] = mapped_column(Text)
+    default_owner: Mapped[str | None] = mapped_column(Text)
     auth_kind: Mapped[str] = mapped_column(
         SHORT, nullable=False, default="token", server_default="token"
     )
-    login: Mapped[Optional[str]] = mapped_column(Text)
-    refresh_token_encrypted: Mapped[Optional[str]] = mapped_column(Text)
-    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    webhook_secret_encrypted: Mapped[Optional[str]] = mapped_column(Text)
+    login: Mapped[str | None] = mapped_column(Text)
+    refresh_token_encrypted: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+    webhook_secret_encrypted: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )
@@ -49,12 +48,12 @@ class ServiceConnection(Base):
     )
     kind: Mapped[str] = mapped_column(SHORT, nullable=False)
     login: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    base_url: Mapped[Optional[str]] = mapped_column(Text)
-    scopes: Mapped[Optional[str]] = mapped_column(Text)
+    base_url: Mapped[str | None] = mapped_column(Text)
+    scopes: Mapped[str | None] = mapped_column(Text)
     token_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
-    refresh_token_encrypted: Mapped[Optional[str]] = mapped_column(Text)
-    expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    connected_by: Mapped[Optional[str]] = mapped_column(KEY)
+    refresh_token_encrypted: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+    connected_by: Mapped[str | None] = mapped_column(KEY)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )
@@ -66,11 +65,11 @@ class OAuthApp(Base):
     provider: Mapped[str] = mapped_column(SHORT, primary_key=True)
     client_id: Mapped[str] = mapped_column(Text, nullable=False)
     client_secret_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
-    base_url: Mapped[Optional[str]] = mapped_column(Text)
-    slug: Mapped[Optional[str]] = mapped_column(Text)
-    app_id: Mapped[Optional[str]] = mapped_column(Text)
-    private_key_encrypted: Mapped[Optional[str]] = mapped_column(Text)
-    webhook_secret_encrypted: Mapped[Optional[str]] = mapped_column(Text)
+    base_url: Mapped[str | None] = mapped_column(Text)
+    slug: Mapped[str | None] = mapped_column(Text)
+    app_id: Mapped[str | None] = mapped_column(Text)
+    private_key_encrypted: Mapped[str | None] = mapped_column(Text)
+    webhook_secret_encrypted: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )
@@ -88,7 +87,7 @@ class TemplateSource(Base):
     ref: Mapped[str] = mapped_column(
         SHORT, nullable=False, default="main", server_default="main"
     )
-    source_host_id: Mapped[Optional[str]] = mapped_column(KEY)
+    source_host_id: Mapped[str | None] = mapped_column(KEY)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )
@@ -127,8 +126,8 @@ class HostResponse(Base):
         KEY, ForeignKey("app.id", ondelete="CASCADE"), primary_key=True
     )
     key: Mapped[str] = mapped_column(SHORT, primary_key=True)
-    etag: Mapped[Optional[str]] = mapped_column(Text)
-    last_modified: Mapped[Optional[str]] = mapped_column(Text)
+    etag: Mapped[str | None] = mapped_column(Text)
+    last_modified: Mapped[str | None] = mapped_column(Text)
     body: Mapped[str] = mapped_column(Text, nullable=False)
     stored_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
@@ -141,9 +140,9 @@ class HostBudget(Base):
     __tablename__ = "host_budget"
 
     host_key: Mapped[str] = mapped_column(Text, primary_key=True)
-    remaining: Mapped[Optional[int]] = mapped_column(Integer)
-    quota: Mapped[Optional[int]] = mapped_column(Integer)
-    reset_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    remaining: Mapped[int | None] = mapped_column(Integer)
+    quota: Mapped[int | None] = mapped_column(Integer)
+    reset_at: Mapped[datetime | None] = mapped_column(DateTime)
     observed_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )

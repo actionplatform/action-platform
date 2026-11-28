@@ -1,7 +1,6 @@
 """CI: the servers an organization connected and the runs imported for each app."""
 
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import (
     BigInteger,
@@ -31,7 +30,7 @@ class CiHost(Base):
     kind: Mapped[str] = mapped_column(SHORT, nullable=False)
     name: Mapped[str] = mapped_column(Text, nullable=False)
     base_url: Mapped[str] = mapped_column(Text, nullable=False)
-    username: Mapped[Optional[str]] = mapped_column(Text)
+    username: Mapped[str | None] = mapped_column(Text)
     token_encrypted: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
@@ -53,13 +52,13 @@ class CiRun(Base):
     source: Mapped[str] = mapped_column(SHORT, nullable=False)
     number: Mapped[int] = mapped_column(BigInteger, nullable=False)
     status: Mapped[str] = mapped_column(SHORT, nullable=False)
-    name: Mapped[Optional[str]] = mapped_column(Text)
-    url: Mapped[Optional[str]] = mapped_column(Text)
-    branch: Mapped[Optional[str]] = mapped_column(Text)
-    sha: Mapped[Optional[str]] = mapped_column(Text)
-    trigger: Mapped[Optional[str]] = mapped_column(Text)
-    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    duration_ms: Mapped[Optional[int]] = mapped_column(Integer)
+    name: Mapped[str | None] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    branch: Mapped[str | None] = mapped_column(Text)
+    sha: Mapped[str | None] = mapped_column(Text)
+    trigger: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime)
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
     synced_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )

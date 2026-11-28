@@ -3,26 +3,25 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
 
 from app.core.access.rules import Rule, rule_for
 from app.core.db.models import App, Organization, Project
 from app.core.errors import Refused
-from app.services.access.caller import Caller
 from app.repositories.projects import ProjectsRepository
+from app.services.access.caller import Caller
 
 
 @dataclass
 class Target:
     rule: Rule
-    organization: Optional[Organization]
-    app: Optional[App]
-    project: Optional[Project]
+    organization: Organization | None
+    app: App | None
+    project: Project | None
 
 
 def requested_organization(
     caller: Caller, headers: dict[str, str]
-) -> Optional[Organization]:
+) -> Organization | None:
     wanted = (headers.get("x-organization") or "").strip()
 
     if wanted and (caller.all_organizations or caller.scope is None):
@@ -53,9 +52,9 @@ class Authorizer:
             if path.startswith("apps/") and len(segments) > 1 and segments[1] != "init"
             else None
         )
-        app: Optional[App] = None
-        project: Optional[Project] = None
-        organization: Optional[Organization] = None
+        app: App | None = None
+        project: Project | None = None
+        organization: Organization | None = None
 
         if registry_id:
             found = self.directory.app_by_registry_id(registry_id)
@@ -107,7 +106,7 @@ class Authorizer:
 
         return Target(rule, organization, app, project)
 
-    def reach(self, caller: Caller, organization: Optional[Organization]) -> set[str]:
+    def reach(self, caller: Caller, organization: Organization | None) -> set[str]:
         """The registry ids the caller may list."""
         allowed: set[str] = set()
 

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import Optional
-
 from pydantic import BaseModel
 
 from app.schemas.common import UtcDateTime
@@ -13,11 +11,11 @@ class AppRow(BaseModel):
     name: str
     url: str
     exists: bool
-    language: Optional[str] = None
-    type: Optional[str] = None
-    deploy_target: Optional[str] = None
-    last_version: Optional[str] = None
-    branch: Optional[str] = None
+    language: str | None = None
+    type: str | None = None
+    deploy_target: str | None = None
+    last_version: str | None = None
+    branch: str | None = None
 
 
 class AppEntry(BaseModel):
@@ -26,23 +24,23 @@ class AppEntry(BaseModel):
     url: str
     path: str
     default_branch: str = ""
-    installed: Optional[list[str]] = None
-    report: Optional[InstallReport] = None
+    installed: list[str] | None = None
+    report: InstallReport | None = None
 
 
 class AppMeta(BaseModel):
     name: str = ""
-    type: Optional[str] = None
-    stack: Optional[str] = None
-    template: Optional[str] = None
-    language: Optional[str] = None
-    ci: Optional[str] = None
+    type: str | None = None
+    stack: str | None = None
+    template: str | None = None
+    language: str | None = None
+    ci: str | None = None
 
 
 class AppComponent(BaseModel):
     name: str
     path: str
-    last_version: Optional[str] = None
+    last_version: str | None = None
 
 
 class AppDetail(BaseModel):
@@ -54,12 +52,12 @@ class AppDetail(BaseModel):
     deploy: dict
     release: dict[str, str]
     services: dict
-    last_version: Optional[str] = None
+    last_version: str | None = None
     components: list[AppComponent] = []
     branch: str
-    latest_tag: Optional[str] = None
+    latest_tag: str | None = None
     clean: bool
-    snapshot_at: Optional[UtcDateTime] = None
+    snapshot_at: UtcDateTime | None = None
 
 
 class GitflowReport(BaseModel):
@@ -79,11 +77,11 @@ class Commit(BaseModel):
 class Branch(BaseModel):
     name: str
     date: str
-    sha: Optional[str] = None
-    kind: Optional[str] = None
+    sha: str | None = None
+    kind: str | None = None
     protected: bool
     stable: bool = False
-    problem: Optional[str] = None
+    problem: str | None = None
 
 
 class Release(BaseModel):

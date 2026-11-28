@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from action_platform.core.service_access import (
     AccessError,
     AccessProvider,
@@ -11,7 +9,6 @@ from action_platform.core.service_access import (
     Http,
     Op,
 )
-
 from action_platform.providers.access.github.client import API_URL, client
 
 ROLE_NAMES = {"read": "pull", "write": "push"}
@@ -41,8 +38,8 @@ class GitHubProvider(AccessProvider):
         org: str,
         token: str,
         url: str = API_URL,
-        http: Optional[Http] = None,
-        app: Optional[str] = None,
+        http: Http | None = None,
+        app: str | None = None,
     ) -> None:
         self.org = org
         self.http = http or client(token, url)

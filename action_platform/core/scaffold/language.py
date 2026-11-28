@@ -71,7 +71,7 @@ class LanguageDetector:
             if language and path.is_file():
                 counts[language] = counts.get(language, 0) + 1
 
-        return max(counts, key=counts.get) if counts else ""
+        return max(counts, key=counts.__getitem__) if counts else ""
 
     def detect(self) -> str:
         return self.by_marker() or self.by_extension()

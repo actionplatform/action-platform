@@ -11,14 +11,14 @@ from app.api.routes.auth.support import (
     grant_of,
     limited,
 )
-from app.services.auth.service import (
-    DEVICE_TTL,
-    SESSION_TTL,
-)
 from app.core.db.models import (
     Session,
 )
 from app.schemas import auth as schemas
+from app.services.auth.service import (
+    DEVICE_TTL,
+    SESSION_TTL,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 

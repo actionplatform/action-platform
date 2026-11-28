@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
-from typing import Any, Callable, Optional
+from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.rollout import (
@@ -43,14 +44,14 @@ class StepCall:
     kind: str
     params: dict[str, Any]
     position: int
-    external_ref: Optional[str] = None
+    external_ref: str | None = None
     data: dict[str, Any] = field(default_factory=dict)
 
 
 Runner = Callable[[StepCall], OperationResult]
 
 
-def stepped(strategy: Optional[str], safety: Optional[dict]) -> bool:
+def stepped(strategy: str | None, safety: dict | None) -> bool:
     """Whether a deploy runs step by step: any strategy but recreate, or recreate with an approval or a bake to wait for."""
     found = validate_safety(safety)
 
@@ -110,8 +111,8 @@ def _deploy(tool: Any, target: Any, call: StepCall) -> OperationResult:
 
 def live_of(steps: list[DeploymentStep]) -> str:
     """What is live after the steps that succeeded, in words."""
-    weight: Optional[int] = None
-    upto: Optional[int] = None
+    weight: int | None = None
+    upto: int | None = None
     mirrored = False
     deployed = False
 
@@ -153,7 +154,7 @@ def live_of(steps: list[DeploymentStep]) -> str:
 
 class Rollout:
     def __init__(
-        self, database: Database, queue: Any, runner: Optional[Runner] = None
+        self, database: Database, queue: Any, runner: Runner | None = None
     ) -> None:
         self.database = database
         self.queue = queue
@@ -183,7 +184,7 @@ class Rollout:
         operations: list[str],
         steps: list[StepSpec],
         payload: dict[str, Any],
-        actor: Optional[str] = None,
+        actor: str | None = None,
     ) -> None:
         """The plan stored on the deployment, then its first step queued."""
         with self.database.session() as db:
@@ -258,7 +259,7 @@ class Rollout:
         if self.runner is None:
             raise ActionPlatformError("no runner for deployment steps")
 
-        outcome: Optional[OperationResult] = None
+        outcome: OperationResult | None = None
 
         if resumed:
             asked = self.runner(_as(call, "status"))
@@ -283,7 +284,7 @@ class Rollout:
         self, store: RolloutStore, row: Deployment, step: DeploymentStep
     ) -> StepCall:
         data: dict[str, Any] = {}
-        ref: Optional[str] = None
+        ref: str | None = None
 
         for done in store.steps(row.id):
             if done.position >= step.position or done.status != "succeeded":
@@ -322,7 +323,7 @@ class Rollout:
                 step.attempts += 1
 
     @staticmethod
-    def _step(db: Any, call: StepCall) -> Optional[DeploymentStep]:
+    def _step(db: Any, call: StepCall) -> DeploymentStep | None:
         return next(
             (
                 s
@@ -479,7 +480,7 @@ class Rollout:
         row: Deployment,
         reason: str,
         detail: str,
-        actor: Optional[str] = None,
+        actor: str | None = None,
     ) -> None:
         store.cancel_pending(row.id)
         store.append(row.id, "rollback", {"reason": reason})
@@ -498,8 +499,8 @@ class Rollout:
         store: RolloutStore,
         row: Deployment,
         status: str,
-        error: Optional[str] = None,
-        actor: Optional[str] = None,
+        error: str | None = None,
+        actor: str | None = None,
     ) -> None:
         store.cancel_pending(row.id)
         row.status = status
@@ -566,12 +567,12 @@ class Rollout:
         organization_id: str,
         deployment_id: str,
         action: str,
-        user_id: Optional[str] = None,
-        actor: Optional[str] = None,
+        user_id: str | None = None,
+        actor: str | None = None,
     ) -> dict[str, Any]:
         """promote, pause, resume or abort; the answer says whether a job was queued and, after an abort, what is live."""
         queued = False
-        live: Optional[str] = None
+        live: str | None = None
 
         with self.database.session() as db:
             store = RolloutStore(db)
@@ -649,8 +650,8 @@ class Rollout:
         self,
         store: RolloutStore,
         row: Deployment,
-        step: Optional[DeploymentStep],
-        actor: Optional[str],
+        step: DeploymentStep | None,
+        actor: str | None,
     ) -> bool:
         if row.status == "paused":
             raise Conflict("the deployment is paused; resume it first")
@@ -694,7 +695,7 @@ def _as(call: StepCall, operation: str) -> StepCall:
 
 
 def plan_of(
-    target: Any, strategy: str, config: Optional[dict], safety: Optional[dict]
+    target: Any, strategy: str, config: dict | None, safety: dict | None
 ) -> tuple[list[StepSpec], list[str]]:
     """The steps a target runs for `strategy` and the operations it offers, refused when it cannot."""
     ops = operations_of(target)

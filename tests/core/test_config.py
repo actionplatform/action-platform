@@ -47,7 +47,7 @@ class DeployConfigTest(TempCase):
         self.patch("action_platform.core.module.load_deploy_targets", value=lambda: {})
 
         with self.assertRaisesRegex(ConfigError, "no provider installed"):
-            self.config('[deploy]\ntarget = "aws/lambda"\n').deploy
+            _ = self.config('[deploy]\ntarget = "aws/lambda"\n').deploy
 
     def test_loading_never_needs_a_provider(self):
         self.patch("action_platform.core.module.load_deploy_targets", value=lambda: {})
@@ -56,7 +56,7 @@ class DeployConfigTest(TempCase):
 
         self.assertEqual(config.project_name, "my-api")
         with self.assertRaises(ConfigError):
-            config.deploy
+            _ = config.deploy
 
 
 class ModuleIsolationTest(unittest.TestCase):

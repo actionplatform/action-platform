@@ -8,9 +8,9 @@ same token through a credential helper injected via the environment.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Iterator, Optional
 
 from action_platform.core.config import Config
 from action_platform.core.flow import git
@@ -23,13 +23,13 @@ GIT_USERNAMES = {
     "gitlab": "oauth2",
     "bitbucket": "x-token-auth",
 }
-CREDENTIALS: ContextVar[Optional[SourceCredentials]] = ContextVar(
+CREDENTIALS: ContextVar[SourceCredentials | None] = ContextVar(
     "ap_source_credentials", default=None
 )
 HELPER = '!f() { printf \'username=%s\\npassword=%s\\n\' "$AP_GIT_USER" "$AP_GIT_TOKEN"; }; f'
 
 
-def apply(config: Config, creds: Optional[SourceCredentials]) -> Config:
+def apply(config: Config, creds: SourceCredentials | None) -> Config:
     """Rebuild config.source_host with the request's token instead of the environment's."""
     if creds is None or config.source_host is None or not creds.token:
         return config
@@ -45,13 +45,13 @@ def apply(config: Config, creds: Optional[SourceCredentials]) -> Config:
     return config
 
 
-def current() -> Optional[SourceCredentials]:
+def current() -> SourceCredentials | None:
     """The credentials of the innermost `git_auth` block this code runs in."""
     return CREDENTIALS.get()
 
 
 @contextmanager
-def git_auth(creds: Optional[SourceCredentials]) -> Iterator[None]:
+def git_auth(creds: SourceCredentials | None) -> Iterator[None]:
     """Make every git subprocess in this block authenticate with `creds`.
 
     The credentials live in a context variable read by `git.git_env()`, so

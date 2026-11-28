@@ -5,8 +5,9 @@ from __future__ import annotations
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from app.schemas.common import UtcDateTime
 from pydantic import BaseModel
+
+from app.schemas.common import UtcDateTime
 
 
 class Row(BaseModel):

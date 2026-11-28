@@ -197,8 +197,8 @@ class ProtectionTest(GateCase):
         self.assertEqual(view["source"], "organization")
         self.assertIsNone(view["state"])
 
-        from app.services.protection import ProtectionSweep
         from app.services.jobs import JobQueue
+        from app.services.protection import ProtectionSweep
 
         ProtectionSweep(self.app.state.db, JobQueue(self.app.state.db)).run()
 
@@ -588,9 +588,9 @@ class GithubProtectionTest(GateCase):
 
     def release(self, state: dict):
         from app.core.db.models import App, AppProtection
+        from app.repositories.workspace.source import get_registry
         from app.schemas import ReleaseRequest, SourceCredentials
         from app.services.jobs.context import JobContext
-        from app.repositories.workspace.source import get_registry
         from app.services.jobs.handlers import JobHandlers
 
         handlers = JobHandlers(self.app.state.db, self.app.state.sealer, get_registry())

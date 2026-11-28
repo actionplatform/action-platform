@@ -105,8 +105,9 @@ class ScopesTest(GateCase):
         )
         self.assertEqual(ok.status_code, 202, ok.text)
 
-        from app.core.db.models import Job
         import json
+
+        from app.core.db.models import Job
 
         with self.app.state.db.session() as s:
             payload = json.loads(s.get(Job, ok.json()["job"]).payload)
@@ -166,12 +167,11 @@ class ScopesTest(GateCase):
         )
 
     def test_readiness_carries_the_scope_shape_check(self):
+        from action_platform.testing.fixtures import git
         from app.core.db.models import Release
         from app.repositories.releases import ReleaseStore
         from app.repositories.workspace.source import get_registry
         from app.services.jobs.handlers import JobHandlers
-
-        from action_platform.testing.fixtures import git
 
         git(self.repo, "tag", "v1.3.0-rc.1")
         self.client.post(

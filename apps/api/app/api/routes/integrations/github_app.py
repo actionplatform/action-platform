@@ -7,8 +7,8 @@ from fastapi import APIRouter, HTTPException, Request
 from app.api.dependencies import (
     CallerDep,
     HostProvidersDep,
-    OrgDep,
     IntegrationsDep,
+    OrgDep,
     allowed,
     get_state_signer,
 )

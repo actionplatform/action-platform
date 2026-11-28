@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from sqlalchemy import select
 
 from app.core.db.models import (
@@ -20,7 +18,7 @@ from app.repositories.base import (
 
 class ProjectsReads(DirectoryBase):
     def projects_of(
-        self, organization_id: str, project_id: Optional[str] = None
+        self, organization_id: str, project_id: str | None = None
     ) -> list[Project]:
         query = (
             select(Project)
@@ -33,14 +31,14 @@ class ProjectsReads(DirectoryBase):
 
         return list(self.db.scalars(query))
 
-    def project(self, organization_id: str, project_id: str) -> Optional[Project]:
+    def project(self, organization_id: str, project_id: str) -> Project | None:
         return self.db.scalar(
             select(Project).where(
                 Project.id == project_id, Project.organization_id == organization_id
             )
         )
 
-    def apps_of(self, project_id: str, app_id: Optional[str] = None) -> list[App]:
+    def apps_of(self, project_id: str, app_id: str | None = None) -> list[App]:
         query = (
             select(App)
             .where(App.project_id == project_id)
@@ -52,12 +50,12 @@ class ProjectsReads(DirectoryBase):
 
         return list(self.db.scalars(query))
 
-    def app(self, project_id: str, app_id: str) -> Optional[App]:
+    def app(self, project_id: str, app_id: str) -> App | None:
         return self.db.scalar(
             select(App).where(App.id == app_id, App.project_id == project_id)
         )
 
-    def app_by_registry_id(self, registry_id: str) -> Optional[tuple[App, Project]]:
+    def app_by_registry_id(self, registry_id: str) -> tuple[App, Project] | None:
         row = self.db.execute(
             select(App, Project)
             .join(Project, Project.id == App.project_id)
@@ -66,7 +64,7 @@ class ProjectsReads(DirectoryBase):
 
         return (row[0], row[1]) if row else None
 
-    def app_by_id(self, app_id: str) -> Optional[tuple[App, Project]]:
+    def app_by_id(self, app_id: str) -> tuple[App, Project] | None:
         row = self.db.execute(
             select(App, Project)
             .join(Project, Project.id == App.project_id)
@@ -78,8 +76,8 @@ class ProjectsReads(DirectoryBase):
     def registry_ids_of(
         self,
         organization_id: str,
-        project_id: Optional[str] = None,
-        app_id: Optional[str] = None,
+        project_id: str | None = None,
+        app_id: str | None = None,
     ) -> set[str]:
         query = (
             select(App.registry_id)
@@ -121,7 +119,7 @@ class ProjectsReads(DirectoryBase):
         return project
 
     def assign_project_team(
-        self, organization_id: str, project_id: str, team_id: Optional[str]
+        self, organization_id: str, project_id: str, team_id: str | None
     ) -> None:
         project = self.project(organization_id, project_id)
 
@@ -153,7 +151,7 @@ class ProjectsWrites(ProjectsReads):
         project_id: str,
         registry_id: str,
         name: str,
-        source_host_id: Optional[str],
+        source_host_id: str | None,
     ) -> App:
         app = App(
             id=new_id(),
@@ -168,7 +166,7 @@ class ProjectsWrites(ProjectsReads):
 
         return app
 
-    def delete_app(self, project_id: str, app_id: str) -> Optional[App]:
+    def delete_app(self, project_id: str, app_id: str) -> App | None:
         app = self.app(project_id, app_id)
 
         if app is None:
@@ -179,11 +177,11 @@ class ProjectsWrites(ProjectsReads):
 
         return app
 
-    def set_app_host(self, app: App, source_host_id: Optional[str]) -> None:
+    def set_app_host(self, app: App, source_host_id: str | None) -> None:
         app.source_host_id = source_host_id
         self.db.flush()
 
-    def set_app_ci(self, app: App, ci_host_id: Optional[str], job: str) -> None:
+    def set_app_ci(self, app: App, ci_host_id: str | None, job: str) -> None:
         app.ci_host_id = ci_host_id
         app.ci_job = job.strip()
         self.db.flush()

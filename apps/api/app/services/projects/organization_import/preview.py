@@ -1,6 +1,7 @@
 """What an import would do, before it runs: every repository, project, team and person with its state on the platform."""
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from action_platform.core.exception import ProviderError
 from app.core.shared.ids import slugify

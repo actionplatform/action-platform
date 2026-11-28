@@ -1,12 +1,10 @@
-from typing import Optional
-
 from fastapi import APIRouter, Depends
 
-from app.schemas import activity as schemas
 from app.api.dependencies import (
-    legacy_surface,
     FlowDep,
+    legacy_surface,
 )
+from app.schemas import activity as schemas
 
 router = APIRouter(
     prefix="/api/apps",
@@ -31,7 +29,7 @@ def plan_branch(
     kind: str,
     flow: FlowDep,
     code: str = "",
-    slug: Optional[str] = None,
+    slug: str | None = None,
 ) -> schemas.BranchResult:
     return flow.plan_branch(id, kind, code, slug)
 
@@ -49,8 +47,8 @@ def checkout(
 def propose_pull_request(
     id: str,
     flow: FlowDep,
-    base: Optional[str] = None,
-    title: Optional[str] = None,
+    base: str | None = None,
+    title: str | None = None,
 ) -> schemas.PullRequestProposal:
     return flow.propose_pr(id, base, title)
 

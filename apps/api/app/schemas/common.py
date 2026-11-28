@@ -1,7 +1,7 @@
 """Shapes many routes share."""
 
 from datetime import datetime, timezone
-from typing import Annotated, Generic, Optional, TypeVar, Union
+from typing import Annotated, Generic, TypeVar
 
 from pydantic import BaseModel, PlainSerializer
 
@@ -37,7 +37,7 @@ class Created(BaseModel):
 class Removed(BaseModel):
     removed: list[str] = []
     repositories: list[str] = []
-    job: Optional[str] = None
+    job: str | None = None
 
 
 class AppRef(BaseModel):
@@ -49,21 +49,21 @@ class AppRef(BaseModel):
 class SourceCredentials(BaseModel):
     """A code-host token for this request and the identity commits are made with. Either half may be absent: identity alone still names the author."""
 
-    kind: Optional[str] = None
-    token: Optional[str] = None
-    username: Optional[str] = None
-    base_url: Optional[str] = None
-    author_name: Optional[str] = None
-    author_email: Optional[str] = None
-    owner: Optional[str] = None
+    kind: str | None = None
+    token: str | None = None
+    username: str | None = None
+    base_url: str | None = None
+    author_name: str | None = None
+    author_email: str | None = None
+    owner: str | None = None
 
 
 class SourceSpec(BaseModel):
     name: str
     url: str
     ref: str = "main"
-    credentials: Optional[SourceCredentials] = None
-    organization_id: Optional[str] = None
+    credentials: SourceCredentials | None = None
+    organization_id: str | None = None
 
 
 class PageMeta(BaseModel):
@@ -94,7 +94,7 @@ class Page(BaseModel, Generic[T]):
     per: int
 
 
-def paged(rows: list[T], page: Optional[int], per: int) -> Union[list[T], Page[T]]:
+def paged(rows: list[T], page: int | None, per: int) -> list[T] | Page[T]:
     """The rows as they are, or one `Page` of them when the caller asks for a `page`."""
     if page is None:
         return rows
