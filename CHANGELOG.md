@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.42.0 — 2026-11-28
+
+### Features
+- **core:** GETs revalidate with ETag and Last-Modified and read the quota headers of the code host; a spent quota raises `RateLimited` (#809)
+- **protection:** a repository whose plan cannot have rulesets is remembered as unavailable and not asked again until its visibility or plan changes (#810)
+
 ## v0.41.0 — 2026-11-28
 
 ### Features
