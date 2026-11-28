@@ -1,9 +1,8 @@
-import { Panel, PanelHeader } from "@/components/ui/panel";
 import { api } from "@/lib/api";
 import { v1 } from "@/lib/v1";
 import { gitAuthorOf } from "@/lib/org-settings";
 import { requireOrg } from "@/lib/session";
-import { DeleteOrganizationCard, GitflowCard, IdentityCard } from "@/features/organization";
+import { DeleteOrganizationCard, GitflowCard, IdentityCard, OrganizationCard } from "@/features/organization";
 import { ProtectionDefaultCard } from "@/features/protection";
 import { protectionDefaultOf } from "@/lib/protection";
 
@@ -14,14 +13,7 @@ export async function GeneralSection() {
 
   return (
     <div className="space-y-5">
-      <Panel>
-        <PanelHeader title="Organization" />
-        <dl className="grid grid-cols-1 gap-4 p-4 text-sm sm:grid-cols-2">
-          <div><dt className="text-xs text-secondary">Name</dt><dd className="mt-0.5 font-medium">{org.name}</dd></div>
-          <div><dt className="text-xs text-secondary">Slug</dt><dd className="mt-0.5 font-mono">{org.slug}</dd></div>
-          <div><dt className="text-xs text-secondary">Your role</dt><dd className="mt-0.5">{session.role}</dd></div>
-        </dl>
-      </Panel>
+      <OrganizationCard name={org.name} slug={org.slug} role={session.role ?? ""} canManage={canManage} />
       <IdentityCard author={author} canManage={canManage} />
       <DeleteOrganizationCard slug={org.slug} name={org.name} isOwner={session.role === "owner"} projects={projects.length} apps={projects.reduce((n, p) => n + (p.apps?.length ?? 0), 0)} />
     </div>

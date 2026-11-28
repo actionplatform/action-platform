@@ -623,6 +623,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/organization": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["rename_organization_api_v1_organization_patch"];
+        trace?: never;
+    };
     "/api/v1/settings/git-author": {
         parameters: {
             query?: never;
@@ -4078,10 +4094,18 @@ export interface components {
             org: string;
             repos: components["schemas"]["RepoSettings"][];
         };
+        OrganizationInfo: {
+            id: string;
+            name: string;
+            slug: string;
+        };
         OrganizationOut: {
             id: string;
             name: string;
             slug: string;
+        };
+        OrganizationRename: {
+            name: string;
         };
         OrganizationRow: {
             id: string;
@@ -6140,6 +6164,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_organization_api_v1_organization_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationRename"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationInfo"];
+                };
             };
             422: {
                 headers: {

@@ -88,6 +88,17 @@ export async function addMember(input: { name: string; email: string; password: 
 }
 
 
+export async function renameOrganization(name: string): Promise<Result<{ name: string }>> {
+  await requireOrg();
+  try {
+    const data = await v1.renameOrganization(name);
+    revalidatePath("/", "layout");
+    return { ok: true, data: { name: data.name } };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
 export async function saveGitAuthor(author: { name: string; email: string }): Promise<Result<{ name: string; email: string }>> {
   await requireOrg();
   try {
