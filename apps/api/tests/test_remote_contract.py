@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import importlib
 import inspect
+import pkgutil
 import re
 import unittest
 
-from action_platform.remote import client as remote_client, schemas
+from action_platform.remote import client as remote_client, resources, schemas
 from action_platform.testing.fixtures import TempCase
 from tests.support import migrated_url
 
@@ -93,7 +95,16 @@ class RemoteContractTest(TempCase):
         }
 
     def test_every_remote_path_exists(self):
-        source = inspect.getsource(remote_client)
+        source = "\n".join(
+            inspect.getsource(module)
+            for module in (
+                remote_client,
+                *(
+                    importlib.import_module(f"{resources.__name__}.{name}")
+                    for _, name, _ in pkgutil.iter_modules(resources.__path__)
+                ),
+            )
+        )
         known = self._templates()
         missing = []
 

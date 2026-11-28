@@ -1,0 +1,176 @@
+"""Deploys, scopes, readiness and the deployments an app recorded."""
+
+from __future__ import annotations
+
+from action_platform.remote.resources.base import (
+    JOB_WAIT_SECONDS,
+    _as,
+)
+from action_platform.remote.resources.jobs import JobsAPI
+from action_platform.remote.schemas import (
+    DeploymentRow,
+    Deployments,
+    DeployResult,
+    Diagnosis,
+    JobQueued,
+    ReadinessQueued,
+    ReadinessRow,
+    Scopes,
+)
+
+
+class DeployAPI(JobsAPI):
+    def deploy(
+        self,
+        id: str,
+        stage: str | None = None,
+        dry_run: bool = True,
+        version: str | None = None,
+        wait: float = JOB_WAIT_SECONDS,
+    ) -> list[DeployResult] | JobQueued:
+        """A dry run answers inline; a deploy runs as a job on the platform's worker, followed until it ends or `wait` seconds pass."""
+        if dry_run:
+            return _as(
+                list[DeployResult],
+                self._call(
+                    "POST",
+                    f"projects/-/apps/{id}/deploy",
+                    {"stage": stage, "dry_run": True, "version": version},
+                ),
+            )
+
+        return self._followed(
+            self.deploy_later(id, stage, version), list[DeployResult], wait
+        )
+
+    def deploy_later(
+        self, id: str, stage: str | None = None, version: str | None = None
+    ) -> JobQueued:
+        """The deploy as a job on the platform's worker; follow it with `job` and `job_logs`."""
+        return self._queue(
+            f"projects/-/apps/{id}/deploy",
+            {"stage": stage, "dry_run": False, "version": version},
+        )
+
+    def diagnose(self, id: str, stage: str | None = None) -> list[Diagnosis]:
+        return _as(
+            list[Diagnosis],
+            self._call("GET", f"projects/-/apps/{id}/diagnose", stage=stage),
+        )
+
+    def scopes(self, project: str, app: str, organization: str | None = None) -> Scopes:
+        return _as(
+            Scopes,
+            self._call(
+                "GET", f"projects/{project}/apps/{app}/scopes", None, organization
+            ),
+        )
+
+    def create_scope(
+        self, project: str, app: str, body: dict, organization: str | None = None
+    ) -> Scopes:
+        return _as(
+            Scopes,
+            self._call(
+                "POST", f"projects/{project}/apps/{app}/scopes", body, organization
+            ),
+        )
+
+    def update_scope(
+        self,
+        project: str,
+        app: str,
+        name: str,
+        body: dict,
+        organization: str | None = None,
+    ) -> Scopes:
+        return _as(
+            Scopes,
+            self._call(
+                "PUT",
+                f"projects/{project}/apps/{app}/scopes/{name}",
+                body,
+                organization,
+            ),
+        )
+
+    def delete_scope(
+        self, project: str, app: str, name: str, organization: str | None = None
+    ) -> Scopes:
+        self._call(
+            "DELETE",
+            f"projects/{project}/apps/{app}/scopes/{name}",
+            None,
+            organization,
+        )
+
+        return self.scopes(project, app, organization)
+
+    def readiness(
+        self, project: str, app: str, tag: str, organization: str | None = None
+    ) -> list[ReadinessRow]:
+        return _as(
+            list[ReadinessRow],
+            self._call(
+                "GET",
+                f"projects/{project}/apps/{app}/releases/{tag}/readiness",
+                None,
+                organization,
+            ),
+        )
+
+    def check_readiness(
+        self,
+        project: str,
+        app: str,
+        tag: str,
+        stage: str | None = None,
+        organization: str | None = None,
+    ) -> ReadinessQueued:
+        return _as(
+            ReadinessQueued,
+            self._call(
+                "POST",
+                f"projects/{project}/apps/{app}/releases/{tag}/readiness",
+                {"stage": stage},
+                organization,
+            ),
+        )
+
+    def deployments(self, project: str, app: str) -> Deployments:
+        return _as(
+            Deployments, self._call("GET", f"projects/{project}/apps/{app}/deployments")
+        )
+
+    def sync_deployments(self, project: str, app: str) -> Deployments:
+        return _as(
+            Deployments,
+            self._call("POST", f"projects/{project}/apps/{app}/deployments/sync"),
+        )
+
+    def record_deployment(
+        self,
+        project: str,
+        app: str,
+        target: str,
+        version: str,
+        stage: str | None = None,
+        url: str | None = None,
+        sha: str | None = None,
+        ok: bool = True,
+    ) -> DeploymentRow:
+        return _as(
+            DeploymentRow,
+            self._call(
+                "POST",
+                f"projects/{project}/apps/{app}/deployments",
+                {
+                    "target": target,
+                    "version": version,
+                    "stage": stage,
+                    "url": url,
+                    "sha": sha,
+                    "ok": ok,
+                },
+            ),
+        )

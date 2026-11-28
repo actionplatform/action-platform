@@ -1,0 +1,89 @@
+"""Git-flow: rules, branches, pull requests, commits, releases."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel
+
+from action_platform.remote.schemas.base import Open
+
+
+class GitflowRules(BaseModel):
+    kinds: list[str]
+    protected: list[str]
+    base: dict[str, list[str]]
+    merge_into: dict[str, str]
+    branch_name: str
+    commit: str
+    exceptions_on_protected: list[str]
+
+
+class CheckedOut(BaseModel):
+    branch: str
+
+
+class BranchStarted(BaseModel):
+    branch: str
+    base: str
+    pushed: bool
+
+
+class GitflowReport(BaseModel):
+    branch: str
+    ok: bool
+    checked_commits: int
+    problems: list[str]
+
+
+class PullRequestPlan(BaseModel):
+    head: str
+    base: str
+    title: str
+    body: str
+    commits: list[str]
+
+
+class PullRequestOpened(BaseModel):
+    number: int
+    url: str
+
+
+class ReleasePlan(BaseModel):
+    current: str
+    next: str
+    changelog: str
+    dry_run: bool
+
+
+class Commit(Open):
+    sha: str
+    subject: str
+    author: str | None = None
+    date: str | None = None
+
+
+class BranchRow(Open):
+    name: str
+    date: str | None = None
+    kind: str | None = None
+    protected: bool = False
+    stable: bool = False
+    problem: str | None = None
+
+
+class ReleaseRow(Open):
+    tag: str
+    version: str
+    date: str | None = None
+    sha: str | None = None
+    subject: str | None = None
+    prerelease: bool = False
+    latest: bool = False
+
+
+class ReleasePreview(Open):
+    current: str
+    next: str
+    changelog: str
+    branch: str | None = None
+    prerelease: bool = False
+    dry_run: bool

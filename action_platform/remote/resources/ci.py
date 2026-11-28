@@ -1,0 +1,97 @@
+"""The CI behind an app and the CI servers of an organization."""
+
+from __future__ import annotations
+
+from action_platform.remote.resources.base import (
+    Resource,
+    _as,
+)
+from action_platform.remote.schemas import (
+    CiHostRow,
+    CiHostTest,
+    CiLink,
+    CiRuns,
+    CiStarted,
+)
+
+
+class CiAPI(Resource):
+    def app_ci(self, project: str, app: str, organization: str | None = None) -> CiRuns:
+        return _as(
+            CiRuns,
+            self._call("GET", f"projects/{project}/apps/{app}/ci", None, organization),
+        )
+
+    def sync_app_ci(
+        self, project: str, app: str, organization: str | None = None
+    ) -> CiRuns:
+        return _as(
+            CiRuns,
+            self._call(
+                "POST", f"projects/{project}/apps/{app}/ci/sync", None, organization
+            ),
+        )
+
+    def link_app_ci(
+        self,
+        project: str,
+        app: str,
+        ci_host_id: str | None,
+        job: str,
+        organization: str | None = None,
+    ) -> CiLink:
+        return _as(
+            CiLink,
+            self._call(
+                "PUT",
+                f"projects/{project}/apps/{app}/ci",
+                {"ci_host_id": ci_host_id, "job": job},
+                organization,
+            ),
+        )
+
+    def run_ci(
+        self, project: str, app: str, ref: str, organization: str | None = None
+    ) -> CiStarted:
+        return _as(
+            CiStarted,
+            self._call(
+                "POST",
+                f"projects/{project}/apps/{app}/ci/run",
+                {"ref": ref},
+                organization,
+            ),
+        )
+
+    def ci_hosts(self, organization: str | None = None) -> list[CiHostRow]:
+        return _as(list[CiHostRow], self._call("GET", "ci-hosts", None, organization))
+
+    def add_ci_host(
+        self,
+        kind: str,
+        base_url: str,
+        token: str,
+        username: str = "",
+        name: str = "",
+        organization: str | None = None,
+    ) -> CiHostRow:
+        return _as(
+            CiHostRow,
+            self._call(
+                "POST",
+                "ci-hosts",
+                {
+                    "kind": kind,
+                    "base_url": base_url,
+                    "token": token,
+                    "username": username,
+                    "name": name,
+                },
+                organization,
+            ),
+        )
+
+    def test_ci_host(self, id: str, organization: str | None = None) -> CiHostTest:
+        return _as(
+            CiHostTest, self._call("POST", f"ci-hosts/{id}/test", None, organization)
+        )
