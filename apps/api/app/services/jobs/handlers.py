@@ -53,11 +53,12 @@ from app.services.jobs.context import JobContext
 from app.services.jobs.locks import (
     DEPLOY,
     PROTECTION,
+    SECURITY,
     WORKSPACE,
     JobLocks,
     keys_of,
 )
-from app.services.jobs.queue import MAX_ATTEMPTS, JobQueue
+from app.services.jobs.queue import LOWEST, MAX_ATTEMPTS, JobQueue
 from app.services.jobs.registry import JobServices, register
 from app.services.organization.removal import OrganizationRemoval
 from app.services.projects import ProjectService
@@ -75,6 +76,8 @@ from app.services.releases import (
     tag_of,
 )
 from app.services.scopes import ScopesService
+from app.services.security import SecurityScan, SecuritySweep
+from app.services.security.sweep import SCAN, scan_payload
 from app.services.workspace import git_auth as auth
 from app.services.workspace.app_context import AppContext
 from app.services.workspace.snapshot import SnapshotService
@@ -263,6 +266,30 @@ class JobHandlers:
                 state = service.reconcile(ctx.organization.id, ctx.app)
 
         return state.as_dict() if state is not None else {"skipped": "not enforced"}
+
+    def security_scan(self, payload: dict[str, Any]) -> Any:
+        outcome = SecurityScan(
+            self.database, self.sealer, self.registry, self.configs
+        ).run(payload["app_id"])
+
+        if outcome.rate_limited_until is not None:
+            with self.database.session() as db:
+                app = db.get(App, payload["app_id"])
+
+            if app is not None:
+                JobQueue(self.database).enqueue(
+                    SCAN,
+                    scan_payload(payload["organization_id"], app),
+                    organization_id=payload["organization_id"],
+                    app_id=app.id,
+                    run_after=outcome.rate_limited_until,
+                    priority=LOWEST,
+                )
+
+        return outcome.as_dict()
+
+    def security_sweep(self, payload: dict[str, Any]) -> Any:
+        return SecuritySweep(self.database, JobQueue(self.database)).run()
 
     def protection_sweep(self, payload: dict[str, Any]) -> Any:
         return ProtectionSweep(self.database, JobQueue(self.database)).run()
@@ -814,3 +841,5 @@ register("install", lambda s: JobHandlers.of(s).install, locks=(WORKSPACE,))
 register("protection", lambda s: JobHandlers.of(s).protection, locks=(PROTECTION,))
 register("protection_sweep", lambda s: JobHandlers.of(s).protection_sweep)
 register("sync_sweep", lambda s: JobHandlers.of(s).sync_sweep)
+register("security_scan", lambda s: JobHandlers.of(s).security_scan, locks=(SECURITY,))
+register("security_sweep", lambda s: JobHandlers.of(s).security_sweep)
