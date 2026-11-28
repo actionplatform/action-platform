@@ -1,3 +1,8 @@
+## v0.49.1 — 2026-11-28
+
+### Bug Fixes
+- **web:** an app without `platform.toml` shows a Not installed banner that opens the project's adoption flow for that app; failures loading an app and render errors under the app shell reach Sentry (#897)
+
 ## v0.49.0 — 2026-11-28
 
 ### Features
