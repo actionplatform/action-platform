@@ -9,7 +9,8 @@ hosted platform never loads one.
 
 import logging
 from abc import ABC
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Optional
 
@@ -78,6 +79,22 @@ class Connection:
         }
 
 
+ConnectionStatus = Literal["connected", "unauthorized", "error", "not_configured"]
+
+
+@dataclass(frozen=True)
+class ConnectionCheck:
+    """Whether the organization's options really work: `connected` when the service accepted them, `unauthorized` when it refused the organization's identity or key, `error` when it could not be asked, `not_configured` when options are missing. `detail` says why in a line; `facts` carries what was learned (a version, a count, the identity that answered)."""
+
+    status: ConnectionStatus
+    detail: str = ""
+    facts: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def ok(self) -> bool:
+        return self.status == "connected"
+
+
 class Plugin(ABC):
     """Plugin"""
 
@@ -111,6 +128,12 @@ class Plugin(ABC):
 
     def access(self, options: "Options") -> Optional["AccessProvider"]:
         """Access on the plugin's service, built from `options` alone — the organization's values on the hosted platform, the plugin's options file on a machine — and `options.credential(kind)` for a connection the plugin declares in `connections`; None while they do not configure it. Raise `AccessError` when they are incomplete."""
+        return None
+
+    def check_connection(
+        self, options: "Options", identity: Callable[[str], str] | None = None
+    ) -> ConnectionCheck | None:
+        """Ask the service whether `options` — the organization's — work, acting as a deploy would: `identity(audience)` signs the platform's OIDC token about the organization (None where nothing can sign). Never changes anything; never raises for a service that refuses — answer `unauthorized` or `error`. None while the plugin has no check."""
         return None
 
     def after_release(self, ctx: "Context") -> None:

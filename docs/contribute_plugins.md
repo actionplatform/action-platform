@@ -181,6 +181,18 @@ Log through `self.logger` (the plugin's own logger, wired at load to the platfor
 
 `readiness` is optional — the default answers nothing and the release is checked statically only. Keep it read-only and cheap: it runs on the worker right after every release, for every scope, and again whenever someone asks. Name checks `<area>.<what>` (`aws.permissions`, `stack.state`, `destination.version`), put the way out in `fix`, and never let it build — that is what `deploy` is for. `apx-aws-lambda`'s `LambdaTarget.readiness` is the reference: tooling, template present, stack name, credentials, stack state, `iam:SimulatePrincipalPolicy` for the actions the template needs, `sam validate --lint`.
 
+## Connection check
+
+`check_connection(options, identity)` answers whether the organization's options really work, acting as a deploy would. `identity(audience)` signs the platform's OIDC token about the organization; it is None where nothing can sign. Answer a `ConnectionCheck` with a status — `connected`, `unauthorized` (the service refused the organization's identity or key), `error` (it could not be asked) or `not_configured` — a line of `detail` and the `facts` learned. The platform runs it after options are saved, on demand and daily, and shows the result on the Connect card. Change nothing, and return `unauthorized` or `error` instead of raising.
+
+```python
+def check_connection(self, options, identity=None):
+    if not options.get("url"):
+        return ConnectionCheck("not_configured", "set the url option")
+
+    return ConnectionCheck("connected", "key accepted", {"version": "1.2"})
+```
+
 ## Deployment strategies
 
 The core owns the strategies (`recreate`, `rolling`, `blue_green`, `canary`, `shadow`) and their plans ([deployments](concept_deployments.md#strategies)). A deploy target takes part by returning a `TargetOperations` from `DeployTarget.operations()`; the default `None` keeps the target on `recreate`, its `deploy` as before.

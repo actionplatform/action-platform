@@ -10,7 +10,7 @@ from importlib.metadata import entry_points
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from action_platform.abc.plugin import Plugin, Surface
+from action_platform.abc.plugin import ConnectionCheck, Plugin, Surface
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.wiring import wired
 from action_platform.plugins.options import FileOptions, Options
@@ -351,6 +351,25 @@ class Plugins:
                 providers[provider.name] = provider
 
         return providers, errors
+
+    def check_connection(
+        self,
+        slug: str,
+        options: Options,
+        identity: Callable[[str], str] | None = None,
+    ) -> ConnectionCheck | None:
+        """What the enabled plugin `slug` says of `options`; a plugin that raises answers `error`, never an exception."""
+        row = self.get(slug)
+
+        if not self.is_enabled(slug):
+            raise PluginError(f"plugin {slug} is disabled")
+
+        try:
+            return row.plugin.check_connection(options, identity)
+        except Exception as e:
+            logger.warning(f"plugin {slug}.check_connection failed: {e}")
+
+            return ConnectionCheck("error", f"{type(e).__name__}: {e}")
 
     def overlay_roots(self) -> list[tuple[str, Path]]:
         """(slug, directory) for every enabled plugin that ships overlays; the directory holds an `index.json` and `cloud/<name>/`."""

@@ -7,7 +7,14 @@ from .changelog_renderer import ChangelogRenderer
 from .ci_runner import CIRunner
 from .deploy_target import DeployTarget
 from .options import Credential, Options
-from .plugin import Connection, Option, Plugin, Surface
+from .plugin import (
+    Connection,
+    ConnectionCheck,
+    ConnectionStatus,
+    Option,
+    Plugin,
+    Surface,
+)
 from .release_strategy import ReleaseStrategy
 from .source_host import (
     ListsPullRequests,
@@ -27,6 +34,8 @@ __all__ = [
     "CIRunner",
     "ChangelogRenderer",
     "Connection",
+    "ConnectionCheck",
+    "ConnectionStatus",
     "Credential",
     "DeployTarget",
     "ListsPullRequests",
