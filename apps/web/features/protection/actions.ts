@@ -29,6 +29,15 @@ export async function applyProtection(projectId: string, appId: string): Promise
   }
 }
 
+export async function readProtection(projectId: string, appId: string): Promise<Result<Protection>> {
+  await requireOrg();
+  try {
+    return { ok: true, data: await v1.protection(projectId, appId) };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
 export async function checkProtection(projectId: string, appId: string): Promise<Result<Protection>> {
   await requireOrg();
   try {
