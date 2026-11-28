@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict
 from pathlib import Path
 from typing import Optional
@@ -131,7 +132,9 @@ class AppInventory(AppsBase):
         id: str,
         credentials: Optional[SourceCredentials] = None,
         reset: bool = False,
+        clone: Optional[AbstractContextManager] = None,
     ) -> dict:
+        """`clone` is held around the clone, only when the host cannot answer without one."""
         if reset:
             self.registry.drafts.clear(id)
 
@@ -140,13 +143,14 @@ class AppInventory(AppsBase):
         if remote is not None:
             return remote
 
-        with auth.git_auth(credentials):
-            entry, root = Workspaces(self.registry).refresh(id)
+        with clone or nullcontext():
+            with auth.git_auth(credentials):
+                entry, root = Workspaces(self.registry).refresh(id)
 
-        if self.configs.adopt(id, root):
-            log.info("configuration of %s taken from platform.toml", id)
+            if self.configs.adopt(id, root):
+                log.info("configuration of %s taken from platform.toml", id)
 
-        self._snapshot(id)
+            self._snapshot(id)
 
         return asdict(entry)
 

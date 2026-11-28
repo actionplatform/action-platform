@@ -79,6 +79,7 @@ class Listener:
 STALE_AFTER = timedelta(minutes=30)
 BACKOFF = timedelta(seconds=30)
 BUSY_AGAIN = timedelta(seconds=5)
+ROLLOUT_AGAIN = timedelta(seconds=30)
 LIVE = ("queued", "running")
 DEPLOYING = ("deploy", "deploy_step")
 
@@ -343,7 +344,7 @@ class JobQueue:
             )
 
     def defer(self, id: str, worker: str, delay: timedelta = BUSY_AGAIN) -> None:
-        """Job `id` found its app busy: back to the queue for a later turn, without spending an attempt."""
+        """Job `id` found a lock it needs held: back to the queue for a later turn, without spending an attempt."""
         moment = now()
 
         with self.database.session() as s:

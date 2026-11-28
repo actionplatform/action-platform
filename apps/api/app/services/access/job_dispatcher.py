@@ -12,6 +12,7 @@ from app.core.errors import Conflict, Invalid
 from app.services.access.caller import Caller
 from app.services.jobs import JobQueue
 
+WAITS_FOR_SOMEONE = ("paused", "awaiting_approval")
 ASYNC_PATH = re.compile(r"^apps/([^/]+)/(sync|release|deploy|push)$")
 
 
@@ -72,16 +73,9 @@ class JobDispatcher:
             stage = body.get("stage") or ""
             held = self.queue.held_rollout(app.id, stage)
 
-            if held is not None:
+            if held in WAITS_FOR_SOMEONE:
                 raise Conflict(
                     f"a deployment to {stage} is {held.replace('_', ' ')}; promote, resume or abort it first"
-                )
-
-            running = self.queue.live_deploy(app.id, stage)
-
-            if running is not None:
-                raise Conflict(
-                    f"a deploy to {stage} is already {running.status}; wait for it to finish"
                 )
 
         job = self.queue.enqueue(

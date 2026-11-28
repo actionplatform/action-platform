@@ -49,6 +49,13 @@ from app.services.projects.organization_import.directory import ImportDirectory
 from app.services.projects.adoption import BulkInstall, InstallOptions
 from app.services.deployments.identity import AppIdentity
 from app.services.jobs.context import JobContext
+from app.services.jobs.locks import (
+    DEPLOY,
+    PROTECTION,
+    WORKSPACE,
+    JobLocks,
+    keys_of,
+)
 from app.services.jobs.registry import JobServices, register
 from app.repositories.projects import ProjectsRepository
 from app.services.projects import ProjectService
@@ -109,11 +116,14 @@ class JobHandlers:
         )
         meter = QuotaMeter(self.database, key)
         cache = ResponseStore(self.database, ctx.app.id) if ctx.app else None
+        clone = JobLocks(self.database).require(
+            keys_of((WORKSPACE,), ctx.app.id if ctx.app else None, payload)
+        )
 
         try:
             with rest.transport(cache=cache, meter=meter):
                 result = AppService(self.registry).sync(
-                    ctx.registry_id, credentials, reset=request.reset
+                    ctx.registry_id, credentials, reset=request.reset, clone=clone
                 )
 
                 if payload.get("scheduled") and self._digest(ctx.registry_id) == before:
@@ -795,16 +805,16 @@ def retried(error: Exception, payload: dict[str, Any]) -> bool:
 register("sync", lambda s: JobHandlers.of(s).sync)
 register("destroy_organization", lambda s: JobHandlers.of(s).destroy_organization)
 register("readiness", lambda s: JobHandlers.of(s).readiness)
-register("release", lambda s: JobHandlers.of(s).release)
-register("deploy", lambda s: JobHandlers.of(s).deploy)
-register("deploy_step", lambda s: JobHandlers.of(s).deploy_step)
-register("push", lambda s: JobHandlers.of(s).push)
-register("destroy", lambda s: JobHandlers.of(s).destroy)
+register("release", lambda s: JobHandlers.of(s).release, locks=(WORKSPACE,))
+register("deploy", lambda s: JobHandlers.of(s).deploy, locks=(DEPLOY,))
+register("deploy_step", lambda s: JobHandlers.of(s).deploy_step, locks=(DEPLOY,))
+register("push", lambda s: JobHandlers.of(s).push, locks=(WORKSPACE,))
+register("destroy", lambda s: JobHandlers.of(s).destroy, locks=(WORKSPACE,))
 register("destroy_project", lambda s: JobHandlers.of(s).destroy_project)
 register("import", lambda s: JobHandlers.of(s).import_activity)
 register("import_organization", lambda s: JobHandlers.of(s).import_organization)
 register("import_github", lambda s: JobHandlers.of(s).import_organization)
-register("install", lambda s: JobHandlers.of(s).install)
-register("protection", lambda s: JobHandlers.of(s).protection)
+register("install", lambda s: JobHandlers.of(s).install, locks=(WORKSPACE,))
+register("protection", lambda s: JobHandlers.of(s).protection, locks=(PROTECTION,))
 register("protection_sweep", lambda s: JobHandlers.of(s).protection_sweep)
 register("sync_sweep", lambda s: JobHandlers.of(s).sync_sweep)

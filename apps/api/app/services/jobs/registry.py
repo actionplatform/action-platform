@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 Handler = Callable[[dict[str, Any]], Any]
 Factory = Callable[["JobServices"], Handler]
@@ -21,10 +21,17 @@ class JobServices:
 
 
 _factories: dict[str, Factory] = {}
+_locks: dict[str, tuple[str, ...]] = {}
 
 
-def register(kind: str, factory: Factory) -> None:
+def register(kind: str, factory: Factory, locks: Iterable[str] = ()) -> None:
+    """`locks` names what a job of `kind` holds while it runs: `workspace` (the app's clone), `protection`, `deploy` (the app and the job's scope)."""
     _factories[kind] = factory
+    _locks[kind] = tuple(locks)
+
+
+def locks_of(kind: str) -> tuple[str, ...]:
+    return _locks.get(kind, ())
 
 
 def kinds() -> list[str]:
