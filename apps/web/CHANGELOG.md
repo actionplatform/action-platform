@@ -1,3 +1,8 @@
+## v0.49.0 — 2026-11-28
+
+### Features
+- **web:** the adoption form offers `csharp`, `elixir`, `swift` and `scala` as languages (#887)
+
 # Changelog
 
 ## v0.48.0 — 2026-11-28
