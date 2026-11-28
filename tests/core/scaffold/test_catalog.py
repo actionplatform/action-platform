@@ -197,6 +197,25 @@ class PlainRepositoryTest(TempCase):
         (self.tmp_path / "app.rb").write_text("")
         self.assertEqual(detect_language(self.tmp_path), "ruby")
 
+    def test_new_languages_detected_by_manifest_then_by_extension(self):
+        cases = {
+            "mix.exs": ("elixir", "app.ex"),
+            "Package.swift": ("swift", "main.swift"),
+            "build.sbt": ("scala", "Main.scala"),
+            "App.csproj": ("csharp", "Program.cs"),
+            "App.sln": ("csharp", "Program.cs"),
+        }
+
+        for manifest, (language, source) in cases.items():
+            with self.subTest(language=language, manifest=manifest):
+                (self.tmp_path / manifest).write_text("")
+                self.assertEqual(detect_language(self.tmp_path), language)
+
+                (self.tmp_path / manifest).unlink()
+                (self.tmp_path / source).write_text("")
+                self.assertEqual(detect_language(self.tmp_path), language)
+                (self.tmp_path / source).unlink()
+
     def test_package_json_does_not_outweigh_another_languages_sources(self):
         (self.tmp_path / "package.json").write_text('{"scripts": {"build": "gulp"}}')
         self.assertEqual(detect_language(self.tmp_path), "node")
@@ -204,6 +223,10 @@ class PlainRepositoryTest(TempCase):
         (self.tmp_path / "composer.json").write_text("{}")
         self.assertEqual(detect_language(self.tmp_path), "php")
         (self.tmp_path / "composer.json").unlink()
+
+        (self.tmp_path / "App.csproj").write_text("")
+        self.assertEqual(detect_language(self.tmp_path), "csharp")
+        (self.tmp_path / "App.csproj").unlink()
 
         (self.tmp_path / "index.js").write_text("")
         for name in ("a.php", "b.php"):
