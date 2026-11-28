@@ -186,6 +186,17 @@ class Workspaces:
 
         return entry, root
 
+    def clone_missing(self, entry: Entry) -> Path:
+        """The clone of `entry`, made when this process has none, neither levelled nor installed on."""
+        root = Path(entry.path)
+
+        with self.clones.lock(entry.id):
+            if not root.is_dir():
+                self._clone(entry, root)
+                self.clones.forget(entry.id)
+
+        return root
+
     def refresh(self, id: str) -> tuple[Entry, Path]:
         return self.checkout(id, fresh=True)
 

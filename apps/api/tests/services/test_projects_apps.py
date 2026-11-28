@@ -264,6 +264,49 @@ class ImportWithInstallTest(LegacyImportCase):
         )
 
 
+class InstallOnRegisteredAppTest(LegacyImportCase):
+    def setUp(self):
+        super().setUp()
+        from app.repositories.workspace.source import get_registry
+        from app.services.workspace.checkout import Workspaces
+
+        self.entry = Workspaces(get_registry()).adopt(
+            self.bare.as_uri(), "legacy", require_manifest=False
+        )
+
+    def listed(self) -> list[str]:
+        return [a["id"] for a in self.client.get("/api/apps").json()]
+
+    def install(self, url: str, ci: str):
+        return self.client.post(
+            "/api/apps", json={"url": url, "install": {"type": "web", "ci": ci}}
+        )
+
+    def test_a_failed_install_keeps_the_entry_it_did_not_create(self):
+        res = self.install(self.bare.as_uri(), "nope")
+
+        self.assertEqual(res.status_code, 400, res.text)
+        self.assertIn(self.entry.id, self.listed())
+
+    def test_installs_on_an_entry_whose_clone_this_process_lacks(self):
+        shutil.rmtree(self.entry.path)
+
+        res = self.install(self.bare.as_uri(), "github")
+
+        self.assertEqual(res.status_code, 201, res.text)
+        self.assertEqual(res.json()["id"], self.entry.id)
+        self.assertIn("platform.toml", res.json()["installed"])
+        self.assertIn(self.entry.id, self.listed())
+
+    def test_a_failed_install_of_a_new_repository_leaves_nothing(self):
+        other = Path(shutil.copytree(self.bare, self.tmp_path / "other"))
+
+        res = self.install(other.as_uri(), "nope")
+
+        self.assertEqual(res.status_code, 400, res.text)
+        self.assertEqual(self.listed(), [self.entry.id])
+
+
 class DraftsSurviveSyncTest(LegacyImportCase):
     def _import(self) -> str:
         return self.client.post(
