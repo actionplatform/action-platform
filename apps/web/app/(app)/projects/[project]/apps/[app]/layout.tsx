@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { AppScopeMarker } from "@/components/layout/scope";
-import { AppHeader } from "@/features/projects";
-import { AppErrorState } from "@/features/projects";
+import { AppErrorState, AppHeader, NotInstalledBanner } from "@/features/projects";
 import { loadApp } from "@/features/projects/load";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +16,7 @@ export default async function AppLayout({ params, children }: { params: Promise<
     <>
       <AppScopeMarker projectId={view.projectId} projectName={view.projectName} appId={view.appId} appName={view.name} />
       <AppHeader view={view} />
+      {!view.installed && <NotInstalledBanner projectId={view.projectId} appId={view.appId} canInstall={!!view.can["project.manage"]} />}
       <div className="mt-6">{children}</div>
     </>
   );

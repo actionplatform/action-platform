@@ -1,3 +1,4 @@
+import * as Sentry from "@sentry/nextjs";
 import { type Grants } from "@/lib/permissions";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -38,6 +39,7 @@ export const loadApp = cache(async (projectId: string, appId: string): Promise<L
     return { ok: true, view, hosts: hosts.map((h) => ({ id: h.id, name: h.name, kind: h.kind, defaultOwner: h.defaultOwner })), currentHost: app.sourceHostId, releases };
   } catch (e) {
     if (e instanceof ApiError && e.status === 410) notFound();
+    if (!(e instanceof ApiError && e.status < 500)) Sentry.captureException(e, { tags: { surface: "app-layout" }, extra: { projectId, appId } });
     return { ok: false, name: app.name, projectId, reason: e instanceof Error ? e.message : null };
   }
 });

@@ -7,8 +7,10 @@ import { requireOrg } from "@/lib/session";
 import { v1 } from "@/lib/v1";
 import { AdoptionView } from "@/features/projects";
 
-export default async function AdoptionPage({ params }: { params: Promise<{ project: string }> }) {
+export default async function AdoptionPage({ params, searchParams }: { params: Promise<{ project: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { project: projectId } = await params;
+  const query = await searchParams;
+  const only = Array.isArray(query.app) ? query.app[0] : query.app;
   const { session, org } = await requireOrg();
   const project = await projectById(org.id, projectId);
   if (!project) notFound();
@@ -26,7 +28,7 @@ export default async function AdoptionPage({ params }: { params: Promise<{ proje
   return (
     <>
       <PageHeader title={`Adoption · ${project.name}`} description="Bring this project's repositories onto the platform: preview each install plan, then open one pull request per repository." />
-      <AdoptionView projectId={project.id} rows={rows} canManage={!!session.grants["project.manage"]} options={{ types }} />
+      <AdoptionView projectId={project.id} rows={rows} canManage={!!session.grants["project.manage"]} options={{ types }} only={only} />
     </>
   );
 }
