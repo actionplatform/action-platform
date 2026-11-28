@@ -10,7 +10,7 @@ vi.mock("@/lib/v1", () => ({ v1 }));
 
 import { createScope, deleteScope, updateScope } from "./actions";
 
-const scopes = { items: [], kinds: ["aws"], criticalities: ["low"] };
+const scopes = { items: [], kinds: ["aws"], criticalities: ["low"], default_kind: "web" };
 const body = { name: "prod", kind: "aws", criticality: "high" };
 
 beforeEach(() => {
