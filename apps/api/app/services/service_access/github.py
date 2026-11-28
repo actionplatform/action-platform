@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from action_platform.core.service_access import AccessError
 from action_platform.providers.access.github import (
     API_URL,
@@ -25,13 +23,13 @@ NOT_CONNECTED = (
 
 class GitHubConnection:
     def __init__(
-        self, database: Database, sealer: Optional[Sealer], organization_id: str
+        self, database: Database, sealer: Sealer | None, organization_id: str
     ) -> None:
         self.database = database
         self.sealer = sealer
         self.organization_id = organization_id
 
-    def provider(self) -> Optional[GitHubProvider]:
+    def provider(self) -> GitHubProvider | None:
         """The `github` access provider, or None while the organization has no GitHub connection."""
         found = self._resolve()
 
@@ -52,13 +50,13 @@ class GitHubConnection:
 
         return Org(client(token, url), org)
 
-    def branch_protection(self, repo: Optional[str] = None) -> BranchProtection:
+    def branch_protection(self, repo: str | None = None) -> BranchProtection:
         return self.checks().branch_protection(repo)
 
-    def repo_settings(self, repo: Optional[str] = None) -> OrgSettings:
+    def repo_settings(self, repo: str | None = None) -> OrgSettings:
         return self.checks().repo_settings(repo)
 
-    def _resolve(self) -> Optional[tuple[str, str, str, Optional[str]]]:
+    def _resolve(self) -> tuple[str, str, str, str | None] | None:
         with self.database.session() as s:
             reads = FreshCredentials(s, self.sealer)
             hosts = sorted(

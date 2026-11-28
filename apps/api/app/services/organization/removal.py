@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session as DbSession
 
@@ -36,7 +34,7 @@ from app.services.templates import TemplateRepos
 
 class OrganizationRemoval:
     def __init__(
-        self, db: DbSession, sealer: Optional[Sealer], registry: Registry
+        self, db: DbSession, sealer: Sealer | None, registry: Registry
     ) -> None:
         self.db = db
         self.sealer = sealer
@@ -44,7 +42,7 @@ class OrganizationRemoval:
         self.directory = ImportDirectory(db, sealer)
 
     def check(
-        self, organization: Organization, user_id: str, confirm: Optional[str]
+        self, organization: Organization, user_id: str, confirm: str | None
     ) -> None:
         if self.directory.role_in(user_id, organization.id) != "owner":
             raise Forbidden("only an owner can delete the organization")
@@ -58,7 +56,7 @@ class OrganizationRemoval:
         self,
         organization: Organization,
         user_id: str,
-        confirm: Optional[str],
+        confirm: str | None,
         repositories: bool,
     ) -> dict:
         self.check(organization, user_id, confirm)

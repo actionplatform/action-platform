@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy.orm import Session as DbSession
 
@@ -23,8 +23,8 @@ class InsightsService:
     def dashboard(
         self,
         organization_id: str,
-        project_id: Optional[str] = None,
-        app_id: Optional[str] = None,
+        project_id: str | None = None,
+        app_id: str | None = None,
         fresh: bool = False,
     ) -> dict[str, Any]:
         key = f"{organization_id}:{project_id or ''}:{app_id or ''}"
@@ -52,7 +52,7 @@ class InsightsService:
         organization_id: str,
         project_id: str,
         app_id: str,
-        kind: Optional[str] = None,
+        kind: str | None = None,
         limit: int = 50,
     ) -> list[dict[str, Any]]:
         if kind and kind not in EVENT_KINDS:

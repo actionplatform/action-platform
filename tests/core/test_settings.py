@@ -137,4 +137,4 @@ class LazySettingsTest(TempCase):
 
     def test_an_unknown_setting_is_an_attribute_error(self):
         with self.assertRaises(AttributeError):
-            Settings().NOT_A_SETTING
+            _ = Settings().NOT_A_SETTING

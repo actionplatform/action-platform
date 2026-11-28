@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 from action_platform.core.context import Context
 
@@ -26,11 +26,11 @@ class OperationResult:
 
     ok: bool
     detail: str = ""
-    external_ref: Optional[str] = None
+    external_ref: str | None = None
     data: dict[str, Any] = field(default_factory=dict)
 
     @property
-    def state(self) -> Optional[str]:
+    def state(self) -> str | None:
         found = self.data.get("state")
 
         return found if found in STATES else None
@@ -44,7 +44,7 @@ class OperationResult:
         }
 
     @classmethod
-    def of(cls, raw: Optional[dict[str, Any]]) -> Optional["OperationResult"]:
+    def of(cls, raw: dict[str, Any] | None) -> OperationResult | None:
         if not raw:
             return None
 
@@ -71,14 +71,14 @@ class OperationContext:
     operation: str = ""
     deployment_id: str = ""
     step: int = 0
-    external_ref: Optional[str] = None
+    external_ref: str | None = None
     data: dict[str, Any] = field(default_factory=dict)
 
     @property
     def env(self) -> dict[str, str]:
         return self.deploy.env
 
-    def identity_token(self, audience: str) -> Optional[str]:
+    def identity_token(self, audience: str) -> str | None:
         return self.deploy.identity_token(audience)
 
 

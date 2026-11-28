@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import quote, urlencode
 
 from action_platform.core.exception import ProviderError
@@ -57,7 +57,7 @@ class GithubProvider(HostProvider):
             f"{self.web_base(app)}/api/v3" if app.base_url else "https://api.github.com"
         )
 
-    def stored_base_url(self, app: OAuthApp) -> Optional[str]:
+    def stored_base_url(self, app: OAuthApp) -> str | None:
         return self.api_base(app) if app.base_url else None
 
     def authorize_url(self, app: OAuthApp, origin: str, state: str) -> str:
@@ -73,7 +73,7 @@ class GithubProvider(HostProvider):
 
     def exchange_code(
         self, app: OAuthApp, origin: str, code: str
-    ) -> tuple[str, Optional[str], Optional[datetime]]:
+    ) -> tuple[str, str | None, datetime | None]:
         data = http.post_form(
             f"{self.web_base(app)}/login/oauth/access_token",
             {
@@ -88,7 +88,7 @@ class GithubProvider(HostProvider):
 
     def refresh(
         self, app: OAuthApp, refresh_token: str
-    ) -> tuple[str, Optional[str], Optional[datetime]]:
+    ) -> tuple[str, str | None, datetime | None]:
         data = http.post_form(
             f"{self.web_base(app)}/login/oauth/access_token",
             {
@@ -101,7 +101,7 @@ class GithubProvider(HostProvider):
 
         return TokenResponse(data).read()
 
-    def identity(self, app: OAuthApp, access_token: str) -> tuple[str, Optional[str]]:
+    def identity(self, app: OAuthApp, access_token: str) -> tuple[str, str | None]:
         user = http.get_json(
             f"{self.api_base(app)}/user", {"authorization": f"Bearer {access_token}"}
         )
@@ -111,7 +111,7 @@ class GithubProvider(HostProvider):
 
         return user["login"], user.get("name")
 
-    def subject(self, app: OAuthApp, access_token: str) -> Optional[str]:
+    def subject(self, app: OAuthApp, access_token: str) -> str | None:
         user = http.get_json(
             f"{self.api_base(app)}/user", {"authorization": f"Bearer {access_token}"}
         )
@@ -153,7 +153,7 @@ class GithubProvider(HostProvider):
 
         return data
 
-    def app_exists(self, slug: str) -> Optional[bool]:
+    def app_exists(self, slug: str) -> bool | None:
         """Whether the GitHub App is still on GitHub: None when GitHub cannot say."""
         status, _ = Probe(
             {
@@ -167,15 +167,13 @@ class GithubProvider(HostProvider):
 
         return False if status == 404 else None
 
-    def owner(self, access_token: str, installation_id: Optional[str]) -> Optional[str]:
+    def owner(self, access_token: str, installation_id: str | None) -> str | None:
         if not installation_id:
             return None
 
         return self.installation_owner(access_token, installation_id)
 
-    def installation_owner(
-        self, access_token: str, installation_id: str
-    ) -> Optional[str]:
+    def installation_owner(self, access_token: str, installation_id: str) -> str | None:
         """The account an installation id belongs to."""
         try:
             data = http.get_json(
@@ -197,7 +195,7 @@ class GithubProvider(HostProvider):
             None,
         )
 
-    def access(self, creds: Credentials, app_slug: Optional[str]) -> AccessReport:
+    def access(self, creds: Credentials, app_slug: str | None) -> AccessReport:
         api = (creds.base_url or "").rstrip("/") or "https://api.github.com"
         probe = Probe(
             {

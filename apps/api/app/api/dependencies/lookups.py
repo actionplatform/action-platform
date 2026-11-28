@@ -1,19 +1,16 @@
 """Rows a route needs to find or shape before answering."""
 
-from typing import Optional
-
 from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.db.models import Organization, PullRequest, Release
-from app.schemas import integrations as hosts
-from app.schemas import projects
-from app.schemas.common import page_bounds
-from app.services.access.caller import Caller
 from app.repositories.projects import ProjectsRepository
 from app.repositories.releases import ReadinessStore
 from app.repositories.scopes import ScopeStore
+from app.schemas import integrations as hosts, projects
+from app.schemas.common import page_bounds
+from app.services.access.caller import Caller
 
 
 def org_dict(organization: Organization) -> dict:
@@ -106,7 +103,7 @@ def pull_requests_page(
 
 
 def imports_of(
-    db: DbSession, app_id: str, errors: Optional[dict] = None
+    db: DbSession, app_id: str, errors: dict | None = None
 ) -> projects.Imports:
     releases = db.scalars(
         select(Release)

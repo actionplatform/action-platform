@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import os
 import tempfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Mapping, Optional
 from urllib.parse import quote
 
 Env = Mapping[str, str]
@@ -19,7 +19,7 @@ Env = Mapping[str, str]
 CACHE = Path.home() / ".cache" / "action-platform"
 
 
-def secret(*names: str, env: Optional[Env] = None) -> str:
+def secret(*names: str, env: Env | None = None) -> str:
     """The first of `names` set in `env` (default: the process environment) — `<NAME>_FILE` first, a path whose content is the value (Docker and Kubernetes secrets), then `<NAME>` itself."""
     env = os.environ if env is None else env
 
@@ -40,7 +40,7 @@ def secret(*names: str, env: Optional[Env] = None) -> str:
     return ""
 
 
-def database_url_from_parts(env: Optional[Env] = None) -> str:
+def database_url_from_parts(env: Env | None = None) -> str:
     """`AP_DB_HOST`, `AP_DB_PORT`, `AP_DB_NAME`, `AP_DB_USER` and `AP_DB_PASSWORD` (or `_FILE`) assembled into a URL, for a deployment that keeps the password out of the environment."""
     env = os.environ if env is None else env
     host = env.get("AP_DB_HOST")
@@ -62,7 +62,7 @@ class TemplatesConfig:
 
     repo: str = "https://github.com/actionplatform/templates.git"
     ref: str = "main"
-    dir: Optional[str] = None
+    dir: str | None = None
     index_url: str = (
         "https://raw.githubusercontent.com/actionplatform/templates/main/index.json"
     )
@@ -73,7 +73,7 @@ class TemplatesConfig:
     cache: Path = CACHE / "templates"
 
     @classmethod
-    def from_env(cls, env: Env) -> "TemplatesConfig":
+    def from_env(cls, env: Env) -> TemplatesConfig:
         ref = env.get("ACTION_PLATFORM_TEMPLATES_REF", cls.ref)
 
         return cls(
@@ -99,7 +99,7 @@ class WorkspacesConfig:
     ttl: int = 15
 
     @classmethod
-    def from_env(cls, env: Env) -> "WorkspacesConfig":
+    def from_env(cls, env: Env) -> WorkspacesConfig:
         return cls(
             root=Path(env.get("AP_WORKSPACES") or cls.root),
             ttl=int(env.get("AP_WORKSPACE_TTL", "15")),
@@ -117,7 +117,7 @@ class GitConfig:
     author_email: str = "cloud@actionplatform.io"
 
     @classmethod
-    def from_env(cls, env: Env) -> "GitConfig":
+    def from_env(cls, env: Env) -> GitConfig:
         return cls(
             allow_file_urls=env.get("AP_ALLOW_FILE_URLS") == "1",
             allow_insecure_http=env.get("AP_ALLOW_INSECURE_HTTP") == "1",
@@ -135,13 +135,13 @@ class GitConfig:
 class SourceTokens:
     """Code-host credentials of the machine the CLI runs on."""
 
-    github: Optional[str] = None
-    gitlab: Optional[str] = None
-    bitbucket: Optional[str] = None
-    bitbucket_username: Optional[str] = None
+    github: str | None = None
+    gitlab: str | None = None
+    bitbucket: str | None = None
+    bitbucket_username: str | None = None
 
     @classmethod
-    def from_env(cls, env: Env) -> "SourceTokens":
+    def from_env(cls, env: Env) -> SourceTokens:
         return cls(
             github=env.get("ACTION_PLATFORM_GITHUB_TOKEN") or env.get("GH_TOKEN"),
             gitlab=env.get("ACTION_PLATFORM_GITLAB_TOKEN") or env.get("GITLAB_TOKEN"),
@@ -149,14 +149,14 @@ class SourceTokens:
             bitbucket_username=env.get("ACTION_PLATFORM_BITBUCKET_USERNAME"),
         )
 
-    def token(self, kind: str) -> Optional[str]:
+    def token(self, kind: str) -> str | None:
         return {
             "github": self.github,
             "gitlab": self.gitlab,
             "bitbucket": self.bitbucket,
         }.get(kind)
 
-    def username(self, kind: str) -> Optional[str]:
+    def username(self, kind: str) -> str | None:
         return self.bitbucket_username if kind == "bitbucket" else None
 
 
@@ -176,7 +176,7 @@ class ApiConfig:
     platform_connections: tuple[str, ...] = ()
 
     @classmethod
-    def from_env(cls, env: Env) -> "ApiConfig":
+    def from_env(cls, env: Env) -> ApiConfig:
         return cls(
             platform_connections=tuple(
                 s.strip().lower()
@@ -203,7 +203,7 @@ class DatabaseConfig:
     auto_migrate: bool = True
 
     @classmethod
-    def from_env(cls, env: Env) -> "DatabaseConfig":
+    def from_env(cls, env: Env) -> DatabaseConfig:
         return cls(
             url=secret("AP_DATABASE_URL", "DATABASE_URL", env=env)
             or database_url_from_parts(env),
@@ -223,7 +223,7 @@ class ObservabilityConfig:
     traces_sample_rate: float = 0.1
 
     @classmethod
-    def from_env(cls, env: Env) -> "ObservabilityConfig":
+    def from_env(cls, env: Env) -> ObservabilityConfig:
         return cls(
             dsn=env.get("AP_SENTRY_DSN", ""),
             environment=env.get("AP_SENTRY_ENVIRONMENT", "production"),

@@ -10,7 +10,6 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 from action_platform.plugins.registry import PluginError
 from action_platform.plugins.state import PluginState
@@ -34,7 +33,7 @@ class IndexEntry:
         return f"{self.pypi}=={self.latest}" if self.latest else self.pypi
 
     @classmethod
-    def from_row(cls, row: dict) -> "IndexEntry":
+    def from_row(cls, row: dict) -> IndexEntry:
         return cls(
             slug=row.get("name") or "",
             pypi=row.get("pypi") or "",
@@ -47,7 +46,7 @@ class IndexEntry:
         )
 
 
-def fetch(url: str) -> Optional[dict]:
+def fetch(url: str) -> dict | None:
     try:
         with urllib.request.urlopen(url, timeout=TIMEOUT) as res:
             return json.loads(res.read())
@@ -77,7 +76,7 @@ SPEC = re.compile(
 class PipInstaller:
     """pip on the running interpreter; `target` set installs into that directory instead of site-packages."""
 
-    def __init__(self, target: Optional[str] = None) -> None:
+    def __init__(self, target: str | None = None) -> None:
         self.target = target
 
     def run(self, *args: str) -> str:

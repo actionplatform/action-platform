@@ -3,20 +3,20 @@
 import asyncio
 import json
 import unittest
-from unittest import mock
 from pathlib import Path
+from unittest import mock
 
 from action_platform.abc import Connection, Plugin
 from action_platform.core.flow import gitflow
-from action_platform.core.wiring import wired
 from action_platform.core.scaffold.catalog import Matrix, with_plugin_clouds
+from action_platform.core.wiring import wired
 from action_platform.plugins import (
     Credential,
     FileOptions,
     Loaded,
     PluginError,
-    PluginState,
     Plugins,
+    PluginState,
     registry,
 )
 from tests.mcp.support import HAS_MCP
@@ -230,8 +230,8 @@ class PluginsTest(TempCase):
 
 class PlainOverlayTest(TempCase):
     def test_an_overlay_without_cookiecutter_is_copied_as_is(self):
-        from action_platform.core.scaffold.scaffolder import apply_cloud
         from action_platform.core.scaffold.catalog import Cloud
+        from action_platform.core.scaffold.scaffolder import apply_cloud
 
         root = Path(self.tmp_path) / "overlays"
         (root / "cloud" / "plain" / "deploy").mkdir(parents=True)
@@ -271,7 +271,7 @@ class OptionsTest(TempCase):
         self.assertEqual(options.all(), {"retries": 3})
 
     def test_the_surface_carries_the_plugin_options(self):
-        from action_platform.plugins import FileOptions, Loaded, PluginState, Plugins
+        from action_platform.plugins import FileOptions, Loaded, Plugins, PluginState
 
         seen = {}
 

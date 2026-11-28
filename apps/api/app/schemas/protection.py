@@ -1,7 +1,5 @@
 """Git-flow enforced on the code host: each rule's state, the app's setting and the organization's default."""
 
-from typing import Optional
-
 from pydantic import BaseModel
 
 from app.schemas.common import UtcDateTime
@@ -26,11 +24,11 @@ class ProtectionState(BaseModel):
     checks: list[str] = []
     rules: list[ProtectionRule] = []
     drift: list[str] = []
-    error: Optional[str] = None
-    changed_by: Optional[str] = None
-    bypass: Optional[str] = None
-    fix: Optional[ProtectionFix] = None
-    unavailable: Optional[str] = None
+    error: str | None = None
+    changed_by: str | None = None
+    bypass: str | None = None
+    fix: ProtectionFix | None = None
+    unavailable: str | None = None
 
 
 class Protection(BaseModel):
@@ -38,14 +36,14 @@ class Protection(BaseModel):
     source: str
     organization_default: bool
     branches: list[str] = []
-    state: Optional[ProtectionState] = None
-    checked_at: Optional[UtcDateTime] = None
-    applied_at: Optional[UtcDateTime] = None
-    job_id: Optional[str] = None
+    state: ProtectionState | None = None
+    checked_at: UtcDateTime | None = None
+    applied_at: UtcDateTime | None = None
+    job_id: str | None = None
 
 
 class ProtectionRequest(BaseModel):
-    enforce: Optional[bool] = None
+    enforce: bool | None = None
 
 
 class ProtectionDefault(BaseModel):

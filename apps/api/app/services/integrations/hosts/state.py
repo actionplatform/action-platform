@@ -7,7 +7,7 @@ import hmac
 import json
 import secrets
 import time
-from typing import Any, Optional
+from typing import Any
 
 from app.core.auth.secrets import Secrets
 
@@ -20,7 +20,7 @@ class OAuthState:
     def __init__(self, secrets: Secrets) -> None:
         self.key = secrets.subkey("oauth-state")
 
-    def sign(self, organization_id: str, return_to: str, user_id: Optional[str]) -> str:
+    def sign(self, organization_id: str, return_to: str, user_id: str | None) -> str:
         payload = self._encode(
             json.dumps(
                 {
@@ -36,9 +36,7 @@ class OAuthState:
 
         return f"{payload}.{self._mac(payload)}"
 
-    def verify(
-        self, raw: Optional[str], user_id: Optional[str]
-    ) -> Optional[dict[str, Any]]:
+    def verify(self, raw: str | None, user_id: str | None) -> dict[str, Any] | None:
         if not raw or "." not in raw:
             return None
 

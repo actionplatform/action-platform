@@ -6,6 +6,7 @@ import unittest
 
 from action_platform.settings import settings
 from action_platform.testing.fixtures import TempCase, git
+from app.repositories.base import DirectoryError
 from tests.support import migrated_url, plug_ci_server, seeded_repo
 
 try:
@@ -504,32 +505,28 @@ class MatrixTest(GateCase):
                 }
             ],
         )
-        with self.assertRaises(Exception):
-            with self.app.state.db.session() as s:
-                IntegrationsDirectory(s).source_spec_by_name(self.org["id"], "other")
+        with self.assertRaises(DirectoryError), self.app.state.db.session() as s:
+            IntegrationsDirectory(s).source_spec_by_name(self.org["id"], "other")
 
     def test_a_plugins_slug_names_the_official_catalog(self):
         from pathlib import Path
         from unittest import mock
 
+        from action_platform.core import extensions
         from app.services.integrations.hosts.directory import IntegrationsDirectory
 
-        from action_platform.core import extensions
-
-        with mock.patch.object(
-            extensions.current(), "overlay_roots", lambda: [("dokploy", Path("."))]
+        with (
+            mock.patch.object(
+                extensions.current(), "overlay_roots", lambda: [("dokploy", Path("."))]
+            ),
+            self.app.state.db.session() as s,
         ):
-            with self.app.state.db.session() as s:
-                directory = IntegrationsDirectory(s)
-                self.assertIsNone(
-                    directory.source_spec_by_name(self.org["id"], "dokploy")
-                )
-                self.assertIsNone(
-                    directory.source_spec_by_name(self.org["id"], "official")
-                )
+            directory = IntegrationsDirectory(s)
+            self.assertIsNone(directory.source_spec_by_name(self.org["id"], "dokploy"))
+            self.assertIsNone(directory.source_spec_by_name(self.org["id"], "official"))
 
-                with self.assertRaises(Exception):
-                    directory.source_spec_by_name(self.org["id"], "other")
+            with self.assertRaises(DirectoryError):
+                directory.source_spec_by_name(self.org["id"], "other")
 
 
 class CatalogAndPreviewTest(GateCase):

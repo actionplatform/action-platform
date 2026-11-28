@@ -2,13 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
-from action_platform.core.service_access.provider import (
-    AccessError,
-    AccessProvider as Provider,
-    Directory,
-)
 from action_platform.core.service_access.models import (
     Audit,
     Change,
@@ -19,6 +12,11 @@ from action_platform.core.service_access.models import (
     Who,
 )
 from action_platform.core.service_access.policy import bootstrap, desired, diff, sources
+from action_platform.core.service_access.provider import (
+    AccessError,
+    AccessProvider as Provider,
+    Directory,
+)
 from action_platform.core.service_access.spec import Grant, Mapping, Op, Person, spec
 
 
@@ -27,13 +25,13 @@ class Access:
         self,
         directory: Directory,
         providers: dict[str, Provider],
-        errors: Optional[dict[str, str]] = None,
+        errors: dict[str, str] | None = None,
     ) -> None:
         self.directory = directory
         self.providers = providers
         self.unavailable = dict(errors or {})
 
-    def audit(self, service: Optional[str] = None) -> Audit:
+    def audit(self, service: str | None = None) -> Audit:
         mapping, people = self.directory.load(), self.directory.people()
         providers = self._pick(service)
         live, errors = self._live(providers)
@@ -95,7 +93,7 @@ class Access:
             services=rows,
         )
 
-    def who(self, person: Optional[str] = None, service: Optional[str] = None) -> Who:
+    def who(self, person: str | None = None, service: str | None = None) -> Who:
         if not person and not service:
             raise AccessError("name a person (email) or a service")
 
@@ -141,10 +139,10 @@ class Access:
 
     def sync(
         self,
-        service: Optional[str] = None,
+        service: str | None = None,
         apply: bool = False,
         reimport: bool = False,
-        links: Optional[dict[str, dict[str, str]]] = None,
+        links: dict[str, dict[str, str]] | None = None,
     ) -> Plan:
         mapping, people = self.directory.load(), self.directory.people()
         providers = self._pick(service)
@@ -197,7 +195,7 @@ class Access:
         service: str,
         resource: str,
         level: str,
-        account: Optional[str] = None,
+        account: str | None = None,
         apply: bool = False,
     ) -> Plan:
         provider = self._provider(service)
@@ -361,7 +359,7 @@ class Access:
     ) -> list[Change]:
         return self._run(provider, ops, live, False)
 
-    def _ready(self, service: Optional[str] = None) -> tuple[Mapping, list[Person]]:
+    def _ready(self, service: str | None = None) -> tuple[Mapping, list[Person]]:
         mapping = self.directory.load()
         missing = service not in mapping.imported if service else not mapping.imported
 
@@ -385,7 +383,7 @@ class Access:
 
         return live, errors
 
-    def _pick(self, service: Optional[str]) -> dict[str, Provider]:
+    def _pick(self, service: str | None) -> dict[str, Provider]:
         if service is None:
             return dict(self.providers)
 
@@ -399,7 +397,7 @@ class Access:
 
         return {kind: list(levels) for kind, levels in provider.levels.items()}
 
-    def _missing(self, service: Optional[str]) -> set[str]:
+    def _missing(self, service: str | None) -> set[str]:
         return {s for s in self.unavailable if service in (None, s)}
 
     def _provider(self, service: str) -> Provider:
@@ -434,7 +432,7 @@ class Access:
             member=any(p.email == person.email for p in people),
         )
 
-    def _row(self, g: Grant, person: Optional[str], source: Optional[str]) -> GrantRow:
+    def _row(self, g: Grant, person: str | None, source: str | None) -> GrantRow:
         return GrantRow(
             service=g.service,
             account=g.account,

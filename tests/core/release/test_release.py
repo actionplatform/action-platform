@@ -150,9 +150,11 @@ class FailureTest(ReleaseCase):
     def test_a_failed_commit_undoes_the_writes_and_keeps_the_cause(self):
         cause = self.refused("commit", "hook said no")
 
-        with mock.patch.object(self.releaser.repo, "commit", side_effect=cause):
-            with self.assertRaisesRegex(ReleaseError, "hook said no") as caught:
-                self.releaser.release("patch")
+        with (
+            mock.patch.object(self.releaser.repo, "commit", side_effect=cause),
+            self.assertRaisesRegex(ReleaseError, "hook said no") as caught,
+        ):
+            self.releaser.release("patch")
 
         self.assertIs(caught.exception.__cause__, cause)
         self.assertEqual((self.repo / "LAST_VERSION").read_text(), "0.3.1\n")
@@ -161,19 +163,21 @@ class FailureTest(ReleaseCase):
     def test_a_failed_push_drops_the_tag_and_the_commit(self):
         cause = self.refused("push", "rejected")
 
-        with mock.patch.object(self.releaser.repo, "push", side_effect=cause):
-            with self.assertRaisesRegex(
-                ReleaseError, "nothing was published"
-            ) as caught:
-                self.releaser.release("patch")
+        with (
+            mock.patch.object(self.releaser.repo, "push", side_effect=cause),
+            self.assertRaisesRegex(ReleaseError, "nothing was published") as caught,
+        ):
+            self.releaser.release("patch")
 
         self.assertIs(caught.exception.__cause__, cause)
         self.assertNotIn("v0.3.2", Repository(self.repo).tags())
         self.assertEqual(run(self.repo, "rev-parse", "HEAD"), self.before)
 
     def test_an_unexpected_error_is_not_disguised_as_a_release_error(self):
-        with mock.patch.object(
-            self.releaser.repo, "push", side_effect=RuntimeError("bug")
+        with (
+            mock.patch.object(
+                self.releaser.repo, "push", side_effect=RuntimeError("bug")
+            ),
+            self.assertRaisesRegex(RuntimeError, "bug"),
         ):
-            with self.assertRaisesRegex(RuntimeError, "bug"):
-                self.releaser.release("patch")
+            self.releaser.release("patch")

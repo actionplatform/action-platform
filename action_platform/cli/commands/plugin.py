@@ -106,7 +106,7 @@ def install(
             "check the package's entry points"
         )
 
-        raise typer.Exit(1)
+        raise typer.Exit(1) from None
 
     state.record(slug, loaded.version, loaded.package)
     state.set_enabled(slug, True)

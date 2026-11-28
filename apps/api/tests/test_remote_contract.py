@@ -6,8 +6,7 @@ import inspect
 import re
 import unittest
 
-from action_platform.remote import client as remote_client
-from action_platform.remote import schemas
+from action_platform.remote import client as remote_client, schemas
 from action_platform.testing.fixtures import TempCase
 from tests.support import migrated_url
 
@@ -127,7 +126,7 @@ class RemoteContractTest(TempCase):
 
             extra = set(model.model_fields) - set(api.get("properties", {}))
 
-            if extra and not model.model_config.get("extra") == "allow":
+            if extra and model.model_config.get("extra") != "allow":
                 problems.append(f"{name}: fields the API never sends: {sorted(extra)}")
 
             for required in api.get("required", []):

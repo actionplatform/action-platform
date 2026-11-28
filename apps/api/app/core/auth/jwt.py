@@ -50,10 +50,10 @@ def decode(token: str, key: bytes, issuer: str, audience: str) -> dict[str, Any]
     if claims.get("iss") != issuer or claims.get("aud") != audience:
         return None
 
-    if isinstance(claims.get("nbf"), (int, float)) and claims["nbf"] > time.time() + 10:
+    if isinstance(claims.get("nbf"), int | float) and claims["nbf"] > time.time() + 10:
         return None
 
-    if not isinstance(claims.get("exp"), (int, float)) or claims["exp"] <= time.time():
+    if not isinstance(claims.get("exp"), int | float) or claims["exp"] <= time.time():
         return None
 
     return claims

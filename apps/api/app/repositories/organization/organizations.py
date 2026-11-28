@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from sqlalchemy import func, select
 
 from action_platform.core.access import ROLES, normalize_role
@@ -24,9 +22,7 @@ from app.repositories.base import (
 
 
 class OrganizationsReads(DirectoryBase):
-    def organizations_of(
-        self, user_id: str
-    ) -> list[tuple[Organization, Optional[str]]]:
+    def organizations_of(self, user_id: str) -> list[tuple[Organization, str | None]]:
         rows = self.db.execute(
             select(Organization, Member.role)
             .join(Member, Member.organization_id == Organization.id)
@@ -36,7 +32,7 @@ class OrganizationsReads(DirectoryBase):
 
         return [(organization, normalize_role(role)) for organization, role in rows]
 
-    def organization(self, id_or_slug: str) -> Optional[Organization]:
+    def organization(self, id_or_slug: str) -> Organization | None:
         found = self.db.scalar(
             select(Organization).where(
                 (Organization.id == id_or_slug) | (Organization.slug == id_or_slug)
@@ -55,7 +51,7 @@ class OrganizationsReads(DirectoryBase):
             .where(OrganizationSlugAlias.slug == id_or_slug)
         )
 
-    def slug_owner(self, slug: str) -> Optional[str]:
+    def slug_owner(self, slug: str) -> str | None:
         return self.db.scalar(
             select(Organization.id).where(Organization.slug == slug)
         ) or self.db.scalar(
@@ -77,7 +73,7 @@ class OrganizationsReads(DirectoryBase):
             )
         }
 
-    def role_in(self, user_id: str, organization_id: str) -> Optional[str]:
+    def role_in(self, user_id: str, organization_id: str) -> str | None:
         return normalize_role(
             self.db.scalar(
                 select(Member.role).where(

@@ -83,8 +83,8 @@ class OrganizationRemovalTest(GateCase):
         from app.core.db.models import Organization
         from app.repositories.workspace.source import get_registry
         from app.services.deployments import DeploymentsService
-        from app.services.jobs.handlers import JobHandlers
         from app.services.jobs import JobQueue
+        from app.services.jobs.handlers import JobHandlers
 
         self.register()
         res = self.client.delete(

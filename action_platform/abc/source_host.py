@@ -28,6 +28,8 @@ class SourceHost(ABC):
     """SourceHost"""
 
     name: str
+    repo: str
+    token: str | None
 
     @abstractmethod
     def detect(self, remote_url: str) -> bool:

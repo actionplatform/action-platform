@@ -28,7 +28,7 @@ class Repository(Sync, Tags, History, WorkingCopy):
     @classmethod
     def init(
         cls, path: Path, branch: str = "main", runner: GitRunner = subprocess_git
-    ) -> "Repository":
+    ) -> Repository:
         repo = cls(path, runner)
         repo.run(["init", "-q", "-b", branch])
 
@@ -42,7 +42,7 @@ class Repository(Sync, Tags, History, WorkingCopy):
         depth: int | None = None,
         branch: str | None = None,
         runner: GitRunner = subprocess_git,
-    ) -> "Repository":
+    ) -> Repository:
         args = ["clone", "--quiet"]
 
         if depth:

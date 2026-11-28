@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any
 
 from pydantic import Field
 
 from action_platform.core.service_access.models import Audit, Plan, Who
-from action_platform.mcp.annotations import DESTRUCTIVE, READ_ONLY, REACHES_OUT, tool
+from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import OrgId
 from action_platform.remote.client import Remote
 
@@ -32,9 +32,7 @@ Apply = Annotated[
 def register(mcp: Any, remote: Remote) -> None:
     @tool(mcp, annotations=READ_ONLY)
     def access_audit(
-        service: Annotated[
-            Optional[str], Field(description="Only this service")
-        ] = None,
+        service: Annotated[str | None, Field(description="Only this service")] = None,
         organization: OrgId = None,
     ) -> Audit:
         """Drift per service: what each service holds against what the organization's members, roles and teams ask for — what a sync would change, members with no account linked, accounts that belong to no member, and the resources and levels each service grants. Needs org.manage."""
@@ -43,13 +41,13 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(mcp, annotations=READ_ONLY)
     def access_who(
         person: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="A member's email: their accounts and access on every service"
             ),
         ] = None,
         service: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="A service: every account with access there and the member it belongs to"
             ),
@@ -74,7 +72,7 @@ def register(mcp: Any, remote: Remote) -> None:
             Field(description="One of the levels access_audit lists for that kind"),
         ],
         account: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="The person's account on the service (login, user id or email) when the mapping has none yet"
             ),
@@ -121,9 +119,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(mcp, annotations=DESTRUCTIVE)
     def access_sync(
-        service: Annotated[
-            Optional[str], Field(description="Only this service")
-        ] = None,
+        service: Annotated[str | None, Field(description="Only this service")] = None,
         apply: Apply = False,
         reimport: Annotated[
             bool,
@@ -132,7 +128,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = False,
         links: Annotated[
-            Optional[dict[str, dict[str, str]]],
+            dict[str, dict[str, str]] | None,
             Field(
                 description="With an import: {member email: {service: account}} for accounts that are not the member's email (GitHub logins, Jenkins ids)"
             ),

@@ -1,14 +1,9 @@
-from typing import Optional
-
 from fastapi import APIRouter, Depends, Request
 
-from app.schemas.projects import (
-    AddAppRequest,
-    InitRequest,
-    InitResult,
-    PushRequest,
-    PushResult,
-    SyncRequest,
+from app.api.dependencies import (
+    AppsDep,
+    SnapshotDep,
+    legacy_surface,
 )
 from app.schemas.apps import (
     AppDetail,
@@ -19,10 +14,13 @@ from app.schemas.apps import (
     GitflowReport,
     Release,
 )
-from app.api.dependencies import (
-    legacy_surface,
-    AppsDep,
-    SnapshotDep,
+from app.schemas.projects import (
+    AddAppRequest,
+    InitRequest,
+    InitResult,
+    PushRequest,
+    PushResult,
+    SyncRequest,
 )
 
 router = APIRouter(
@@ -78,7 +76,7 @@ def remove_app(
 def sync_app(
     id: str,
     apps: AppsDep,
-    body: Optional[SyncRequest] = None,
+    body: SyncRequest | None = None,
 ) -> AppEntry:
     return apps.sync(
         id, body.credentials if body else None, reset=bool(body and body.reset)

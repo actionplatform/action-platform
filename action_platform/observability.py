@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 try:
     import sentry_sdk
 except ImportError:
@@ -14,7 +12,7 @@ from action_platform.options import ObservabilityConfig
 
 
 def observe(
-    component: str, config: ObservabilityConfig, version: Optional[str] = None
+    component: str, config: ObservabilityConfig, version: str | None = None
 ) -> bool:
     """Start Sentry for `component` with the `config` its entry point read; an empty dsn or a missing SDK leaves it off."""
     if not config.dsn:

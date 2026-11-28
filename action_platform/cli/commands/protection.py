@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 import typer
 from pydantic import BaseModel
 
@@ -34,7 +32,7 @@ def status(
 @app.command("apply")
 def apply(
     id: str = typer.Argument(..., help="App id from the platform's app list"),
-    enforce: Optional[bool] = typer.Option(
+    enforce: bool | None = typer.Option(
         None,
         "--enforce/--no-enforce",
         help="Keep the rules enforced (a job applies them, then reapplies on drift), or stop; omitted applies once, now",

@@ -1,12 +1,11 @@
 """Projects, apps and the registry behind them: what the platform manages."""
 
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import (
     DateTime,
-    Index,
     ForeignKey,
+    Index,
     Integer,
     Text,
     func,
@@ -26,8 +25,8 @@ class Project(Base):
     )
     name: Mapped[str] = mapped_column(Text, nullable=False)
     slug: Mapped[str] = mapped_column(SHORT, nullable=False)
-    description: Mapped[Optional[str]] = mapped_column(Text)
-    team_id: Mapped[Optional[str]] = mapped_column(KEY)
+    description: Mapped[str | None] = mapped_column(Text)
+    team_id: Mapped[str | None] = mapped_column(KEY)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )
@@ -44,15 +43,15 @@ class App(Base):
     )
     registry_id: Mapped[str] = mapped_column(SHORT, nullable=False, unique=True)
     name: Mapped[str] = mapped_column(Text, nullable=False)
-    source_host_id: Mapped[Optional[str]] = mapped_column(KEY)
-    ci_host_id: Mapped[Optional[str]] = mapped_column(KEY)
+    source_host_id: Mapped[str | None] = mapped_column(KEY)
+    ci_host_id: Mapped[str | None] = mapped_column(KEY)
     ci_job: Mapped[str] = mapped_column(
         Text, nullable=False, default="", server_default=""
     )
-    last_synced_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    next_sync_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    last_change_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    last_webhook_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    last_synced_at: Mapped[datetime | None] = mapped_column(DateTime)
+    next_sync_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_change_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_webhook_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )
@@ -68,13 +67,13 @@ class AppAdoption(Base):
         KEY, ForeignKey("app.id", ondelete="CASCADE"), primary_key=True
     )
     state: Mapped[str] = mapped_column(SHORT, nullable=False)
-    reason: Mapped[Optional[str]] = mapped_column(Text)
-    language: Mapped[Optional[str]] = mapped_column(SHORT)
-    ci: Mapped[Optional[str]] = mapped_column(SHORT)
-    version: Mapped[Optional[str]] = mapped_column(SHORT)
-    branch: Mapped[Optional[str]] = mapped_column(SHORT)
-    pull_request_number: Mapped[Optional[int]] = mapped_column(Integer)
-    pull_request_url: Mapped[Optional[str]] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(Text)
+    language: Mapped[str | None] = mapped_column(SHORT)
+    ci: Mapped[str | None] = mapped_column(SHORT)
+    version: Mapped[str | None] = mapped_column(SHORT)
+    branch: Mapped[str | None] = mapped_column(SHORT)
+    pull_request_number: Mapped[int | None] = mapped_column(Integer)
+    pull_request_url: Mapped[str | None] = mapped_column(Text)
     checked_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )
@@ -106,7 +105,7 @@ class Draft(Base):
 
     registry_id: Mapped[str] = mapped_column(KEY, primary_key=True)
     path: Mapped[str] = mapped_column(Text, primary_key=True)
-    content: Mapped[Optional[str]] = mapped_column(Text)
+    content: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )

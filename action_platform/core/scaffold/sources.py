@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 import subprocess
 from dataclasses import dataclass
-import re
 from pathlib import Path
 
 from action_platform.abc.template_store import TemplateStore
@@ -21,7 +21,6 @@ from action_platform.core.flow.git import (
 from action_platform.logging import logger
 from action_platform.options import CACHE, TemplatesConfig
 
-
 URL = re.compile(r"^https://[A-Za-z0-9.-]+(:\d+)?/[^\s]+$")
 
 
@@ -35,7 +34,7 @@ class TemplateSource:
     owner: str = ""
 
     @classmethod
-    def parse(cls, spec: str, name: str = "") -> "TemplateSource":
+    def parse(cls, spec: str, name: str = "") -> TemplateSource:
         """`url[@ref]`; a local path is accepted as well."""
         url, _, ref = spec.rpartition("@")
 

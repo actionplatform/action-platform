@@ -6,9 +6,9 @@ import os
 import shutil
 import subprocess
 
+from action_platform.core import rest
 from action_platform.core.exception import ProviderError, TemplateError
 from action_platform.options import SourceTokens
-from action_platform.core import rest
 
 LICENSES = ("none", "mit", "apache-2.0")
 HOSTS = ("github", "gitlab", "bitbucket")

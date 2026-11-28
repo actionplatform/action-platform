@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, cast
 
-from action_platform.abc.source_host import SupportsRepoCreation
+from action_platform.abc.source_host import SourceHost, SupportsRepoCreation
 from action_platform.core import wiring
 from action_platform.core.config import Config
 from action_platform.core.exception import TemplateError
@@ -43,7 +43,7 @@ class Publisher:
 
         if not isinstance(config.source_host, SupportsRepoCreation):
             raise TemplateError(
-                f"{config.source_host.name} cannot create repositories; create it by hand and push"
+                f"{cast(SourceHost, config.source_host).name} cannot create repositories; create it by hand and push"
             )
 
         url = config.source_host.create_repository(

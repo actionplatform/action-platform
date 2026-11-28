@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import json
 import uuid
+from collections.abc import Iterable
 from dataclasses import asdict
-from typing import Any, Iterable, Optional
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
@@ -19,7 +20,7 @@ class ReadinessStore:
     def __init__(self, db: DbSession) -> None:
         self.db = db
 
-    def get(self, release_id: str, stage: str) -> Optional[ReleaseReadiness]:
+    def get(self, release_id: str, stage: str) -> ReleaseReadiness | None:
         return self.db.scalar(
             select(ReleaseReadiness).where(
                 ReleaseReadiness.release_id == release_id,
@@ -40,7 +41,7 @@ class ReadinessStore:
         return [rows[s] for s in sorted(rows)]
 
     def queued(
-        self, release: Release, stage: str, job_id: Optional[str]
+        self, release: Release, stage: str, job_id: str | None
     ) -> ReleaseReadiness:
         row = self.get(release.id, stage)
 
@@ -69,7 +70,7 @@ class ReadinessStore:
         release: Release,
         stage: str,
         checks: Iterable[Check],
-        job_id: Optional[str],
+        job_id: str | None,
     ) -> ReleaseReadiness:
         found = list(checks)
         row = self.get(release.id, stage)
@@ -91,7 +92,7 @@ class ReadinessStore:
         return row
 
     def failed(
-        self, release: Release, stage: str, error: str, job_id: Optional[str]
+        self, release: Release, stage: str, error: str, job_id: str | None
     ) -> ReleaseReadiness:
         return self.done(
             release,

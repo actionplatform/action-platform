@@ -6,7 +6,6 @@ import string
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Optional
 
 from sqlalchemy.orm import Session as DbSession
 
@@ -50,9 +49,9 @@ class Identity:
     """Who a request is: the user, the session it rides on, the organization it acts in and the role there."""
 
     user: User
-    session: Optional[Session]
-    organization: Optional[Organization]
-    role: Optional[str]
+    session: Session | None
+    organization: Organization | None
+    role: str | None
 
 
 class AuthBase:

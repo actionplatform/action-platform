@@ -1,6 +1,6 @@
 """Code hosts, OAuth apps, the OAuth flow, GitHub Apps."""
 
-from typing import Any, Optional
+from typing import Any
 
 from pydantic import BaseModel
 
@@ -11,21 +11,21 @@ class HostRow(BaseModel):
     id: str
     kind: str
     name: str
-    base_url: Optional[str] = None
-    username: Optional[str] = None
-    default_owner: Optional[str] = None
+    base_url: str | None = None
+    username: str | None = None
+    default_owner: str | None = None
     auth_kind: str
-    login: Optional[str] = None
+    login: str | None = None
     created_at: UtcDateTime
 
 
 class AddHostRequest(BaseModel):
     kind: str
-    name: Optional[str] = ""
+    name: str | None = ""
     token: str
-    base_url: Optional[str] = ""
-    username: Optional[str] = ""
-    default_owner: Optional[str] = ""
+    base_url: str | None = ""
+    username: str | None = ""
+    default_owner: str | None = ""
 
 
 class HostTokenRequest(BaseModel):
@@ -40,9 +40,9 @@ class OAuthAppRow(BaseModel):
     provider: str
     label: str
     configured: bool
-    client_id: Optional[str] = None
-    base_url: Optional[str] = None
-    slug: Optional[str] = None
+    client_id: str | None = None
+    base_url: str | None = None
+    slug: str | None = None
     has_app_key: bool = False
     scopes: str
     callback_hint: str
@@ -53,24 +53,24 @@ class ConnectionRow(BaseModel):
     label: str
     configured: bool
     connected: bool
-    login: Optional[str] = None
-    base_url: Optional[str] = None
-    scopes: Optional[list[str]] = None
+    login: str | None = None
+    base_url: str | None = None
+    scopes: list[str] | None = None
     asked: list[str]
     missing: list[str]
-    expires_at: Optional[UtcDateTime] = None
-    connected_at: Optional[UtcDateTime] = None
+    expires_at: UtcDateTime | None = None
+    connected_at: UtcDateTime | None = None
 
 
 class OAuthAppRequest(BaseModel):
     client_id: str
     client_secret: str
-    base_url: Optional[str] = ""
+    base_url: str | None = ""
 
 
 class OAuthStartRequest(BaseModel):
     origin: str
-    return_to: Optional[str] = "/settings"
+    return_to: str | None = "/settings"
 
 
 class OAuthStarted(BaseModel):
@@ -79,11 +79,11 @@ class OAuthStarted(BaseModel):
 
 class OAuthCallbackRequest(BaseModel):
     origin: str
-    code: Optional[str] = None
-    state: Optional[str] = None
-    installation_id: Optional[str] = None
-    error: Optional[str] = None
-    error_description: Optional[str] = None
+    code: str | None = None
+    state: str | None = None
+    installation_id: str | None = None
+    error: str | None = None
+    error_description: str | None = None
 
 
 class OAuthFinished(BaseModel):
@@ -94,8 +94,8 @@ class OAuthFinished(BaseModel):
 class GitHubAppManifestRequest(BaseModel):
     origin: str
     host: str
-    return_to: Optional[str] = "/settings"
-    github_org: Optional[str] = ""
+    return_to: str | None = "/settings"
+    github_org: str | None = ""
 
 
 class Manifest(BaseModel):
@@ -105,8 +105,8 @@ class Manifest(BaseModel):
 
 
 class ManifestCallbackRequest(BaseModel):
-    code: Optional[str] = None
-    state: Optional[str] = None
+    code: str | None = None
+    state: str | None = None
 
 
 class PluginOption(BaseModel):
@@ -130,7 +130,7 @@ class PluginRow(BaseModel):
     min_core: str = ""
     needs: list[str] = []
     options: list[PluginOption] = []
-    error: Optional[str] = None
+    error: str | None = None
 
 
 class Plugins(BaseModel):
@@ -156,5 +156,5 @@ class WebhookSecret(BaseModel):
 
 class WebhookReceived(BaseModel):
     event: str
-    repo: Optional[str] = None
+    repo: str | None = None
     queued: list[str] = []

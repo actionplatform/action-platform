@@ -6,26 +6,24 @@ import logging
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict
 from pathlib import Path
-from typing import Optional
-
 
 from action_platform.core import rest
 from action_platform.core.exception import ProviderError
+from action_platform.core.files import CONFIG_FILE
 from action_platform.core.flow.remote import remote_refs
 from action_platform.core.scaffold.installer import InstallError, install
+from app.core.errors import Invalid, NeedsInstall
 from app.core.shared.urls import GitUrl
-from action_platform.core.files import CONFIG_FILE
-from app.services.workspace import git_auth as auth
 from app.repositories.workspace.registry import Entry, MissingManifest
 from app.repositories.workspace.snapshots import SnapshotStore
 from app.schemas import InstallSpec, SourceCredentials
 from app.services.projects.apps.base import AppsBase
+from app.services.workspace import git_auth as auth
 from app.services.workspace.checkout import Workspaces
 from app.services.workspace.host import host_reader
+from app.services.workspace.manifest import AppManifest
 from app.services.workspace.remote_snapshot import RemoteSnapshot
 from app.services.workspace.snapshot import SnapshotService
-from app.services.workspace.manifest import AppManifest
-from app.core.errors import Invalid, NeedsInstall
 
 log = logging.getLogger(__name__)
 
@@ -51,7 +49,7 @@ class AppInventory(AppsBase):
 
         return rows
 
-    def _summary(self, entry: Entry, snapshot: Optional[tuple[dict, object]]) -> dict:
+    def _summary(self, entry: Entry, snapshot: tuple[dict, object] | None) -> dict:
         if snapshot is not None:
             detail = snapshot[0].get("detail") or {}
             project = detail.get("project") or {}
@@ -89,9 +87,9 @@ class AppInventory(AppsBase):
     def add(
         self,
         url: str,
-        name: Optional[str],
-        credentials: Optional[SourceCredentials] = None,
-        install_spec: Optional[InstallSpec] = None,
+        name: str | None,
+        credentials: SourceCredentials | None = None,
+        install_spec: InstallSpec | None = None,
     ) -> dict:
         with auth.git_auth(credentials):
             try:
@@ -128,9 +126,9 @@ class AppInventory(AppsBase):
     def sync(
         self,
         id: str,
-        credentials: Optional[SourceCredentials] = None,
+        credentials: SourceCredentials | None = None,
         reset: bool = False,
-        clone: Optional[AbstractContextManager] = None,
+        clone: AbstractContextManager | None = None,
     ) -> dict:
         """`clone` is held around the clone, only when the host cannot answer without one."""
         if reset:
@@ -152,9 +150,7 @@ class AppInventory(AppsBase):
 
         return asdict(entry)
 
-    def _remote(
-        self, id: str, credentials: Optional[SourceCredentials]
-    ) -> Optional[dict]:
+    def _remote(self, id: str, credentials: SourceCredentials | None) -> dict | None:
         """Sync without a clone when the host answers what one would; None leaves it to the clone."""
         entry = self.registry.get(id)
         repo = GitUrl(entry.url).repo if entry.url else None

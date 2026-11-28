@@ -5,15 +5,15 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Callable, Iterator, Optional
 
 from rich.logging import RichHandler
 
 Sink = Callable[[str], None]
 
-_sink: ContextVar[Optional[Sink]] = ContextVar("action_platform_log_sink", default=None)
+_sink: ContextVar[Sink | None] = ContextVar("action_platform_log_sink", default=None)
 
 
 class SinkHandler(logging.Handler):
@@ -54,7 +54,7 @@ def emit(line: str) -> None:
         sink(line.rstrip("\n"))
 
 
-def sink() -> Optional[Sink]:
+def sink() -> Sink | None:
     return _sink.get()
 
 

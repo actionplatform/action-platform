@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Mapping, Optional
+from collections.abc import Mapping
+from typing import Any
 
 from action_platform.core.exception import ProviderError
 from app.core.db.models import Invitation, Organization, User
@@ -59,14 +60,14 @@ class InvitationSender:
     """Without a mailer nothing is sent and the invitation stays a link to share; a failed send never fails the invitation."""
 
     def __init__(
-        self, mailer: Optional[Mailer], public_url: str, google: bool = False
+        self, mailer: Mailer | None, public_url: str, google: bool = False
     ) -> None:
         self.mailer = mailer
         self.public_url = public_url.rstrip("/")
         self.google = google
 
     @classmethod
-    def from_env(cls, env: Mapping[str, Any], public_url: str) -> "InvitationSender":
+    def from_env(cls, env: Mapping[str, Any], public_url: str) -> InvitationSender:
         return cls(
             mailer_from_env(env), public_url, GoogleConfig.from_env(env).configured
         )

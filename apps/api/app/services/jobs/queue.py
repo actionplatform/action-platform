@@ -1,3 +1,4 @@
+import contextlib
 import json
 import logging
 import uuid
@@ -18,7 +19,7 @@ CHANNEL = "ap_jobs"
 log = logging.getLogger(__name__)
 
 
-def loads(raw: Optional[str]) -> dict[str, Any]:
+def loads(raw: str | None) -> dict[str, Any]:
     if not raw:
         return {}
 
@@ -68,10 +69,8 @@ class Listener:
 
     def close(self) -> None:
         if self.connection is not None:
-            try:
+            with contextlib.suppress(Exception):
                 self.connection.close()
-            except Exception:
-                pass
 
             self.connection = None
 
@@ -96,10 +95,10 @@ class JobQueue:
         self,
         kind: str,
         payload: dict[str, Any],
-        organization_id: Optional[str] = None,
-        app_id: Optional[str] = None,
-        dedupe_key: Optional[str] = None,
-        run_after: Optional[datetime] = None,
+        organization_id: str | None = None,
+        app_id: str | None = None,
+        dedupe_key: str | None = None,
+        run_after: datetime | None = None,
         priority: int = USER,
     ) -> Job:
         """`priority`: USER first, SCHEDULED next, LOWEST last; a request that joins a live job under `dedupe_key` raises that job's priority to its own."""
@@ -152,9 +151,9 @@ class JobQueue:
         kind: str,
         payload: dict[str, Any],
         dedupe_key: str,
-        organization_id: Optional[str] = None,
-        app_id: Optional[str] = None,
-        run_after: Optional[datetime] = None,
+        organization_id: str | None = None,
+        app_id: str | None = None,
+        run_after: datetime | None = None,
     ) -> Job:
         """One queued job of `kind` under `dedupe_key`, due at `run_after` or sooner: a queued one is brought forward, never pushed back; a running one keeps running and a new one is queued after it."""
         moment = run_after or now()
@@ -220,7 +219,7 @@ class JobQueue:
 
         return Listener(self.database)
 
-    def get(self, id: str) -> Optional[Job]:
+    def get(self, id: str) -> Job | None:
         with self.database.session() as s:
             return s.get(Job, id)
 
@@ -228,8 +227,8 @@ class JobQueue:
         self,
         app_id: str,
         limit: int = 20,
-        kind: Optional[str] = None,
-        kinds: Optional[list[str]] = None,
+        kind: str | None = None,
+        kinds: list[str] | None = None,
         offset: int = 0,
     ) -> list[Job]:
         with self.database.session() as s:
@@ -250,7 +249,7 @@ class JobQueue:
             return list(s.scalars(query))
 
     def count_for_app(
-        self, app_id: str, kind: Optional[str] = None, kinds: Optional[list[str]] = None
+        self, app_id: str, kind: str | None = None, kinds: list[str] | None = None
     ) -> int:
         with self.database.session() as s:
             query = select(func.count()).select_from(Job).where(Job.app_id == app_id)
@@ -263,7 +262,7 @@ class JobQueue:
 
             return int(s.scalar(query) or 0)
 
-    def live_deploy(self, app_id: str, stage: str) -> Optional[Job]:
+    def live_deploy(self, app_id: str, stage: str) -> Job | None:
         """The deploy (or preflight) of the app still queued or running for `stage` — one at a time per environment."""
         with self.database.session() as s:
             for job in s.scalars(
@@ -280,7 +279,7 @@ class JobQueue:
 
             return None
 
-    def held_rollout(self, app_id: str, stage: str) -> Optional[str]:
+    def held_rollout(self, app_id: str, stage: str) -> str | None:
         """The status of a deployment run step by step that still holds `stage` — paused or waiting for approval holds it as much as running."""
         with self.database.session() as s:
             found = RolloutStore(s).held(app_id, stage)
@@ -303,9 +302,9 @@ class JobQueue:
     def claim(
         self,
         worker: str,
-        kinds: Optional[list[str]] = None,
-        org_cap: Optional[int] = ORG_CAP,
-    ) -> Optional[Job]:
+        kinds: list[str] | None = None,
+        org_cap: int | None = ORG_CAP,
+    ) -> Job | None:
         """The due job to run next: highest priority, then oldest; an organization with `org_cap` jobs running waits for one to end (none or 0 caps nothing)."""
         moment = now()
 
@@ -444,7 +443,7 @@ class JobQueue:
     def live_kinds(self) -> set[str]:
         return Workers(self.database).live_kinds()
 
-    def depth(self, organization_id: Optional[str] = None) -> dict[str, dict[str, Any]]:
+    def depth(self, organization_id: str | None = None) -> dict[str, dict[str, Any]]:
         """Per job kind: queued and running counts and the oldest queued wait, for one organization or all."""
         out: dict[str, dict[str, Any]] = {}
         query = (
@@ -469,7 +468,7 @@ class JobQueue:
         return out
 
     @staticmethod
-    def view(job: Job, live: Optional[set[str]] = None) -> dict[str, Any]:
+    def view(job: Job, live: set[str] | None = None) -> dict[str, Any]:
         payload = loads(job.payload)
         body = payload.get("body") if isinstance(payload.get("body"), dict) else {}
 
@@ -494,7 +493,7 @@ class JobQueue:
         }
 
 
-def _result(raw: Optional[str]) -> Any:
+def _result(raw: str | None) -> Any:
     if not raw:
         return None
 

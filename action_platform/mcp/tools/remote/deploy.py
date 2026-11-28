@@ -2,16 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal, Optional, Union
+from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.mcp import schemas
-from action_platform.mcp.annotations import DESTRUCTIVE, READ_ONLY, REACHES_OUT, tool
+from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import AppId, app_in_project, org_of
 from action_platform.remote.client import Remote
-
 
 Criticality = Literal["test", "low", "medium", "high", "critical"]
 ScopeKind = Literal["web", "job", "worker", "static", "library"]
@@ -42,8 +41,8 @@ def register(mcp: Any, remote: Remote) -> None:
     def update_scope(
         id: AppId,
         name: ScopeName,
-        criticality: Optional[Criticality] = None,
-        kind: Optional[ScopeKind] = None,
+        criticality: Criticality | None = None,
+        kind: ScopeKind | None = None,
     ) -> schemas.Scopes:
         """Change a scope's criticality or kind; what is not given stays. Needs app.configure. Raising the criticality narrows what the scope takes (medium and above refuse candidates). Show the change and ask first."""
         project, app = app_in_project(remote, id)
@@ -84,7 +83,7 @@ def register(mcp: Any, remote: Remote) -> None:
         id: AppId,
         tag: Tag,
         scope: Annotated[
-            Optional[str], Field(description="Only this scope; default every scope")
+            str | None, Field(description="Only this scope; default every scope")
         ] = None,
     ) -> list[schemas.ReadinessRow]:
         """Whether a release can reach each scope, as the release page shows it: per scope a verdict (ok, blocked, pending) and the checks with id, severity, detail and fix. A blocked verdict makes deploy refuse that scope. No row for a scope means it was never checked: recheck_readiness queues the check. Call before a deploy's dry run."""
@@ -98,7 +97,7 @@ def register(mcp: Any, remote: Remote) -> None:
         id: AppId,
         tag: Tag,
         scope: Annotated[
-            Optional[str], Field(description="Only this scope; default every scope")
+            str | None, Field(description="Only this scope; default every scope")
         ] = None,
     ) -> schemas.ReadinessQueued:
         """Queue a new readiness check of a release on the worker (needs app.release): configuration, manifests, credentials, permissions and the destination's state, nothing built or changed. Answers with the job ids; follow them with job_status, then read release_readiness."""
@@ -136,14 +135,14 @@ def register(mcp: Any, remote: Remote) -> None:
     def deploy(
         id: AppId,
         stage: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="The scope to deploy to (list_scopes); default from the branch: prod on main, dev elsewhere"
             ),
         ] = None,
         dry_run: Annotated[bool, Field(description="true runs preflight only")] = True,
         version: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="Release to ship (tag v<version>); default: the tag the app's checkout sits on. A deploy never ships an untagged tree"
             ),
@@ -154,7 +153,7 @@ def register(mcp: Any, remote: Remote) -> None:
                 description="With dry_run=false: answer with the job id at once instead of following the job until it ends"
             ),
         ] = False,
-    ) -> Union[list[schemas.DeployResult], schemas.JobQueued]:
+    ) -> list[schemas.DeployResult] | schemas.JobQueued:
         """Ship a release to one of the app's scopes. Defaults to preflight; call again with dry_run=false to deploy. Cut the release first (`release`) when none exists; the scope's criticality decides whether the release may go there, and, when `version` is given, a release whose readiness for the scope is blocked is refused (release_readiness says why). A deploy always runs as a job on the platform's worker: without background the tool follows it and answers with the results, or with the job id when it still runs after 15 minutes; with background=true it answers with the job id at once. Follow a job with job_logs and job_status."""
         if background and not dry_run:
             return remote.deploy_later(id, stage, version)
@@ -162,7 +161,7 @@ def register(mcp: Any, remote: Remote) -> None:
         return remote.deploy(id, stage, dry_run, version)
 
     @tool(mcp, annotations=READ_ONLY)
-    def diagnose(id: AppId, stage: Optional[str] = None) -> list[schemas.Diagnosis]:
+    def diagnose(id: AppId, stage: str | None = None) -> list[schemas.Diagnosis]:
         """Health, status and URL of what is deployed."""
         return remote.diagnose(id, stage)
 
@@ -193,9 +192,9 @@ def register(mcp: Any, remote: Remote) -> None:
         version: Annotated[
             str, Field(description="The release that was shipped: 1.4.0 or v1.4.0")
         ],
-        stage: Optional[str] = None,
+        stage: str | None = None,
         url: Annotated[
-            Optional[str], Field(description="Where it can be seen, if anywhere")
+            str | None, Field(description="Where it can be seen, if anywhere")
         ] = None,
         ok: Annotated[
             bool, Field(description="false records a failed delivery")

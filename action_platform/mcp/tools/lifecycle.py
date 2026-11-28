@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any
 
 from pydantic import Field
 
@@ -14,30 +14,30 @@ from action_platform.core.facade import ActionPlatform
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.scopes import CRITICALITIES, KINDS
 from action_platform.mcp import schemas
-from action_platform.mcp.annotations import DESTRUCTIVE, READ_ONLY, REACHES_OUT, tool
+from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
 from action_platform.remote.client import Remote
 
 ProjectDir = Annotated[
-    Optional[str], Field(description="Project directory; default is the cwd.")
+    str | None, Field(description="Project directory; default is the cwd.")
 ]
 Stage = Annotated[
-    Optional[str],
+    str | None,
     Field(
         description="dev or prod; default comes from the branch (main/master → prod)."
     ),
 ]
 
 
-def _tool(project: Optional[str]) -> ActionPlatform:
+def _tool(project: str | None) -> ActionPlatform:
     return bootstrap_project(Path(project).resolve() if project else None)
 
 
-def _root(project: Optional[str]) -> Path:
+def _root(project: str | None) -> Path:
     return Path(project).resolve() if project else Path.cwd()
 
 
 def _hosted_app(
-    remote: Remote, app: Optional[str], project: Optional[str]
+    remote: Remote, app: str | None, project: str | None
 ) -> tuple[str, str]:
     """(project id, app id) on the platform for an app id or name, by default the checkout's project name."""
     wanted = app or Config.from_toml(_root(project) / CONFIG_FILE).project_name
@@ -63,7 +63,7 @@ def register(mcp: Any) -> None:
             bool, Field(description="true only computes the next version and changelog")
         ] = True,
         component: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="A [components.<name>] of platform.toml, e.g. web; default the repository"
             ),
@@ -101,19 +101,19 @@ def register(mcp: Any) -> None:
     @tool(mcp, annotations=READ_ONLY)
     def readiness(
         scope: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="A scope from list_scopes; default comes from the branch (main/master → prod)"
             ),
         ] = None,
         version: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="Release to check (tag v<version>); default: the tag HEAD sits on"
             ),
         ] = None,
         target: Annotated[
-            Optional[str],
+            str | None,
             Field(description="Only this [deploy] target; default every one"),
         ] = None,
         project: ProjectDir = None,
@@ -168,17 +168,15 @@ def register(mcp: Any) -> None:
         version: Annotated[
             str, Field(description="The release that was shipped: 1.4.0 or v1.4.0")
         ],
-        stage: Annotated[
-            Optional[str], Field(description="The scope it reached")
-        ] = None,
+        stage: Annotated[str | None, Field(description="The scope it reached")] = None,
         url: Annotated[
-            Optional[str], Field(description="Where it can be seen, if anywhere")
+            str | None, Field(description="Where it can be seen, if anywhere")
         ] = None,
         failed: Annotated[
             bool, Field(description="true records a failed delivery")
         ] = False,
         app: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="App id or name on the platform; default this repository's project name"
             ),
@@ -199,7 +197,7 @@ def register(mcp: Any) -> None:
         stage: Stage = None,
         dry_run: Annotated[bool, Field(description="true runs preflight only")] = True,
         version: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="Release to ship (its tag v<version>); default: the tag HEAD sits on. A deploy never ships an untagged tree"
             ),
@@ -227,7 +225,7 @@ def register(mcp: Any) -> None:
     @tool(mcp, annotations=DESTRUCTIVE)
     def rollback(
         to_version: Annotated[
-            Optional[str],
+            str | None,
             Field(description="Version to return to; default is the previous one"),
         ] = None,
         project: ProjectDir = None,

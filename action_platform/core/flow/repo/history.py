@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from action_platform.core.flow.repo.runner import GitCommands, checked
 
-
 NO_COMMITS = ("does not have any commits yet",)
 
 

@@ -16,10 +16,10 @@ from typing import TYPE_CHECKING, Any, Literal, Optional
 from action_platform.logging import attach
 
 if TYPE_CHECKING:
+    from action_platform.abc.options import Options
     from action_platform.core.context import Context, DeployResult, PRRef
     from action_platform.core.service_access.provider import AccessProvider
     from action_platform.core.wiring import Wiring
-    from action_platform.abc.options import Options
 
 
 @dataclass
@@ -102,7 +102,7 @@ class Plugin(ABC):
         return logging.getLogger(name)
 
     @property
-    def overlays(self) -> Optional[Path]:
+    def overlays(self) -> Path | None:
         """A directory shaped like the templates repository (`index.json` with `clouds`, `cloud/<name>/` overlays) or None."""
         return None
 

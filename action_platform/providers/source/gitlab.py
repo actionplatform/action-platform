@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-
 import base64
 import re
-
 import urllib.parse
+from datetime import datetime
 from pathlib import Path
 
 from action_platform.abc.source_host import SourceHost
+from action_platform.core import rest
 from action_platform.core.context import (
     CommitRow,
     Context,
@@ -21,7 +20,6 @@ from action_platform.core.context import (
     TagRow,
 )
 from action_platform.core.exception import ProviderError
-from action_platform.core import rest
 
 
 class SourceGitlab(SourceHost):

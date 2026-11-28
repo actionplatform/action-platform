@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Annotated, Any, Literal, Optional
+from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.mcp import schemas
-from action_platform.mcp.annotations import READ_ONLY, REACHES_OUT, tool
+from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import AppId, OrgId, app_in_project, org_of
 from action_platform.remote.client import Remote
 
@@ -60,7 +60,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = "",
         ci_host: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="CI server id from list_ci_hosts; null reads the code host's own CI (GitHub Actions, GitLab CI)"
             ),

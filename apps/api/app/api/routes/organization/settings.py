@@ -1,22 +1,19 @@
 """Organization settings."""
 
-from typing import Optional, Union
-
 from fastapi import APIRouter, Depends, Request, Response
 
 from app.api.dependencies import (
     CallerDep,
     DbDep,
-    OrgDep,
     OrganizationRepoDep,
+    OrgDep,
     QueueDep,
     allowed,
 )
 from app.core.errors import NotFound
 from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.source import get_registry
-from app.schemas import common
-from app.schemas import organization as schemas
+from app.schemas import common, organization as schemas
 from app.services.access.job_dispatcher import JobDispatcher
 from app.services.organization.naming import OrganizationNaming
 from app.services.organization.removal import OrganizationRemoval
@@ -76,10 +73,10 @@ def delete_organization(
     db: DbDep,
     queue: QueueDep,
     registry: Registry = Depends(get_registry),
-    confirm: Optional[str] = None,
+    confirm: str | None = None,
     repositories: bool = False,
     cloud: bool = False,
-) -> Union[Response, common.Removed]:
+) -> Response | common.Removed:
     """The organization leaves the platform with everything it owned. `confirm` must be its slug; only an owner may. `cloud` tears every app's deploy stacks down first, on the worker (202 with the job id)."""
     allowed(caller, org, "org.manage")
     target = caller.member_of(organization_id)

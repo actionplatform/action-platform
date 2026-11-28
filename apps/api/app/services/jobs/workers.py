@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from typing import Optional
 
 from sqlalchemy import delete, select
 
@@ -43,7 +42,7 @@ class Workers:
         name: str,
         kinds: list[str],
         host: str,
-        started_at: Optional[datetime] = None,
+        started_at: datetime | None = None,
     ) -> None:
         moment = now()
 
@@ -80,12 +79,12 @@ class Workers:
         with self.database.session() as s:
             return list(s.scalars(select(Worker).order_by(Worker.name)))
 
-    def get(self, name: str) -> Optional[Worker]:
+    def get(self, name: str) -> Worker | None:
         with self.database.session() as s:
             return s.get(Worker, name)
 
     @staticmethod
-    def alive(row: Worker, moment: Optional[datetime] = None) -> bool:
+    def alive(row: Worker, moment: datetime | None = None) -> bool:
         return row.last_seen >= (moment or now()) - LIVE_WITHIN
 
     def live_kinds(self) -> set[str]:

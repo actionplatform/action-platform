@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session as DbSession
@@ -17,7 +17,7 @@ DONE_STEP = ("succeeded", "failed", "skipped", "cancelled")
 HELD = ("running", "paused", "awaiting_approval", "rolling_back")
 
 
-def loads(raw: Optional[str], default: Any = None) -> Any:
+def loads(raw: str | None, default: Any = None) -> Any:
     if not raw:
         return default
 
@@ -35,7 +35,7 @@ class RolloutStore:
     def __init__(self, db: DbSession) -> None:
         self.db = db
 
-    def deployment(self, id: str, app_id: Optional[str] = None) -> Optional[Deployment]:
+    def deployment(self, id: str, app_id: str | None = None) -> Deployment | None:
         row = self.db.get(Deployment, id)
 
         if row is None or (app_id is not None and row.app_id != app_id):
@@ -52,7 +52,7 @@ class RolloutStore:
             )
         )
 
-    def current(self, deployment_id: str) -> Optional[DeploymentStep]:
+    def current(self, deployment_id: str) -> DeploymentStep | None:
         return self.db.scalar(
             select(DeploymentStep)
             .where(
@@ -113,7 +113,7 @@ class RolloutStore:
                 step.status = "cancelled"
                 step.finished_at = moment
 
-    def held(self, app_id: str, stage: str) -> Optional[Deployment]:
+    def held(self, app_id: str, stage: str) -> Deployment | None:
         """A deployment of the app run step by step that still holds `stage`: running, paused, waiting for approval or rolling back."""
         return self.db.scalar(
             select(Deployment)
@@ -131,8 +131,8 @@ class RolloutStore:
         deployment: Deployment,
         kind: str,
         title: str,
-        detail: Optional[str] = None,
-        actor: Optional[str] = None,
+        detail: str | None = None,
+        actor: str | None = None,
     ) -> DeploymentEvent:
         row = DeploymentEvent(
             id=str(uuid.uuid4()),

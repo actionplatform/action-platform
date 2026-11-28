@@ -7,16 +7,15 @@ import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from action_platform.core import extensions
 from action_platform.core.config import Config
 from action_platform.core.context import PRRef
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.files import CONFIG_FILE
 from action_platform.core.flow import gitflow as rules
 from action_platform.core.flow.repository import Repository
-from action_platform.core import extensions
 from action_platform.core.release import changelog
 from action_platform.core.wiring import Wiring, slot, wired
-from action_platform.core.files import CONFIG_FILE
-
 
 HOOK_MARK = "# action-platform hook"
 HOOK_NAMES = ("pre-commit", "commit-msg", "pre-push")

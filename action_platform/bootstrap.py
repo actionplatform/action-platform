@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
 
 from action_platform.core import extensions, wiring
 from action_platform.core.config import Config
@@ -18,8 +17,8 @@ from action_platform.settings import Settings, settings
 
 def bootstrap(
     component: str,
-    version: Optional[str] = None,
-    env_file: Optional[Path] = None,
+    version: str | None = None,
+    env_file: Path | None = None,
 ) -> Settings:
     """Load `env_file` (default: `.env` in the working directory) for what the shell did not set, start Sentry as `component`, and hand back the settings read from that environment."""
     load(env_file)
@@ -29,7 +28,7 @@ def bootstrap(
     return settings
 
 
-def project(root: Optional[Path] = None) -> ActionPlatform:
+def project(root: Path | None = None) -> ActionPlatform:
     """The facade for the project at `root` (default: the working directory), configured from its platform.toml."""
     root = root or Path.cwd()
 

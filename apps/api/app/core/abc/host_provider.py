@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from app.core.shared.credentials import Credentials, OAuthApp
@@ -19,8 +19,8 @@ class Owner:
     administration: str
     contents: str
     actions: str = "none"
-    selected: Optional[list[str]] = None
-    configure_url: Optional[str] = None
+    selected: list[str] | None = None
+    configure_url: str | None = None
     permissions: dict[str, str] = field(default_factory=dict)
 
     @property
@@ -48,9 +48,9 @@ class AccessReport:
     kind: str
     login: str
     installations: list[Owner] = field(default_factory=list)
-    install_url: Optional[str] = None
+    install_url: str | None = None
     problems: list[str] = field(default_factory=list)
-    error: Optional[str] = None
+    error: str | None = None
 
     @property
     def ok(self) -> bool:
@@ -85,7 +85,7 @@ class HostProvider(ABC):
     label: str
     scopes: str
     callback_hint: str
-    token_username: Optional[str] = None
+    token_username: str | None = None
 
     @abstractmethod
     def web_base(self, app: "OAuthApp") -> str:
@@ -96,7 +96,7 @@ class HostProvider(ABC):
         """Where the host's REST API lives for this OAuth app."""
 
     @abstractmethod
-    def stored_base_url(self, app: "OAuthApp") -> Optional[str]:
+    def stored_base_url(self, app: "OAuthApp") -> str | None:
         """The base URL to keep on a connected host, None for the public instance."""
 
     @abstractmethod
@@ -106,29 +106,29 @@ class HostProvider(ABC):
     @abstractmethod
     def exchange_code(
         self, app: "OAuthApp", origin: str, code: str
-    ) -> tuple[str, Optional[str], Optional[datetime]]:
+    ) -> tuple[str, str | None, datetime | None]:
         """Trade the callback code for (access token, refresh token, expiry)."""
 
     @abstractmethod
     def refresh(
         self, app: "OAuthApp", refresh_token: str
-    ) -> tuple[str, Optional[str], Optional[datetime]]:
+    ) -> tuple[str, str | None, datetime | None]:
         """Trade a refresh token for a new (access token, refresh token, expiry)."""
 
     @abstractmethod
-    def identity(self, app: "OAuthApp", access_token: str) -> tuple[str, Optional[str]]:
+    def identity(self, app: "OAuthApp", access_token: str) -> tuple[str, str | None]:
         """(login, display name) of the account behind the token."""
 
-    def subject(self, app: "OAuthApp", access_token: str) -> Optional[str]:
+    def subject(self, app: "OAuthApp", access_token: str) -> str | None:
         """The account's immutable id on the host, None when the host has no id a login invitation can be bound to."""
         return None
 
     @abstractmethod
-    def owner(self, access_token: str, installation_id: Optional[str]) -> Optional[str]:
+    def owner(self, access_token: str, installation_id: str | None) -> str | None:
         """The account new repositories default to right after connecting, None to use the login."""
 
     @abstractmethod
-    def access(self, creds: "Credentials", app_slug: Optional[str]) -> AccessReport:
+    def access(self, creds: "Credentials", app_slug: str | None) -> AccessReport:
         """What the connected account may create with: accounts, installations or workspaces, with what is wrong about each."""
 
     def callback_url(self, origin: str) -> str:

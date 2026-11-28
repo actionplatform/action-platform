@@ -1,13 +1,12 @@
 import re
 from dataclasses import dataclass
-from typing import Optional
 
 
 @dataclass(frozen=True)
 class Rule:
     method: str
     pattern: re.Pattern
-    permission: Optional[str]
+    permission: str | None
     credentials: bool = False
     imports: bool = False
 
@@ -86,7 +85,7 @@ SERVED_BY_PROJECTS = {"releases"}
 RENAMED = {"versions": "releases"}
 
 
-def nested_app(method: str, path: str) -> Optional[tuple[str, str, Optional[str]]]:
+def nested_app(method: str, path: str) -> tuple[str, str, str | None] | None:
     """(project, app, rest) when `path` is an app route under its project that the workspace routes serve."""
     found = NESTED.match(path)
 
@@ -109,13 +108,13 @@ def nested_app(method: str, path: str) -> Optional[tuple[str, str, Optional[str]
     return project, app, rest
 
 
-def project_listing(method: str, path: str) -> Optional[str]:
+def project_listing(method: str, path: str) -> str | None:
     found = PROJECT_APPS.match(path) if method == "GET" else None
 
     return found.group(1) if found else None
 
 
-def rule_for(method: str, path: str) -> Optional[Rule]:
+def rule_for(method: str, path: str) -> Rule | None:
     return next(
         (r for r in RULES if r.method == method and r.pattern.match(path)), None
     )

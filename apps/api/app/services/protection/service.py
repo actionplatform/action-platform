@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import tempfile
+from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Callable, Optional
+from typing import Any
 
 from sqlalchemy.orm import Session as DbSession
 
@@ -53,16 +54,16 @@ class ProtectionService:
     def __init__(
         self,
         db: DbSession,
-        sealer: Optional[Sealer],
+        sealer: Sealer | None,
         context: AppContext,
-        build: Optional[Build] = None,
+        build: Build | None = None,
     ) -> None:
         self.db = db
         self.store = ProtectionStore(db)
         self.directory = IntegrationsDirectory(db, sealer)
         self.context = context
         self.build = build or build_branch_protection
-        self.fix: Optional[Fix] = None
+        self.fix: Fix | None = None
 
     def spec(self, app: App) -> ProtectionSpec:
         try:
@@ -92,8 +93,8 @@ class ProtectionService:
         self,
         organization_id: str,
         app: App,
-        enforce: Optional[bool],
-        actor: Optional[str] = None,
+        enforce: bool | None,
+        actor: str | None = None,
     ) -> dict[str, Any]:
         data = dict(self.context.configs.get(app.registry_id) or {})
         gitflow = dict(data.get("gitflow") or {})
@@ -144,7 +145,7 @@ class ProtectionService:
         return state
 
     def apply(
-        self, organization_id: str, app: App, actor: Optional[str] = None
+        self, organization_id: str, app: App, actor: str | None = None
     ) -> ProtectionState:
         provider, policy, reason = self.target(organization_id, app)
 
@@ -165,7 +166,7 @@ class ProtectionService:
 
         return state
 
-    def reconcile(self, organization_id: str, app: App) -> Optional[ProtectionState]:
+    def reconcile(self, organization_id: str, app: App) -> ProtectionState | None:
         """For an app whose rules are enforced: read the host, put the policy back when it drifted, and say so in the app's activity."""
         if not self.enforced(organization_id, app):
             return None
@@ -194,7 +195,7 @@ class ProtectionService:
 
         return self.apply(organization_id, app, "platform")
 
-    def _unavailable(self, organization_id: str, app: App) -> Optional[ProtectionState]:
+    def _unavailable(self, organization_id: str, app: App) -> ProtectionState | None:
         """The stored state when the host cannot have rules on this repository and nothing about the repository changed since: no rules are tried again."""
         stored = self.store.state(app.id)
         row = self.store.of(app.id)
@@ -214,7 +215,7 @@ class ProtectionService:
 
         return state
 
-    def _signature(self, organization_id: str, app: App) -> Optional[str]:
+    def _signature(self, organization_id: str, app: App) -> str | None:
         creds = self.credentials(organization_id, app)
         repo = self.context.repo_of(app)
 
@@ -233,7 +234,7 @@ class ProtectionService:
             return None
 
     def _record_apply(
-        self, app: App, state: ProtectionState, actor: Optional[str]
+        self, app: App, state: ProtectionState, actor: str | None
     ) -> None:
         if state.error is not None:
             self.store.record(
@@ -266,9 +267,9 @@ class ProtectionService:
 
     def _read(
         self,
-        provider: Optional[BranchProtection],
-        policy: Optional[Policy],
-        reason: Optional[str],
+        provider: BranchProtection | None,
+        policy: Policy | None,
+        reason: str | None,
         app: App,
     ) -> ProtectionState:
         if provider is None or policy is None:
@@ -282,9 +283,7 @@ class ProtectionService:
 
         return provider.status(policy)
 
-    def credentials(
-        self, organization_id: str, app: App
-    ) -> Optional[SourceCredentials]:
+    def credentials(self, organization_id: str, app: App) -> SourceCredentials | None:
         creds = self.directory.credentials_for(
             organization_id, self.directory.app_host_id(organization_id, app)
         )
@@ -293,7 +292,7 @@ class ProtectionService:
 
     def target(
         self, organization_id: str, app: App
-    ) -> tuple[Optional[BranchProtection], Optional[Policy], Optional[str]]:
+    ) -> tuple[BranchProtection | None, Policy | None, str | None]:
         """The host's provider, the policy for this repository, and why nothing may be applied (None when it may)."""
         self.fix = None
         creds = self.credentials(organization_id, app)
@@ -347,14 +346,14 @@ class ProtectionService:
 
         return provider, policy, reason
 
-    def github_app(self) -> Optional[GithubApp]:
+    def github_app(self) -> GithubApp | None:
         key = self.directory.app_key("github")
 
         return GithubApp.of(key) if key else None
 
     def github_access(
         self, repo: str
-    ) -> tuple[Optional[tuple[str, Identity]], Optional[str]]:
+    ) -> tuple[tuple[str, Identity] | None, str | None]:
         """The installation token and identity of the organization's GitHub App on `repo`, or why the platform cannot act as it there."""
         github = self.github_app()
 
@@ -405,7 +404,7 @@ class ProtectionService:
 
     def _repository(
         self, app: App, spec: ProtectionSpec, creds: SourceCredentials, repo: str
-    ) -> tuple[tuple[str, ...], tuple[str, ...], Optional[str]]:
+    ) -> tuple[tuple[str, ...], tuple[str, ...], str | None]:
         """The branches to protect and the checks the CI declares on the default one, read from the host; with why they could not be, when that failed."""
         reader = host_reader(creds, repo)
 

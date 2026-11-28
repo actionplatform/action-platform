@@ -303,11 +303,13 @@ class TagsTest(unittest.TestCase):
         )
 
     def test_github_graphql_errors_raise(self):
-        with mock.patch.object(
-            rest, "call", return_value={"errors": [{"message": "no"}]}
+        with (
+            mock.patch.object(
+                rest, "call", return_value={"errors": [{"message": "no"}]}
+            ),
+            self.assertRaises(ProviderError),
         ):
-            with self.assertRaises(ProviderError):
-                SourceGithub(repo="acme/x", token="ghp").tags("acme/x")
+            SourceGithub(repo="acme/x", token="ghp").tags("acme/x")
 
     def test_gitlab_and_bitbucket_tags(self):
         gitlab = [
@@ -399,14 +401,16 @@ class CreateRepositoryTest(unittest.TestCase):
             with self.subTest(host=name):
                 replies = iter([*answers, ProviderError(refusal)])
 
-                def answer(*args, **kwargs):
+                def answer(*args, replies=replies, **kwargs):
                     reply = next(replies)
                     if isinstance(reply, Exception):
                         raise reply
                     return reply
 
-                with mock.patch.object(rest, "call", side_effect=answer):
-                    with self.assertRaises(ProviderError) as caught:
-                        host.create_repository("acme/x")
+                with (
+                    mock.patch.object(rest, "call", side_effect=answer),
+                    self.assertRaises(ProviderError) as caught,
+                ):
+                    host.create_repository("acme/x")
 
                 self.assertIn(f"acme/x already exists on {name}", str(caught.exception))

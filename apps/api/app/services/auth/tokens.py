@@ -1,7 +1,6 @@
 """Scoped API tokens: issued, verified, noted, listed, revoked."""
 
 from datetime import timedelta, timezone
-from typing import Optional
 
 from sqlalchemy import select, update
 
@@ -10,6 +9,11 @@ from action_platform.core.access import (
     grantable_scopes,
 )
 from app.core.auth import jwt
+from app.core.db.models import (
+    ApiToken,
+    ApiTokenClient,
+    Session,
+)
 from app.services.auth.base import (
     ADMIN_TOKEN_TTL,
     AUDIENCE,
@@ -22,11 +26,6 @@ from app.services.auth.base import (
 from app.services.auth.errors import (
     AuthError,
     Forbidden,
-)
-from app.core.db.models import (
-    ApiToken,
-    ApiTokenClient,
-    Session,
 )
 
 
@@ -49,7 +48,7 @@ class Tokens(AuthBase):
         user_id: str,
         grant: Grant,
         name: str,
-        ttl: Optional[timedelta] = None,
+        ttl: timedelta | None = None,
     ) -> tuple[ApiToken, str]:
         """A token for the user with `grant` narrowed to their role; `org:*` reaches every organization, and `ttl` can only shorten the default lifetime."""
         name = name.strip()[:120] or "token"
@@ -120,9 +119,7 @@ class Tokens(AuthBase):
 
         return token, jwt.encode(claims, self.secrets.subkey("api-token"))
 
-    def verify_token(
-        self, raw: str, client: Optional[str] = None
-    ) -> Optional[ApiToken]:
+    def verify_token(self, raw: str, client: str | None = None) -> ApiToken | None:
         claims = jwt.decode(raw, self.secrets.subkey("api-token"), ISSUER, AUDIENCE)
 
         if not claims or not claims.get("jti") or not claims.get("sub"):
@@ -184,7 +181,7 @@ class Tokens(AuthBase):
             seen.last_seen_at = moment
 
     def tokens_of(
-        self, user_id: str, organization_id: Optional[str] = None
+        self, user_id: str, organization_id: str | None = None
     ) -> list[ApiToken]:
         query = select(ApiToken).where(
             ApiToken.user_id == user_id,

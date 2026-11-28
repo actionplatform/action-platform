@@ -1,11 +1,16 @@
 """Sign up and sign in: users and their passwords."""
 
-from typing import Optional
-
 from sqlalchemy import func, select
 
 from action_platform.settings import settings
-
+from app.core.auth.passwords import hash_password, verify_password
+from app.core.auth.secrets import same_setup_token
+from app.core.db.models import (
+    Account,
+    Invitation,
+    Session,
+    User,
+)
 from app.services.auth.base import (
     PASSWORD_MIN,
     PROVIDER,
@@ -16,14 +21,6 @@ from app.services.auth.base import (
 from app.services.auth.errors import (
     AuthError,
     Forbidden,
-)
-from app.core.auth.passwords import hash_password, verify_password
-from app.core.auth.secrets import same_setup_token
-from app.core.db.models import (
-    Account,
-    Invitation,
-    Session,
-    User,
 )
 
 
@@ -40,8 +37,8 @@ class Accounts(AuthBase):
         name: str,
         email: str,
         password: str,
-        invitation_id: Optional[str] = None,
-        setup_token: Optional[str] = None,
+        invitation_id: str | None = None,
+        setup_token: str | None = None,
     ) -> tuple[User, Session]:
         email = email.strip().lower()
         name = name.strip()
@@ -111,8 +108,8 @@ class Accounts(AuthBase):
         self,
         email: str,
         password: str,
-        ip: Optional[str] = None,
-        user_agent: Optional[str] = None,
+        ip: str | None = None,
+        user_agent: str | None = None,
     ) -> tuple[User, Session]:
         user = self.db.scalar(select(User).where(User.email == email.strip().lower()))
         account = (

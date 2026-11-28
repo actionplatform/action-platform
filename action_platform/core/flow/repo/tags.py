@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from action_platform.core.flow.repo.runner import GitCommands
 
-
 NO_TAG = ("No names found", "No tags can describe", "no tag exactly matches")
 
 

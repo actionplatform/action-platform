@@ -1,15 +1,13 @@
 """Code hosts connected to the organization."""
 
-from typing import Optional, Union
-
 from fastapi import APIRouter
 
 from action_platform.core.exception import ActionPlatformError
 from app.api.dependencies import (
     CallerDep,
     HostProvidersDep,
-    OrgDep,
     IntegrationsDep,
+    OrgDep,
     allowed,
     host_row,
 )
@@ -25,9 +23,9 @@ def hosts(
     org: OrgDep,
     caller: CallerDep,
     writes: IntegrationsDep,
-    page: Optional[int] = None,
+    page: int | None = None,
     per: int = 10,
-) -> Union[list[schemas.HostRow], Page[schemas.HostRow]]:
+) -> list[schemas.HostRow] | Page[schemas.HostRow]:
     return paged([host_row(h) for h in writes.hosts_of(org.id)], page, per)
 
 

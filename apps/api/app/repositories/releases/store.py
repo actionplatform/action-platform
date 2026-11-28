@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import uuid
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
@@ -37,7 +37,7 @@ class ReleaseStore:
     def __init__(self, db: DbSession) -> None:
         self.db = db
 
-    def get(self, app_id: str, tag: str) -> Optional[Release]:
+    def get(self, app_id: str, tag: str) -> Release | None:
         return self.db.scalar(
             select(Release).where(Release.app_id == app_id, Release.tag == tag)
         )
@@ -47,7 +47,7 @@ class ReleaseStore:
         app_id: str,
         tag: str,
         source: str,
-        sha: Optional[str] = None,
+        sha: str | None = None,
         **fields: Any,
     ) -> Release:
         """The row for `tag`, created when missing. A host or the platform overrides what git alone knew; git never overrides a host."""
@@ -104,12 +104,12 @@ class ReleaseStore:
         return len(tags)
 
     def for_version(
-        self, app_id: str, component: str, version: str, sha: Optional[str] = None
+        self, app_id: str, component: str, version: str, sha: str | None = None
     ) -> Release:
         return self.ensure(app_id, tag_of(component, version), "git", sha=sha)
 
     @staticmethod
-    def _date(value: Any) -> Optional[datetime]:
+    def _date(value: Any) -> datetime | None:
         if not value:
             return None
 

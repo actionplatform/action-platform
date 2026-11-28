@@ -1,14 +1,12 @@
 """App › Releases: cut a release, preview the next version."""
 
-from typing import Optional
-
 from fastapi import APIRouter, Depends
 
-from app.schemas import releases as schemas
 from app.api.dependencies import (
-    legacy_surface,
     ReleasesDep,
+    legacy_surface,
 )
+from app.schemas import releases as schemas
 
 router = APIRouter(
     prefix="/api/apps",
@@ -32,7 +30,7 @@ def app_next_version(
     id: str,
     releases: ReleasesDep,
     level: str = "patch",
-    branch: Optional[str] = None,
-    component: Optional[str] = None,
+    branch: str | None = None,
+    component: str | None = None,
 ) -> schemas.NextVersion:
     return releases.next_version(id, level, branch, component)

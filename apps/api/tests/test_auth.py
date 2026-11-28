@@ -165,8 +165,8 @@ class AccountsTest(AuthCase):
         )
 
     def test_invitation_opens_sign_up_for_that_email_only(self):
-        from app.services.auth.service import now
         from app.core.db.models import Invitation
+        from app.services.auth.service import now
 
         owner = self.owner()
         with self.app.state.db.session() as s:

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Optional
+from typing import Any
 
 import typer
 
@@ -28,8 +28,8 @@ def _print(model: Any) -> None:
 
 @app.command("audit")
 def audit(
-    service: Optional[str] = typer.Option(None, help="Only this service"),
-    organization: Optional[str] = Organization,
+    service: str | None = typer.Option(None, help="Only this service"),
+    organization: str | None = Organization,
 ) -> None:
     """Drift per service against the organization."""
     _print(Remote.from_credentials().access_audit(service, organization))
@@ -37,9 +37,9 @@ def audit(
 
 @app.command("who")
 def who(
-    person: Optional[str] = typer.Option(None, help="A member's email"),
-    service: Optional[str] = typer.Option(None, help="A service name"),
-    organization: Optional[str] = Organization,
+    person: str | None = typer.Option(None, help="A member's email"),
+    service: str | None = typer.Option(None, help="A service name"),
+    organization: str | None = Organization,
 ) -> None:
     """A person's accounts and access, or every account on a service."""
     _print(Remote.from_credentials().access_who(person, service, organization))
@@ -51,11 +51,11 @@ def grant(
     service: str,
     resource: str,
     level: str,
-    account: Optional[str] = typer.Option(
+    account: str | None = typer.Option(
         None, help="The person's account on the service"
     ),
     apply: bool = Apply,
-    organization: Optional[str] = Organization,
+    organization: str | None = Organization,
 ) -> None:
     """Give one person access on one service."""
     _print(
@@ -71,7 +71,7 @@ def revoke(
     service: str,
     resource: str,
     apply: bool = Apply,
-    organization: Optional[str] = Organization,
+    organization: str | None = Organization,
 ) -> None:
     """Take one grant away from one person."""
     _print(
@@ -88,7 +88,7 @@ def offboard(
     remove_from_platform: bool = typer.Option(
         False, help="Also remove the platform membership"
     ),
-    organization: Optional[str] = Organization,
+    organization: str | None = Organization,
 ) -> None:
     """Remove a person from every service."""
     _print(
@@ -100,7 +100,7 @@ def offboard(
 
 @app.command("sync")
 def sync(
-    service: Optional[str] = typer.Option(None, help="Only this service"),
+    service: str | None = typer.Option(None, help="Only this service"),
     apply: bool = Apply,
     reimport: bool = typer.Option(
         False, help="Import live state into the mapping again"
@@ -108,7 +108,7 @@ def sync(
     link: list[str] = typer.Option(
         [], help="email:service:account, for an import; repeatable"
     ),
-    organization: Optional[str] = Organization,
+    organization: str | None = Organization,
 ) -> None:
     """Make every service match the mapping; a service not imported yet is only imported."""
     links: dict[str, dict[str, str]] = {}

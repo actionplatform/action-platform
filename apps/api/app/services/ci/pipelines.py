@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime, timedelta, timezone
-from typing import Callable, Iterable, Iterator, Optional, TypeVar
+from typing import TypeVar
 
 from action_platform.abc.ci_runner import CIRunner, LogChunk
 from action_platform.core.context import Run
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.redact import redact
 from app.core.db.models import App
 from app.core.errors import Invalid, NotFound, Upstream
 from app.schemas import ci as schemas
-from action_platform.core.redact import redact
 from app.services.ci.service import CiService
 from app.services.workspace.app_context import AppContext
 
@@ -40,7 +41,7 @@ def text_of(piece: str | bytes) -> str:
     return piece.decode("utf-8", "replace") if isinstance(piece, bytes) else piece
 
 
-def optional(read: Callable[[], T]) -> Optional[T]:
+def optional(read: Callable[[], T]) -> T | None:
     """What the CI answered, or None when it cannot answer or fails: the page shows the rest."""
     try:
         return read()
@@ -62,7 +63,7 @@ def read_log(
     job: str,
     number: int,
     start: int,
-    node: Optional[str],
+    node: str | None,
     limit: int,
 ) -> LogChunk:
     return runner.log(job, number, start, node, limit)
@@ -141,7 +142,7 @@ class Pipelines:
             raise Upstream(str(e)) from e
 
     def jobs(
-        self, organization_id: str, app: App, kind: Optional[str] = None
+        self, organization_id: str, app: App, kind: str | None = None
     ) -> list[schemas.CiJob]:
         """The app's CI job, then every job or workflow its deploy targets run on the same CI."""
         kind = kind or self.ci.kind_of(organization_id, app)
@@ -190,8 +191,8 @@ class Pipelines:
         self,
         organization_id: str,
         app: App,
-        job: Optional[str] = None,
-        status: Optional[str] = None,
+        job: str | None = None,
+        status: str | None = None,
         limit: int = 50,
     ) -> schemas.CiPipelines:
         kind = self.ci.kind_of(organization_id, app)
@@ -230,11 +231,11 @@ class Pipelines:
         self,
         organization_id: str,
         app: App,
-        stage: Optional[str],
+        stage: str | None,
         version: str,
-        since: Optional[datetime] = None,
-        until: Optional[datetime] = None,
-        urls: Optional[list[str]] = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
+        urls: list[str] | None = None,
     ) -> schemas.CiDeployRuns:
         """The run each CI-run target of `stage` made for one deploy of `version`: the run a result links to, else the one that shipped that version within the deploy's time."""
         kind = self.ci.kind_of(organization_id, app)
@@ -353,7 +354,7 @@ class Pipelines:
             ),
         )
 
-    def waiting(self, runner: CIRunner, job: str) -> Optional[str]:
+    def waiting(self, runner: CIRunner, job: str) -> str | None:
         queue = optional(runner.queue) or []
 
         return next((q.why for q in queue if q.job == job and q.why), None)
@@ -365,7 +366,7 @@ class Pipelines:
         job: str,
         number: int,
         start: int = 0,
-        node: Optional[str] = None,
+        node: str | None = None,
     ) -> schemas.CiLogChunk:
         if start < 0:
             raise Invalid("start is an offset: 0 or more")

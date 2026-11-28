@@ -22,9 +22,8 @@ class StaticEndpointsTest(ApiCase):
 
 class ApiTokenTest(ApiCase):
     def test_refuses_to_start_open_unless_asked(self):
-        from app.api.app import build
-
         from action_platform.core.exception import ConfigError
+        from app.api.app import build
 
         self.setenv("AP_ALLOW_UNAUTHENTICATED", "0")
 
@@ -82,8 +81,7 @@ class SentryTest(ApiCase):
 
 class CatalogIndexTest(ApiCase):
     def test_matrix_prefers_the_published_index(self):
-        from app.services.templates import published
-        from app.services.templates import service as catalog
+        from app.services.templates import published, service as catalog
 
         self.delenv("ACTION_PLATFORM_TEMPLATES")
         data = {
@@ -158,10 +156,8 @@ class CatalogIndexTest(ApiCase):
         from pathlib import Path
         from tempfile import TemporaryDirectory
 
-        from app.services.templates import published
-        from app.services.templates import service as catalog
-
         from action_platform.core import extensions
+        from app.services.templates import published, service as catalog
 
         self.delenv("ACTION_PLATFORM_TEMPLATES")
         fake = published.TemplatesIndex("https://example.com/templates/index.json")
@@ -206,10 +202,8 @@ class CatalogIndexTest(ApiCase):
         self.assertIsNone(clouds["dokploy"]["icon"])
 
     def test_matrix_falls_back_to_the_checkout_when_the_index_is_down(self):
-        from app.services.templates import published
-        from app.services.templates import service as catalog
-
         from action_platform.testing.fixtures import template_repo
+        from app.services.templates import published, service as catalog
 
         self.setenv("ACTION_PLATFORM_TEMPLATES", str(template_repo(self.tmp_path)))
         dead = published.TemplatesIndex("http://127.0.0.1:9/index.json", ttl=600)

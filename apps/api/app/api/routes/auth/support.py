@@ -1,23 +1,16 @@
 """What every auth route shares: rate limits, the current session, and how rows are shaped for the web app."""
 
-from typing import Optional
-
 import ipaddress
 
-from action_platform.settings import settings
 from fastapi import Depends, Header, HTTPException, Request
 from sqlalchemy import select
 
 from action_platform.core.access import Grant, grants_of, parse_scopes
+from action_platform.settings import settings
 from app.api.dependencies import get_auth
 from app.api.ratelimit import RateLimiter
 from app.core.auth.cookies import SessionCookie
-from app.services.auth.errors import Unauthenticated
 from app.core.auth.jwt import looks_like_jwt
-from app.services.auth.service import (
-    AuthService,
-    Identity,
-)
 from app.core.db.models import (
     ApiToken,
     App,
@@ -26,8 +19,12 @@ from app.core.db.models import (
     Project,
     Session,
 )
-from app.schemas import auth as schemas
-from app.schemas import common
+from app.schemas import auth as schemas, common
+from app.services.auth.errors import Unauthenticated
+from app.services.auth.service import (
+    AuthService,
+    Identity,
+)
 
 LIMITS = {
     "sign-in": RateLimiter(10, 60),
@@ -84,8 +81,8 @@ def limited(name: str):
 def current_session(
     request: Request,
     auth: AuthService = Depends(get_auth),
-    x_session_token: Optional[str] = Header(default=None),
-    x_session_cookie: Optional[str] = Header(default=None),
+    x_session_token: str | None = Header(default=None),
+    x_session_cookie: str | None = Header(default=None),
 ) -> Session:
     authorization = request.headers.get("authorization", "")
     bearer = (
@@ -158,7 +155,7 @@ def signed(auth: AuthService, user, session: Session) -> schemas.Signed:
     return schemas.Signed(user=user_out(user), session=session_out(auth, session))
 
 
-def grant_of(body: Optional[schemas.GrantIn]) -> Grant:
+def grant_of(body: schemas.GrantIn | None) -> Grant:
     if body is None:
         return Grant()
 
@@ -194,7 +191,7 @@ def device_request_out(auth: AuthService, code: DeviceCode) -> schemas.DeviceReq
 def token_out(auth: AuthService, token: ApiToken, clients) -> schemas.TokenOut:
     db = auth.db
 
-    def named(model, id: Optional[str], fallback: str) -> Optional[common.Named]:
+    def named(model, id: str | None, fallback: str) -> common.Named | None:
         if not id:
             return None
 

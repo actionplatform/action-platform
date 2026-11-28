@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
@@ -26,13 +26,13 @@ class ScopeStore:
             )
         )
 
-    def get(self, app_id: str, name: str) -> Optional[Scope]:
+    def get(self, app_id: str, name: str) -> Scope | None:
         return self.db.scalar(
             select(Scope).where(Scope.app_id == app_id, Scope.name == name)
         )
 
     def create(
-        self, app_id: str, spec: ScopeSpec, created_by: Optional[str] = None
+        self, app_id: str, spec: ScopeSpec, created_by: str | None = None
     ) -> Scope:
         row = Scope(
             id=str(uuid.uuid4()),

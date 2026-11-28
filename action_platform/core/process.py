@@ -6,7 +6,6 @@ import subprocess
 from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 from action_platform.logging import emit
 
@@ -25,8 +24,8 @@ class Completed:
 
 def stream(
     args: list[str],
-    cwd: Optional[Path] = None,
-    env: Optional[dict[str, str]] = None,
+    cwd: Path | None = None,
+    env: dict[str, str] | None = None,
     tail: int = TAIL,
 ) -> Completed:
     emit("$ " + " ".join(_shown(a) for a in args))

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Callable, Optional, TypeVar
+from collections.abc import Callable
+from typing import TypeVar
 
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.exception import ActionPlatformError
@@ -15,7 +16,7 @@ Reach = Callable[[App, Project], bool]
 T = TypeVar("T")
 
 
-def answer(read: Callable[[], T]) -> Optional[T]:
+def answer(read: Callable[[], T]) -> T | None:
     """What the server answered; None when its runner cannot tell, while a failure reaches the caller."""
     try:
         return read()
@@ -24,8 +25,8 @@ def answer(read: Callable[[], T]) -> Optional[T]:
 
 
 def owner_of(
-    job: Optional[str], known: dict[str, schemas.CiAppRef]
-) -> Optional[schemas.CiAppRef]:
+    job: str | None, known: dict[str, schemas.CiAppRef]
+) -> schemas.CiAppRef | None:
     """The app whose job this is — the job itself, or a branch under it (a multibranch job's `app/main`)."""
     if not job:
         return None

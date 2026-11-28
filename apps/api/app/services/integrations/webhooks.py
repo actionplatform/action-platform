@@ -6,21 +6,21 @@ import hashlib
 import hmac
 import json
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.auth.crypto import Sealer
 from app.core.db.models import App, SourceHost
 from app.core.errors import Forbidden, NotFound
+from app.core.shared.clock import now
 from app.core.shared.urls import GitUrl
 from app.repositories.projects import ProjectsRepository
 from app.repositories.workspace.registry import Registry
 from app.services.integrations.hosts.directory import IntegrationsDirectory
-from app.core.shared.clock import now
 from app.services.jobs import JobQueue
-from app.services.projects.sync_sweep import webhook_seen
 from app.services.jobs.queue import SCHEDULED
+from app.services.projects.sync_sweep import webhook_seen
 
 GITHUB_EVENTS = {"push", "pull_request", "release", "workflow_run", "create", "delete"}
 GITLAB_EVENTS = {
@@ -43,7 +43,7 @@ BITBUCKET_EVENTS = {
 class Delivery:
     kind: str
     event: str
-    repo: Optional[str]
+    repo: str | None
     accepted: bool
 
 
@@ -51,7 +51,7 @@ class Webhooks:
     def __init__(
         self,
         db: DbSession,
-        sealer: Optional[Sealer],
+        sealer: Sealer | None,
         registry: Registry,
         queue: JobQueue,
     ) -> None:
@@ -86,9 +86,7 @@ class Webhooks:
 
         return self._queue(self._parse("github", headers, body), None)
 
-    def _queue(
-        self, delivery: Delivery, organization_id: Optional[str]
-    ) -> dict[str, Any]:
+    def _queue(self, delivery: Delivery, organization_id: str | None) -> dict[str, Any]:
         if not delivery.accepted or not delivery.repo:
             return {"event": delivery.event, "repo": delivery.repo, "queued": []}
 
@@ -168,7 +166,7 @@ class Webhooks:
         return Delivery(kind, event, repo, event in BITBUCKET_EVENTS)
 
     def _apps_for(
-        self, organization_id: Optional[str], repo: str, kind: str
+        self, organization_id: str | None, repo: str, kind: str
     ) -> list[tuple[App, str]]:
         wanted = repo.lower().removesuffix(".git")
         matches = []

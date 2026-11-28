@@ -10,7 +10,7 @@ No scope, no deploy: a repository without `[[scopes]]` releases but does not dep
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any
 
 from action_platform.core.context import Check
 from action_platform.core.exception import ConfigError
@@ -48,7 +48,7 @@ def rank(criticality: str) -> int:
     return CRITICALITIES.index(criticality)
 
 
-def shape_of(version: str, branch: Optional[str] = None) -> str:
+def shape_of(version: str, branch: str | None = None) -> str:
     """`hotfix` when cut from a `hotfix/*` branch, `candidate` when the version carries a pre-release part, `stable` otherwise."""
     if branch and branch.startswith("hotfix/"):
         return "hotfix"
@@ -58,9 +58,7 @@ def shape_of(version: str, branch: Optional[str] = None) -> str:
     return "candidate" if "-" in core else "stable"
 
 
-def accepts(
-    criticality: str, shape: str, policy: Optional[dict[str, Any]] = None
-) -> bool:
+def accepts(criticality: str, shape: str, policy: dict[str, Any] | None = None) -> bool:
     rank(criticality)
 
     if shape not in SHAPES:
@@ -72,7 +70,7 @@ def accepts(
 
 
 def shape_check(
-    scope: ScopeSpec, version: str, shape: str, policy: Optional[dict[str, Any]] = None
+    scope: ScopeSpec, version: str, shape: str, policy: dict[str, Any] | None = None
 ) -> Check:
     ok = accepts(scope.criticality, shape, policy)
 

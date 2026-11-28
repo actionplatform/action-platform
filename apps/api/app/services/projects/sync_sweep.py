@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import random
 from datetime import datetime, timedelta
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy import or_, select
 
@@ -29,7 +29,7 @@ WEBHOOK_WINDOW = timedelta(days=7)
 SAFETY_NET = timedelta(hours=6)
 
 
-def interval(last_change: Optional[datetime], at: datetime) -> timedelta:
+def interval(last_change: datetime | None, at: datetime) -> timedelta:
     if last_change is None:
         return NEVER
 
@@ -77,7 +77,7 @@ class SyncSweep:
             ).all()
             wanted = []
             deferred = 0
-            blocked: dict[str, Optional[datetime]] = {}
+            blocked: dict[str, datetime | None] = {}
 
             for app, organization_id in due:
                 key = host_key_of(organization_id, app.source_host_id)

@@ -1,16 +1,16 @@
 """Repositories → one project with one app each."""
 
 import logging
-from typing import Any, Optional
+from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
 from app.core.db.models import Project
-from app.services.workspace import git_auth as auth
-from app.schemas import SourceCredentials
-from app.services.activity import ActivityService
 from app.core.shared.credentials import Credentials
 from app.repositories.base import DirectoryError
+from app.schemas import SourceCredentials
+from app.services.activity import ActivityService
 from app.services.projects.organization_import.step import ImportStep
+from app.services.workspace import git_auth as auth
 from app.services.workspace.checkout import Workspaces
 
 log = logging.getLogger("action_platform.import")
@@ -23,8 +23,8 @@ class RepositoryImporter(ImportStep):
         host_id: str,
         login: str,
         wanted: set[str],
-        into: Optional[Project] = None,
-        targets: Optional[dict[str, Project]] = None,
+        into: Project | None = None,
+        targets: dict[str, Project] | None = None,
     ) -> dict[str, Project]:
         """Returns owner/name (lowercase) → project for every wanted repository that exists on the platform afterwards. A repository goes into its host project's platform project (`targets`), else into `into`, else into a project of its own."""
         projects: dict[str, Project] = {}
@@ -93,8 +93,8 @@ class RepositoryImporter(ImportStep):
         repo: dict[str, Any],
         credentials: SourceCredentials,
         host_id: str,
-        into: Optional[Project],
-    ) -> Optional[Project]:
+        into: Project | None,
+    ) -> Project | None:
         try:
             return self._register(repo, credentials, host_id, into)
         except (ActionPlatformError, DirectoryError) as e:
@@ -110,7 +110,7 @@ class RepositoryImporter(ImportStep):
         repo: dict[str, Any],
         credentials: SourceCredentials,
         host_id: str,
-        into: Optional[Project],
+        into: Project | None,
     ) -> Project:
         with auth.git_auth(credentials):
             entry = Workspaces(self.ctx.registry).adopt(

@@ -1,13 +1,13 @@
 """Entry point: preview or run an import into one platform organization."""
 
-from typing import Any, Optional, Union
+from typing import Any
 
-from app.repositories.workspace.registry import Registry
-from app.services.projects.organization_import.directory import ImportDirectory
-from app.repositories.base import DirectoryError
 from app.core.shared.credentials import Credentials
+from app.repositories.base import DirectoryError
+from app.repositories.workspace.registry import Registry
 from app.services.projects.organization_import import client
 from app.services.projects.organization_import.context import ImportContext
+from app.services.projects.organization_import.directory import ImportDirectory
 from app.services.projects.organization_import.people import (
     PeopleImporter,
     RoleMapping,
@@ -43,10 +43,10 @@ class OrganizationImport:
         teams: list[str],
         people: list[str],
         role: str,
-        project_id: Optional[str] = None,
-        projects: Optional[dict[Union[int, str], Optional[str]]] = None,
-        roles: Optional[dict[str, str]] = None,
-        people_roles: Optional[dict[str, str]] = None,
+        project_id: str | None = None,
+        projects: dict[int | str, str | None] | None = None,
+        roles: dict[str, str] | None = None,
+        people_roles: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         mapping = RoleMapping(role, roles or {}, people_roles or {})
         into = self._project(project_id)
@@ -69,7 +69,7 @@ class OrganizationImport:
 
         return self.ctx.summary.as_dict()
 
-    def _project(self, project_id: Optional[str]):
+    def _project(self, project_id: str | None):
         if not project_id:
             return None
 

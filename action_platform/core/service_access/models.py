@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -14,10 +14,10 @@ class GrantRow(BaseModel):
     account: str
     resource: str
     level: str
-    person: Optional[str] = Field(
+    person: str | None = Field(
         None, description="The member's email when the account is linked to one"
     )
-    source: Optional[str] = Field(
+    source: str | None = Field(
         None,
         description="Why the mapping wants it: role:<role>, team:<slug>, person, kept",
     )
@@ -29,9 +29,9 @@ class Change(BaseModel):
     account: str
     resource: str
     level: str
-    previous: Optional[str] = None
+    previous: str | None = None
     status: Status = "planned"
-    detail: Optional[str] = None
+    detail: str | None = None
 
 
 class ServiceAudit(BaseModel):
@@ -40,7 +40,7 @@ class ServiceAudit(BaseModel):
     imported: bool = Field(
         True, description="False until a sync imports this service; no drift until then"
     )
-    error: Optional[str] = None
+    error: str | None = None
     levels: dict[str, list[str]] = Field(
         default_factory=dict,
         description="The resource kinds this service grants and their levels, lowest first",
@@ -68,15 +68,15 @@ class Audit(BaseModel):
 class PersonOut(BaseModel):
     email: str
     name: str
-    role: Optional[str] = None
+    role: str | None = None
     teams: list[str] = Field(default_factory=list)
     accounts: dict[str, str] = Field(default_factory=dict)
     member: bool = True
 
 
 class Who(BaseModel):
-    person: Optional[PersonOut] = None
-    service: Optional[str] = None
+    person: PersonOut | None = None
+    service: str | None = None
     grants: list[GrantRow] = Field(default_factory=list)
     drift: list[Change] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
@@ -93,7 +93,7 @@ class Plan(BaseModel):
     )
     changes: list[Change] = Field(default_factory=list)
     errors: list[str] = Field(default_factory=list)
-    mapping: Optional[dict[str, Any]] = Field(
+    mapping: dict[str, Any] | None = Field(
         None, description="The mapping a bootstrap proposes or stored"
     )
-    note: Optional[str] = None
+    note: str | None = None

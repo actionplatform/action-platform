@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
 from urllib.parse import urlsplit
 
 DEFAULT_PORTS = {"https": 443, "http": 80}
@@ -20,7 +19,7 @@ class Origin:
     port: int
 
     @classmethod
-    def of(cls, url: str) -> "Origin":
+    def of(cls, url: str) -> Origin:
         """The origin of an http(s) URL; anything ambiguous (control characters, backslashes, a password in the URL, a bad port) is refused rather than guessed."""
         if not url or any(c.isspace() or ord(c) < 32 or c == "\\" for c in url):
             raise OriginError(f"not a usable URL: {url!r}")
@@ -47,7 +46,7 @@ class Origin:
         return cls(scheme, host, port)
 
     @classmethod
-    def parse(cls, url: Optional[str]) -> Optional["Origin"]:
+    def parse(cls, url: str | None) -> Origin | None:
         """`of`, or None when the URL is missing or unusable."""
         try:
             return cls.of(url or "")
@@ -63,7 +62,7 @@ class Origin:
 
         return f"{self.scheme}://{host}:{self.port}"
 
-    def matches(self, url: Optional[str]) -> bool:
+    def matches(self, url: str | None) -> bool:
         return Origin.parse(url) == self
 
     def require(self, url: str) -> str:

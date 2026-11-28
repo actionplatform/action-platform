@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any
 
 from pydantic import Field
 
@@ -12,7 +12,7 @@ from action_platform.providers.access.github.models import BranchProtection, Org
 from action_platform.remote.client import Remote
 
 Repo = Annotated[
-    Optional[str], Field(description="Only this repository; every repository if empty")
+    str | None, Field(description="Only this repository; every repository if empty")
 ]
 
 

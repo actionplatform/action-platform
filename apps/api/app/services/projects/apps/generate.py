@@ -4,18 +4,17 @@ from __future__ import annotations
 
 import shutil
 
-
-from action_platform.core.scaffold import identity
-from action_platform.core.wiring import wired
-from action_platform.core.manifest import write_source_host
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.flow.protection import enforce_by_default
-from app.services.workspace import git_auth as auth
+from action_platform.core.manifest import write_source_host
+from action_platform.core.scaffold import identity
+from action_platform.core.wiring import wired
+from app.core.errors import Conflict, Invalid
 from app.repositories.workspace.registry import Entry
 from app.schemas import InitRequest, PushRequest
 from app.services.projects.apps.base import AppsBase
 from app.services.templates import TemplateRepos
-from app.core.errors import Conflict, Invalid
+from app.services.workspace import git_auth as auth
 
 
 class AppScaffolding(AppsBase):

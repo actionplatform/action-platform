@@ -4,8 +4,8 @@ from fastapi import APIRouter
 
 from app.api.dependencies import (
     CallerDep,
-    OrgDep,
     IntegrationsDep,
+    OrgDep,
     allowed,
 )
 from app.schemas import organization as schemas

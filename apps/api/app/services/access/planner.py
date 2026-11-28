@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from typing import Any, Optional
+from typing import Any
 
 from action_platform.core.exception import ConfigError
 from action_platform.core.rollout import strategy as strategy_of, validate_safety
@@ -16,17 +16,17 @@ from app.core.access.rules import (
     project_listing,
 )
 from app.core.db.models import Project
-from app.services.auth.service import AuthService
 from app.core.errors import Invalid, Refused
 from app.repositories.configuration.config_store import ConfigStore
-from app.services.scopes import ScopesService
 from app.services.access.caller import Caller, resolve_caller
-from app.services.access.job_dispatcher import JobDispatcher
-from app.services.access.enrich import credentials_for, enrich
-from app.services.access.target import Authorizer, Target
 from app.services.access.directory import AccessDirectory
+from app.services.access.enrich import credentials_for, enrich
+from app.services.access.job_dispatcher import JobDispatcher
+from app.services.access.target import Authorizer, Target
+from app.services.auth.service import AuthService
 from app.services.jobs import JobQueue
 from app.services.releases import ReadinessRequests
+from app.services.scopes import ScopesService
 
 ANY_PROJECT = "-"
 DEPLOY_PATH = re.compile(r"^apps/[^/]+/deploy$")
@@ -37,8 +37,8 @@ class Plan:
     target: Target
     body: bytes
     method: str
-    allowed_registry_ids: Optional[set[str]] = None
-    credentials: Optional[dict[str, Any]] = None
+    allowed_registry_ids: set[str] | None = None
+    credentials: dict[str, Any] | None = None
     path: str = ""
     nested: bool = False
 
@@ -54,7 +54,7 @@ class Planner:
 
     def decide(
         self, headers: dict[str, str], method: str, path: str, body: bytes
-    ) -> tuple[Caller, Optional[Plan]]:
+    ) -> tuple[Caller, Plan | None]:
         """The caller and, for a workspace route, the plan; None for the directory routes, which check access themselves."""
         with self.state.db.session() as db:
             auth = AuthService(db, self.state.secrets, self.state.verification_uri)
@@ -170,7 +170,7 @@ class Planner:
 
     @staticmethod
     def _workspace_path(
-        directory: AccessDirectory, project_id: str, app_id: str, rest: Optional[str]
+        directory: AccessDirectory, project_id: str, app_id: str, rest: str | None
     ) -> str:
         app = directory.app(project_id, app_id) if project_id != ANY_PROJECT else None
 
@@ -203,7 +203,7 @@ class Planner:
             return ScopesService(db, ConfigStore(self.state.db)).names(app)
 
     @staticmethod
-    def _parse(method: str, body: bytes) -> Optional[dict]:
+    def _parse(method: str, body: bytes) -> dict | None:
         if method in ("GET", "HEAD"):
             return None
 

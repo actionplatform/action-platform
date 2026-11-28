@@ -1,20 +1,19 @@
 from __future__ import annotations
 
-from typing import Optional
-
 from pydantic import BaseModel
+
 from app.schemas.common import SourceCredentials
 
 
 class ReleaseRequest(BaseModel):
     level: str = "patch"
     dry_run: bool = True
-    branch: Optional[str] = None
-    component: Optional[str] = None
-    name: Optional[str] = None
-    notes: Optional[str] = None
+    branch: str | None = None
+    component: str | None = None
+    name: str | None = None
+    notes: str | None = None
     latest: bool = True
-    credentials: Optional[SourceCredentials] = None
+    credentials: SourceCredentials | None = None
 
 
 class NextVersion(BaseModel):

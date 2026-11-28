@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import Optional
-
 from pydantic import BaseModel
 
 from app.schemas.common import SourceSpec
@@ -11,7 +9,7 @@ class Version(BaseModel):
     version: str
     api: str
     ready: bool = True
-    database: Optional[str] = None
+    database: str | None = None
 
 
 class MatrixProject(BaseModel):
@@ -22,12 +20,12 @@ class MatrixProject(BaseModel):
     description: str
     source: str = "official"
     plain: bool = False
-    framework: Optional[str] = None
-    language: Optional[str] = None
-    icon: Optional[str] = None
-    stack_icon: Optional[str] = None
-    path: Optional[str] = None
-    url: Optional[str] = None
+    framework: str | None = None
+    language: str | None = None
+    icon: str | None = None
+    stack_icon: str | None = None
+    path: str | None = None
+    url: str | None = None
 
 
 class MatrixCloud(BaseModel):
@@ -36,8 +34,8 @@ class MatrixCloud(BaseModel):
     languages: list[str]
     description: str
     source: str = "official"
-    icon: Optional[str] = None
-    url: Optional[str] = None
+    icon: str | None = None
+    url: str | None = None
 
 
 class MatrixService(BaseModel):
@@ -45,8 +43,8 @@ class MatrixService(BaseModel):
     providers: list[str]
     description: str
     source: str = "official"
-    icon: Optional[str] = None
-    url: Optional[str] = None
+    icon: str | None = None
+    url: str | None = None
 
 
 class MatrixType(BaseModel):
@@ -58,7 +56,7 @@ class MatrixType(BaseModel):
 class MatrixStack(BaseModel):
     id: str
     label: str
-    icon: Optional[str] = None
+    icon: str | None = None
 
 
 class SourcesRequest(BaseModel):
@@ -70,7 +68,7 @@ class SourceStatus(BaseModel):
     url: str
     ref: str
     ok: bool
-    error: Optional[str] = None
+    error: str | None = None
     projects: int = 0
     clouds: int = 0
     services: int = 0

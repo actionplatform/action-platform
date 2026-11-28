@@ -194,11 +194,13 @@ class QueueTest(TempCase):
         holder.name = "w"
         holder.queue.touch.side_effect = lambda id, name: touched.append((id, name))
 
-        with mock.patch.object(module, "HEARTBEAT_SECONDS", 0.01):
-            with module.Worker.holding(holder, "job-1"):
-                import time
+        with (
+            mock.patch.object(module, "HEARTBEAT_SECONDS", 0.01),
+            module.Worker.holding(holder, "job-1"),
+        ):
+            import time
 
-                time.sleep(0.1)
+            time.sleep(0.1)
 
         self.assertIn(("job-1", "w"), touched)
         count = len(touched)
@@ -312,8 +314,8 @@ class AsyncRouteTest(GateCase):
 
     def test_a_deploy_job_carries_the_app_and_the_plugin_options(self):
         from app.services.deployments import DeployEnv
-        from app.services.jobs.context import JobContext
         from app.services.integrations.plugins.options import DbOptions
+        from app.services.jobs.context import JobContext
 
         registry_id = self.register()
         DbOptions(self.app.state.db, "aws-lambda", self.org["id"]).set(
@@ -342,6 +344,7 @@ class AsyncRouteTest(GateCase):
     ):
         import json
         from base64 import urlsafe_b64decode
+
         from app.core.db.models import Job
         from app.services.deployments.identity import AppIdentity
         from app.services.jobs.context import JobContext
@@ -898,10 +901,12 @@ class JobLockTest(TempCase):
 
         locks = JobLocks(self.database())
 
-        with locks.hold(["workspace:a1"]):
-            with self.assertRaises(Busy):
-                with locks.require(["workspace:a1"]):
-                    pass
+        with (
+            locks.hold(["workspace:a1"]),
+            self.assertRaises(Busy),
+            locks.require(["workspace:a1"]),
+        ):
+            pass
 
         with locks.require(["workspace:a1"]):
             pass

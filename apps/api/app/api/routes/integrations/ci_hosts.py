@@ -1,7 +1,5 @@
 """CI servers connected to the organization."""
 
-from typing import Optional, Union
-
 from fastapi import APIRouter
 
 from action_platform.core.exception import ActionPlatformError
@@ -35,9 +33,9 @@ def ci_hosts(
     org: OrgDep,
     caller: CallerDep,
     writes: IntegrationsDep,
-    page: Optional[int] = None,
+    page: int | None = None,
     per: int = 10,
-) -> Union[list[schemas.CiHostRow], Page[schemas.CiHostRow]]:
+) -> list[schemas.CiHostRow] | Page[schemas.CiHostRow]:
     return paged([ci_host_row(h) for h in writes.ci_hosts_of(org.id)], page, per)
 
 
@@ -103,9 +101,9 @@ def ci_activity(
     org: OrgDep,
     caller: CallerDep,
     activity: CiActivityDep,
-    page: Optional[int] = None,
+    page: int | None = None,
     per: int = 10,
-) -> Union[schemas.CiActivity, schemas.CiActivityPage]:
+) -> schemas.CiActivity | schemas.CiActivityPage:
     answer = activity.of(
         org.id, lambda app, project: caller.within_reach(app.id, project.id)
     )

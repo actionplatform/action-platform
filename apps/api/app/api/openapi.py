@@ -1,7 +1,8 @@
 """The OpenAPI document, with every workspace route of an app also listed under its project — the gate serves both."""
 
 import copy
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from fastapi import FastAPI
 

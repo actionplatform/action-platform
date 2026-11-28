@@ -1,20 +1,18 @@
 """App › Releases: cut a release from a branch and preview the next version — the core's releaser on the app's clone with the configuration the platform keeps."""
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Optional
-
 
 from action_platform.core.facade import ActionPlatform
 from action_platform.core.flow import git
 from action_platform.core.flow.repository import Repository
 from action_platform.core.release.components import resolve
 from action_platform.core.release.release import STABLE_BRANCHES
-from app.services.workspace import git_auth as auth
+from app.core.errors import Conflict, Invalid
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
 from app.schemas import ReleaseRequest
-from app.services.workspace import Workspaces
-from app.core.errors import Conflict, Invalid
+from app.services.workspace import Workspaces, git_auth as auth
 
 
 class ReleasesService:
@@ -92,7 +90,7 @@ class ReleasesService:
         repo.run(["pull", "--ff-only", "--end-of-options", "origin", branch])
 
     def next_version(
-        self, id: str, level: str, branch: Optional[str], component: Optional[str]
+        self, id: str, level: str, branch: str | None, component: str | None
     ) -> dict:
         platform = self._tool(id)
         current = platform.releaser.current_version(

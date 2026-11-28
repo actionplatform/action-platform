@@ -2,7 +2,6 @@
 
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Optional
 
 from sqlalchemy import delete, select
 
@@ -18,7 +17,7 @@ class DraftStore:
     def __init__(self, database) -> None:
         self.database = database
 
-    def files(self, registry_id: str) -> dict[str, Optional[str]]:
+    def files(self, registry_id: str) -> dict[str, str | None]:
         with self.database.session() as s:
             rows = s.scalars(
                 select(Draft)
@@ -31,7 +30,7 @@ class DraftStore:
     def paths(self, registry_id: str) -> list[str]:
         return sorted(self.files(registry_id))
 
-    def replace(self, registry_id: str, files: dict[str, Optional[str]]) -> None:
+    def replace(self, registry_id: str, files: dict[str, str | None]) -> None:
         with self.database.session() as s:
             s.execute(delete(Draft).where(Draft.registry_id == registry_id))
 
@@ -50,7 +49,7 @@ class DraftStore:
 
     def capture(self, registry_id: str, root: Path) -> list[str]:
         """Record everything the working tree has that HEAD does not: the draft becomes exactly the current diff."""
-        files: dict[str, Optional[str]] = {}
+        files: dict[str, str | None] = {}
 
         for relative in Repository(root).changed_files():
             path = root / relative

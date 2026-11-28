@@ -5,7 +5,6 @@ from __future__ import annotations
 import fnmatch
 import logging
 from dataclasses import asdict
-from typing import Optional
 
 from action_platform.abc.source_host import ReadsRepository
 from action_platform.core import rest
@@ -17,13 +16,13 @@ from action_platform.core.flow.remote import RemoteRefs
 from action_platform.core.flow.remote_audit import audit
 from action_platform.core.manifest.manifest import dump_toml
 from action_platform.core.release.release import STABLE_BRANCHES
+from app.core.shared.urls import GitUrl
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.snapshots import SnapshotStore
-from app.core.shared.urls import GitUrl
 from app.schemas import SourceCredentials
-from app.services.workspace.host import host_reader, host_refs
 from app.services.workspace.facts import same_toml
+from app.services.workspace.host import host_reader, host_refs
 from app.services.workspace.manifest import describe
 
 VERSION_TAG = "v[0-9]*"
@@ -51,7 +50,7 @@ class RemoteSnapshot:
         branch = entry.checked_out or refs.default_branch or entry.default_branch
         drafts = self.registry.drafts.files(id)
 
-        def read(path: str) -> Optional[str]:
+        def read(path: str) -> str | None:
             if path in drafts:
                 return drafts[path]
 
@@ -63,7 +62,7 @@ class RemoteSnapshot:
         tags = self.reader.tags(self.repo)
         tagged = any(fnmatch.fnmatch(t.name, VERSION_TAG) for t in tags)
 
-        def last_version(path: str) -> Optional[str]:
+        def last_version(path: str) -> str | None:
             text = read(
                 f"{path.strip('/')}/{LAST_VERSION_FILE}" if path else LAST_VERSION_FILE
             )
@@ -117,8 +116,8 @@ def from_host(
     registry: Registry,
     configs: ConfigStore,
     id: str,
-    credentials: Optional[SourceCredentials],
-) -> Optional[dict]:
+    credentials: SourceCredentials | None,
+) -> dict | None:
     """The snapshot of `id` built from its host; None when the host cannot read the repository or did not answer, leaving it to the clone."""
     url = registry.get(id).url
     repo = GitUrl(url).repo if url else None

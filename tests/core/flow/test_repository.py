@@ -184,7 +184,9 @@ class AbsentOrFailedTest(unittest.TestCase):
         )
 
         with self.assertRaises(subprocess.CalledProcessError):
-            self.repo({symbolic: (128, "", "fatal"), rev: (128, "", "fatal")}).branch
+            _ = self.repo(
+                {symbolic: (128, "", "fatal"), rev: (128, "", "fatal")}
+            ).branch
 
     def test_status_failure_raises_instead_of_reporting_nothing_changed(self):
         args = ("status", "--porcelain=v1", "--untracked-files=all", "-z")

@@ -3,20 +3,19 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
 
 from action_platform.abc.source_host import SupportsRepoDeletion
 from action_platform.core.exception import ProviderError
 from action_platform.providers.source import build_source_host
+from app.core.errors import Conflict, ServiceError, Upstream
 from app.core.shared.urls import GitUrl
 from app.schemas import SourceCredentials
 from app.services.projects.apps.base import AppsBase
 from app.services.workspace.manifest import AppManifest
-from app.core.errors import Conflict, ServiceError, Upstream
 
 
 class AppRemote(AppsBase):
-    def repository_of(self, id: str) -> Optional[tuple[str, str]]:
+    def repository_of(self, id: str) -> tuple[str, str] | None:
         """(kind, owner/name) of the remote this app was pushed to or added from; None when it has none. Never clones."""
         entry = self.registry.get(id)
 
@@ -74,7 +73,7 @@ class AppRemote(AppsBase):
 
         return repo
 
-    def delete_through_host(self, writes, organization_id: str, app) -> Optional[str]:
+    def delete_through_host(self, writes, organization_id: str, app) -> str | None:
         """Delete the repository behind `app` with the host attached to it; None when the app has no remote."""
         remote = self.repository_of(app.registry_id)
 

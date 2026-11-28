@@ -5,11 +5,10 @@ A deploy ships a release, never a working tree: it names a version (or takes the
 from __future__ import annotations
 
 import re
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
-from typing import Iterator
-from typing import Callable
 
 from action_platform.abc.deploy_target import DeployTarget
 from action_platform.core.config import Config

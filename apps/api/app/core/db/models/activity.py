@@ -1,7 +1,6 @@
 """Releases — the platform's own table, one row per tag whatever source named it — their readiness per stage, and pull requests imported from the code host."""
 
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import (
     Boolean,
@@ -37,14 +36,14 @@ class Release(Base):
     version: Mapped[str] = mapped_column(
         SHORT, nullable=False, default="", server_default=""
     )
-    name: Mapped[Optional[str]] = mapped_column(Text)
-    body: Mapped[Optional[str]] = mapped_column(Text)
-    url: Mapped[Optional[str]] = mapped_column(Text)
-    author: Mapped[Optional[str]] = mapped_column(Text)
-    sha: Mapped[Optional[str]] = mapped_column(Text)
+    name: Mapped[str | None] = mapped_column(Text)
+    body: Mapped[str | None] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    author: Mapped[str | None] = mapped_column(Text)
+    sha: Mapped[str | None] = mapped_column(Text)
     prerelease: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     draft: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    published_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime)
     source: Mapped[str] = mapped_column(SHORT, nullable=False)
     shape: Mapped[str] = mapped_column(
         SHORT, nullable=False, default="stable", server_default="stable"
@@ -69,10 +68,10 @@ class ReleaseReadiness(Base):
     )
     stage: Mapped[str] = mapped_column(SHORT, nullable=False)
     status: Mapped[str] = mapped_column(SHORT, nullable=False, default="queued")
-    ok: Mapped[Optional[bool]] = mapped_column(Boolean)
+    ok: Mapped[bool | None] = mapped_column(Boolean)
     checks: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
-    job_id: Mapped[Optional[str]] = mapped_column(KEY)
-    checked_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    job_id: Mapped[str | None] = mapped_column(KEY)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, onupdate=now, server_default=func.now()
     )
@@ -90,13 +89,13 @@ class PullRequest(Base):
     number: Mapped[int] = mapped_column(Integer, nullable=False)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     url: Mapped[str] = mapped_column(Text, nullable=False)
-    author: Mapped[Optional[str]] = mapped_column(Text)
+    author: Mapped[str | None] = mapped_column(Text)
     head: Mapped[str] = mapped_column(Text, nullable=False)
     base: Mapped[str] = mapped_column(Text, nullable=False)
     state: Mapped[str] = mapped_column(SHORT, nullable=False)
     draft: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
-    merged_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    merged_at: Mapped[datetime | None] = mapped_column(DateTime)
     source: Mapped[str] = mapped_column(SHORT, nullable=False)
     app: Mapped[App] = relationship(foreign_keys=[app_id])

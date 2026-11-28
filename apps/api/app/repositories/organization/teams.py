@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from sqlalchemy import select
 
 from app.core.db.models import (
@@ -21,7 +19,7 @@ from app.repositories.base import (
 
 
 class TeamsReads(DirectoryBase):
-    def team(self, organization_id: str, team_id: str) -> Optional[Team]:
+    def team(self, organization_id: str, team_id: str) -> Team | None:
         return self.db.scalar(
             select(Team).where(
                 Team.id == team_id, Team.organization_id == organization_id

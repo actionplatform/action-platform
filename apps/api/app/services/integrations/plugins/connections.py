@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import Iterable, Mapping, Optional
 from urllib.parse import urlsplit
 
 from sqlalchemy import select
@@ -27,10 +27,10 @@ class SharedConnections:
     allowed: tuple[str, ...] = ()
 
     @classmethod
-    def from_settings(cls) -> "SharedConnections":
+    def from_settings(cls) -> SharedConnections:
         return cls(settings.api.platform_connections)
 
-    def allows(self, organization: Optional[Organization]) -> bool:
+    def allows(self, organization: Organization | None) -> bool:
         if organization is None:
             return False
 
@@ -43,8 +43,8 @@ def owner_of(
     db: DbSession,
     slug: str,
     organization_id: str,
-    policy: Optional[SharedConnections] = None,
-) -> Optional[str]:
+    policy: SharedConnections | None = None,
+) -> str | None:
     """Whose options make the plugin's connection for `organization_id`: its own when it keeps any, the platform's when the policy grants it, else nobody."""
     if organization_id == PLATFORM:
         return PLATFORM

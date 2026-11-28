@@ -1,24 +1,22 @@
 """Minting a scoped API token for the CLI or MCP from a browser session, with what it reaches resolved for the answer."""
 
 from dataclasses import dataclass
-from typing import Optional
-
 
 from action_platform.core.access import Grant, parse_scopes
-from app.services.auth.service import AuthService
 from app.core.db.models import ApiToken, App, Organization, Project
-from app.services.access.caller import Caller
-from app.repositories.projects import ProjectsRepository
 from app.core.errors import Forbidden, Invalid
+from app.repositories.projects import ProjectsRepository
+from app.services.access.caller import Caller
+from app.services.auth.service import AuthService
 
 
 @dataclass(frozen=True)
 class MintedToken:
     token: ApiToken
     raw: str
-    organization: Optional[Organization]
-    project: Optional[Project]
-    app: Optional[App]
+    organization: Organization | None
+    project: Project | None
+    app: App | None
 
     @property
     def scope(self) -> str:
@@ -35,7 +33,7 @@ class TokenMinter:
         self.auth = auth
         self.directory = directory
 
-    def mint(self, caller: Caller, scope: str, name: Optional[str]) -> MintedToken:
+    def mint(self, caller: Caller, scope: str, name: str | None) -> MintedToken:
         if caller.scope is not None or not caller.session_token:
             raise Forbidden("a token cannot mint another token; sign in again")
 

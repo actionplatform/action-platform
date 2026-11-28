@@ -1,34 +1,33 @@
 import hmac
-import os
 import logging
+import os
 from pathlib import Path
-from typing import Optional
 
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from action_platform.core.exception import ActionPlatformError, ConfigError
-from app.core.errors import ServiceError
 from action_platform.bootstrap import bootstrap
 from action_platform.core.destination import NetworkPolicy, guard_networks
+from action_platform.core.exception import ActionPlatformError, ConfigError
 from action_platform.plugins import registry
 from action_platform.settings import settings
 from app import api_version
 from app.api import openapi
 from app.api.gate import AccessGate
 from app.api.routes import router as routes
-from app.services.integrations.plugins import DbOptions, reseal
 from app.core.auth.crypto import Sealer
-from app.services.auth.errors import AuthError
-from app.services.auth.google import GoogleConfig
-from app.services.auth.service import AuthService
 from app.core.auth.secrets import Secrets
 from app.core.db import Database
+from app.core.errors import ServiceError
 from app.core.shared.mail import Mailer, mailer_from_env
 from app.core.shared.urls import GitUrl
 from app.repositories.workspace.source import configure_registry, get_registry
+from app.services.auth.errors import AuthError
+from app.services.auth.google import GoogleConfig
+from app.services.auth.service import AuthService
+from app.services.integrations.plugins import DbOptions, reseal
 
 log = logging.getLogger("action_platform.api")
 
@@ -45,13 +44,13 @@ SELF_AUTHENTICATED = ("/api/v1/", "/api/auth/")
 
 
 def build(
-    cors_origins: Optional[list[str]] = None,
-    token: Optional[str] = None,
-    database_url: Optional[str] = None,
-    auth_secret: Optional[str] = None,
-    public_url: Optional[str] = None,
-    mailer: Optional[Mailer] = None,
-    google: Optional[GoogleConfig] = None,
+    cors_origins: list[str] | None = None,
+    token: str | None = None,
+    database_url: str | None = None,
+    auth_secret: str | None = None,
+    public_url: str | None = None,
+    mailer: Mailer | None = None,
+    google: GoogleConfig | None = None,
 ) -> FastAPI:
     app = FastAPI(title="action-platform", version=api_version())
     get_registry.cache_clear()
@@ -172,7 +171,7 @@ def build(
     app.include_router(routes)
     openapi.install(app)
 
-    def repo_of(registry_id: str) -> Optional[str]:
+    def repo_of(registry_id: str) -> str | None:
         try:
             return GitUrl(get_registry().get(registry_id).url).repo
         except ActionPlatformError:
@@ -195,7 +194,7 @@ def create_app() -> FastAPI:
 def serve(
     host: str,
     port: int,
-    cors_origins: Optional[list[str]] = None,
+    cors_origins: list[str] | None = None,
     reload: bool = False,
     workers: int = 1,
 ) -> None:

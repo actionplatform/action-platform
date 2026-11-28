@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Iterable, Optional
+from typing import Any
 
 from action_platform.abc.deploy_target import DeployTarget
 from action_platform.abc.target_operations import TargetOperations
@@ -60,7 +61,7 @@ class MockOperations(TargetOperations):
             True, f"{operation} done", external_ref=f"{operation}-ref"
         )
 
-    def called(self, operation: Optional[str] = None) -> list[str]:
+    def called(self, operation: str | None = None) -> list[str]:
         return [op for op, _ in self.calls if operation is None or op == operation]
 
     def deploy_new(self, ctx: OperationContext) -> OperationResult:
@@ -110,7 +111,7 @@ class MockTarget(DeployTarget):
 
     name = "mock"
 
-    def __init__(self, ops: Optional[TargetOperations] = None, **options: Any) -> None:
+    def __init__(self, ops: TargetOperations | None = None, **options: Any) -> None:
         self.ops = ops
         self.options = options
         self.deployed: list[str] = []
@@ -123,7 +124,7 @@ class MockTarget(DeployTarget):
 
         return DeployResult(ok=True, target=self.name, version=ctx.next_version)
 
-    def operations(self) -> Optional[TargetOperations]:
+    def operations(self) -> TargetOperations | None:
         return self.ops
 
 

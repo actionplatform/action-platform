@@ -593,24 +593,28 @@ class DeploymentRecordsTest(GateCase):
         other = run(77, "main")
         other.url = "https://ci/other-job/77"
 
-        with mock.patch(
-            "action_platform.providers.ci.github_actions.CIGithubActions.runs",
-            return_value=[other],
+        with (
+            mock.patch(
+                "action_platform.providers.ci.github_actions.CIGithubActions.runs",
+                return_value=[other],
+            ),
+            self.app.state.db.session() as s,
         ):
-            with self.app.state.db.session() as s:
-                CiService(s, self.app.state.sealer).sync_runs(
-                    self.org["id"], s.get(App, "a1"), "acme/demo"
-                )
+            CiService(s, self.app.state.sealer).sync_runs(
+                self.org["id"], s.get(App, "a1"), "acme/demo"
+            )
 
-        with mock.patch(
-            "action_platform.providers.ci.github_actions.CIGithubActions.runs",
-            return_value=[run(77, "v3.0.0")],
-        ):
-            with mock.patch(
+        with (
+            mock.patch(
+                "action_platform.providers.ci.github_actions.CIGithubActions.runs",
+                return_value=[run(77, "v3.0.0")],
+            ),
+            mock.patch(
                 "action_platform.providers.deploy.pypi.DeployPypi.verify",
                 return_value=False,
-            ):
-                body = self.client.post(f"{self.base}/sync", headers=self.h()).json()
+            ),
+        ):
+            body = self.client.post(f"{self.base}/sync", headers=self.h()).json()
 
         pypi = [d for d in body["deployments"] if d["target"] == "pypi"][0]
         self.assertIsNone(pypi["ci_run_id"])

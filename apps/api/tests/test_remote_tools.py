@@ -27,7 +27,7 @@ class Answer:
     def read(self) -> bytes:
         return self.body
 
-    def __enter__(self) -> "Answer":
+    def __enter__(self) -> Answer:
         return self
 
     def __exit__(self, *exc: Any) -> None:
@@ -316,10 +316,9 @@ class ScopeToolsTest(AppToolsCase):
 class ReadinessAndJobToolsTest(AppToolsCase):
     def setUp(self):
         super().setUp()
+        from action_platform.core.context import Check
         from app.core.db.models import Release
         from app.repositories.releases import ReadinessStore, ReleaseStore
-
-        from action_platform.core.context import Check
 
         self.scopes("dev", "prod")
 
@@ -591,7 +590,6 @@ class ImportToolsTest(RemoteToolsCase):
         from app.core.auth.crypto import Sealer
         from app.core.db.models import SourceHost
         from app.services.projects.organization_import import client, context
-
         from tests.test_import_github import FakeGithub
 
         with self.app.state.db.session() as s:
@@ -684,10 +682,9 @@ class LocalHostedToolsTest(AppToolsCase):
 
     def setUp(self):
         super().setUp()
-        from app.repositories.configuration.config_store import ConfigStore
-
         from action_platform.mcp import build
         from action_platform.remote.client import Remote
+        from app.repositories.configuration.config_store import ConfigStore
 
         ConfigStore(self.app.state.db).set(
             self.registry_id,

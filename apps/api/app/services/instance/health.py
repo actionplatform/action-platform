@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy import text
 
@@ -114,5 +114,5 @@ class InstanceHealth:
             return False
 
 
-def _age(since: Optional[datetime], moment: datetime) -> Optional[int]:
+def _age(since: datetime | None, moment: datetime) -> int | None:
     return None if since is None else max(0, int((moment - since).total_seconds()))

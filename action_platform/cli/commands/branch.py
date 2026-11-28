@@ -6,8 +6,8 @@ from pathlib import Path
 
 import typer
 
-from action_platform.core.wiring import wired
 from action_platform.core.flow import gitflow
+from action_platform.core.wiring import wired
 from action_platform.logging import logger
 
 

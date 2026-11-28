@@ -12,10 +12,10 @@ from app.api.dependencies import (
     app_of,
     project_of,
 )
-from app.schemas import projects as schemas
 from app.api.dependencies.services import get_config_store
 from app.core.errors import Invalid
 from app.repositories.configuration.config_store import ConfigStore
+from app.schemas import projects as schemas
 from app.services.releases import ReadinessRequests
 from app.services.scopes import ScopesService
 

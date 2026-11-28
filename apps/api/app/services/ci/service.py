@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import uuid
 from dataclasses import asdict
-from typing import Optional
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
@@ -27,8 +27,8 @@ class CiService:
     def __init__(
         self,
         db: DbSession,
-        sealer: Optional[Sealer],
-        context: Optional[AppContext] = None,
+        sealer: Sealer | None,
+        context: AppContext | None = None,
     ) -> None:
         self.db = db
         self.directory = IntegrationsDirectory(db, sealer)
@@ -60,10 +60,8 @@ class CiService:
         except NotImplementedError as e:
             raise ProviderError(str(e)) from e
 
-        try:
+        with contextlib.suppress(ProviderError):
             self.sync_runs(organization_id, app, repo)
-        except ProviderError:
-            pass
 
         return {"id": started.id, "url": started.url, "ref": ref}
 
@@ -73,7 +71,7 @@ class CiService:
         app: App,
         page: int,
         per: int,
-        error: Optional[str] = None,
+        error: str | None = None,
     ) -> CiRuns:
         page, per, offset = page_bounds(page, per)
 

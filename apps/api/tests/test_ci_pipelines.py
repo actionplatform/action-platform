@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 import unittest
+from collections.abc import Iterator
 from datetime import datetime, timezone
-from typing import Iterator
 from unittest import mock
 
 from action_platform.abc.ci_runner import (
+    LOG_WINDOW,
     Artifact,
     CIRunner,
-    LOG_WINDOW,
     Executor,
     LogChunk,
     PendingInput,
@@ -21,8 +21,8 @@ from action_platform.abc.ci_runner import (
 )
 from action_platform.core.context import Cause, Change, Run
 from action_platform.core.exception import ProviderError
-from app.services.ci.pipelines import MAX_LOG_BYTES, capped
 from action_platform.core.redact import redact
+from app.services.ci.pipelines import MAX_LOG_BYTES, capped
 from tests.test_access import GateCase
 
 try:

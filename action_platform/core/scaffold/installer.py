@@ -5,19 +5,20 @@ from __future__ import annotations
 import json
 import re
 import shutil
-import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import tomllib
+
+from action_platform.core.exception import ActionPlatformError
+from action_platform.core.files import CHANGELOG_FILE, CONFIG_FILE
 from action_platform.core.flow.repository import Repository
 from action_platform.core.manifest import toml_str
-from action_platform.core.exception import ActionPlatformError
 from action_platform.core.release.components import parse as parse_components
 from action_platform.core.scaffold.catalog import Matrix, load_matrix
 from action_platform.core.scaffold.language import detect_language
 from action_platform.core.scaffold.seed import Seed, changelog_style, seed
 from action_platform.core.wiring import slot, wired
-from action_platform.core.files import CHANGELOG_FILE, CONFIG_FILE
 
 WORKFLOWS = ["code-quality.yml", "conventional-commit.yml", "gitflow.yml", "trivy.yml"]
 

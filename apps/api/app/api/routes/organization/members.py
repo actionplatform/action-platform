@@ -1,24 +1,21 @@
 """Teams and members."""
 
-from typing import Optional, Union
-
 from fastapi import APIRouter
 
 from action_platform.core.access import ROLE_LABELS
 from app.api.dependencies import (
+    CallerDep,
     LegacyOrganizationQuery,
     OrganizationHeader,
-    CallerDep,
-    OrgDep,
     OrganizationRepoDep,
+    OrgDep,
     allowed,
     manageable,
     required_org,
 )
 from app.core.errors import Forbidden
-from app.schemas import common
+from app.schemas import common, organization as schemas
 from app.schemas.common import Page, paged
-from app.schemas import organization as schemas
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -29,9 +26,9 @@ def teams(
     directory: OrganizationRepoDep,
     x_organization: OrganizationHeader = None,
     organization: LegacyOrganizationQuery = None,
-    page: Optional[int] = None,
+    page: int | None = None,
     per: int = 10,
-) -> Union[list[schemas.TeamRow], Page[schemas.TeamRow]]:
+) -> list[schemas.TeamRow] | Page[schemas.TeamRow]:
     org = required_org(caller, x_organization, organization)
 
     return paged(
@@ -63,9 +60,9 @@ def members(
     directory: OrganizationRepoDep,
     x_organization: OrganizationHeader = None,
     organization: LegacyOrganizationQuery = None,
-    page: Optional[int] = None,
+    page: int | None = None,
     per: int = 10,
-) -> Union[list[schemas.MemberRow], Page[schemas.MemberRow]]:
+) -> list[schemas.MemberRow] | Page[schemas.MemberRow]:
     org = required_org(caller, x_organization, organization)
 
     return paged(

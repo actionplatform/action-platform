@@ -2,12 +2,9 @@
 
 import re
 from datetime import datetime
-from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
-
-from app.core.errors import Invalid
 
 from action_platform.core.exception import ActionPlatformError
 from app.api.dependencies import (
@@ -21,6 +18,7 @@ from app.api.dependencies import (
     app_of,
     project_of,
 )
+from app.core.errors import Invalid
 from app.schemas import ci as schemas
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
@@ -132,8 +130,8 @@ def pipeline_runs(
     caller: CallerDep,
     writes: ProjectsRepoDep,
     pipelines: PipelinesDep,
-    job: Optional[str] = None,
-    status: Optional[str] = None,
+    job: str | None = None,
+    status: str | None = None,
     limit: int = 50,
 ) -> schemas.CiPipelines:
     app = app_of(writes, caller, project_of(writes, org, project_id), app_id)
@@ -150,9 +148,9 @@ def deploy_runs(
     caller: CallerDep,
     writes: ProjectsRepoDep,
     pipelines: PipelinesDep,
-    stage: Optional[str] = None,
-    since: Optional[datetime] = None,
-    until: Optional[datetime] = None,
+    stage: str | None = None,
+    since: datetime | None = None,
+    until: datetime | None = None,
     url: list[str] = Query(default=[]),
 ) -> schemas.CiDeployRuns:
     app = app_of(writes, caller, project_of(writes, org, project_id), app_id)
@@ -187,7 +185,7 @@ def pipeline_log(
     pipelines: PipelinesDep,
     job: str = "",
     start: int = 0,
-    node: Optional[str] = None,
+    node: str | None = None,
 ) -> schemas.CiLogChunk:
     app = app_of(writes, caller, project_of(writes, org, project_id), app_id)
 

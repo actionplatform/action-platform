@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import urllib.parse
-from typing import Any, Optional
+from typing import Any
 
 from action_platform.core.service_access import AccessError, Http, Response
-
 from action_platform.providers.access.github.models import (
     BranchProtection,
     OrgSettings,
@@ -20,7 +19,7 @@ class Org:
         self.http = http
         self.org = org
 
-    def repos(self, only: Optional[str] = None) -> list[dict[str, Any]]:
+    def repos(self, only: str | None = None) -> list[dict[str, Any]]:
         if only:
             return [self._ok(f"repos/{self.org}/{only}")]
 
@@ -28,12 +27,12 @@ class Org:
             self.http.pages(f"orgs/{self.org}/repos", {"type": "all", "per_page": 100})
         )
 
-    def branch_protection(self, only: Optional[str] = None) -> BranchProtection:
+    def branch_protection(self, only: str | None = None) -> BranchProtection:
         return BranchProtection(
             org=self.org, repos=[self._protection(r) for r in self.repos(only)]
         )
 
-    def repo_settings(self, only: Optional[str] = None) -> OrgSettings:
+    def repo_settings(self, only: str | None = None) -> OrgSettings:
         return OrgSettings(
             org=self.org,
             repos=[
@@ -112,7 +111,7 @@ class Org:
         name = repo["name"]
         found = repo.get("security_and_analysis")
 
-        def status(key: str) -> Optional[str]:
+        def status(key: str) -> str | None:
             return ((found or {}).get(key) or {}).get("status")
 
         alerts = self.http.send("GET", f"repos/{self.org}/{name}/vulnerability-alerts")
@@ -132,7 +131,7 @@ class Org:
         )
 
 
-def _enabled(res: Response) -> Optional[bool]:
+def _enabled(res: Response) -> bool | None:
     if res.status == 204:
         return True
 

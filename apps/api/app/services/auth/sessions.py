@@ -1,9 +1,12 @@
 """Browser sessions: opened on sign in, read from a cookie or a bearer, listed and revoked."""
 
-from typing import Optional
-
 from sqlalchemy import delete, select
 
+from app.core.db.models import (
+    Member,
+    Session,
+    User,
+)
 from app.services.auth.base import (
     SESSION_REFRESH_AFTER,
     SESSION_TTL,
@@ -16,16 +19,11 @@ from app.services.auth.errors import (
     AuthError,
     Unauthenticated,
 )
-from app.core.db.models import (
-    Member,
-    Session,
-    User,
-)
 
 
 class Sessions(AuthBase):
     def open_session(
-        self, user: User, ip: Optional[str] = None, user_agent: Optional[str] = None
+        self, user: User, ip: str | None = None, user_agent: str | None = None
     ) -> Session:
         if user.disabled_at is not None:
             raise AuthError("disabled", "this account is disabled", 403)
@@ -56,12 +54,12 @@ class Sessions(AuthBase):
     def cookie_for(self, session: Session) -> str:
         return self.secrets.sign_cookie(session.token)
 
-    def session_from_cookie(self, raw: Optional[str]) -> Optional[Session]:
+    def session_from_cookie(self, raw: str | None) -> Session | None:
         token = self.secrets.unsign_cookie(raw) if raw else None
 
         return self.session_from_token(token) if token else None
 
-    def session_from_token(self, token: Optional[str]) -> Optional[Session]:
+    def session_from_token(self, token: str | None) -> Session | None:
         if not token:
             return None
 
@@ -86,7 +84,7 @@ class Sessions(AuthBase):
 
         return session
 
-    def require_session(self, token: Optional[str]) -> Session:
+    def require_session(self, token: str | None) -> Session:
         session = self.session_from_token(token)
 
         if session is None:
@@ -121,7 +119,7 @@ class Sessions(AuthBase):
 
         return True
 
-    def end_sessions(self, user_id: str, keep: Optional[str] = None) -> int:
+    def end_sessions(self, user_id: str, keep: str | None = None) -> int:
         """Delete every session of the user but `keep`; the count of the ones that were live."""
         query = delete(Session).where(Session.user_id == user_id)
 

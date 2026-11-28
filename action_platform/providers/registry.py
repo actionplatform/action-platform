@@ -28,7 +28,7 @@ class ProviderRegistry(Generic[T]):
 
     def register(self, cls: type[T], *aliases: str) -> type[T]:
         """Add `cls` under its `name` and each alias; only the name is listed as a kind."""
-        name = getattr(cls, "name")
+        name = cls.name
 
         if name not in self.primary:
             self.primary.append(name)

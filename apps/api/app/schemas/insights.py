@@ -1,7 +1,5 @@
 """The organization's dashboard and a release's timeline."""
 
-from typing import Optional
-
 from pydantic import BaseModel
 
 from app.schemas.ci import CiRunRow
@@ -19,22 +17,22 @@ class AppRef(BaseModel):
 
 class Event(AppRef):
     kind: str
-    at: Optional[UtcDateTime] = None
+    at: UtcDateTime | None = None
     title: str
-    status: Optional[str] = None
-    detail: Optional[str] = None
-    url: Optional[str] = None
+    status: str | None = None
+    detail: str | None = None
+    url: str | None = None
 
 
 class ActiveDeployment(AppRef):
     id: str
     target: str
     kind: str
-    stage: Optional[str] = None
+    stage: str | None = None
     version: str
     status: str
-    started_at: Optional[UtcDateTime] = None
-    url: Optional[str] = None
+    started_at: UtcDateTime | None = None
+    url: str | None = None
 
 
 class Dashboard(BaseModel):
@@ -53,7 +51,7 @@ class AppActivity(BaseModel):
 
 class Timeline(BaseModel):
     release: ReleaseRow
-    previous: Optional[ReleaseRow] = None
+    previous: ReleaseRow | None = None
     pull_requests: list[PullRequestRow]
     ci_runs: list[CiRunRow]
     deployments: list[DeploymentRow]

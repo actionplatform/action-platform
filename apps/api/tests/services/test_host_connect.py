@@ -46,13 +46,15 @@ class FinishTest(unittest.TestCase):
     def test_provider_failure_raises(self):
         writes = FakeWrites(OAuthApp("id", "secret", None))
 
-        with mock.patch.object(
-            GitlabProvider, "exchange_code", side_effect=ProviderError("bad code")
+        with (
+            mock.patch.object(
+                GitlabProvider, "exchange_code", side_effect=ProviderError("bad code")
+            ),
+            self.assertRaisesRegex(HostConnectError, "bad code"),
         ):
-            with self.assertRaisesRegex(HostConnectError, "bad code"):
-                HostConnector(writes, host_providers()).finish(
-                    ORG, "gitlab", "https://ap", "c", None
-                )
+            HostConnector(writes, host_providers()).finish(
+                ORG, "gitlab", "https://ap", "c", None
+            )
 
         self.assertEqual(writes.connected, [])
 
@@ -113,13 +115,15 @@ class CreateGithubAppTest(unittest.TestCase):
     def test_refused_manifest_raises(self):
         writes = FakeWrites()
 
-        with mock.patch.object(
-            GithubProvider,
-            "convert_manifest",
-            side_effect=ProviderError("GitHub app creation failed"),
+        with (
+            mock.patch.object(
+                GithubProvider,
+                "convert_manifest",
+                side_effect=ProviderError("GitHub app creation failed"),
+            ),
+            self.assertRaisesRegex(HostConnectError, "creation failed"),
         ):
-            with self.assertRaisesRegex(HostConnectError, "creation failed"):
-                HostConnector(writes, host_providers()).create_github_app("c")
+            HostConnector(writes, host_providers()).create_github_app("c")
 
         self.assertEqual(writes.saved, [])
 

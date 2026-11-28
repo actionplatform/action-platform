@@ -17,8 +17,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
-from functools import lru_cache
-from typing import Any, Optional, Union
+from functools import cache
+from typing import Any
 
 from pydantic import TypeAdapter
 
@@ -32,23 +32,23 @@ from action_platform.remote.schemas import (
     AppAdded,
     AppDetail,
     AppEntry,
+    AppHost,
     AppRow,
     BranchRow,
     BranchStarted,
     CheckedOut,
-    Commit,
-    AppHost,
     CiHostRow,
     CiHostTest,
     CiLink,
     CiRuns,
     CiStarted,
+    Commit,
     Committed,
     ConfigurationChanged,
     Created,
-    DeployResult,
     DeploymentRow,
     Deployments,
+    DeployResult,
     Diagnosis,
     GitflowReport,
     HostRow,
@@ -111,11 +111,11 @@ class RemoteError(ActionPlatformError):
 def _request(
     method: str,
     url: str,
-    body: Optional[dict] = None,
-    token: Optional[str] = None,
+    body: dict | None = None,
+    token: str | None = None,
     timeout: float = REQUEST_SECONDS,
-    client: Optional[str] = None,
-    organization: Optional[str] = None,
+    client: str | None = None,
+    organization: str | None = None,
 ) -> Any:
     data = json.dumps(body).encode() if body is not None else None
     headers = {
@@ -175,7 +175,7 @@ def _flag(value: bool) -> str:
     return "true" if value else "false"
 
 
-@lru_cache(maxsize=None)
+@cache
 def _adapter(kind: Any) -> TypeAdapter:
     return TypeAdapter(kind)
 
@@ -188,13 +188,13 @@ def _as(kind: Any, payload: Any) -> Any:
 class Remote:
     """The hosted platform as seen from one client. `client` names the program driving these calls (an MCP client such as Claude Code, Codex or Cursor; the CLI otherwise) so the platform can show which apps use a token."""
 
-    def __init__(self, server: str, token: str, client: Optional[str] = None) -> None:
+    def __init__(self, server: str, token: str, client: str | None = None) -> None:
         self.server = server.rstrip("/")
         self.token = token
         self.client = client or "action-platform-cli"
 
     @classmethod
-    def from_credentials(cls, server: Optional[str] = None) -> "Remote":
+    def from_credentials(cls, server: str | None = None) -> Remote:
         creds = load()
 
         if creds is None or (server and creds.server.rstrip("/") != server.rstrip("/")):
@@ -210,8 +210,8 @@ class Remote:
         self,
         method: str,
         path: str,
-        body: Optional[dict] = None,
-        organization: Optional[str] = None,
+        body: dict | None = None,
+        organization: str | None = None,
         timeout: float = REQUEST_SECONDS,
         **query: Any,
     ) -> Any:
@@ -231,7 +231,7 @@ class Remote:
             organization=organization,
         )
 
-    def apps(self, organization: Optional[str] = None) -> list[AppRow]:
+    def apps(self, organization: str | None = None) -> list[AppRow]:
         return _as(
             list[AppRow],
             self._call("GET", "projects/-/apps", None, organization=organization),
@@ -241,8 +241,8 @@ class Remote:
         self,
         project: str,
         url: str,
-        install: Optional[dict] = None,
-        organization: Optional[str] = None,
+        install: dict | None = None,
+        organization: str | None = None,
     ) -> AppAdded:
         return _as(
             AppAdded,
@@ -259,7 +259,7 @@ class Remote:
         project: str,
         app: str,
         repository: bool = False,
-        organization: Optional[str] = None,
+        organization: str | None = None,
     ) -> Removed:
         return _as(
             Removed,
@@ -277,7 +277,7 @@ class Remote:
         self,
         project: str,
         repositories: bool = False,
-        organization: Optional[str] = None,
+        organization: str | None = None,
     ) -> Removed:
         return _as(
             Removed,
@@ -291,9 +291,7 @@ class Remote:
             or {},
         )
 
-    def sync_app(
-        self, id: str, wait: float = JOB_WAIT_SECONDS
-    ) -> Union[AppEntry, JobQueued]:
+    def sync_app(self, id: str, wait: float = JOB_WAIT_SECONDS) -> AppEntry | JobQueued:
         """The sync runs as a job on the platform's worker, followed until it ends or `wait` seconds pass."""
         return self._followed(
             self._queue(f"projects/-/apps/{id}/sync", {}), AppEntry, wait
@@ -322,10 +320,10 @@ class Remote:
         id: str,
         level: str = "patch",
         dry_run: bool = True,
-        branch: Optional[str] = None,
-        component: Optional[str] = None,
+        branch: str | None = None,
+        component: str | None = None,
         wait: float = JOB_WAIT_SECONDS,
-    ) -> Union[ReleasePreview, JobQueued]:
+    ) -> ReleasePreview | JobQueued:
         """A dry run answers inline; a release runs as a job on the platform's worker, followed until it ends or `wait` seconds pass."""
         body = {
             "level": level,
@@ -350,7 +348,7 @@ class Remote:
         )
 
     def start_branch(
-        self, id: str, kind: str, code: str, slug: Optional[str], push: bool
+        self, id: str, kind: str, code: str, slug: str | None, push: bool
     ) -> BranchStarted:
         return _as(
             BranchStarted,
@@ -368,7 +366,7 @@ class Remote:
         )
 
     def propose_pr(
-        self, id: str, base: Optional[str] = None, title: Optional[str] = None
+        self, id: str, base: str | None = None, title: str | None = None
     ) -> PullRequestPlan:
         return _as(
             PullRequestPlan,
@@ -380,9 +378,9 @@ class Remote:
     def open_pr(
         self,
         id: str,
-        base: Optional[str],
-        title: Optional[str],
-        body: Optional[str],
+        base: str | None,
+        title: str | None,
+        body: str | None,
         draft: bool,
     ) -> PullRequestOpened:
         return _as(
@@ -404,7 +402,7 @@ class Remote:
         )
 
     def set_cloud(
-        self, id: str, target: str, source: Optional[str] = None
+        self, id: str, target: str, source: str | None = None
     ) -> ConfigurationChanged:
         return _as(
             ConfigurationChanged,
@@ -419,8 +417,8 @@ class Remote:
         self,
         id: str,
         name: str,
-        provider: Optional[str] = None,
-        source: Optional[str] = None,
+        provider: str | None = None,
+        source: str | None = None,
     ) -> ConfigurationChanged:
         return _as(
             ConfigurationChanged,
@@ -436,7 +434,7 @@ class Remote:
         id: str,
         message: str,
         push: bool = False,
-        branch: Optional[dict] = None,
+        branch: dict | None = None,
         pull_request: bool = False,
     ) -> Committed:
         return _as(
@@ -454,7 +452,7 @@ class Remote:
         )
 
     def init(
-        self, project: str, body: dict, organization: Optional[str] = None
+        self, project: str, body: dict, organization: str | None = None
     ) -> Initialized:
         return _as(
             Initialized,
@@ -470,11 +468,11 @@ class Remote:
     def deploy(
         self,
         id: str,
-        stage: Optional[str] = None,
+        stage: str | None = None,
         dry_run: bool = True,
-        version: Optional[str] = None,
+        version: str | None = None,
         wait: float = JOB_WAIT_SECONDS,
-    ) -> Union[list[DeployResult], JobQueued]:
+    ) -> list[DeployResult] | JobQueued:
         """A dry run answers inline; a deploy runs as a job on the platform's worker, followed until it ends or `wait` seconds pass."""
         if dry_run:
             return _as(
@@ -491,7 +489,7 @@ class Remote:
         )
 
     def deploy_later(
-        self, id: str, stage: Optional[str] = None, version: Optional[str] = None
+        self, id: str, stage: str | None = None, version: str | None = None
     ) -> JobQueued:
         """The deploy as a job on the platform's worker; follow it with `job` and `job_logs`."""
         return self._queue(
@@ -532,7 +530,7 @@ class Remote:
 
         return queued.model_copy(update={"status": job.status})
 
-    def diagnose(self, id: str, stage: Optional[str] = None) -> list[Diagnosis]:
+    def diagnose(self, id: str, stage: str | None = None) -> list[Diagnosis]:
         return _as(
             list[Diagnosis],
             self._call("GET", f"projects/-/apps/{id}/diagnose", stage=stage),
@@ -546,9 +544,7 @@ class Remote:
             JobLogs, self._call("GET", f"jobs/{id}/logs", after=after, limit=limit)
         )
 
-    def scopes(
-        self, project: str, app: str, organization: Optional[str] = None
-    ) -> Scopes:
+    def scopes(self, project: str, app: str, organization: str | None = None) -> Scopes:
         return _as(
             Scopes,
             self._call(
@@ -557,7 +553,7 @@ class Remote:
         )
 
     def create_scope(
-        self, project: str, app: str, body: dict, organization: Optional[str] = None
+        self, project: str, app: str, body: dict, organization: str | None = None
     ) -> Scopes:
         return _as(
             Scopes,
@@ -572,7 +568,7 @@ class Remote:
         app: str,
         name: str,
         body: dict,
-        organization: Optional[str] = None,
+        organization: str | None = None,
     ) -> Scopes:
         return _as(
             Scopes,
@@ -585,7 +581,7 @@ class Remote:
         )
 
     def delete_scope(
-        self, project: str, app: str, name: str, organization: Optional[str] = None
+        self, project: str, app: str, name: str, organization: str | None = None
     ) -> Scopes:
         self._call(
             "DELETE",
@@ -597,7 +593,7 @@ class Remote:
         return self.scopes(project, app, organization)
 
     def readiness(
-        self, project: str, app: str, tag: str, organization: Optional[str] = None
+        self, project: str, app: str, tag: str, organization: str | None = None
     ) -> list[ReadinessRow]:
         return _as(
             list[ReadinessRow],
@@ -614,8 +610,8 @@ class Remote:
         project: str,
         app: str,
         tag: str,
-        stage: Optional[str] = None,
-        organization: Optional[str] = None,
+        stage: str | None = None,
+        organization: str | None = None,
     ) -> ReadinessQueued:
         return _as(
             ReadinessQueued,
@@ -627,16 +623,14 @@ class Remote:
             ),
         )
 
-    def app_ci(
-        self, project: str, app: str, organization: Optional[str] = None
-    ) -> CiRuns:
+    def app_ci(self, project: str, app: str, organization: str | None = None) -> CiRuns:
         return _as(
             CiRuns,
             self._call("GET", f"projects/{project}/apps/{app}/ci", None, organization),
         )
 
     def sync_app_ci(
-        self, project: str, app: str, organization: Optional[str] = None
+        self, project: str, app: str, organization: str | None = None
     ) -> CiRuns:
         return _as(
             CiRuns,
@@ -649,9 +643,9 @@ class Remote:
         self,
         project: str,
         app: str,
-        ci_host_id: Optional[str],
+        ci_host_id: str | None,
         job: str,
-        organization: Optional[str] = None,
+        organization: str | None = None,
     ) -> CiLink:
         return _as(
             CiLink,
@@ -664,7 +658,7 @@ class Remote:
         )
 
     def run_ci(
-        self, project: str, app: str, ref: str, organization: Optional[str] = None
+        self, project: str, app: str, ref: str, organization: str | None = None
     ) -> CiStarted:
         return _as(
             CiStarted,
@@ -681,7 +675,7 @@ class Remote:
         project: str,
         app: str,
         refresh: bool = False,
-        organization: Optional[str] = None,
+        organization: str | None = None,
     ) -> Protection:
         return _as(
             Protection,
@@ -698,8 +692,8 @@ class Remote:
         self,
         project: str,
         app: str,
-        enforce: Optional[bool],
-        organization: Optional[str] = None,
+        enforce: bool | None,
+        organization: str | None = None,
     ) -> Protection:
         return _as(
             Protection,
@@ -712,7 +706,7 @@ class Remote:
         )
 
     def apply_protection(
-        self, project: str, app: str, organization: Optional[str] = None
+        self, project: str, app: str, organization: str | None = None
     ) -> Protection:
         return _as(
             Protection,
@@ -728,8 +722,8 @@ class Remote:
         self,
         project: str,
         app: str,
-        host_id: Optional[str],
-        organization: Optional[str] = None,
+        host_id: str | None,
+        organization: str | None = None,
     ) -> AppHost:
         return _as(
             AppHost,
@@ -741,10 +735,10 @@ class Remote:
             ),
         )
 
-    def hosts(self, organization: Optional[str] = None) -> list[HostRow]:
+    def hosts(self, organization: str | None = None) -> list[HostRow]:
         return _as(list[HostRow], self._call("GET", "hosts", None, organization))
 
-    def ci_hosts(self, organization: Optional[str] = None) -> list[CiHostRow]:
+    def ci_hosts(self, organization: str | None = None) -> list[CiHostRow]:
         return _as(list[CiHostRow], self._call("GET", "ci-hosts", None, organization))
 
     def add_ci_host(
@@ -754,7 +748,7 @@ class Remote:
         token: str,
         username: str = "",
         name: str = "",
-        organization: Optional[str] = None,
+        organization: str | None = None,
     ) -> CiHostRow:
         return _as(
             CiHostRow,
@@ -772,13 +766,13 @@ class Remote:
             ),
         )
 
-    def test_ci_host(self, id: str, organization: Optional[str] = None) -> CiHostTest:
+    def test_ci_host(self, id: str, organization: str | None = None) -> CiHostTest:
         return _as(
             CiHostTest, self._call("POST", f"ci-hosts/{id}/test", None, organization)
         )
 
     def import_organizations(
-        self, host: str, organization: Optional[str] = None
+        self, host: str, organization: str | None = None
     ) -> ImportOrganizations:
         return _as(
             ImportOrganizations,
@@ -788,7 +782,7 @@ class Remote:
         )
 
     def import_preview(
-        self, host: str, login: str, organization: Optional[str] = None
+        self, host: str, login: str, organization: str | None = None
     ) -> ImportPreview:
         return _as(
             ImportPreview,
@@ -802,7 +796,7 @@ class Remote:
         )
 
     def import_organization(
-        self, body: dict, organization: Optional[str] = None
+        self, body: dict, organization: str | None = None
     ) -> JobQueued:
         return _as(JobQueued, self._call("POST", "import/github", body, organization))
 
@@ -823,9 +817,9 @@ class Remote:
         app: str,
         target: str,
         version: str,
-        stage: Optional[str] = None,
-        url: Optional[str] = None,
-        sha: Optional[str] = None,
+        stage: str | None = None,
+        url: str | None = None,
+        sha: str | None = None,
         ok: bool = True,
     ) -> DeploymentRow:
         return _as(
@@ -862,17 +856,17 @@ class Remote:
     def organizations(self) -> list[OrganizationRow]:
         return _as(list[OrganizationRow], self._call("GET", "organizations"))
 
-    def projects(self, organization: Optional[str] = None) -> list[ProjectRow]:
+    def projects(self, organization: str | None = None) -> list[ProjectRow]:
         return _as(list[ProjectRow], self._call("GET", "projects", None, organization))
 
-    def teams(self, organization: Optional[str] = None) -> list[TeamRow]:
+    def teams(self, organization: str | None = None) -> list[TeamRow]:
         return _as(list[TeamRow], self._call("GET", "teams", None, organization))
 
-    def members(self, organization: Optional[str] = None) -> list[MemberRow]:
+    def members(self, organization: str | None = None) -> list[MemberRow]:
         return _as(list[MemberRow], self._call("GET", "members", None, organization))
 
     def create_project(
-        self, name: str, description: str = "", organization: Optional[str] = None
+        self, name: str, description: str = "", organization: str | None = None
     ) -> Created:
         return _as(
             Created,
@@ -885,7 +879,7 @@ class Remote:
         )
 
     def create_team(
-        self, name: str, description: str = "", organization: Optional[str] = None
+        self, name: str, description: str = "", organization: str | None = None
     ) -> Created:
         return _as(
             Created,
@@ -898,7 +892,7 @@ class Remote:
         )
 
     def add_team_member(
-        self, team_id: str, user_id: str, organization: Optional[str] = None
+        self, team_id: str, user_id: str, organization: str | None = None
     ) -> Ok:
         return _as(
             Ok,
@@ -913,8 +907,8 @@ class Remote:
     def assign_project_team(
         self,
         project_id: str,
-        team_id: Optional[str],
-        organization: Optional[str] = None,
+        team_id: str | None,
+        organization: str | None = None,
     ) -> Ok:
         return _as(
             Ok,
@@ -927,20 +921,20 @@ class Remote:
         )
 
     def remove_team_member(
-        self, team_id: str, user_id: str, organization: Optional[str] = None
+        self, team_id: str, user_id: str, organization: str | None = None
     ) -> None:
         self._call("DELETE", f"teams/{team_id}/members/{user_id}", None, organization)
 
-    def remove_member(self, user_id: str, organization: Optional[str] = None) -> None:
+    def remove_member(self, user_id: str, organization: str | None = None) -> None:
         self._call("DELETE", f"members/{user_id}", None, organization)
 
-    def invitations(self, organization: Optional[str] = None) -> list[InvitationRow]:
+    def invitations(self, organization: str | None = None) -> list[InvitationRow]:
         return _as(
             list[InvitationRow], self._call("GET", "invitations", None, organization)
         )
 
     def invite(
-        self, email: str, role: str, organization: Optional[str] = None
+        self, email: str, role: str, organization: str | None = None
     ) -> InvitationRow:
         return _as(
             InvitationRow,
@@ -949,11 +943,11 @@ class Remote:
             ),
         )
 
-    def cancel_invitation(self, id: str, organization: Optional[str] = None) -> None:
+    def cancel_invitation(self, id: str, organization: str | None = None) -> None:
         self._call("DELETE", f"invitations/{id}", None, organization)
 
     def plugin_options(
-        self, slug: str, organization: Optional[str] = None
+        self, slug: str, organization: str | None = None
     ) -> PluginOptions:
         return _as(
             PluginOptions,
@@ -961,7 +955,7 @@ class Remote:
         )
 
     def set_plugin_options(
-        self, slug: str, options: dict[str, Any], organization: Optional[str] = None
+        self, slug: str, options: dict[str, Any], organization: str | None = None
     ) -> PluginOptions:
         """Replaces the plugin's options: a key left out is deleted, except a secret, which an empty value keeps and `None` deletes."""
         return _as(
@@ -974,8 +968,8 @@ class Remote:
     def identity_token(
         self,
         audience: str,
-        project_id: Optional[str] = None,
-        app_id: Optional[str] = None,
+        project_id: str | None = None,
+        app_id: str | None = None,
     ) -> dict:
         """A short-lived OIDC token the platform signs about this organization for `audience` — what a deploy target hands to a cloud instead of a stored key."""
         return self._call(
@@ -985,7 +979,7 @@ class Remote:
         )
 
     def set_member_role(
-        self, user_id: str, role: str, organization: Optional[str] = None
+        self, user_id: str, role: str, organization: str | None = None
     ) -> Ok:
         return _as(
             Ok,
@@ -995,7 +989,7 @@ class Remote:
         )
 
     def access_audit(
-        self, service: Optional[str] = None, organization: Optional[str] = None
+        self, service: str | None = None, organization: str | None = None
     ) -> Audit:
         return _as(
             Audit,
@@ -1004,9 +998,9 @@ class Remote:
 
     def access_who(
         self,
-        person: Optional[str] = None,
-        service: Optional[str] = None,
-        organization: Optional[str] = None,
+        person: str | None = None,
+        service: str | None = None,
+        organization: str | None = None,
     ) -> Who:
         return _as(
             Who,
@@ -1022,11 +1016,11 @@ class Remote:
 
     def access_sync(
         self,
-        service: Optional[str] = None,
+        service: str | None = None,
         apply: bool = False,
         reimport: bool = False,
-        links: Optional[dict[str, dict[str, str]]] = None,
-        organization: Optional[str] = None,
+        links: dict[str, dict[str, str]] | None = None,
+        organization: str | None = None,
     ) -> Plan:
         body = {
             "service": service,
@@ -1043,9 +1037,9 @@ class Remote:
         service: str,
         resource: str,
         level: str,
-        account: Optional[str] = None,
+        account: str | None = None,
         apply: bool = False,
-        organization: Optional[str] = None,
+        organization: str | None = None,
     ) -> Plan:
         body = {
             "service": service,
@@ -1068,7 +1062,7 @@ class Remote:
         service: str,
         resource: str,
         apply: bool = False,
-        organization: Optional[str] = None,
+        organization: str | None = None,
     ) -> Plan:
         path = (
             f"access/people/{_segment(person)}/grants/{_segment(service)}/"
@@ -1085,7 +1079,7 @@ class Remote:
         person: str,
         apply: bool = False,
         remove_from_platform: bool = False,
-        organization: Optional[str] = None,
+        organization: str | None = None,
     ) -> Plan:
         return _as(
             Plan,
@@ -1100,7 +1094,7 @@ class Remote:
         )
 
     def github_branch_protection(
-        self, repo: Optional[str] = None, organization: Optional[str] = None
+        self, repo: str | None = None, organization: str | None = None
     ) -> BranchProtection:
         return _as(
             BranchProtection,
@@ -1110,7 +1104,7 @@ class Remote:
         )
 
     def github_repo_settings(
-        self, repo: Optional[str] = None, organization: Optional[str] = None
+        self, repo: str | None = None, organization: str | None = None
     ) -> OrgSettings:
         return _as(
             OrgSettings,

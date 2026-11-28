@@ -70,7 +70,7 @@ def imports(path: Path) -> list[tuple[str, int, bool]]:
     nested = {
         id(node)
         for scope in ast.walk(tree)
-        if isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef))
+        if isinstance(scope, ast.FunctionDef | ast.AsyncFunctionDef)
         for node in ast.walk(scope)
     }
     found = []

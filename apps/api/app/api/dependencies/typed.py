@@ -1,6 +1,6 @@
 """The dependencies as parameter types, so a route declares what it needs and nothing else."""
 
-from typing import Annotated, Optional
+from typing import Annotated
 
 from fastapi import Depends, Header, Query
 from sqlalchemy.orm import Session as DbSession
@@ -9,53 +9,53 @@ from app.api.dependencies.access import get_caller, org_of
 from app.api.dependencies.services import (
     get_app_service,
     get_auth,
+    get_ci,
+    get_ci_activity,
     get_commits,
     get_configuration,
     get_connection_providers,
     get_db,
-    get_host_providers,
-    get_integrations,
-    get_organization_repository,
-    get_projects_repository,
+    get_deployment_records,
+    get_deployments,
     get_flow,
     get_git_state,
-    get_snapshot,
-    get_deployments,
-    get_ci,
-    get_ci_activity,
-    get_pipelines,
-    get_protection,
-    get_deployment_records,
-    get_releases,
+    get_host_providers,
     get_import_gateway,
-    get_projects,
-    get_project_view,
-    get_plugins,
+    get_integrations,
     get_invitation_sender,
+    get_organization_repository,
+    get_pipelines,
+    get_plugins,
+    get_project_view,
+    get_projects,
+    get_projects_repository,
+    get_protection,
     get_queue,
+    get_releases,
+    get_snapshot,
     get_state_signer,
 )
-from app.services.auth.service import AuthService
 from app.core.db.models import Organization
-from app.services.access.caller import Caller
-from app.services.projects.apps import AppService
 from app.repositories.organization import OrganizationRepository
 from app.repositories.projects import ProjectsRepository
-from app.services.integrations.hosts.directory import IntegrationsDirectory
-from app.services.integrations.hosts import HostProviders, OAuthState
+from app.services.access.caller import Caller
+from app.services.activity.flow import FlowService
+from app.services.auth.service import AuthService
+from app.services.ci import CiActivity, CiService, Pipelines
+from app.services.configuration.commit import CommitService
+from app.services.configuration.service import ConfigurationService
+from app.services.deployments import DeploymentRecords, DeploymentsService
 from app.services.integrations.connections import ConnectionProviders
+from app.services.integrations.hosts import HostProviders, OAuthState
+from app.services.integrations.hosts.directory import IntegrationsDirectory
+from app.services.integrations.plugins import PluginManager
 from app.services.jobs import JobQueue
 from app.services.organization import InvitationSender
-from app.services.integrations.plugins import PluginManager
+from app.services.projects.apps import AppService
 from app.services.projects.organization_import import ImportGateway
 from app.services.projects.service import ProjectService
 from app.services.projects.view import ProjectView
-from app.services.configuration.commit import CommitService
-from app.services.configuration.service import ConfigurationService
-from app.services.activity.flow import FlowService
-from app.services.ci import CiActivity, CiService, Pipelines
 from app.services.protection import ProtectionService
-from app.services.deployments import DeploymentRecords, DeploymentsService
 from app.services.releases import ReleasesService
 from app.services.workspace.snapshot import SnapshotService
 from app.services.workspace.state import GitStateService
@@ -92,9 +92,9 @@ DeploymentRecordsDep = Annotated[DeploymentRecords, Depends(get_deployment_recor
 FlowDep = Annotated[FlowService, Depends(get_flow)]
 ConfigurationDep = Annotated[ConfigurationService, Depends(get_configuration)]
 CommitsDep = Annotated[CommitService, Depends(get_commits)]
-OrganizationHeader = Annotated[Optional[str], Header(alias="X-Organization")]
+OrganizationHeader = Annotated[str | None, Header(alias="X-Organization")]
 LegacyOrganizationQuery = Annotated[
-    Optional[str], Query(alias="organization", include_in_schema=False)
+    str | None, Query(alias="organization", include_in_schema=False)
 ]
 
 

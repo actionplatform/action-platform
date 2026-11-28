@@ -5,8 +5,9 @@ from __future__ import annotations
 import hashlib
 import logging
 import threading
+from collections.abc import Iterable, Iterator
 from contextlib import ExitStack, contextmanager
-from typing import Any, Iterable, Iterator, Optional
+from typing import Any
 
 from sqlalchemy import text
 
@@ -33,7 +34,7 @@ def scope_of(payload: dict[str, Any]) -> str:
 
 
 def keys_of(
-    names: Iterable[str], app_id: Optional[str], payload: dict[str, Any]
+    names: Iterable[str], app_id: str | None, payload: dict[str, Any]
 ) -> list[str]:
     """The lock keys of a job of the app whose kind declared `names`; a job with no app holds none."""
     if not app_id:
@@ -85,19 +86,21 @@ class JobLocks:
 
     @contextmanager
     def _postgres(self, keys: list[str]) -> Iterator[bool]:
-        with self.database.engine.connect() as connection:
-            with connection.begin():
-                held = all(
-                    connection.scalar(
-                        text(
-                            "SELECT pg_try_advisory_xact_lock(CAST(:ns AS integer), hashtext(:key))"
-                        ),
-                        {"ns": NAMESPACE, "key": key},
-                    )
-                    for key in keys
+        with (
+            self.database.engine.connect() as connection,
+            connection.begin(),
+        ):
+            held = all(
+                connection.scalar(
+                    text(
+                        "SELECT pg_try_advisory_xact_lock(CAST(:ns AS integer), hashtext(:key))"
+                    ),
+                    {"ns": NAMESPACE, "key": key},
                 )
+                for key in keys
+            )
 
-                yield held
+            yield held
 
     @contextmanager
     def _mysql(self, keys: list[str]) -> Iterator[bool]:

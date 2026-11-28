@@ -1,7 +1,5 @@
 """Access on the organization's services: the request bodies; the answers are the library's models."""
 
-from typing import Optional
-
 from pydantic import BaseModel, Field
 
 from action_platform.core.service_access.models import Audit, Plan, Who
@@ -29,10 +27,10 @@ class AuditPage(Audit):
 
 
 class SyncRequest(BaseModel):
-    service: Optional[str] = None
+    service: str | None = None
     apply: bool = False
     reimport: bool = False
-    links: Optional[dict[str, dict[str, str]]] = Field(
+    links: dict[str, dict[str, str]] | None = Field(
         None,
         description="{member email: {service: account}} for accounts that are not the member's email",
     )
@@ -43,7 +41,7 @@ class GrantRequest(BaseModel):
     service: str
     resource: str
     level: str
-    account: Optional[str] = None
+    account: str | None = None
     apply: bool = False
 
 
@@ -51,7 +49,7 @@ class PersonGrant(BaseModel):
     service: str
     resource: str
     level: str
-    account: Optional[str] = None
+    account: str | None = None
     apply: bool = False
 
 

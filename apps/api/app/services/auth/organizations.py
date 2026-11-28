@@ -1,13 +1,21 @@
 """The organizations a user belongs to and the one the session is on."""
 
-from typing import Optional
-
 from sqlalchemy import select
 
 from action_platform.core.access import (
     ROLES,
     can,
     normalize_role,
+)
+from app.core.auth.passwords import hash_password
+from app.core.db.models import (
+    Account,
+    Member,
+    Organization,
+    OrganizationSetting,
+    OrganizationSlugAlias,
+    Session,
+    User,
 )
 from app.services.auth.base import (
     EMAIL,
@@ -23,16 +31,6 @@ from app.services.auth.errors import (
     Forbidden,
     Unauthenticated,
 )
-from app.core.auth.passwords import hash_password
-from app.core.db.models import (
-    Account,
-    Member,
-    Organization,
-    OrganizationSetting,
-    OrganizationSlugAlias,
-    Session,
-    User,
-)
 
 
 class Organizations(AuthBase):
@@ -46,7 +44,7 @@ class Organizations(AuthBase):
 
         return list(rows)
 
-    def role_in(self, user_id: str, organization_id: Optional[str]) -> Optional[str]:
+    def role_in(self, user_id: str, organization_id: str | None) -> str | None:
         if not organization_id:
             return None
 
@@ -102,8 +100,8 @@ class Organizations(AuthBase):
         session: Session,
         name: str,
         slug: str,
-        git_author_name: Optional[str] = None,
-        git_author_email: Optional[str] = None,
+        git_author_name: str | None = None,
+        git_author_email: str | None = None,
     ) -> Organization:
         name = name.strip()
         slug = slug.strip().lower()

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import getpass
 import sys
+from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Iterator
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.settings import settings

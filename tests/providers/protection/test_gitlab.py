@@ -6,8 +6,8 @@ import unittest
 
 from action_platform.core.flow.protection import (
     BRANCH_PATTERN,
-    COMMIT_PATTERN,
     CHECK,
+    COMMIT_PATTERN,
     INACTIVE,
     NATIVE,
     Policy,

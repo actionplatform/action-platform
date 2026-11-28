@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any
 
 from pydantic import Field
 
@@ -15,7 +15,7 @@ def register(mcp: Any) -> None:
     @tool(mcp, annotations=READ_ONLY)
     def list_matrix(
         source: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="Another templates repository as url[@ref]; default is the official actionplatform/templates at v1"
             ),

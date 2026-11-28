@@ -1,18 +1,17 @@
 """The front door of an organization import: which host, what it shows, and the job that runs it."""
 
-from typing import Any, Optional
-
+from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
 from app.core.db.models import Job, Organization
+from app.core.errors import Invalid, NotFound, Upstream
 from app.core.shared.credentials import Credentials
 from app.repositories.workspace.registry import Registry
-from app.services.projects.organization_import.directory import ImportDirectory
 from app.services.jobs import JobQueue
 from app.services.projects.organization_import import client
+from app.services.projects.organization_import.directory import ImportDirectory
 from app.services.projects.organization_import.importer import OrganizationImport
 from app.services.projects.organization_import.people import RoleMapping
-from app.core.errors import Invalid, NotFound, Upstream
 
 JOB_KIND = "import_organization"
 IMPORTABLE = ("github", "gitlab", "bitbucket")
@@ -23,7 +22,7 @@ class ImportGateway:
         self,
         writes: ImportDirectory,
         registry: Registry,
-        queue: Optional[JobQueue] = None,
+        queue: JobQueue | None = None,
     ) -> None:
         self.writes = writes
         self.registry = registry
@@ -50,7 +49,7 @@ class ImportGateway:
 
     def organizations(
         self, org: Organization, host_id: str
-    ) -> tuple[list[dict[str, Any]], Optional[str]]:
+    ) -> tuple[list[dict[str, Any]], str | None]:
         """What the host's token can see, and on GitHub where to install the GitHub App when something is missing."""
         creds = self.credentials(org, host_id)
         github_app = self.writes.oauth_app("github") if creds.kind == "github" else None

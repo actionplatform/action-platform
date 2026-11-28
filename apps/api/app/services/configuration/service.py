@@ -2,17 +2,17 @@ from pathlib import Path
 
 import tomllib
 
-from action_platform.core.wiring import wired
-from action_platform.core.scaffold.installer import install
 from action_platform.core.exception import TemplateError
 from action_platform.core.files import CONFIG_FILE
+from action_platform.core.scaffold.installer import install
+from action_platform.core.wiring import wired
+from app.core.errors import Invalid
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
 from app.schemas import SourceSpec
 from app.services.templates import TemplateRepos
 from app.services.workspace import Workspaces
 from app.services.workspace.facts import AppFacts
-from app.core.errors import Invalid
 
 
 class ConfigurationService:

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any, Optional
+from typing import Any
 
 
-def label(user: Optional[Any]) -> Optional[str]:
+def label(user: Any | None) -> str | None:
     if user is None:
         return None
 

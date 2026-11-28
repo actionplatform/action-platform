@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal, Optional
+from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
 from action_platform.mcp import schemas
-from action_platform.mcp.annotations import READ_ONLY, REACHES_OUT, tool
+from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import AppId, OrgId, app_in_project, org_of
 from action_platform.remote.client import Remote
 
@@ -32,7 +32,7 @@ def register(mcp: Any, remote: Remote) -> None:
     def set_app_host(
         id: AppId,
         host: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="Code host id from list_hosts; null clears it, and the clone goes without credentials (public repositories only)"
             ),
@@ -66,27 +66,27 @@ def register(mcp: Any, remote: Remote) -> None:
             Field(description="full_name of each repository to bring in as an app"),
         ],
         teams: Annotated[
-            Optional[list[str]], Field(description="Team slugs to recreate")
+            list[str] | None, Field(description="Team slugs to recreate")
         ] = None,
         people: Annotated[
-            Optional[list[str]],
+            list[str] | None,
             Field(
                 description="Logins to invite; emailed when the platform has SMTP, list_invitations has the links"
             ),
         ] = None,
         role: Literal["admin", "deployer", "developer", "viewer"] = "developer",
         roles: Annotated[
-            Optional[dict[str, Literal["admin", "deployer", "developer", "viewer"]]],
+            dict[str, Literal["admin", "deployer", "developer", "viewer"]] | None,
             Field(
                 description="Platform role per host role (org_admin, team_maintainer, member); a host role left out gets `role`"
             ),
         ] = None,
         people_roles: Annotated[
-            Optional[dict[str, Literal["admin", "deployer", "developer", "viewer"]]],
+            dict[str, Literal["admin", "deployer", "developer", "viewer"]] | None,
             Field(description="Platform role per login, over `roles`"),
         ] = None,
         project: Annotated[
-            Optional[str],
+            str | None,
             Field(
                 description="Project id from list_projects for the repositories no host project places; default a project of their own each"
             ),

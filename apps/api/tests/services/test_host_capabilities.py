@@ -6,8 +6,8 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from action_platform.providers.source.github import SourceGithub
 from action_platform.core.exception import ActionPlatformError
+from action_platform.providers.source.github import SourceGithub
 from app.core.errors import Conflict
 from app.core.shared.credentials import Credentials
 from app.schemas import SourceCredentials
@@ -54,13 +54,15 @@ class DeleteRepositoryCapabilityTest(unittest.TestCase):
     def test_a_host_that_cannot_delete_is_a_conflict(self):
         remote = AppRemote.__new__(AppRemote)
 
-        with mock.patch.object(
-            AppRemote, "repository_of", return_value=("generic", "acme/x")
+        with (
+            mock.patch.object(
+                AppRemote, "repository_of", return_value=("generic", "acme/x")
+            ),
+            self.assertRaises(Conflict) as raised,
         ):
-            with self.assertRaises(Conflict) as raised:
-                remote.delete_repository(
-                    "app", SourceCredentials(kind="generic", token="t")
-                )
+            remote.delete_repository(
+                "app", SourceCredentials(kind="generic", token="t")
+            )
 
         self.assertIn("generic cannot delete repositories", str(raised.exception))
 
@@ -90,13 +92,15 @@ class RepositoryOfTest(unittest.TestCase):
     def test_a_failed_lookup_is_not_swallowed(self):
         remote = AppRemote.__new__(AppRemote)
 
-        with mock.patch.object(
-            AppRemote, "repository_of", side_effect=ActionPlatformError("boom")
+        with (
+            mock.patch.object(
+                AppRemote, "repository_of", side_effect=ActionPlatformError("boom")
+            ),
+            self.assertRaises(ActionPlatformError),
         ):
-            with self.assertRaises(ActionPlatformError):
-                remote.delete_through_host(
-                    mock.Mock(), "org", SimpleNamespace(registry_id="app")
-                )
+            remote.delete_through_host(
+                mock.Mock(), "org", SimpleNamespace(registry_id="app")
+            )
 
     def test_an_app_without_a_remote_is_skipped(self):
         remote = AppRemote.__new__(AppRemote)

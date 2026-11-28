@@ -97,8 +97,9 @@ class ReadinessTest(GateCase):
         self.assertEqual(forced.status_code, 202, forced.text)
 
     def test_asking_for_a_check_queues_one_job_per_stage(self):
-        from app.core.db.models import Job
         from sqlalchemy import select
+
+        from app.core.db.models import Job
 
         self.scopes("dev", "prod")
 
@@ -188,9 +189,11 @@ class ReadinessTest(GateCase):
 
         handlers = JobHandlers(self.app.state.db, self.app.state.sealer, get_registry())
 
-        with mock.patch.object(ReadinessService, "check", side_effect=error):
-            with self.assertRaises(type(error)):
-                handlers.readiness(self.readiness_payload(attempt))
+        with (
+            mock.patch.object(ReadinessService, "check", side_effect=error),
+            self.assertRaises(type(error)),
+        ):
+            handlers.readiness(self.readiness_payload(attempt))
 
         rows = self.client.get(
             f"{self.base}/releases/v1.2.3/readiness", headers=self.h()
@@ -223,11 +226,12 @@ class ReadinessTest(GateCase):
 
     def test_a_release_cut_here_queues_its_readiness(self):
         self.scopes("dev", "prod")
+        from sqlalchemy import select
+
         from app.core.db.models import Job
         from app.repositories.workspace.source import get_registry
         from app.services.jobs.handlers import JobHandlers
         from app.services.releases import ReleasesService
-        from sqlalchemy import select
 
         handlers = JobHandlers(self.app.state.db, self.app.state.sealer, get_registry())
         payload = {

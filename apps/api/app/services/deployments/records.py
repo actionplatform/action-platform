@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timedelta
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session as DbSession
@@ -18,6 +18,7 @@ from app.core.auth.crypto import Sealer
 from app.core.db.models import App, CiRun, Deployment, User
 from app.core.shared import people
 from app.core.shared.clock import now
+from app.repositories.releases.store import ReleaseStore
 from app.schemas.deployments import (
     DeploymentRow,
     Deployments,
@@ -26,7 +27,6 @@ from app.schemas.deployments import (
 )
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.workspace.app_context import AppContext
-from app.repositories.releases.store import ReleaseStore
 
 LIMIT = 50
 
@@ -45,8 +45,8 @@ class DeploymentRecords:
     def __init__(
         self,
         db: DbSession,
-        sealer: Optional[Sealer],
-        context: Optional[AppContext] = None,
+        sealer: Sealer | None,
+        context: AppContext | None = None,
     ) -> None:
         self.db = db
         self.directory = IntegrationsDirectory(db, sealer)
@@ -72,7 +72,7 @@ class DeploymentRecords:
             for t in self._context().config_of(app).targets
         ]
 
-    def page(self, app: App, error: Optional[str] = None) -> Deployments:
+    def page(self, app: App, error: str | None = None) -> Deployments:
         return Deployments(
             targets=self.targets(app),
             deployments=[
@@ -82,7 +82,7 @@ class DeploymentRecords:
             error=error,
         )
 
-    def sync(self, organization_id: str, app: App) -> dict[str, Optional[str]]:
+    def sync(self, organization_id: str, app: App) -> dict[str, str | None]:
         ctx = self._context()
 
         return self.sync_observed(
@@ -90,7 +90,7 @@ class DeploymentRecords:
         )
 
     def record(
-        self, app: App, body: RecordDeploymentRequest, actor: Optional[str]
+        self, app: App, body: RecordDeploymentRequest, actor: str | None
     ) -> Deployment:
         config = self._context().config_of(app)
         row = self.record_manual(
@@ -167,9 +167,9 @@ class DeploymentRecords:
         app: App,
         config: Config,
         results: list[DeployResult],
-        stage: Optional[str],
+        stage: str | None,
         job_id: str,
-        actor: Optional[str],
+        actor: str | None,
         started_at: datetime,
     ) -> list[Deployment]:
         """One row per target the worker shipped to in this job."""
@@ -202,10 +202,10 @@ class DeploymentRecords:
         self,
         app: App,
         config: Config,
-        stage: Optional[str],
-        version: Optional[str],
+        stage: str | None,
+        version: str | None,
         job_id: str,
-        actor: Optional[str],
+        actor: str | None,
         started_at: datetime,
     ) -> list[Deployment]:
         """The worker's deploy is about to run: one `running` row per platform target it will ship to, when the version is known, so the deployment exists before anything is followed."""
@@ -231,7 +231,7 @@ class DeploymentRecords:
         ]
 
     @staticmethod
-    def _shipping(config: Config, stage: Optional[str]) -> list[TargetSpec]:
+    def _shipping(config: Config, stage: str | None) -> list[TargetSpec]:
         return [
             spec
             for spec in config.targets
@@ -242,10 +242,10 @@ class DeploymentRecords:
         self,
         app: App,
         config: Config,
-        stage: Optional[str],
-        version: Optional[str],
+        stage: str | None,
+        version: str | None,
         job_id: str,
-        actor: Optional[str],
+        actor: str | None,
         started_at: datetime,
         error: str,
     ) -> None:
@@ -275,11 +275,11 @@ class DeploymentRecords:
         config: Config,
         target: str,
         version: str,
-        stage: Optional[str],
-        url: Optional[str],
-        sha: Optional[str],
+        stage: str | None,
+        url: str | None,
+        sha: str | None,
         ok: bool,
-        actor: Optional[str],
+        actor: str | None,
     ) -> Deployment:
         spec = next((t for t in config.targets if t.name == target), None)
 
@@ -349,8 +349,8 @@ class DeploymentRecords:
         )
 
     def _ci_run_id(
-        self, app_id: str, source: str, number: int, url: Optional[str] = None
-    ) -> Optional[str]:
+        self, app_id: str, source: str, number: int, url: str | None = None
+    ) -> str | None:
         query = select(CiRun.id).where(
             CiRun.app_id == app_id, CiRun.source == source, CiRun.number == number
         )
@@ -362,9 +362,9 @@ class DeploymentRecords:
 
     def sync_observed(
         self, organization_id: str, app: App, config: Config, repo: str
-    ) -> dict[str, Optional[str]]:
+    ) -> dict[str, str | None]:
         """Each observed target's runs that shipped a release become deployments — except the runs a platform deploy started, which that deploy recorded; then every success not yet verified is asked at the destination."""
-        errors: dict[str, Optional[str]] = {}
+        errors: dict[str, str | None] = {}
 
         for spec in config.targets:
             if spec.platform or spec.run_by == "manual":
@@ -389,7 +389,7 @@ class DeploymentRecords:
 
     def _from_run(
         self, app: App, spec: TargetSpec, source: str, run: Run
-    ) -> Optional[Deployment]:
+    ) -> Deployment | None:
         version = spec.run_version(run.branch, run.params)
         stage = spec.run_stage(run.params)
 
@@ -423,7 +423,7 @@ class DeploymentRecords:
         )
 
     def _shipped(
-        self, app: App, spec: TargetSpec, version: str, stage: Optional[str]
+        self, app: App, spec: TargetSpec, version: str, stage: str | None
     ) -> bool:
         query = select(Deployment.id).where(
             Deployment.app_id == app.id,
@@ -501,7 +501,7 @@ class DeploymentRecords:
 
         self.db.flush()
 
-    def actor_name(self, user_id: Optional[str]) -> Optional[str]:
+    def actor_name(self, user_id: str | None) -> str | None:
         if not user_id:
             return None
 

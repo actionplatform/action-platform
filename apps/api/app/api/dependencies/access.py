@@ -1,7 +1,5 @@
 """Who is calling and which organization the request is about."""
 
-from typing import Optional
-
 from fastapi import HTTPException, Request, Response
 
 from app.core.db.models import Organization
@@ -26,8 +24,8 @@ def get_caller(request: Request) -> Caller:
 
 
 def requested_org(
-    caller: Caller, x_organization: Optional[str], organization: Optional[str]
-) -> Optional[Organization]:
+    caller: Caller, x_organization: str | None, organization: str | None
+) -> Organization | None:
     wanted = (x_organization or organization or "").strip()
 
     if wanted and (caller.all_organizations or caller.scope is None):
@@ -40,7 +38,7 @@ def requested_org(
 
 
 def required_org(
-    caller: Caller, x_organization: Optional[str], organization: Optional[str]
+    caller: Caller, x_organization: str | None, organization: str | None
 ) -> Organization:
     org = requested_org(caller, x_organization, organization)
 
@@ -53,7 +51,7 @@ def required_org(
     return org
 
 
-def org_of(caller: Caller, x_organization: Optional[str]) -> Organization:
+def org_of(caller: Caller, x_organization: str | None) -> Organization:
     return required_org(caller, x_organization, None)
 
 

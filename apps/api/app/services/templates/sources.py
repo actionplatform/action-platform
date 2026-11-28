@@ -1,13 +1,12 @@
 """Which template repository a request reads from, and the matrix as the API presents it."""
 
 import shutil
-from typing import Optional
 
 from action_platform.core.exception import TemplateError
 from action_platform.core.scaffold.catalog import Matrix, load_matrix, load_source
 from action_platform.core.scaffold.sources import TemplateSource
-from app.services.workspace import git_auth as auth
 from app.schemas import SourceSpec
+from app.services.workspace import git_auth as auth
 
 
 class TemplateRepos:
@@ -76,7 +75,7 @@ class MatrixView:
 
         return ""
 
-    def absolute(self, path: str) -> Optional[str]:
+    def absolute(self, path: str) -> str | None:
         if not path:
             return None
 
@@ -85,7 +84,7 @@ class MatrixView:
 
         return f"{self.base}/{path.lstrip('/')}" if self.base else None
 
-    def url(self, directory: str) -> Optional[str]:
+    def url(self, directory: str) -> str | None:
         return f"{self.tree}/{directory}" if self.tree and directory else None
 
     def as_dict(self) -> dict:

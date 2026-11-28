@@ -19,7 +19,7 @@ class Version:
     pre: str | None = None
 
     @classmethod
-    def parse(cls, text: str) -> "Version":
+    def parse(cls, text: str) -> Version:
         match = SEMVER_RE.match(text.strip().lstrip("v"))
 
         if not match:
@@ -39,14 +39,14 @@ class Version:
         return f"{base}-{self.pre}" if self.pre else base
 
     @property
-    def stable(self) -> "Version":
+    def stable(self) -> Version:
         return Version(self.major, self.minor, self.patch)
 
     @property
     def is_prerelease(self) -> bool:
         return self.pre is not None
 
-    def bump(self, level: str) -> "Version":
+    def bump(self, level: str) -> Version:
         """`major` / `minor` / `patch`, or an explicit version to jump to."""
         if level == "major":
             return Version(self.major + 1, 0, 0)
@@ -59,7 +59,7 @@ class Version:
 
         return Version.parse(level)
 
-    def next_rc(self, existing_tags: list[str]) -> "Version":
+    def next_rc(self, existing_tags: list[str]) -> Version:
         """This stable version plus the next -rc.N not yet tagged."""
         prefix = f"v{self.stable}-rc."
         taken = [

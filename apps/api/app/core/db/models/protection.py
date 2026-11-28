@@ -1,7 +1,6 @@
 """Git-flow enforced on the code host: what each app's host enforces, what changed it, and the organization's default."""
 
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -19,8 +18,8 @@ class AppProtection(Base):
     )
     state: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     enforced: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    checked_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
-    applied_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime)
+    applied_at: Mapped[datetime | None] = mapped_column(DateTime)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )
@@ -37,8 +36,8 @@ class ProtectionEvent(Base):
     )
     kind: Mapped[str] = mapped_column(SHORT, nullable=False)
     title: Mapped[str] = mapped_column(Text, nullable=False)
-    detail: Mapped[Optional[str]] = mapped_column(Text)
-    actor: Mapped[Optional[str]] = mapped_column(Text)
+    detail: Mapped[str | None] = mapped_column(Text)
+    actor: Mapped[str | None] = mapped_column(Text)
     at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )

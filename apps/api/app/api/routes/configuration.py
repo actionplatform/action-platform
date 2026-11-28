@@ -1,7 +1,11 @@
-from typing import Optional
-
 from fastapi import APIRouter, Depends
 
+from app.api.dependencies import (
+    CommitsDep,
+    ConfigurationDep,
+    SnapshotDep,
+    legacy_surface,
+)
 from app.schemas.configuration import (
     AppConfigBody,
     Changes,
@@ -10,13 +14,7 @@ from app.schemas.configuration import (
     CommitResult,
     ServiceRequest,
 )
-from app.schemas.projects import InstallSpec, Installed
-from app.api.dependencies import (
-    legacy_surface,
-    CommitsDep,
-    ConfigurationDep,
-    SnapshotDep,
-)
+from app.schemas.projects import Installed, InstallSpec
 
 router = APIRouter(
     prefix="/api/apps",
@@ -99,7 +97,7 @@ def install_platform(
     id: str,
     config: ConfigurationDep,
     snapshot: SnapshotDep,
-    body: Optional[InstallSpec] = None,
+    body: InstallSpec | None = None,
 ) -> Installed:
     spec = body or InstallSpec()
 

@@ -1,12 +1,12 @@
 """`platform.toml` and `LAST_VERSION` of a clone, as the API answers them."""
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 import tomllib
 
-from action_platform.core.flow.repository import Repository
 from action_platform.core.files import CONFIG_FILE, LAST_VERSION_FILE
+from action_platform.core.flow.repository import Repository
 from app.core.errors import Invalid
 
 

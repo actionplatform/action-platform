@@ -7,17 +7,17 @@ logged in as.
 
 from __future__ import annotations
 
-from datetime import datetime
-
 import base64
 import json
-import shutil
 import re
+import shutil
 import subprocess
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
 from action_platform.abc.source_host import SourceHost
+from action_platform.core import rest
 from action_platform.core.context import (
     CommitRow,
     Context,
@@ -28,8 +28,6 @@ from action_platform.core.context import (
     TagRow,
 )
 from action_platform.core.exception import ProviderError
-from action_platform.core import rest
-
 
 REPO_NAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]*)/[A-Za-z0-9._-]+$")
 

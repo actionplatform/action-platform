@@ -5,7 +5,7 @@ import json
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Optional
+from typing import Any
 
 from action_platform.core import destination
 from action_platform.core.exception import ProviderError
@@ -24,11 +24,11 @@ class HttpClient:
     def __init__(self, timeout: int = TIMEOUT) -> None:
         self.timeout = timeout
 
-    def get_json(self, url: str, headers: Optional[dict[str, str]] = None) -> Any:
+    def get_json(self, url: str, headers: dict[str, str] | None = None) -> Any:
         return self._send(self._request(url, headers=headers))
 
     def post_json(
-        self, url: str, body: Any, headers: Optional[dict[str, str]] = None
+        self, url: str, body: Any, headers: dict[str, str] | None = None
     ) -> Any:
         request = self._request(
             url,
@@ -40,7 +40,7 @@ class HttpClient:
         return self._send(request)
 
     def post_form(
-        self, url: str, form: dict[str, str], headers: Optional[dict[str, str]] = None
+        self, url: str, form: dict[str, str], headers: dict[str, str] | None = None
     ) -> dict[str, Any]:
         request = self._request(
             url,
@@ -77,7 +77,7 @@ class HttpClient:
     def get_values(self, url: str, headers: dict[str, str]) -> list[Any]:
         """Every row of a `values`/`next` paginated listing (Bitbucket); a `next` off the listing's origin is refused."""
         out: list[Any] = []
-        next_url: Optional[str] = url
+        next_url: str | None = url
 
         while next_url:
             data = self.get_json(destination.same_origin(next_url, url), headers)
@@ -89,9 +89,9 @@ class HttpClient:
     @staticmethod
     def _request(
         url: str,
-        data: Optional[bytes] = None,
-        method: Optional[str] = None,
-        headers: Optional[dict[str, str]] = None,
+        data: bytes | None = None,
+        method: str | None = None,
+        headers: dict[str, str] | None = None,
     ) -> urllib.request.Request:
         return urllib.request.Request(
             url,

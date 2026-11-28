@@ -3,16 +3,14 @@
 from __future__ import annotations
 
 import secrets
-
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import select
 
 from action_platform.core.origin import Origin
 from app.core.db.models import SourceHost
-from app.core.shared.credentials import Credentials, connection_origin
 from app.core.shared.clock import now
+from app.core.shared.credentials import Credentials, connection_origin
 from app.core.shared.ids import new_id
 from app.repositories.base import (
     HOST_KINDS,
@@ -32,14 +30,14 @@ class HostsReads(DirectoryBase):
             )
         )
 
-    def host(self, organization_id: str, host_id: str) -> Optional[SourceHost]:
+    def host(self, organization_id: str, host_id: str) -> SourceHost | None:
         return self.db.scalar(
             select(SourceHost).where(
                 SourceHost.id == host_id, SourceHost.organization_id == organization_id
             )
         )
 
-    def host_id_for_url(self, organization_id: str, url: str) -> Optional[str]:
+    def host_id_for_url(self, organization_id: str, url: str) -> str | None:
         """The first connected host whose origin is the url's; a url anywhere else gets no host, so no credentials."""
         target = Origin.parse(url)
 
@@ -56,8 +54,8 @@ class HostsReads(DirectoryBase):
         )
 
     def credentials_for(
-        self, organization_id: str, host_id: Optional[str]
-    ) -> Optional[Credentials]:
+        self, organization_id: str, host_id: str | None
+    ) -> Credentials | None:
         if not host_id or self.sealer is None:
             return None
 
@@ -80,9 +78,9 @@ class HostsWrites(HostsReads):
         kind: str,
         name: str,
         token: str,
-        base_url: Optional[str] = None,
-        username: Optional[str] = None,
-        default_owner: Optional[str] = None,
+        base_url: str | None = None,
+        username: str | None = None,
+        default_owner: str | None = None,
     ) -> SourceHost:
         if self.sealer is None:
             raise DirectoryError("auth secret is not configured")
@@ -116,11 +114,11 @@ class HostsWrites(HostsReads):
         provider: str,
         login: str,
         access_token: str,
-        refresh_token: Optional[str],
-        expires_at: Optional[datetime],
-        base_url: Optional[str],
-        owner: Optional[str] = None,
-        username: Optional[str] = None,
+        refresh_token: str | None,
+        expires_at: datetime | None,
+        base_url: str | None,
+        owner: str | None = None,
+        username: str | None = None,
     ) -> SourceHost:
         if self.sealer is None:
             raise DirectoryError("auth secret is not configured")
@@ -207,7 +205,7 @@ class HostsWrites(HostsReads):
         host.default_owner = owner.strip() or None
         self.db.flush()
 
-    def webhook_secret(self, organization_id: str, host_id: str) -> Optional[str]:
+    def webhook_secret(self, organization_id: str, host_id: str) -> str | None:
         host = self.host(organization_id, host_id)
 
         if host is None or not host.webhook_secret_encrypted or self.sealer is None:
@@ -230,5 +228,5 @@ class HostsWrites(HostsReads):
 
         return secret
 
-    def host_by_id(self, host_id: str) -> Optional[SourceHost]:
+    def host_by_id(self, host_id: str) -> SourceHost | None:
         return self.db.get(SourceHost, host_id)

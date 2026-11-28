@@ -6,7 +6,6 @@ import base64
 import json
 import time
 from dataclasses import dataclass, field
-from typing import Optional
 from urllib.parse import quote
 
 from cryptography.hazmat.primitives import hashes, serialization
@@ -65,7 +64,7 @@ class GithubApp:
     slug: str = ""
 
     @classmethod
-    def of(cls, key: AppKey) -> "GithubApp":
+    def of(cls, key: AppKey) -> GithubApp:
         return cls(key.app_id, key.private_key, key.slug or "")
 
     @property
@@ -79,7 +78,7 @@ class GithubApp:
 
         return f"https://github.com/apps/{self.slug}/installations/new"
 
-    def jwt(self, moment: Optional[float] = None) -> str:
+    def jwt(self, moment: float | None = None) -> str:
         issued = int(moment if moment is not None else time.time()) - 60
         header = _b64(json.dumps({"alg": "RS256", "typ": "JWT"}).encode())
         claims = _b64(
@@ -107,7 +106,7 @@ class GithubApp:
             "x-github-api-version": VERSION,
         }
 
-    def installation(self, repo: str) -> Optional[Installation]:
+    def installation(self, repo: str) -> Installation | None:
         """The app's installation that reaches `repo`; None when it is not installed there."""
         owner, _, name = repo.partition("/")
 
@@ -131,7 +130,7 @@ class GithubApp:
             dict(data.get("permissions") or {}),
         )
 
-    def token(self, repo: str, installation: Optional[Installation] = None) -> str:
+    def token(self, repo: str, installation: Installation | None = None) -> str:
         """An installation token for `repo` alone, valid for an hour."""
         found = installation or self.installation(repo)
 

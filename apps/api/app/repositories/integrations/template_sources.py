@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
-from action_platform.core import extensions
 from sqlalchemy import select
 
+from action_platform.core import extensions
 from app.core.db.models import (
     TemplateSource,
 )
@@ -47,8 +45,8 @@ class TemplateSourcesReads(DirectoryBase):
         return specs
 
     def source_spec_by_name(
-        self, organization_id: str, name: Optional[str]
-    ) -> Optional[dict]:
+        self, organization_id: str, name: str | None
+    ) -> dict | None:
         if not name or name == "official" or name in plugin_slugs():
             return None
 
@@ -64,7 +62,7 @@ class TemplateSourcesReads(DirectoryBase):
 
     def owned_source_spec(
         self, organization_id: str, requested: str | dict
-    ) -> Optional[dict]:
+    ) -> dict | None:
         """The organization's own source a request names; a repository it did not add is refused."""
         if isinstance(requested, str):
             return self.source_spec_by_name(organization_id, requested)
@@ -129,7 +127,7 @@ class TemplateSourcesWrites(TemplateSourcesReads):
 
     def remove_template_source(
         self, organization_id: str, id: str
-    ) -> Optional[TemplateSource]:
+    ) -> TemplateSource | None:
         row = self.db.scalar(
             select(TemplateSource).where(
                 TemplateSource.id == id,

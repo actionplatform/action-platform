@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
-from action_platform.core.wiring import Wiring
+from action_platform.core import extensions
 from action_platform.core.config import Config
 from action_platform.core.context import Check, Context, DeployResult, Diagnosis
 from action_platform.core.exception import ConfigError
@@ -14,7 +14,7 @@ from action_platform.core.flow.workflow import GitFlow
 from action_platform.core.release.deploy import Deployer
 from action_platform.core.release.readiness import Readiness
 from action_platform.core.release.release import ReleasePlan, Releaser
-from action_platform.core import extensions
+from action_platform.core.wiring import Wiring
 
 
 class ActionPlatform:

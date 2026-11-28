@@ -4,22 +4,24 @@ import os
 
 import typer
 
-from action_platform.cli.commands import access as access_cmd
-from action_platform.cli.commands import branch as branch_cmd
-from action_platform.cli.commands import ci as ci_cmd
-from action_platform.cli.commands import cloud as cloud_cmd
-from action_platform.cli.commands import deploy as deploy_cmd
-from action_platform.cli.commands import gitflow as gitflow_cmd
-from action_platform.cli.commands import github as github_cmd
-from action_platform.cli.commands import init as init_cmd
-from action_platform.cli.commands import mcp as mcp_cmd
-from action_platform.cli.commands import plugin as plugin_cmd
-from action_platform.cli.commands import pr as pr_cmd
-from action_platform.cli.commands import protection as protection_cmd
-from action_platform.cli.commands import install as install_cmd
-from action_platform.cli.commands import login as login_cmd
-from action_platform.cli.commands import release as release_cmd
-from action_platform.cli.commands import service as service_cmd
+from action_platform.cli.commands import (
+    access as access_cmd,
+    branch as branch_cmd,
+    ci as ci_cmd,
+    cloud as cloud_cmd,
+    deploy as deploy_cmd,
+    gitflow as gitflow_cmd,
+    github as github_cmd,
+    init as init_cmd,
+    install as install_cmd,
+    login as login_cmd,
+    mcp as mcp_cmd,
+    plugin as plugin_cmd,
+    pr as pr_cmd,
+    protection as protection_cmd,
+    release as release_cmd,
+    service as service_cmd,
+)
 from action_platform.core import home
 from action_platform.plugins import registry
 

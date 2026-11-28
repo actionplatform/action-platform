@@ -35,21 +35,24 @@ from app.api.routes.integrations import (
     template_sources,
     webhooks,
 )
-from app.api.routes.organization import identity as org_identity
 from app.api.routes.organization import (
+    identity as org_identity,
     invitations,
     members,
     sessions as connected_apps,
     settings,
 )
-from app.api.routes.projects import adoption as project_adoption
-from app.api.routes.projects import apps as project_apps
-from app.api.routes.projects import ci as project_ci
-from app.api.routes.projects import deployments as project_deployments
-from app.api.routes.projects import organization_import, projects
-from app.api.routes.projects import readiness as project_readiness
-from app.api.routes.projects import rollout as project_rollout
-from app.api.routes.projects import scopes as project_scopes
+from app.api.routes.projects import (
+    adoption as project_adoption,
+    apps as project_apps,
+    ci as project_ci,
+    deployments as project_deployments,
+    organization_import,
+    projects,
+    readiness as project_readiness,
+    rollout as project_rollout,
+    scopes as project_scopes,
+)
 
 routers = [
     sessions,

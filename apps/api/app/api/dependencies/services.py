@@ -1,43 +1,43 @@
 """FastAPI dependencies that build a service for the request."""
 
-from typing import Iterator
+from collections.abc import Iterator
 
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session as DbSession
 
-from app.services.auth.service import AuthService
 from app.repositories.configuration.config_store import ConfigStore
-from app.repositories.workspace.registry import Registry
-from app.repositories.workspace.source import get_registry
-from app.services.projects.apps import AppService
 from app.repositories.organization import OrganizationRepository
 from app.repositories.projects import ProjectsRepository
-from app.services.integrations.hosts.directory import IntegrationsDirectory
-from app.services.projects.organization_import.directory import ImportDirectory
-from app.services.integrations.hosts import HostProviders, OAuthState, host_providers
-from app.services.integrations.connections import (
-    ConnectionProviders,
-    connection_providers,
-)
-from app.services.jobs import JobQueue
-from app.services.organization import InvitationSender
-from app.services.projects.organization_import import ImportGateway
-from app.services.integrations.plugins import PluginManager
-from app.services.projects.service import ProjectService
-from app.services.projects.view import ProjectView
+from app.repositories.workspace.registry import Registry
+from app.repositories.workspace.source import get_registry
+from app.services.activity.flow import FlowService
+from app.services.auth.service import AuthService
+from app.services.ci import CiActivity, CiService, Pipelines
 from app.services.configuration.commit import CommitService
 from app.services.configuration.service import ConfigurationService
-from app.services.activity.flow import FlowService
-from app.services.ci import CiActivity, CiService, Pipelines
-from app.services.protection import ProtectionService
 from app.services.deployments import (
     AppCiRunners,
     DeployEnv,
     DeploymentRecords,
     DeploymentsService,
 )
-from app.services.workspace.app_context import AppContext
+from app.services.integrations.connections import (
+    ConnectionProviders,
+    connection_providers,
+)
+from app.services.integrations.hosts import HostProviders, OAuthState, host_providers
+from app.services.integrations.hosts.directory import IntegrationsDirectory
+from app.services.integrations.plugins import PluginManager
+from app.services.jobs import JobQueue
+from app.services.organization import InvitationSender
+from app.services.projects.apps import AppService
+from app.services.projects.organization_import import ImportGateway
+from app.services.projects.organization_import.directory import ImportDirectory
+from app.services.projects.service import ProjectService
+from app.services.projects.view import ProjectView
+from app.services.protection import ProtectionService
 from app.services.releases import ReleasesService
+from app.services.workspace.app_context import AppContext
 from app.services.workspace.snapshot import SnapshotService
 from app.services.workspace.state import GitStateService
 

@@ -6,7 +6,8 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from typing import Any, Callable, Optional
+from collections.abc import Callable
+from typing import Any
 
 from action_platform.settings import settings
 
@@ -16,12 +17,12 @@ TIMEOUT = 5
 
 class TemplatesIndex:
     def __init__(
-        self, url: str | Callable[[], str] = "", ttl: Optional[int] = None
+        self, url: str | Callable[[], str] = "", ttl: int | None = None
     ) -> None:
         self._url = url
         self._ttl = ttl
         self.lock = threading.Lock()
-        self.cached: Optional[dict[str, Any]] = None
+        self.cached: dict[str, Any] | None = None
         self.etag = ""
         self.fetched_at = 0.0
 
@@ -41,7 +42,7 @@ class TemplatesIndex:
     def raw_base(self) -> str:
         return self.url.rsplit("/", 1)[0]
 
-    def absolute(self, path: Optional[str]) -> Optional[str]:
+    def absolute(self, path: str | None) -> str | None:
         if not path:
             return None
 
@@ -50,7 +51,7 @@ class TemplatesIndex:
 
         return f"{self.raw_base}/{path.lstrip('/')}"
 
-    def get(self) -> Optional[dict[str, Any]]:
+    def get(self) -> dict[str, Any] | None:
         with self.lock:
             fresh = (
                 self.cached is not None

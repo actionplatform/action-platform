@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from pydantic import BaseModel, Field
 
 
@@ -11,7 +9,7 @@ class RepoProtection(BaseModel):
     repo: str
     default_branch: str
     archived: bool
-    protected: Optional[bool] = Field(
+    protected: bool | None = Field(
         None,
         description="A branch protection rule or an active ruleset applies to the default branch; null when GitHub would not say",
     )
@@ -19,11 +17,11 @@ class RepoProtection(BaseModel):
         default_factory=list,
         description="Rule types of the rulesets that apply to the default branch",
     )
-    required_reviews: Optional[int] = Field(
+    required_reviews: int | None = Field(
         None, description="Approving reviews a pull request needs; 0 when none"
     )
     required_status_checks: list[str] = Field(default_factory=list)
-    force_pushes_allowed: Optional[bool] = None
+    force_pushes_allowed: bool | None = None
     note: str = Field("", description="Why the protection could not be read")
 
 
@@ -37,16 +35,16 @@ class RepoSettings(BaseModel):
     visibility: str
     default_branch: str
     archived: bool
-    delete_branch_on_merge: Optional[bool] = None
-    allow_auto_merge: Optional[bool] = None
-    secret_scanning: Optional[str] = Field(
+    delete_branch_on_merge: bool | None = None
+    allow_auto_merge: bool | None = None
+    secret_scanning: str | None = Field(
         None, description="enabled or disabled; null when the token cannot see it"
     )
-    secret_scanning_push_protection: Optional[str] = None
-    dependabot_alerts: Optional[bool] = Field(
+    secret_scanning_push_protection: str | None = None
+    dependabot_alerts: bool | None = Field(
         None, description="null when the token cannot see it"
     )
-    dependabot_security_updates: Optional[str] = None
+    dependabot_security_updates: str | None = None
 
 
 class OrgSettings(BaseModel):

@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from action_platform.core.config import Config
 from action_platform.core.exception import ActionPlatformError
@@ -38,8 +38,8 @@ class NotAdoptable(ActionPlatformError):
 @dataclass(frozen=True)
 class InstallOptions:
     type: str = "web"
-    ci: Optional[str] = None
-    language: Optional[str] = None
+    ci: str | None = None
+    language: str | None = None
     code: str = "platform"
     dry_run: bool = True
 
@@ -53,9 +53,9 @@ class Target:
     id: str
     name: str
     registry_id: str
-    credentials: Optional[SourceCredentials] = None
-    pull_request: Optional[dict[str, Any]] = None
-    problem: Optional[str] = None
+    credentials: SourceCredentials | None = None
+    pull_request: dict[str, Any] | None = None
+    problem: str | None = None
 
 
 def reason_of(error: BaseException) -> str:

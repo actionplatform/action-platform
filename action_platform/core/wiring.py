@@ -13,8 +13,9 @@ providers picked by platform.toml, built through what the provider packages
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from importlib import import_module
-from typing import Any, Callable
+from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
 
@@ -52,7 +53,7 @@ class Wiring:
         self._by: dict[str, str] = {}
 
     @classmethod
-    def default(cls) -> "Wiring":
+    def default(cls) -> Wiring:
         return wired
 
     def provide(self, slot: str, default: type) -> None:

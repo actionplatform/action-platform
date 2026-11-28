@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
 
 from action_platform.core.home import home
 
@@ -33,10 +32,10 @@ class Installed:
 class PluginState:
     plugins: dict[str, Installed] = field(default_factory=dict)
     indexes: list[str] = field(default_factory=lambda: [OFFICIAL_INDEX])
-    file: Optional[Path] = None
+    file: Path | None = None
 
     @classmethod
-    def load(cls, file: Optional[Path] = None) -> "PluginState":
+    def load(cls, file: Path | None = None) -> PluginState:
         file = file or path()
 
         if not file.exists():

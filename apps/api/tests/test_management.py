@@ -134,11 +134,10 @@ class ProjectsAndAppsTest(GateCase):
         )
 
     def _app_on_github(self):
+        from action_platform.providers.source.github import SourceGithub
         from app.core.auth.crypto import Sealer
         from app.core.db.models import SourceHost
         from app.services.projects.apps import AppService
-
-        from action_platform.providers.source.github import SourceGithub
 
         project = self.client.post(
             "/api/v1/projects", json={"name": "Web"}, headers=self.h()

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from typing import Any, Optional
+from typing import Any
 
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session as DbSession
@@ -36,9 +36,7 @@ class Insights:
     def __init__(self, db: DbSession) -> None:
         self.db = db
 
-    def _apps(
-        self, organization_id: str, project_id: Optional[str], app_id: Optional[str]
-    ):
+    def _apps(self, organization_id: str, project_id: str | None, app_id: str | None):
         query = (
             select(
                 App.id,
@@ -63,8 +61,8 @@ class Insights:
     def dashboard(
         self,
         organization_id: str,
-        project_id: Optional[str] = None,
-        app_id: Optional[str] = None,
+        project_id: str | None = None,
+        app_id: str | None = None,
     ) -> dict[str, Any]:
         apps = self._apps(organization_id, project_id, app_id)
         ids = [a[0] for a in apps]
@@ -134,8 +132,8 @@ class Insights:
     def in_progress(
         self,
         organization_id: str,
-        project_id: Optional[str] = None,
-        app_id: Optional[str] = None,
+        project_id: str | None = None,
+        app_id: str | None = None,
     ) -> list[dict[str, Any]]:
         """Deployments still queued or running, the latest started first."""
         names = {
@@ -326,7 +324,7 @@ class Insights:
 
         return events[:limit]
 
-    def timeline(self, app_id: str, tag: str) -> Optional[dict[str, Any]]:
+    def timeline(self, app_id: str, tag: str) -> dict[str, Any] | None:
         release = self.db.scalar(
             select(Release).where(Release.app_id == app_id, Release.tag == tag)
         )

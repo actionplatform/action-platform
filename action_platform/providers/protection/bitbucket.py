@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import base64
-from typing import Any, Optional
+from typing import Any
 
 from action_platform.abc.branch_protection import BranchProtection
 from action_platform.core.flow.protection import (
@@ -44,16 +44,16 @@ class BitbucketProtection(BranchProtection):
         self,
         repo: str,
         token: str,
-        username: Optional[str] = None,
-        send: Optional[Send] = None,
+        username: str | None = None,
+        send: Send | None = None,
     ) -> None:
         self.repo = repo
         self.send = send or sender(
             "https://api.bitbucket.org/2.0", _headers(token, username)
         )
-        self._me: Optional[Identity] = None
+        self._me: Identity | None = None
 
-    def identity(self) -> Optional[Identity]:
+    def identity(self) -> Identity | None:
         if self._me is None:
             try:
                 me = self.send("GET", "/user", None) or {}
@@ -102,9 +102,7 @@ class BitbucketProtection(BranchProtection):
 
     def _restrictions(self) -> dict[tuple[str, str], dict[str, Any]]:
         rows: list[dict[str, Any]] = []
-        page: Optional[str] = (
-            f"/repositories/{self.repo}/branch-restrictions?pagelen=100"
-        )
+        page: str | None = f"/repositories/{self.repo}/branch-restrictions?pagelen=100"
 
         while page:
             data = self.send("GET", page, None) or {}
@@ -239,7 +237,7 @@ class BitbucketProtection(BranchProtection):
         return self.status(policy)
 
 
-def _headers(token: str, username: Optional[str]) -> dict[str, str]:
+def _headers(token: str, username: str | None) -> dict[str, str]:
     if username and username != OAUTH_USERNAME:
         raw = base64.b64encode(f"{username}:{token}".encode()).decode()
 

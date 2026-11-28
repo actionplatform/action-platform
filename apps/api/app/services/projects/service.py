@@ -1,22 +1,22 @@
 """What happens to a project's apps: added from a repository, generated from a template, deleted with or without their repositories, kept in step with their host."""
 
-from typing import Any, Optional
-
+import contextlib
+from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.origin import Origin
 from app.core.db.models import App, Organization, Project
+from app.core.errors import Conflict, Invalid
 from app.core.shared.urls import GitUrl
+from app.repositories.base import DEFAULT_GIT_AUTHOR
 from app.schemas import InitRequest, InstallSpec, SourceCredentials
 from app.services.access.enrich import credentials_for
 from app.services.activity import ActivityService
 from app.services.projects.apps import AppService
+from app.services.projects.organization_import.directory import ImportDirectory
 from app.services.workspace.app_context import AppContext
 from app.services.workspace.git_auth import git_auth
 from app.services.workspace.snapshot import SnapshotService
-from app.services.projects.organization_import.directory import ImportDirectory
-from app.core.errors import Conflict, Invalid
-from app.repositories.base import DEFAULT_GIT_AUTHOR
 
 
 class ProjectService:
@@ -31,7 +31,7 @@ class ProjectService:
         org: Organization,
         project: Project,
         url: str,
-        install: Optional[InstallSpec],
+        install: InstallSpec | None,
     ) -> tuple[App, dict[str, Any]]:
         """Clone `url` into the registry, register it in `project`, import its activity."""
         url = url.strip()
@@ -76,8 +76,8 @@ class ProjectService:
         org: Organization,
         project: Project,
         body: InitRequest,
-        source_host_id: Optional[str],
-        template_source: Optional[str],
+        source_host_id: str | None,
+        template_source: str | None,
     ) -> tuple[App, dict[str, Any]]:
         """Generate an app from a template with the organization's host and identity, push it, register it."""
         creds = (
@@ -148,7 +148,7 @@ class ProjectService:
 
         return [app.registry_id], [deleted] if deleted else []
 
-    def sync_activity(self, org: Organization, app: App) -> dict[str, Optional[str]]:
+    def sync_activity(self, org: Organization, app: App) -> dict[str, str | None]:
         """Import releases and pull requests again, attaching a host to the app when its url says which. The tags come from the app's snapshot, built from the host when it has none; a failure to read them is reported with the others."""
         url = self.apps.registry.get(app.registry_id).url
 
@@ -159,7 +159,7 @@ class ProjectService:
                 self.writes.set_app_host(app, host_id)
 
         creds = self.writes.credentials_for(org.id, app.source_host_id)
-        tags: Optional[list[dict[str, Any]]] = None
+        tags: list[dict[str, Any]] | None = None
 
         with git_auth(SourceCredentials(**creds.as_dict()) if creds else None):
             try:
@@ -177,7 +177,5 @@ class ProjectService:
         return {"tags": problem, **errors}
 
     def _forget(self, registry_id: str) -> None:
-        try:
+        with contextlib.suppress(ActionPlatformError):
             self.apps.remove(registry_id)
-        except ActionPlatformError:
-            pass

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from typing import Any, Optional
+from typing import Any
 
 from action_platform.core.exception import ProviderError
 from app.core.shared.clock import now
@@ -13,7 +13,7 @@ class TokenResponse:
     def __init__(self, data: dict[str, Any]) -> None:
         self.data = data
 
-    def read(self) -> tuple[str, Optional[str], Optional[datetime]]:
+    def read(self) -> tuple[str, str | None, datetime | None]:
         access = self.data.get("access_token")
 
         if not isinstance(access, str) or not access:
@@ -32,6 +32,6 @@ class TokenResponse:
             access,
             refresh if isinstance(refresh, str) else None,
             now() + timedelta(seconds=int(expires_in))
-            if isinstance(expires_in, (int, float))
+            if isinstance(expires_in, int | float)
             else None,
         )

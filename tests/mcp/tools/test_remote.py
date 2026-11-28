@@ -10,7 +10,6 @@ from typing import Any, get_type_hints
 from pydantic import TypeAdapter
 
 from action_platform.remote.client import Remote
-
 from tests.mcp.support import HAS_MCP
 
 if HAS_MCP:
@@ -431,7 +430,7 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
 class RemoteToolsTest(TempCase):
     def setUp(self):
         super().setUp()
-        from action_platform.mcp.server import MCPServer, REMOTE_INSTRUCTIONS
+        from action_platform.mcp.server import REMOTE_INSTRUCTIONS, MCPServer
         from action_platform.mcp.tools import flow, remote as remote_tools
 
         self.fake = FakeRemote()
@@ -567,14 +566,13 @@ class RemoteToolsTest(TempCase):
 
     def test_add_ci_host_refuses_a_missing_variable_or_a_token_as_its_name(self):
         for name in ("NOT_SET_ANYWHERE", "tok-1 with spaces"):
-            with self.subTest(name=name):
-                with self.assertRaises(ToolError):
-                    asyncio.run(
-                        self.server.call_tool(
-                            "add_ci_host",
-                            {"base_url": "https://ci.example.com", "token_env": name},
-                        )
+            with self.subTest(name=name), self.assertRaises(ToolError):
+                asyncio.run(
+                    self.server.call_tool(
+                        "add_ci_host",
+                        {"base_url": "https://ci.example.com", "token_env": name},
                     )
+                )
 
         self.assertNotIn("add_ci_host", [c[0] for c in self.fake.calls])
 
@@ -959,7 +957,7 @@ WIRE_PROJECTS = [
 class RemoteToolsOverTheWireTest(TempCase):
     def setUp(self):
         super().setUp()
-        from action_platform.mcp.server import MCPServer, REMOTE_INSTRUCTIONS
+        from action_platform.mcp.server import REMOTE_INSTRUCTIONS, MCPServer
         from action_platform.mcp.tools import remote as remote_tools
         from action_platform.remote import client
 

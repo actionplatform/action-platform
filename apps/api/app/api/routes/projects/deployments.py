@@ -1,7 +1,5 @@
 """The deployments of an app inside a project: its targets, what arrived at each, whoever executed it."""
 
-from typing import Optional, Union
-
 from fastapi import APIRouter
 
 from action_platform.core.exception import ActionPlatformError
@@ -30,9 +28,9 @@ def deployments(
     caller: CallerDep,
     writes: ProjectsRepoDep,
     records: DeploymentRecordsDep,
-    page: Optional[int] = None,
+    page: int | None = None,
     per: int = 10,
-) -> Union[schemas.Deployments, schemas.DeploymentsPage]:
+) -> schemas.Deployments | schemas.DeploymentsPage:
     project = project_of(writes, org, project_id)
     app = app_of(writes, caller, project, app_id)
     answer = records.page(app)

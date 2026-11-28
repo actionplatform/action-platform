@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 from datetime import timedelta
-from typing import Optional
 
 from sqlalchemy.orm import Session as DbSession
 
@@ -33,6 +32,6 @@ class DirectoryError(ActionPlatformError):
 
 
 class DirectoryBase:
-    def __init__(self, db: DbSession, sealer: Optional[Sealer] = None) -> None:
+    def __init__(self, db: DbSession, sealer: Sealer | None = None) -> None:
         self.db = db
         self.sealer = sealer

@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from abc import ABC
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import TYPE_CHECKING, Iterable, Iterator, Optional
+from typing import TYPE_CHECKING
 
 from action_platform.core.context import Cause, Change
 
@@ -20,9 +21,9 @@ class Stage:
     id: str
     name: str
     status: str
-    started_at: Optional[datetime] = None
-    duration_ms: Optional[int] = None
-    parent_id: Optional[str] = None
+    started_at: datetime | None = None
+    duration_ms: int | None = None
+    parent_id: str | None = None
 
     def as_tuple(self) -> tuple[str, str]:
         return (self.name, self.status)
@@ -64,7 +65,7 @@ class TestReport:
 @dataclass(frozen=True)
 class Artifact:
     path: str
-    size: Optional[int] = None
+    size: int | None = None
 
 
 @dataclass(frozen=True)
@@ -72,8 +73,8 @@ class QueueItem:
     """A run waiting to start: the job, since when and why it waits."""
 
     job: str
-    since: Optional[datetime] = None
-    why: Optional[str] = None
+    since: datetime | None = None
+    why: str | None = None
 
 
 @dataclass(frozen=True)
@@ -82,8 +83,8 @@ class Executor:
 
     node: str
     busy: bool
-    job: Optional[str] = None
-    number: Optional[int] = None
+    job: str | None = None
+    number: int | None = None
 
 
 @dataclass(frozen=True)
@@ -115,23 +116,23 @@ class CIRunner(ABC):
         """Reach the server with the credentials; raise ProviderError when it refuses."""
         raise NotImplementedError(f"{self.name} cannot be tested")
 
-    def runs(self, job: str, limit: int = 50) -> "list[Run]":
+    def runs(self, job: str, limit: int = 50) -> list[Run]:
         """The latest runs of `job`, newest first."""
         raise NotImplementedError(f"{self.name} cannot list runs")
 
-    def run(self, job: str, number: int) -> "Run":
+    def run(self, job: str, number: int) -> Run:
         """One run of `job`, with its parameters, causes and changes where the CI records them."""
         raise NotImplementedError(f"{self.name} cannot read a run")
 
-    def trigger(self, ctx: "Context", job: str, params: dict) -> "RunRef":
+    def trigger(self, ctx: Context, job: str, params: dict) -> RunRef:
         """Enqueue pipeline run."""
         raise NotImplementedError(f"{self.name} cannot trigger runs")
 
-    def start(self, job: str, ref: str, params: dict | None = None) -> "RunRef":
+    def start(self, job: str, ref: str, params: dict | None = None) -> RunRef:
         """Start a run of `job` on `ref` (a branch or tag) from outside a release — what Run CI on an app's Overview does."""
         raise NotImplementedError(f"{self.name} cannot start runs")
 
-    def run_of(self, job: str, ref: "RunRef") -> "Run | None":
+    def run_of(self, job: str, ref: RunRef) -> Run | None:
         """The run a `start` became, once the server has given it a number; None while it waits. NotImplementedError when the server cannot tell, and the run is looked for among the job's runs."""
         raise NotImplementedError(f"{self.name} cannot follow a started run")
 
@@ -139,11 +140,11 @@ class CIRunner(ABC):
         """The stages of one run, parallel branches included, in order; `stage_tuples` gives the earlier `(name, status)` form."""
         raise NotImplementedError(f"{self.name} cannot read stages")
 
-    def wait(self, ctx: "Context", run: "RunRef", timeout: int = 1800) -> "RunResult":
+    def wait(self, ctx: Context, run: RunRef, timeout: int = 1800) -> RunResult:
         """Block until pipeline finishes or timeout."""
         raise NotImplementedError(f"{self.name} cannot wait for runs")
 
-    def logs(self, ctx: "Context", run: "RunRef") -> Iterator[str]:
+    def logs(self, ctx: Context, run: RunRef) -> Iterator[str]:
         """Stream pipeline logs."""
         raise NotImplementedError(f"{self.name} cannot read logs")
 

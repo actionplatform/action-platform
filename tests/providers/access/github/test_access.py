@@ -9,9 +9,8 @@ from action_platform.core.service_access import (
     Person,
     spec,
 )
-from action_platform.testing.access import MemoryDirectory
-
 from action_platform.providers.access.github.provider import GitHubProvider
+from action_platform.testing.access import MemoryDirectory
 from action_platform.testing.github import FakeGitHub
 
 ANA = Person("ana@acme.dev", "u-ana", "Ana", "owner", ("platform",))

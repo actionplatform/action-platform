@@ -100,9 +100,11 @@ class CiFactoryTest(unittest.TestCase):
         self.assertIn("acme_ci", kinds)
 
     def test_a_missing_server_names_its_plugin(self):
-        with mock.patch("action_platform.core.module.load_ci_runners", return_value={}):
-            with self.assertRaises(ConfigError) as raised:
-                build_ci_runner("jenkins", base_url="https://ci")
+        with (
+            mock.patch("action_platform.core.module.load_ci_runners", return_value={}),
+            self.assertRaises(ConfigError) as raised,
+        ):
+            build_ci_runner("jenkins", base_url="https://ci")
 
         self.assertIn("install apx-jenkins", str(raised.exception))
 

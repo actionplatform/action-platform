@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Optional
+from typing import Any
 
 from pydantic import BaseModel, field_validator
 
@@ -9,14 +9,14 @@ from app.schemas.common import UtcDateTime
 
 
 class DeployRequest(BaseModel):
-    stage: Optional[str] = None
-    scope: Optional[str] = None
+    stage: str | None = None
+    scope: str | None = None
     dry_run: bool = True
-    version: Optional[str] = None
+    version: str | None = None
     force: bool = False
-    strategy: Optional[str] = None
-    strategy_config: Optional[dict[str, Any]] = None
-    safety: Optional[dict[str, Any]] = None
+    strategy: str | None = None
+    strategy_config: dict[str, Any] | None = None
+    safety: dict[str, Any] | None = None
 
 
 def _json(value: Any) -> Any:
@@ -33,16 +33,16 @@ class DeployResult(BaseModel):
     target: str
     ok: bool
     version: str
-    url: Optional[str] = None
-    error: Optional[str] = None
+    url: str | None = None
+    error: str | None = None
 
 
 class Diagnosis(BaseModel):
     ok: bool
     target: str
     status: str = ""
-    version: Optional[str] = None
-    url: Optional[str] = None
+    version: str | None = None
+    url: str | None = None
     details: dict[str, str] = {}
 
 
@@ -51,33 +51,33 @@ class TargetRow(BaseModel):
     kind: str
     run_by: str
     stages: list[str] = []
-    workflow: Optional[str] = None
-    job: Optional[str] = None
+    workflow: str | None = None
+    job: str | None = None
 
 
 class DeploymentRow(BaseModel):
     id: str
     target: str
     kind: str
-    stage: Optional[str] = None
+    stage: str | None = None
     version: str
-    release_id: Optional[str] = None
-    sha: Optional[str] = None
+    release_id: str | None = None
+    sha: str | None = None
     status: str
     executor: str
-    job_id: Optional[str] = None
-    ci_run_id: Optional[str] = None
-    url: Optional[str] = None
-    actor: Optional[str] = None
-    error: Optional[str] = None
-    started_at: Optional[UtcDateTime] = None
-    finished_at: Optional[UtcDateTime] = None
-    verified_at: Optional[UtcDateTime] = None
+    job_id: str | None = None
+    ci_run_id: str | None = None
+    url: str | None = None
+    actor: str | None = None
+    error: str | None = None
+    started_at: UtcDateTime | None = None
+    finished_at: UtcDateTime | None = None
+    verified_at: UtcDateTime | None = None
     synced_at: UtcDateTime
     strategy: str = "recreate"
-    strategy_config: Optional[dict[str, Any]] = None
-    safety: Optional[dict[str, Any]] = None
-    operations: Optional[list[str]] = None
+    strategy_config: dict[str, Any] | None = None
+    safety: dict[str, Any] | None = None
+    operations: list[str] | None = None
 
     @field_validator("strategy_config", "safety", "operations", mode="before")
     @classmethod
@@ -93,7 +93,7 @@ class DeploymentRow(BaseModel):
 class Deployments(BaseModel):
     targets: list[TargetRow]
     deployments: list[DeploymentRow]
-    error: Optional[str] = None
+    error: str | None = None
 
 
 class DeploymentsPage(Deployments):
@@ -105,9 +105,9 @@ class DeploymentsPage(Deployments):
 class RecordDeploymentRequest(BaseModel):
     target: str
     version: str
-    stage: Optional[str] = None
-    url: Optional[str] = None
-    sha: Optional[str] = None
+    stage: str | None = None
+    url: str | None = None
+    sha: str | None = None
     ok: bool = True
 
 
@@ -129,7 +129,7 @@ class ScopeStrategy(BaseModel):
     supported: bool
     native: bool = False
     missing: list[str] = []
-    reason: Optional[str] = None
+    reason: str | None = None
 
 
 class StepRow(BaseModel):
@@ -139,11 +139,11 @@ class StepRow(BaseModel):
     params: dict[str, Any] = {}
     status: str
     attempts: int = 0
-    job_id: Optional[str] = None
-    not_before: Optional[UtcDateTime] = None
-    started_at: Optional[UtcDateTime] = None
-    finished_at: Optional[UtcDateTime] = None
-    result: Optional[dict[str, Any]] = None
+    job_id: str | None = None
+    not_before: UtcDateTime | None = None
+    started_at: UtcDateTime | None = None
+    finished_at: UtcDateTime | None = None
+    result: dict[str, Any] | None = None
 
     @field_validator("params", "result", mode="before")
     @classmethod
@@ -155,8 +155,8 @@ class DeploymentEventRow(BaseModel):
     id: str
     kind: str
     title: str
-    detail: Optional[str] = None
-    actor: Optional[str] = None
+    detail: str | None = None
+    actor: str | None = None
     at: UtcDateTime
 
 
@@ -164,4 +164,4 @@ class DeploymentControl(BaseModel):
     deployment: DeploymentRow
     steps: list[StepRow]
     queued: bool = False
-    live: Optional[str] = None
+    live: str | None = None

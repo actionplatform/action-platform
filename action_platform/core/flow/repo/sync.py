@@ -73,10 +73,8 @@ class Sync(Remotes):
             raise SyncError(_pull_problem(pull.stderr))
 
     def _leave_merged_branch(self, default_branch: str | None) -> None:
-        target = default_branch or "main"
-
-        if not self.tracking_branch_exists(target):
-            target = self.remote_head()
+        branch = default_branch or "main"
+        target = branch if self.tracking_branch_exists(branch) else self.remote_head()
 
         if target is None:
             return

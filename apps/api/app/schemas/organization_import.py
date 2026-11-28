@@ -1,13 +1,11 @@
 """Importing an organization from a code host: what the host shows, what to pick, what was queued."""
 
-from typing import Optional, Union
-
 from pydantic import BaseModel
 
 
 class ProjectPick(BaseModel):
-    number: Union[int, str]
-    project_id: Optional[str] = None
+    number: int | str
+    project_id: str | None = None
 
 
 class ImportRequest(BaseModel):
@@ -20,7 +18,7 @@ class ImportRequest(BaseModel):
     role: str = "developer"
     roles: dict[str, str] = {}
     people_roles: dict[str, str] = {}
-    project_id: Optional[str] = None
+    project_id: str | None = None
 
 
 class ImportQueued(BaseModel):
@@ -32,34 +30,34 @@ class ImportOrganization(BaseModel):
     login: str
     name: str
     kind: str
-    avatar: Optional[str] = None
+    avatar: str | None = None
 
 
 class ImportOrganizations(BaseModel):
     organizations: list[ImportOrganization]
-    install_url: Optional[str] = None
+    install_url: str | None = None
 
 
 class ImportRepository(BaseModel):
     full_name: str
     name: str
-    description: Optional[str] = None
+    description: str | None = None
     private: bool
     archived: bool
     fork: bool
-    language: Optional[str] = None
+    language: str | None = None
     default_branch: str
     url: str
-    pushed_at: Optional[str] = None
-    imported_as: Optional[str] = None
+    pushed_at: str | None = None
+    imported_as: str | None = None
 
 
 class ImportProject(BaseModel):
-    number: Union[int, str]
+    number: int | str
     title: str
-    description: Optional[str] = None
+    description: str | None = None
     closed: bool
-    url: Optional[str] = None
+    url: str | None = None
     repositories: list[str]
     exists: bool
 
@@ -67,7 +65,7 @@ class ImportProject(BaseModel):
 class ImportTeam(BaseModel):
     slug: str
     name: str
-    description: Optional[str] = None
+    description: str | None = None
     members: list[str]
     repositories: list[str]
     exists: bool
@@ -76,8 +74,8 @@ class ImportTeam(BaseModel):
 class ImportPerson(BaseModel):
     login: str
     name: str
-    email: Optional[str] = None
-    avatar: Optional[str] = None
+    email: str | None = None
+    avatar: str | None = None
     role: str = "member"
     status: str
 

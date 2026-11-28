@@ -1,7 +1,6 @@
 """The device flow (RFC 8628): a code for the CLI or MCP, approved in the browser."""
 
 import secrets
-from typing import Optional
 
 from sqlalchemy import select
 
@@ -10,6 +9,13 @@ from action_platform.core.access import (
     Grant,
     grantable_scopes,
     parse_scopes,
+)
+from app.core.db.models import (
+    App,
+    DeviceCode,
+    Project,
+    Session,
+    User,
 )
 from app.services.auth.base import (
     DEVICE_INTERVAL,
@@ -23,17 +29,10 @@ from app.services.auth.errors import (
     AuthError,
     Forbidden,
 )
-from app.core.db.models import (
-    App,
-    DeviceCode,
-    Project,
-    Session,
-    User,
-)
 
 
 class Device(AuthBase):
-    def device_code(self, client_id: Optional[str], scope: Optional[str]) -> DeviceCode:
+    def device_code(self, client_id: str | None, scope: str | None) -> DeviceCode:
         moment = now()
         code = DeviceCode(
             id=new_id(),
@@ -50,7 +49,7 @@ class Device(AuthBase):
 
         return code
 
-    def device_request(self, user_code: str) -> Optional[DeviceCode]:
+    def device_request(self, user_code: str) -> DeviceCode | None:
         return self.db.scalar(
             select(DeviceCode).where(DeviceCode.user_code == user_code.strip().upper())
         )
@@ -167,7 +166,7 @@ class Device(AuthBase):
         return code
 
     def device_token(
-        self, device_code: str, client_id: Optional[str]
+        self, device_code: str, client_id: str | None
     ) -> tuple[Session, str]:
         code = self.db.scalar(
             select(DeviceCode).where(DeviceCode.device_code == device_code)

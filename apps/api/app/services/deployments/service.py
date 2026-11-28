@@ -1,7 +1,7 @@
 """App › Deployments: ship a release to the app's deploy target and read what is live — the core's deployer on the app's clone, with the identity and the environment the platform signs and fills."""
 
+from collections.abc import Callable
 from dataclasses import asdict
-from typing import Callable, Optional
 
 from sqlalchemy import select
 
@@ -25,8 +25,7 @@ from app.schemas import DeployRequest, SourceCredentials
 from app.services.deployments.rollout import StepCall, perform, plan_of
 from app.services.integrations.plugins.connections import ConnectionGuard
 from app.services.scopes import ScopesService
-from app.services.workspace import Workspaces
-from app.services.workspace import git_auth as auth
+from app.services.workspace import Workspaces, git_auth as auth
 
 
 class DeploymentsService:
@@ -219,7 +218,7 @@ class DeploymentsService:
                 ),
             )
 
-    def release_of(self, id: str, version: Optional[str]) -> Optional[str]:
+    def release_of(self, id: str, version: str | None) -> str | None:
         """The version a deploy will ship: the one named, else the release the clone's HEAD sits on; None when there is none to ship."""
         deployer = self._tool(id).deployer
 
@@ -235,5 +234,5 @@ class DeploymentsService:
         for stage in stages or tuple(s["name"] for s in self._scopes(id)):
             tool.destroy(stage=stage)
 
-    def diagnose(self, id: str, stage: Optional[str]) -> list[dict]:
+    def diagnose(self, id: str, stage: str | None) -> list[dict]:
         return [asdict(r) for r in self._tool(id).diagnose(stage=stage)]
