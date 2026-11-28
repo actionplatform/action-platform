@@ -10,7 +10,7 @@ import { appsOf, projectById } from "@/lib/projects";
 
 import { pageQuery, paginate } from "@/lib/page";
 import { requireOrg } from "@/lib/session";
-import { AppsTable, LiveList } from "@/features/projects";
+import { AppsTable, LiveList, ProjectTabs } from "@/features/projects";
 import { v1 } from "@/lib/v1";
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ project: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -35,6 +35,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
   return (
     <>
+      <ProjectTabs projectId={project.id} active="apps" />
+
       <PageHeader
         title={project.name}
         description={project.description || `Apps in ${project.name}.`}

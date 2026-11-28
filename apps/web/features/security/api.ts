@@ -1,0 +1,13 @@
+import { client, unwrap } from "@/lib/api";
+import type { Filter, RiskInput } from "./types";
+
+const root = (projectId: string) => ({ project_id: projectId });
+
+export const security = {
+  report: async (projectId: string, filter: Filter, page: number, perPage: number) =>
+    unwrap(await client.GET("/api/v1/projects/{project_id}/security", { params: { path: root(projectId), query: { filter, page, per_page: perPage } } })),
+  apps: async (projectId: string) => unwrap(await client.GET("/api/v1/projects/{project_id}/security/apps", { params: { path: root(projectId) } })),
+  trend: async (projectId: string, weeks = 5) => unwrap(await client.GET("/api/v1/projects/{project_id}/security/trend", { params: { path: root(projectId), query: { weeks } } })),
+  scan: async (projectId: string) => unwrap(await client.POST("/api/v1/projects/{project_id}/security/scan", { params: { path: root(projectId) } })),
+  accept: async (projectId: string, body: RiskInput) => unwrap(await client.POST("/api/v1/projects/{project_id}/security/risks", { params: { path: root(projectId) }, body })),
+};
