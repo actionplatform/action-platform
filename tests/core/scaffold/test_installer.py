@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 
 from action_platform.core.flow.local.repository import Repository
-from action_platform.core.scaffold import installer
+from action_platform.core.scaffold import existing, installer
 from action_platform.core.scaffold.installer import InstallError
 from action_platform.core.scaffold.seed import seed
 from tests.support import TempCase, git, install_templates
@@ -318,7 +318,7 @@ class SourceHostTest(unittest.TestCase):
         }
 
         for remote, expected in cases.items():
-            self.assertEqual(installer._source_host(remote), expected, remote)
+            self.assertEqual(existing.source_host_of(remote), expected, remote)
 
     def test_platform_toml_names_a_self_hosted_gitlab(self):
         repo = mock.Mock()
