@@ -13,6 +13,7 @@ from app.api.routes import (
     jobs,
     protection,
     releases,
+    security,
     service_access,
     templates,
 )
@@ -91,6 +92,7 @@ routers = [
     templates,
     jobs,
     protection,
+    security,
     plugins,
     identity,
     insights,

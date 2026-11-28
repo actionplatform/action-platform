@@ -1,0 +1,133 @@
+"""Known vulnerabilities of a project's apps: the summary, one row per vulnerability, the per-app matrix, the weekly trend, accepted risks."""
+
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from app.schemas.common import UtcDateTime
+
+Severity = Literal["critical", "high", "medium", "low", "unknown"]
+Filter = Literal["all", "prod", "fixable"]
+
+
+class SecuritySummary(BaseModel):
+    critical: int = 0
+    high: int = 0
+    medium: int = 0
+    low: int = 0
+    total: int = 0
+    in_production: int = 0
+    fixable: int = 0
+    median_days_to_fix: int | None = None
+
+
+class SecurityFilters(BaseModel):
+    all: int = 0
+    prod: int = 0
+    fixable: int = 0
+
+
+class SecurityRef(BaseModel):
+    kind: Literal["branch", "scope"]
+    name: str
+    version: str | None = None
+
+
+class FixPullRequest(BaseModel):
+    number: int
+    url: str
+
+
+class AcceptedRiskView(BaseModel):
+    reason: str
+    until: date | None = None
+    by: str | None = None
+
+
+class VulnerableApp(BaseModel):
+    app_id: str
+    name: str
+    refs: list[SecurityRef]
+    path: list[str] = []
+    fix_pr: FixPullRequest | None = None
+
+
+class Vulnerability(BaseModel):
+    id: str
+    aliases: list[str] = []
+    package: str
+    ecosystem: str
+    versions: list[str]
+    severity: Severity
+    cvss: float | None = None
+    summary: str = ""
+    direct: bool = False
+    fixed_in: str | None = None
+    in_production: bool = False
+    first_seen: UtcDateTime
+    accepted_risk: AcceptedRiskView | None = None
+    apps: list[VulnerableApp]
+    references: list[str] = []
+
+
+class ProjectSecurity(BaseModel):
+    scanned_at: UtcDateTime | None = None
+    scanning: bool = False
+    summary: SecuritySummary
+    filters: SecurityFilters
+    items: list[Vulnerability]
+    total: int
+    page: int
+    per_page: int
+
+
+class AppProduction(BaseModel):
+    scope: str
+    version: str | None = None
+
+
+class AppSecurity(BaseModel):
+    app_id: str
+    name: str
+    critical: int = 0
+    high: int = 0
+    medium: int = 0
+    low: int = 0
+    production: AppProduction | None = None
+    sources: list[str] = []
+    scanned_at: UtcDateTime | None = None
+    error: str | None = None
+
+
+class AppSecurityList(BaseModel):
+    items: list[AppSecurity]
+
+
+class SecurityWeek(BaseModel):
+    start: date
+    opened: int
+    fixed: int
+
+
+class SecurityTrend(BaseModel):
+    weeks: list[SecurityWeek]
+
+
+class SecurityScanQueued(BaseModel):
+    jobs: list[str]
+
+
+class AcceptRiskRequest(BaseModel):
+    vuln_id: str = Field(min_length=1, max_length=255)
+    app_id: str | None = None
+    reason: str = Field(min_length=1, max_length=2000)
+    until: date | None = None
+
+
+class AcceptedRisk(BaseModel):
+    vuln_id: str
+    app_id: str | None = None
+    reason: str
+    until: date | None = None
+    by: str | None = None
