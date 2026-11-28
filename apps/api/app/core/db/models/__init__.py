@@ -11,6 +11,8 @@ from app.core.db.models.deployments import (
     DeploymentStep,
 )
 from app.core.db.models.integrations import (
+    HostBudget,
+    HostResponse,
     OAuthApp,
     PluginOption,
     SigningKey,
@@ -60,6 +62,8 @@ __all__ = [
     "Base",
     "DeviceCode",
     "Draft",
+    "HostBudget",
+    "HostResponse",
     "Invitation",
     "Job",
     "JobLog",

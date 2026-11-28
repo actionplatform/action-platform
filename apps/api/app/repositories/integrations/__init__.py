@@ -5,6 +5,12 @@ from app.repositories.integrations.connections import (
     ConnectionsReads,
     ConnectionsWrites,
 )
+from app.repositories.integrations.host_budget import (
+    QuotaMeter,
+    ResponseStore,
+    blocked_until,
+    host_key_of,
+)
 from app.repositories.integrations.hosts import HostsReads, HostsWrites
 from app.repositories.integrations.oauth_apps import OAuthAppsReads, OAuthAppsWrites
 from app.repositories.integrations.template_sources import (
@@ -20,6 +26,10 @@ __all__ = [
     "HostsReads",
     "HostsWrites",
     "OAuthAppsReads",
+    "QuotaMeter",
+    "ResponseStore",
+    "blocked_until",
+    "host_key_of",
     "OAuthAppsWrites",
     "TemplateSourcesReads",
     "TemplateSourcesWrites",

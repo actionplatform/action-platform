@@ -108,6 +108,29 @@ class WebhooksTest(GateCase):
         )
         self.assertEqual(again.json()["queued"], ok.json()["queued"])
 
+    def test_a_delivery_moves_the_scheduled_sync_far_out(self):
+        from datetime import timedelta
+
+        from app.core.db.models import App
+        from app.core.shared.clock import now
+        from app.services.projects.sync_sweep import SAFETY_NET
+
+        registry_id = self.register()
+        host_id = self.github_host()
+        self.point_registry_at(registry_id, "https://github.com/acme/demo.git")
+        secret = self.client.post(
+            f"/api/v1/hosts/{host_id}/webhook", headers=self.h()
+        ).json()["secret"]
+        self.send(host_id, secret, "push", {"repository": {"full_name": "acme/demo"}})
+
+        with self.app.state.db.session() as s:
+            app = s.get(App, "a1")
+
+            self.assertIsNotNone(app.last_webhook_at)
+            self.assertGreater(
+                app.next_sync_at - now(), SAFETY_NET - timedelta(minutes=1)
+            )
+
     def test_unknown_events_and_other_repositories_are_ignored(self):
         registry_id = self.register()
         host_id = self.github_host()

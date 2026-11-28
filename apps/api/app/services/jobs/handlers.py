@@ -8,6 +8,7 @@ from typing import Any, Optional
 
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.context import DeployResult
+from action_platform.core import rest
 from action_platform.core.exception import ActionPlatformError, ProviderError
 from action_platform.core.scopes import shape_of
 from action_platform.settings import settings
@@ -19,7 +20,12 @@ from app.core.shared.urls import GitUrl
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.snapshots import SnapshotStore
-from app.services.projects.sync_sweep import SyncSweep
+from app.repositories.integrations.host_budget import (
+    QuotaMeter,
+    ResponseStore,
+    host_key_of,
+)
+from app.services.projects.sync_sweep import RATE_LIMIT_PAUSE, SyncSweep
 from app.schemas import (
     DeployRequest,
     PushRequest,
@@ -97,19 +103,46 @@ class JobHandlers:
         request = SyncRequest(**ctx.body)
         credentials = request.credentials or self._host_credentials(ctx)
         before = self._digest(ctx.registry_id)
-        result = AppService(self.registry).sync(
-            ctx.registry_id, credentials, reset=request.reset
+        key = host_key_of(
+            ctx.organization.id if ctx.organization else None,
+            ctx.app.source_host_id if ctx.app else None,
         )
+        meter = QuotaMeter(self.database, key)
+        cache = ResponseStore(self.database, ctx.app.id) if ctx.app else None
 
-        if payload.get("scheduled") and self._digest(ctx.registry_id) == before:
-            return result
+        try:
+            with rest.transport(cache=cache, meter=meter):
+                result = AppService(self.registry).sync(
+                    ctx.registry_id, credentials, reset=request.reset
+                )
 
-        if ctx.app is not None:
-            SyncSweep(self.database, JobQueue(self.database)).changed(ctx.app.id)
+                if payload.get("scheduled") and self._digest(ctx.registry_id) == before:
+                    return result
 
-        self.import_activity(payload)
+                if ctx.app is not None:
+                    SyncSweep(self.database, JobQueue(self.database)).changed(
+                        ctx.app.id
+                    )
+
+                self.import_activity(payload)
+        except rest.RateLimited as e:
+            return self._backed_off(ctx, key, e)
+        finally:
+            meter.flush()
 
         return result
+
+    def _backed_off(
+        self, ctx: JobContext, host_key: str, error: rest.RateLimited
+    ) -> dict[str, Any]:
+        until = error.reset_at or now() + RATE_LIMIT_PAUSE
+
+        if ctx.app is not None:
+            SyncSweep(self.database, JobQueue(self.database)).defer(ctx.app.id, until)
+
+        log.warning("code host quota spent for %s until %s: %s", host_key, until, error)
+
+        return {"rate_limited_until": until.isoformat(), "reason": str(error)}
 
     def _digest(self, registry_id: str) -> Optional[str]:
         found = SnapshotStore(self.database).get(registry_id)
