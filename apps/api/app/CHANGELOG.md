@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.53.0 — 2026-11-28
+
+### Features
+- **deploy:** blue-green takes `block_size`, `swap_interval_seconds`, `monitored` and `max_failures`; a failed health check within `max_failures` is recorded as a `health_tolerated` event and the rollout goes on (#785)
+
 ## v0.52.1 — 2026-11-28
 
 ### Bug Fixes
