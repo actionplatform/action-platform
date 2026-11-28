@@ -20,7 +20,29 @@ export function counts(state: ProtectionState | null | undefined): Record<RuleMo
   return out;
 }
 
-export type Summary = { tone: "success" | "warning" | "neutral" | "danger"; label: string; detail: string };
+export type SummaryPart = { mode: RuleMode; count: number; text: string };
+export type Summary = { tone: "success" | "warning" | "neutral" | "danger"; label: string; detail: string; parts?: SummaryPart[] };
+
+const HOSTS: Record<string, string> = { github: "GitHub", gitlab: "GitLab", bitbucket: "Bitbucket" };
+
+export function hostName(host: string): string {
+  return HOSTS[host] ?? host;
+}
+
+export function partsOf(state: ProtectionState): SummaryPart[] {
+  const n = counts(state);
+  const all: SummaryPart[] = [
+    { mode: "native", count: n.native, text: `${n.native} active on ${hostName(state.host)}` },
+    { mode: "check", count: n.check, text: `${n.check} via required checks` },
+    { mode: "inactive", count: n.inactive, text: `${n.inactive} off` },
+  ];
+  return all.filter((p) => p.count > 0);
+}
+
+export function rulesLine(state: ProtectionState): string {
+  const total = state.rules.length;
+  return [`${total} ${total === 1 ? "rule" : "rules"}`, ...partsOf(state).map((p) => p.text)].join(" · ");
+}
 
 export function summaryOf(p: Protection | null): Summary {
   if (!p) return { tone: "neutral", label: "Unknown", detail: "The platform could not read the protection of this app." };
@@ -34,5 +56,5 @@ export function summaryOf(p: Protection | null): Summary {
   if (state.error) return { tone: "warning", label: "Not kept", detail: `Rules are on the host, but the platform cannot keep them: ${state.error}` };
   const n = counts(state);
   if (state.drift.length > 0) return { tone: "warning", label: "Drifted", detail: `${state.drift.length} difference(s) from the policy; the next check puts them back.` };
-  return { tone: n.inactive > 0 ? "warning" : "success", label: n.inactive > 0 ? "Partly active" : "Active", detail: `${n.native} enforced by ${state.host}, ${n.check} by required checks, ${n.inactive} not active.` };
+  return { tone: n.inactive > 0 ? "warning" : "success", label: n.inactive > 0 ? "Partly active" : "Active", detail: rulesLine(state), parts: partsOf(state) };
 }

@@ -14,6 +14,8 @@ import { relativeTime } from "@/lib/time";
 import { applyProtection, checkProtection, setProtection } from "./actions";
 import { MODE_LABEL, MODE_TONE, type Setting, enforceOf, settingOf, summaryOf } from "./model";
 
+const PART_CLASS = "rounded-md border px-2 py-0.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground";
+
 const COLUMNS = [{ width: 30 }, { width: 22 }, { width: 48, hideBelow: "md" as const }];
 
 export function ProtectionPanel({ projectId, appId, initial, canEdit }: { projectId: string; appId: string; initial: Protection; canEdit: boolean }) {
@@ -22,6 +24,7 @@ export function ProtectionPanel({ projectId, appId, initial, canEdit }: { projec
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [filter, setFilter] = useState<RuleMode | null>(null);
   const [busy, setBusy] = useState<"setting" | "apply" | "check" | null>(null);
   const setting = settingOf(protection);
   const summary = summaryOf(protection);
@@ -62,7 +65,16 @@ export function ProtectionPanel({ projectId, appId, initial, canEdit }: { projec
           ) : (
             <p>{setting === "default" ? defaultLabel : setting === "on" ? "On" : "Off"}</p>
           )}
-          <p className="text-[13px] text-secondary">{summary.detail}</p>
+          {summary.parts && state ? (
+            <div className="flex flex-wrap items-center gap-1.5 text-[13px] text-secondary">
+              <span>{state.rules.length} {state.rules.length === 1 ? "rule" : "rules"}</span>
+              {summary.parts.map((p) => (
+                <button key={p.mode} type="button" aria-pressed={filter === p.mode} onClick={() => setFilter(filter === p.mode ? null : p.mode)} className={`${PART_CLASS} ${filter === p.mode ? "border-foreground text-foreground" : "border-border hover:bg-surface-hover"}`}>{p.text}</button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-[13px] text-secondary">{summary.detail}</p>
+          )}
           {busy === "setting" && <p className="text-[13px] text-secondary">Saving…</p>}
           {notice && <p role="status" className="text-[13px] text-foreground">{notice}</p>}
           {error && <p role="alert" className="text-[13px] text-status-bad">{error}</p>}
@@ -82,7 +94,7 @@ export function ProtectionPanel({ projectId, appId, initial, canEdit }: { projec
             <Table columns={COLUMNS} aria-label="Rules on the code host">
               <thead><tr><Th>Rule</Th><Th>State</Th><Th hideBelow="md">Detail</Th></tr></thead>
               <TBody>
-                {state.rules.map((r) => (
+                {state.rules.filter((r) => filter === null || r.mode === filter).map((r) => (
                   <Tr key={r.rule}>
                     <Td className="truncate" title={r.label}>{r.label}</Td>
                     <Td><Badge tone={MODE_TONE[r.mode as RuleMode] ?? "neutral"}>{MODE_LABEL[r.mode as RuleMode] ?? r.mode}</Badge></Td>
