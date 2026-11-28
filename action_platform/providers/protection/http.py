@@ -6,8 +6,9 @@ import re
 from collections.abc import Callable
 from typing import Any
 
-from action_platform.core import destination, rest
+from action_platform.core import rest
 from action_platform.core.exception import ProviderError
+from action_platform.core.security import destination
 
 STATUS = re.compile(r"→ (\d{3})(?::\s*(.*))?$", re.S)
 

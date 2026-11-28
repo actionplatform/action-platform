@@ -20,7 +20,7 @@ from action_platform.core.release import policies
 from action_platform.core.release.components import parse as parse_components
 from action_platform.core.scopes import ScopeSpec, parse_scopes
 from action_platform.core.targets import TargetSpec, parse_targets
-from action_platform.options import SourceTokens
+from action_platform.runtime.options import SourceTokens
 
 
 class Config:

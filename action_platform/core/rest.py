@@ -13,8 +13,8 @@ from datetime import datetime, timedelta, timezone
 from email.message import Message
 from typing import Any, Protocol
 
-from action_platform.core import destination
 from action_platform.core.exception import ProviderError
+from action_platform.core.security import destination
 
 
 class Missing(ProviderError):

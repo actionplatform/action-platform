@@ -26,7 +26,7 @@ class CoreLayeringTest(unittest.TestCase):
         offenders = [
             str(path.relative_to(CORE))
             for path in sorted(CORE.rglob("*.py"))
-            if "action_platform.settings" in imported_modules(path)
+            if "action_platform.runtime.settings" in imported_modules(path)
         ]
 
         self.assertEqual(offenders, [])
@@ -38,7 +38,7 @@ class LibraryLayeringTest(unittest.TestCase):
         importers = [
             str(path.relative_to(package))
             for path in sorted(package.rglob("*.py"))
-            if "action_platform.settings" in imported_modules(path)
+            if "action_platform.runtime.settings" in imported_modules(path)
         ]
 
         self.assertEqual(importers, ["bootstrap.py"])

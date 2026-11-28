@@ -6,7 +6,7 @@ from pathlib import Path
 
 from action_platform import bootstrap
 from action_platform.core.exception import ConfigError
-from action_platform.settings import settings
+from action_platform.runtime.settings import settings
 from tests.support import TempCase, platform_repo
 
 

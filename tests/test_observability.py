@@ -1,9 +1,9 @@
-"""action_platform.observability — Sentry starts from the config it is handed."""
+"""action_platform.runtime.observability — Sentry starts from the config it is handed."""
 
 from unittest import mock
 
-from action_platform import observability
-from action_platform.options import ObservabilityConfig
+from action_platform.runtime import observability
+from action_platform.runtime.options import ObservabilityConfig
 from tests.support import TempCase
 
 

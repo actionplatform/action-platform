@@ -1,1 +1,5 @@
-"""The git commands of a working copy, one module per concern; `Repository` puts them together."""
+"""Moved to `action_platform.core.flow.local.repo`."""
+
+from action_platform.core.moved import moved
+
+moved(__name__, "action_platform.core.flow.local.repo", alias=False)

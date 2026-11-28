@@ -8,11 +8,11 @@ from action_platform.core import extensions, wiring
 from action_platform.core.config import Config
 from action_platform.core.facade import ActionPlatform
 from action_platform.core.files import CONFIG_FILE
-from action_platform.env import load
-from action_platform.observability import observe
 from action_platform.plugins import registry
 from action_platform.providers import builtin
-from action_platform.settings import Settings, settings
+from action_platform.runtime.env import load
+from action_platform.runtime.observability import observe
+from action_platform.runtime.settings import Settings, settings
 
 
 def bootstrap(

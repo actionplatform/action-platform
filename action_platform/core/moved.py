@@ -7,11 +7,13 @@ import warnings
 from importlib import import_module
 
 
-def moved(old: str, new: str) -> None:
-    """Make `old` the module `new`, warning whoever imported `old`."""
+def moved(old: str, new: str, alias: bool = True) -> None:
+    """Make `old` the module `new`, warning whoever imported `old`. A package passes `alias=False` and keeps a shim per module, so its submodules never load twice."""
     warnings.warn(
         f"{old} moved to {new}; the old path goes away in the next minor release",
         DeprecationWarning,
         stacklevel=3,
     )
-    sys.modules[old] = import_module(new)
+
+    if alias:
+        sys.modules[old] = import_module(new)

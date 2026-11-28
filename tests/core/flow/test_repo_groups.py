@@ -1,4 +1,4 @@
-"""action_platform.core.flow.repo — each command group works on its own, and Repository still carries them all."""
+"""action_platform.core.flow.local.repo — each command group works on its own, and Repository still carries them all."""
 
 from __future__ import annotations
 
@@ -6,12 +6,12 @@ import unittest
 from pathlib import Path
 
 from action_platform.abc.working_copy import WorkingCopy
-from action_platform.core.flow.repo.branches import Branches
-from action_platform.core.flow.repo.history import History
-from action_platform.core.flow.repo.remotes import Remotes
-from action_platform.core.flow.repo.sync import Sync
-from action_platform.core.flow.repo.tags import Tags
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repo.branches import Branches
+from action_platform.core.flow.local.repo.history import History
+from action_platform.core.flow.local.repo.remotes import Remotes
+from action_platform.core.flow.local.repo.sync import Sync
+from action_platform.core.flow.local.repo.tags import Tags
+from action_platform.core.flow.local.repository import Repository
 from tests.core.flow.test_repository import FakeGit
 
 

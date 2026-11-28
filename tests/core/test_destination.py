@@ -7,8 +7,8 @@ import unittest
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from action_platform.core import destination
-from action_platform.core.destination import (
+from action_platform.core.security import destination
+from action_platform.core.security.destination import (
     DestinationError,
     NetworkPolicy,
     guard_networks,

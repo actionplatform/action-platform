@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest import mock
 
-from action_platform.core.flow import git
+from action_platform.core.flow.local import git
 from app.schemas import ReleaseRequest
 from app.schemas.common import SourceCredentials
 from app.services.releases.service import ReleasesService

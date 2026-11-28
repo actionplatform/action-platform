@@ -3,7 +3,7 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from action_platform.core.destination import DestinationError
+from action_platform.core.security.destination import DestinationError
 
 try:
     from app.core.shared.http import HttpClient
@@ -49,7 +49,7 @@ class HttpClientTest(unittest.TestCase):
     def test_requests_go_through_the_destination_policy(self):
         with (
             mock.patch(
-                "action_platform.core.destination.urlopen",
+                "action_platform.core.security.destination.urlopen",
                 side_effect=DestinationError("refused"),
             ) as opened,
             self.assertRaises(DestinationError),

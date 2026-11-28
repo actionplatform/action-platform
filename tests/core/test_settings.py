@@ -5,12 +5,12 @@ import sys
 from pathlib import Path
 from unittest import mock, skipUnless
 
-from action_platform.options import WorkspacesConfig
-from action_platform.settings import Settings, database_url_from_parts, secret
+from action_platform.runtime.options import WorkspacesConfig
+from action_platform.runtime.settings import Settings, database_url_from_parts, secret
 from tests.support import TempCase
 
 RECORD_READS = """
-import action_platform.settings as s
+import action_platform.runtime.settings as s
 seen = []
 for key, read in list(s.SLICES.items()):
     s.SLICES[key] = (lambda key, read: lambda env: (seen.append(key), read(env))[1])(key, read)
@@ -78,7 +78,7 @@ class ImportIsPureTest(TempCase):
         (self.tmp_path / ".env").write_text("AP_PROBE=from-dotenv\n")
 
         out = self.run_python(
-            "import os, action_platform.settings; print(os.environ.get('AP_PROBE', '-'))"
+            "import os, action_platform.runtime.settings; print(os.environ.get('AP_PROBE', '-'))"
         )
 
         self.assertEqual(out, "-")

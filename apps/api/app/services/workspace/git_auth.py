@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 
 from action_platform.core.config import Config
-from action_platform.core.flow import git
+from action_platform.core.flow.local import git
 from action_platform.providers.source import build_source_host
 from app.core.shared.credentials import connection_origin
 from app.schemas.common import SourceCredentials

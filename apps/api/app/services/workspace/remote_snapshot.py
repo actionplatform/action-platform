@@ -12,8 +12,8 @@ from action_platform.core.context import CommitRow, TagRow
 from action_platform.core.exception import ProviderError
 from action_platform.core.files import CONFIG_FILE, LAST_VERSION_FILE
 from action_platform.core.flow import gitflow
-from action_platform.core.flow.remote import RemoteRefs
-from action_platform.core.flow.remote_audit import audit
+from action_platform.core.flow.hosted.remote import RemoteRefs
+from action_platform.core.flow.hosted.remote_audit import audit
 from action_platform.core.manifest.manifest import dump_toml
 from action_platform.core.release.release import STABLE_BRANCHES
 from app.core.shared.urls import GitUrl

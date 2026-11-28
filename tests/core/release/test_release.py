@@ -7,7 +7,7 @@ from unittest import mock
 
 from action_platform.core.config import Config
 from action_platform.core.exception import ReleaseError
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.release import release as releasing
 from tests.support import TempCase, git as run, repo_with_origin
 

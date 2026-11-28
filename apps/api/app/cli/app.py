@@ -6,8 +6,8 @@ import sys
 import typer
 
 from action_platform.bootstrap import bootstrap
-from action_platform.core.destination import NetworkPolicy, guard_networks
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.security.destination import NetworkPolicy, guard_networks
 from app import api_version
 from app.cli import (
     db as db_cmd,

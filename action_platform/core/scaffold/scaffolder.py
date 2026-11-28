@@ -7,7 +7,7 @@ from pathlib import Path
 
 from action_platform.core.exception import TemplateError
 from action_platform.core.files import LAST_VERSION_FILE
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.flow.workflow import slugify
 from action_platform.core.manifest import Manifest
 from action_platform.core.scaffold.catalog import Cloud, Leaf, Service

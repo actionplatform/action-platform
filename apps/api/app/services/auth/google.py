@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 from sqlalchemy import select
 
 from action_platform.core.exception import ProviderError
-from action_platform.options import Env, secret
+from action_platform.runtime.options import Env, secret
 from app.core.auth.secrets import Secrets
 from app.core.db.models import Account, Invitation, Session, User
 from app.core.shared.http import HttpClient, http

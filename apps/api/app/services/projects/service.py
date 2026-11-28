@@ -4,7 +4,7 @@ import contextlib
 from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
-from action_platform.core.origin import Origin
+from action_platform.core.security.origin import Origin
 from app.core.db.models import App, Organization, Project
 from app.core.errors import Conflict, Invalid
 from app.core.shared.urls import GitUrl

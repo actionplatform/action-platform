@@ -5,7 +5,7 @@ from __future__ import annotations
 import typer
 
 from action_platform.bootstrap import project
-from action_platform.logging import logger
+from action_platform.runtime.logging import logger
 
 
 def run(

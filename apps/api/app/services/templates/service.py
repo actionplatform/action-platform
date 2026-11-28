@@ -9,7 +9,7 @@ from action_platform.core.scaffold.catalog import (
     load_matrix,
     with_plugin_clouds,
 )
-from action_platform.settings import settings
+from action_platform.runtime.settings import settings
 from app import api_version
 from app.schemas import SourceSpec
 from app.services.templates.published import index

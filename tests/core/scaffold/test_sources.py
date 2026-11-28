@@ -2,7 +2,7 @@
 
 from action_platform.core.exception import TemplateError
 from action_platform.core.scaffold.sources import LocalTemplateStore
-from action_platform.options import TemplatesConfig
+from action_platform.runtime.options import TemplatesConfig
 from tests.support import TempCase
 
 

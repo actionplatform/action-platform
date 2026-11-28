@@ -12,7 +12,7 @@ from typing import Any
 from action_platform.core.config import Config
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.files import CONFIG_FILE, LAST_VERSION_FILE
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.flow.workflow import branch_name
 from action_platform.core.scaffold.installer import Plan
 from action_platform.core.scaffold.language import detect_language

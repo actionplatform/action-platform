@@ -254,7 +254,7 @@ class AsyncRouteTest(GateCase):
         self.assertEqual(res.status_code, 202, res.text)
 
     def test_what_the_worker_writes_can_be_followed_line_by_line(self):
-        from action_platform.logging import emit, logger
+        from action_platform.runtime.logging import emit, logger
         from app.services.jobs import registry
         from app.services.jobs.worker import Worker
 

@@ -13,7 +13,7 @@ from action_platform.testing.fixtures import TempCase
 
 API = Path(__file__).resolve().parents[1]
 RECORD_READS = """
-import action_platform.settings as s
+import action_platform.runtime.settings as s
 seen = []
 for key, read in list(s.SLICES.items()):
     s.SLICES[key] = (lambda key, read: lambda env: (seen.append(key), read(env))[1])(key, read)

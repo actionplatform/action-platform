@@ -2,7 +2,7 @@
 
 from sqlalchemy import func, select
 
-from action_platform.settings import settings
+from action_platform.runtime.settings import settings
 from app.core.auth.passwords import hash_password, verify_password
 from app.core.auth.secrets import same_setup_token
 from app.core.db.models import (

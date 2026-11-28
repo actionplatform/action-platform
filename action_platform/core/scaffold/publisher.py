@@ -11,7 +11,7 @@ from action_platform.core import wiring
 from action_platform.core.config import Config
 from action_platform.core.exception import TemplateError
 from action_platform.core.files import CONFIG_FILE
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.manifest import Manifest
 from action_platform.core.wiring import wired
 

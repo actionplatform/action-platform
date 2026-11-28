@@ -7,7 +7,7 @@ from typing import Any
 
 from sqlalchemy import text
 
-from action_platform.settings import settings
+from action_platform.runtime.settings import settings
 from app.core.db.database import Database
 from app.core.shared.clock import now
 from app.core.shared.mail import SmtpConfig

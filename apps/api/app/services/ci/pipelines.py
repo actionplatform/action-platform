@@ -9,7 +9,7 @@ from typing import TypeVar
 from action_platform.abc.ci_runner import CIRunner, LogChunk
 from action_platform.core.context import Run
 from action_platform.core.exception import ActionPlatformError
-from action_platform.core.redact import redact
+from action_platform.core.security.redact import redact
 from app.core.db.models import App
 from app.core.errors import Invalid, NotFound, Upstream
 from app.schemas import ci as schemas

@@ -22,8 +22,8 @@ import webbrowser
 from typing import Any
 
 from action_platform import __version__
-from action_platform.core import destination
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.security import destination
 from action_platform.remote.credentials import Credentials, load, save
 from action_platform.remote.resources import (
     AccessAPI,

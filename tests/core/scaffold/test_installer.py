@@ -6,7 +6,7 @@ import subprocess
 import unittest
 from unittest import mock
 
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.scaffold import installer
 from action_platform.core.scaffold.installer import InstallError
 from action_platform.core.scaffold.seed import seed

@@ -24,7 +24,7 @@ from sqlalchemy import select
 from ulid import ULID
 
 from action_platform.core.exception import ActionPlatformError
-from action_platform.settings import settings
+from action_platform.runtime.settings import settings
 from app.core.db.models import RegistryEntry
 
 

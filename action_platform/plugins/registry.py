@@ -13,9 +13,9 @@ from typing import TYPE_CHECKING, Any
 from action_platform.abc.plugin import Plugin, Surface
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.wiring import wired
-from action_platform.logging import attach, logger
 from action_platform.plugins.options import FileOptions, Options
 from action_platform.plugins.state import PluginState
+from action_platform.runtime.logging import attach, logger
 
 if TYPE_CHECKING:
     from action_platform.core.context import Context, DeployResult, PRRef

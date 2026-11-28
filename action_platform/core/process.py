@@ -7,7 +7,7 @@ from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 
-from action_platform.logging import emit
+from action_platform.runtime.logging import emit
 
 TAIL = 60
 

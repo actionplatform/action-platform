@@ -33,10 +33,10 @@ from action_platform.core.exception import (
     ProviderError,
 )
 from action_platform.core.targets import EMBEDDED_EXECUTORS
-from action_platform.logging import logger
 from action_platform.providers.deploy.pipeline_published import (
     PipelinePublishedTarget,
 )
+from action_platform.runtime.logging import logger
 
 FINAL = ("success", "failure", "unstable", "aborted")
 POLL_SECONDS = 10

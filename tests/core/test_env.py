@@ -1,9 +1,9 @@
-"""action_platform.env — a .env fills in what the shell did not set."""
+"""action_platform.runtime.env — a .env fills in what the shell did not set."""
 
 import os
 from pathlib import Path
 
-from action_platform.env import DotEnv, load
+from action_platform.runtime.env import DotEnv, load
 from tests.support import TempCase
 
 

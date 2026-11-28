@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Request
 
-from action_platform.settings import settings
+from action_platform.runtime.settings import settings
 from app.api.dependencies import (
     CallerDep,
     DbDep,

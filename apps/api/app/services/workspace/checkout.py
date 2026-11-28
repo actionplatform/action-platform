@@ -12,14 +12,18 @@ from pathlib import Path
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.files import CONFIG_FILE
-from action_platform.core.flow.git import (
+from action_platform.core.flow.local.git import (
     UnsafeUrl,
     check_remote_url,
     credential_scope_problem,
 )
-from action_platform.core.flow.repository import Repository, SyncError, _fetch_problem
+from action_platform.core.flow.local.repository import (
+    Repository,
+    SyncError,
+    _fetch_problem,
+)
 from action_platform.core.scaffold.installer import InstallError, install
-from action_platform.settings import settings
+from action_platform.runtime.settings import settings
 from app.core.errors import Gone, Upstream
 from app.core.shared.urls import GitUrl
 from app.repositories.workspace.registry import (

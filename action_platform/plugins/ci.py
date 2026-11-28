@@ -13,7 +13,7 @@ from typing import Any
 
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.exception import ConfigError, ProviderError
-from action_platform.core.redact import redact
+from action_platform.core.security.redact import redact
 from action_platform.plugins.options import FileOptions, Options
 from action_platform.providers.ci.factory import CI_RUNNERS, build_ci_runner, ci_kinds
 

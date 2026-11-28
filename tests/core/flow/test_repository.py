@@ -1,4 +1,4 @@
-"""action_platform.core.flow.repository — git commands through an injected runner, no subprocess or disk."""
+"""action_platform.core.flow.local.repository — git commands through an injected runner, no subprocess or disk."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import subprocess
 import unittest
 from pathlib import Path
 
-from action_platform.core.flow.repository import Repository, subprocess_git
+from action_platform.core.flow.local.repository import Repository, subprocess_git
 
 
 class FakeGit:

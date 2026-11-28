@@ -4,8 +4,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from action_platform.core.facade import ActionPlatform
-from action_platform.core.flow import git
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local import git
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.release.components import resolve
 from action_platform.core.release.release import STABLE_BRANCHES
 from app.core.errors import Conflict, Invalid

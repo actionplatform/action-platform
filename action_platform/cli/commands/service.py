@@ -9,7 +9,7 @@ from rich.console import Console
 
 from action_platform.core.scaffold.catalog import load_matrix
 from action_platform.core.wiring import wired
-from action_platform.logging import logger
+from action_platform.runtime.logging import logger
 
 app = typer.Typer(
     help="Add application dependencies (database, cache, storage) to a project.",

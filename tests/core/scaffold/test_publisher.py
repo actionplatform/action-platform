@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from action_platform.core.exception import TemplateError
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.scaffold import publisher
 from action_platform.providers.source.generic import SourceGeneric
 from tests.support import TempCase

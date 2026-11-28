@@ -1,9 +1,9 @@
-"""action_platform.core.flow.git — url policy and ref validation before anything reaches git."""
+"""action_platform.core.flow.local.git — url policy and ref validation before anything reaches git."""
 
 from __future__ import annotations
 
-from action_platform.core.flow import git
-from action_platform.options import GitConfig
+from action_platform.core.flow.local import git
+from action_platform.runtime.options import GitConfig
 from tests.support import TempCase
 
 

@@ -14,10 +14,10 @@ from action_platform.abc.deploy_target import DeployTarget
 from action_platform.core.config import Config
 from action_platform.core.context import Context, DeployResult, Diagnosis
 from action_platform.core.exception import DeployError
-from action_platform.core.flow.repository import Repository
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.targets import TargetSpec
 from action_platform.core.wiring import Wiring, slot, wired
-from action_platform.logging import logger
+from action_platform.runtime.logging import logger
 
 
 @slot("deployer")
