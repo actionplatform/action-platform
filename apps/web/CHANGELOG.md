@@ -1,3 +1,8 @@
+## v0.50.0 — 2026-11-28
+
+### Features
+- **web:** navigation is an icon rail with a section panel: one labelled button per destination, the organization switcher on top and the account menu at the bottom; Connect, Team and an open app get a panel with their pages (#908)
+
 ## v0.49.1 — 2026-11-28
 
 ### Bug Fixes
