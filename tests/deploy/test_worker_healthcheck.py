@@ -5,10 +5,10 @@ from pathlib import Path
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
 FILES = {
-    DEPLOY / "docker-compose.yml": {"worker": "worker", "worker-deploy": "deploy"},
+    DEPLOY / "docker-compose.yml": {"worker": "worker", "worker-sync": "worker-sync"},
     DEPLOY / "dokploy" / "docker-compose.yml": {
         "ap-worker": "worker",
-        "ap-worker-deploy": "deploy",
+        "ap-worker-sync": "worker-sync",
     },
 }
 
@@ -32,8 +32,12 @@ class WorkerHealthcheckTest(unittest.TestCase):
                 )
                 self.assertIn(f'"--name", "{worker}"]', body, (path, name))
 
-    def test_the_light_worker_takes_the_install_kind(self):
-        for path, workers in FILES.items():
-            light = next(iter(workers))
+    def test_the_worker_takes_every_kind_but_what_the_sync_worker_takes(self):
+        sweeps = '"sync,sync_sweep,protection_sweep"'
 
-            self.assertIn(",install", service(path.read_text(), light), path)
+        for path, workers in FILES.items():
+            worker, sync = (service(path.read_text(), name) for name in workers)
+
+            self.assertIn(f'"--exclude-kinds", {sweeps}', worker, path)
+            self.assertNotIn('"--kinds"', worker, path)
+            self.assertIn(f'"--kinds", {sweeps}', sync, path)
