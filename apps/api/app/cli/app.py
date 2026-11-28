@@ -10,6 +10,7 @@ from action_platform.bootstrap import bootstrap
 from action_platform.core.destination import NetworkPolicy, guard_networks
 from app import api_version
 from app.cli import db as db_cmd
+from app.cli import email as email_cmd
 from app.cli import serve as serve_cmd
 from app.cli import setup as setup_cmd
 from app.cli import tokens as tokens_cmd
@@ -25,6 +26,7 @@ app = typer.Typer(
 
 app.command("serve")(serve_cmd.run)
 app.command("worker")(worker_cmd.run)
+app.command("email-preview")(email_cmd.email_preview)
 app.add_typer(db_cmd.app, name="db")
 app.add_typer(users_cmd.app, name="users")
 app.add_typer(tokens_cmd.app, name="tokens")

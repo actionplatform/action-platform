@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from html import escape
 from typing import Any, Mapping, Optional
 
 from action_platform.core.exception import ProviderError
 from app.core.db.models import Invitation, Organization, User
 from app.core.shared import people
+from app.core.shared.email_layout import Action, Content, Strong, origin, render
 from app.core.shared.mail import Mail, Mailer, mailer_from_env
 from app.services.auth.google import GoogleConfig
 
@@ -22,19 +22,29 @@ def invitation_mail(
     by = people.label(inviter) or "Someone"
     role = invitation.role or "developer"
     until = f"{invitation.expires_at:%Y-%m-%d} UTC"
-    with_google = " You can also accept with your Google account." if google else ""
-    text = (
-        f"{by} invited you to join {organization.name} on Action Platform as {role}.\n\n"
-        f"Accept the invitation before {until}:\n\n"
-        f"{link}\n\n"
-        f"The invitation is for this email address only.{with_google}"
-    )
-    html = (
-        f"<p>{escape(by)} invited you to join <strong>{escape(organization.name)}</strong> "
-        f"on Action Platform as {escape(role)}.</p>"
-        f"<p>Accept the invitation before {until}:</p>"
-        f'<p><a href="{escape(link)}">Accept the invitation</a></p>'
-        f"<p>The invitation is for this email address only.{with_google}</p>"
+    closing = "The invitation is for this email address only."
+
+    if google:
+        closing += " You can also accept with your Google account."
+
+    text, html = render(
+        Content(
+            title=f"Join {organization.name} on Action Platform",
+            preheader=f"{by} invited you to {organization.name} as {role}.",
+            paragraphs=[
+                [
+                    by,
+                    " invited you to join ",
+                    Strong(organization.name),
+                    f" on Action Platform as {role}.",
+                ],
+                f"Accept the invitation before {until}. {closing}",
+            ],
+            action=Action("Accept invitation", link),
+            reason=f"You received this email because {by} invited this address.",
+            ignore="If you were not expecting this invitation, you can ignore this email.",
+            instance=origin(link),
+        )
     )
 
     return Mail(
