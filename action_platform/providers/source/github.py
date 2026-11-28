@@ -373,6 +373,21 @@ class SourceGithub(SourceHost):
 
         return base64.b64decode(data.get("content") or "").decode(errors="replace")
 
+    def listing(self, repo: str, ref: str, path: str) -> list[str]:
+        try:
+            data = rest.call(
+                "GET",
+                f"{self.api}/repos/{repo}/contents/{quote(path.strip('/'))}?ref={quote(ref, safe='')}",
+                self._read_headers(),
+            )
+        except rest.Missing:
+            return []
+
+        if not isinstance(data, list):
+            return []
+
+        return [r["path"] for r in data if r.get("type") == "file" and r.get("path")]
+
     def tags(self, repo: str) -> list[TagRow]:
         owner, name = repo.split("/", 1)
         data = rest.call(

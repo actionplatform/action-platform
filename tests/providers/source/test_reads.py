@@ -173,6 +173,72 @@ class BitbucketReadsTest(unittest.TestCase):
         )
 
 
+class ListingTest(unittest.TestCase):
+    def test_github_lists_the_files_of_a_directory(self):
+        host = SourceGithub(repo="acme/x", token="ghp")
+
+        with mock.patch.object(
+            rest,
+            "call",
+            return_value=[
+                {"type": "file", "path": ".github/workflows/gitflow.yml"},
+                {"type": "dir", "path": ".github/workflows/old"},
+            ],
+        ) as call:
+            names = host.listing("acme/x", "main", ".github/workflows")
+
+        self.assertIn(
+            "/repos/acme/x/contents/.github/workflows?ref=main", call.call_args[0][1]
+        )
+        self.assertEqual(names, [".github/workflows/gitflow.yml"])
+
+        with mock.patch.object(rest, "call", side_effect=rest.Missing("404")):
+            self.assertEqual(host.listing("acme/x", "main", ".github/workflows"), [])
+
+        with mock.patch.object(rest, "call", return_value={"type": "file"}):
+            self.assertEqual(host.listing("acme/x", "main", "README.md"), [])
+
+    def test_gitlab_lists_the_blobs_of_a_tree(self):
+        host = SourceGitlab(repo="acme/x", token="glpat")
+
+        with mock.patch.object(
+            rest,
+            "get_pages",
+            return_value=[
+                {"type": "blob", "path": "ci/a.yml"},
+                {"type": "tree", "path": "ci/sub"},
+            ],
+        ) as pages:
+            names = host.listing("acme/x", "main", "ci")
+
+        self.assertIn(
+            "/projects/acme%2Fx/repository/tree?path=ci&ref=main", pages.call_args[0][0]
+        )
+        self.assertEqual(names, ["ci/a.yml"])
+
+        with mock.patch.object(rest, "get_pages", side_effect=rest.Missing("404")):
+            self.assertEqual(host.listing("acme/x", "main", "ci"), [])
+
+    def test_bitbucket_lists_the_files_of_a_directory(self):
+        host = SourceBitbucket(repo="acme/x", token="t")
+
+        with mock.patch.object(
+            rest,
+            "get_values",
+            return_value=[
+                {"type": "commit_file", "path": "ci/a.yml"},
+                {"type": "commit_directory", "path": "ci/sub"},
+            ],
+        ) as values:
+            names = host.listing("acme/x", "main", "ci")
+
+        self.assertIn("/repositories/acme/x/src/main/ci/", values.call_args[0][0])
+        self.assertEqual(names, ["ci/a.yml"])
+
+        with mock.patch.object(rest, "get_values", side_effect=rest.Missing("404")):
+            self.assertEqual(host.listing("acme/x", "main", "ci"), [])
+
+
 class RestMissingTest(unittest.TestCase):
     def not_found(self, *args, **kwargs):
         raise urllib.error.HTTPError(

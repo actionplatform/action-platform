@@ -308,6 +308,17 @@ class SourceGitlab(SourceHost):
 
         return base64.b64decode(data.get("content") or "").decode(errors="replace")
 
+    def listing(self, repo: str, ref: str, path: str) -> list[str]:
+        try:
+            rows = rest.get_pages(
+                f"{self._project_api(repo)}/tree?path={urllib.parse.quote(path.strip('/'), safe='')}&ref={urllib.parse.quote(ref, safe='')}",
+                self._read_headers(),
+            )
+        except rest.Missing:
+            return []
+
+        return [r["path"] for r in rows if r.get("type") == "blob" and r.get("path")]
+
     def tags(self, repo: str) -> list[TagRow]:
         return [
             TagRow(

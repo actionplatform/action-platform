@@ -115,5 +115,8 @@ class ReadsRepository(Protocol):
     def file(self, repo: str, ref: str, path: str) -> str | None:
         """The text of `path` at `ref`; None when it is not there."""
 
+    def listing(self, repo: str, ref: str, path: str) -> list[str]:
+        """The paths of the files directly in the directory `path` at `ref`; empty when it is not there."""
+
     def tags(self, repo: str) -> "list[TagRow]":
         """Every tag, newest first."""
