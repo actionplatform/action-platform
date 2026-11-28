@@ -1,6 +1,5 @@
 """`action-platform-api worker`: takes queued jobs from the database and hands each to the handler its context registered — the same services the API uses."""
 
-import json
 import logging
 import os
 import socket
@@ -25,9 +24,10 @@ from app.repositories.workspace.source import configure_registry, get_registry
 from app.services.integrations import plugins
 from app.services.organization import InvitationSender
 from app.services.jobs import JobQueue, handlers as _handlers  # noqa: F401 — registers the job kinds
-from app.services.jobs.locks import AppLocks
+from app.services.jobs.locks import DEPLOY, Busy, JobLocks, keys_of
 from app.services.jobs.logs import JobLogs
-from app.services.jobs.registry import JobServices, handlers
+from app.services.jobs.queue import ROLLOUT_AGAIN, loads
+from app.services.jobs.registry import JobServices, handlers, locks_of
 from app.services.jobs.workers import BEAT_EVERY, Workers
 from app.services.protection import ProtectionSweep
 from app.services.protection.sweep import SWEEP
@@ -65,7 +65,7 @@ class Worker:
         self.sealer = Sealer(secrets) if secrets else None
         self.queue = JobQueue(database)
         self.logs = JobLogs(database)
-        self.locks = AppLocks(database)
+        self.locks = JobLocks(database)
         self.name = name or worker_name()
         self.workers = Workers(database)
         self.started_at = now()
@@ -234,18 +234,46 @@ class Worker:
 
             return
 
+        payload = loads(job.payload)
+        names = locks_of(job.kind)
+
         try:
-            with self.locks.hold(job.app_id) as held:
+            with self.locks.hold(keys_of(names, job.app_id, payload)) as held:
                 if not held:
-                    log.info("job %s %s waits: its app is busy", job.kind, job.id)
+                    log.info(
+                        "job %s %s waits: a lock it needs is held", job.kind, job.id
+                    )
                     self.queue.defer(job.id, self.name)
 
                     return
 
-                self._run(job, handler)
+                if DEPLOY in names and self._behind_rollout(job, payload):
+                    log.info(
+                        "job %s %s waits: a rollout holds its scope", job.kind, job.id
+                    )
+                    self.queue.defer(job.id, self.name, ROLLOUT_AGAIN)
+
+                    return
+
+                self._run(job, handler, payload)
         except Exception:
-            log.exception("job %s %s: app lock failed", job.kind, job.id)
+            log.exception("job %s %s: lock failed", job.kind, job.id)
             self._defer_quietly(job)
+
+    def _behind_rollout(self, job: Job, payload: dict[str, Any]) -> bool:
+        """A deploy queued while a deployment run step by step still holds its scope waits for it; the rollout's own steps go on."""
+        if job.kind != "deploy" or not job.app_id:
+            return False
+
+        body = payload.get("body") or {}
+
+        if body.get("dry_run"):
+            return False
+
+        return (
+            self.queue.held_rollout(job.app_id, str(body.get("stage") or ""))
+            is not None
+        )
 
     def _defer_quietly(self, job: Job) -> None:
         try:
@@ -253,18 +281,19 @@ class Worker:
         except Exception:
             log.warning("job %s not deferred", job.id, exc_info=True)
 
-    def _run(self, job: Job, handler: Any) -> None:
-        payload = {
-            **json.loads(job.payload or "{}"),
-            "job_id": job.id,
-            "attempt": job.attempts,
-        }
+    def _run(self, job: Job, handler: Any, payload: dict[str, Any]) -> None:
+        payload = {**payload, "job_id": job.id, "attempt": job.attempts}
 
         with self.logs.record(job.id), self.holding(job.id):
             log.info("job %s %s starts (attempt %s)", job.kind, job.id, job.attempts)
 
             try:
                 result = handler(payload)
+            except Busy as e:
+                log.info("job %s %s waits: %s is held", job.kind, job.id, e)
+                self.queue.defer(job.id, self.name)
+
+                return
             except ActionPlatformError as e:
                 log.warning("job %s %s refused: %s", job.kind, job.id, e)
                 self.queue.fail(job.id, str(e), retry=False)

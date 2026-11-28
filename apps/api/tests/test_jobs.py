@@ -447,7 +447,7 @@ class RegistryAdoptionTest(GateCase):
         with self.app.state.db.session() as s:
             self.assertIsNone(s.get(App, "a1"))
 
-    def test_one_deploy_at_a_time_per_environment(self):
+    def test_a_second_deploy_to_the_scope_queues_behind_the_first(self):
         registry_id = self.register()
         self.scopes("dev", "prod")
         headers = self.h()
@@ -468,8 +468,8 @@ class RegistryAdoptionTest(GateCase):
         )
 
         self.assertEqual(first.status_code, 202, first.text)
-        self.assertEqual(again.status_code, 409, again.text)
-        self.assertIn("already queued", again.json()["detail"])
+        self.assertEqual(again.status_code, 202, again.text)
+        self.assertNotEqual(again.json()["job"], first.json()["job"])
         self.assertEqual(other.status_code, 202, other.text)
 
     def test_deleting_a_project_with_cloud_cleanup_tears_every_app_down_then_removes_it(
@@ -779,7 +779,7 @@ class ConcurrentWorkerTest(GateCase):
             )
 
 
-class AppLockTest(TempCase):
+class JobLockTest(TempCase):
     def database(self):
         from app.core.db import Database
 
@@ -787,20 +787,96 @@ class AppLockTest(TempCase):
 
         return db
 
-    def test_one_holder_per_app(self):
-        from app.services.jobs.locks import AppLocks
+    def test_one_holder_per_key(self):
+        from app.services.jobs.locks import JobLocks
 
-        locks = AppLocks(self.database())
+        locks = JobLocks(self.database())
 
-        with locks.hold("a1") as first:
-            with locks.hold("a1") as second, locks.hold("a2") as other:
-                self.assertEqual((first, second, other), (True, False, True))
+        with locks.hold(["workspace:a1"]) as first:
+            with (
+                locks.hold(["workspace:a1"]) as second,
+                locks.hold(["workspace:a2"]) as other,
+                locks.hold(["protection:a1"]) as protection,
+            ):
+                self.assertEqual(
+                    (first, second, other, protection), (True, False, True, True)
+                )
 
-            with locks.hold(None) as appless:
-                self.assertTrue(appless)
+            with locks.hold(["deploy:a1:dev", "workspace:a1"]) as some_held:
+                self.assertFalse(some_held)
 
-        with locks.hold("a1") as again:
+            with locks.hold(["deploy:a1:dev"]) as released:
+                self.assertTrue(released)
+
+            with locks.hold([]) as none:
+                self.assertTrue(none)
+
+        with locks.hold(["workspace:a1"]) as again:
             self.assertTrue(again)
+
+    def test_require_raises_busy_while_held(self):
+        from app.services.jobs.locks import Busy, JobLocks
+
+        locks = JobLocks(self.database())
+
+        with locks.hold(["workspace:a1"]):
+            with self.assertRaises(Busy):
+                with locks.require(["workspace:a1"]):
+                    pass
+
+        with locks.require(["workspace:a1"]):
+            pass
+
+    def test_keys_name_the_app_and_a_deploy_its_scope(self):
+        from app.services.jobs.locks import keys_of
+
+        self.assertEqual(
+            keys_of(("workspace", "deploy"), "a1", {"body": {"stage": "dev"}}),
+            ["deploy:a1:dev", "workspace:a1"],
+        )
+        self.assertEqual(
+            keys_of(("deploy",), "a1", {"body": {"stage": "dev", "scope": "dev-eu"}}),
+            ["deploy:a1:dev-eu"],
+        )
+        self.assertEqual(keys_of(("workspace",), None, {}), [])
+
+    def test_each_kind_declares_what_it_holds(self):
+        from app.services.jobs import handlers  # noqa: F401
+        from app.services.jobs.registry import locks_of
+
+        self.assertEqual(
+            {
+                kind: locks_of(kind)
+                for kind in (
+                    "sync",
+                    "sync_sweep",
+                    "import",
+                    "readiness",
+                    "release",
+                    "push",
+                    "install",
+                    "destroy",
+                    "protection",
+                    "protection_sweep",
+                    "deploy",
+                    "deploy_step",
+                )
+            },
+            {
+                "sync": (),
+                "sync_sweep": (),
+                "import": (),
+                "readiness": (),
+                "release": ("workspace",),
+                "push": ("workspace",),
+                "install": ("workspace",),
+                "destroy": ("workspace",),
+                "protection": ("protection",),
+                "protection_sweep": (),
+                "deploy": ("deploy",),
+                "deploy_step": ("deploy",),
+            },
+        )
 
     def test_a_deferred_job_keeps_its_attempts(self):
         from datetime import timedelta
@@ -826,12 +902,12 @@ class AppLockTest(TempCase):
 
         db = self.database()
         queue = JobQueue(db)
-        job = queue.enqueue("readiness", {}, app_id="a1")
+        job = queue.enqueue("release", {}, app_id="a1")
         worker = Worker(db, None, "w", registry=mock.Mock())
-        worker.handlers = {"readiness": lambda payload: {"ok": True}}
+        worker.handlers = {"release": lambda payload: {"ok": True}}
 
         @contextmanager
-        def broken(app_id):
+        def broken(keys):
             raise RuntimeError("connection lost")
             yield
 
@@ -841,9 +917,128 @@ class AppLockTest(TempCase):
 
         self.assertEqual((back.status, back.attempts), ("queued", 0))
 
+    def worker(self, handlers):
+        from app.services.jobs import JobQueue
+        from app.services.jobs.worker import Worker
+
+        db = self.database()
+        worker = Worker(db, None, "w", registry=mock.Mock())
+        worker.handlers = handlers
+
+        return JobQueue(db), worker
+
+    def test_a_job_whose_lock_is_held_goes_back_and_a_lockless_one_runs(self):
+        from app.services.jobs.locks import JobLocks
+
+        queue, worker = self.worker(
+            {
+                "release": lambda payload: {"ok": True},
+                "sync": lambda payload: {"ok": True},
+            }
+        )
+        release = queue.enqueue("release", {}, app_id="a1")
+        sync = queue.enqueue("sync", {}, app_id="a1", dedupe_key="sync")
+
+        with JobLocks(queue.database).hold(["workspace:a1"]):
+            worker.handle(queue.claim("w", ["release"]))
+            worker.handle(queue.claim("w", ["sync"]))
+
+        self.assertEqual(
+            (queue.get(release.id).status, queue.get(release.id).attempts),
+            ("queued", 0),
+        )
+        self.assertEqual(queue.get(sync.id).status, "done")
+
+    def test_a_handler_that_finds_the_clone_busy_goes_back_without_spending_an_attempt(
+        self,
+    ):
+        from app.services.jobs.locks import Busy
+
+        def busy(payload):
+            raise Busy("workspace:a1")
+
+        queue, worker = self.worker({"sync": busy})
+        job = queue.enqueue("sync", {}, app_id="a1", dedupe_key="sync")
+        worker.handle(queue.claim("w"))
+        back = queue.get(job.id)
+
+        self.assertEqual((back.status, back.attempts, back.error), ("queued", 0, None))
+
+    def test_a_deploy_waits_while_a_rollout_holds_its_scope(self):
+        ran = []
+        queue, worker = self.worker({"deploy": ran.append, "deploy_step": ran.append})
+        deploy = queue.enqueue(
+            "deploy", {"body": {"stage": "dev", "dry_run": False}}, app_id="a1"
+        )
+        step = queue.enqueue("deploy_step", {"body": {"stage": "dev"}}, app_id="a1")
+
+        with mock.patch.object(type(queue), "held_rollout", return_value="running"):
+            worker.handle(queue.claim("w", ["deploy"]))
+            worker.handle(queue.claim("w", ["deploy_step"]))
+
+        self.assertEqual(queue.get(deploy.id).status, "queued")
+        self.assertEqual(queue.get(step.id).status, "done")
+        self.assertEqual(len(ran), 1)
+
+
+class DeployScopeWorkerTest(GateCase):
+    def test_one_deploy_at_a_time_per_app_and_scope(self):
+        import threading
+        import time
+        from datetime import timedelta
+
+        from app.core.db.models import Job
+        from app.services.jobs import JobQueue
+        from app.services.jobs.worker import Worker
+
+        self.register()
+        queue = JobQueue(self.app.state.db)
+
+        for stage in ("dev", "dev", "prod"):
+            queue.enqueue(
+                "deploy",
+                {"body": {"stage": stage, "dry_run": False}},
+                organization_id=self.org["id"],
+                app_id="a1",
+            )
+
+        guard = threading.Lock()
+        running: dict[str, int] = {"dev": 0, "prod": 0, "all": 0}
+        peak: dict[str, int] = {"dev": 0, "prod": 0, "all": 0}
+
+        def deploy(payload):
+            stage = payload["body"]["stage"]
+
+            with guard:
+                for key in (stage, "all"):
+                    running[key] += 1
+                    peak[key] = max(peak[key], running[key])
+            time.sleep(0.2)
+            with guard:
+                for key in (stage, "all"):
+                    running[key] -= 1
+
+            return {"ok": True}
+
+        worker = Worker(self.app.state.db, self.app.state.secrets, "test")
+        worker.handlers = {"deploy": deploy}
+        defer = worker.queue.defer
+        worker.queue.defer = lambda id, name, delay=None: defer(id, name, timedelta(0))
+        deadline = time.monotonic() + 10
+
+        while time.monotonic() < deadline:
+            worker.run(once=True, concurrency=3, kinds=["deploy"])
+
+            with self.app.state.db.session() as s:
+                if s.query(Job).filter(Job.status != "done").count() == 0:
+                    break
+
+        self.assertEqual((peak["dev"], peak["prod"]), (1, 1))
+        self.assertEqual(peak["all"], 2)
+
 
 class AppSerialWorkerTest(GateCase):
-    def test_jobs_of_one_app_take_turns_while_other_apps_run_alongside(self):
+    def test_clone_jobs_of_one_app_take_turns_while_other_apps_run_alongside(self):
         import threading
         import time
         from datetime import timedelta
@@ -857,7 +1052,7 @@ class AppSerialWorkerTest(GateCase):
 
         for app_id in ("a1", "a1", "a1", "a2", "a2"):
             queue.enqueue(
-                "readiness",
+                "release",
                 {"app": app_id},
                 organization_id=self.org["id"],
                 app_id=app_id,
@@ -867,7 +1062,7 @@ class AppSerialWorkerTest(GateCase):
         running: dict[str, int] = {"a1": 0, "a2": 0, "all": 0}
         peak: dict[str, int] = {"a1": 0, "a2": 0, "all": 0}
 
-        def readiness(payload):
+        def release(payload):
             app_id = payload["app"]
 
             with guard:
@@ -882,21 +1077,21 @@ class AppSerialWorkerTest(GateCase):
             return {"ok": True}
 
         worker = Worker(self.app.state.db, self.app.state.secrets, "test")
-        worker.handlers = {"readiness": readiness}
+        worker.handlers = {"release": release}
         defer = worker.queue.defer
         worker.queue.defer = lambda id, name: defer(id, name, timedelta(0))
 
         deadline = time.monotonic() + 10
 
         while time.monotonic() < deadline:
-            worker.run(once=True, concurrency=3, kinds=["readiness"])
+            worker.run(once=True, concurrency=3, kinds=["release"])
 
             with self.app.state.db.session() as s:
                 if s.query(Job).filter(Job.status != "done").count() == 0:
                     break
 
         with self.app.state.db.session() as s:
-            jobs = s.query(Job).filter_by(kind="readiness").all()
+            jobs = s.query(Job).filter_by(kind="release").all()
 
         self.assertEqual({(j.status, j.attempts) for j in jobs}, {("done", 1)})
         self.assertEqual((peak["a1"], peak["a2"]), (1, 1))
