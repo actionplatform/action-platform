@@ -139,6 +139,7 @@ class StepRow(BaseModel):
     params: dict[str, Any] = {}
     status: str
     attempts: int = 0
+    job_id: Optional[str] = None
     not_before: Optional[UtcDateTime] = None
     started_at: Optional[UtcDateTime] = None
     finished_at: Optional[UtcDateTime] = None

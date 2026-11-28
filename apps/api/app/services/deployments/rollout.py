@@ -251,6 +251,7 @@ class Rollout:
                 step.status = "running"
                 step.started_at = now()
                 step.attempts += 1
+                step.job_id = payload.get("job_id")
 
             call = self._call(store, row, step)
 

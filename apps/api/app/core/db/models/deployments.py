@@ -107,6 +107,7 @@ class DeploymentStep(Base):
     attempts: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
     )
+    job_id: Mapped[Optional[str]] = mapped_column(KEY)
     not_before: Mapped[Optional[datetime]] = mapped_column(DateTime)
     started_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
     finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
