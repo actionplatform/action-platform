@@ -1,0 +1,18 @@
+lockfileVersion: '6.0'
+
+dependencies:
+  axios:
+    specifier: ^1.6.0
+    version: 1.6.8
+
+packages:
+
+  /axios@1.6.8:
+    resolution: {integrity: sha512-y}
+    dependencies:
+      follow-redirects: 1.15.5
+    dev: false
+
+  /follow-redirects@1.15.5:
+    resolution: {integrity: sha512-z}
+    dev: false

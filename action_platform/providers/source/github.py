@@ -369,6 +369,12 @@ class SourceGithub(SourceHost):
         if not isinstance(data, dict) or data.get("type") != "file":
             return None
 
+        if not data.get("content") and data.get("size"):
+            return rest.text(
+                f"{self.api}/repos/{repo}/contents/{quote(path)}?ref={quote(ref, safe='')}",
+                {**self._read_headers(), "accept": "application/vnd.github.raw+json"},
+            )
+
         return base64.b64decode(data.get("content") or "").decode(errors="replace")
 
     def listing(self, repo: str, ref: str, path: str) -> list[str]:
