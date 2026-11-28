@@ -2287,6 +2287,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["project_security_api_v1_projects__project_id__security_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/security/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["project_security_apps_api_v1_projects__project_id__security_apps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/security/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["project_security_trend_api_v1_projects__project_id__security_trend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/security/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["scan_project_security_api_v1_projects__project_id__security_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/security/risks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["accept_risk_api_v1_projects__project_id__security_risks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/security/risks/{vuln_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revoke_risk_api_v1_projects__project_id__security_risks__vuln_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plugins": {
         parameters: {
             query?: never;
@@ -2947,6 +3043,24 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptRiskRequest: {
+            vuln_id: string;
+            app_id?: string | null;
+            reason: string;
+            until?: string | null;
+        };
+        AcceptedRisk: {
+            vuln_id: string;
+            app_id?: string | null;
+            reason: string;
+            until?: string | null;
+            by?: string | null;
+        };
+        AcceptedRiskView: {
+            reason: string;
+            until?: string | null;
+            by?: string | null;
+        };
         AccessCatalog: {
             roles: components["schemas"]["RoleInfo"][];
             permissions: components["schemas"]["PermissionInfo"][];
@@ -3100,6 +3214,10 @@ export interface components {
             language?: string | null;
             ci?: string | null;
         };
+        AppProduction: {
+            scope: string;
+            version?: string | null;
+        };
         AppRow: {
             id: string;
             name: string;
@@ -3110,6 +3228,21 @@ export interface components {
             deploy_target?: string | null;
             last_version?: string | null;
             branch?: string | null;
+        };
+        AppSecurity: {
+            app_id: string;
+            name: string;
+            critical: number;
+            high: number;
+            medium: number;
+            low: number;
+            production?: components["schemas"]["AppProduction"] | null;
+            sources: string[];
+            scanned_at?: string | null;
+            error?: string | null;
+        };
+        AppSecurityList: {
+            items: components["schemas"]["AppSecurity"][];
         };
         Audit: {
             organization_members: number;
@@ -3579,6 +3712,10 @@ export interface components {
             status?: string | null;
             detail?: string | null;
             url?: string | null;
+        };
+        FixPullRequest: {
+            number: number;
+            url: string;
         };
         ForgotPasswordRequest: {
             email: string;
@@ -4258,6 +4395,16 @@ export interface components {
             updated_at?: string | null;
             tearing_down: boolean;
         };
+        ProjectSecurity: {
+            scanned_at?: string | null;
+            scanning: boolean;
+            summary: components["schemas"]["SecuritySummary"];
+            filters: components["schemas"]["SecurityFilters"];
+            items: components["schemas"]["Vulnerability"][];
+            total: number;
+            page: number;
+            per_page: number;
+        };
         ProjectTeam: {
             team_id?: string | null;
         };
@@ -4512,6 +4659,37 @@ export interface components {
             criticalities: string[];
             default_kind: string;
         };
+        SecurityFilters: {
+            all: number;
+            prod: number;
+            fixable: number;
+        };
+        SecurityRef: {
+            kind: "branch" | "scope";
+            name: string;
+            version?: string | null;
+        };
+        SecurityScanQueued: {
+            jobs: string[];
+        };
+        SecuritySummary: {
+            critical: number;
+            high: number;
+            medium: number;
+            low: number;
+            total: number;
+            in_production: number;
+            fixable: number;
+            median_days_to_fix?: number | null;
+        };
+        SecurityTrend: {
+            weeks: components["schemas"]["SecurityWeek"][];
+        };
+        SecurityWeek: {
+            start: string;
+            opened: number;
+            fixed: number;
+        };
         ServiceAudit: {
             service: string;
             ok: boolean;
@@ -4752,6 +4930,30 @@ export interface components {
             api: string;
             ready: boolean;
             database?: string | null;
+        };
+        Vulnerability: {
+            id: string;
+            aliases: string[];
+            package: string;
+            ecosystem: string;
+            versions: string[];
+            severity: "critical" | "high" | "medium" | "low" | "unknown";
+            cvss?: number | null;
+            summary: string;
+            direct: boolean;
+            fixed_in?: string | null;
+            in_production: boolean;
+            first_seen: string;
+            accepted_risk?: components["schemas"]["AcceptedRiskView"] | null;
+            apps: components["schemas"]["VulnerableApp"][];
+            references: string[];
+        };
+        VulnerableApp: {
+            app_id: string;
+            name: string;
+            refs: components["schemas"]["SecurityRef"][];
+            path: string[];
+            fix_pr?: components["schemas"]["FixPullRequest"] | null;
         };
         WebhookInfo: {
             url: string;
@@ -10277,6 +10479,203 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProtectionDefault"];
                 };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_security_api_v1_projects__project_id__security_get: {
+        parameters: {
+            query?: {
+                filter?: "all" | "prod" | "fixable";
+                page?: number;
+                per_page?: number;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSecurity"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_security_apps_api_v1_projects__project_id__security_apps_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSecurityList"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_security_trend_api_v1_projects__project_id__security_trend_get: {
+        parameters: {
+            query?: {
+                weeks?: number;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityTrend"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scan_project_security_api_v1_projects__project_id__security_scan_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityScanQueued"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_risk_api_v1_projects__project_id__security_risks_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptRiskRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptedRisk"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_risk_api_v1_projects__project_id__security_risks__vuln_id__delete: {
+        parameters: {
+            query?: {
+                app_id?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                vuln_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             422: {
                 headers: {
