@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.43.0 — 2026-11-28
+
+### Bug Fixes
+- **deploy:** a workflow deploys a kind with no provider on its run's result (#861)
+
+### Refactoring
+- **core:** providers register their builders with the core wiring; core no longer imports providers, and an architecture test keeps abc → core → providers → cli/mcp (#797)
+- importing `action_platform` does no work: plugins and providers load in the composition root, from `bootstrap()` or the first build that needs them (#798)
+- **remote:** the client and its schemas are split by resource; `Remote` and `remote.schemas` keep the same public API (#800)
+- **release:** `core.release.strategies` is renamed `core.release.policies` (#801)
+- `env`, `settings`, `options`, `logging` and `observability` move to `action_platform.runtime`; `destination`, `origin` and `redact` to `core.security`; `core.flow` splits into `local` and `hosted` (#802)
+- **scaffold:** what a repository already has is read in `core/scaffold/existing.py` (#803)
+
+### Deprecations
+- the old paths of every moved module keep working until the next minor release and raise a `DeprecationWarning`: `action_platform.env`, `.settings`, `.options`, `.logging`, `.observability`, `core.destination`, `core.origin`, `core.redact`, `core.flow.git`, `core.flow.repository`, `core.flow.repo.*`, `core.flow.remote`, `core.flow.remote_audit`, `core.release.strategies` (#801, #802)
+
+### CI
+- ruff selects I, B, UP and SIM; mypy checks `action_platform/abc` and `action_platform/core` (#799)
+
 ## v0.42.0 — 2026-11-28
 
 ### Features
