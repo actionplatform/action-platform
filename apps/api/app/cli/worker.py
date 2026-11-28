@@ -8,6 +8,7 @@ from action_platform.core.exception import ActionPlatformError
 from action_platform.settings import settings
 from app.core.auth.secrets import Secrets
 from app.core.db import Database
+from app.services.jobs.queue import ORG_CAP
 from app.services.jobs.worker import Worker
 from app.services.jobs.workers import Workers
 
@@ -27,6 +28,13 @@ def run(
         "",
         "--kinds",
         help="Only these job kinds, comma-separated (e.g. deploy,destroy); default every kind",
+    ),
+    org_cap: int = typer.Option(
+        ORG_CAP,
+        "--org-cap",
+        min=0,
+        envvar="AP_WORKER_ORG_CAP",
+        help="Jobs of one organization running at the same time across every worker; 0 for no cap",
     ),
     check: bool = typer.Option(
         False,
@@ -61,7 +69,13 @@ def run(
         + (f" · {concurrency} at a time" if concurrency > 1 else "")
         + (f" · {', '.join(only)}" if only else "")
     )
-    done = worker.run(interval=interval, once=once, concurrency=concurrency, kinds=only)
+    done = worker.run(
+        interval=interval,
+        once=once,
+        concurrency=concurrency,
+        kinds=only,
+        org_cap=org_cap,
+    )
 
     if once:
         typer.echo(f"{done} job(s) done")

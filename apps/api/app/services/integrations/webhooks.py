@@ -20,6 +20,7 @@ from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.core.shared.clock import now
 from app.services.jobs import JobQueue
 from app.services.projects.sync_sweep import webhook_seen
+from app.services.jobs.queue import SCHEDULED
 
 GITHUB_EVENTS = {"push", "pull_request", "release", "workflow_run", "create", "delete"}
 GITLAB_EVENTS = {
@@ -112,6 +113,7 @@ class Webhooks:
                 organization_id=org,
                 app_id=app.id,
                 dedupe_key="sync",
+                priority=SCHEDULED,
             )
             queued.append(job.id)
 

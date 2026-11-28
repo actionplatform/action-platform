@@ -54,6 +54,7 @@ class SyncSweepTest(GateCase):
 
             self.assertEqual(len(jobs), 1)
             self.assertTrue(json.loads(jobs[0].payload)["scheduled"])
+            self.assertEqual(jobs[0].priority, 0)
             self.assertGreater(app.next_sync_at, now() + timedelta(minutes=55))
             self.assertEqual(
                 len(

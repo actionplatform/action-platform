@@ -40,6 +40,85 @@ class QueueTest(TempCase):
             queue.enqueue("sync", {}, app_id="a1", dedupe_key="sync").id, job.id
         )
 
+    def test_user_work_is_claimed_before_scheduled_work_then_oldest_first(self):
+        from app.services.jobs.queue import LOWEST, SCHEDULED, USER
+
+        queue = self.queue()
+        sweep = queue.enqueue("sync_sweep", {}, priority=LOWEST)
+        scheduled = queue.enqueue(
+            "sync", {}, app_id="a1", dedupe_key="sync", priority=LOWEST
+        )
+        reconcile = queue.enqueue("protection", {}, app_id="a2", priority=SCHEDULED)
+        first = queue.enqueue("release", {}, app_id="a3", priority=USER)
+        second = queue.enqueue("deploy", {}, app_id="a4")
+
+        order = [queue.claim("w").id for _ in range(5)]
+
+        self.assertEqual(
+            order, [first.id, second.id, reconcile.id, sweep.id, scheduled.id]
+        )
+
+    def test_a_user_request_joining_a_scheduled_job_raises_its_priority(self):
+        from app.services.jobs.queue import LOWEST, USER
+
+        queue = self.queue()
+        scheduled = queue.enqueue(
+            "sync", {}, app_id="a1", dedupe_key="sync", priority=LOWEST
+        )
+        joined = queue.enqueue("sync", {}, app_id="a1", dedupe_key="sync")
+        again = queue.enqueue(
+            "sync", {}, app_id="a1", dedupe_key="sync", priority=LOWEST
+        )
+
+        self.assertEqual(joined.id, scheduled.id)
+        self.assertEqual(again.id, scheduled.id)
+        self.assertEqual(queue.get(scheduled.id).priority, USER)
+
+    def test_an_organization_at_its_cap_waits_while_others_run(self):
+        queue = self.queue()
+
+        for n in range(3):
+            queue.enqueue("release", {}, organization_id="big", app_id=f"b{n}")
+
+        small = queue.enqueue("release", {}, organization_id="small", app_id="s1")
+        appless = queue.enqueue("sync_sweep", {})
+
+        taken = [queue.claim("w", org_cap=2).id for _ in range(2)]
+        self.assertEqual({queue.get(i).organization_id for i in taken}, {"big"})
+        self.assertEqual(queue.claim("w", org_cap=2).id, small.id)
+        self.assertEqual(queue.claim("w", org_cap=2).id, appless.id)
+        self.assertIsNone(queue.claim("w", org_cap=2))
+
+        queue.finish(taken[0], {})
+        self.assertEqual(
+            queue.get(queue.claim("w", org_cap=2).id).organization_id, "big"
+        )
+
+    def test_no_cap_takes_every_job_of_one_organization(self):
+        queue = self.queue()
+
+        for n in range(3):
+            queue.enqueue("release", {}, organization_id="big", app_id=f"b{n}")
+
+        self.assertEqual(len([queue.claim("w", org_cap=0) for _ in range(3)]), 3)
+        self.assertIsNone(queue.claim("w", org_cap=0))
+
+    def test_the_sweeps_queue_their_work_at_the_lowest_priorities(self):
+        from app.core.db.models import Job
+        from app.services.jobs.queue import LOWEST, SCHEDULED
+        from app.services.projects.sync_sweep import SyncSweep
+        from app.services.protection import ProtectionSweep
+
+        queue = self.queue()
+        SyncSweep(queue.database, queue).schedule()
+        ProtectionSweep(queue.database, queue).schedule()
+
+        with queue.database.session() as s:
+            self.assertEqual(
+                {j.kind: j.priority for j in s.query(Job)},
+                {"sync_sweep": LOWEST, "protection_sweep": SCHEDULED},
+            )
+
     def test_fail_retries_with_backoff_then_gives_up(self):
         from app.core.shared.clock import now
         from app.services.jobs import MAX_ATTEMPTS

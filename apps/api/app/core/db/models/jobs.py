@@ -23,6 +23,7 @@ class Job(Base):
         UniqueConstraint("kind", "app_id", "dedupe_key", name="uq_job_dedupe"),
         Index("ix_job_app_created", "app_id", "created_at"),
         Index("ix_job_status_run_after", "status", "run_after"),
+        Index("ix_job_claim", "status", "priority", "created_at"),
     )
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)
@@ -40,6 +41,9 @@ class Job(Base):
     error: Mapped[Optional[str]] = mapped_column(Text)
     attempts: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default="0"
+    )
+    priority: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=2, server_default="2"
     )
     run_after: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
