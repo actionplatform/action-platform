@@ -1,5 +1,9 @@
 """action_platform.bootstrap — the one start sequence of every entry point."""
 
+import subprocess
+import sys
+from pathlib import Path
+
 from action_platform import bootstrap
 from action_platform.core.exception import ConfigError
 from action_platform.settings import settings
@@ -52,3 +56,42 @@ class ProjectTest(TempCase):
     def test_a_directory_without_platform_toml(self):
         with self.assertRaisesRegex(ConfigError, "platform.toml not found"):
             bootstrap.project(self.tmp_path)
+
+
+class ImportTest(TempCase):
+    def run_python(self, code):
+        found = subprocess.run(
+            [sys.executable, "-c", code],
+            capture_output=True,
+            text=True,
+            check=True,
+            cwd=Path(__file__).resolve().parents[1],
+        )
+
+        return found.stdout.split()
+
+    def test_importing_the_package_loads_nothing_else(self):
+        loaded = self.run_python(
+            "import sys, action_platform; "
+            "print(*sorted(m for m in sys.modules if m.startswith('action_platform')))"
+        )
+
+        self.assertEqual(loaded, ["action_platform"])
+
+    def test_the_names_it_exports_load_on_first_access(self):
+        (name,) = self.run_python(
+            "import action_platform; print(action_platform.Config.__module__)"
+        )
+
+        self.assertEqual(name, "action_platform.core.config")
+
+    def test_the_first_build_composes_the_package(self):
+        found = self.run_python(
+            "from action_platform.core import extensions, wiring; "
+            "from action_platform.core.config import Config; "
+            "before = extensions.provided(); "
+            "Config.from_dict({'source_host': {'kind': 'github', 'repo': 'o/r'}}); "
+            "print(before, extensions.provided(), 'source_host' in wiring.BUILDERS)"
+        )
+
+        self.assertEqual(found, ["False", "True", "True"])

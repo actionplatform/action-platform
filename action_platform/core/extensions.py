@@ -1,9 +1,11 @@
-"""The port through which the core reaches whatever extends it — hooks after a release, a deploy or a pull request; packages switched off; overlay directories. The plugin registry provides it from the package's composition root; the core never imports the registry."""
+"""The port through which the core reaches whatever extends it — hooks after a release, a deploy or a pull request; packages switched off; overlay directories. The plugin registry provides it from the package's composition root, run on the first `current()`; the core never imports the registry."""
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Optional, Protocol
+
+from action_platform.core import wiring
 
 if TYPE_CHECKING:
     from action_platform.core.context import Context, DeployResult, PRRef
@@ -50,5 +52,12 @@ def provide(provider: Callable[[], Extensions]) -> None:
     _provider = provider
 
 
+def provided() -> bool:
+    return _provider is not None
+
+
 def current() -> Extensions:
+    if _provider is None:
+        wiring.compose()
+
     return _provider() if _provider is not None else NoExtensions()
