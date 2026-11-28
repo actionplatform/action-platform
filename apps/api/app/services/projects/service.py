@@ -12,6 +12,8 @@ from app.services.access.enrich import credentials_for
 from app.services.activity import ActivityService
 from app.services.projects.apps import AppService
 from app.services.workspace.app_context import AppContext
+from app.services.workspace.git_auth import git_auth
+from app.services.workspace.snapshot import SnapshotService
 from app.services.projects.organization_import.directory import ImportDirectory
 from app.core.errors import Conflict, Invalid
 from app.repositories.base import DEFAULT_GIT_AUTHOR
@@ -147,25 +149,32 @@ class ProjectService:
         return [app.registry_id], [deleted] if deleted else []
 
     def sync_activity(self, org: Organization, app: App) -> dict[str, Optional[str]]:
-        """Import releases and pull requests again, attaching a host to the app when its url says which."""
-        detail = self.apps.detail(app.registry_id)
-        repo = (
-            detail.get("source_host", {}).get("repo")
-            or GitUrl(detail.get("url", "")).repo
-        )
+        """Import releases and pull requests again, attaching a host to the app when its url says which. The tags come from the app's snapshot, built from the host when it has none; a failure to read them is reported with the others."""
+        url = self.apps.registry.get(app.registry_id).url
 
         if app.source_host_id is None:
-            host_id = self.writes.host_id_for_url(org.id, detail.get("url", ""))
+            host_id = self.writes.host_id_for_url(org.id, url)
 
             if host_id:
                 self.writes.set_app_host(app, host_id)
 
-        return self.activity.sync_all(
-            app.id,
-            self.writes.credentials_for(org.id, app.source_host_id),
-            repo,
-            tags=self.context.tags_of(app),
+        creds = self.writes.credentials_for(org.id, app.source_host_id)
+        tags: Optional[list[dict[str, Any]]] = None
+
+        with git_auth(SourceCredentials(**creds.as_dict()) if creds else None):
+            try:
+                tags = SnapshotService(self.apps.registry, self.apps.configs).releases(
+                    app.registry_id
+                )
+                problem = None
+            except ActionPlatformError as e:
+                problem = str(e)
+
+        errors = self.activity.sync_all(
+            app.id, creds, self.context.repo_of(app), tags=tags
         )
+
+        return {"tags": problem, **errors}
 
     def _forget(self, registry_id: str) -> None:
         try:

@@ -712,16 +712,21 @@ class JobHandlers:
             creds = directory.credentials_for(
                 payload["organization_id"], app.source_host_id
             )
-            try:
-                tags = SnapshotService(self.registry, self.configs).releases(
-                    payload["registry_id"]
-                )
-            except ActionPlatformError:
-                tags = []
+            tags = None
+            problem = None
+
+            with auth.git_auth(SourceCredentials(**creds.as_dict()) if creds else None):
+                try:
+                    tags = SnapshotService(self.registry, self.configs).releases(
+                        payload["registry_id"]
+                    )
+                except ActionPlatformError as e:
+                    problem = str(e)
 
             errors = ActivityService(db).sync_all(
                 payload["app_id"], creds, GitUrl(url).repo, tags=tags
             )
+            errors["tags"] = problem
 
             try:
                 CiService(db, self.sealer).sync_runs(

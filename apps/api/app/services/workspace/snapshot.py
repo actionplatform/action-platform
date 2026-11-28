@@ -10,10 +10,10 @@ from app.core.errors import NotFound
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.snapshots import SnapshotStore
+from app.services.workspace import git_auth as auth
 from app.services.workspace.facts import AppFacts
+from app.services.workspace.remote_snapshot import COMMITS, from_host
 from app.services.workspace.state import GitStateService
-
-COMMITS = 50
 
 
 class SnapshotService:
@@ -45,10 +45,15 @@ class SnapshotService:
         self.store.delete(id)
 
     def read(self, id: str) -> tuple[dict, Optional[datetime]]:
-        """The snapshot, taken now when the app has none yet."""
+        """The snapshot; an app without one gets it from its host with the credentials of the call, from the clone when the host cannot read it."""
         found = self.store.get(id)
 
         if found is None:
+            built = from_host(self.registry, self.configs, id, auth.current())
+
+            if built is not None:
+                return built, None
+
             try:
                 return self.take(id), None
             except ActionPlatformError:

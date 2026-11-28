@@ -188,3 +188,117 @@ class RemoteSnapshotTest(GateCase):
             self.sync(self.refs())
 
         self.assertTrue(refresh.called)
+
+    def connect(self):
+        from app.core.db.models import App, SourceHost
+
+        with self.app.state.db.session() as s:
+            s.add(
+                SourceHost(
+                    id="h1",
+                    organization_id=self.org["id"],
+                    kind="github",
+                    name="GitHub",
+                    auth_kind="token",
+                    token_encrypted=self.app.state.sealer.seal("ghp"),
+                )
+            )
+            s.get(App, "a1").source_host_id = "h1"
+
+    def no_clone(self):
+        import subprocess
+
+        from action_platform.core.flow.repository import Repository
+
+        return mock.patch.object(
+            Repository,
+            "clone",
+            side_effect=subprocess.CalledProcessError(
+                128, "git clone", stderr="fatal: could not read Username"
+            ),
+        )
+
+    def activity(self):
+        from action_platform.providers.source.github import SourceGithub
+
+        return mock.patch.multiple(
+            SourceGithub,
+            releases=mock.Mock(return_value=[]),
+            pull_requests=mock.Mock(return_value=[]),
+        )
+
+    def test_an_app_without_a_snapshot_is_read_from_the_host_with_the_call_s_credentials(
+        self,
+    ):
+        import shutil
+
+        from app.schemas import SourceCredentials
+        from app.services.workspace.git_auth import git_auth
+        from app.services.workspace.snapshot import SnapshotService
+
+        shutil.rmtree(self.registry.get(self.registry_id).path, ignore_errors=True)
+
+        with (
+            self.host(),
+            self.no_clone(),
+            mock.patch(
+                "app.services.workspace.remote_snapshot.host_refs",
+                return_value=self.refs(),
+            ),
+            git_auth(SourceCredentials(kind="github", token="ghp")),
+        ):
+            detail = SnapshotService(self.registry).detail(self.registry_id)
+
+        self.assertEqual(detail["project"]["name"], "demo")
+        self.assertEqual(detail["latest_tag"], "v1.0.0")
+
+    def test_imports_take_the_tags_from_the_host(self):
+        import shutil
+
+        self.connect()
+        shutil.rmtree(self.registry.get(self.registry_id).path, ignore_errors=True)
+
+        with (
+            self.host(),
+            self.activity(),
+            self.no_clone(),
+            mock.patch(
+                "app.services.workspace.remote_snapshot.host_refs",
+                return_value=self.refs(),
+            ),
+        ):
+            res = self.client.post(
+                "/api/v1/projects/p1/apps/a1/imports", headers=self.h()
+            )
+
+        self.assertEqual(res.status_code, 201, res.text)
+        self.assertEqual([r["tag"] for r in res.json()["releases"]], ["v1.0.0"])
+        self.assertIsNone(res.json()["errors"]["tags"])
+
+    def test_imports_say_why_the_tags_could_not_be_read(self):
+        import shutil
+
+        from action_platform.core.exception import ProviderError
+        from action_platform.providers.source.github import SourceGithub
+
+        self.connect()
+        shutil.rmtree(self.registry.get(self.registry_id).path, ignore_errors=True)
+
+        with (
+            self.host(),
+            self.activity(),
+            self.no_clone(),
+            mock.patch.object(
+                SourceGithub, "tags", side_effect=ProviderError("graphql down")
+            ),
+            mock.patch(
+                "app.services.workspace.remote_snapshot.host_refs",
+                return_value=self.refs(),
+            ),
+        ):
+            res = self.client.post(
+                "/api/v1/projects/p1/apps/a1/imports", headers=self.h()
+            )
+
+        self.assertEqual(res.status_code, 201, res.text)
+        self.assertIn("could not read Username", res.json()["errors"]["tags"])
