@@ -7,12 +7,14 @@ import { Button } from "@/components/ui/button";
 import { Cell, DataTable } from "@/components/ui/data-table";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Menu } from "@/components/ui/menu";
+import { usePaged } from "@/lib/use-paged";
 import { ACCEPTS, type Criticality, type Scope } from "@/lib/scope-kinds";
 import { CriticalityBadge } from "./criticality-badge";
 import { deleteScope } from "./actions";
 
 export function ScopesTable({ scopes, projectId, appId, canEdit, newHref }: { scopes: Scope[]; projectId: string; appId: string; canEdit: boolean; newHref?: string | null }) {
   const router = useRouter();
+  const page = usePaged(scopes);
   const [removing, setRemoving] = useState<Scope | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -27,7 +29,8 @@ export function ScopesTable({ scopes, projectId, appId, canEdit, newHref }: { sc
       <DataTable
         title="Scopes"
         description="Where this app's releases are deployed. Criticality decides which releases a scope accepts."
-        rows={scopes}
+        rows={page.items}
+        paging={page}
         rowKey={(s) => s.id}
         noun={["scope", "scopes"]}
         newHref={canEdit ? newHref : null}

@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
+import { usePaged } from "@/lib/use-paged";
 import { addSource, removeSource } from "./actions";
 
 export type SourceRow = { id: string | null; name: string; url: string; ref: string; ok: boolean; error: string | null; projects: number; clouds: number; services: number; official: boolean };
@@ -17,6 +18,7 @@ function webUrl(url: string): string | null {
 }
 
 export function TemplateSources({ sources, canManage }: { sources: SourceRow[]; canManage: boolean }) {
+  const page = usePaged(sources, "sources");
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<SourceRow | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +32,9 @@ export function TemplateSources({ sources, canManage }: { sources: SourceRow[]; 
       {error && <div className="rounded-md border border-border px-3 py-2 text-[13px] text-secondary">{error}</div>}
       <DataTable
         title="Template repositories"
-        rows={sources}
+        rows={page.items}
+        paging={page}
+        pageKey="sources"
         rowKey={(s) => s.name}
         noun={["repository", "repositories"]}
         action={canManage ? <Button size="sm" variant="outline" onClick={() => setAdding(true)}><Plus className="size-3.5" strokeWidth={2} /> Add repository</Button> : undefined}

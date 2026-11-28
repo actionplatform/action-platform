@@ -24,7 +24,7 @@ export const projects = {
     unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/ci/run", { params: { path: { project_id: projectId, app_id: appId } }, body: { ref } })),
   syncCi: async (projectId: string, appId: string, page = 1, per = 10) =>
     unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/ci/sync", { params: { path: { project_id: projectId, app_id: appId }, query: { page, per } } })),
-  pipelines: async (projectId: string, appId: string, job: string | null, status: string | null, limit = 50) =>
+  pipelines: async (projectId: string, appId: string, job: string | null, status: string | null, limit = 100) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/ci/runs", { params: { path: { project_id: projectId, app_id: appId }, query: { job: job ?? undefined, status: status ?? undefined, limit } } })),
   deployRuns: async (projectId: string, appId: string, q: { stage: string | null; version: string; since: string | null; until: string | null; urls: string[] }) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/ci/deploy-runs", { params: { path: { project_id: projectId, app_id: appId }, query: { stage: q.stage ?? undefined, version: q.version, since: q.since ?? undefined, until: q.until ?? undefined, url: q.urls } } })),
@@ -66,7 +66,7 @@ export const projects = {
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/releases/{tag}/readiness", { params: { path: { project_id: projectId, app_id: appId, tag } } })),
   checkReadiness: async (projectId: string, appId: string, tag: string, stage: string | null = null) =>
     unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/releases/{tag}/readiness", { params: { path: { project_id: projectId, app_id: appId, tag } }, body: { stage } })),
-  appActivity: async (projectId: string, appId: string, kind: string | null = null, limit = 50) =>
+  appActivity: async (projectId: string, appId: string, kind: string | null = null, limit = 100) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/activity", { params: { path: { project_id: projectId, app_id: appId }, query: { kind, limit } } })),
   timeline: async (projectId: string, appId: string, tag: string) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/releases/{tag}/timeline", { params: { path: { project_id: projectId, app_id: appId, tag } } })),
