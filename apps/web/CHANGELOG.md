@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.44.0 — 2026-11-28
+
+### Features
+- **web:** every table paginates with the standard footer: pipelines, organization activity, scopes, template repositories, recent commits and access grants (#784)
+
+### Refactors
+- **web:** remove the app Activity tab; protection events link to the app settings and old links go to the overview (#787)
+
 ## v0.43.0 — 2026-11-28
 
 ### Features
