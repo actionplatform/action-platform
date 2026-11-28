@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.54.0 — 2026-11-28
+
+### Features
+- **deploy:** each rollout step records the job that ran it and the steps response returns its `job_id`, so the step's log can be read (#811)
+
+### Bug Fixes
+- **gitlab:** a repository already pending deletion is removed for good (#805)
+
+### Refactors
+- **core:** providers register their builders with the core wiring (#797)
+- **core:** importing `action_platform` does no work (#798)
+
 ## v0.53.0 — 2026-11-28
 
 ### Features
