@@ -2,8 +2,9 @@
 
 from fastapi import APIRouter
 
-from app.api.dependencies import CallerDep, OrgDep, PluginsDep, allowed
+from app.api.dependencies import CallerDep, OrgDep, PluginsDep, QueueDep, allowed
 from app.schemas.integrations import PluginOptions, Plugins
+from app.services.integrations.plugins import request_check
 from app.services.integrations.plugins.options import secret_keys
 
 router = APIRouter(prefix="/api/v1/plugins", tags=["plugins"])
@@ -31,6 +32,7 @@ def set_plugin_options(
     org: OrgDep,
     caller: CallerDep,
     manager: PluginsDep,
+    queue: QueueDep,
 ) -> PluginOptions:
     """Replaces the plugin's options with the body's; a key left out is deleted — except a secret, which a form never sees and so leaves out or sends empty to keep. `null` deletes a secret."""
     allowed(caller, org, "org.manage")
@@ -47,5 +49,8 @@ def set_plugin_options(
             continue
         else:
             store.set(key, value)
+
+    if manager.checks(slug):
+        request_check(queue, org.id, slug)
 
     return PluginOptions(options=store.public(), secrets=store.stored_secrets())

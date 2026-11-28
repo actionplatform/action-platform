@@ -28,7 +28,7 @@ from app.services.integrations.connections import (
 )
 from app.services.integrations.hosts import HostProviders, OAuthState, host_providers
 from app.services.integrations.hosts.directory import IntegrationsDirectory
-from app.services.integrations.plugins import PluginManager
+from app.services.integrations.plugins import ConnectionChecks, PluginManager
 from app.services.jobs import JobQueue
 from app.services.organization import InvitationSender
 from app.services.projects.apps import AppService
@@ -97,6 +97,15 @@ def get_plugins(request: Request) -> PluginManager:
         raise HTTPException(503, "no database configured: set AP_DATABASE_URL")
 
     return PluginManager(request.app.state.db, request.app.state.sealer)
+
+
+def get_connection_checks(request: Request) -> ConnectionChecks:
+    state = request.app.state
+
+    if state.db is None:
+        raise HTTPException(503, "no database configured: set AP_DATABASE_URL")
+
+    return ConnectionChecks(state.db, state.sealer, state.public_url)
 
 
 def get_queue(request: Request) -> JobQueue:

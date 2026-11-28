@@ -23,6 +23,7 @@ from app.core.shared.clock import now
 from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.source import configure_registry, get_registry
 from app.services.integrations import plugins
+from app.services.integrations.plugins import CHECK_SWEEP, ConnectionSweep
 from app.services.jobs import (  # noqa: F401 — registers the job kinds
     JobQueue,
     handlers as _handlers,
@@ -52,6 +53,7 @@ HEARTBEAT_SECONDS = 60.0
 FIRST_SWEEP = timedelta(minutes=5)
 FIRST_SYNC_SWEEP = timedelta(minutes=1)
 FIRST_SECURITY_SWEEP = timedelta(minutes=30)
+FIRST_CHECK_SWEEP = timedelta(minutes=10)
 
 
 def worker_name() -> str:
@@ -120,6 +122,9 @@ class Worker:
         if not once and SECURITY_SWEEP in wanted:
             self._schedule_security_sweep()
 
+        if not once and CHECK_SWEEP in wanted:
+            self._schedule_check_sweep()
+
         with self.beating(wanted):
             if concurrency <= 1:
                 return self._run_serial(interval, once, wanted)
@@ -160,6 +165,12 @@ class Worker:
             SecuritySweep(self.database, self.queue).schedule(FIRST_SECURITY_SWEEP)
         except Exception:
             log.warning("security sweep not scheduled", exc_info=True)
+
+    def _schedule_check_sweep(self) -> None:
+        try:
+            ConnectionSweep(self.database, self.queue).schedule(FIRST_CHECK_SWEEP)
+        except Exception:
+            log.warning("connection sweep not scheduled", exc_info=True)
 
     def beat(self, kinds: list[str]) -> None:
         try:

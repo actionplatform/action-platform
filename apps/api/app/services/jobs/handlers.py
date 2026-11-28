@@ -49,6 +49,7 @@ from app.services.deployments import (
 )
 from app.services.deployments.identity import AppIdentity
 from app.services.integrations.hosts.directory import IntegrationsDirectory
+from app.services.integrations.plugins import ConnectionChecks, ConnectionSweep
 from app.services.jobs.context import JobContext
 from app.services.jobs.locks import (
     DEPLOY,
@@ -161,6 +162,22 @@ class JobHandlers:
         found = SnapshotStore(self.database).get(registry_id)
 
         return found[0].get("refs_digest") if found else None
+
+    def connection_check(self, payload: dict[str, Any]) -> Any:
+        with self.database.session() as db:
+            organization = db.get(Organization, payload["organization_id"])
+
+        if organization is None:
+            return {"skipped": "organization is gone"}
+
+        found = ConnectionChecks(
+            self.database, self.sealer, settings.api.public_url
+        ).run(organization, payload["plugin"])
+
+        return {"plugin": found["plugin"], "status": found["status"]}
+
+    def connection_sweep(self, payload: dict[str, Any]) -> Any:
+        return ConnectionSweep(self.database, JobQueue(self.database)).run()
 
     def sync_sweep(self, payload: dict[str, Any]) -> Any:
         return SyncSweep(self.database, JobQueue(self.database)).run()
@@ -843,3 +860,5 @@ register("protection_sweep", lambda s: JobHandlers.of(s).protection_sweep)
 register("sync_sweep", lambda s: JobHandlers.of(s).sync_sweep)
 register("security_scan", lambda s: JobHandlers.of(s).security_scan, locks=(SECURITY,))
 register("security_sweep", lambda s: JobHandlers.of(s).security_sweep)
+register("connection_check", lambda s: JobHandlers.of(s).connection_check)
+register("connection_sweep", lambda s: JobHandlers.of(s).connection_sweep)

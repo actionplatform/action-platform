@@ -13,6 +13,7 @@ from app.api.dependencies.services import (
     get_ci_activity,
     get_commits,
     get_configuration,
+    get_connection_checks,
     get_connection_providers,
     get_db,
     get_deployment_records,
@@ -48,7 +49,7 @@ from app.services.deployments import DeploymentRecords, DeploymentsService
 from app.services.integrations.connections import ConnectionProviders
 from app.services.integrations.hosts import HostProviders, OAuthState
 from app.services.integrations.hosts.directory import IntegrationsDirectory
-from app.services.integrations.plugins import PluginManager
+from app.services.integrations.plugins import ConnectionChecks, PluginManager
 from app.services.jobs import JobQueue
 from app.services.organization import InvitationSender
 from app.services.projects.apps import AppService
@@ -75,6 +76,7 @@ ConnectionProvidersDep = Annotated[
 AuthDep = Annotated[AuthService, Depends(get_auth)]
 QueueDep = Annotated[JobQueue, Depends(get_queue)]
 PluginsDep = Annotated[PluginManager, Depends(get_plugins)]
+ConnectionChecksDep = Annotated[ConnectionChecks, Depends(get_connection_checks)]
 SignerDep = Annotated[OAuthState, Depends(get_state_signer)]
 AppsDep = Annotated[AppService, Depends(get_app_service)]
 ProjectsDep = Annotated[ProjectService, Depends(get_projects)]
