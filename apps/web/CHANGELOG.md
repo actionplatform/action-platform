@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.46.0 — 2026-11-28
+
+### Features
+- **web:** the organization name can be edited in Settings (#822)
+- **web:** the organization slug can be edited in Settings, with a note that the old slug keeps working (#827)
+
 ## v0.45.0 — 2026-11-28
 
 ### Features
