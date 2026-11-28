@@ -1,3 +1,12 @@
+## v0.55.1 — 2026-11-28
+
+### Features
+- **api:** password reset, invitation and test emails share one professional layout, HTML and plain text, in the web app's look (#840)
+- **api:** `action-platform-api email-preview <reset|invitation|test>` prints a sample email without sending it (#840)
+
+### Fixes
+- **api:** the host budget migration follows the organization slug one, so the database has a single head (#843)
+
 # Changelog
 
 ## v0.55.0 — 2026-11-28
