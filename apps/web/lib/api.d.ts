@@ -4104,9 +4104,6 @@ export interface components {
             name: string;
             slug: string;
         };
-        OrganizationRename: {
-            name: string;
-        };
         OrganizationRow: {
             id: string;
             name: string;
@@ -4117,6 +4114,10 @@ export interface components {
                 [key: string]: boolean;
             };
             grantable_scopes: string[];
+        };
+        OrganizationUpdate: {
+            name?: string | null;
+            slug?: string | null;
         };
         Page_BrowserSessionOut_: {
             items: components["schemas"]["BrowserSessionOut"][];
@@ -6186,7 +6187,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OrganizationRename"];
+                "application/json": components["schemas"]["OrganizationUpdate"];
             };
         };
         responses: {

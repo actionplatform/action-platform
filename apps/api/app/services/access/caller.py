@@ -25,6 +25,7 @@ class Caller:
     app_id: Optional[str]
     session_token: Optional[str]
     client: Optional[str] = None
+    aliases: dict[str, str] = field(default_factory=dict)
     extra: dict = field(default_factory=dict)
 
     def role_in(self, organization_id: Optional[str]) -> Optional[str]:
@@ -34,13 +35,24 @@ class Caller:
         )
 
     def member_of(self, id_or_slug: str) -> Optional[Organization]:
-        return next(
+        current = next(
             (
                 org
                 for org, _ in self.organizations
                 if org.id == id_or_slug or org.slug == id_or_slug
             ),
             None,
+        )
+
+        if current is not None:
+            return current
+
+        renamed = self.aliases.get(id_or_slug)
+
+        return (
+            next((org for org, _ in self.organizations if org.id == renamed), None)
+            if renamed
+            else None
         )
 
     def allows(
@@ -115,6 +127,7 @@ def resolve_caller(
             app_id=token.app_id,
             session_token=None,
             client=client,
+            aliases=directory.slug_aliases([o.id for o, _ in organizations]),
         )
 
     session = None
@@ -148,4 +161,5 @@ def resolve_caller(
         app_id=None,
         session_token=session.token,
         client=client,
+        aliases=directory.slug_aliases([o.id for o, _ in organizations]),
     )

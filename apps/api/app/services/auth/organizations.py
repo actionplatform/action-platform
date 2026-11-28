@@ -29,6 +29,7 @@ from app.core.db.models import (
     Member,
     Organization,
     OrganizationSetting,
+    OrganizationSlugAlias,
     Session,
     User,
 )
@@ -110,7 +111,9 @@ class Organizations(AuthBase):
         if not name or not slug:
             raise AuthError("invalid", "name and slug are required")
 
-        if self.db.scalar(select(Organization).where(Organization.slug == slug)):
+        if self.db.scalar(
+            select(Organization).where(Organization.slug == slug)
+        ) or self.db.get(OrganizationSlugAlias, slug):
             raise AuthError(
                 "exists", "an organization with this slug already exists", 409
             )

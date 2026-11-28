@@ -18,6 +18,7 @@ from app.repositories.workspace.source import get_registry
 from app.schemas import common
 from app.schemas import organization as schemas
 from app.services.access.job_dispatcher import JobDispatcher
+from app.services.organization.naming import OrganizationNaming
 from app.services.organization.removal import OrganizationRemoval
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
@@ -25,13 +26,13 @@ router = APIRouter(prefix="/api/v1", tags=["management"])
 
 @router.patch("/organization")
 def rename_organization(
-    body: schemas.OrganizationRename,
+    body: schemas.OrganizationUpdate,
     org: OrgDep,
     caller: CallerDep,
     writes: OrganizationRepoDep,
 ) -> schemas.OrganizationInfo:
     allowed(caller, org, "org.manage")
-    renamed = writes.rename_organization(org.id, body.name)
+    renamed = OrganizationNaming(writes).apply(org, body.name, body.slug)
 
     return schemas.OrganizationInfo(id=renamed.id, name=renamed.name, slug=renamed.slug)
 

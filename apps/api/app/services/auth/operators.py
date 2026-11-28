@@ -6,7 +6,7 @@ from typing import Optional
 from sqlalchemy import select
 
 from action_platform.core.access import ROLES
-from app.core.db.models import Member, Organization, User
+from app.core.db.models import Member, Organization, OrganizationSlugAlias, User
 from app.services.auth.base import EMAIL, PASSWORD_MIN, AuthBase, new_id, now
 from app.services.auth.errors import AuthError
 
@@ -43,6 +43,13 @@ class Operators(AuthBase):
             select(Organization).where(
                 (Organization.slug == slug.strip().lower()) | (Organization.id == slug)
             )
+        ) or self.db.scalar(
+            select(Organization)
+            .join(
+                OrganizationSlugAlias,
+                OrganizationSlugAlias.organization_id == Organization.id,
+            )
+            .where(OrganizationSlugAlias.slug == slug.strip().lower())
         )
 
         if organization is None:

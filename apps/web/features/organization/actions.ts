@@ -88,12 +88,12 @@ export async function addMember(input: { name: string; email: string; password: 
 }
 
 
-export async function renameOrganization(name: string): Promise<Result<{ name: string }>> {
+export async function updateOrganization(input: { name?: string; slug?: string }): Promise<Result<{ name: string; slug: string }>> {
   await requireOrg();
   try {
-    const data = await v1.renameOrganization(name);
+    const data = await v1.updateOrganization(input);
     revalidatePath("/", "layout");
-    return { ok: true, data: { name: data.name } };
+    return { ok: true, data: { name: data.name, slug: data.slug } };
   } catch (e) {
     return failed(e);
   }

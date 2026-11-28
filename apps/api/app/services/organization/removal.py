@@ -18,6 +18,7 @@ from app.core.db.models import (
     Member,
     Organization,
     OrganizationSetting,
+    OrganizationSlugAlias,
     PluginOption,
     Session,
     SourceHost,
@@ -122,6 +123,7 @@ class OrganizationRemoval:
             TemplateSource,
             PluginOption,
             OrganizationSetting,
+            OrganizationSlugAlias,
         ):
             self.db.execute(
                 delete(model).where(model.organization_id == organization_id)

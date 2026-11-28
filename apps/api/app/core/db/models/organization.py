@@ -29,6 +29,19 @@ class Organization(Base):
     metadata_: Mapped[Optional[str]] = mapped_column("metadata", Text)
 
 
+class OrganizationSlugAlias(Base):
+    __tablename__ = "organization_slug_alias"
+    __table_args__ = (Index("ix_organization_slug_alias_org", "organization_id"),)
+
+    slug: Mapped[str] = mapped_column(SHORT, primary_key=True)
+    organization_id: Mapped[str] = mapped_column(
+        KEY, ForeignKey("organization.id", ondelete="CASCADE"), nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=now, server_default=func.now()
+    )
+
+
 class Member(Base):
     __tablename__ = "member"
     __table_args__ = (

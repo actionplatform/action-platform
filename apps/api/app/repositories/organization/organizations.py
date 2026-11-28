@@ -11,6 +11,7 @@ from app.core.db.models import (
     Member,
     Organization,
     OrganizationSetting,
+    OrganizationSlugAlias,
     User,
 )
 from app.core.shared.clock import now
@@ -36,11 +37,45 @@ class OrganizationsReads(DirectoryBase):
         return [(organization, normalize_role(role)) for organization, role in rows]
 
     def organization(self, id_or_slug: str) -> Optional[Organization]:
-        return self.db.scalar(
+        found = self.db.scalar(
             select(Organization).where(
                 (Organization.id == id_or_slug) | (Organization.slug == id_or_slug)
             )
         )
+
+        if found is not None:
+            return found
+
+        return self.db.scalar(
+            select(Organization)
+            .join(
+                OrganizationSlugAlias,
+                OrganizationSlugAlias.organization_id == Organization.id,
+            )
+            .where(OrganizationSlugAlias.slug == id_or_slug)
+        )
+
+    def slug_owner(self, slug: str) -> Optional[str]:
+        return self.db.scalar(
+            select(Organization.id).where(Organization.slug == slug)
+        ) or self.db.scalar(
+            select(OrganizationSlugAlias.organization_id).where(
+                OrganizationSlugAlias.slug == slug
+            )
+        )
+
+    def slug_aliases(self, organization_ids: list[str]) -> dict[str, str]:
+        if not organization_ids:
+            return {}
+
+        return {
+            slug: organization_id
+            for slug, organization_id in self.db.execute(
+                select(
+                    OrganizationSlugAlias.slug, OrganizationSlugAlias.organization_id
+                ).where(OrganizationSlugAlias.organization_id.in_(organization_ids))
+            )
+        }
 
     def role_in(self, user_id: str, organization_id: str) -> Optional[str]:
         return normalize_role(
@@ -137,6 +172,32 @@ class OrganizationsWrites(OrganizationsReads):
             raise DirectoryError("organization not found")
 
         organization.name = name
+        self.db.flush()
+
+        return organization
+
+    def change_slug(self, organization_id: str, slug: str) -> Organization:
+        organization = self.db.get(Organization, organization_id)
+
+        if organization is None:
+            raise DirectoryError("organization not found")
+
+        if organization.slug == slug:
+            return organization
+
+        previous = organization.slug
+        reclaimed = self.db.get(OrganizationSlugAlias, slug)
+
+        if reclaimed is not None:
+            self.db.delete(reclaimed)
+
+        organization.slug = slug
+        self.db.flush()
+        self.db.add(
+            OrganizationSlugAlias(
+                slug=previous, organization_id=organization_id, created_at=now()
+            )
+        )
         self.db.flush()
 
         return organization
