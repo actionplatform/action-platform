@@ -131,7 +131,7 @@ services:
         condition: service_completed_successfully
       ap-api:
         condition: service_started
-    command: ["action-platform-api", "worker", "--concurrency", "${AP_WORKER_CONCURRENCY:-2}", "--kinds", "sync,release,push,import,import_github,import_organization,install,protection,protection_sweep,sync_sweep", "--name", "worker"]
+    command: ["action-platform-api", "worker", "--concurrency", "${AP_WORKER_CONCURRENCY:-4}", "--exclude-kinds", "sync,sync_sweep,protection_sweep", "--name", "worker"]
     healthcheck:
       test: ["CMD", "action-platform-api", "worker", "--check", "--name", "worker"]
       interval: 30s
@@ -142,6 +142,7 @@ services:
       AP_API_TOKEN: ${AP_API_TOKEN:-}
       AP_DATABASE_URL: postgres://action_platform:${POSTGRES_PASSWORD}@${AP_DB_HOST:-ap-postgres}:5432/action_platform
       AP_DATABASE_AUTO_MIGRATE: "0"
+      AP_WORKER_ORG_CAP: ${AP_WORKER_ORG_CAP:-4}
       AP_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       AP_PUBLIC_URL: ${PUBLIC_URL}
       AP_PLATFORM_CONNECTIONS: ${AP_PLATFORM_CONNECTIONS:-}
@@ -165,7 +166,7 @@ services:
       AP_GOOGLE_CLIENT_ID: ${AP_GOOGLE_CLIENT_ID:-}
       AP_GOOGLE_CLIENT_SECRET: ${AP_GOOGLE_CLIENT_SECRET:-}
 
-  ap-worker-deploy:
+  ap-worker-sync:
     image: ${AP_IMAGE_WORKER:?set AP_IMAGE_WORKER in .env, e.g. actionplatformio/action-platform-worker:X.Y.Z}
     restart: unless-stopped
     depends_on:
@@ -175,9 +176,9 @@ services:
         condition: service_completed_successfully
       ap-api:
         condition: service_started
-    command: ["action-platform-api", "worker", "--concurrency", "${AP_DEPLOY_CONCURRENCY:-1}", "--kinds", "deploy,deploy_step,readiness,destroy,destroy_project,destroy_organization", "--name", "deploy"]
+    command: ["action-platform-api", "worker", "--concurrency", "${AP_SYNC_CONCURRENCY:-2}", "--kinds", "sync,sync_sweep,protection_sweep", "--name", "worker-sync"]
     healthcheck:
-      test: ["CMD", "action-platform-api", "worker", "--check", "--name", "deploy"]
+      test: ["CMD", "action-platform-api", "worker", "--check", "--name", "worker-sync"]
       interval: 30s
       timeout: 20s
       retries: 3
@@ -186,6 +187,7 @@ services:
       AP_API_TOKEN: ${AP_API_TOKEN:-}
       AP_DATABASE_URL: postgres://action_platform:${POSTGRES_PASSWORD}@${AP_DB_HOST:-ap-postgres}:5432/action_platform
       AP_DATABASE_AUTO_MIGRATE: "0"
+      AP_WORKER_ORG_CAP: ${AP_WORKER_ORG_CAP:-4}
       AP_AUTH_SECRET: ${BETTER_AUTH_SECRET}
       AP_PUBLIC_URL: ${PUBLIC_URL}
       AP_PLATFORM_CONNECTIONS: ${AP_PLATFORM_CONNECTIONS:-}

@@ -1186,3 +1186,63 @@ class PersonLabelTest(unittest.TestCase):
         self.assertEqual(people.label(SimpleNamespace(name="Ana", email="a@x")), "Ana")
         self.assertEqual(people.label(SimpleNamespace(name="  ", email="a@x")), "a@x")
         self.assertIsNone(people.label(None))
+
+
+class WorkerKindsTest(TempCase):
+    def worker(self):
+        from app.core.db import Database
+        from app.services.jobs.worker import Worker
+
+        db = Database(migrated_url(self.tmp_path / "k.db"))
+
+        return Worker(db, None, "w", registry=mock.Mock())
+
+    def test_every_registered_kind_by_default_so_a_new_one_is_never_left_out(self):
+        from app.services.jobs.registry import kinds
+
+        worker = self.worker()
+
+        self.assertEqual(worker.taken(), kinds())
+        self.assertIn("sync_sweep", worker.taken())
+        self.assertIn("protection_sweep", worker.taken())
+
+    def test_exclude_takes_every_kind_but_those_and_kinds_only_those(self):
+        worker = self.worker()
+        sweeps = ["sync", "sync_sweep", "protection_sweep"]
+
+        rest = worker.taken(exclude=sweeps)
+        self.assertTrue({"deploy", "release", "protection", "import"} <= set(rest))
+        self.assertFalse(set(sweeps) & set(rest))
+        self.assertEqual(worker.taken(kinds=sweeps), sweeps)
+        self.assertEqual(sorted(rest + sweeps), worker.taken())
+
+    def test_unknown_kinds_are_named_and_a_worker_with_none_left_refuses_to_start(self):
+        from action_platform.core.exception import ActionPlatformError
+
+        worker = self.worker()
+
+        self.assertEqual(worker.unknown(["sync", "sincs"], ["nope"]), ["nope", "sincs"])
+        with self.assertRaises(ActionPlatformError):
+            worker.run(once=True, kinds=["sincs"])
+
+    def test_the_sync_worker_schedules_the_sweeps_and_the_other_one_does_not(self):
+        from app.core.db.models import Job
+
+        worker = self.worker()
+        worker.run(
+            interval=0, once=True, exclude=["sync", "sync_sweep", "protection_sweep"]
+        )
+
+        with worker.database.session() as s:
+            self.assertEqual(s.query(Job).count(), 0)
+
+        with (
+            mock.patch.object(worker, "_run_serial", return_value=0),
+            mock.patch.object(worker, "beating"),
+        ):
+            worker.run(kinds=["sync", "sync_sweep", "protection_sweep"])
+
+        with worker.database.session() as s:
+            self.assertEqual(
+                sorted(j.kind for j in s.query(Job)), ["protection_sweep", "sync_sweep"]
+            )

@@ -193,7 +193,7 @@ services:
         condition: service_completed_successfully
       api:
         condition: service_started
-    command: ["action-platform-api", "worker", "--concurrency", "${AP_WORKER_CONCURRENCY:-2}", "--kinds", "sync,release,push,import,import_github,import_organization,install,protection,protection_sweep,sync_sweep", "--name", "worker"]
+    command: ["action-platform-api", "worker", "--concurrency", "${AP_WORKER_CONCURRENCY:-4}", "--exclude-kinds", "sync,sync_sweep,protection_sweep", "--name", "worker"]
     healthcheck:
       test: ["CMD", "action-platform-api", "worker", "--check", "--name", "worker"]
       interval: 30s
@@ -205,6 +205,7 @@ services:
       AP_DB_HOST: ${AP_DB_HOST:-postgres}
       AP_DB_PASSWORD_FILE: /run/secrets/postgres_password
       AP_DATABASE_AUTO_MIGRATE: "0"
+      AP_WORKER_ORG_CAP: ${AP_WORKER_ORG_CAP:-4}
       AP_AUTH_SECRET_FILE: /run/secrets/better_auth_secret
       AP_PUBLIC_URL: ${PUBLIC_URL}
       AP_PLATFORM_CONNECTIONS: ${AP_PLATFORM_CONNECTIONS:-}
@@ -229,7 +230,7 @@ services:
       AP_GOOGLE_CLIENT_SECRET: ${AP_GOOGLE_CLIENT_SECRET:-}
     secrets: [postgres_password, better_auth_secret, api_token]
 
-  worker-deploy:
+  worker-sync:
     image: ${AP_IMAGE_WORKER:?set AP_IMAGE_WORKER in .env, e.g. actionplatformio/action-platform-worker:X.Y.Z}
     restart: unless-stopped
     security_opt:
@@ -242,9 +243,9 @@ services:
         condition: service_completed_successfully
       api:
         condition: service_started
-    command: ["action-platform-api", "worker", "--concurrency", "${AP_DEPLOY_CONCURRENCY:-1}", "--kinds", "deploy,deploy_step,readiness,destroy,destroy_project,destroy_organization", "--name", "deploy"]
+    command: ["action-platform-api", "worker", "--concurrency", "${AP_SYNC_CONCURRENCY:-2}", "--kinds", "sync,sync_sweep,protection_sweep", "--name", "worker-sync"]
     healthcheck:
-      test: ["CMD", "action-platform-api", "worker", "--check", "--name", "deploy"]
+      test: ["CMD", "action-platform-api", "worker", "--check", "--name", "worker-sync"]
       interval: 30s
       timeout: 20s
       retries: 3
@@ -254,6 +255,7 @@ services:
       AP_DB_HOST: ${AP_DB_HOST:-postgres}
       AP_DB_PASSWORD_FILE: /run/secrets/postgres_password
       AP_DATABASE_AUTO_MIGRATE: "0"
+      AP_WORKER_ORG_CAP: ${AP_WORKER_ORG_CAP:-4}
       AP_AUTH_SECRET_FILE: /run/secrets/better_auth_secret
       AP_PUBLIC_URL: ${PUBLIC_URL}
       AP_PLATFORM_CONNECTIONS: ${AP_PLATFORM_CONNECTIONS:-}
