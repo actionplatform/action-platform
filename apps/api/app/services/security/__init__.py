@@ -8,6 +8,7 @@ from app.services.security.sweep import (
     SecuritySweep,
     queue_scans,
 )
+from app.services.security.view import SecurityView, risk_view
 
 __all__ = [
     "SCAN",
@@ -16,5 +17,7 @@ __all__ = [
     "Outcome",
     "SecurityScan",
     "SecuritySweep",
+    "SecurityView",
     "queue_scans",
+    "risk_view",
 ]
