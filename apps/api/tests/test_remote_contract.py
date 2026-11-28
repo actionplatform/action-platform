@@ -27,6 +27,7 @@ SHARED = {
     "AppRow": "AppRow",
     "BranchRow": "Branch",
     "BranchStarted": "BranchResult",
+    "CheckedOut": "CheckedOut",
     "CiHostRow": "CiHostRow",
     "CiLink": "CiLink",
     "CiRunRow": "CiRunRow",

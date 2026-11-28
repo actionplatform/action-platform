@@ -176,6 +176,10 @@ class Planner:
 
         if app is None:
             found = directory.app_by_registry_id(app_id)
+
+            if found is None and project_id == ANY_PROJECT:
+                found = directory.app_by_id(app_id)
+
             app = (
                 found[0] if found and project_id in (ANY_PROJECT, found[1].id) else None
             )

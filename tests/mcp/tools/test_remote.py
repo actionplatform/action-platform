@@ -46,7 +46,7 @@ SHAPES: dict[str, Any] = {
     "remove_app": {"removed": ["d1"], "repositories": []},
     "delete_project": {"removed": ["d1"], "repositories": []},
     "sync_app": APP,
-    "checkout": APP,
+    "checkout": {"branch": "develop"},
     "app": {**APP, "branch": "main", "clean": True},
     "gitflow": {"branch": "main", "ok": True, "checked_commits": 0, "problems": []},
     "release": {"current": "1.0.0", "next": "1.1.0", "changelog": "", "dry_run": True},

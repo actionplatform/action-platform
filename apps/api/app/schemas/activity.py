@@ -24,6 +24,10 @@ class CheckoutRequest(BaseModel):
     branch: str
 
 
+class CheckedOut(BaseModel):
+    branch: str
+
+
 class PullRequestRequest(BaseModel):
     base: Optional[str] = None
     title: Optional[str] = None

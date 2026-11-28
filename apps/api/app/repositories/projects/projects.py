@@ -66,6 +66,15 @@ class ProjectsReads(DirectoryBase):
 
         return (row[0], row[1]) if row else None
 
+    def app_by_id(self, app_id: str) -> Optional[tuple[App, Project]]:
+        row = self.db.execute(
+            select(App, Project)
+            .join(Project, Project.id == App.project_id)
+            .where(App.id == app_id)
+        ).first()
+
+        return (row[0], row[1]) if row else None
+
     def registry_ids_of(
         self,
         organization_id: str,
