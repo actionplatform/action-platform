@@ -104,33 +104,45 @@ class SourceGitlab(SourceHost):
         return data.get("http_url_to_repo") or f"{self.web}/{repo}.git"
 
     def delete_repository(self, repo: str) -> None:
-        path = f"/projects/{urllib.parse.quote(repo, safe='')}"
-
         try:
-            project = self._rest("GET", path) or {}
-            path = f"/projects/{project.get('id', urllib.parse.quote(repo, safe=''))}"
-            self._rest("DELETE", path, ok=(200, 202, 204))
+            project = (
+                self._rest("GET", f"/projects/{urllib.parse.quote(repo, safe='')}")
+                or {}
+            )
         except ProviderError as e:
             if "→ 404" not in str(e):
                 raise
             return
 
+        path = f"/projects/{project.get('id', urllib.parse.quote(repo, safe=''))}"
+
+        if not project.get("marked_for_deletion_on"):
+            try:
+                self._rest("DELETE", path, ok=(200, 202, 204))
+            except ProviderError as e:
+                if "→ 404" in str(e):
+                    return
+                if "already been marked for deletion" not in str(e):
+                    raise
+
         try:
             scheduled = self._rest("GET", path) or {}
+        except ProviderError:
+            return
 
-            if scheduled.get("marked_for_deletion_on") and scheduled.get(
-                "path_with_namespace"
-            ):
-                full_path = urllib.parse.quote(
-                    scheduled["path_with_namespace"], safe=""
-                )
+        if scheduled.get("marked_for_deletion_on") and scheduled.get(
+            "path_with_namespace"
+        ):
+            full_path = urllib.parse.quote(scheduled["path_with_namespace"], safe="")
+
+            try:
                 self._rest(
                     "DELETE",
                     f"{path}?permanently_remove=true&full_path={full_path}",
                     ok=(200, 202, 204),
                 )
-        except ProviderError:
-            return
+            except ProviderError:
+                return
 
     def create_tag(self, ctx: Context, tag: str) -> None:
         return None
