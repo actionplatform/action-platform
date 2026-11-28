@@ -1,3 +1,15 @@
+## v0.56.1 — 2026-11-28
+
+### Fixes
+- **api:** the deploy gates a request runs — preflight, readiness, diagnose, deployments, scope strategies — authenticate with the app's source host token, as the worker does; a dry run of a `github_actions` target on a private repository no longer answers 404 (#868)
+- **deploy:** a workflow deploys a kind with no provider on its run's result (#861)
+- **mcp:** `create_scope` sends the app's organization (#849)
+
+### Changes
+- **api:** release strategies are renamed policies (#869)
+- **api:** the migrations have a single head, checked in the tests; code quality runs on master (#855)
+- **api:** jobs hold per-resource locks declared with their kind (#832) and carry a priority under a per-organization cap (#857), as listed under v0.56.0
+
 ## v0.56.0 — 2026-11-28
 
 ### Features
