@@ -10,7 +10,7 @@ import { useScope } from "./scope";
 
 const STAYS = ["/dashboard"];
 
-export function OrgSwitcher({ org, orgs }: { org: Org; orgs: Org[] }) {
+export function OrgSwitcher({ org, orgs, compact = false }: { org: Org; orgs: Org[]; compact?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   const { switchingTo, setSwitchingTo } = useScope();
@@ -47,22 +47,35 @@ export function OrgSwitcher({ org, orgs }: { org: Org; orgs: Org[] }) {
 
   return (
     <div ref={ref} className="relative">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-3 rounded-[7px] px-2.5 py-2 text-left text-sm hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground"
-        aria-expanded={open}
-      >
-        <span className="flex size-8 items-center justify-center rounded-md border border-border bg-background"><Building2 className="size-4" strokeWidth={1.75} /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{org.name}</span>
-          <span className="block truncate font-mono text-xs text-secondary">{org.slug}</span>
-        </span>
-        <ChevronsUpDown className="size-4 text-muted-foreground" />
-      </button>
+      {compact ? (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-label={`Organization: ${org.name}`}
+          title={org.name}
+          aria-expanded={open}
+          className="flex size-10 items-center justify-center rounded-[10px] border border-border bg-background text-sm font-semibold uppercase transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground"
+        >
+          {org.name.slice(0, 1)}
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="flex w-full items-center gap-3 rounded-[7px] px-2.5 py-2 text-left text-sm hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground"
+          aria-expanded={open}
+        >
+          <span className="flex size-8 items-center justify-center rounded-md border border-border bg-background"><Building2 className="size-4" strokeWidth={1.75} /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate font-medium">{org.name}</span>
+            <span className="block truncate font-mono text-xs text-secondary">{org.slug}</span>
+          </span>
+          <ChevronsUpDown className="size-4 text-muted-foreground" />
+        </button>
+      )}
 
       {open && (
-        <div className="absolute left-0 right-0 z-20 mt-1 rounded-md border border-border bg-surface p-1 shadow-none">
+        <div className={cn("absolute z-20 rounded-md border border-border bg-surface p-1 shadow-none", compact ? "left-full top-0 ml-2 w-56" : "left-0 right-0 mt-1")}>
           {orgs.map((o) => (
             <button
               key={o.id}

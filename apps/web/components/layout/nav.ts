@@ -1,4 +1,4 @@
-import { Bell, Cloud, GitBranch, KeyRound, Radar, ShieldCheck, Users, UsersRound, Workflow } from "lucide-react";
+import { Bell, Cloud, FolderGit2, GitBranch, KeyRound, LayoutDashboard, LayoutTemplate, Plug, Radar, Settings, Shield, ShieldCheck, Users, UsersRound, Workflow } from "lucide-react";
 
 import type { LucideIcon } from "lucide-react";
 
@@ -18,6 +18,22 @@ export const ORGANIZATION_PAGES: SubPage[] = [
   { href: "/organization/access", label: "Access", icon: ShieldCheck },
   { href: "/organization/sessions", label: "Sessions", icon: KeyRound },
 ];
+
+export type Destination = { href: string; label: string; short: string; icon: LucideIcon; hint?: string; pages?: SubPage[]; admin?: boolean };
+
+export const DESTINATIONS: Destination[] = [
+  { href: "/dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard },
+  { href: "/projects", label: "Projects", short: "Projects", icon: FolderGit2 },
+  { href: "/templates", label: "Templates", short: "Templates", icon: LayoutTemplate },
+  { href: "/connect", label: "Connect", short: "Connect", icon: Plug, hint: "Code hosts, pipelines and destinations", pages: CONNECT_PAGES },
+  { href: "/organization", label: "Team", short: "Team", icon: Users, hint: "People and what they can do", pages: ORGANIZATION_PAGES },
+  { href: "/settings", label: "Settings", short: "Settings", icon: Settings },
+  { href: "/admin", label: "Admin", short: "Admin", icon: Shield, admin: true },
+];
+
+export function visibleDestinations(showAdmin: boolean): Destination[] {
+  return DESTINATIONS.filter((d) => !d.admin || showAdmin);
+}
 
 export function subNavPages(pages: SubPage[]): { href: string; label: string; exact?: boolean }[] {
   return pages.map(({ href, label, exact }) => ({ href, label, exact }));
