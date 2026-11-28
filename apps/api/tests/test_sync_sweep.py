@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import unittest
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from tests.test_access import GateCase
 
