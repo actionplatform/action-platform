@@ -130,6 +130,17 @@ class OrganizationsWrites(OrganizationsReads):
         self.db.delete(member)
         self.db.flush()
 
+    def rename_organization(self, organization_id: str, name: str) -> Organization:
+        organization = self.db.get(Organization, organization_id)
+
+        if organization is None:
+            raise DirectoryError("organization not found")
+
+        organization.name = name
+        self.db.flush()
+
+        return organization
+
     def set_git_author(
         self, organization_id: str, name: str, email: str
     ) -> tuple[str, str]:

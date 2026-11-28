@@ -23,6 +23,19 @@ from app.services.organization.removal import OrganizationRemoval
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
 
+@router.patch("/organization")
+def rename_organization(
+    body: schemas.OrganizationRename,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: OrganizationRepoDep,
+) -> schemas.OrganizationInfo:
+    allowed(caller, org, "org.manage")
+    renamed = writes.rename_organization(org.id, body.name)
+
+    return schemas.OrganizationInfo(id=renamed.id, name=renamed.name, slug=renamed.slug)
+
+
 @router.get("/settings/git-author")
 def git_author(
     org: OrgDep,

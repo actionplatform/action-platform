@@ -2,7 +2,7 @@
 
 from typing import Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.common import AppRef, Named, UtcDateTime
 
@@ -145,6 +145,26 @@ class InviteRequest(BaseModel):
     email: str
     role: str
     team_ids: list[str] = []
+
+
+class OrganizationRename(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+
+    @field_validator("name")
+    @classmethod
+    def trimmed(cls, value: str) -> str:
+        value = value.strip()
+
+        if not value:
+            raise ValueError("name is required")
+
+        return value
+
+
+class OrganizationInfo(BaseModel):
+    id: str
+    name: str
+    slug: str
 
 
 class GitAuthor(BaseModel):
