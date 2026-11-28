@@ -65,6 +65,64 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(steps[2].params, {"weight": 100})
         self.assertEqual([s.params["seconds"] for s in steps[3:5]], [300, 30])
 
+    def test_blue_green_defaults_keep_the_all_at_once_plan(self):
+        self.assertEqual(
+            [s.as_dict() for s in strategy("blue_green").plan(None)],
+            [
+                {"kind": "deploy_new", "params": {"weight": 0}},
+                {"kind": "health", "params": {}},
+                {"kind": "shift", "params": {"weight": 100}},
+                {"kind": "pause", "params": {"seconds": 300, "reason": "bake"}},
+                {"kind": "retire_old", "params": {}},
+            ],
+        )
+        self.assertEqual(
+            strategy("blue_green").validate(None),
+            {
+                "bake_seconds": 300,
+                "keep_old_seconds": 0,
+                "block_size": 100,
+                "swap_interval_seconds": 0,
+                "monitored": True,
+                "max_failures": 0,
+            },
+        )
+
+    def test_blue_green_moves_traffic_in_blocks_checking_between_swaps(self):
+        steps = strategy("blue_green").plan(
+            {"bake_seconds": 0, "block_size": 40, "swap_interval_seconds": 10}
+        )
+
+        self.assertEqual(
+            [
+                (s.kind, s.params.get("weight") or s.params.get("seconds"))
+                for s in steps
+            ],
+            [
+                ("deploy_new", None),
+                ("health", None),
+                ("shift", 40),
+                ("pause", 10),
+                ("health", None),
+                ("shift", 80),
+                ("pause", 10),
+                ("health", None),
+                ("shift", 100),
+                ("retire_old", None),
+            ],
+        )
+        self.assertEqual(steps[3].params["reason"], "swap")
+
+    def test_blue_green_unmonitored_checks_health_only_before_the_first_swap(self):
+        steps = strategy("blue_green").plan(
+            {"bake_seconds": 0, "block_size": 50, "monitored": False}
+        )
+
+        self.assertEqual(
+            kinds(steps), ["deploy_new", "health", "shift", "shift", "retire_old"]
+        )
+        self.assertEqual([s.params["weight"] for s in steps[2:4]], [50, 100])
+
     def test_canary_default_steps(self):
         steps = strategy("canary").plan(None)
 
@@ -106,6 +164,11 @@ class PlanTest(unittest.TestCase):
             ("rolling", {"batch_percent": 0}),
             ("rolling", {"batch_percent": 101}),
             ("rolling", {"batch": 5}),
+            ("blue_green", {"block_size": 0}),
+            ("blue_green", {"block_size": 101}),
+            ("blue_green", {"swap_interval_seconds": -1}),
+            ("blue_green", {"monitored": "yes"}),
+            ("blue_green", {"max_failures": -1}),
             ("canary", {"steps": []}),
             ("canary", {"steps": [{"weight": 50, "pause_seconds": 1}]}),
             ("canary", {"steps": [{"weight": 101, "pause_seconds": 1}]}),
@@ -141,6 +204,29 @@ class PlanTest(unittest.TestCase):
         )
         self.assertEqual(found["strategies"][0]["needs"], [])
         self.assertIn("auto_rollback", found["safety_schema"]["properties"])
+        blue_green = found["strategies"][2]["config_schema"]["properties"]
+        self.assertEqual(
+            {k: blue_green[k].get("title") for k in blue_green},
+            {
+                "bake_seconds": None,
+                "keep_old_seconds": None,
+                "block_size": "Block size (%)",
+                "swap_interval_seconds": "Swap interval (seconds)",
+                "monitored": "Monitored",
+                "max_failures": "Max failures",
+            },
+        )
+        self.assertEqual(
+            blue_green["block_size"],
+            {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "default": 100,
+                "title": "Block size (%)",
+                "description": "Share of traffic moved per swap; 100 moves it all at once.",
+            },
+        )
 
 
 class SupportTest(unittest.TestCase):
