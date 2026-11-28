@@ -137,6 +137,15 @@ class ReadOnlyToolsTest(McpCase):
         self.assertEqual(data["projects"][0]["template"], "fastapi")
         self.assertEqual(data["clouds"][0]["name"], "docker")
         self.assertEqual(data["services"][0]["providers"], ["docker"])
+        self.assertIn("scope_kind", data["types"][0])
+
+    def test_type_arguments_name_every_known_type(self):
+        described = self.tools()["install_platform"].input_schema["properties"]["type"][
+            "description"
+        ]
+
+        for type_ in ("static", "worker", "cli", "mobile", "desktop"):
+            self.assertIn(type_, described)
 
     def test_project_info(self):
         project = self.tmp_path / "p"

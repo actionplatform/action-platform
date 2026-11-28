@@ -112,6 +112,57 @@ class MatrixTest(TempCase):
         with self.assertRaises(TemplateError):
             matrix.service("kafka")
 
+    def test_new_types_resolve_from_the_index_without_code(self):
+        matrix = Matrix.from_dict(
+            {
+                "projects": [
+                    {"id": "static/node/astro", "default": True},
+                    {"id": "worker/python/basic", "default": True},
+                    {"id": "cli/go/cobra", "default": True},
+                    {"id": "mobile/node/expo", "default": True},
+                    {"id": "desktop/rust/tauri", "default": True},
+                ]
+            }
+        )
+
+        self.assertEqual(
+            matrix.types(), ["cli", "desktop", "mobile", "static", "worker"]
+        )
+        self.assertEqual(
+            matrix.resolve("desktop", "rust", None).directory,
+            "projects/desktop/rust/tauri",
+        )
+        self.assertEqual(
+            {t.id: t.scope_kind for t in matrix.type_infos},
+            {
+                "static": "static",
+                "worker": "worker",
+                "cli": "library",
+                "mobile": "library",
+                "desktop": "library",
+            },
+        )
+        self.assertTrue(all(t.label and t.description for t in matrix.type_infos))
+
+    def test_the_index_describes_a_type_over_the_platform(self):
+        matrix = Matrix.from_dict(
+            {
+                "types": [
+                    {"id": "static", "label": "Site", "scope_kind": "web"},
+                    {"id": "game", "label": "Game", "description": "A game"},
+                ],
+                "projects": [{"id": "static/node/astro"}, {"id": "game/rust/bevy"}],
+            }
+        )
+        infos = {t.id: t for t in matrix.type_infos}
+
+        self.assertEqual(infos["static"].label, "Site")
+        self.assertEqual(infos["static"].scope_kind, "web")
+        self.assertTrue(infos["static"].description)
+        self.assertEqual(
+            (infos["game"].label, infos["game"].scope_kind), ("Game", "web")
+        )
+
 
 class PlainRepositoryTest(TempCase):
     def test_source_parsing(self):

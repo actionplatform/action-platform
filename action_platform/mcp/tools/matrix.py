@@ -23,7 +23,8 @@ def register(mcp: Any) -> None:
     ) -> schemas.Matrix:
         """Projects (type/stack/template), clouds and services available to generate.
 
-        Start here. `default` marks the template `init_project` picks when
+        Start here. `types` says what each project type is and the scope
+        kind its deploys default to. `default` marks the template `init_project` picks when
         none is given; a cloud lists the `types` and `languages` it accepts.
         Pass `source` to read a custom templates repository instead of the
         official one; the same value then goes to init_project, cloud_set
@@ -32,6 +33,15 @@ def register(mcp: Any) -> None:
         _, matrix = load_matrix(source=source)
 
         return {
+            "types": [
+                {
+                    "id": t.id,
+                    "label": t.label,
+                    "description": t.description,
+                    "scope_kind": t.scope_kind,
+                }
+                for t in matrix.type_infos
+            ],
             "projects": [
                 {
                     "type": leaf.type,

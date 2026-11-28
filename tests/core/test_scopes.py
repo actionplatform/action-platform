@@ -82,6 +82,38 @@ class ParseTest(unittest.TestCase):
             with self.assertRaises(ConfigError):
                 parse_scopes({"scopes": [item]})
 
+    def test_a_scope_without_kind_takes_the_kind_of_the_project_type(self):
+        expected = {
+            "web": "web",
+            "static": "static",
+            "docs": "static",
+            "worker": "worker",
+            "job": "job",
+            "automation": "job",
+            "library": "library",
+            "plugin": "library",
+            "cli": "library",
+            "mobile": "library",
+            "desktop": "library",
+            "empty": "web",
+            "unknown": "web",
+        }
+
+        for type_, kind in expected.items():
+            with self.subTest(type_=type_):
+                data = {"project": {"type": type_}, "scopes": [{"name": "prod"}]}
+
+                self.assertEqual(parse_scopes(data)[0].kind, kind)
+                self.assertEqual(Config.from_dict(data).scope("prod").kind, kind)
+
+    def test_an_explicit_kind_wins_over_the_project_type(self):
+        data = {
+            "project": {"type": "worker"},
+            "scopes": [{"name": "prod", "kind": "web"}],
+        }
+
+        self.assertEqual(parse_scopes(data)[0].kind, "web")
+
     def test_no_scopes_table_means_no_scopes(self):
         self.assertEqual(parse_scopes({"deploy": {"target": "aws/lambda"}}), [])
 

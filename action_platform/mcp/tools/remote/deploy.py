@@ -118,18 +118,18 @@ def register(mcp: Any, remote: Remote) -> None:
             str, Field(description="test | low | medium | high | critical")
         ] = "low",
         kind: Annotated[
-            str, Field(description="web | job | worker | static | library")
-        ] = "web",
+            ScopeKind | None,
+            Field(description="Default: the kind of the app's project type"),
+        ] = None,
     ) -> schemas.Scopes:
         """Create a scope for the app. Show the user what will exist before calling."""
         project, app = app_in_project(remote, id)
+        body = {"name": name, "criticality": criticality}
 
-        return remote.create_scope(
-            project.id,
-            app.id,
-            {"name": name, "kind": kind, "criticality": criticality},
-            org_of(project),
-        )
+        if kind:
+            body["kind"] = kind
+
+        return remote.create_scope(project.id, app.id, body, org_of(project))
 
     @tool(mcp, annotations=REACHES_OUT)
     def deploy(

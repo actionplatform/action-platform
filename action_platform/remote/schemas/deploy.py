@@ -66,6 +66,7 @@ class Scopes(Open):
     items: list[ScopeRow]
     kinds: list[str]
     criticalities: list[str]
+    default_kind: str = "web"
 
 
 class ReadinessCheck(Open):
