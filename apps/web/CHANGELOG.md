@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.46.1 — 2026-11-28
+
+### Bug Fixes
+- **web:** the protection panel explains a plan without rulesets and offers Check again (#810)
+
 ## v0.46.0 — 2026-11-28
 
 ### Features
