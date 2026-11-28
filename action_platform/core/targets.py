@@ -18,6 +18,7 @@ the workflow or job on the release and follows the run. `manual` targets, CI
 servers by default, and CI-run ones with `observe = true` are observed — their
 runs become deployment records and are verified, a platform deploy never runs
 them.
+`overlay = true` records that the kind's template overlay was applied to the repository.
 `stages` limits a target to some scopes. An observed run names its release by
 the tag it built or, with `version_parameter`, by a build parameter; its scope
 comes from `stage_parameter`, else the target's only stage. A dispatched workflow receives the
@@ -36,7 +37,16 @@ from action_platform.core.exception import ConfigError
 EMBEDDED_EXECUTORS = ("github_actions", "gitlab_ci", "bitbucket_pipelines")
 EXECUTORS = ("platform", *EMBEDDED_EXECUTORS, "manual")
 SERVER_NAME = re.compile(r"^[a-z][a-z0-9_-]*$")
-RESERVED = {"name", "kind", "run_by", "stages", "observe", "target", "targets"}
+RESERVED = {
+    "name",
+    "kind",
+    "run_by",
+    "stages",
+    "observe",
+    "overlay",
+    "target",
+    "targets",
+}
 VERSION = re.compile(
     r"^(?:refs/)?(?:tags/)?(?:(?P<component>[A-Za-z0-9_.-]+)/)?v?(?P<version>\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)$"
 )
