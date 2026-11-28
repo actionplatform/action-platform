@@ -4580,6 +4580,7 @@ export interface components {
             };
             status: string;
             attempts: number;
+            job_id?: string | null;
             not_before?: string | null;
             started_at?: string | null;
             finished_at?: string | null;

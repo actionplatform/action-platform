@@ -208,6 +208,27 @@ class RecreateTest(RolloutCase):
             ],
         )
 
+    def test_a_step_that_ran_keeps_the_job_that_ran_it(self):
+        from app.core.db.models import Job
+
+        self.ops = None
+
+        self.deploy(safety={"manual_approval": True})
+        self.work()
+        row = self.deployment()
+        self.control(row["id"], "promote")
+        self.work()
+
+        res = self.client.get(f"{BASE}/deployments/{row['id']}/steps", headers=self.h())
+        by_kind = {s["kind"]: s["job_id"] for s in res.json()}
+
+        self.assertIsNone(by_kind["approval"])
+        self.assertIsNotNone(by_kind["deploy_new"])
+
+        with self.app.state.db.session() as s:
+            job = s.get(Job, by_kind["deploy_new"])
+            self.assertEqual(job.kind, "deploy_step")
+
 
 class ValidationTest(RolloutCase):
     def test_an_unknown_strategy_or_a_bad_config_is_refused_before_a_job(self):
