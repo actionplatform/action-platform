@@ -1,5 +1,7 @@
 """Git-flow on the code host: what an app's host enforces, the per-app setting, applying it now, and the organization's default."""
 
+from typing import Any
+
 from fastapi import APIRouter
 
 from app.api.dependencies import (
@@ -12,9 +14,7 @@ from app.api.dependencies import (
     app_of,
     project_of,
 )
-from app.core.errors import Conflict
 from app.schemas import protection as schemas
-from app.services.jobs.locks import AppLocks
 from app.services.protection.sweep import RECONCILE, SWEEP, reconcile_payload
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
@@ -22,6 +22,16 @@ router = APIRouter(prefix="/api/v1", tags=["management"])
 
 def _actor(caller: CallerDep) -> str:
     return caller.user.name or caller.user.email
+
+
+def _queue_apply(queue: QueueDep, org_id: str, app: Any, actor: str) -> str:
+    return queue.enqueue(
+        RECONCILE,
+        {**reconcile_payload(org_id, app.id, app.registry_id, "apply"), "actor": actor},
+        organization_id=org_id,
+        app_id=app.id,
+        dedupe_key="apply",
+    ).id
 
 
 @router.get("/projects/{project_id}/apps/{app_id}/protection")
@@ -59,24 +69,14 @@ def set_protection(
     app = app_of(writes, caller, project, app_id)
     view = protection.set_enforce(org.id, app, body.enforce, _actor(caller))
     protection.db.commit()
-    job_id = None
-
-    if view["enforce"]:
-        job_id = queue.enqueue(
-            RECONCILE,
-            {
-                **reconcile_payload(org.id, app.id, app.registry_id, "apply"),
-                "actor": _actor(caller),
-            },
-            organization_id=org.id,
-            app_id=app.id,
-            dedupe_key="apply",
-        ).id
+    job_id = (
+        _queue_apply(queue, org.id, app, _actor(caller)) if view["enforce"] else None
+    )
 
     return schemas.Protection(**view, job_id=job_id)
 
 
-@router.post("/projects/{project_id}/apps/{app_id}/protection/apply")
+@router.post("/projects/{project_id}/apps/{app_id}/protection/apply", status_code=202)
 def apply_protection(
     project_id: str,
     app_id: str,
@@ -90,13 +90,9 @@ def apply_protection(
     project = project_of(writes, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
-    with AppLocks(queue.database).hold(app.id) as held:
-        if not held:
-            raise Conflict("the app is busy with another job; try again in a moment")
+    job_id = _queue_apply(queue, org.id, app, _actor(caller))
 
-        protection.apply(org.id, app, _actor(caller))
-
-    return schemas.Protection(**protection.view(org.id, app))
+    return schemas.Protection(**protection.view(org.id, app), job_id=job_id)
 
 
 @router.get("/settings/protection")
