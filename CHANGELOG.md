@@ -1,3 +1,8 @@
+## v0.46.1 — 2026-11-28
+
+### Bug Fixes
+- **identity:** the AWS session prefix `ap-<org>-<project>-<app>` fits within 53 characters: a longer one keeps `ap-<org>-`, is cut and ends in 6 hex chars of the full name's sha256, so a connected account's stack and `<stack>-api` function stay within Lambda's 64; prefixes that already fit do not change (`action_platform.core.naming`, #924, #926)
+
 ## v0.46.0 — 2026-11-28
 
 ### Features
