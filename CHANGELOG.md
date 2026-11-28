@@ -1,3 +1,8 @@
+## v0.45.0 — 2026-11-28
+
+### Features
+- **install:** language detection and `--language` cover `csharp`, `elixir`, `swift` and `scala`: `mix.exs`, `Package.swift`, `build.sbt`, `*.sln` and `*.csproj` come before `package.json`, with the `.cs`, `.ex`, `.exs`, `.swift`, `.scala` and `.sc` extensions as fallback (#887)
+
 # Changelog
 
 ## v0.44.0 — 2026-11-28

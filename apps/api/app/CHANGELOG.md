@@ -1,3 +1,8 @@
+## v0.57.1 — 2026-11-28
+
+### Changes
+- **api:** installing a repository detects `csharp`, `elixir`, `swift` and `scala`, and a `package.json` that holds build scripts no longer outweighs `composer.json` or the sources of another language (#877, #887)
+
 ## v0.57.0 — 2026-11-28
 
 ### Features
