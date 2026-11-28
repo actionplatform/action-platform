@@ -45,7 +45,7 @@ docker compose exec -T api action-platform-api db backup --out - > backups/actio
 3. Stop everything that talks to the database, keep Postgres:
 
    ```bash
-   docker compose stop web worker worker-deploy api
+   docker compose stop web worker worker-sync api
    ```
 
 4. Recreate the database and load the dump (`gunzip -c file.sql.gz |` in front for a daily dump):
@@ -64,7 +64,7 @@ docker compose exec -T api action-platform-api db backup --out - > backups/actio
    docker compose up -d
    ```
 
-On Dokploy: stop `ap-web`, `ap-worker`, `ap-worker-deploy` and `ap-api` with `docker stop`, run step 4 with `docker exec -i $(docker ps -qf name=ap-postgres)` in place of `docker compose exec -T postgres`, then **Deploy**.
+On Dokploy: stop `ap-web`, `ap-worker`, `ap-worker-sync` and `ap-api` with `docker stop`, run step 4 with `docker exec -i $(docker ps -qf name=ap-postgres)` in place of `docker compose exec -T postgres`, then **Deploy**.
 
 ### Check the restore
 
@@ -102,7 +102,7 @@ Only the API reads it: requests without a session or a token of their own must p
 
 ```bash
 openssl rand -hex 32 > secrets/api_token
-docker compose up -d --force-recreate api worker worker-deploy
+docker compose up -d --force-recreate api worker worker-sync
 ```
 
 On Dokploy: new value for `AP_API_TOKEN` under *Environment*, **Deploy**. Give the new value to whatever called the API with the old one.
@@ -126,7 +126,7 @@ Rotating it after a leak invalidates everything in [losing the auth secret](#los
 
 ```bash
 openssl rand -hex 32 > secrets/better_auth_secret
-docker compose up -d --force-recreate api worker worker-deploy
+docker compose up -d --force-recreate api worker worker-sync
 docker compose exec -T postgres psql -U action_platform action_platform -c 'DELETE FROM signing_key'
 ```
 
