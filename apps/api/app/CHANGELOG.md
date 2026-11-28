@@ -1,3 +1,8 @@
+## v0.57.0 — 2026-11-28
+
+### Features
+- **api:** a scope created without a kind takes the default of the app's project type, an update without one keeps the scope's kind, and the scopes answer carries `default_kind`; matrix types carry `scope_kind` (#881)
+
 ## v0.56.2 — 2026-11-28
 
 ### Changes

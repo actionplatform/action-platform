@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.44.0 — 2026-11-28
+
+### Features
+- **scaffold:** `static`, `worker`, `cli`, `mobile` and `desktop` project types; every known type carries a label, a description and a default scope kind the templates index can override, and a template under `projects/<type>/...` needs no code (#881)
+- **scopes:** a `[[scopes]]` entry without `kind` takes the kind of `[project] type`: web/empty → web, static/docs → static, worker → worker, job/automation → job, library/plugin/cli/mobile/desktop → library (#881)
+- **mcp:** `list_matrix` returns the types with their default scope kind; `create_scope` leaves the kind to the platform when none is given (#881)
+
+### Bug Fixes
+- **install:** prefer composer.json and source files over a package.json that holds build scripts (#886)
+
 ## v0.43.0 — 2026-11-28
 
 ### Bug Fixes
