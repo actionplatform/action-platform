@@ -29,12 +29,12 @@ enforce = true
 
 | Table | Keys | Who reads it |
 |---|---|---|
-| `[project]` | `name`, `type` (web, library, automation, job, docs, plugin, empty — `install --type` offers web, library, docs, plugin), `stack`, `template`, `language`, `ci` (github, gitlab, jenkins, bitbucket), `description` | templates, CI scripts (`language` picks the setup/check commands), the web app |
+| `[project]` | `name`, `type` (web, static, worker, job, automation, library, cli, mobile, desktop, docs, plugin, empty, or any type a templates repository adds — it picks the default [scope kind](concept_scopes.md#kinds)), `stack`, `template`, `language`, `ci` (github, gitlab, jenkins, bitbucket), `description` | templates, CI scripts (`language` picks the setup/check commands), the web app |
 | `[source_host]` | `kind` (github, gitlab, bitbucket, generic), `repo` (`owner/name`), `base_url` (self-hosted) | `init --push`, `release`, `pr` |
 | `[release]` | `strategy = "semver"` (default), `changelog = "conventional"` (default) | `release` |
 | `[deploy]` | `target` (`aws/lambda` and `dokploy` from their plugins; `docker`, `pypi`, `npm`, `packagist`, `go` built in) plus target-specific keys | `deploy`, `rollback`, `diagnose`, `destroy` |
 | `[[deploy.targets]]` | one table per target: `name`, `kind`, `run_by`, `stages`, `observe`, and the options below | `deploy`, `readiness`, the Deployments tab |
-| `[[scopes]]` | one table per scope: `name`, `kind`, `criticality` | `scopes`, `readiness`, `deploy`, the Deployments tab |
+| `[[scopes]]` | one table per scope: `name`, `kind` (default: the kind of `[project] type`), `criticality` | `scopes`, `readiness`, `deploy`, the Deployments tab |
 | `[services]` | `<service> = "<provider>"`, e.g. `postgres = "aws-rds"` | `service add`, templates |
 | `[components.<name>]` | `path` (default: the component's name) | `release -c <name>` — see [releases](concept_releases.md#components) |
 | `[gitflow.protection]` | `enforce` (`true`/`false`; absent follows the organization's default), `branches` (default: whichever of `main`, `master`, `develop` exist), `checks` (status checks always required, e.g. `["jenkins/ci"]`) | the platform, which applies and keeps the rules on the code host — see [git-flow](concept_git_flow.md#enforced-on-the-code-host) |

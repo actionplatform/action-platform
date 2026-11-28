@@ -77,7 +77,7 @@ flowchart LR
     G --> Page[app page]
 ```
 
-1. **Type** — web, library, docs, plugin, empty
+1. **Type** — every type the catalog's templates use (web, static, worker, job, automation, library, cli, mobile, desktop, docs, plugin, empty), each with its description
 2. **Stack** — filtered by type
 3. **Template** — `Default` marks the stack's default; custom templates carry their source name
 4. **Configure** — name, description, project, source host and repository owner, licence (None by default: no `LICENSE`; MIT or Apache 2.0) and visibility (Private by default); CI provider, Docker overlay
