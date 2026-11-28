@@ -91,6 +91,8 @@ class AppInventory(AppsBase):
         credentials: SourceCredentials | None = None,
         install_spec: InstallSpec | None = None,
     ) -> dict:
+        known = self.registry.by_url(url.strip())
+
         with auth.git_auth(credentials):
             try:
                 entry = Workspaces(self.registry).adopt(
@@ -98,6 +100,9 @@ class AppInventory(AppsBase):
                 )
             except MissingManifest as e:
                 raise NeedsInstall(str(e)) from e
+
+            if known is not None and install_spec is not None:
+                Workspaces(self.registry).clone_missing(entry)
 
         result = asdict(entry)
         root = Path(entry.path)
@@ -112,7 +117,9 @@ class AppInventory(AppsBase):
                     name=entry.name,
                 )
             except InstallError as e:
-                self.registry.remove(entry.id)
+                if known is None:
+                    self.registry.remove(entry.id)
+
                 raise Invalid(str(e)) from e
 
             result["installed"] = plan.created
