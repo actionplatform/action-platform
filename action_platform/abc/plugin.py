@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from action_platform.core.context import Context, DeployResult, PRRef
     from action_platform.core.service_access.provider import AccessProvider
     from action_platform.core.wiring import Wiring
-    from action_platform.plugins.options import Options
+    from action_platform.abc.options import Options
 
 
 @dataclass

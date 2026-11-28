@@ -7,7 +7,7 @@ from typing import Any, Callable, Optional
 
 from action_platform.core import destination
 from action_platform.core.exception import ProviderError
-from action_platform.providers.source import rest
+from action_platform.core import rest
 
 STATUS = re.compile(r"→ (\d{3})(?::\s*(.*))?$", re.S)
 

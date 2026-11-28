@@ -7,7 +7,8 @@ a release), `deployer` (deploy, rollback, diagnose, destroy), `readiness`
 (bring a repository onto the platform), `scaffolder` (generate a project,
 apply clouds and services, push). Deploy targets, CI runners, source hosts,
 release strategies and changelog renderers are not slots: they are named
-providers picked by platform.toml.
+providers picked by platform.toml, built through what the provider packages
+`register` here and the core finds with `builder`.
 """
 
 from __future__ import annotations
@@ -16,6 +17,8 @@ from importlib import import_module
 from typing import Any, Callable
 
 from action_platform.core.exception import ActionPlatformError
+
+ROOT = "action_platform.bootstrap"
 
 HOMES = {
     "gitflow_rules": "action_platform.core.flow.gitflow",
@@ -122,3 +125,36 @@ def slot(name: str) -> Callable[[type], type]:
         return cls
 
     return decorate
+
+
+BUILDERS: dict[str, Callable[..., Any]] = {}
+
+_composed = False
+
+
+def register(name: str, build: Callable[..., Any]) -> None:
+    """A provider package hands the core what builds `name`: `source_host`, `ci_runner`, `deploy_targets`, `dispatched_target`, `unverified_target`."""
+    BUILDERS[name] = build
+
+
+def builder(name: str) -> Callable[..., Any]:
+    """What builds `name`, once the composition root has registered the providers."""
+    compose()
+
+    if name not in BUILDERS:
+        raise WiringError(
+            f"nothing builds {name!r} (registered: {', '.join(sorted(BUILDERS)) or 'none'})"
+        )
+
+    return BUILDERS[name]
+
+
+def compose() -> None:
+    """Run the package's composition root (`ROOT.compose`) once, on first use."""
+    global _composed
+
+    if _composed:
+        return
+
+    _composed = True
+    import_module(ROOT).compose()
