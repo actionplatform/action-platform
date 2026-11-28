@@ -643,6 +643,26 @@ class AppUnderProjectTest(GateCase):
         self.assertEqual(found.status_code, 200, found.text)
         self.assertNotIn("deprecation", found.headers)
 
+    def test_a_dash_also_takes_the_platform_app_id(self):
+        registry_id = self.register()
+
+        found = self.client.get("/api/v1/projects/-/apps/a1/tags", headers=self.h())
+        synced = self.client.post(
+            "/api/v1/projects/-/apps/a1/sync", json={}, headers=self.h()
+        )
+
+        self.assertEqual(found.status_code, 200, found.text)
+        self.assertEqual(synced.status_code, 202, synced.text)
+        self.assertIn(registry_id, self.jobs_of_registry())
+
+    def jobs_of_registry(self) -> list[str]:
+        import json
+
+        from app.core.db.models import Job
+
+        with self.app.state.db.session() as s:
+            return [json.loads(j.payload).get("registry_id") for j in s.query(Job)]
+
     def test_an_app_of_another_project_is_not_found(self):
         self.register()
 
