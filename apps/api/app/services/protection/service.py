@@ -197,9 +197,7 @@ class ProtectionService:
 
         return self.apply(organization_id, app, "platform")
 
-    def _unavailable(
-        self, organization_id: str, app: App
-    ) -> Optional[ProtectionState]:
+    def _unavailable(self, organization_id: str, app: App) -> Optional[ProtectionState]:
         """The stored state when the host cannot have rules on this repository and nothing about the repository changed since: no rules are tried again."""
         stored = self.store.state(app.id)
         row = self.store.of(app.id)
