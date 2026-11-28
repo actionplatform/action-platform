@@ -32,7 +32,7 @@ def register(mcp: Any, remote: Remote) -> None:
         enforce: Annotated[
             Optional[bool],
             Field(
-                description="true turns enforcement on for this app and queues a job that applies the rules (job_id; kept and reapplied when the host drifts), false off; null leaves the setting and applies once, now"
+                description="true turns enforcement on for this app and queues a job that applies the rules (job_id; kept and reapplied when the host drifts), false off; null leaves the setting and queues a job that applies the rules once (job_id)"
             ),
         ] = None,
     ) -> schemas.Protection:

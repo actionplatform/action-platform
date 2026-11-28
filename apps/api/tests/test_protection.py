@@ -219,8 +219,11 @@ class ProtectionTest(GateCase):
         )
 
         res = self.client.post(f"{BASE}/apply", headers=self.h())
+        self.assertEqual(res.status_code, 202, res.text)
+        self.assertIsNotNone(res.json()["job_id"])
+        self.run_jobs()
 
-        state = res.json()["state"]
+        state = self.client.get(BASE, headers=self.h()).json()["state"]
         self.assertFalse(state["active"])
         self.assertIn("Maintainer", state["error"])
         self.assertTrue(all(r["mode"] == "inactive" for r in state["rules"]))
@@ -309,6 +312,7 @@ class GithubProtectionTest(GateCase):
 
     def apply(self, installation=None, token="ghs_installation"):
         from action_platform.core.flow.protection import ProtectionState
+        from app.services.jobs.worker import Worker
 
         provider = mock.Mock()
         provider.contexts.return_value = ()
@@ -324,10 +328,10 @@ class GithubProtectionTest(GateCase):
             mock.patch.object(GithubApp, "token", return_value=token) as minted,
         ):
             res = self.client.post(f"{BASE}/apply", headers=self.h())
+            self.assertEqual(res.status_code, 202, res.text)
+            Worker(self.app.state.db, self.app.state.secrets, "test").run(once=True)
 
-        self.assertEqual(res.status_code, 200, res.text)
-
-        return res.json()["state"], build, minted
+        return self.client.get(BASE, headers=self.h()).json()["state"], build, minted
 
     def test_without_a_github_app_connection_nothing_is_applied(self):
         state, build, minted = self.apply()

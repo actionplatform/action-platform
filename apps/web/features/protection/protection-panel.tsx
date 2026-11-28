@@ -3,15 +3,16 @@
 import { ExternalLink, RefreshCw, Settings2, ShieldCheck, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { SegmentedControl } from "@/components/ui/segmented";
 import { Table, TBody, Td, Th, Tr } from "@/components/ui/table";
+import { useJobLog } from "@/features/jobs";
 import type { Protection, RuleMode } from "@/lib/protection";
 import { relativeTime } from "@/lib/time";
-import { applyProtection, checkProtection, setProtection } from "./actions";
+import { applyProtection, checkProtection, readProtection, setProtection } from "./actions";
 import { MODE_LABEL, MODE_TONE, type Setting, enforceOf, settingOf, summaryOf } from "./model";
 
 const PART_CLASS = "rounded-md border px-2 py-0.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground";
@@ -26,6 +27,8 @@ export function ProtectionPanel({ projectId, appId, initial, canEdit }: { projec
   const [pending, start] = useTransition();
   const [filter, setFilter] = useState<RuleMode | null>(null);
   const [busy, setBusy] = useState<"setting" | "apply" | "check" | null>(null);
+  const [job, setJob] = useState<string | null>(null);
+  const applying = useJobLog(job, !!job);
   const setting = settingOf(protection);
   const summary = summaryOf(protection);
   const state = protection.state;
@@ -41,13 +44,30 @@ export function ProtectionPanel({ projectId, appId, initial, canEdit }: { projec
       if (!r.ok) { setError(r.error); return; }
       setState(r.data);
       setNotice(done(r.data));
+      setJob(r.data.job_id ?? null);
       router.refresh();
     });
   };
 
+  useEffect(() => {
+    if (!job || !applying.finished) return;
+    let alive = true;
+    readProtection(projectId, appId).then((r) => {
+      if (!alive) return;
+      setJob(null);
+      if (!r.ok) { setError(r.error); return; }
+      setState(r.data);
+      setNotice(applying.status === "done" && !r.data.state?.error ? "Applied on the code host." : "Not applied — the reason is above.");
+      router.refresh();
+    });
+    return () => { alive = false; };
+  }, [job, applying.finished, applying.status, projectId, appId, router]);
+
+  const progress = !job ? null : applying.noWorker ? "Queued — no worker is taking this kind of job yet." : applying.status === "running" ? "Applying on the code host…" : "Queued — it runs in a moment.";
+
   const change = (next: Setting) => {
     if (next === setting || pending) return;
-    run("setting", () => setProtection(projectId, appId, enforceOf(next)), (p) => (p.enforce ? (p.job_id ? "Saved — enforced. The rules are being applied on the code host in the background; Check host shows the result." : "Saved — enforced.") : "Saved — no longer enforced. The rules already on the host stay until removed there."));
+    run("setting", () => setProtection(projectId, appId, enforceOf(next)), (p) => (p.enforce ? (p.job_id ? "Saved — enforced. The rules are applied on the code host in the background." : "Saved — enforced.") : "Saved — no longer enforced. The rules already on the host stay until removed there."));
   };
 
   return (
@@ -77,6 +97,7 @@ export function ProtectionPanel({ projectId, appId, initial, canEdit }: { projec
           )}
           {busy === "setting" && <p className="text-[13px] text-secondary">Saving…</p>}
           {notice && <p role="status" className="text-[13px] text-foreground">{notice}</p>}
+          {progress && <p aria-live="polite" className="text-[13px] text-secondary">{progress}</p>}
           {error && <p role="alert" className="text-[13px] text-status-bad">{error}</p>}
           {state?.error && state.fix && <FixLink label={state.fix.label} url={state.fix.url} />}
         </div>
@@ -114,7 +135,7 @@ export function ProtectionPanel({ projectId, appId, initial, canEdit }: { projec
         )}
 
         <div className="flex flex-wrap items-center gap-3">
-          {canEdit && <Button size="sm" loading={busy === "apply"} disabled={pending} onClick={() => run("apply", () => applyProtection(projectId, appId), (p) => (p.state?.error ? "Not applied — the reason is above." : "Applied on the code host."))}>Apply now</Button>}
+          {canEdit && <Button size="sm" loading={busy === "apply" || !!job} disabled={pending || !!job} onClick={() => run("apply", () => applyProtection(projectId, appId), () => "Queued — the rules are applied on the code host in the background.")}>Apply now</Button>}
           <Button size="sm" variant="outline" loading={busy === "check"} disabled={pending} onClick={() => run("check", () => checkProtection(projectId, appId), () => "Read from the code host just now.")}><RefreshCw className="size-3.5" strokeWidth={1.75} /> Check host</Button>
           <span className="text-[13px] text-secondary">
             {protection.checked_at ? `Checked ${relativeTime(protection.checked_at)}` : "Never checked"}

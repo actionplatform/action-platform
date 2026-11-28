@@ -8,11 +8,17 @@ const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
 const setProtection = vi.fn();
+const applyProtection = vi.fn();
+const readProtection = vi.fn();
 vi.mock("./actions", () => ({
   setProtection: (...args: unknown[]) => setProtection(...args),
-  applyProtection: vi.fn(),
+  applyProtection: (...args: unknown[]) => applyProtection(...args),
+  readProtection: (...args: unknown[]) => readProtection(...args),
   checkProtection: vi.fn(),
 }));
+
+const jobLog = { lines: [], finished: false, status: "queued", noWorker: null as string | null };
+vi.mock("@/features/jobs", () => ({ useJobLog: (id: string | null) => (id ? jobLog : { ...jobLog, finished: true, status: "unknown" }) }));
 
 function protection(over: Partial<Protection> = {}): Protection {
   return {
@@ -97,6 +103,21 @@ describe("ProtectionPanel", () => {
     const missing = { ...failed, fix: { label: "Create the GitHub App", url: "/settings" } };
     render(<ProtectionPanel projectId="p" appId="a" initial={protection({ state: missing })} canEdit />);
     expect(screen.getByRole("link", { name: "Create the GitHub App" })).toHaveAttribute("href", "/settings");
+  });
+
+  it("queues Apply now and shows the host's answer once the job finished", async () => {
+    applyProtection.mockResolvedValue({ ok: true, data: protection({ job_id: "j1" }) });
+    readProtection.mockResolvedValue({ ok: true, data: protection({ applied_at: "2026-11-28T10:00:00" }) });
+    const { rerender } = render(<ProtectionPanel projectId="p" appId="a" initial={protection()} canEdit />);
+    fireEvent.click(screen.getByRole("button", { name: "Apply now" }));
+    await waitFor(() => expect(screen.getByText("Queued — it runs in a moment.")).toBeInTheDocument());
+    expect(applyProtection).toHaveBeenCalledWith("p", "a");
+    expect(readProtection).not.toHaveBeenCalled();
+    jobLog.finished = true;
+    jobLog.status = "done";
+    rerender(<ProtectionPanel projectId="p" appId="a" initial={protection()} canEdit />);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Applied on the code host."));
+    expect(readProtection).toHaveBeenCalledWith("p", "a");
   });
 
   it("hides the switch and Apply from someone who cannot configure", () => {
