@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Protection } from "@/lib/protection";
-import { enforceOf, settingOf, summaryOf } from "./model";
+import { enforceOf, rulesLine, settingOf, summaryOf } from "./model";
 import { ProtectionPanel } from "./protection-panel";
 
 const refresh = vi.fn();
@@ -59,6 +59,15 @@ describe("protection model", () => {
   });
 });
 
+describe("rules line", () => {
+  it("counts in plain words and omits what is zero", () => {
+    expect(rulesLine(protection().state!)).toBe("3 rules · 1 active on GitHub · 1 via required checks · 1 off");
+    const rules = protection().state!.rules.filter((r) => r.mode !== "check");
+    expect(rulesLine({ ...protection().state!, rules })).toBe("2 rules · 1 active on GitHub · 1 off");
+    expect(rulesLine({ ...protection().state!, rules: [rules[0]] })).toBe("1 rule · 1 active on GitHub");
+  });
+});
+
 describe("ProtectionPanel", () => {
   afterEach(() => { cleanup(); setProtection.mockReset(); });
 
@@ -94,5 +103,16 @@ describe("ProtectionPanel", () => {
     render(<ProtectionPanel projectId="p" appId="a" initial={protection()} canEdit={false} />);
     expect(screen.queryByRole("radio")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Apply now" })).not.toBeInTheDocument();
+  });
+
+  it("filters the rules list by the count clicked", () => {
+    render(<ProtectionPanel projectId="p" appId="a" initial={protection()} canEdit />);
+    expect(screen.getByText("Branch names")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "1 off" }));
+    expect(screen.getByText("Conventional Commits")).toBeInTheDocument();
+    expect(screen.queryByText("Branch names")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "1 off" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "1 off" }));
+    expect(screen.getByText("Branch names")).toBeInTheDocument();
   });
 });
