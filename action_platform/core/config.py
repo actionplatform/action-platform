@@ -41,6 +41,7 @@ class Config:
         deploy (list[DeployTarget]): deploy targets.
         project_name (str): project name.
         language (str): primary stack.
+        project_type (str): `[project] type`, which picks the default scope kind.
     """
 
     def __init__(
@@ -50,11 +51,13 @@ class Config:
         deploy: list[DeployTarget] | None = None,
         project_name: str = "",
         language: str = "",
+        project_type: str = "",
     ) -> None:
         self.source_host = source_host
         self.ci = ci or []
         self.project_name = project_name
         self.language = language
+        self.project_type = project_type
         self._deploy = deploy
         self._deploy_spec: dict = {}
         self._components_spec: dict = {}
@@ -80,7 +83,7 @@ class Config:
     @property
     def scopes(self) -> list[ScopeSpec]:
         """Where releases are deployed: `[[scopes]]`; none means the repository does not deploy."""
-        return parse_scopes({"scopes": self._scopes_spec})
+        return parse_scopes({"scopes": self._scopes_spec}, self.project_type)
 
     def scope(self, name: str) -> ScopeSpec:
         spec = next((s for s in self.scopes if s.name == name), None)
@@ -232,6 +235,7 @@ class Config:
             source_host=_build_source_host(data.get("source_host", {}), tokens),
             project_name=project.get("name", ""),
             language=project.get("language", ""),
+            project_type=project.get("type", ""),
         )
         config._deploy_spec = data.get("deploy", {})
         config._components_spec = data.get("components", {})

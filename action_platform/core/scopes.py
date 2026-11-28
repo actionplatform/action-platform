@@ -14,6 +14,7 @@ from typing import Any
 
 from action_platform.core.context import Check
 from action_platform.core.exception import ConfigError
+from action_platform.core.project_types import DEFAULT_SCOPE_KIND, scope_kind_for
 
 CRITICALITIES = ("test", "low", "medium", "high", "critical")
 KINDS = ("web", "job", "worker", "static", "library")
@@ -90,16 +91,18 @@ def shape_check(
     )
 
 
-def parse_scopes(data: dict) -> list[ScopeSpec]:
-    """Every `[[scopes]]` entry of platform.toml; none when the table is absent."""
-    return [_scope(item) for item in data.get("scopes") or []]
+def parse_scopes(data: dict, project_type: str | None = None) -> list[ScopeSpec]:
+    """Every `[[scopes]]` entry of platform.toml; none when the table is absent. A scope without a kind takes the default of the project type."""
+    default = scope_kind_for(project_type or (data.get("project") or {}).get("type"))
+
+    return [_scope(item, default) for item in data.get("scopes") or []]
 
 
-def _scope(item: Any) -> ScopeSpec:
+def _scope(item: Any, default_kind: str = DEFAULT_SCOPE_KIND) -> ScopeSpec:
     if not isinstance(item, dict) or not item.get("name"):
         raise ConfigError("[[scopes]] needs a name")
 
-    kind = str(item.get("kind") or "web")
+    kind = str(item.get("kind") or default_kind)
     criticality = str(item.get("criticality") or "low")
 
     if kind not in KINDS:

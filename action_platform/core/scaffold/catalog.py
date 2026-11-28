@@ -8,7 +8,7 @@ from pathlib import Path
 
 import tomllib
 
-from action_platform.core import extensions
+from action_platform.core import extensions, project_types
 from action_platform.core.exception import TemplateError
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.scaffold.language import detect_language
@@ -85,6 +85,20 @@ class TypeInfo:
     id: str
     label: str = ""
     description: str = ""
+    scope_kind: str = ""
+
+    @classmethod
+    def of(cls, id_: str, row: dict | None = None) -> TypeInfo:
+        """The index's row over what the platform knows of the type."""
+        row = row or {}
+        known = project_types.known(id_)
+
+        return cls(
+            id_,
+            row.get("label") or (known.label if known else id_),
+            row.get("description") or (known.description if known else ""),
+            row.get("scope_kind") or project_types.scope_kind_for(id_),
+        )
 
 
 @dataclass
@@ -161,9 +175,12 @@ class Matrix:
             for row in data.get("services", [])
         ]
 
-        type_infos = [
-            TypeInfo(row["id"], row.get("label", row["id"]), row.get("description", ""))
-            for row in data.get("types", [])
+        type_infos = [TypeInfo.of(row["id"], row) for row in data.get("types", [])]
+        described = {t.id for t in type_infos}
+        type_infos += [
+            TypeInfo.of(type_)
+            for type_ in dict.fromkeys(leaf.type for leaf in leaves)
+            if type_ and type_ not in described
         ]
         stack_infos = [
             StackInfo(row["id"], row.get("label", row["id"]), row.get("icon") or "")

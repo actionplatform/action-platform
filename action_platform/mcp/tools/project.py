@@ -5,6 +5,7 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
+from action_platform.core import project_types
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.manifest import Manifest
 from action_platform.core.scaffold import identity, installer as installing
@@ -68,7 +69,9 @@ def register(mcp: Any) -> None:
 
     @tool(mcp, annotations=WRITES_LOCAL)
     def init_project(
-        type: Annotated[str, Field(description="web, library, docs, plugin, empty")],
+        type: Annotated[
+            str, Field(description=described("project type", matrix.types()))
+        ],
         name: Annotated[str, Field(description="Human name; the slug is derived.")],
         stack: str | None = None,
         template: str | None = None,
@@ -212,7 +215,7 @@ def register(mcp: Any) -> None:
     @tool(mcp, annotations=WRITES_LOCAL)
     def install_platform(
         project: ProjectDir = None,
-        type: Annotated[str, Field(description="web, library, docs, plugin")] = "web",
+        type: Annotated[str, Field(description=project_types.names())] = "web",
         language: Annotated[
             str | None,
             Field(

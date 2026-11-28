@@ -328,7 +328,7 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         (
             "p1",
             "d1",
-            {"name": "staging", "kind": "web", "criticality": "low"},
+            {"name": "staging", "criticality": "low"},
             None,
         ),
         {},

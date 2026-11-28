@@ -166,7 +166,7 @@ class ScopeRow(BaseModel):
 
 class ScopeRequest(BaseModel):
     name: str | None = None
-    kind: str = "web"
+    kind: str | None = None
     criticality: str = "low"
 
 
@@ -174,6 +174,7 @@ class Scopes(BaseModel):
     items: list[ScopeRow]
     kinds: list[str]
     criticalities: list[str]
+    default_kind: str = "web"
 
 
 class ReadinessCheck(BaseModel):

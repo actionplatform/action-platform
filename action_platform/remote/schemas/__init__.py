@@ -93,6 +93,7 @@ from action_platform.remote.schemas.matrix import (
     MatrixCloud,
     MatrixProject,
     MatrixService,
+    MatrixType,
     Version,
 )
 from action_platform.remote.schemas.project import (
@@ -120,6 +121,7 @@ __all__ = [
     "MatrixProject",
     "MatrixCloud",
     "MatrixService",
+    "MatrixType",
     "Matrix",
     "Generated",
     "Pushed",

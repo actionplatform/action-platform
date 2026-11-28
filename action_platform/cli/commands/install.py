@@ -8,13 +8,14 @@ import typer
 from rich.console import Console
 from rich.markup import escape
 
+from action_platform.core import project_types
 from action_platform.core.scaffold import installer as installing
 
 console = Console()
 
 
 def run(
-    type_: str = typer.Option("web", "--type", help="web, library, docs, plugin"),
+    type_: str = typer.Option("web", "--type", help=project_types.names()),
     language: str | None = typer.Option(
         None,
         "--language",

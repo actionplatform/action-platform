@@ -131,7 +131,14 @@ class CatalogIndexTest(ApiCase):
 
         self.assertEqual(
             matrix["types"],
-            [{"id": "web", "label": "Web application", "description": "APIs"}],
+            [
+                {
+                    "id": "web",
+                    "label": "Web application",
+                    "description": "APIs",
+                    "scope_kind": "web",
+                }
+            ],
         )
         self.assertEqual(
             matrix["stacks"][0]["icon"],

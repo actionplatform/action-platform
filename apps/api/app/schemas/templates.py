@@ -51,6 +51,7 @@ class MatrixType(BaseModel):
     id: str
     label: str
     description: str = ""
+    scope_kind: str = "web"
 
 
 class MatrixStack(BaseModel):

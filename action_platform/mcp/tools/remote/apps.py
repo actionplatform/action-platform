@@ -6,6 +6,7 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
+from action_platform.core import project_types
 from action_platform.core.exception import ActionPlatformError
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
@@ -33,7 +34,7 @@ def register(mcp: Any, remote: Remote) -> None:
         install_type: Annotated[
             str | None,
             Field(
-                description="web, library, docs, plugin or empty: install the platform (platform.toml, code quality, CI, hooks) when the repository has none"
+                description=f"{project_types.names()}: install the platform (platform.toml, code quality, CI, hooks) when the repository has none"
             ),
         ] = None,
         install_ci: Annotated[
@@ -100,7 +101,12 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(mcp, annotations=REACHES_OUT)
     def init_app(
         project: ProjectId,
-        type: Annotated[str, Field(description="web, library, docs, plugin, empty")],
+        type: Annotated[
+            str,
+            Field(
+                description=f"{project_types.names()}, or another type list_matrix offers"
+            ),
+        ],
         name: Annotated[str, Field(description="Human name; the slug is derived")],
         stack: str | None = None,
         template: str | None = None,
