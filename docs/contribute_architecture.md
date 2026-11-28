@@ -163,7 +163,7 @@ The Planner (`services/access/planner.py`) is the one place the gate reads the d
 
 While a job runs, the worker captures the library's log records and every line a plugin emits (`action_platform.logging.capture`) into `job_log`, flushed every half second; `GET jobs/{id}/logs?after=` serves them and the web follows a live run by polling.
 
-Kinds are registered in `services/jobs/handlers.py` (`register(kind, factory)`); the worker builds the table once with `JobServices` and claims with `SELECT … FOR UPDATE SKIP LOCKED`. A job is one row: kind, status, payload (the enriched body, the organization, the app, the user, `manages`), attempts, result or error — what the Deployments history shows.
+Kinds are registered in `services/jobs/handlers.py` (`register(kind, factory, locks=...)`, `locks` naming what a job holds while it runs: `workspace` for the kinds that change the app's clone, `protection`, `deploy` for one deploy or rollout step per app and scope); the worker builds the table once with `JobServices` and claims with `SELECT … FOR UPDATE SKIP LOCKED`, highest `priority` first (user work, then scheduled work, then the sync sweep and its syncs), oldest first within one, skipping organizations that already have `--org-cap` jobs running. A job is one row: kind, status, payload (the enriched body, the organization, the app, the user, `manages`), attempts, result or error — what the Deployments history shows.
 
 ### A deploy, end to end
 
