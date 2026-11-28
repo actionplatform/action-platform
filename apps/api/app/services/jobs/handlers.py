@@ -40,6 +40,7 @@ from app.services.activity import ActivityService
 from app.services.ci import CiService
 from app.services.deployments import (
     AppCiRunners,
+    AppHostCredentials,
     DeployEnv,
     DeploymentRecords,
     DeploymentsService,
@@ -168,16 +169,7 @@ class JobHandlers:
     def _app_credentials(
         self, organization: Organization | None, app: App | None
     ) -> SourceCredentials | None:
-        if app is None or organization is None:
-            return None
-
-        with self.database.session() as db:
-            directory = IntegrationsDirectory(db, self.sealer)
-            creds = directory.credentials_for(
-                organization.id, directory.app_host_id(organization.id, app)
-            )
-
-        return SourceCredentials(**creds.as_dict()) if creds else None
+        return AppHostCredentials(self.database, self.sealer).of(organization, app)
 
     def _deploy_env(
         self, organization: Organization | None, app: App | None
