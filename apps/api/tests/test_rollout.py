@@ -137,6 +137,18 @@ class CatalogTest(RolloutCase):
         self.assertEqual(
             body["safety_schema"]["properties"]["auto_rollback"]["default"], True
         )
+        blue_green = body["strategies"][2]["config_schema"]["properties"]
+        self.assertEqual(
+            {k: blue_green[k]["default"] for k in blue_green},
+            {
+                "bake_seconds": 300,
+                "keep_old_seconds": 0,
+                "block_size": 100,
+                "swap_interval_seconds": 0,
+                "monitored": True,
+                "max_failures": 0,
+            },
+        )
 
     def test_a_scope_lists_what_its_targets_support(self):
         self.ops = MockOperations({"deploy_new", "shift", "retire_old", "health"})
@@ -395,6 +407,60 @@ class RollbackTest(RolloutCase):
 
         self.assertEqual(self.deployment()["status"], "failure")
         self.assertNotIn("rollback", self.ops.called())
+
+
+class MaxFailuresTest(RolloutCase):
+    CONFIG = {"bake_seconds": 0, "block_size": 50, "max_failures": 1}
+
+    def test_a_failed_health_check_within_the_budget_is_recorded_and_the_plan_goes_on(
+        self,
+    ):
+        self.ops.answer(
+            "health",
+            OperationResult(True, "ok"),
+            OperationResult(False, "5xx above threshold"),
+            OperationResult(True, "ok"),
+        )
+
+        self.deploy(strategy="blue_green", strategy_config=self.CONFIG)
+        self.work()
+        row = self.deployment()
+
+        self.assertEqual(row["status"], "success")
+        self.assertEqual(
+            self.ops.called(),
+            ["deploy_new", "health", "shift", "health", "shift", "retire_old"],
+        )
+        self.assertEqual(self.steps(row["id"])[3], ("health", "failed"))
+        events = self.client.get(
+            f"{BASE}/deployments/{row['id']}/events", headers=self.h()
+        ).json()
+        tolerated = [e for e in events if e["kind"] == "health_tolerated"]
+        self.assertEqual(len(tolerated), 1)
+        self.assertIn("1 of 1", tolerated[0]["title"])
+        self.assertIn("5xx", tolerated[0]["detail"])
+
+    def test_one_failure_past_the_budget_rolls_back(self):
+        self.ops.answer("health", OperationResult(False, "5xx above threshold"))
+
+        self.deploy(strategy="blue_green", strategy_config=self.CONFIG)
+        self.work()
+        row = self.deployment()
+
+        self.assertEqual(row["status"], "rolled_back")
+        self.assertEqual(
+            self.ops.called(),
+            ["deploy_new", "health", "shift", "health", "rollback"],
+        )
+
+    def test_without_a_budget_the_first_failure_rolls_back(self):
+        self.ops.answer("health", OperationResult(False, "5xx"))
+
+        self.deploy(strategy="blue_green", strategy_config={"bake_seconds": 0})
+        self.work()
+
+        self.assertEqual(self.deployment()["status"], "rolled_back")
+        self.assertEqual(self.ops.called(), ["deploy_new", "health", "rollback"])
 
 
 class AbortTest(RolloutCase):

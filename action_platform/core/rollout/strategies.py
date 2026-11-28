@@ -31,13 +31,31 @@ class StepSpec:
         return {"kind": self.kind, "params": dict(self.params)}
 
 
-def integer(default: int, minimum: int, maximum: Optional[int] = None) -> dict:
+def integer(
+    default: int,
+    minimum: int,
+    maximum: Optional[int] = None,
+    title: Optional[str] = None,
+    description: Optional[str] = None,
+) -> dict:
     found: dict[str, Any] = {"type": "integer", "minimum": minimum, "default": default}
 
     if maximum is not None:
         found["maximum"] = maximum
 
-    return found
+    return {**found, **_labels(title, description)}
+
+
+def boolean(
+    default: bool, title: Optional[str] = None, description: Optional[str] = None
+) -> dict:
+    return {"type": "boolean", "default": default, **_labels(title, description)}
+
+
+def _labels(title: Optional[str], description: Optional[str]) -> dict[str, str]:
+    found = {"title": title, "description": description}
+
+    return {k: v for k, v in found.items() if v is not None}
 
 
 def schema(properties: dict[str, dict]) -> dict:
@@ -190,11 +208,20 @@ def _rolling(config: dict) -> list[StepSpec]:
 
 
 def _blue_green(config: dict) -> list[StepSpec]:
-    steps = [
-        StepSpec("deploy_new", {"weight": 0}),
-        StepSpec("health"),
-        StepSpec("shift", {"weight": 100}),
-    ]
+    """Traffic moves `block_size` percent per swap; between swaps the plan waits `swap_interval_seconds` and, when `monitored`, checks health, so every swap follows a health check."""
+    block, interval = config["block_size"], config["swap_interval_seconds"]
+    steps = [StepSpec("deploy_new", {"weight": 0}), StepSpec("health")]
+    weight = 0
+
+    while weight < 100:
+        weight = min(100, weight + block)
+        steps.append(StepSpec("shift", {"weight": weight}))
+
+        if weight < 100 and interval > 0:
+            steps.append(StepSpec("pause", {"seconds": interval, "reason": "swap"}))
+
+        if weight < 100 and config["monitored"]:
+            steps.append(StepSpec("health"))
 
     if config["bake_seconds"] > 0:
         steps.append(
@@ -275,11 +302,37 @@ STRATEGIES: dict[str, Strategy] = {
         Strategy(
             "blue_green",
             "Blue-green",
-            "Start the new version beside the old one, check it, move all traffic at once, keep the old one until the bake ends.",
+            "Start the new version beside the old one, check it, move traffic to it a block at a time (all at once by default), keep the old one until the bake ends.",
             schema(
                 {
                     "bake_seconds": integer(300, 0),
                     "keep_old_seconds": integer(0, 0),
+                    "block_size": integer(
+                        100,
+                        1,
+                        100,
+                        "Block size (%)",
+                        "Share of traffic moved per swap; 100 moves it all at once.",
+                    ),
+                    "swap_interval_seconds": integer(
+                        0,
+                        0,
+                        None,
+                        "Swap interval (seconds)",
+                        "How long to wait between swaps.",
+                    ),
+                    "monitored": boolean(
+                        True,
+                        "Monitored",
+                        "Check health after every swap, not only before the first.",
+                    ),
+                    "max_failures": integer(
+                        0,
+                        0,
+                        None,
+                        "Max failures",
+                        "Failed health checks tolerated before the deployment fails.",
+                    ),
                 }
             ),
             ("deploy_new", "health", "shift", "retire_old"),

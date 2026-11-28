@@ -397,6 +397,9 @@ class Rollout:
         if row.status == "rolling_back":
             return True
 
+        if step.kind == "health" and self._tolerated(store, row, detail):
+            return True
+
         safety = validate_safety(loads(row.safety, {}))
 
         if (
@@ -411,6 +414,28 @@ class Rollout:
         self._end(store, row, "failure", f"{step.kind} failed: {detail}")
 
         return False
+
+    @staticmethod
+    def _tolerated(store: RolloutStore, row: Deployment, detail: str) -> bool:
+        """Whether the failed health checks so far stay within the strategy's `max_failures`; a tolerated one is recorded as an event and the plan goes on."""
+        budget = int(loads(row.strategy_config, {}).get("max_failures") or 0)
+        failed = sum(
+            1
+            for s in store.steps(row.id)
+            if s.kind == "health" and s.status == "failed"
+        )
+
+        if failed > budget:
+            return False
+
+        store.event(
+            row,
+            "health_tolerated",
+            f"{row.version} to {row.stage}: health failure {failed} of {budget} tolerated",
+            detail,
+        )
+
+        return True
 
     def _approval(
         self, store: RolloutStore, row: Deployment, step: DeploymentStep
