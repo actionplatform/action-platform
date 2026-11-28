@@ -43,9 +43,9 @@ const LANGUAGES = [
   { value: "none", label: "No language" },
 ];
 
-export function AdoptionView({ projectId, rows, canManage, options }: { projectId: string; rows: AdoptionRow[]; canManage: boolean; options: Options }) {
+export function AdoptionView({ projectId, rows, canManage, options, only }: { projectId: string; rows: AdoptionRow[]; canManage: boolean; options: Options; only?: string }) {
   const router = useRouter();
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(rows.filter(selectable).map((r) => r.app_id)));
+  const [picked, setPicked] = useState<Set<string>>(() => new Set(rows.filter((r) => selectable(r) && (!only || r.app_id === only)).map((r) => r.app_id)));
   const [type, setType] = useState(options.types.find((t) => t.id === "web")?.id ?? options.types[0]?.id ?? "web");
   const [ci, setCi] = useState("");
   const [language, setLanguage] = useState("");

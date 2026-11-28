@@ -38,6 +38,7 @@ export type AppView = {
   can: Grants;
   type: string | null;
   language: string | null;
+  installed: boolean;
 };
 
 const SOURCES: Record<string, string> = { github: "GitHub", gitlab: "GitLab", bitbucket: "Bitbucket", generic: "Git" };
@@ -94,5 +95,6 @@ export function toView(input: { projectId: string; projectName: string; projectS
     can: input.grants,
     type: meta.type ?? null,
     language: meta.language ?? null,
+    installed: !!meta.type,
   };
 }

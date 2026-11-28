@@ -70,6 +70,13 @@ describe("AdoptionView", () => {
     expect(startInstall).toHaveBeenCalledWith("p1", { apps: ["a-shop", "a-docs", "a-new"], type: "web", ci: null, language: null, code: "platform", dry_run: true });
   });
 
+  it("picks only the app it was opened for", async () => {
+    render(<AdoptionView projectId="p1" rows={rows} canManage options={{ types: [{ id: "web", label: "Web" }] }} only="a-shop" />);
+    fireEvent.click(screen.getByRole("button", { name: /install selected/i }));
+    await waitFor(() => expect(startInstall).toHaveBeenCalled());
+    expect(startInstall).toHaveBeenCalledWith("p1", { apps: ["a-shop"], type: "web", ci: null, language: null, code: "platform", dry_run: true });
+  });
+
   it("asks for a role that manages projects before installing", () => {
     render(<AdoptionView projectId="p1" rows={rows} canManage={false} options={{ types: [] }} />);
     expect(screen.queryByRole("button", { name: /install selected/i })).toBeNull();

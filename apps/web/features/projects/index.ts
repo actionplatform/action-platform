@@ -1,5 +1,5 @@
 export { AppHeader } from "./app-header";
-export { AppErrorState } from "./app-states";
+export { AppErrorState, NotInstalledBanner } from "./app-states";
 export { CommitsCard } from "./commits-card";
 export { DangerIcon, DeleteAppDialog } from "./delete-app-dialog";
 export { DeleteRepositoryOption } from "./delete-repository-option";
