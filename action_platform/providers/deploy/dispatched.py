@@ -308,3 +308,6 @@ class UnverifiedTarget(DeployTarget):
 
     def deploy(self, ctx: Context) -> DeployResult:
         raise DeployError(f"{self.name} is deployed by its job, not by a provider")
+
+    def url(self, version: str, stage: str | None = None) -> str | None:
+        return None
