@@ -53,7 +53,13 @@ class SourceGitlab(SourceHost):
     def _id(self) -> str:
         return urllib.parse.quote(self.repo, safe="")
 
-    def _rest(self, method: str, path: str, body: dict | None = None):
+    def _rest(
+        self,
+        method: str,
+        path: str,
+        body: dict | None = None,
+        ok: tuple[int, ...] = (200, 201, 204),
+    ):
         self._require_credentials()
 
         return rest.call(
@@ -61,6 +67,7 @@ class SourceGitlab(SourceHost):
             f"{self.api}{path}",
             {"authorization": f"Bearer {self.token}"},
             body,
+            ok,
         )
 
     def detect(self, remote_url: str) -> bool:
@@ -97,11 +104,33 @@ class SourceGitlab(SourceHost):
         return data.get("http_url_to_repo") or f"{self.web}/{repo}.git"
 
     def delete_repository(self, repo: str) -> None:
+        path = f"/projects/{urllib.parse.quote(repo, safe='')}"
+
         try:
-            self._rest("DELETE", f"/projects/{urllib.parse.quote(repo, safe='')}")
+            project = self._rest("GET", path) or {}
+            path = f"/projects/{project.get('id', urllib.parse.quote(repo, safe=''))}"
+            self._rest("DELETE", path, ok=(200, 202, 204))
         except ProviderError as e:
             if "→ 404" not in str(e):
                 raise
+            return
+
+        try:
+            scheduled = self._rest("GET", path) or {}
+
+            if scheduled.get("marked_for_deletion_on") and scheduled.get(
+                "path_with_namespace"
+            ):
+                full_path = urllib.parse.quote(
+                    scheduled["path_with_namespace"], safe=""
+                )
+                self._rest(
+                    "DELETE",
+                    f"{path}?permanently_remove=true&full_path={full_path}",
+                    ok=(200, 202, 204),
+                )
+        except ProviderError:
+            return
 
     def create_tag(self, ctx: Context, tag: str) -> None:
         return None
