@@ -5,18 +5,25 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Panel, PanelHeader } from "@/components/ui/panel";
-import { renameOrganization } from "./actions";
+import { updateOrganization } from "./actions";
+
+const SLUG = /^[a-z0-9][a-z0-9-]*[a-z0-9]$/;
 
 export function OrganizationCard({ name, slug, role, canManage }: { name: string; slug: string; role: string; canManage: boolean }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(name);
+  const [draftSlug, setDraftSlug] = useState(slug);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const trimmed = draft.trim();
-  const valid = trimmed.length >= 1 && trimmed.length <= 100;
+  const nextSlug = draftSlug.trim();
+  const slugChanged = nextSlug !== slug;
+  const valid = trimmed.length >= 1 && trimmed.length <= 100 && nextSlug.length >= 2 && nextSlug.length <= 63 && SLUG.test(nextSlug);
+  const changed = trimmed !== name || slugChanged;
 
   function open() {
     setDraft(name);
+    setDraftSlug(slug);
     setError(null);
     setEditing(true);
   }
@@ -24,7 +31,7 @@ export function OrganizationCard({ name, slug, role, canManage }: { name: string
   function save() {
     start(async () => {
       setError(null);
-      const r = await renameOrganization(trimmed);
+      const r = await updateOrganization({ ...(trimmed !== name ? { name: trimmed } : {}), ...(slugChanged ? { slug: nextSlug } : {}) });
       if (r.ok) setEditing(false);
       else setError(r.error);
     });
@@ -37,10 +44,18 @@ export function OrganizationCard({ name, slug, role, canManage }: { name: string
         aside={canManage && !editing ? <Button size="sm" variant="outline" onClick={open}><Pencil className="size-3.5" strokeWidth={1.75} /> Edit</Button> : undefined}
       />
       {editing ? (
-        <form className="p-4" onSubmit={(e) => { e.preventDefault(); if (valid && trimmed !== name) save(); }}>
-          <Field label="Name"><Input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={100} autoFocus required /></Field>
+        <form className="p-4" onSubmit={(e) => { e.preventDefault(); if (valid && changed) save(); }}>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Name"><Input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={100} autoFocus required /></Field>
+            <Field label="Slug" hint="Lowercase letters, digits and hyphens."><Input value={draftSlug} onChange={(e) => setDraftSlug(e.target.value)} maxLength={63} className="font-mono" required /></Field>
+          </div>
+          {slugChanged && (
+            <div className="mt-3 rounded-md border border-border px-3 py-2 text-[13px] text-secondary">
+              Links and scripts that use <span className="font-mono text-foreground">{slug}</span> keep working: the old slug stays as an alias of this organization. It cannot be taken by another organization.
+            </div>
+          )}
           <div className="mt-3 flex items-center gap-2">
-            <Button size="sm" type="submit" disabled={pending || !valid || trimmed === name}>{pending ? "Saving…" : "Save"}</Button>
+            <Button size="sm" type="submit" disabled={pending || !valid || !changed}>{pending ? "Saving…" : "Save"}</Button>
             <Button size="sm" type="button" variant="outline" disabled={pending} onClick={() => setEditing(false)}>Cancel</Button>
           </div>
           {error && <div className="mt-3 rounded-md border border-foreground px-3 py-2 text-sm">{error}</div>}
