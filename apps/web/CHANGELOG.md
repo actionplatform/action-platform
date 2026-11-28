@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.45.0 — 2026-11-28
+
+### Features
+- **web:** each rollout step on the deployment page opens its own live log: the running step is open, finished steps load on expand (#816)
+
+### Bug Fixes
+- **web:** plain wording and filters for the protection rule counts (#808)
+
 ## v0.44.0 — 2026-11-28
 
 ### Features
