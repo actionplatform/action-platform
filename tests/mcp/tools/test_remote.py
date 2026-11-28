@@ -92,6 +92,7 @@ QUEUED = {"job": "j1", "poll": "/api/v1/jobs/j1", "status": "queued"}
 SHAPES.update(
     {
         "scopes": SCOPES,
+        "create_scope": SCOPES,
         "update_scope": SCOPES,
         "delete_scope": SCOPES,
         "check_readiness": {"jobs": ["j1"], "readiness": []},
@@ -321,6 +322,18 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         {},
     ),
     ("list_scopes", {"id": "a1"}, "scopes", ("p1", "d1", None), {}),
+    (
+        "create_scope",
+        {"id": "a1", "name": "staging"},
+        "create_scope",
+        (
+            "p1",
+            "d1",
+            {"name": "staging", "kind": "web", "criticality": "low"},
+            None,
+        ),
+        {},
+    ),
     (
         "update_scope",
         {"id": "a1", "name": "prod", "criticality": "critical"},

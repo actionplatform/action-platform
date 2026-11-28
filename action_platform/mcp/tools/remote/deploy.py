@@ -129,6 +129,7 @@ def register(mcp: Any, remote: Remote) -> None:
             project.id,
             app.id,
             {"name": name, "kind": kind, "criticality": criticality},
+            org_of(project),
         )
 
     @tool(mcp, annotations=REACHES_OUT)

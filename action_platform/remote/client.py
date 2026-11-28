@@ -556,9 +556,14 @@ class Remote:
             ),
         )
 
-    def create_scope(self, project: str, app: str, body: dict) -> Scopes:
+    def create_scope(
+        self, project: str, app: str, body: dict, organization: Optional[str] = None
+    ) -> Scopes:
         return _as(
-            Scopes, self._call("POST", f"projects/{project}/apps/{app}/scopes", body)
+            Scopes,
+            self._call(
+                "POST", f"projects/{project}/apps/{app}/scopes", body, organization
+            ),
         )
 
     def update_scope(
