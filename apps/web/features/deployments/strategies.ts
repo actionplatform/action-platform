@@ -22,6 +22,7 @@ export type DeploymentStep = {
   position: number;
   kind: string;
   status: string;
+  job_id?: string | null;
   params?: Record<string, unknown> | null;
   started_at?: string | null;
   finished_at?: string | null;
