@@ -29,7 +29,7 @@ What the platform says when it refuses something, what it means and what to do. 
 
 ## Deploys
 
-**`a deploy to <scope> is already queued|running; wait for it to finish`** (`409`) — one deploy per scope at a time; the web disables the button meanwhile. Deploy to another scope or wait ([deployments](concept_deployments.md#stages)). Deleting a scope while a deploy to it runs answers `a deploy to <name> is running; wait for it to finish`.
+**A deploy stays queued** — one deploy per scope runs at a time; the next one starts when the running deploy or rollout to that scope finishes ([deployments](concept_deployments.md#stages)). Deleting a scope while a deploy to it runs answers `a deploy to <name> is running; wait for it to finish`.
 
 **`a deploy ships a release: pass the version to deploy, or check out a release tag`** / **`no release 'X.Y.Z': tags are … — release first`** — nothing to deploy. Create a release first; the web's Deploy card lists the releases and stays empty until there is one.
 

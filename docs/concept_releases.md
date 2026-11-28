@@ -65,7 +65,7 @@ The hosted API syncs the workspace before step 1 (fetch, fast-forward, and a mov
 
 A deploy names a version — `action-platform deploy --version X.Y.Z`, the `version` field of `POST /api/v1/apps/{id}/deploy`, the release picked in the web — or takes the tag HEAD sits on; anything else is refused. The tag is checked out for the build and the deploy, so what runs in the cloud is always a commit the release process produced, reproducible from the tag alone.
 
-One deploy at a time per scope: while a deploy to a scope is queued or running, the API refuses another for the same scope with `409`. The stack and the clone are touched by one job at a time; another scope goes ahead. On the platform a deploy never carries a cloud key: the worker signs a token about the app and the target exchanges it for credentials — see [identity](concept_identity.md).
+One deploy at a time per scope: a deploy to a scope where another one is queued or running is queued behind it and starts when it finishes; another scope goes ahead. On the platform a deploy never carries a cloud key: the worker signs a token about the app and the target exchanges it for credentials — see [identity](concept_identity.md).
 
 ## Readiness
 
