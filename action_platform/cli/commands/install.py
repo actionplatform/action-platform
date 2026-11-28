@@ -19,7 +19,7 @@ def run(
     language: str | None = typer.Option(
         None,
         "--language",
-        help="python, go, node, php, java, rust, ruby (default: detected)",
+        help="python, go, node, php, java, rust, ruby, csharp, elixir, swift, scala (default: detected)",
     ),
     ci: str | None = typer.Option(
         None,

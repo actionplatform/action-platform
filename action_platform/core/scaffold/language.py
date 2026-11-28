@@ -8,6 +8,12 @@ MARKERS = [
     ("pyproject.toml", "python"),
     ("go.mod", "go"),
     ("composer.json", "php"),
+    ("mix.exs", "elixir"),
+    ("Package.swift", "swift"),
+    ("build.sbt", "scala"),
+    ("*.sln", "csharp"),
+    ("*.slnx", "csharp"),
+    ("*.csproj", "csharp"),
     ("package.json", "node"),
     ("pom.xml", "java"),
     ("Cargo.toml", "rust"),
@@ -32,6 +38,12 @@ EXTENSIONS = {
     ".kt": "java",
     ".rs": "rust",
     ".rb": "ruby",
+    ".cs": "csharp",
+    ".ex": "elixir",
+    ".exs": "elixir",
+    ".swift": "swift",
+    ".scala": "scala",
+    ".sc": "scala",
 }
 
 SKIP_DIRS = {
@@ -49,8 +61,8 @@ SKIP_DIRS = {
 class LanguageDetector:
     """By manifest file first (pyproject.toml, go.mod, composer.json…), then by the most common source extension.
 
-    A package.json does not outweigh sources: composer.json comes before it, and without one,
-    a language with more source files than node wins over it.
+    A package.json does not outweigh sources: another language's manifest comes before it,
+    and without one, a language with more source files than node wins over it.
     """
 
     def __init__(self, root: Path) -> None:
@@ -58,7 +70,7 @@ class LanguageDetector:
 
     def by_marker(self) -> str:
         for marker, language in MARKERS:
-            if (self.root / marker).exists():
+            if any(self.root.glob(marker)):
                 return language
 
         return ""
