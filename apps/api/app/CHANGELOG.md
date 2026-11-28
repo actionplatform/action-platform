@@ -1,3 +1,9 @@
+## v0.56.2 — 2026-11-28
+
+### Changes
+- **api:** imports the library's new module paths (`action_platform.runtime`, `core.security`, `core.flow.local`/`hosted`) (#802)
+- **api:** code style follows ruff I, B, UP and SIM (#799)
+
 ## v0.56.1 — 2026-11-28
 
 ### Fixes
