@@ -221,3 +221,16 @@ class BootTest(TempCase):
 
         with self.assertRaisesRegex(ConfigError, "AP_DATABASE_URL"):
             build(database_url="")
+
+
+class MigrationChainTest(unittest.TestCase):
+    def test_the_migrations_have_a_single_head(self):
+        from alembic.config import Config
+        from alembic.script import ScriptDirectory
+
+        from app.core.db.database import MIGRATIONS
+
+        config = Config()
+        config.set_main_option("script_location", str(MIGRATIONS))
+
+        self.assertEqual(len(ScriptDirectory.from_config(config).get_heads()), 1)

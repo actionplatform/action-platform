@@ -3,6 +3,8 @@ name: Code Quality
 on:
   pull_request:
     branches: ["main", "master", "develop"]
+  push:
+    branches: ["master"]
   workflow_dispatch:
 
 jobs:
@@ -11,8 +13,8 @@ jobs:
     permissions:
       pull-requests: read
     outputs:
-      api: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.api == 'true' }}
-      web: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.web == 'true' }}
+      api: ${{ github.event_name != 'pull_request' || steps.filter.outputs.api == 'true' }}
+      web: ${{ github.event_name != 'pull_request' || steps.filter.outputs.web == 'true' }}
     steps:
       - uses: actions/checkout@v5
       - id: filter
