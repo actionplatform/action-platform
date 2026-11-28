@@ -46,7 +46,7 @@ describe("ScopesTable", () => {
   });
 
   it("asks before deleting and deletes the chosen scope", async () => {
-    actions.deleteScope.mockResolvedValue({ ok: true, data: { items: [], kinds: [], criticalities: [] } });
+    actions.deleteScope.mockResolvedValue({ ok: true, data: { items: [], kinds: [], criticalities: [], default_kind: "web" } });
     const t = table(true);
     fireEvent.click(t.getByRole("button", { name: "Actions for prod" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));

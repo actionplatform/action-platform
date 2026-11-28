@@ -3177,6 +3177,9 @@ export interface components {
             files: string[];
             clean: boolean;
         };
+        CheckedOut: {
+            branch: string;
+        };
         CheckoutRequest: {
             branch: string;
         };
@@ -3990,6 +3993,7 @@ export interface components {
             id: string;
             label: string;
             description: string;
+            scope_kind: string;
         };
         Me: {
             user: {
@@ -4485,7 +4489,7 @@ export interface components {
         };
         ScopeRequest: {
             name?: string | null;
-            kind: string;
+            kind?: string | null;
             criticality: string;
         };
         ScopeRow: {
@@ -4506,6 +4510,7 @@ export interface components {
             items: components["schemas"]["ScopeRow"][];
             kinds: string[];
             criticalities: string[];
+            default_kind: string;
         };
         ServiceAudit: {
             service: string;
@@ -9575,9 +9580,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CheckedOut"];
                 };
             };
             422: {
@@ -11338,9 +11341,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["CheckedOut"];
                 };
             };
             422: {

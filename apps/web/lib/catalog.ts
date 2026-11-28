@@ -1,4 +1,4 @@
-import { BookOpen, Bot, Cloud, Cog, FileBox, GitFork, Globe, type LucideIcon, Package, Puzzle, Timer } from "lucide-react";
+import { BookOpen, Bot, Cloud, Cog, FileBox, GitFork, Globe, LayoutTemplate, type LucideIcon, Monitor, Package, Puzzle, Smartphone, SquareTerminal, Timer } from "lucide-react";
 import type { Matrix } from "./api";
 
 export type Leaf = Matrix["projects"][number];
@@ -7,7 +7,11 @@ export type StackMeta = { id: string; label: string; icon: string | null };
 
 export const TYPE_ICONS: Record<string, LucideIcon> = {
   web: Globe,
+  static: LayoutTemplate,
   library: Package,
+  cli: SquareTerminal,
+  mobile: Smartphone,
+  desktop: Monitor,
   automation: Cog,
   job: Timer,
   worker: Cog,

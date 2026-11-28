@@ -18,14 +18,14 @@ export function ScopeForm({ projectId, appId, base, vocabulary, scope = null, ca
   projectId: string;
   appId: string;
   base: string;
-  vocabulary: Pick<Scopes, "kinds" | "criticalities">;
+  vocabulary: Pick<Scopes, "kinds" | "criticalities" | "default_kind">;
   scope?: Scope | null;
   canEdit: boolean;
 }) {
   const router = useRouter();
   const editing = scope !== null;
   const [name, setName] = useState(scope?.name ?? "");
-  const [kind, setKind] = useState(scope?.kind ?? "web");
+  const [kind, setKind] = useState(scope?.kind ?? vocabulary.default_kind);
   const [criticality, setCriticality] = useState<Criticality>((scope?.criticality as Criticality) ?? "low");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -55,7 +55,7 @@ export function ScopeForm({ projectId, appId, base, vocabulary, scope = null, ca
         <ActionField label="Name" hint={<Hint text="Unique within the app: dev, staging, prod-eu, nightly-jobs. The plugin sees it as the stage — aws/lambda names the stack <prefix>-<name>." />}>
           <Input className="h-[42px] rounded-[7px] font-mono" value={name} onChange={(e) => setName(e.target.value)} placeholder="staging" disabled={editing || !canEdit} autoFocus={!editing} />
         </ActionField>
-        <ActionField label="Kind" hint={<Hint text="What runs there: web answers HTTP, job runs to completion, worker consumes a queue, static is files behind a CDN, library is published to a registry." />}>
+        <ActionField label="Kind" hint={<Hint text="What runs there: web answers HTTP, job runs to completion, worker consumes a queue, static is files behind a CDN, library is published to a registry or released as binaries or app builds. A new scope starts on the kind of the app's project type." />}>
           <Select size="lg" mono value={kind} onChange={setKind} options={vocabulary.kinds.map((k) => ({ value: k, label: k }))} disabled={!canEdit} />
         </ActionField>
         <ActionField label="Criticality" hint={<Hint text={meta.hint} />}>

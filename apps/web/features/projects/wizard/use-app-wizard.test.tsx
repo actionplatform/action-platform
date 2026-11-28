@@ -16,7 +16,7 @@ const matrix: Matrix = {
   clouds: [{ name: "aws/lambda", types: ["web"], languages: ["python"], description: "", source: "official" }],
   services: [],
   sources: [],
-  types: [{ id: "web", label: "Web", description: "" }, { id: "empty", label: "Empty", description: "" }],
+  types: [{ id: "web", label: "Web", description: "", scope_kind: "web" }, { id: "empty", label: "Empty", description: "", scope_kind: "web" }],
   stacks: [{ id: "python", label: "Python" }, { id: "node", label: "Node" }],
 };
 
