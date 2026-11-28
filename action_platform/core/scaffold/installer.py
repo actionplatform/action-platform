@@ -3,12 +3,9 @@
 from __future__ import annotations
 
 import json
-import re
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
-
-import tomllib
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.files import CHANGELOG_FILE, CONFIG_FILE
@@ -16,6 +13,14 @@ from action_platform.core.flow.local.repository import Repository
 from action_platform.core.manifest import toml_str
 from action_platform.core.release.components import parse as parse_components
 from action_platform.core.scaffold.catalog import Matrix, load_matrix
+from action_platform.core.scaffold.existing import (
+    CI_MARKERS,
+    ci_for_remote,
+    ci_in_repository,
+    declared_ci,
+    declared_components,
+    source_host_of,
+)
 from action_platform.core.scaffold.language import detect_language
 from action_platform.core.scaffold.seed import Seed, changelog_style, seed
 from action_platform.core.wiring import slot, wired
@@ -30,12 +35,6 @@ CI_FILES = {
     "none": [],
 }
 
-CI_MARKERS = {
-    "jenkins": "Jenkinsfile",
-    "gitlab": ".gitlab-ci.yml",
-    "bitbucket": "bitbucket-pipelines.yml",
-    "github": ".github/workflows",
-}
 
 JENKINS_STAGES = """library identifier: 'ci-jenkins@v1',
         retriever: modernSCM([$class: 'GitSCMSource',
@@ -131,7 +130,7 @@ class Installer:
             raise InstallError(f"{self.root} is not a git repository")
 
         detected = ci_in_repository(self.root)
-        ci = self.requested_ci or _existing_ci(self.root)
+        ci = self.requested_ci or declared_ci(self.root)
 
         if not ci and len(detected) > 1:
             raise InstallError(
@@ -139,7 +138,7 @@ class Installer:
                 "pass --ci with the one the platform's checks belong to, or --ci none"
             )
 
-        ci = ci or (detected[0] if detected else _ci_for_remote(self.repo))
+        ci = ci or (detected[0] if detected else ci_for_remote(self.repo))
         language = (
             ""
             if self.requested_language == "none"
@@ -201,7 +200,7 @@ class Installer:
 
     def _seed(self, plan: Plan, dry_run: bool) -> None:
         """LAST_VERSION of the root and of every component an existing platform.toml declares, each from its own tags, manifest or CHANGELOG."""
-        for component in parse_components(_existing_components(self.root)).values():
+        for component in parse_components(declared_components(self.root)).values():
             try:
                 found, warnings = seed(
                     self.repo, component, self.version if component.root else None
@@ -271,64 +270,10 @@ def _language_of(leaf_dir: Path) -> str:
         return ""
 
 
-def _ci_for_remote(repo: Repository) -> str:
-    """The CI that matches where the repository lives: GitLab CI, Bitbucket Pipelines, else GitHub Actions."""
-    remote = repo.remote_url()
-
-    if "gitlab" in remote:
-        return "gitlab"
-
-    if "bitbucket" in remote:
-        return "bitbucket"
-
-    return "github"
-
-
-def ci_in_repository(root: Path) -> list[str]:
-    """The CIs the repository already has, from their files."""
-    found = [
-        kind
-        for kind, marker in CI_MARKERS.items()
-        if kind != "github" and (root / marker).is_file()
-    ]
-    workflows = root / CI_MARKERS["github"]
-
-    if workflows.is_dir() and any(
-        p.suffix in (".yml", ".yaml") for p in workflows.iterdir()
-    ):
-        found.append("github")
-
-    return found
-
-
-def _existing_components(root: Path) -> dict:
-    path = root / CONFIG_FILE
-
-    if not path.exists():
-        return {}
-
-    try:
-        return tomllib.loads(path.read_text()).get("components", {})
-    except tomllib.TOMLDecodeError:
-        return {}
-
-
-def _existing_ci(root: Path) -> str | None:
-    path = root / CONFIG_FILE
-
-    if not path.exists():
-        return None
-
-    try:
-        return tomllib.loads(path.read_text()).get("project", {}).get("ci") or None
-    except tomllib.TOMLDecodeError:
-        return None
-
-
 def _platform_toml(
     repo: Repository, type_: str, language: str, ci: str, name: str | None = None
 ) -> str:
-    kind, slug, base_url = _source_host(repo.remote_url())
+    kind, slug, base_url = source_host_of(repo.remote_url())
     name = name or (slug.rsplit("/", 1)[-1] if slug else repo.path.name)
     text = f"[project]\nname = {toml_str(name)}\ntype = {toml_str(type_)}\nci = {toml_str(ci)}\nlanguage = {toml_str(language)}\n"
 
@@ -341,33 +286,6 @@ def _platform_toml(
     text += '\n[release]\nstrategy = "semver"\nchangelog = "conventional"\n'
 
     return text
-
-
-def _source_host(remote: str) -> tuple[str, str, str]:
-    """The source host a remote URL points at — kind, `owner/name` path and, for a self-hosted GitLab, its base URL; empty when it is none the platform knows."""
-    found = re.match(
-        r"^(?:[a-z+]+://)?(?:[^@/]+@)?(?P<host>[^:/]+)(?::\d+)?[:/](?P<path>.+?)(?:\.git)?/?$",
-        remote.strip(),
-    )
-
-    if not found:
-        return "", "", ""
-
-    host, path = found.group("host").lower(), found.group("path").strip("/")
-
-    if host == "github.com":
-        return "github", path, ""
-
-    if host == "bitbucket.org":
-        return "bitbucket", path, ""
-
-    if host == "gitlab.com":
-        return "gitlab", path, ""
-
-    if "gitlab" in host:
-        return "gitlab", path, f"https://{host}"
-
-    return "", "", ""
 
 
 def _write(plan: Plan, rel: str, content: str, dry_run: bool) -> None:
