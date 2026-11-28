@@ -1,3 +1,8 @@
+## v0.57.2 — 2026-11-28
+
+### Bug Fixes
+- **api:** adding an already registered repository with an install no longer removes its registry entry when the install fails, and an entry whose clone this process lacks is cloned before installing; an imported app stays in `list_apps` (#895)
+
 ## v0.57.1 — 2026-11-28
 
 ### Changes
