@@ -12,6 +12,7 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.naming import aws_prefix
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
 from app.core.db.models import SigningKey
@@ -179,14 +180,14 @@ def aws_session_tags(
     app: str | None = None,
     **_: Any,
 ) -> dict[str, Any]:
-    """The session tags STS copies from a token for one app: `action-platform:prefix` = `ap-<org>-<project>-<app>`, the prefix a connected account's deploy role and boundary scope every resource by. Nothing for a token about a whole organization."""
+    """The session tags STS copies from a token for one app: `action-platform:prefix` = `ap-<org>-<project>-<app>` fitted by `aws_prefix`, the prefix a connected account's deploy role and boundary scope every resource by. Nothing for a token about a whole organization."""
     if not (organization and project and app):
         return {}
 
     return {
         AWS_TAGS: {
             "principal_tags": {
-                "action-platform:prefix": [f"ap-{organization}-{project}-{app}"]
+                "action-platform:prefix": [aws_prefix(organization, project, app)]
             }
         }
     }

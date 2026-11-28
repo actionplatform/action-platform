@@ -88,6 +88,22 @@ class IdentityTest(GateCase):
         )
         self.assertNotIn("https://aws.amazon.com/tags", other)
 
+    def test_a_long_app_is_tagged_with_its_fitted_prefix(self):
+        tags = aws_session_tags(
+            organization="actionplatform-playground",
+            project="playground-web",
+            app="web-python-flask",
+        )
+
+        self.assertEqual(
+            tags["https://aws.amazon.com/tags"]["principal_tags"],
+            {
+                "action-platform:prefix": [
+                    "ap-actionplatform-playground-playground-web-we-3b2cd3"
+                ]
+            },
+        )
+
     def test_a_token_about_the_whole_organization_carries_no_session_tag(self):
         self.assertEqual(aws_session_tags(organization="acme"), {})
         self.assertEqual(aws_session_tags(organization="acme", project="shop"), {})
