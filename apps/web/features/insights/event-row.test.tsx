@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { eventKind } from "@/lib/insights";
 import { eventHref } from "./event-row";
 
 describe("eventHref", () => {
@@ -9,15 +8,6 @@ describe("eventHref", () => {
     expect(at("deployment")).toBe("/projects/p1/apps/a1/deployments");
     expect(at("ci_run")).toBe("/projects/p1/apps/a1/pipelines");
     expect(at("pull_request")).toBe("/projects/p1/apps/a1");
-    expect(at("protection")).toBe("/projects/p1/apps/a1/activity?kind=protection");
-  });
-});
-
-describe("eventKind", () => {
-  it("accepts only the kinds the API filters on", () => {
-    expect(eventKind("release")).toBe("release");
-    expect(eventKind(["deployment", "release"])).toBe("deployment");
-    expect(eventKind("audit")).toBeNull();
-    expect(eventKind(undefined)).toBeNull();
+    expect(at("protection")).toBe("/projects/p1/apps/a1/settings");
   });
 });

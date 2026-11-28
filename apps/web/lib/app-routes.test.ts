@@ -22,11 +22,12 @@ describe("app redirects", () => {
     expect(redirect("/projects/p1/apps/a1/settings/scopes/new")).toBe("/projects/p1/apps/a1/scopes/new");
     expect(redirect("/projects/p1/apps/a1/settings/scopes/prod")).toBe("/projects/p1/apps/a1/scopes/prod");
     expect(redirect("/projects/p1/apps/a1/configuration")).toBe("/projects/p1/apps/a1/settings?tab=deploy");
+    expect(redirect("/projects/p1/apps/a1/activity")).toBe("/projects/p1/apps/a1");
     expect(redirect("/projects/p1/apps/a1/activity/new")).toBe("/projects/p1/apps/a1/pull-requests/new");
   });
 
   it("leave the tabs that stay where they are", () => {
-    for (const tab of ["", "/activity", "/releases", "/scopes", "/scopes/new", "/deployments", "/settings", "/pull-requests/new"]) {
+    for (const tab of ["", "/releases", "/scopes", "/scopes/new", "/deployments", "/settings", "/pull-requests/new"]) {
       expect(redirect(`/projects/p1/apps/a1${tab}`)).toBeNull();
     }
   });
