@@ -1,0 +1,158 @@
+"""The organization: projects, teams, members, invitations, plugin options, identity tokens."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from action_platform.remote.resources.base import (
+    Resource,
+    _as,
+    _segment,
+)
+from action_platform.remote.schemas import (
+    Created,
+    InvitationRow,
+    MemberRow,
+    Ok,
+    OrganizationRow,
+    PluginOptions,
+    ProjectRow,
+    TeamRow,
+)
+
+
+class DirectoryAPI(Resource):
+    def organizations(self) -> list[OrganizationRow]:
+        return _as(list[OrganizationRow], self._call("GET", "organizations"))
+
+    def projects(self, organization: str | None = None) -> list[ProjectRow]:
+        return _as(list[ProjectRow], self._call("GET", "projects", None, organization))
+
+    def teams(self, organization: str | None = None) -> list[TeamRow]:
+        return _as(list[TeamRow], self._call("GET", "teams", None, organization))
+
+    def members(self, organization: str | None = None) -> list[MemberRow]:
+        return _as(list[MemberRow], self._call("GET", "members", None, organization))
+
+    def create_project(
+        self, name: str, description: str = "", organization: str | None = None
+    ) -> Created:
+        return _as(
+            Created,
+            self._call(
+                "POST",
+                "projects",
+                {"name": name, "description": description},
+                organization,
+            ),
+        )
+
+    def create_team(
+        self, name: str, description: str = "", organization: str | None = None
+    ) -> Created:
+        return _as(
+            Created,
+            self._call(
+                "POST",
+                "teams",
+                {"name": name, "description": description},
+                organization,
+            ),
+        )
+
+    def add_team_member(
+        self, team_id: str, user_id: str, organization: str | None = None
+    ) -> Ok:
+        return _as(
+            Ok,
+            self._call(
+                "POST",
+                f"teams/{_segment(team_id)}/members",
+                {"user_id": user_id},
+                organization,
+            ),
+        )
+
+    def assign_project_team(
+        self,
+        project_id: str,
+        team_id: str | None,
+        organization: str | None = None,
+    ) -> Ok:
+        return _as(
+            Ok,
+            self._call(
+                "PUT",
+                f"projects/{_segment(project_id)}/team",
+                {"team_id": team_id},
+                organization,
+            ),
+        )
+
+    def remove_team_member(
+        self, team_id: str, user_id: str, organization: str | None = None
+    ) -> None:
+        self._call("DELETE", f"teams/{team_id}/members/{user_id}", None, organization)
+
+    def remove_member(self, user_id: str, organization: str | None = None) -> None:
+        self._call("DELETE", f"members/{user_id}", None, organization)
+
+    def invitations(self, organization: str | None = None) -> list[InvitationRow]:
+        return _as(
+            list[InvitationRow], self._call("GET", "invitations", None, organization)
+        )
+
+    def invite(
+        self, email: str, role: str, organization: str | None = None
+    ) -> InvitationRow:
+        return _as(
+            InvitationRow,
+            self._call(
+                "POST", "invitations", {"email": email, "role": role}, organization
+            ),
+        )
+
+    def cancel_invitation(self, id: str, organization: str | None = None) -> None:
+        self._call("DELETE", f"invitations/{id}", None, organization)
+
+    def set_member_role(
+        self, user_id: str, role: str, organization: str | None = None
+    ) -> Ok:
+        return _as(
+            Ok,
+            self._call(
+                "PATCH", f"members/{_segment(user_id)}", {"role": role}, organization
+            ),
+        )
+
+    def plugin_options(
+        self, slug: str, organization: str | None = None
+    ) -> PluginOptions:
+        return _as(
+            PluginOptions,
+            self._call("GET", f"plugins/{slug}/options", None, organization),
+        )
+
+    def set_plugin_options(
+        self, slug: str, options: dict[str, Any], organization: str | None = None
+    ) -> PluginOptions:
+        """Replaces the plugin's options: a key left out is deleted, except a secret, which an empty value keeps and `None` deletes."""
+        return _as(
+            PluginOptions,
+            self._call(
+                "PUT", f"plugins/{slug}/options", {"options": options}, organization
+            ),
+        )
+
+    def identity_token(
+        self,
+        audience: str,
+        project_id: str | None = None,
+        app_id: str | None = None,
+    ) -> dict:
+        """A short-lived OIDC token the platform signs about this organization for `audience` — what a deploy target hands to a cloud instead of a stored key."""
+        return self._call(
+            "POST",
+            "identity/token",
+            {"audience": audience, "project_id": project_id, "app_id": app_id},
+        )

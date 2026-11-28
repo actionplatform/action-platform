@@ -1,0 +1,31 @@
+"""The hosted platform's API, one class per resource; `Remote` composes them."""
+
+from action_platform.remote.resources.access import AccessAPI
+from action_platform.remote.resources.adoption import AdoptionAPI
+from action_platform.remote.resources.apps import AppsAPI
+from action_platform.remote.resources.base import Resource
+from action_platform.remote.resources.ci import CiAPI
+from action_platform.remote.resources.configuration import ConfigurationAPI
+from action_platform.remote.resources.deploy import DeployAPI
+from action_platform.remote.resources.directory import DirectoryAPI
+from action_platform.remote.resources.flow import FlowAPI
+from action_platform.remote.resources.github import GithubAPI
+from action_platform.remote.resources.jobs import JobsAPI
+from action_platform.remote.resources.matrix import MatrixAPI
+from action_platform.remote.resources.protection import ProtectionAPI
+
+__all__ = [
+    "AccessAPI",
+    "AdoptionAPI",
+    "AppsAPI",
+    "CiAPI",
+    "ConfigurationAPI",
+    "DeployAPI",
+    "DirectoryAPI",
+    "FlowAPI",
+    "GithubAPI",
+    "JobsAPI",
+    "MatrixAPI",
+    "ProtectionAPI",
+    "Resource",
+]
