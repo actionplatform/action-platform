@@ -95,6 +95,35 @@ class JobDispatcher:
 
         return job.id
 
+    def audit(
+        self,
+        organization: Organization,
+        app: App,
+        caller: Caller,
+        kind: str,
+        path: str,
+        method: str,
+        body: dict[str, Any],
+        result: Any,
+    ) -> str:
+        """The record of a call that ran inline — who, on which app, what was asked and what came back — in the jobs a release or deploy leaves."""
+        job = self.queue.record(
+            kind,
+            self._payload(
+                organization,
+                app,
+                caller,
+                path,
+                method,
+                {k: v for k, v in body.items() if k != "credentials"},
+            ),
+            result,
+            organization_id=organization.id,
+            app_id=app.id,
+        )
+
+        return job.id
+
     def destroy_app(
         self, organization: Organization, app: App, caller: Caller, repository: bool
     ) -> str:

@@ -100,8 +100,15 @@ class AccessGate:
         scope["state"]["nested"] = plan.nested
         creds = SourceCredentials(**plan.credentials) if plan.credentials else None
 
+        answer: list[bytes] | None = [] if plan.target.rule.audit else None
+
         with git_auth(creds):
-            status = await self._pass(scope, plan.body, receive, send)
+            status = await self._pass(scope, plan.body, receive, send, answer)
+
+        if answer is not None and 200 <= status < 300:
+            await run_in_threadpool(
+                self.planner.audit, plan, caller, method, b"".join(answer)
+            )
 
         if plan.target.rule.imports and 200 <= status < 300:
             await run_in_threadpool(
@@ -166,7 +173,12 @@ class AccessGate:
         return receive
 
     async def _pass(
-        self, scope: Scope, body: bytes, receive: Receive, send: Send
+        self,
+        scope: Scope,
+        body: bytes,
+        receive: Receive,
+        send: Send,
+        answer: list[bytes] | None = None,
     ) -> int:
         status = 500
 
@@ -175,6 +187,9 @@ class AccessGate:
 
             if message["type"] == "http.response.start":
                 status = message["status"]
+
+            if answer is not None and message["type"] == "http.response.body":
+                answer.append(message.get("body", b""))
 
             await send(message)
 

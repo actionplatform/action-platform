@@ -150,6 +150,36 @@ class JobQueue:
 
             return job
 
+    def record(
+        self,
+        kind: str,
+        payload: dict[str, Any],
+        result: Any,
+        organization_id: str | None = None,
+        app_id: str | None = None,
+    ) -> Job:
+        """A call that already ran inline, kept as a finished job so it is listed and audited like the ones the worker runs."""
+        moment = now()
+
+        with self.database.session() as s:
+            job = Job(
+                id=str(uuid.uuid4()),
+                kind=kind,
+                status="done",
+                organization_id=organization_id,
+                app_id=app_id,
+                payload=json.dumps(payload),
+                result=json.dumps(result, default=str),
+                run_after=moment,
+                finished_at=moment,
+                created_at=moment,
+                updated_at=moment,
+            )
+            s.add(job)
+            s.flush()
+
+            return job
+
     def ensure(
         self,
         kind: str,
