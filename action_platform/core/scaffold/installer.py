@@ -219,7 +219,7 @@ class Installer:
 
             if style:
                 plan.warnings.append(
-                    f"{Path(found.file).with_name(CHANGELOG_FILE)} starts with {style!r}; "
+                    f"{Path(found.file).with_name(CHANGELOG_FILE).as_posix()} starts with {style!r}; "
                     "release adds its entries above it as '## vX.Y.Z — date'"
                 )
 

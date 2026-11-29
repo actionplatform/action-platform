@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import subprocess
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePath
 
 from action_platform.core.config import Config
 from action_platform.core.context import Context
@@ -153,11 +153,10 @@ class Releaser:
         files.write(plan.next)
         changelog.prepend(where / CHANGELOG_FILE, plan.changelog)
         synced = files.sync(plan.next)
-        rel = where.relative_to(self.repo.path)
-        touched = [
-            str(rel / f) if str(rel) != "." else f
-            for f in (LAST_VERSION_FILE, CHANGELOG_FILE, *synced)
-        ]
+        touched = touched_files(
+            where.relative_to(self.repo.path),
+            (LAST_VERSION_FILE, CHANGELOG_FILE, *synced),
+        )
 
         try:
             self.repo.add(touched)
@@ -288,11 +287,10 @@ class Releaser:
             files.write(plan.next)
             changelog.prepend(where / CHANGELOG_FILE, plan.changelog)
             synced = files.sync(plan.next)
-            rel = where.relative_to(self.repo.path)
-            touched = [
-                str(rel / f) if str(rel) != "." else f
-                for f in (LAST_VERSION_FILE, CHANGELOG_FILE, *synced)
-            ]
+            touched = touched_files(
+                where.relative_to(self.repo.path),
+                (LAST_VERSION_FILE, CHANGELOG_FILE, *synced),
+            )
 
             if left:
                 self._continue(plan, branch, touched)
@@ -420,6 +418,11 @@ class Releaser:
 
         if not had_changelog:
             (where / CHANGELOG_FILE).unlink(missing_ok=True)
+
+
+def touched_files(rel: PurePath, names: Iterable[str]) -> list[str]:
+    """Repository-relative names for `git add`, always with forward slashes."""
+    return [(rel / name).as_posix() for name in names]
 
 
 def with_notes(entry: str, notes: str) -> str:
