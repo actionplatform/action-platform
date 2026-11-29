@@ -54,6 +54,7 @@ export function AiSettingsCard({ initial, canManage }: { initial: AiSettingsRow 
         {canManage ? (
           <>
             <SegmentedControl<"on" | "off"> label="AI" value={enabled ? "on" : "off"} onChange={(v) => setEnabled(v === "on")} options={[{ id: "on", label: "On" }, { id: "off", label: "Off" }]} className="max-w-xs" />
+            {view.has_key && !enabled && <p role="note" className="text-[13px] text-status-warn">A key is saved, but AI features stay off until AI is turned on and saved.</p>}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Field label="Provider">
                 <Select aria-label="Provider" value={provider} onChange={setProvider} options={view.providers.map((p) => ({ value: p.name, label: p.name === "xai" ? "xAI Grok" : p.name }))} />

@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
-import { AiSuggestion } from "@/features/ai";
+import { AiSuggestion, AiUnavailable } from "@/features/ai";
 import { AdoptionPromptButton } from "./adoption-prompt";
 import { type AdoptionRow, checkedAgo, fixable, type InstallResult, type InstallRun, plural, type Setting, stateLabel } from "./model";
 import { type Proposal, ProposalView, proposalOf, type Rationale, Why } from "./suggestion";
@@ -88,11 +88,12 @@ export function ChooseStep({ projectId, rows, installed, picked, canManage, chec
   );
 }
 
-export function SettingsStep({ projectId, apps, settings, types, ai, rationale, onChange, onSuggest }: { projectId: string; apps: AdoptionRow[]; settings: Record<string, Setting>; types: { id: string; label: string }[]; ai: boolean; rationale: Record<string, Rationale>; onChange: (id: string, patch: Partial<Setting>) => void; onSuggest: (id: string, proposal: Proposal) => void }) {
+export function SettingsStep({ projectId, apps, settings, types, ai, aiReason = null, rationale, onChange, onSuggest }: { projectId: string; apps: AdoptionRow[]; settings: Record<string, Setting>; types: { id: string; label: string }[]; ai: boolean; aiReason?: string | null; rationale: Record<string, Rationale>; onChange: (id: string, patch: Partial<Setting>) => void; onSuggest: (id: string, proposal: Proposal) => void }) {
   return (
     <div className="space-y-3">
       <Panel>
         <PanelHeader title="Settings per app" description={ai ? "Values start from what the last check detected in each repository. Suggest with AI reads its existing CI and build files and proposes them, with the reason for each; change only what is wrong." : "Values start from what the last check detected in each repository. Change only what is wrong."} />
+        {!ai && aiReason && <div className="border-b border-border px-4 py-3"><AiUnavailable reason={aiReason} /></div>}
         <ul className="divide-y divide-border">
           {apps.map((r) => {
             const s = settings[r.app_id];

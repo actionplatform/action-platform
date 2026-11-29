@@ -5,12 +5,12 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import type { AiTaskOutcomeRow } from "@/lib/v1";
-import { AiSuggestion } from "@/features/ai";
+import { AiSuggestion, AiUnavailable, type AiStatus } from "@/features/ai";
 import { releaseNotes } from "@/features/releases/actions";
 
 type Preview = { resultId: string; body: string };
 
-export function ReleaseNotesDialog({ projectId, appId, tag, onClose }: { projectId: string; appId: string; tag: string | null; onClose: () => void }) {
+export function ReleaseNotesDialog({ projectId, appId, tag, gitOnly = false, ai, onClose }: { projectId: string; appId: string; tag: string | null; gitOnly?: boolean; ai: AiStatus; onClose: () => void }) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
@@ -57,7 +57,7 @@ export function ReleaseNotesDialog({ projectId, appId, tag, onClose }: { project
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={writing}>Close</Button>
-          <Button onClick={write} disabled={!preview || writing || written !== null} aria-busy={writing || undefined}>
+          <Button onClick={write} disabled={!ai.available || !preview || writing || written !== null} aria-busy={writing || undefined}>
             {writing && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
             {writing ? "Writing…" : "Write to the release"}
           </Button>
@@ -66,7 +66,9 @@ export function ReleaseNotesDialog({ projectId, appId, tag, onClose }: { project
     >
       {tag && (
         <div className="space-y-3">
-          <AiSuggestion projectId={projectId} appId={appId} task="release_notes" available params={{ tag }} label="Generate notes" onResult={previewed} />
+          {!ai.available && <AiUnavailable reason={ai.reason} />}
+          {ai.available && gitOnly && <p role="note" className="text-[13px] text-secondary">{tag} is a git tag with no release on the code host. Notes can be generated, but writing them needs a release there.</p>}
+          {ai.available && <AiSuggestion projectId={projectId} appId={appId} task="release_notes" available params={{ tag }} label="Generate notes" onResult={previewed} />}
           {error && <p role="alert" className="text-[13px] text-status-bad">{error}</p>}
           {preview && (
             <div className="space-y-1">
