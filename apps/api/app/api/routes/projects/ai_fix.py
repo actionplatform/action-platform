@@ -47,7 +47,7 @@ def start_ai_fix(
     allowed(caller, org, "app.flow", whole_org=False)
     project = project_of(writes, org, project_id)
     app = app_of(writes, caller, project, app_id)
-    check_available(db, request.app.state.sealer, org.id)
+    check_available(db, request.app.state.sealer, org.id, request.app.state.db)
     ref = ""
 
     if body.kind == "ci_fix_ai":

@@ -1,6 +1,6 @@
 """AI: the organization's settings (the key write-only) and the AI tasks an app runs: start one, read its job and its proposal."""
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -21,6 +21,12 @@ class AiUsageInfo(BaseModel):
     total: int = 0
 
 
+class AiSandbox(BaseModel):
+    status: Literal["ready", "unavailable"]
+    reason: str = ""
+    isolation: str = ""
+
+
 class AiSettingsView(BaseModel):
     enabled: bool
     available: bool
@@ -34,6 +40,7 @@ class AiSettingsView(BaseModel):
     providers: list[AiProviderInfo]
     updated_by: str | None = None
     updated_at: UtcDateTime | None = None
+    sandbox: AiSandbox | None = None
 
 
 class AiSettingsUpdate(BaseModel):
