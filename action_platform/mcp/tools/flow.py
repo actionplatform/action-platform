@@ -80,7 +80,7 @@ def register(mcp: Any) -> None:
             str | None,
             Field(description="Create the branch in a new git worktree at this path"),
         ] = None,
-    ) -> schemas.BranchStarted:
+    ) -> schemas.LocalBranchStarted:
         """Start a git-flow branch: checkout the right base (develop or main), pull, create <kind>/<code>[-slug].
 
         Refuses a dirty working tree and an existing branch name. With push=true

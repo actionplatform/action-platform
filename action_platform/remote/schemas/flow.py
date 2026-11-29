@@ -25,7 +25,6 @@ class BranchStarted(BaseModel):
     branch: str
     base: str
     pushed: bool
-    worktree: str | None = None
 
 
 class GitflowReport(BaseModel):
