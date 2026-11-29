@@ -1455,6 +1455,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/deployments/{deployment_id}/prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["deploy_fix_prompt_api_v1_projects__project_id__apps__app_id__deployments__deployment_id__prompt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/deploy-strategies": {
         parameters: {
             query?: never;
@@ -3830,6 +3846,9 @@ export interface components {
             without_ci: components["schemas"]["app__schemas__insights__AppRef"][];
             events: components["schemas"]["Event"][];
             in_progress: components["schemas"]["ActiveDeployment"][];
+        };
+        DeployFixPromptView: {
+            markdown: string;
         };
         DeployKindRow: {
             kind: string;
@@ -8847,6 +8866,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Deployments"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deploy_fix_prompt_api_v1_projects__project_id__apps__app_id__deployments__deployment_id__prompt_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                deployment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeployFixPromptView"];
+                    "text/markdown": unknown;
                 };
             };
             422: {
