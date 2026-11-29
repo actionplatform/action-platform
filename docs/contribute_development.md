@@ -3,7 +3,7 @@
 ## Python
 
 ```bash
-poetry install --extras mcp
+poetry install
 poetry run pip install -e apps/api httpx httpx2  # the API package, editable, on top of the library
 poetry run pytest -q                      # the library; or: python -m unittest discover -s tests -t .
 (cd apps/api && ../../.venv/bin/python -m pytest -q)   # the API
