@@ -224,4 +224,4 @@ class Registry:
 def name_from_url(url: str) -> str:
     tail = url.rstrip("/").rsplit("/", 1)[-1].rsplit(":", 1)[-1]
 
-    return tail[:-4] if tail.endswith(".git") else tail
+    return tail.removesuffix(".git")

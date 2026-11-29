@@ -119,7 +119,7 @@ class InvitationsWrites(InvitationsReads):
     ) -> tuple[str, dict[str, str] | None]:
         """A team role given as the organization role stands for a member with that role in `teams`, or in General."""
         if role in TEAM_ROLES:
-            teams = {t: role for t in teams or {}} or {
+            teams = dict.fromkeys(teams or {}, role) or {
                 self.general_team(organization_id).id: role
             }
             role = "member"

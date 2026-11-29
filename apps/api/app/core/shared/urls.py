@@ -21,7 +21,9 @@ class GitUrl:
         text = self.url.strip()
         match = SCP_URL.match(text)
         text = f"{match.group(1)}/{match.group(2)}" if match else text
-        text = re.sub(r"^[a-z][a-z0-9+.-]*://(?:[^@/]*@)?", "", text, flags=re.I)
+        text = re.sub(
+            r"^[a-z][a-z0-9+.-]*://(?:[^@/]*@)?", "", text, flags=re.IGNORECASE
+        )
 
         return re.sub(r"(?:/+|\.git)+$", "", text).lower()
 

@@ -7,6 +7,7 @@ from datetime import timedelta
 
 from action_platform.core.rollout import OperationResult
 from action_platform.testing.operations import MockOperations, MockTarget
+from app.services.jobs.kinds import Kind
 from tests.test_access import GateCase
 
 try:
@@ -125,7 +126,7 @@ class RolloutCase(GateCase):
             return [
                 j.run_after
                 for j in s.query(Job).filter(
-                    Job.kind == "deploy_step", Job.status == "queued"
+                    Job.kind == Kind.DEPLOY_STEP, Job.status == "queued"
                 )
             ]
 
@@ -265,7 +266,7 @@ class ValidationTest(RolloutCase):
         self.work()
 
         with self.app.state.db.session() as s:
-            job = s.query(Job).filter(Job.kind == "deploy").one()
+            job = s.query(Job).filter(Job.kind == Kind.DEPLOY).one()
             self.assertEqual(job.status, "failed")
             self.assertIn("deploy_new", job.error)
 
@@ -445,7 +446,7 @@ class RollbackTest(RolloutCase):
             ids = [
                 j.id
                 for j in s.query(Job)
-                .filter(Job.kind == "deploy_step")
+                .filter(Job.kind == Kind.DEPLOY_STEP)
                 .order_by(Job.created_at)
             ]
 

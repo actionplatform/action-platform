@@ -21,7 +21,6 @@ from app.services.workspace.views import ReleaseFiles
 
 log = logging.getLogger("action_platform.ai")
 
-JOB_KIND = "ai_task"
 OFF = "AI is off for this organization: an admin turns it on in Settings, AI"
 
 Files = Callable[[Organization, App], AbstractContextManager[RepoView]]

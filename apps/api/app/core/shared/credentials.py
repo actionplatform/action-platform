@@ -21,7 +21,7 @@ class CredentialsError(ActionPlatformError):
 
 def connection_origin(kind: str | None, base_url: str | None) -> Origin | None:
     """The one origin a connection's token is good for: its base URL's, else the public instance of its kind; None when neither names one, so the token goes nowhere."""
-    origin = Origin.parse(base_url if base_url else PUBLIC_HOSTS.get(kind or ""))
+    origin = Origin.parse(base_url or PUBLIC_HOSTS.get(kind or ""))
 
     if origin is not None and origin.host in API_HOSTS:
         return replace(origin, host=API_HOSTS[origin.host])

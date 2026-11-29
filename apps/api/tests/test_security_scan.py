@@ -8,6 +8,7 @@ from datetime import datetime
 from unittest import mock
 
 from action_platform.core import rest
+from app.services.jobs.kinds import Kind
 from tests.test_access import GateCase
 
 try:
@@ -310,7 +311,7 @@ class SecurityScanTest(SecurityCase):
         self.assertIn("quota", result["error"])
 
         with self.app.state.db.session() as s:
-            again = s.query(Job).filter(Job.kind == "security_scan").one()
+            again = s.query(Job).filter(Job.kind == Kind.SECURITY_SCAN).one()
             self.assertEqual(again.run_after, datetime(2030, 1, 1))
             self.assertEqual(again.priority, 0)
             self.assertIn("quota", s.get(SecurityScan, "a1").error)
@@ -330,15 +331,15 @@ class SecuritySweepTest(SecurityCase):
         with self.app.state.db.session() as s:
             jobs = {j.kind: (j.priority, j.app_id) for j in s.query(Job)}
 
-        self.assertEqual(jobs["security_scan"], (0, "a1"))
-        self.assertEqual(jobs["security_sweep"][0], 0)
+        self.assertEqual(jobs[Kind.SECURITY_SCAN], (0, "a1"))
+        self.assertEqual(jobs[Kind.SECURITY_SWEEP][0], 0)
 
     def test_the_scan_holds_the_security_lock_of_its_app(self):
         from app.services.jobs import handlers  # noqa: F401
         from app.services.jobs.registry import locks_of
 
-        self.assertEqual(locks_of("security_scan"), ("security",))
-        self.assertEqual(locks_of("security_sweep"), ())
+        self.assertEqual(locks_of(Kind.SECURITY_SCAN), ("security",))
+        self.assertEqual(locks_of(Kind.SECURITY_SWEEP), ())
 
 
 class PushScanTest(SecurityCase):

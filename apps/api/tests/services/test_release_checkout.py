@@ -191,11 +191,8 @@ class DeployAtTagTest(Case):
 
         def tool(id, files):
             deployer = mock.Mock()
-            deployer.deploy.side_effect = (
-                lambda **_: built.append(
-                    (files.materialize() / "template.yaml").read_text()
-                )
-                or []
+            deployer.deploy.side_effect = lambda **_: (
+                built.append((files.materialize() / "template.yaml").read_text()) or []
             )
 
             return mock.Mock(deploy=deployer.deploy, deployer=deployer)

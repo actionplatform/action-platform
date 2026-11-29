@@ -80,7 +80,7 @@ class AppIdentity:
                 .order_by(Project.slug, App.name)
             ).first()
 
-        project_slug, app_name = found if found else (CHECK_PROJECT, CHECK_APP)
+        project_slug, app_name = found or (CHECK_PROJECT, CHECK_APP)
         subject = subject_for(organization.slug, project_slug, app_name)
         issuer = IdentityIssuer(self.database, self.sealer, self.issuer_url)
 

@@ -22,6 +22,7 @@ from app.services.ai_fix.watch import CI_EVENTS, AiFixWatch
 from app.services.configuration.change_runs import ChangeRunWatch
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.jobs import JobQueue
+from app.services.jobs.kinds import Kind
 from app.services.jobs.queue import SCHEDULED
 from app.services.projects.sync_sweep import webhook_seen
 
@@ -118,7 +119,7 @@ class Webhooks:
             webhook_seen(app, at)
             self.db.commit()
             job = self.queue.enqueue(
-                "sync",
+                Kind.SYNC,
                 {
                     "path": f"apps/{app.registry_id}/sync",
                     "method": "POST",

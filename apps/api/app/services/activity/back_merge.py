@@ -33,13 +33,13 @@ from app.repositories.workspace.registry import Registry
 from app.schemas import SourceCredentials
 from app.services.activity.merge import MergeService
 from app.services.integrations.hosts.directory import IntegrationsDirectory
+from app.services.jobs.kinds import Kind
 from app.services.jobs.queue import SCHEDULED, USER
 from app.services.workspace.develop_sync import survey
 from app.services.workspace.host import host_refs
 
 log = logging.getLogger(__name__)
 
-JOB = "back_merge"
 OPEN, CHECK = "open", "check"
 CHECK_EVERY = timedelta(minutes=2)
 PENDING_EVERY = timedelta(minutes=10)
@@ -142,7 +142,7 @@ class BackMergeService:
         priority: int = USER,
     ) -> str:
         job = self.queue.enqueue(
-            JOB,
+            Kind.BACK_MERGE,
             {
                 "phase": OPEN,
                 "organization_id": organization_id,
@@ -496,7 +496,7 @@ class BackMergeWatch:
             return None
 
         job = self.queue.enqueue(
-            JOB,
+            Kind.BACK_MERGE,
             {
                 "phase": CHECK,
                 "id": id,
@@ -554,10 +554,9 @@ EVENTS = {
 
 __all__ = [
     "CHECK",
-    "BackMergeWatch",
     "EVENTS",
-    "JOB",
     "OPEN",
     "BackMergeService",
+    "BackMergeWatch",
     "view",
 ]

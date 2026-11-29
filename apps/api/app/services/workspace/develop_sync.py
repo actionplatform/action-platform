@@ -40,6 +40,6 @@ def behind_on_host(
     url: str,
     credentials: SourceCredentials | None,
 ) -> Callable[[str, str], list[Missing]]:
-    return lambda base, stable: survey(
-        reader, repo, url, credentials, base, stable
-    ).missing
+    return lambda base, stable: (
+        survey(reader, repo, url, credentials, base, stable).missing
+    )

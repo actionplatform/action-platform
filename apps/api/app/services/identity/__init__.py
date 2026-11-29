@@ -9,9 +9,9 @@ from app.services.identity.issuer import (
 )
 
 __all__ = [
+    "TTL",
     "IdentityError",
     "IdentityIssuer",
-    "TTL",
     "aws_session_tags",
     "subject_for",
 ]

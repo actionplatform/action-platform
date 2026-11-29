@@ -40,8 +40,6 @@ class Stranger(Plugin):
     def access(self, options):
         Stranger.seen.append(options.credential("sentry"))
 
-        return None
-
 
 class ConnectionsTest(GateCase):
     def setUp(self):

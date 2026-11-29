@@ -2,18 +2,16 @@
 
 from __future__ import annotations
 
-import json
-import uuid
 from dataclasses import dataclass
 
-from app.core.db.models import App, Job, Organization, Project
+from app.core.db.models import App, Organization, Project
 from app.core.errors import Forbidden, Invalid, NotFound
 from app.core.shared import people
-from app.core.shared.clock import now
 from app.repositories.projects import ProjectsRepository
 from app.services.access.caller import Caller
+from app.services.jobs import JobQueue
+from app.services.jobs.kinds import Kind
 
-AUDIT_KIND = "move"
 PERMISSION = "project.manage"
 
 
@@ -29,8 +27,9 @@ class Move:
 
 
 class AppMover:
-    def __init__(self, writes: ProjectsRepository) -> None:
+    def __init__(self, writes: ProjectsRepository, queue: JobQueue) -> None:
         self.writes = writes
+        self.queue = queue
 
     def plan(
         self,
@@ -85,38 +84,24 @@ class AppMover:
 
             source = move.source
             self.writes.move_app(move.app, move.target)
-            moment = now()
-            self.writes.db.add(
-                Job(
-                    id=str(uuid.uuid4()),
-                    kind=AUDIT_KIND,
-                    status="done",
-                    organization_id=organization.id,
-                    app_id=move.app.id,
-                    payload=json.dumps(
-                        {
-                            "path": f"apps/{move.app.registry_id}/move",
-                            "method": "POST",
-                            "body": {
-                                "actor": people.label(caller.user),
-                                "from_project": {"id": source.id, "name": source.name},
-                                "to_project": {
-                                    "id": move.target.id,
-                                    "name": move.target.name,
-                                },
-                            },
-                            "registry_id": move.app.registry_id,
-                            "organization_id": organization.id,
-                            "app_id": move.app.id,
-                            "user_id": caller.user.id,
-                        }
-                    ),
-                    result=json.dumps({"moved": True}),
-                    run_after=moment,
-                    finished_at=moment,
-                    created_at=moment,
-                    updated_at=moment,
-                )
+            self.queue.record(
+                Kind.MOVE,
+                {
+                    "path": f"apps/{move.app.registry_id}/move",
+                    "method": "POST",
+                    "body": {
+                        "actor": people.label(caller.user),
+                        "from_project": {"id": source.id, "name": source.name},
+                        "to_project": {"id": move.target.id, "name": move.target.name},
+                    },
+                    "registry_id": move.app.registry_id,
+                    "organization_id": organization.id,
+                    "app_id": move.app.id,
+                    "user_id": caller.user.id,
+                },
+                {"moved": True},
+                organization_id=organization.id,
+                app_id=move.app.id,
             )
 
         self.writes.db.flush()

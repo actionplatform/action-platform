@@ -349,7 +349,7 @@ class JobQueue:
         with self.database.session() as s:
             rows = s.scalars(
                 select(Job).where(
-                    Job.kind == "destroy_project",
+                    Job.kind == Kind.DESTROY_PROJECT,
                     Job.organization_id == organization_id,
                     Job.status.in_(LIVE),
                 )

@@ -168,7 +168,7 @@ class DeliveryFormulaTest(unittest.TestCase):
         shipped = [m.Shipped("a1", AT, (pull(read=False),))]
 
         self.assertEqual(m.lead_seconds(shipped), [])
-        self.assertEqual(m.stages(shipped), {s: None for s in m.STAGES})
+        self.assertEqual(m.stages(shipped), dict.fromkeys(m.STAGES))
 
     def test_lead_time_by_stage(self):
         shipped = [

@@ -12,9 +12,9 @@ from app.core.db.database import Database
 from app.core.db.models import App, Job, Project
 from app.core.shared.clock import now
 from app.repositories.integrations.host_budget import blocked_until, host_key_of
+from app.services.jobs.kinds import Kind
 from app.services.jobs.queue import LOWEST
 
-SWEEP = "sync_sweep"
 SWEEP_EVERY = timedelta(minutes=1)
 BATCH = 200
 INTERVALS = (
@@ -57,11 +57,15 @@ class SyncSweep:
         """Queue the next sweep unless one is already waiting."""
         with self.database.session() as s:
             waiting = s.scalar(
-                select(Job.id).where(Job.kind == SWEEP, Job.status == "queued")
+                select(Job.id).where(
+                    Job.kind == Kind.SYNC_SWEEP, Job.status == "queued"
+                )
             )
 
         if waiting is None:
-            self.queue.enqueue(SWEEP, {}, run_after=now() + after, priority=LOWEST)
+            self.queue.enqueue(
+                Kind.SYNC_SWEEP, {}, run_after=now() + after, priority=LOWEST
+            )
 
     def run(self) -> dict[str, int]:
         self.schedule()
@@ -104,7 +108,7 @@ class SyncSweep:
 
         for app_id, registry_id, organization_id in wanted:
             self.queue.enqueue(
-                "sync",
+                Kind.SYNC,
                 sync_payload(organization_id, app_id, registry_id),
                 organization_id=organization_id,
                 app_id=app_id,

@@ -12,8 +12,9 @@ from app.core.db.database import Database
 from app.core.db.models import App, Deployment, Project
 from app.core.db.models.deployments import SHIPPED_STATUSES
 from app.core.shared.clock import now
+from app.services.jobs.kinds import Kind
 from app.services.jobs.queue import JobQueue
-from app.services.security.sweep import SCAN, scan_payload
+from app.services.security.sweep import scan_payload
 
 KEY = "ap_security_deployed"
 AFTER = timedelta(seconds=5)
@@ -55,9 +56,9 @@ def queue_after_deploy(database: Database, app_ids: set[str]) -> list[str]:
 
         out.append(
             queue.ensure(
-                SCAN,
+                Kind.SECURITY_SCAN,
                 scan_payload(project.organization_id, app),
-                dedupe_key=SCAN,
+                dedupe_key=Kind.SECURITY_SCAN,
                 organization_id=project.organization_id,
                 app_id=app.id,
                 run_after=now() + AFTER,

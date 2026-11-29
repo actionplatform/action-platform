@@ -16,6 +16,7 @@ from action_platform.core.context import (
     PullRequestState,
 )
 from action_platform.core.scaffold.catalog import Cloud, Matrix
+from app.services.jobs.kinds import Kind
 from tests.support import seat_everywhere
 from tests.test_access import GateCase
 
@@ -329,7 +330,7 @@ class AutomaticTest(ChangeRunCase):
             ),
             1,
         )
-        checks = [j for j in self.jobs("change_run") if '"check"' in j.payload]
+        checks = [j for j in self.jobs(Kind.CHANGE_RUN) if '"check"' in j.payload]
         self.assertEqual(len(checks), 1)
 
     def test_a_required_review_stops_the_run_and_leaves_the_pull_request_open(self):
@@ -397,7 +398,7 @@ class AutomaticTest(ChangeRunCase):
         self.run_job(run_id)
 
         self.assertEqual(self.run_job(run_id, "check")["status"], "releasing")
-        release = self.jobs("release")[0]
+        release = self.jobs(Kind.RELEASE)[0]
         self.assertEqual(
             json.loads(release.payload)["body"],
             {"level": "patch", "dry_run": False, "branch": "main", "latest": True},
@@ -423,7 +424,7 @@ class AutomaticTest(ChangeRunCase):
             row.status, row.ok = "done", True
 
         self.assertEqual(self.run_job(run_id, "check")["status"], "deploying")
-        deploy = self.jobs("deploy")[0]
+        deploy = self.jobs(Kind.DEPLOY)[0]
         self.assertEqual(
             json.loads(deploy.payload)["body"],
             {"stage": "dev", "dry_run": False, "version": "v1.0.1"},
@@ -460,7 +461,7 @@ class AutomaticTest(ChangeRunCase):
         )
         self.run_job(run_id)
         self.run_job(run_id, "check")
-        self.finish(self.jobs("release")[0].id, {"next": "1.0.1"})
+        self.finish(self.jobs(Kind.RELEASE)[0].id, {"next": "1.0.1"})
 
         with self.app.state.db.session() as s:
             s.add(Release(id="r1", app_id="a1", tag="v1.0.1", source="platform"))
@@ -489,14 +490,14 @@ class AutomaticTest(ChangeRunCase):
             self.view(run_id)["reason"],
             "v1.0.1 is not ready for dev: no image for v1.0.1",
         )
-        self.assertEqual(self.jobs("deploy"), [])
+        self.assertEqual(self.jobs(Kind.DEPLOY), [])
 
     def test_a_failed_release_fails_the_run(self):
         self.code.state.checks = "success"
         run_id = self.started(mode="automatic", overlay="aws/lambda", release=True)
         self.run_job(run_id)
         self.run_job(run_id, "check")
-        self.finish(self.jobs("release")[0].id, error="no tag")
+        self.finish(self.jobs(Kind.RELEASE)[0].id, error="no tag")
 
         self.assertEqual(self.run_job(run_id, "check")["status"], "failed")
         self.assertEqual(self.view(run_id)["reason"], "the release failed: no tag")

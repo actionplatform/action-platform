@@ -21,11 +21,11 @@ from app.repositories.ai import AiStore
 from app.repositories.ai_fix import AiFixRuns, events_of, transcript_of
 from app.services.ai import CI, SANDBOX, ProviderFactory, mode_of
 from app.services.ai_fix.health import SandboxHealth, sandbox_status
+from app.services.jobs.kinds import Kind
 from app.services.jobs.queue import USER
 from app.services.jobs.workers import Workers
 from app.services.security.view import SecurityView
 
-JOB = "ai_fix"
 MAX_ATTEMPTS = 3
 SECURITY_TARGET = "security"
 
@@ -191,7 +191,7 @@ def queue_ai_fix(
         "pull_request": pull_request,
     }
     job = queue.enqueue(
-        JOB,
+        Kind.AI_FIX,
         payload,
         organization_id=organization_id,
         app_id=app.id,
@@ -272,7 +272,6 @@ def run_view(row: AiFixRun) -> dict[str, Any]:
 
 
 __all__ = [
-    "JOB",
     "MAX_ATTEMPTS",
     "cancel_run",
     "check_available",

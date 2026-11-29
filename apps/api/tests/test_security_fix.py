@@ -11,6 +11,7 @@ from unittest import mock
 
 from action_platform.core.context import PRRef
 from action_platform.testing.fixtures import git
+from app.services.jobs.kinds import Kind
 from tests.support import seat_everywhere
 from tests.test_security_scan import LOCK, SecurityCase
 
@@ -142,7 +143,7 @@ class FixEndpointTest(FixCase):
         self.assertEqual(again.json()["job_id"], res.json()["job_id"])
 
         with self.app.state.db.session() as s:
-            job = s.query(Job).filter(Job.kind == "security_fix").one()
+            job = s.query(Job).filter(Job.kind == Kind.SECURITY_FIX).one()
             self.assertEqual((job.app_id, job.priority), ("a1", 2))
 
     def test_an_open_fix_pull_request_is_answered_instead_of_a_job(self):
@@ -167,7 +168,9 @@ class FixEndpointTest(FixCase):
         )
 
         with self.app.state.db.session() as s:
-            self.assertEqual(s.query(Job).filter(Job.kind == "security_fix").count(), 0)
+            self.assertEqual(
+                s.query(Job).filter(Job.kind == Kind.SECURITY_FIX).count(), 0
+            )
 
     def test_viewers_may_not_and_another_app_is_not_found(self):
         self.assertEqual(
@@ -310,7 +313,7 @@ class FixJobTest(FixCase):
         from app.services.jobs.registry import kinds, locks_of
 
         self.assertIn("security_fix", kinds())
-        self.assertEqual(locks_of("security_fix"), ("security",))
+        self.assertEqual(locks_of(Kind.SECURITY_FIX), ("security",))
 
 
 class FixTitleTest(unittest.TestCase):

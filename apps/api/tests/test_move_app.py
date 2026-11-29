@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import unittest
 
+from app.services.jobs.kinds import Kind
 from tests.test_access import GateCase
 
 try:
@@ -104,7 +105,7 @@ class MoveAppTest(GateCase):
             app.source_host_id = "host1"
 
         JobQueue(self.app.state.db).enqueue(
-            "sync",
+            Kind.SYNC,
             {"user_id": self.user_id},
             organization_id=self.org["id"],
             app_id="a1",
@@ -200,7 +201,7 @@ class MoveAppTest(GateCase):
         self.assertEqual(self.move().status_code, 200)
 
         with self.app.state.db.session() as s:
-            job = s.query(Job).filter_by(kind="move", app_id="a1").one()
+            job = s.query(Job).filter_by(kind=Kind.MOVE, app_id="a1").one()
             payload = json.loads(job.payload)
 
         self.assertEqual(payload["user_id"], self.user_id)

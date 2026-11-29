@@ -7,11 +7,10 @@ from app.services.projects.adoption.prompt import (
     latest_plan,
     plan_of,
 )
-from app.services.projects.adoption.service import JOB_KIND, Adoption
+from app.services.projects.adoption.service import Adoption
 
 __all__ = [
     "AI_TASK",
-    "JOB_KIND",
     "Adoption",
     "AdoptionPrompt",
     "BulkInstall",

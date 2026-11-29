@@ -17,13 +17,13 @@ from app.api.dependencies import (
 from app.repositories.ai import AiStore
 from app.schemas import ai as schemas
 from app.services.ai import (
-    JOB_KIND,
     AiSettingsService,
     AiTasks,
     payload_of,
     task_spec,
 )
 from app.services.ai_fix import sandbox_of
+from app.services.jobs.kinds import Kind
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -105,7 +105,7 @@ def start_ai_task(
         )
 
     job = queue.enqueue(
-        JOB_KIND,
+        Kind.AI_TASK,
         payload_of(org.id, app, spec.name, body.params, caller.user.id),
         organization_id=org.id,
         app_id=app.id,
@@ -131,7 +131,7 @@ def ai_task_job(
 
     if (
         job is None
-        or job.kind != JOB_KIND
+        or job.kind != Kind.AI_TASK
         or job.app_id != app.id
         or job.organization_id != org.id
     ):

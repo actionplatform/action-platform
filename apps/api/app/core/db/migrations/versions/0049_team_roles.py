@@ -195,7 +195,7 @@ def migrate_organization(bind, org_id: str) -> None:
             .where(invitations.c.id == invitation_id)
             .values(
                 role="member",
-                teams=json.dumps({t: invited for t in sorted(targets)}),
+                teams=json.dumps(dict.fromkeys(sorted(targets), invited)),
             )
         )
 

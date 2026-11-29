@@ -4,6 +4,7 @@ import unittest
 from unittest import mock
 
 from action_platform.core.context import Check
+from app.services.jobs.kinds import Kind
 from tests.test_access import GateCase
 
 try:
@@ -113,7 +114,7 @@ class ReadinessTest(GateCase):
             self.assertEqual(res.status_code != 202, dry_run, res.text)
 
         with self.app.state.db.session() as s:
-            jobs = list(s.scalars(select(Job).where(Job.kind == "readiness")))
+            jobs = list(s.scalars(select(Job).where(Job.kind == Kind.READINESS)))
 
         self.assertEqual([j.dedupe_key for j in jobs], ["readiness:v1.2.3:dev"])
         rows = self.client.get(
@@ -142,7 +143,7 @@ class ReadinessTest(GateCase):
         )
 
         with self.app.state.db.session() as s:
-            jobs = list(s.scalars(select(Job).where(Job.kind == "readiness")))
+            jobs = list(s.scalars(select(Job).where(Job.kind == Kind.READINESS)))
 
         self.assertEqual(
             sorted(j.dedupe_key for j in jobs),
@@ -286,7 +287,7 @@ class ReadinessTest(GateCase):
         with self.app.state.db.session() as s:
             keys = sorted(
                 j.dedupe_key
-                for j in s.scalars(select(Job).where(Job.kind == "readiness"))
+                for j in s.scalars(select(Job).where(Job.kind == Kind.READINESS))
             )
 
         self.assertEqual(keys, ["readiness:v1.3.0:dev", "readiness:v1.3.0:prod"])

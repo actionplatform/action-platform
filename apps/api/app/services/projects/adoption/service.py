@@ -13,8 +13,7 @@ from app.core.errors import Invalid, NotFound
 from app.repositories.projects import ProjectsRepository
 from app.repositories.projects.adoption import AdoptionStore
 from app.services.jobs import JobQueue
-
-JOB_KIND = "install"
+from app.services.jobs.kinds import Kind
 
 
 class Adoption:
@@ -111,7 +110,7 @@ class Adoption:
         body = {**request, "apps": [a.id for a in apps], "dry_run": dry_run}
 
         return self.queue.enqueue(
-            JOB_KIND,
+            Kind.INSTALL,
             {
                 "path": f"projects/{project.id}/install",
                 "method": "POST",

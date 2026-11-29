@@ -28,22 +28,22 @@ from app.services.ai_fix.health import SandboxHealth, check_sandbox
 from app.services.ai_fix.sandbox import SandboxConfig
 from app.services.integrations import plugins
 from app.services.integrations.hosts import AppHostCredentials
-from app.services.integrations.plugins import CHECK_SWEEP, ConnectionSweep
+from app.services.integrations.plugins import ConnectionSweep
 from app.services.jobs import (  # noqa: F401 — registers the job kinds
     JobQueue,
     handlers as _handlers,
 )
 from app.services.jobs.journal import JobJournal
+from app.services.jobs.kinds import Kind
 from app.services.jobs.locks import DEPLOY, Busy, JobLocks, keys_of
 from app.services.jobs.logs import JobLogs
 from app.services.jobs.queue import ORG_CAP, ROLLOUT_AGAIN, loads
 from app.services.jobs.registry import JobServices, handlers, locks_of
 from app.services.jobs.workers import BEAT_EVERY, Workers
 from app.services.organization import InvitationSender
-from app.services.projects.sync_sweep import SWEEP as SYNC_SWEEP, SyncSweep
+from app.services.projects.sync_sweep import SyncSweep
 from app.services.protection import ProtectionSweep
-from app.services.protection.sweep import SWEEP
-from app.services.security import SWEEP as SECURITY_SWEEP, SecuritySweep
+from app.services.security import SecuritySweep
 from app.services.workspace.cleanup import remove_old_clones
 from app.services.workspace.git_auth import use_resolver
 
@@ -64,7 +64,6 @@ FIRST_SYNC_SWEEP = timedelta(minutes=1)
 FIRST_SECURITY_SWEEP = timedelta(minutes=30)
 FIRST_CHECK_SWEEP = timedelta(minutes=10)
 SANDBOX_CHECK_EVERY = 60.0
-AI_FIX = "ai_fix"
 FOLLOWERS = 16
 
 
@@ -135,16 +134,16 @@ class Worker:
         if not once:
             self._remove_old_clones()
 
-        if not once and SWEEP in wanted:
+        if not once and Kind.PROTECTION_SWEEP in wanted:
             self._schedule_sweep()
 
-        if not once and SYNC_SWEEP in wanted:
+        if not once and Kind.SYNC_SWEEP in wanted:
             self._schedule_sync_sweep()
 
-        if not once and SECURITY_SWEEP in wanted:
+        if not once and Kind.SECURITY_SWEEP in wanted:
             self._schedule_security_sweep()
 
-        if not once and CHECK_SWEEP in wanted:
+        if not once and Kind.CONNECTION_SWEEP in wanted:
             self._schedule_check_sweep()
 
         with self.beating(wanted):
@@ -219,7 +218,7 @@ class Worker:
 
     def sandbox(self, kinds: list[str]) -> str | None:
         """What this worker's Fix with AI sandbox can do, checked at most once a minute; None when it does not take `ai_fix`."""
-        if AI_FIX not in kinds:
+        if Kind.AI_FIX not in kinds:
             return None
 
         moment = time.monotonic()

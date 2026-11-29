@@ -22,13 +22,13 @@ from app.schemas import MergeRequest
 from app.services.activity import MergeService
 from app.services.configuration.change_flow import (
     AUTOMATIC,
-    JOB,
     MANUAL,
     START,
     ChangeFlow,
     queue_check,
 )
 from app.services.configuration.service import ConfigurationService
+from app.services.jobs.kinds import Kind
 from app.services.jobs.queue import USER
 from app.services.scopes import ScopesService
 
@@ -167,7 +167,7 @@ class ChangeRunService:
         )
         self.db.commit()
         self.queue.enqueue(
-            JOB,
+            Kind.CHANGE_RUN,
             {
                 "phase": START,
                 "run_id": run_id,

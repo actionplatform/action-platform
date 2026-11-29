@@ -23,6 +23,7 @@ from app.repositories.workspace.registry import Registry
 from app.schemas import SourceCredentials
 from app.services.integrations.plugins.connections import ConnectionGuard
 from app.services.jobs import JobQueue
+from app.services.jobs.kinds import Kind
 from app.services.workspace import git_auth as auth
 from app.services.workspace.host import host_reader, host_refs
 from app.services.workspace.views import ReleaseFiles
@@ -155,7 +156,7 @@ class ReadinessRequests:
 
         for stage in stages:
             job = self.queue.enqueue(
-                "readiness",
+                Kind.READINESS,
                 {
                     "path": f"apps/{app.registry_id}/readiness",
                     "method": "POST",

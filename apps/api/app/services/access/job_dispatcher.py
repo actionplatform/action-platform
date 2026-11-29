@@ -12,6 +12,7 @@ from app.core.errors import Conflict, Invalid
 from app.schemas import PushBranchRequest
 from app.services.access.caller import Caller
 from app.services.jobs import JobQueue
+from app.services.jobs.kinds import Kind
 
 WAITS_FOR_SOMEONE = ("paused", "awaiting_approval")
 ASYNC_PATH = re.compile(r"^apps/([^/]+)/(sync|push|release|deploy|merge)$")
@@ -75,15 +76,15 @@ class JobDispatcher:
         ):
             return None
 
-        if queued.group(2) in ("release", "deploy", "merge") and dry_run(body):
+        if queued.group(2) in (Kind.RELEASE, Kind.DEPLOY, Kind.MERGE) and dry_run(body):
             return None
 
-        kind = queued.group(2)
+        kind = Kind(queued.group(2))
 
-        if kind == "push":
+        if kind == Kind.PUSH:
             pushable(body)
 
-        if kind == "deploy":
+        if kind == Kind.DEPLOY:
             stage = body.get("stage") or ""
             held = self.queue.held_rollout(app.id, stage)
 
@@ -104,7 +105,7 @@ class JobDispatcher:
             ),
             organization_id=organization.id,
             app_id=app.id,
-            dedupe_key=kind if kind == "sync" else None,
+            dedupe_key=kind if kind == Kind.SYNC else None,
         )
 
         return job.id
@@ -143,7 +144,7 @@ class JobDispatcher:
     ) -> str:
         """Tear the app's stacks down on the worker, then remove the app — the deletion the web asks for with cloud cleanup."""
         job = self.queue.enqueue(
-            "destroy",
+            Kind.DESTROY,
             self._payload(
                 organization,
                 app,
@@ -154,7 +155,7 @@ class JobDispatcher:
             ),
             organization_id=organization.id,
             app_id=app.id,
-            dedupe_key="destroy",
+            dedupe_key=Kind.DESTROY,
         )
 
         return job.id
@@ -164,7 +165,7 @@ class JobDispatcher:
     ) -> str:
         """Every app's stacks down on the worker, then the project off the platform."""
         job = self.queue.enqueue(
-            "destroy_project",
+            Kind.DESTROY_PROJECT,
             {
                 "path": f"projects/{project.id}/destroy",
                 "method": "POST",
@@ -185,7 +186,7 @@ class JobDispatcher:
     ) -> str:
         """Every app's stacks down on the worker, then the organization and everything it owned off the platform."""
         job = self.queue.enqueue(
-            "destroy_organization",
+            Kind.DESTROY_ORGANIZATION,
             {
                 "path": f"organizations/{organization.id}/destroy",
                 "method": "DELETE",
@@ -210,9 +211,9 @@ class JobDispatcher:
     ) -> None:
         """Releases and pull requests are copied from the code host by the worker after the answer went out — never on the request's clock."""
         self.queue.enqueue(
-            "import",
+            Kind.IMPORT,
             self._payload(organization, app, caller, path, method, {}),
             organization_id=organization.id,
             app_id=app.id,
-            dedupe_key="import",
+            dedupe_key=Kind.IMPORT,
         )

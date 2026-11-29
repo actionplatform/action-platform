@@ -15,6 +15,7 @@ from action_platform.core.context import (
 from action_platform.core.flow.gitflow import Missing
 from action_platform.core.flow.hosted.remote import RemoteRefs
 from action_platform.core.flow.sync import Survey
+from app.services.jobs.kinds import Kind
 from tests.test_clone_free import (
     STAMP,
     CloneFreeCase,
@@ -164,11 +165,11 @@ class BackMergeCase(CloneFreeCase):
             headers=self.h(),
         )
         self.assertEqual(res.status_code, 202, res.text)
-        self.work("merge")
+        self.work(Kind.MERGE)
 
     def opened(self):
         self.merge_hotfix()
-        self.work("back_merge")
+        self.work(Kind.BACK_MERGE)
 
         return self.row()
 
@@ -217,7 +218,7 @@ class AfterMergeTest(BackMergeCase):
 
         self.assertEqual(done["status"], "waiting")
         self.assertEqual(self.host.merged, [])
-        self.assertEqual([j.status for j in self.jobs("back_merge")], ["done"])
+        self.assertEqual([j.status for j in self.jobs(Kind.BACK_MERGE)], ["done"])
 
     def test_the_sweep_queues_a_check_once_its_turn_came(self):
         from app.core.shared.clock import now
@@ -234,7 +235,7 @@ class AfterMergeTest(BackMergeCase):
         self.assertEqual(
             BackMergeWatch(self.app.state.db, JobQueue(self.app.state.db)).sweep(), 1
         )
-        self.work("back_merge")
+        self.work(Kind.BACK_MERGE)
 
         self.assertEqual(self.row().status, "merged")
 
@@ -291,20 +292,20 @@ class AfterMergeTest(BackMergeCase):
         self.host.states[9] = self.host.state(9, "feature/9-x", "develop", "f1abcdef")
         self.merge_hotfix()
 
-        self.assertEqual(self.jobs("back_merge"), [])
+        self.assertEqual(self.jobs(Kind.BACK_MERGE), [])
 
     def test_a_develop_that_holds_main_opens_nothing(self):
         self.host.behind = []
         self.merge_hotfix()
-        self.work("back_merge")
+        self.work(Kind.BACK_MERGE)
 
         self.assertEqual(self.host.prs, [])
-        self.assertEqual(self.jobs("back_merge")[0].status, "done")
+        self.assertEqual(self.jobs(Kind.BACK_MERGE)[0].status, "done")
 
     def test_a_repository_without_develop_opens_nothing(self):
         del self.host.refs.branches["develop"]
         self.merge_hotfix()
-        self.work("back_merge")
+        self.work(Kind.BACK_MERGE)
 
         self.assertEqual(self.host.prs, [])
 
@@ -386,7 +387,7 @@ class SyncDevelopTest(BackMergeCase):
 
         self.assertEqual(res.status_code, 202, res.text)
         self.assertEqual(res.json()["poll"], f"/api/v1/jobs/{res.json()['job']}")
-        self.work("back_merge")
+        self.work(Kind.BACK_MERGE)
         self.assertEqual(self.host.prs[0]["head"], "chore/sync-main-m1abcde")
 
         state = self.client.get(
@@ -444,14 +445,14 @@ class ReleaseHandlerTest(BackMergeCase):
     def test_a_stable_release_queues_the_back_merge(self):
         self.run_release({"next": "1.0.1", "branch": "main", "prerelease": False})
 
-        self.assertEqual(len(self.jobs("back_merge")), 1)
+        self.assertEqual(len(self.jobs(Kind.BACK_MERGE)), 1)
 
     def test_a_prerelease_queues_nothing(self):
         self.run_release(
             {"next": "1.1.0-rc.1", "branch": "develop", "prerelease": True}
         )
 
-        self.assertEqual(self.jobs("back_merge"), [])
+        self.assertEqual(self.jobs(Kind.BACK_MERGE), [])
 
 
 class SyncedReleaseTest(CloneFreeReleaseTest):

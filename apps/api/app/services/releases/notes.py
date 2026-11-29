@@ -37,6 +37,7 @@ from app.services.ai import (
     register_task,
 )
 from app.services.jobs import JobQueue
+from app.services.jobs.kinds import Kind
 from app.services.workspace.host import host_reader
 
 log = logging.getLogger("action_platform.ai")
@@ -154,7 +155,7 @@ class ReleaseNotesService:
             organization,
             app,
             caller,
-            "release_notes",
+            Kind.RELEASE_NOTES,
             f"projects/{app.project_id}/apps/{app.id}/releases/{tag}/notes",
             "POST",
             {"tag": tag, "result_id": result_id},

@@ -9,6 +9,7 @@ from unittest import mock
 from action_platform.providers.protection.gitlab import GitlabProtection
 from action_platform.testing.hosts import FakeHost, refused
 from app.services.integrations.hosts.github_app import GithubApp, Installation
+from app.services.jobs.kinds import Kind
 from tests.support import seat_everywhere
 from tests.test_access import GateCase
 
@@ -203,7 +204,7 @@ class ProtectionTest(GateCase):
 
         ProtectionSweep(self.app.state.db, JobQueue(self.app.state.db)).run()
 
-        self.assertEqual(self.jobs("protection"), [])
+        self.assertEqual(self.jobs(Kind.PROTECTION), [])
         self.assertEqual(self.gitlab.host.calls, [])
 
     def test_enable_applies_through_the_host_and_records_it(self):
@@ -257,7 +258,7 @@ class ProtectionTest(GateCase):
         drift = next(e for e in events if e["status"] == "drift")
         self.assertIn("main allows force push", drift["detail"])
         self.assertEqual(events[0]["status"], "applied")
-        waiting = [j for j in self.jobs("protection_sweep") if j[0] == "queued"]
+        waiting = [j for j in self.jobs(Kind.PROTECTION_SWEEP) if j[0] == "queued"]
         self.assertEqual(len(waiting), 1)
 
     def test_a_refusal_is_shown_never_claimed(self):

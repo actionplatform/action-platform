@@ -9,6 +9,7 @@ from unittest import mock
 from action_platform.core.context import PRRef
 from action_platform.core.flow.local.repository import Repository
 from action_platform.testing.fixtures import git
+from app.services.jobs.kinds import Kind
 from tests.support import seat_everywhere
 from tests.test_access import GateCase
 
@@ -61,7 +62,7 @@ class PushBranchTest(GateCase):
         from app.services.jobs.worker import Worker
 
         Worker(self.app.state.db, self.app.state.secrets, "test").run(
-            once=True, kinds=["push"]
+            once=True, kinds=[Kind.PUSH]
         )
 
     def job(self, id: str) -> dict:

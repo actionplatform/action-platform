@@ -9,6 +9,7 @@ import unittest
 import urllib.error
 from typing import Any
 
+from app.services.jobs.kinds import Kind
 from tests.test_access import GateCase
 
 try:
@@ -30,7 +31,7 @@ class Answer:
     def __enter__(self) -> Answer:
         return self
 
-    def __exit__(self, *exc: Any) -> None:
+    def __exit__(self, *exc: object) -> None:
         return None
 
 
@@ -97,7 +98,7 @@ class RemoteToolsCase(GateCase):
         signed = self.client.post(
             "/api/auth/sign-up",
             json={
-                "name": email.split("@")[0],
+                "name": email.split("@", maxsplit=1)[0],
                 "email": email,
                 "password": "password1",
                 "invitation_id": invited["id"],
@@ -216,7 +217,7 @@ class TeamRoleToolsTest(RemoteToolsCase):
         signed = self.client.post(
             "/api/auth/sign-up",
             json={
-                "name": email.split("@")[0],
+                "name": email.split("@", maxsplit=1)[0],
                 "email": email,
                 "password": "password1",
                 "invitation_id": invited["id"],
@@ -1084,7 +1085,7 @@ class LocalHostedToolsTest(AppToolsCase):
         from app.services.jobs import JobQueue
 
         job = JobQueue(self.app.state.db).enqueue(
-            "deploy", {}, organization_id=self.org["id"], app_id="a1"
+            Kind.DEPLOY, {}, organization_id=self.org["id"], app_id="a1"
         )
 
         logs = self.call(self.local, "job_logs", job_id=job.id)

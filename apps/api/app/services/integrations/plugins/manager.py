@@ -18,7 +18,7 @@ unreadable_until = 0.0
 
 
 def parts(version: str) -> tuple[int, ...]:
-    return tuple(int(n) for n in re.findall(r"\d+", version.split("-")[0]))
+    return tuple(int(n) for n in re.findall(r"\d+", version.split("-", maxsplit=1)[0]))
 
 
 def newer(latest: str, installed: str) -> bool:

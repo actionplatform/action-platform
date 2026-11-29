@@ -48,13 +48,13 @@ from app.schemas import SourceCredentials
 from app.services.activity import ActivityService
 from app.services.integrations.hosts import HostCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
+from app.services.jobs.kinds import Kind
 from app.services.jobs.queue import USER
 from app.services.security.scan import where
 from app.services.security.view import FIX_BRANCH, SecurityView
 from app.services.workspace import git_auth as auth
 from app.services.workspace.host import host_refs
 
-FIX = "security_fix"
 SLUG = 40
 log = logging.getLogger(__name__)
 
@@ -91,11 +91,11 @@ def queue_fix(
 ) -> str:
     """One live `security_fix` per app: a second click joins the job already queued or running."""
     return queue.enqueue(
-        FIX,
+        Kind.SECURITY_FIX,
         fix_payload(organization_id, app, user_id),
         organization_id=organization_id,
         app_id=app.id,
-        dedupe_key=FIX,
+        dedupe_key=Kind.SECURITY_FIX,
         priority=USER,
     ).id
 

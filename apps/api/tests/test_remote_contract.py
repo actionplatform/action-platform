@@ -17,7 +17,9 @@ try:
 except ImportError:
     TestClient = None
 
-CALL = re.compile(r'self\._call\(\s*"(GET|POST|PUT|DELETE|PATCH)",\s*f?"([^"]+)"', re.S)
+CALL = re.compile(
+    r'self\._call\(\s*"(GET|POST|PUT|DELETE|PATCH)",\s*f?"([^"]+)"', re.DOTALL
+)
 PARAM = re.compile(r"\{[^}]+\}")
 ANY_PROJECT = re.compile(r"/projects/-(/|$)")
 

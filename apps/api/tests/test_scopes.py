@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
+from app.services.jobs.kinds import Kind
 from tests.test_access import GateCase
 
 try:
@@ -185,7 +186,7 @@ class ScopesTest(GateCase):
             release = s.scalar(select(Release).where(Release.tag == "v1.2.4"))
             keys = sorted(
                 j.dedupe_key
-                for j in s.scalars(select(Job).where(Job.kind == "readiness"))
+                for j in s.scalars(select(Job).where(Job.kind == Kind.READINESS))
             )
 
         self.assertEqual(release.shape, "hotfix")

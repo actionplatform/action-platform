@@ -347,8 +347,8 @@ def open_sandbox(
 
 __all__ = [
     "CONTAINER",
-    "PROCESS_ISOLATION",
     "PROCESS",
+    "PROCESS_ISOLATION",
     "ContainerSandbox",
     "Limits",
     "ProcessSandbox",
