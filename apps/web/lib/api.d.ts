@@ -2287,6 +2287,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/templates/prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["template_prompt_api_templates_prompt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/jobs/{id}": {
         parameters: {
             query?: never;
@@ -10819,6 +10835,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GitflowRules"];
+                };
+            };
+        };
+    };
+    template_prompt_api_templates_prompt_get: {
+        parameters: {
+            query: {
+                type: string;
+                template: string;
+                stack?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BriefView"];
+                    "text/markdown": unknown;
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
