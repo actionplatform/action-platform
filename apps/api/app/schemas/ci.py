@@ -141,6 +141,8 @@ class CiLogChunk(BaseModel):
     next_start: int
     more: bool
     truncated: bool = False
+    start: int = 0
+    size: int | None = None
 
 
 class CiTestFailure(BaseModel):

@@ -226,3 +226,75 @@ class Stream(unittest.TestCase):
     def test_without_a_log_the_stream_is_not_implemented(self):
         with self.assertRaises(NotImplementedError):
             list(Silent().log_stream("job", 1))
+
+
+class Sized(Windowed):
+    name = "sized"
+
+    def log_size(self, job, number, node=None):
+        return len(self.console)
+
+
+LINES = b"".join(b"line %04d\n" % i for i in range(1000))
+
+
+class Tail(unittest.TestCase):
+    def test_the_tail_reads_only_the_end_of_a_long_log(self):
+        runner = Sized(LINES)
+
+        chunk = runner.log_tail("job", 1, limit=1000)
+
+        self.assertEqual(runner.reads, [1000])
+        self.assertEqual(chunk.size, len(LINES))
+        self.assertEqual(chunk.next_start, len(LINES))
+        self.assertFalse(chunk.more)
+        self.assertTrue(chunk.text.startswith("line "))
+        self.assertTrue(LINES.endswith(chunk.text.encode()))
+        self.assertEqual(chunk.start, len(LINES) - len(chunk.text.encode()))
+        self.assertEqual(LINES[chunk.start - 1 : chunk.start], b"\n")
+
+    def test_a_short_log_is_read_whole(self):
+        runner = Sized(LINES[:50])
+
+        chunk = runner.log_tail("job", 1, limit=1000)
+
+        self.assertEqual((chunk.start, chunk.text), (0, LINES[:50].decode()))
+
+    def test_a_running_build_follows_on_from_its_tail(self):
+        chunk = Sized(LINES, building=True).log_tail("job", 1, limit=1000)
+
+        self.assertTrue(chunk.more)
+        self.assertEqual(chunk.next_start, len(LINES))
+
+    def test_without_a_size_the_tail_is_the_first_window(self):
+        runner = Windowed(LINES)
+
+        chunk = runner.log_tail("job", 1, limit=1000)
+
+        self.assertEqual(runner.reads, [1000])
+        self.assertEqual((chunk.start, chunk.size), (0, None))
+        self.assertTrue(chunk.more)
+
+    def test_the_window_before_an_offset_ends_there_and_starts_on_a_line(self):
+        runner = Sized(LINES)
+
+        chunk = runner.log_before("job", 1, 5000, limit=1000)
+
+        self.assertEqual(chunk.next_start, 5000)
+        self.assertEqual(LINES[chunk.start : 5000], chunk.text.encode())
+        self.assertTrue(chunk.text.startswith("line "))
+        self.assertGreaterEqual(chunk.start, 4000)
+
+    def test_the_window_before_a_line_inside_the_first_window_starts_at_zero(self):
+        chunk = Sized(LINES).log_before("job", 1, 500, limit=1000)
+
+        self.assertEqual((chunk.start, chunk.text), (0, LINES[:500].decode()))
+
+    def test_nothing_comes_before_the_start(self):
+        chunk = Sized(LINES).log_before("job", 1, 0, limit=1000)
+
+        self.assertEqual((chunk.start, chunk.text, chunk.next_start), (0, "", 0))
+
+    def test_without_a_log_the_tail_is_not_implemented(self):
+        with self.assertRaises(NotImplementedError):
+            Silent().log_tail("job", 1)

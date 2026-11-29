@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import ABC
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -31,11 +31,13 @@ class Stage:
 
 @dataclass(frozen=True)
 class LogChunk:
-    """Log text from offset `start` on: `next_start` is where the next read resumes, `more` whether the run is still writing."""
+    """Log text from offset `start` on: `next_start` is where the next read resumes, `more` whether the run is still writing; `size` is the log's length when the read learnt it."""
 
     text: str
     next_start: int
     more: bool = False
+    start: int = 0
+    size: int | None = None
 
 
 @dataclass(frozen=True)
@@ -158,6 +160,50 @@ class CIRunner(ABC):
     ) -> LogChunk:
         """At most `limit` bytes (`LOG_WINDOW` when None) of one run's log from offset `start`, ending on a line break where one falls inside — the console, or one stage or step when `node` names it; read again from `next_start` while `more`. A runner never holds more than the window."""
         raise NotImplementedError(f"{self.name} cannot read a log")
+
+    def log_size(self, job: str, number: int, node: str | None = None) -> int:
+        """The length in bytes of one run's log as it stands, the console or one stage or step when `node` names it; NotImplementedError when the runner cannot tell."""
+        raise NotImplementedError(f"{self.name} cannot tell a log's size")
+
+    def log_tail(
+        self,
+        job: str,
+        number: int,
+        node: str | None = None,
+        limit: int | None = None,
+    ) -> LogChunk:
+        """The last window of one run's log, from the first whole line in it, with `start` and `size` set; follow on from `next_start` while `more`. A runner that cannot tell the size answers the first window."""
+        try:
+            size = self.log_size(job, number, node)
+        except NotImplementedError:
+            return replace(self.log(job, number, 0, node, limit), start=0)
+
+        return replace(self.log_before(job, number, size, node, limit), size=size)
+
+    def log_before(
+        self,
+        job: str,
+        number: int,
+        end: int,
+        node: str | None = None,
+        limit: int | None = None,
+    ) -> LogChunk:
+        """At most `limit` bytes (`LOG_WINDOW` when None) of one run's log ending at offset `end`, from the first whole line in them; `start` says where the text begins."""
+        end = max(0, int(end))
+        start = max(0, end - int(limit or LOG_WINDOW))
+
+        if start == end:
+            return LogChunk(text="", next_start=end, start=end)
+
+        chunk = self.log(job, number, start, node, end - start)
+        text = chunk.text
+        cut = text.find("\n") if start else -1
+
+        if cut != -1 and cut + 1 < len(text):
+            text = text[cut + 1 :]
+            start = chunk.next_start - len(text.encode("utf-8"))
+
+        return replace(chunk, text=text, start=start)
 
     def log_stream(
         self,

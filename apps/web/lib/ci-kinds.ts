@@ -72,7 +72,7 @@ export type PipelineRunDetail = {
   supports: { log: boolean; tests: boolean; artifacts: boolean };
 };
 
-export type CiLogChunk = { text: string; nextStart: number; more: boolean; truncated: boolean };
+export type CiLogChunk = { text: string; nextStart: number; more: boolean; truncated: boolean; start: number; size: number | null };
 
 export type CiTestReport = { total: number; passed: number; failed: number; skipped: number; failures: { name: string; className: string; message: string; stack: string }[] };
 
@@ -120,7 +120,7 @@ export function pipelineRunDetail(row: Schemas["CiRunDetail"]): PipelineRunDetai
 }
 
 export function logChunk(row: Schemas["CiLogChunk"]): CiLogChunk {
-  return { text: row.text, nextStart: row.next_start, more: row.more, truncated: !!row.truncated };
+  return { text: row.text, nextStart: row.next_start, more: row.more, truncated: !!row.truncated, start: row.start ?? 0, size: row.size ?? null };
 }
 
 export function testReport(row: Schemas["CiTests"]): CiTestReport | null {

@@ -3481,6 +3481,8 @@ export interface components {
             next_start: number;
             more: boolean;
             truncated: boolean;
+            start: number;
+            size?: number | null;
         };
         CiPendingInput: {
             id: string;
@@ -8357,6 +8359,8 @@ export interface operations {
                 job?: string;
                 start?: number;
                 node?: string | null;
+                tail?: boolean;
+                before?: number | null;
             };
             header?: {
                 "X-Organization"?: string | null;
