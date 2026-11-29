@@ -15,7 +15,12 @@ from app.api.dependencies import (
 from app.api.dependencies.briefs import brief_answer
 from app.schemas import projects as schemas
 from app.schemas.briefs import BriefView
-from app.services.projects.adoption import Adoption, AdoptionPrompt, plan_of
+from app.services.projects.adoption import (
+    Adoption,
+    AdoptionPrompt,
+    latest_plan,
+    plan_of,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -55,6 +60,39 @@ def install(
     job = service.enqueue(org, project, apps, caller.user.id, request)
 
     return schemas.InstallQueued(job=job.id, poll=f"/api/v1/jobs/{job.id}")
+
+
+@router.get("/projects/{project_id}/install/plan")
+def install_plan(
+    project_id: str,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectsRepoDep,
+    queue: QueueDep,
+    db: DbDep,
+    job: str | None = Query(None, max_length=255),
+) -> schemas.ProjectInstallPlan:
+    """The plan of a finished install dry run of the project: the one named by `job`, else the newest; each app the caller reaches with its state and the files it would create and keep. Needs `project.manage`, like the install."""
+    allowed(caller, org, "project.manage")
+    project = project_of(writes, org, project_id)
+    found, result = latest_plan(db, org, project, job)
+    reached = {
+        a.id
+        for a in Adoption(writes, queue).apps_of(
+            project, [], lambda a: caller.within_reach(a.id, project.id)
+        )
+    }
+
+    return schemas.ProjectInstallPlan(
+        job=found.id,
+        finished_at=found.finished_at,
+        branch=result.get("branch"),
+        apps=[
+            schemas.ProjectInstallPlanApp.model_validate(row)
+            for row in result.get("apps") or []
+            if row.get("app_id") in reached
+        ],
+    )
 
 
 @router.get(

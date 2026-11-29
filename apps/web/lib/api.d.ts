@@ -1807,6 +1807,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/install/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["install_plan_api_v1_projects__project_id__install_plan_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/adoption/{app_id}/prompt": {
         parameters: {
             query?: never;
@@ -4875,6 +4891,22 @@ export interface components {
         };
         Plugins: {
             plugins: components["schemas"]["PluginRow"][];
+        };
+        ProjectInstallPlan: {
+            job: string;
+            finished_at?: string | null;
+            branch?: string | null;
+            apps: components["schemas"]["ProjectInstallPlanApp"][];
+        };
+        ProjectInstallPlanApp: {
+            app_id: string;
+            name: string;
+            state: string;
+            reason?: string | null;
+            skipped: boolean;
+            plan?: {
+                [key: string]: unknown;
+            } | null;
         };
         ProjectInstallRequest: {
             apps: (string | components["schemas"]["AppInstall"])[];
@@ -9957,6 +9989,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InstallQueued"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    install_plan_api_v1_projects__project_id__install_plan_get: {
+        parameters: {
+            query?: {
+                job?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectInstallPlan"];
                 };
             };
             422: {

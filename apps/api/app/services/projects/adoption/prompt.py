@@ -19,6 +19,49 @@ LOOKBACK = 50
 MESSAGE = "chore(platform): install the platform"
 
 
+NO_PLAN = "run an install dry run of the project first: preview_install, or Preview plans on the project's adoption page"
+
+
+def dry_runs(
+    db: DbSession, org: Organization, project: Project, job_id: str | None = None
+) -> list[tuple[Job, dict[str, Any]]]:
+    """The project's finished install dry runs with their results, newest first; only the one named when `job_id` is given."""
+    query = select(Job).where(
+        Job.kind == JOB_KIND,
+        Job.organization_id == org.id,
+        Job.status == "done",
+    )
+
+    if job_id:
+        jobs = list(db.scalars(query.where(Job.id == job_id)))
+    else:
+        jobs = list(db.scalars(query.order_by(Job.created_at.desc()).limit(LOOKBACK)))
+
+    out = []
+
+    for job in jobs:
+        result = _loads(job.result)
+
+        if _loads(job.payload).get("project_id") == project.id and result.get(
+            "dry_run"
+        ):
+            out.append((job, result))
+
+    return out
+
+
+def latest_plan(
+    db: DbSession, org: Organization, project: Project, job_id: str | None = None
+) -> tuple[Job, dict[str, Any]]:
+    """The newest finished install dry run of the project, or the one named."""
+    found = dry_runs(db, org, project, job_id)
+
+    if not found:
+        raise NotFound(f"no finished install dry run of this project: {NO_PLAN}")
+
+    return found[0]
+
+
 def plan_of(
     db: DbSession,
     org: Organization,
@@ -27,31 +70,12 @@ def plan_of(
     job_id: str | None = None,
 ) -> dict[str, Any]:
     """The app's entry in a finished install dry run of the project: the one named, else the newest."""
-    query = select(Job).where(
-        Job.kind == JOB_KIND,
-        Job.organization_id == org.id,
-        Job.status == "done",
-    )
-
-    if job_id:
-        jobs = [j for j in db.scalars(query.where(Job.id == job_id))]
-    else:
-        jobs = list(db.scalars(query.order_by(Job.created_at.desc()).limit(LOOKBACK)))
-
-    for job in jobs:
-        payload = _loads(job.payload)
-        result = _loads(job.result)
-
-        if payload.get("project_id") != project.id or not result.get("dry_run"):
-            continue
-
+    for _, result in dry_runs(db, org, project, job_id):
         for row in result.get("apps") or []:
             if row.get("app_id") == app.id:
                 return row
 
-    raise NotFound(
-        "no install plan for this app: run the plan from the project's adoption page first"
-    )
+    raise NotFound(f"no install plan for this app: {NO_PLAN}")
 
 
 def _loads(raw: str | None) -> dict[str, Any]:
@@ -74,7 +98,7 @@ class AdoptionPrompt:
         repo = repo_of(self.db, app, self.rules, "chore/0")
         brief = Brief(f"Install the platform on {app.name}", self.rules)
         brief.goal(*self._goal(project, app, result, plan))
-        brief.context(*self._context())
+        brief.context(*self._context(brief))
         brief.facts("Repository", self._repository(repo, plan), keep=True)
 
         if plan:
@@ -117,11 +141,12 @@ class AdoptionPrompt:
             "Review the plan below, run the installer in a local checkout, check what it wrote against the plan, and bring the result back as one pull request through git-flow.",
         ]
 
-    def _context(self) -> list[str]:
+    def _context(self, brief: Brief) -> list[str]:
         return [
-            "Action Platform manages a project made of apps (repositories), each with git-flow rules, releases and deployments. Installing the platform on an app adds `platform.toml`, the code quality config, CI files and `AGENTS.md`, and never overwrites a file the repository already has. The adoption page of the project computed the plan below with a dry run on a fresh clone; nothing was written to the repository.",
+            "Action Platform manages a project made of apps (repositories), each with git-flow rules, releases and deployments. Installing the platform on an app adds `platform.toml`, the code quality config, CI files and `AGENTS.md`, and never overwrites a file the repository already has. A project install dry run computed the plan below on a fresh clone; nothing was written to the repository.",
             "",
             "- Created: files the install adds. Kept: files already in the repository, left untouched.",
+            f"- A newer plan: {brief.tool('preview_install')} starts a dry run of the project (per-app `overrides` for type, language and ci), {brief.tool('job_status')} follows its job, {brief.tool('install_plan')} reads its plan and {brief.tool('adoption_prompt')} turns it into this brief again.",
             "- The same install can be opened as a pull request by the platform itself from the adoption page. This brief is for when you want to review and install locally, which matters most when the plan has warnings.",
         ]
 

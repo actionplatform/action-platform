@@ -4,11 +4,20 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 
+from action_platform.core import project_types
+from action_platform.core.exception import ActionPlatformError
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
-from action_platform.mcp.tools.remote.common import AppId, OrgId, app_in_project, org_of
+from action_platform.mcp.tools.remote.common import (
+    AppId,
+    OrgId,
+    ProjectId,
+    app_in_project,
+    org_of,
+    project_of,
+)
 from action_platform.remote.client import Remote
 
 HostId = Annotated[
@@ -20,6 +29,49 @@ Login = Annotated[
         description="The organization, group (its full path) or workspace login, from list_import_organizations"
     ),
 ]
+
+
+InstallType = Annotated[
+    str, Field(description=f"Project type: {project_types.names()}")
+]
+InstallCi = Annotated[
+    str,
+    Field(description="CI files to add: github, gitlab, bitbucket, jenkins or none"),
+]
+
+
+class AppOverride(BaseModel):
+    type: InstallType | None = None
+    language: str | None = None
+    ci: InstallCi | None = None
+
+
+def install_apps(
+    row: schemas.ProjectRow,
+    apps: list[str] | None,
+    overrides: dict[str, AppOverride] | None,
+) -> list[str | dict[str, str]]:
+    """The install request's apps: platform app ids, each with its overrides; every app of the project when overrides name some and `apps` none."""
+    known = {key: app.id for app in row.apps for key in (app.id, app.registry_id)}
+    named = list(apps or (overrides and [a.id for a in row.apps]) or [])
+    unknown = [a for a in [*named, *(overrides or {})] if a not in known]
+
+    if unknown:
+        raise ActionPlatformError(
+            f"not an app of project {row.slug or row.id}: {', '.join(unknown)} (list_apps shows them)"
+        )
+
+    by_id = {
+        known[key]: value.model_dump(exclude_none=True)
+        for key, value in (overrides or {}).items()
+    }
+    out: list[str | dict[str, str]] = []
+
+    for key in dict.fromkeys(known[a] for a in named):
+        fields = by_id.get(key)
+        out.append({"app_id": key, **fields} if fields else key)
+
+    return out
 
 
 def register(mcp: Any, remote: Remote) -> None:
@@ -53,10 +105,67 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> str:
-        """The Markdown brief that makes any coding agent review one app's install plan and install the platform locally with the CLI: files created and kept, warnings, the `action-platform install` command with the plan's own options, and how to bring it back through git-flow (needs project.manage). The plan is the one the project's adoption page computed with a dry run; without one the call is refused and says to run it there first."""
+        """The Markdown brief that makes any coding agent review one app's install plan and install the platform locally with the CLI: files created and kept, warnings, the `action-platform install` command with the plan's own options, and how to bring it back through git-flow (needs project.manage). The plan is the one a project install dry run computed (preview_install, or the project's adoption page); without one the call is refused and says how to start it."""
         project, app = app_in_project(remote, id)
 
         return remote.adoption_prompt(project.id, app.id, job, org_of(project))
+
+    @tool(mcp, annotations=REACHES_OUT)
+    def preview_install(
+        project: ProjectId,
+        apps: Annotated[
+            list[str] | None,
+            Field(
+                description="App ids from list_apps; default every app of the project"
+            ),
+        ] = None,
+        type: InstallType = "web",
+        ci: Annotated[
+            str | None,
+            Field(
+                description="CI files to add: github, gitlab, bitbucket, jenkins or none; default what the repository already uses"
+            ),
+        ] = None,
+        language: Annotated[
+            str | None, Field(description="Default: detected from the repository")
+        ] = None,
+        overrides: Annotated[
+            dict[str, AppOverride] | None,
+            Field(
+                description="Per app id: the type, language or ci that app takes instead of the run's"
+            ),
+        ] = None,
+        organization: OrgId = None,
+    ) -> schemas.JobQueued:
+        """Start the project's install dry run (needs project.manage): on the worker, each app's repository is cloned fresh and the installer computes its plan — the files it would create and keep, the warnings, the CI, the starting version — without writing anything. Answers with the job id; follow it with job_status, then read the plan with install_plan and the brief with adoption_prompt."""
+        row = project_of(remote, project, organization)
+
+        return remote.preview_install(
+            row.id,
+            {
+                "apps": install_apps(row, apps, overrides),
+                "type": type,
+                "ci": ci,
+                "language": language,
+            },
+            organization or org_of(row),
+        )
+
+    @tool(mcp, annotations=READ_ONLY)
+    def install_plan(
+        project: ProjectId,
+        job: Annotated[
+            str | None,
+            Field(
+                description="Id of a finished install dry run of the project; default the newest"
+            ),
+        ] = None,
+        organization: OrgId = None,
+    ) -> schemas.ProjectInstallPlan:
+        """The plan of a finished install dry run of the project (needs project.manage), the newest unless `job` names one: per app its state and reason and, when it can be installed, the plan — type, language, ci, detected CI, files created and kept, warnings, version and its source, base and branch. Refused until a dry run finished: preview_install starts one."""
+        row = project_of(remote, project, organization)
+
+        return remote.install_plan(row.id, job, organization or org_of(row))
 
     @tool(mcp, annotations=READ_ONLY)
     def list_import_organizations(

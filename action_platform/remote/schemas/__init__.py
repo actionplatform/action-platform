@@ -10,6 +10,8 @@ from action_platform.remote.schemas.adoption import (
     ImportProject,
     ImportRepository,
     ImportTeam,
+    ProjectInstallPlan,
+    ProjectInstallPlanApp,
 )
 from action_platform.remote.schemas.apps import (
     AppAdded,
@@ -196,6 +198,8 @@ __all__ = [
     "JobQueued",
     "HostRow",
     "AppHost",
+    "ProjectInstallPlan",
+    "ProjectInstallPlanApp",
     "CiHostRow",
     "CiHostTest",
     "ConnectionResult",

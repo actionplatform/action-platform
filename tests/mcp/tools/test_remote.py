@@ -156,6 +156,8 @@ SHAPES.update(
             "people": [],
         },
         "import_organization": QUEUED,
+        "preview_install": QUEUED,
+        "install_plan": {"job": "j1", "apps": []},
     }
 )
 NOTHING = {"remove_member", "remove_team_member", "cancel_invitation"}
@@ -499,6 +501,54 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
     ),
     ("list_hosts", {"organization": "acme"}, "hosts", ("acme",), {}),
     (
+        "preview_install",
+        {"project": "shop"},
+        "preview_install",
+        ("p1", {"apps": [], "type": "web", "ci": None, "language": None}, None),
+        {},
+    ),
+    (
+        "preview_install",
+        {
+            "project": "shop",
+            "apps": ["a1"],
+            "type": "library",
+            "ci": "gitlab",
+            "language": "python",
+        },
+        "preview_install",
+        (
+            "p1",
+            {"apps": ["d1"], "type": "library", "ci": "gitlab", "language": "python"},
+            None,
+        ),
+        {},
+    ),
+    (
+        "preview_install",
+        {"project": "p1", "overrides": {"a1": {"type": "worker", "ci": "none"}}},
+        "preview_install",
+        (
+            "p1",
+            {
+                "apps": [{"app_id": "d1", "type": "worker", "ci": "none"}],
+                "type": "web",
+                "ci": None,
+                "language": None,
+            },
+            None,
+        ),
+        {},
+    ),
+    ("install_plan", {"project": "shop"}, "install_plan", ("p1", None, None), {}),
+    (
+        "install_plan",
+        {"project": "shop", "job": "j1", "organization": "acme"},
+        "install_plan",
+        ("p1", "j1", "acme"),
+        {},
+    ),
+    (
         "set_app_host",
         {"id": "a1", "host": "h1"},
         "set_app_host",
@@ -771,6 +821,18 @@ class RemoteToolsTest(TempCase):
 
         self.assertIn("no earlier successful release", str(caught.exception))
         self.assertNotIn("deploy", [c[0] for c in self.fake.calls])
+
+    def test_preview_install_refuses_an_app_of_another_project(self):
+        with self.assertRaises(ToolError) as caught:
+            asyncio.run(
+                self.server.call_tool(
+                    "preview_install",
+                    {"project": "shop", "overrides": {"nope": {"type": "web"}}},
+                )
+            )
+
+        self.assertIn("nope", str(caught.exception))
+        self.assertNotIn("preview_install", [c[0] for c in self.fake.calls])
 
     def test_update_scope_refuses_an_unknown_scope(self):
         with self.assertRaises(ToolError) as caught:
@@ -1162,6 +1224,8 @@ CONCERNS = {
         "preview_organization_import",
         "import_organization",
         "adoption_prompt",
+        "preview_install",
+        "install_plan",
     },
     "matrix": {"list_matrix", "template_prompt"},
     "access": {

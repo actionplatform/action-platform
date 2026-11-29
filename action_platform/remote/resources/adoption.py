@@ -12,6 +12,7 @@ from action_platform.remote.schemas import (
     ImportOrganizations,
     ImportPreview,
     JobQueued,
+    ProjectInstallPlan,
 )
 
 
@@ -64,6 +65,29 @@ class AdoptionAPI(Resource):
         self, body: dict, organization: str | None = None
     ) -> JobQueued:
         return _as(JobQueued, self._call("POST", "import/github", body, organization))
+
+    def preview_install(
+        self, project: str, body: dict, organization: str | None = None
+    ) -> JobQueued:
+        return _as(
+            JobQueued,
+            self._call(
+                "POST",
+                f"projects/{project}/install",
+                {**body, "dry_run": True},
+                organization,
+            ),
+        )
+
+    def install_plan(
+        self, project: str, job: str | None = None, organization: str | None = None
+    ) -> ProjectInstallPlan:
+        return _as(
+            ProjectInstallPlan,
+            self._call(
+                "GET", f"projects/{project}/install/plan", None, organization, job=job
+            ),
+        )
 
     def adoption_prompt(
         self,

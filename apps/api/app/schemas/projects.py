@@ -1,5 +1,7 @@
 """Projects and the apps registered in them, with what was imported for each."""
 
+from typing import Any
+
 from pydantic import BaseModel
 
 from app.schemas.common import Named, SourceCredentials, SourceSpec, UtcDateTime
@@ -267,6 +269,22 @@ class ProjectInstallRequest(BaseModel):
 class InstallQueued(BaseModel):
     job: str
     poll: str
+
+
+class ProjectInstallPlanApp(BaseModel):
+    app_id: str
+    name: str
+    state: str
+    reason: str | None = None
+    skipped: bool = False
+    plan: dict[str, Any] | None = None
+
+
+class ProjectInstallPlan(BaseModel):
+    job: str
+    finished_at: UtcDateTime | None = None
+    branch: str | None = None
+    apps: list[ProjectInstallPlanApp]
 
 
 class AdoptionPullRequest(BaseModel):
