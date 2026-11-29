@@ -1,4 +1,5 @@
 import type { DeployResult } from "@/lib/api";
+import { elapsed as elapsedSince, utc } from "@/lib/time";
 import type { JobRow } from "@/lib/v1";
 
 export type Status = { tone: "danger" | "warning" | "success" | "neutral"; label: string };
@@ -38,11 +39,8 @@ export function when(d: string | null | undefined): string {
 }
 
 export function elapsed(job: JobRow, now: number): string {
-  const from = new Date(job.started_at ?? job.created_at).getTime();
-  const to = job.finished_at ? new Date(job.finished_at).getTime() : job.status === "running" ? now : null;
-  if (!to || Number.isNaN(from)) return "—";
-  const s = Math.max(0, Math.round((to - from) / 1000));
-  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
+  const end = job.finished_at ? utc(job.finished_at).getTime() : job.status === "running" ? now : null;
+  return end === null ? "—" : elapsedSince(job.started_at ?? job.created_at, end);
 }
 
 export function deploymentHref(base: string, id: string): string {

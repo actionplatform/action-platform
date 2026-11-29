@@ -4,11 +4,12 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
+import { formatDuration } from "@/lib/time";
 import { controlDeployment } from "./actions";
 import { DeploymentControls } from "./deployment-controls";
 import { StepTimeline } from "./step-timeline";
 import { type Traffic, TrafficBar } from "./traffic-bar";
-import { type Config, type Control, type DeploymentStep, type Safety, STATE_LABELS, STATE_TONES, configSummary, currentWeight, duration, labelOf } from "./strategies";
+import { type Config, type Control, type DeploymentStep, type Safety, STATE_LABELS, STATE_TONES, configSummary, currentWeight, labelOf } from "./strategies";
 
 export type RolloutView = {
   id: string;
@@ -63,7 +64,7 @@ export function RolloutPanel({ projectId, appId, rollout, canDeploy }: { project
           <Item label="Strategy">{labelOf(strategy)}</Item>
           <Item label="Configuration">{summary.length > 0 ? summary.join(" · ") : "—"}</Item>
           <Item label="Rollback">{safety.auto_rollback === false ? "Manual" : "Automatic"}</Item>
-          <Item label="Approval">{`${safety.manual_approval ? "Required" : "Not required"} · ${duration(safety.bake_seconds ?? 0)} bake`}</Item>
+          <Item label="Approval">{`${safety.manual_approval ? "Required" : "Not required"} · ${formatDuration(safety.bake_seconds ?? 0)} bake`}</Item>
         </dl>
         {split && <TrafficBar traffic={split} />}
         <StepTimeline steps={steps} />

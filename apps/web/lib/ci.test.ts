@@ -1,14 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { artifactHref, bytes, ciState, duration, logDownloadHref, pipelineRunDetail, runHref, runOfRelease } from "./ci-kinds";
-
-describe("duration", () => {
-  it("says it the way a person would", () => {
-    expect(duration(null)).toBe("—");
-    expect(duration(12_000)).toBe("12s");
-    expect(duration(125_000)).toBe("2m 5s");
-    expect(duration(3_900_000)).toBe("1h 5m");
-  });
-});
+import { artifactHref, bytes, ciState, logDownloadHref, pipelineRunDetail, runHref, runOfRelease } from "./ci-kinds";
 
 describe("ciState", () => {
   it("shapes the API answer", () => {

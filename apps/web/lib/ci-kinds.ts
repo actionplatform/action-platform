@@ -35,15 +35,6 @@ export function ciState(row: CiRunsRow): CiState {
   return { link: { kind: row.link.kind, ciHostId: row.link.ci_host_id ?? null, job: row.link.job ?? "" }, runs: row.runs.map(ciRun), error: row.error ?? null, total: row.total ?? row.runs.length, page: row.page ?? 1, per: row.per ?? 10 };
 }
 
-export function duration(ms: number | null): string {
-  if (ms === null) return "—";
-  const s = Math.round(ms / 1000);
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  if (m < 60) return `${m}m ${s % 60}s`;
-  return `${Math.floor(m / 60)}h ${m % 60}m`;
-}
-
 export function runOfRelease(runs: CiRun[], release: { tag: string; version: string; sha: string | null }): CiRun | null {
   return runs.find((r) => r.branch === release.tag || (!!release.version && r.branch === release.version) || (!!release.sha && r.sha === release.sha)) ?? null;
 }

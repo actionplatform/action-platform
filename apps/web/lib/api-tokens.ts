@@ -37,31 +37,7 @@ export function describeClient(name: string): { product: string; version: string
   return { product, version: version || null };
 }
 
-export function looksLikeJwt(token: string): boolean {
-  return token.split(".").length === 3;
-}
-
 export type Grant = { scope: Scope[]; organizationId: string | null; projectId: string | null; appId: string | null };
-
-export function formatGrant(grant: Grant): string {
-  const parts: string[] = [...grant.scope];
-  if (grant.organizationId) parts.push(`org:${grant.organizationId}`);
-  if (grant.projectId) parts.push(`project:${grant.projectId}`);
-  if (grant.appId) parts.push(`app:${grant.appId}`);
-  return parts.join(" ");
-}
-
-export function parseGrant(value: string | null | undefined): Grant {
-  const grant: Grant = { scope: parseScopes(value), organizationId: null, projectId: null, appId: null };
-  for (const part of (value ?? "").split(/[\s,]+/)) {
-    const [key, id] = part.split(":", 2);
-    if (!id) continue;
-    if (key === "org") grant.organizationId = id;
-    if (key === "project") grant.projectId = id;
-    if (key === "app") grant.appId = id;
-  }
-  return grant;
-}
 
 export function toGrantIn(grant: Grant): GrantIn {
   return { scope: grant.scope, organization_id: grant.organizationId, project_id: grant.projectId, app_id: grant.appId };

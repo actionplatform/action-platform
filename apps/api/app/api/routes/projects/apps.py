@@ -210,20 +210,6 @@ def set_app_host(
     return schemas.AppHostRequest(source_host_id=app.source_host_id)
 
 
-@router.get("/projects/{project_id}/apps/{app_id}/imports")
-def imports(
-    project_id: str,
-    app_id: str,
-    org: OrgDep,
-    caller: CallerDep,
-    writes: ProjectsRepoDep,
-) -> schemas.Imports:
-    project = project_of(writes, caller, org, project_id)
-    app = app_of(writes, caller, project, app_id)
-
-    return imports_of(writes.db, app.id)
-
-
 @router.get("/projects/{project_id}/apps/{app_id}/releases")
 def releases(
     project_id: str,

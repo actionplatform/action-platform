@@ -1286,7 +1286,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["imports_api_v1_projects__project_id__apps__app_id__imports_get"];
+        get?: never;
         put?: never;
         post: operations["sync_imports_api_v1_projects__project_id__apps__app_id__imports_post"];
         delete?: never;
@@ -9438,38 +9438,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppHostRequest"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    imports_api_v1_projects__project_id__apps__app_id__imports_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Organization"?: string | null;
-            };
-            path: {
-                project_id: string;
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Imports"];
                 };
             };
             422: {

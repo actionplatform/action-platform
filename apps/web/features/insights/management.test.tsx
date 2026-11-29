@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Insights, InsightsVulnerability } from "@/lib/insights";
-import { duration, percent, signed, toneOf } from "./management-format";
+import { percent, signed, toneOf } from "./management-format";
 import { InsightsTabs, PeriodPicker } from "./management-parts";
 import { DASHBOARD_TABS, dashboardTabOf, defaultTab, insightsHref, MANAGEMENT_TABS, managementTabOf, pageOf, periodOf } from "./management-url";
 import { ManagementView } from "./management-view";
@@ -178,7 +178,7 @@ describe("delivery", () => {
 
     expect(screen.getByText("Deploy frequency").parentElement?.textContent).toContain("High");
     expect(screen.getByText("Change failure rate").parentElement?.textContent).toContain("Elite");
-    expect(screen.getByText("PR waiting for review").parentElement?.textContent).toContain("2 days");
+    expect(screen.getByText("PR waiting for review").parentElement?.textContent).toContain("2d");
     expect(screen.getByText("1 release")).toBeTruthy();
     expect(screen.getByText("GitHub Actions")).toBeTruthy();
     expect(screen.getByText("2m 05s")).toBeTruthy();
@@ -233,13 +233,7 @@ describe("risk", () => {
 });
 
 describe("format", () => {
-  it("durations, percentages and deltas", () => {
-    expect(duration(45)).toBe("45 s");
-    expect(duration(38 * 60)).toBe("38 min");
-    expect(duration(5 * 3600)).toBe("5 h");
-    expect(duration(86400)).toBe("1 day");
-    expect(duration(1.4 * 86400)).toBe("1.4 days");
-    expect(duration(null)).toBe("—");
+  it("percentages and deltas", () => {
     expect(percent(0.094)).toBe("9%");
     expect(signed(-0.03, "ratio")).toBe("−3 pp");
     expect(signed(3, "count")).toBe("+3");

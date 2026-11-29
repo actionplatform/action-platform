@@ -15,16 +15,6 @@ export async function orgsOf(): Promise<Org[]> {
   return (session?.organizations ?? []).map((o) => ({ id: o.id, name: o.name, slug: o.slug }));
 }
 
-export async function isMember(_userId: string, orgId: string): Promise<boolean> {
-  return (await orgsOf()).some((o) => o.id === orgId);
-}
-
-export async function roleOf(_userId: string, orgId: string): Promise<Role | null> {
-  const rows = await v1.organizations();
-  const role = rows.find((o) => o.id === orgId)?.role ?? null;
-  return role && (ROLES as readonly string[]).includes(role) ? (role as Role) : null;
-}
-
 export async function activeOrg(session: Session): Promise<Org | null> {
   const org = session.organization;
   return org ? { id: org.id, name: org.name, slug: org.slug } : null;

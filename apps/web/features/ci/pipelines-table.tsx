@@ -6,7 +6,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Cell, DataTable, Inline } from "@/components/ui/data-table";
 import { Select } from "@/components/ui/select";
 import type { Paged } from "@/lib/page";
-import { CI_LABELS, type Pipelines, type PipelineRun, duration, runHref } from "@/lib/ci-kinds";
+import { CI_LABELS, type Pipelines, type PipelineRun, runHref } from "@/lib/ci-kinds";
+import { formatDurationMs } from "@/lib/time";
 import { relativeTime } from "@/lib/time";
 import { RunBadge, RunIcon } from "./run-badge";
 
@@ -79,7 +80,7 @@ export function PipelinesTable({ page, base, data, job, status, connectHref }: P
           { key: "branch", label: "Ref", width: 12, hideBelow: "lg", render: (r) => <Cell mono muted title={r.branch ?? undefined}>{r.branch ?? "—"}</Cell> },
           { key: "trigger", label: "Trigger", width: 11, hideBelow: "lg", render: (r) => <Cell muted title={r.trigger ?? undefined}>{r.trigger ?? "—"}</Cell> },
           { key: "when", label: "Started", width: 10, hideBelow: "md", render: (r) => <Cell muted>{r.startedAt ? relativeTime(r.startedAt) : "—"}</Cell> },
-          { key: "duration", label: "Duration", width: 10, numeric: true, hideBelow: "md", render: (r) => <Cell muted>{duration(r.durationMs)}</Cell> },
+          { key: "duration", label: "Duration", width: 10, numeric: true, hideBelow: "md", render: (r) => <Cell muted>{formatDurationMs(r.durationMs)}</Cell> },
         ]}
       />
     </div>
