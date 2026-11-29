@@ -4,6 +4,7 @@ import { ExternalLink, Rocket, Tag } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { FixWithAiButton } from "@/features/ai-fix";
 import { cn } from "@/lib/utils";
 import { AcceptRiskDialog } from "./accept-risk-dialog";
 import { FixPromptButton } from "./fix-prompt";
@@ -20,11 +21,15 @@ export function RiskAcceptedTag({ until, className }: { until?: string | null; c
   return <span className={cn("text-xs text-muted-foreground", className)}>Risk accepted{until ? ` until ${longDate(until)}` : ""}</span>;
 }
 
-export function DetailPanel({ projectId, finding, canAccept, canOpenPr = false }: { projectId: string; finding: Finding; canAccept: boolean; canOpenPr?: boolean }) {
+export const AUTO_FIXED = ["npm", "PyPI"];
+
+export function DetailPanel({ projectId, finding, canAccept, canOpenPr = false, aiFix = false }: { projectId: string; finding: Finding; canAccept: boolean; canOpenPr?: boolean; aiFix?: boolean }) {
   const [accepting, setAccepting] = useState(false);
   const live = finding.apps.filter((a) => (a.status ?? "open") === "open");
   const prs = live.filter((a) => a.fix_pr);
   const open = canOpenPr && finding.fixed_in && !finding.accepted_risk ? live.filter((a) => !a.fix_pr && a.refs.some((r) => r.kind === "branch")) : [];
+  const beyond = !finding.fixed_in || !AUTO_FIXED.includes(finding.ecosystem);
+  const agent = aiFix && canOpenPr && beyond && !finding.accepted_risk ? live.filter((a) => !a.fix_pr && a.refs.some((r) => r.kind === "branch")) : [];
   const merged = finding.apps.filter((a) => a.status === "fix_merged");
   const released = finding.apps.filter((a) => a.status === "released");
   const steps = [...merged, ...released];
@@ -101,7 +106,10 @@ export function DetailPanel({ projectId, finding, canAccept, canOpenPr = false }
           </Link>
         ))}
         {open.map((a) => (
-          <FixPrButton key={a.app_id} projectId={projectId} appId={a.app_id} appName={open.length > 1 || prs.length > 0 ? a.name : undefined} />
+          <FixPrButton key={a.app_id} projectId={projectId} appId={a.app_id} appName={open.length > 1 || prs.length > 0 ? a.name : undefined} aiFix={aiFix} />
+        ))}
+        {agent.map((a) => (
+          <FixWithAiButton key={a.app_id} projectId={projectId} appId={a.app_id} kind="security_fix_ai" appName={agent.length > 1 ? a.name : undefined} />
         ))}
         {finding.status !== "fixed" && <FixPromptButton projectId={projectId} filter="all" vuln={finding.id} />}
         {canAccept && !finding.accepted_risk && <Button variant="outline" onClick={() => setAccepting(true)}>Accept risk…</Button>}
