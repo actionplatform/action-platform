@@ -14,6 +14,7 @@ from action_platform.remote.resources.deploy import DeployAPI
 from action_platform.remote.resources.directory import DirectoryAPI
 from action_platform.remote.resources.flow import FlowAPI
 from action_platform.remote.resources.github import GithubAPI
+from action_platform.remote.resources.insights import InsightsAPI
 from action_platform.remote.resources.jobs import JobsAPI
 from action_platform.remote.resources.matrix import MatrixAPI
 from action_platform.remote.resources.protection import ProtectionAPI
@@ -34,6 +35,7 @@ __all__ = [
     "DirectoryAPI",
     "FlowAPI",
     "GithubAPI",
+    "InsightsAPI",
     "JobsAPI",
     "MatrixAPI",
     "ProtectionAPI",

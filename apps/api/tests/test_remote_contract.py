@@ -68,6 +68,7 @@ SHARED = {
     "ImportProject": "ImportProject",
     "ImportRepository": "ImportRepository",
     "ImportTeam": "ImportTeam",
+    "Insights": "Insights",
     "InvitationRow": "InvitationRow",
     "Job": "JobOut",
     "JobLogs": "JobLogsOut",

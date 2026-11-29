@@ -14,6 +14,7 @@ from action_platform.cli.commands import (
     gitflow as gitflow_cmd,
     github as github_cmd,
     init as init_cmd,
+    insights as insights_cmd,
     install as install_cmd,
     issue as issue_cmd,
     login as login_cmd,
@@ -74,6 +75,7 @@ app.command("mcp")(mcp_cmd.run)
 app.command("login")(login_cmd.login)
 app.command("logout")(login_cmd.logout)
 app.command("whoami")(login_cmd.whoami)
+app.command("insights")(insights_cmd.insights)
 app.add_typer(cloud_cmd.app, name="cloud")
 app.add_typer(service_cmd.app, name="service")
 app.add_typer(plugin_cmd.app, name="plugin")

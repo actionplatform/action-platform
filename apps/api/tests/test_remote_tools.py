@@ -1167,6 +1167,29 @@ class ProjectContextToolTest(RemoteToolsCase):
         )
 
 
+class InsightsToolsTest(RemoteToolsCase):
+    def test_the_organization_and_one_project(self):
+        from app.services.insights import clear_cache
+
+        self.register()
+        clear_cache()
+        self.addCleanup(clear_cache)
+        server = self.server("read")
+
+        org = self.call(server, "insights", section="delivery", period=7)
+        project = self.call(
+            server, "insights", section="risk", project="web", per_page=5
+        )
+
+        self.assertEqual(
+            (org["scope"], org["section"], org["period"]), ("org", "delivery", 7)
+        )
+        self.assertIn("dora", org["delivery"])
+        self.assertEqual((project["scope"], project["project_id"]), ("project", "p1"))
+        self.assertEqual(project["risk"]["vulnerabilities"]["per_page"], 5)
+        self.assertIn("no project", self.refused(server, "insights", project="nope"))
+
+
 class SecurityToolsTest(RemoteToolsCase):
     def test_read_the_project_then_scan_it(self):
         self.register()
