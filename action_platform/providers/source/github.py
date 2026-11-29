@@ -468,6 +468,24 @@ class SourceGithub(SourceHost):
 
         return IssueRef(number=data["number"], url=data["html_url"])
 
+    def mark_ready(self, repo: str, number: int) -> None:
+        found = self._rest("GET", f"/repos/{repo}/pulls/{number}") or {}
+
+        if not found.get("draft"):
+            return
+
+        data = rest.call(
+            "POST",
+            self.graphql,
+            self._read_headers(),
+            {"query": READY_MUTATION, "variables": {"id": found["node_id"]}},
+        )
+
+        if not isinstance(data, dict) or data.get("errors"):
+            raise ProviderError(
+                f"GitHub did not mark #{number} of {repo} ready for review: {(data or {}).get('errors')}"
+            )
+
     def label_pull_request(
         self,
         repo: str,
@@ -788,6 +806,14 @@ class SourceGithub(SourceHost):
 
         return f"{self.api.removesuffix('/v3')}/graphql"
 
+
+READY_MUTATION = """
+mutation($id: ID!) {
+  markPullRequestReadyForReview(input: {pullRequestId: $id}) {
+    pullRequest { isDraft }
+  }
+}
+"""
 
 TAGS_QUERY = """
 query($owner: String!, $name: String!) {

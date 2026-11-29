@@ -296,6 +296,15 @@ class SourceGitlab(SourceHost):
 
         return IssueRef(number=data["iid"], url=data["web_url"])
 
+    def mark_ready(self, repo: str, number: int) -> None:
+        path = f"/projects/{urllib.parse.quote(repo, safe='')}/merge_requests/{number}"
+        found = self._rest("GET", path) or {}
+        title = str(found.get("title") or "")
+        ready = DRAFT_TITLE.sub("", title)
+
+        if ready != title:
+            self._rest("PUT", path, {"title": ready})
+
     def label_pull_request(
         self,
         repo: str,
@@ -630,6 +639,7 @@ MR_STATE = {
     "locked": "closed",
 }
 PIPELINE_FAILED = {"failed", "canceled"}
+DRAFT_TITLE = re.compile(r"^\s*(?:\[draft\]|\(draft\)|draft:)\s*", re.IGNORECASE)
 
 
 def _pipeline(pipeline: dict | None) -> str | None:
