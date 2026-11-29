@@ -1,4 +1,4 @@
-"""Fix with AI: start the organization's AI agent on an app's vulnerabilities or a failed CI run."""
+"""Fix with AI: start the organization's AI agent on an app's vulnerabilities or a failed CI run, and read how a run stands."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from pydantic import Field
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.mcp import schemas
-from action_platform.mcp.annotations import REACHES_OUT, tool
+from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import OrgId, ProjectId, org_of, project_of
 from action_platform.remote.client import Remote
 
@@ -40,7 +40,7 @@ def register(mcp: Any, remote: Remote) -> None:
         ] = "",
         organization: OrgId = None,
     ) -> schemas.AiFixQueued:
-        """Start Fix with AI for one app (needs app.flow and AI enabled for the organization under Settings › AI): the organization's model works from the security brief or the failed run's brief in a sandbox on the platform's worker, editing the app's files and running only its own install, build, test and lint commands and its package manager's relock. The platform then runs the app's tests itself and only when they pass commits on a bugfix/<date>-ai-… branch through its git-flow checks and opens the pull request; it never merges or deploys. Answers `job_id`: follow it with job_status and job_logs; the result says pr_opened with the pull request, or no_pr, failed or cancelled with the reason. Refused with the reason while no worker's sandbox is ready (Settings › AI shows it). Tokens count against the organization's monthly AI limit."""
+        """Start Fix with AI for one app (needs app.flow, AI enabled with a key under Settings › AI; tokens count against the organization's monthly AI limit). The organization's mode decides how it runs. CI mode (the default): the model reads and writes the app's files through the code host and nothing runs on the platform; the platform opens an issue, commits on bugfix/<issue>-<slug> through the host's API after its git-flow audit, and opens a draft pull request labelled ai-fix; the app's CI tests it: green marks it ready for review, red starts another attempt on the same branch (3 attempts in all, then failed with the draft kept), no check reported in time leaves it unverified (draft, said untested), and an app with no CI is unverified at once. A security fix that needs a lockfile regenerated (a transitive dependency) is refused in CI mode: use open_security_fix_pr. Sandbox mode (only while a worker's sandbox is ready, else refused with the reason): the model runs the app's own install, build, test and lint commands and its relock in a sandbox, and the platform opens the pull request only when the app's tests pass. It never merges or deploys. A second start of the same target answers the run that has not ended. Answers `job_id`, `mode` and `status`; follow the run with ai_fix_run (the job ends while CI runs), and job_logs for the agent's log."""
         row = project_of(remote, project, organization)
         target = next(
             (a.id for a in row.apps if app in (a.id, a.registry_id, a.name)), None
@@ -57,3 +57,27 @@ def register(mcp: Any, remote: Remote) -> None:
             )
 
         return remote.fix_with_ai(row.id, target, KINDS[kind], run, job, org_of(row))
+
+    @tool(mcp, annotations=READ_ONLY)
+    def ai_fix_run(
+        project: ProjectId,
+        app: Annotated[
+            str, Field(description="app id (from list_apps) or name in the project")
+        ],
+        job_id: Annotated[
+            str, Field(description="the run's job_id, as fix_with_ai answered it")
+        ],
+        organization: OrgId = None,
+    ) -> schemas.AiFixRun:
+        """How a Fix with AI run stands: `mode` (ci or sandbox) and `status` — queued, running (the agent works, or an attempt in CI mode), waiting_ci (the draft pull request is open and the app's CI runs; nothing holds a worker), ready (CI green, marked ready for review), unverified (no CI reported: a draft said untested), pr_opened (sandbox mode), no_pr, failed or cancelled — with `reason`, `attempt` of `max_attempts`, the `issue` and `pull_request`, `head_sha` and `events`, the steps the run went through."""
+        row = project_of(remote, project, organization)
+        target = next(
+            (a.id for a in row.apps if app in (a.id, a.registry_id, a.name)), None
+        )
+
+        if target is None:
+            raise ActionPlatformError(
+                f"no app {app!r} in project {row.slug}: list_apps shows them"
+            )
+
+        return remote.ai_fix_run(row.id, target, job_id, org_of(row))

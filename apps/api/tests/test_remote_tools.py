@@ -1016,6 +1016,13 @@ class SecurityToolsTest(RemoteToolsCase):
         self.assertEqual(queued["mode"], "ci")
         self.assertIsNotNone(queued["job_id"])
 
+        run = self.call(
+            server, "ai_fix_run", project="web", app="demo", job_id=queued["job_id"]
+        )
+
+        self.assertEqual((run["mode"], run["status"]), ("ci", "queued"))
+        self.assertEqual(run["max_attempts"], 3)
+
     def test_fix_with_ai_in_sandbox_mode_needs_a_ready_sandbox(self):
         from app.repositories.ai import AiStore
         from app.services.jobs.workers import Workers
