@@ -1,3 +1,10 @@
+## v0.51.0 — 2026-11-29
+
+### Bug Fixes
+- **merge:** a merge requires no reported check from an app that declares no CI (#1179, #1181)
+- **release:** order versions by SemVer precedence (#1182, #1187)
+- **adoption:** update the settings of an app that already has platform.toml (#1180, #1190)
+
 ## v0.50.0 — 2026-11-29
 
 ### Features
