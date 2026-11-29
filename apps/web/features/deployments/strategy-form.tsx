@@ -143,6 +143,10 @@ export function SafetyFields({ schema, value, onChange }: { schema: JsonSchema; 
         <input type="checkbox" className="size-4 accent-foreground" checked={value.manual_approval} onChange={(e) => onChange({ ...value, manual_approval: e.target.checked })} />
         Require manual approval
       </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" className="size-4 accent-foreground" checked={value.skip_approval_on_first_deploy} onChange={(e) => onChange({ ...value, skip_approval_on_first_deploy: e.target.checked })} />
+        Skip approval on first deploy
+      </label>
       <Field label="Bake time (seconds)" hint="How long the new version is observed before the old one is retired." className="max-w-xs">
         <Input type="number" min={bake?.minimum ?? 0} value={Number.isFinite(value.bake_seconds) ? value.bake_seconds : ""} onChange={(e) => onChange({ ...value, bake_seconds: e.target.valueAsNumber })} />
       </Field>

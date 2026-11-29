@@ -15,7 +15,7 @@ export type JsonSchema = {
 
 export type StrategyDef = { id: string; label: string; description: string; config_schema: JsonSchema; needs?: string[] };
 export type StrategySupport = { id: string; supported: boolean; reason?: string | null; native?: boolean; missing?: string[] };
-export type Safety = { auto_rollback: boolean; manual_approval: boolean; bake_seconds: number };
+export type Safety = { auto_rollback: boolean; manual_approval: boolean; skip_approval_on_first_deploy: boolean; bake_seconds: number };
 export type Config = Record<string, unknown>;
 export type CanaryStep = { weight: number; pause_seconds: number };
 
@@ -53,6 +53,7 @@ export const FALLBACK_SAFETY: JsonSchema = {
   properties: {
     auto_rollback: { type: "boolean", default: true },
     manual_approval: { type: "boolean", default: false },
+    skip_approval_on_first_deploy: { type: "boolean", default: false },
     bake_seconds: { type: "integer", minimum: 0, default: 0 },
   },
 };
@@ -72,7 +73,7 @@ export function defaultsOf(schema: JsonSchema | undefined): Config {
 
 export function safetyDefaults(schema: JsonSchema | undefined): Safety {
   const found = defaultsOf(schema ?? FALLBACK_SAFETY);
-  return { auto_rollback: found.auto_rollback !== false, manual_approval: found.manual_approval === true, bake_seconds: typeof found.bake_seconds === "number" ? found.bake_seconds : 0 };
+  return { auto_rollback: found.auto_rollback !== false, manual_approval: found.manual_approval === true, skip_approval_on_first_deploy: found.skip_approval_on_first_deploy === true, bake_seconds: typeof found.bake_seconds === "number" ? found.bake_seconds : 0 };
 }
 
 export function supportOf(list: StrategySupport[] | null, id: string): StrategySupport {
@@ -253,6 +254,6 @@ export function safetyError(safety: Safety): string | null {
 }
 
 export function rolloutOf(strategy: string, config: Config, safety: Safety, defaults: Safety): { strategy?: string; strategy_config?: Config; safety?: Safety } {
-  const plain = strategy === DEFAULT_STRATEGY && safety.auto_rollback === defaults.auto_rollback && safety.manual_approval === defaults.manual_approval && safety.bake_seconds === defaults.bake_seconds;
+  const plain = strategy === DEFAULT_STRATEGY && safety.auto_rollback === defaults.auto_rollback && safety.manual_approval === defaults.manual_approval && safety.skip_approval_on_first_deploy === defaults.skip_approval_on_first_deploy && safety.bake_seconds === defaults.bake_seconds;
   return plain ? {} : { strategy, strategy_config: config, safety };
 }

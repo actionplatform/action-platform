@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type Config, type JsonSchema, type StrategyDef, FALLBACK_SAFETY, defaultsOf, safetyDefaults } from "./strategies";
+import { type Config, type JsonSchema, type StrategyDef, DEFAULT_STRATEGY, FALLBACK_SAFETY, defaultsOf, rolloutOf, safetyDefaults } from "./strategies";
 import { SafetyFields, SchemaForm, StrategyPicker } from "./strategy-form";
 
 afterEach(cleanup);
@@ -98,15 +98,31 @@ describe("StrategyPicker with one shared reason", () => {
 
 describe("SafetyFields", () => {
   it("starts from the schema defaults", () => {
-    expect(safetyDefaults(FALLBACK_SAFETY)).toEqual({ auto_rollback: true, manual_approval: false, bake_seconds: 0 });
+    expect(safetyDefaults(FALLBACK_SAFETY)).toEqual({ auto_rollback: true, manual_approval: false, skip_approval_on_first_deploy: false, bake_seconds: 0 });
   });
 
   it("reports each toggle", () => {
     const seen = vi.fn();
     render(<SafetyFields schema={FALLBACK_SAFETY} value={safetyDefaults(FALLBACK_SAFETY)} onChange={seen} />);
     fireEvent.click(screen.getByLabelText("Require manual approval"));
-    expect(seen).toHaveBeenLastCalledWith({ auto_rollback: true, manual_approval: true, bake_seconds: 0 });
+    expect(seen).toHaveBeenLastCalledWith({ auto_rollback: true, manual_approval: true, skip_approval_on_first_deploy: false, bake_seconds: 0 });
     fireEvent.click(screen.getByLabelText("Automatic rollback"));
-    expect(seen).toHaveBeenLastCalledWith({ auto_rollback: false, manual_approval: false, bake_seconds: 0 });
+    expect(seen).toHaveBeenLastCalledWith({ auto_rollback: false, manual_approval: false, skip_approval_on_first_deploy: false, bake_seconds: 0 });
+  });
+
+  it("skip approval on first deploy is off by default and reports its toggle", () => {
+    const seen = vi.fn();
+    render(<SafetyFields schema={FALLBACK_SAFETY} value={safetyDefaults(FALLBACK_SAFETY)} onChange={seen} />);
+    const box = screen.getByLabelText("Skip approval on first deploy");
+    expect(box).not.toBeChecked();
+    fireEvent.click(box);
+    expect(seen).toHaveBeenLastCalledWith({ auto_rollback: true, manual_approval: false, skip_approval_on_first_deploy: true, bake_seconds: 0 });
+  });
+
+  it("sends the safety once skip approval on first deploy is on", () => {
+    const defaults = safetyDefaults(FALLBACK_SAFETY);
+    expect(rolloutOf(DEFAULT_STRATEGY, {}, defaults, defaults)).toEqual({});
+    const on = { ...defaults, skip_approval_on_first_deploy: true };
+    expect(rolloutOf(DEFAULT_STRATEGY, {}, on, defaults)).toEqual({ strategy: DEFAULT_STRATEGY, strategy_config: {}, safety: on });
   });
 });
