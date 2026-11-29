@@ -122,7 +122,10 @@ class Reply:
         return False
 
     def read(self, size=-1):
-        return self.body if size < 0 else self.body[:size]
+        size = len(self.body) if size < 0 else size
+        out, self.body = self.body[:size], self.body[size:]
+
+        return out
 
 
 class GithubActionsReadTest(unittest.TestCase):
@@ -190,6 +193,48 @@ class GithubActionsReadTest(unittest.TestCase):
 
         self.assertEqual((first.text, first.more), ("one\n", True))
         self.assertEqual((rest.text, rest.more), ("two\nboom\n", False))
+
+    def test_the_tail_is_the_end_of_the_log_from_a_whole_line(self):
+        self.logs[12] = b"".join(b"line %d\n" % n for n in range(1000))
+
+        with self.opened():
+            tail = self.ci.log_tail("ci.yml", 9001, node="12", limit=30)
+
+        size = len(self.logs[12])
+        self.assertEqual(tail.text, "line 997\nline 998\nline 999\n")
+        self.assertEqual((tail.size, tail.next_start, tail.more), (size, size, False))
+        self.assertEqual(tail.start, size - len(tail.text))
+
+    def test_the_tail_of_a_run_is_the_end_of_its_failed_jobs(self):
+        _, patch = self.patched({"/jobs": JOBS})
+
+        with patch, self.opened():
+            tail = self.ci.log_tail("ci.yml", 9001, limit=8)
+
+        self.assertEqual(tail.text, "boom\n")
+        self.assertEqual(tail.size, len(b"==> test <==\none\ntwo\nboom\n"))
+
+    def test_the_size_and_the_window_before_an_offset_follow_the_download(self):
+        with self.opened():
+            size = self.ci.log_size("ci.yml", 9001, node="12")
+            before = self.ci.log_before("ci.yml", 9001, size - 5, node="12", limit=6)
+
+        self.assertEqual(size, 13)
+        self.assertEqual(before.text, "two\n")
+
+    def test_a_job_log_longer_than_the_cap_keeps_its_end(self):
+        from action_platform.providers.ci import github_actions
+
+        self.logs[12] = b"a" * 50 + b"\nend\n"
+
+        with (
+            mock.patch.object(github_actions, "MAX_JOB_LOG", 10),
+            mock.patch.object(github_actions, "READ_CHUNK", 4),
+            self.opened(),
+        ):
+            chunk = self.ci.log("ci.yml", 9001, node="12")
+
+        self.assertEqual(chunk.text, "aaaaa\nend\n")
 
     def test_a_log_that_cannot_be_read_says_so(self):
         error = urllib.error.HTTPError("u", 410, "gone", {}, None)
