@@ -9,7 +9,9 @@ from action_platform.core.rollout import (
     STRATEGIES,
     OperationResult,
     catalog,
+    needless,
     plan_for,
+    serves_alone,
     strategy,
     strategy_check,
     support,
@@ -330,6 +332,67 @@ class ContractTest(unittest.TestCase):
         self.assertTrue(
             any(p.startswith("mirror is not in supports") for p in problems)
         )
+
+
+def alone_traffic(current_version=None, new_percent=100) -> OperationResult:
+    return OperationResult(
+        True,
+        "deployed",
+        "1",
+        {
+            "traffic": {
+                "current_version": current_version,
+                "new_version": "1",
+                "current_percent": 100 - new_percent if current_version else 0,
+                "new_percent": new_percent,
+            }
+        },
+    )
+
+
+class ServesAloneTest(unittest.TestCase):
+    def test_a_step_aimed_below_all_traffic_that_left_no_version_beside_the_new_one(
+        self,
+    ):
+        self.assertTrue(serves_alone("deploy_new", {"weight": 0}, alone_traffic()))
+        self.assertTrue(serves_alone("shift", {"weight": 5}, alone_traffic()))
+        self.assertTrue(serves_alone("replace", {"upto": 25}, alone_traffic()))
+        self.assertTrue(
+            serves_alone(
+                "deploy_new",
+                {"weight": 0},
+                OperationResult(True, "first", data={"first_deploy": True}),
+            )
+        )
+
+    def test_a_split_with_a_current_version_or_a_step_aimed_at_all_traffic_is_not(self):
+        self.assertFalse(
+            serves_alone("deploy_new", {"weight": 0}, alone_traffic("1", 0))
+        )
+        self.assertFalse(serves_alone("shift", {"weight": 100}, alone_traffic()))
+        self.assertFalse(serves_alone("deploy_new", {"weight": 100}, alone_traffic()))
+        self.assertFalse(serves_alone("health", {}, alone_traffic()))
+        self.assertFalse(
+            serves_alone("deploy_new", {"weight": 0}, OperationResult(True, "done"))
+        )
+        self.assertFalse(
+            serves_alone(
+                "deploy_new",
+                {"weight": 0},
+                OperationResult(False, "failed", data={"first_deploy": True}),
+            )
+        )
+
+    def test_needless_keeps_one_health_check_and_leaves_approvals(self):
+        plan = strategy("canary").plan(None)[1:]
+        left = [s.kind for s in plan]
+        skipped = needless(left, checked=False)
+
+        self.assertEqual(
+            [k for i, k in enumerate(left) if i not in skipped], ["health"]
+        )
+        self.assertEqual(needless(["approval", "health", "shift"], True), [1, 2])
+        self.assertEqual(needless(["approval", "health", "shift"], False), [2])
 
 
 class StrategyReadinessTest(TempCase):
