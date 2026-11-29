@@ -9,6 +9,7 @@ from sqlalchemy import (
     Integer,
     Text,
     UniqueConstraint,
+    desc,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
@@ -22,7 +23,8 @@ class Job(Base):
         UniqueConstraint("kind", "app_id", "dedupe_key", name="uq_job_dedupe"),
         Index("ix_job_app_created", "app_id", "created_at"),
         Index("ix_job_status_run_after", "status", "run_after"),
-        Index("ix_job_claim", "status", "priority", "created_at"),
+        Index("ix_job_app_kind_created", "app_id", "kind", "created_at"),
+        Index("ix_job_claim_order", "status", desc("priority"), "created_at"),
     )
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)

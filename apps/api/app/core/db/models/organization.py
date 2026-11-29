@@ -12,7 +12,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db.models.auth import User
-from app.core.db.models.base import KEY, SHORT, Base, now
+from app.core.db.models.base import KEY, SHORT, TEXT_INDEX_PREFIX, Base, now
 
 
 class Organization(Base):
@@ -65,6 +65,7 @@ class Member(Base):
 
 class Invitation(Base):
     __tablename__ = "invitation"
+    __table_args__ = (Index("ix_invitation_org_status", "organization_id", "status"),)
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)
     organization_id: Mapped[str] = mapped_column(
@@ -92,6 +93,14 @@ class Invitation(Base):
 
 class Team(Base):
     __tablename__ = "team"
+    __table_args__ = (
+        Index(
+            "ix_team_org_name",
+            "organization_id",
+            "name",
+            mysql_length={"name": TEXT_INDEX_PREFIX},
+        ),
+    )
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)
     organization_id: Mapped[str] = mapped_column(
@@ -108,7 +117,10 @@ class Team(Base):
 
 class TeamMember(Base):
     __tablename__ = "team_member"
-    __table_args__ = (Index("ix_team_member_user", "user_id"),)
+    __table_args__ = (
+        Index("ix_team_member_user", "user_id"),
+        Index("ix_team_member_team_user", "team_id", "user_id"),
+    )
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)
     team_id: Mapped[str] = mapped_column(
@@ -147,6 +159,7 @@ class OrganizationSetting(Base):
 
 class ApiToken(Base):
     __tablename__ = "api_token"
+    __table_args__ = (Index("ix_api_token_user", "user_id"),)
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)
     user_id: Mapped[str] = mapped_column(
@@ -173,6 +186,7 @@ class ApiToken(Base):
 
 class ApiTokenClient(Base):
     __tablename__ = "api_token_client"
+    __table_args__ = (Index("ix_api_token_client_token_name", "token_id", "name"),)
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)
     token_id: Mapped[str] = mapped_column(

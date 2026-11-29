@@ -12,12 +12,21 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.core.db.models.base import KEY, SHORT, Base, now
+from app.core.db.models.base import KEY, SHORT, TEXT_INDEX_PREFIX, Base, now
 from app.core.db.models.organization import Organization
 
 
 class Project(Base):
     __tablename__ = "project"
+    __table_args__ = (
+        Index(
+            "ix_project_org_name",
+            "organization_id",
+            "name",
+            mysql_length={"name": TEXT_INDEX_PREFIX},
+        ),
+        Index("ix_project_team", "team_id"),
+    )
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)
     organization_id: Mapped[str] = mapped_column(

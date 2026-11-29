@@ -7,6 +7,7 @@ from sqlalchemy.orm import DeclarativeBase
 
 KEY = String(36)
 SHORT = String(255)
+TEXT_INDEX_PREFIX = 191
 
 
 def now() -> datetime:

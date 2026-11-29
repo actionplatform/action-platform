@@ -43,6 +43,7 @@ class CiRun(Base):
     __table_args__ = (
         UniqueConstraint("app_id", "source", "number"),
         Index("ix_ci_run_app_number", "app_id", "number"),
+        Index("ix_ci_run_app_started", "app_id", "started_at"),
     )
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)

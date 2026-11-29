@@ -6,6 +6,7 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     Text,
     func,
@@ -34,6 +35,7 @@ class User(Base):
 
 class Session(Base):
     __tablename__ = "session"
+    __table_args__ = (Index("ix_session_user", "user_id"),)
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)

@@ -6,7 +6,7 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
-from sqlalchemy import inspect, select
+from sqlalchemy import column, inspect, select, table
 
 from action_platform.testing.fixtures import TempCase
 
@@ -64,6 +64,59 @@ class DatabaseTest(TempCase):
             <= set(inspect(db.engine).get_table_names())
         )
         self.assertEqual(db.migrate(), db.head_revision())
+
+    def test_migrations_build_every_index_the_models_declare(self):
+        from app.core.db import Base, Database
+
+        db = Database(self.url())
+        db.migrate()
+        inspector = inspect(db.engine)
+        tables = Base.metadata.sorted_tables
+
+        declared = {(t.name, index.name) for t in tables for index in t.indexes}
+        migrated = {
+            (t.name, index["name"])
+            for t in tables
+            for index in inspector.get_indexes(t.name)
+        }
+
+        self.assertEqual(declared - migrated, set())
+
+        with db.engine.connect() as connection:
+            sql = connection.scalar(
+                select(column("sql"))
+                .select_from(table("sqlite_master"))
+                .where(column("name") == "ix_job_claim_order")
+            )
+
+        self.assertIn("priority DESC", sql)
+
+    def test_the_index_migration_downgrades_and_upgrades_again(self):
+        from alembic import command
+        from alembic.script import ScriptDirectory
+
+        from app.core.db import Database
+
+        db = Database(self.url())
+        db.migrate()
+        revision = next(
+            r
+            for r in ScriptDirectory.from_config(db.config()).walk_revisions()
+            if r.path.endswith("_perf_indexes.py")
+        )
+
+        command.downgrade(db.config(), str(revision.down_revision))
+        job = {i["name"] for i in inspect(db.engine).get_indexes("job")}
+        self.assertIn("ix_job_claim", job)
+        self.assertNotIn("ix_job_claim_order", job)
+        self.assertNotIn("ix_job_app_kind_created", job)
+        self.assertEqual(inspect(db.engine).get_indexes("project"), [])
+
+        command.upgrade(db.config(), "head")
+        job = {i["name"] for i in inspect(db.engine).get_indexes("job")}
+        self.assertIn("ix_job_claim_order", job)
+        self.assertNotIn("ix_job_claim", job)
+        self.assertEqual(db.current_revision(), db.head_revision())
 
     def test_web_created_schema_is_adopted_not_recreated(self):
         from app.core.db import Base, Database
