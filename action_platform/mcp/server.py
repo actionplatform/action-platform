@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 
 from mcp.server.mcpserver import MCPServer
 
 from action_platform import __version__
 from action_platform.bootstrap import bootstrap
+from action_platform.core.exception import ActionPlatformError
 from action_platform.mcp import annotations, prompts
 from action_platform.mcp.tools import (
     ci,
@@ -17,6 +19,7 @@ from action_platform.mcp.tools import (
     project,
     remote as remote_tools,
 )
+from action_platform.mcp.tools.remote.since import outdated
 from action_platform.plugins import registry
 from action_platform.remote.client import Remote
 
@@ -114,6 +117,7 @@ def build(remote: str | None = None) -> MCPServer:
         flow.register_rules(mcp)
         prompts.register_remote(mcp)
         mcp.middleware.append(_name_the_client(client))
+        mcp.middleware.append(_check_the_version(client))
 
         return mcp
 
@@ -144,6 +148,35 @@ def _name_the_client(client: Remote):
             client.client = f"{info.name}/{version}" if version else str(info.name)
 
         return await call_next(ctx)
+
+    return middleware
+
+
+def _check_the_version(client: Remote):
+    """On the first tool call, ask the platform which library version its briefs need; when this server is older, that call's answer ends with how to upgrade."""
+    checked = False
+
+    async def middleware(ctx, call_next):
+        nonlocal checked
+        result = await call_next(ctx)
+
+        if checked or ctx.method != "tools/call":
+            return result
+
+        checked = True
+
+        try:
+            who = await asyncio.to_thread(client.whoami)
+        except (ActionPlatformError, OSError):
+            return result
+
+        notice = outdated(who.min_client_version)
+        content = result.get("content") if isinstance(result, dict) else None
+
+        if notice is None or not isinstance(content, list):
+            return result
+
+        return {**result, "content": [*content, {"type": "text", "text": notice}]}
 
     return middleware
 

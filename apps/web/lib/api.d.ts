@@ -4640,6 +4640,7 @@ export interface components {
             token?: string | null;
             project?: components["schemas"]["Named"] | null;
             app?: components["schemas"]["app__schemas__common__AppRef"] | null;
+            min_client_version?: string | null;
         };
         MemberAdded: {
             user_id: string;

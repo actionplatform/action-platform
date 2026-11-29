@@ -9,6 +9,7 @@ from typing import Any, get_type_hints
 
 from pydantic import TypeAdapter
 
+from action_platform import __version__
 from action_platform.remote.client import Remote
 from tests.mcp.support import HAS_MCP
 
@@ -205,6 +206,7 @@ class FakeRemote:
                 "permissions": {"app.release": False, "app.configure": True},
                 "project": None,
                 "app": None,
+                "min_client_version": "999.0.0",
             }
 
         if name == "apps" and self.apps_rows:
@@ -674,6 +676,9 @@ class RemoteToolsTest(TempCase):
         self.assertEqual(who["scope"], ["read", "write"])
         self.assertFalse(who["can"]["app.release"])
         self.assertTrue(who["can"]["app.configure"])
+        self.assertEqual(who["client_version"], __version__)
+        self.assertEqual(who["min_client_version"], "999.0.0")
+        self.assertIn("uvx --refresh", who["upgrade"])
 
     def test_directory_tools_call_the_platform(self):
         for tool, method in (
