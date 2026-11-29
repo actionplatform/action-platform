@@ -318,3 +318,55 @@ class AdoptionRow(BaseModel):
     branch: str | None = None
     pull_request: AdoptionPullRequest | None = None
     checked_at: UtcDateTime | None = None
+
+
+class MoveAppRequest(BaseModel):
+    project: str
+    dry_run: bool = False
+
+
+class MoveAppsRequest(BaseModel):
+    apps: list[str]
+    project: str
+    dry_run: bool = False
+
+
+class ProjectRef(BaseModel):
+    id: str
+    name: str
+    slug: str
+
+
+class AppMove(BaseModel):
+    id: str
+    registry_id: str
+    name: str
+    from_project: ProjectRef
+    to_project: ProjectRef
+    moved: bool
+
+
+class AppsMoved(BaseModel):
+    dry_run: bool
+    project: ProjectRef
+    apps: list[AppMove]
+
+
+class AppRemoval(BaseModel):
+    id: str
+    registry_id: str
+    name: str
+    scopes: int
+    deployments: int
+    readiness: int
+    vulnerabilities: int
+    scanned: bool
+    jobs: int
+    ci_link: bool
+    code_host: bool
+    protection: bool
+    adoption: bool
+    drafts: bool
+    manifest: bool | None
+    lost: list[str]
+    warnings: list[str]

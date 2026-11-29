@@ -7,6 +7,7 @@ from app.api.dependencies import (
     CiDep,
     DbDep,
     IntegrationsDep,
+    OrganizationHeader,
     OrgDep,
     ProjectsDep,
     ProjectsRepoDep,
@@ -18,12 +19,14 @@ from app.api.dependencies import (
     project_of,
     pull_requests_page,
     releases_page,
+    requested_org,
 )
 from app.api.dependencies.services import get_app_context
 from app.schemas import common, projects as schemas
 from app.schemas.briefs import BriefView
 from app.services.access.job_dispatcher import JobDispatcher
 from app.services.app_brief import ContextPrompt
+from app.services.projects.move import AppMover
 from app.services.workspace.app_context import AppContext
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
@@ -113,6 +116,77 @@ def delete_app(
     removed, repositories = projects.delete_app(org, project, app, repository)
 
     return common.Removed(removed=removed, repositories=repositories)
+
+
+@router.get("/projects/{project_id}/apps/{app_id}/removal")
+def app_removal(
+    project_id: str,
+    app_id: str,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectsRepoDep,
+    projects: ProjectsDep,
+) -> schemas.AppRemoval:
+    """What removing the app loses: its scopes, deployments, readiness checks, scans, jobs, CI link, code host, protection and adoption state. `manifest` false (with a warning) when the repository has no platform.toml, so the app could not be added again before the platform is installed on it; null when it could not be read."""
+    project = project_of(
+        writes, caller, org, project_id, "project.manage", narrowed=False
+    )
+    app = app_of(writes, caller, project, app_id)
+
+    return schemas.AppRemoval(**projects.removal(org, app))
+
+
+def _moved(
+    caller, writes, refs: list[str], project: str, dry_run: bool, header
+) -> schemas.AppsMoved:
+    mover = AppMover(writes)
+    wanted = requested_org(caller, header, None) if header else None
+    org, target, moves = mover.plan(caller, refs, project, wanted)
+
+    if not dry_run:
+        mover.apply(org, caller, moves)
+
+    def ref(p) -> schemas.ProjectRef:
+        return schemas.ProjectRef(id=p.id, name=p.name, slug=p.slug)
+
+    return schemas.AppsMoved(
+        dry_run=dry_run,
+        project=ref(target),
+        apps=[
+            schemas.AppMove(
+                id=m.app.id,
+                registry_id=m.app.registry_id,
+                name=m.app.name,
+                from_project=ref(m.source),
+                to_project=ref(m.target),
+                moved=m.moves,
+            )
+            for m in moves
+        ],
+    )
+
+
+@router.post("/apps/move")
+def move_apps(
+    body: schemas.MoveAppsRequest,
+    caller: CallerDep,
+    writes: ProjectsRepoDep,
+    x_organization: OrganizationHeader = None,
+) -> schemas.AppsMoved:
+    """Move several apps (ids or registry ids) into `project` (id or slug) of the same organization at once; every app is checked before any moves. Only the project changes: ids, scopes, deployments, releases, readiness, jobs, scans, CI link, code host, protection, adoption and pending edits stay. Needs project.manage on each source project and on the target; `dry_run` answers what would move."""
+    return _moved(caller, writes, body.apps, body.project, body.dry_run, x_organization)
+
+
+@router.post("/apps/{app_id}/move")
+def move_app(
+    app_id: str,
+    body: schemas.MoveAppRequest,
+    caller: CallerDep,
+    writes: ProjectsRepoDep,
+    x_organization: OrganizationHeader = None,
+) -> schemas.AppsMoved:
+    """Move the app (id or registry id) into `project` (id or slug) of the same organization. Only the project changes: its id, scopes, deployments, releases, readiness, jobs, scans, CI link, code host, protection, adoption and pending edits stay; nothing is cloned and platform.toml is not checked. Needs project.manage on both projects; recorded in the app's jobs and activity. `dry_run` answers what would move."""
+    return _moved(caller, writes, [app_id], body.project, body.dry_run, x_organization)
 
 
 @router.put("/projects/{project_id}/apps/{app_id}/host")
