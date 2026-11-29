@@ -13,7 +13,7 @@ class Rule:
 
 
 RULES = [
-    Rule("GET", re.compile(r"^(version|matrix|gitflow/rules)$"), None),
+    Rule("GET", re.compile(r"^(version|matrix|gitflow/rules|templates/prompt)$"), None),
     Rule("GET", re.compile(r"^apps$"), None),
     Rule("POST", re.compile(r"^apps$"), "project.manage", credentials=True),
     Rule("POST", re.compile(r"^apps/init$"), "project.manage", credentials=True),
@@ -144,4 +144,4 @@ def rule_for(method: str, path: str) -> Rule | None:
     )
 
 
-WORKSPACE_ROOTS = {"apps", "matrix", "version", "gitflow"}
+WORKSPACE_ROOTS = {"apps", "matrix", "version", "gitflow", "templates"}
