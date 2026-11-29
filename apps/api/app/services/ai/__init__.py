@@ -1,7 +1,7 @@
 """AI on the hosted platform: each organization's opt-in, the provider its calls go to, the registered tasks and the job that runs one."""
 
 from app.services.ai.factory import ProviderFactory
-from app.services.ai.run import JOB_KIND, AiTasks, payload_of
+from app.services.ai.run import AiTasks, payload_of
 from app.services.ai.settings import (
     CI,
     SANDBOX,
@@ -20,7 +20,6 @@ from app.services.ai.tasks import (
 
 __all__ = [
     "CI",
-    "JOB_KIND",
     "SANDBOX",
     "AiSettingsService",
     "AiSource",

@@ -36,10 +36,10 @@ from app.schemas import MergeRequest, SourceCredentials
 from app.services.activity import MergeService
 from app.services.integrations.hosts import HostCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
+from app.services.jobs.kinds import Kind
 from app.services.jobs.queue import SCHEDULED, USER
 from app.services.workspace.host import host_refs
 
-JOB = "change_run"
 START, CHECK = "start", "check"
 AUTOMATIC, MANUAL = "automatic", "manual"
 CHECK_EVERY = timedelta(minutes=2)
@@ -418,7 +418,7 @@ class ChangeFlow:
             return self._end(run_id, "done", f"#{row.pr_number} is merged")
 
         job = self.queue.enqueue(
-            "release",
+            Kind.RELEASE,
             self._payload(
                 target,
                 row.user_id,
@@ -524,7 +524,7 @@ class ChangeFlow:
 
         target = self.target(row.app_id)
         job = self.queue.enqueue(
-            "deploy",
+            Kind.DEPLOY,
             self._payload(
                 target,
                 row.user_id,
@@ -612,11 +612,11 @@ class ChangeFlow:
 
     def refresh(self, target: Target) -> None:
         self.queue.enqueue(
-            "import",
+            Kind.IMPORT,
             self._payload(target, None, "import", {}),
             organization_id=target.organization_id,
             app_id=target.app.id,
-            dedupe_key="import",
+            dedupe_key=Kind.IMPORT,
             priority=SCHEDULED,
         )
 
@@ -695,7 +695,7 @@ class ChangeFlow:
 
 def queue_check(queue: Any, row: Any, priority: int = SCHEDULED) -> str:
     job = queue.enqueue(
-        JOB,
+        Kind.CHANGE_RUN,
         {
             "phase": CHECK,
             "run_id": row.id,
@@ -716,7 +716,6 @@ __all__ = [
     "CHECK",
     "CHECK_EVERY",
     "CI_WAIT",
-    "JOB",
     "MANUAL",
     "NO_CHECK_WAIT",
     "START",

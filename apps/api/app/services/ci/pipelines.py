@@ -338,7 +338,7 @@ class Pipelines:
             if match is None:
                 candidates = sorted(
                     (r for r in runs if ships(r)),
-                    key=lambda r: (utc(r.started_at) if r.started_at else EPOCH),
+                    key=lambda r: utc(r.started_at) if r.started_at else EPOCH,
                 )
                 match = candidates[0] if candidates else None
 

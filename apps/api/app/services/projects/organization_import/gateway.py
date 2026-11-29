@@ -8,12 +8,12 @@ from app.core.errors import Invalid, NotFound, Upstream
 from app.core.shared.credentials import Credentials
 from app.repositories.workspace.registry import Registry
 from app.services.jobs import JobQueue
+from app.services.jobs.kinds import Kind
 from app.services.projects.organization_import import client
 from app.services.projects.organization_import.directory import ImportDirectory
 from app.services.projects.organization_import.importer import OrganizationImport
 from app.services.projects.organization_import.people import RoleMapping
 
-JOB_KIND = "import_organization"
 IMPORTABLE = ("github", "gitlab", "bitbucket")
 
 
@@ -97,7 +97,7 @@ class ImportGateway:
             raise Invalid(str(e)) from e
 
         return self.queue.enqueue(
-            JOB_KIND,
+            Kind.IMPORT_ORGANIZATION,
             {**request, "organization_id": org.id, "inviter_id": inviter_id},
             organization_id=org.id,
         )

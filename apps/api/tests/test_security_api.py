@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta
 
+from app.services.jobs.kinds import Kind
 from tests.support import seat_everywhere
 from tests.test_security_scan import LOCK, SecurityCase
 
@@ -193,7 +194,7 @@ class SecurityApiTest(SecurityCase):
         self.assertEqual(again["jobs"], res.json()["jobs"])
 
         with self.app.state.db.session() as s:
-            job = s.query(Job).filter(Job.kind == "security_scan").one()
+            job = s.query(Job).filter(Job.kind == Kind.SECURITY_SCAN).one()
             self.assertEqual((job.app_id, job.priority), ("a1", 2))
 
         self.assertTrue(self.client.get(BASE, headers=self.h()).json()["scanning"])

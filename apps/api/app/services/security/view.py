@@ -28,8 +28,8 @@ from app.core.db.models import (
 from app.core.errors import Invalid, NotFound
 from app.core.shared.clock import now
 from app.repositories.security import BRANCH, SCOPE, SecurityStore
+from app.services.jobs.kinds import Kind
 from app.services.security.scan import deployed
-from app.services.security.sweep import SCAN
 
 PRODUCTION = ("high", "critical")
 PRODUCTION_NAMES = ("prod", "production")
@@ -270,7 +270,7 @@ class SecurityView:
         return (
             self.db.scalar(
                 select(Job.id).where(
-                    Job.kind == SCAN,
+                    Job.kind == Kind.SECURITY_SCAN,
                     Job.app_id.in_(ids),
                     Job.status.in_(("queued", "running")),
                 )
@@ -471,7 +471,7 @@ class SecurityView:
         items = []
 
         for app in apps:
-            counts = {level: 0 for level in ("critical", "high", "medium", "low")}
+            counts = dict.fromkeys(("critical", "high", "medium", "low"), 0)
 
             for severity in open_rows[app.id].values():
                 if severity in counts:

@@ -13,8 +13,8 @@ from action_platform.core.flow import gitflow
 from app.core.db.models import App, Job, Organization, Project
 from app.core.errors import NotFound
 from app.services.briefs import Brief, compact, plural, repo_of
+from app.services.jobs.kinds import Kind
 from app.services.projects.adoption.install import MESSAGE, UPDATE_MESSAGE
-from app.services.projects.adoption.service import JOB_KIND
 
 LOOKBACK = 50
 
@@ -27,7 +27,7 @@ def dry_runs(
 ) -> list[tuple[Job, dict[str, Any]]]:
     """The project's finished install dry runs with their results, newest first; only the one named when `job_id` is given."""
     query = select(Job).where(
-        Job.kind == JOB_KIND,
+        Job.kind == Kind.INSTALL,
         Job.organization_id == org.id,
         Job.status == "done",
     )

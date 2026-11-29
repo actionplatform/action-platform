@@ -16,8 +16,8 @@ from app.services.ai_fix.sandbox import (
     Run,
     SandboxConfig,
 )
+from app.services.jobs.kinds import Kind
 
-JOB = "ai_fix"
 READY = "ready"
 UNAVAILABLE = "unavailable"
 CHECK_SECONDS = 10
@@ -118,7 +118,7 @@ def sandbox_status(reports: Iterable[tuple[str, str | None]]) -> SandboxHealth:
     seen: list[SandboxHealth] = []
 
     for kinds, raw in reports:
-        if JOB not in [k for k in (kinds or "").split(",") if k]:
+        if Kind.AI_FIX not in [k for k in (kinds or "").split(",") if k]:
             continue
 
         health = SandboxHealth.of(raw)

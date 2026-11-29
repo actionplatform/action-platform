@@ -10,10 +10,9 @@ from sqlalchemy import select
 from app.core.db.database import Database
 from app.core.db.models import App, Job, Project
 from app.core.shared.clock import now
+from app.services.jobs.kinds import Kind
 from app.services.jobs.queue import LOWEST, USER
 
-SWEEP = "security_sweep"
-SCAN = "security_scan"
 SWEEP_EVERY = timedelta(days=1)
 
 
@@ -39,11 +38,11 @@ def queue_scans(
     """One `security_scan` per app; a scan already waiting for the app is joined, and raised to `priority`."""
     return [
         queue.enqueue(
-            SCAN,
+            Kind.SECURITY_SCAN,
             {**scan_payload(organization_id, app), "user_id": user_id},
             organization_id=organization_id,
             app_id=app.id,
-            dedupe_key=SCAN,
+            dedupe_key=Kind.SECURITY_SCAN,
             priority=priority,
         ).id
         for app in apps
@@ -59,11 +58,15 @@ class SecuritySweep:
         """Queue the next sweep unless one is already waiting."""
         with self.database.session() as s:
             waiting = s.scalar(
-                select(Job.id).where(Job.kind == SWEEP, Job.status == "queued")
+                select(Job.id).where(
+                    Job.kind == Kind.SECURITY_SWEEP, Job.status == "queued"
+                )
             )
 
         if waiting is None:
-            self.queue.enqueue(SWEEP, {}, run_after=now() + after, priority=LOWEST)
+            self.queue.enqueue(
+                Kind.SECURITY_SWEEP, {}, run_after=now() + after, priority=LOWEST
+            )
 
     def run(self) -> dict[str, int]:
         self.schedule()

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.services.jobs.kinds import Kind
 from tests.test_access import GateCase
 
 HIDDEN = [
@@ -107,7 +108,10 @@ class TeamVisibilityTest(GateCase):
         from app.services.jobs import JobQueue
 
         job = JobQueue(self.app.state.db).enqueue(
-            "sync", {"user_id": "someone"}, organization_id=self.org["id"], app_id="a1"
+            Kind.SYNC,
+            {"user_id": "someone"},
+            organization_id=self.org["id"],
+            app_id="a1",
         )
         self.assertEqual(self.call("GET", f"/api/v1/jobs/{job.id}").status_code, 200)
         self.hide()

@@ -8,6 +8,7 @@ from unittest import mock
 
 from action_platform.abc import ConnectionCheck, Option, Plugin
 from action_platform.plugins import registry
+from app.services.jobs.kinds import Kind
 from tests.support import seat_everywhere
 from tests.test_access import GateCase
 
@@ -209,7 +210,7 @@ class ConnectionChecksTest(GateCase):
         )
 
         with self.app.state.db.session() as s:
-            jobs = s.query(Job).filter_by(kind="connection_check").all()
+            jobs = s.query(Job).filter_by(kind=Kind.CONNECTION_CHECK).all()
 
         self.assertEqual(len(jobs), 1)
         self.assertEqual(jobs[0].organization_id, self.org["id"])
@@ -218,7 +219,9 @@ class ConnectionChecksTest(GateCase):
         self.save(url="https://v.test", api_key="tok2")
 
         with self.app.state.db.session() as s:
-            self.assertEqual(s.query(Job).filter_by(kind="connection_check").count(), 1)
+            self.assertEqual(
+                s.query(Job).filter_by(kind=Kind.CONNECTION_CHECK).count(), 1
+            )
 
     def test_the_job_runs_the_check_and_stores_it(self):
         from app.core.db.models import Job
@@ -229,7 +232,7 @@ class ConnectionChecksTest(GateCase):
 
         with self.app.state.db.session() as s:
             payload = json.loads(
-                s.query(Job).filter_by(kind="connection_check").one().payload
+                s.query(Job).filter_by(kind=Kind.CONNECTION_CHECK).one().payload
             )
 
         patcher = mock.patch(
@@ -261,16 +264,18 @@ class ConnectionChecksTest(GateCase):
         queue = JobQueue(self.app.state.db)
 
         with self.app.state.db.session() as s:
-            for job in s.query(Job).filter_by(kind="connection_check"):
+            for job in s.query(Job).filter_by(kind=Kind.CONNECTION_CHECK):
                 s.delete(job)
             s.commit()
 
         done = ConnectionSweep(self.app.state.db, queue).run()
 
         with self.app.state.db.session() as s:
-            checks = s.query(Job).filter_by(kind="connection_check").all()
+            checks = s.query(Job).filter_by(kind=Kind.CONNECTION_CHECK).all()
             sweeps = (
-                s.query(Job).filter_by(kind="connection_sweep", status="queued").count()
+                s.query(Job)
+                .filter_by(kind=Kind.CONNECTION_SWEEP, status="queued")
+                .count()
             )
 
         self.assertEqual(done, {"checks": 1})

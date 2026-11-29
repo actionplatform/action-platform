@@ -22,9 +22,10 @@ from app.core.db.models import AiFixRun
 from app.core.shared.clock import now
 from app.repositories.ai_fix import WAITING
 from app.services.ai_fix.ci_mode import CHECK_EVERY, MASKER, CiMode
-from app.services.ai_fix.runs import JOB, MAX_ATTEMPTS, SECURITY_TARGET
+from app.services.ai_fix.runs import MAX_ATTEMPTS, SECURITY_TARGET
 from app.services.ci.prompt import clean, tail_of
 from app.services.ci.service import CiService
+from app.services.jobs.kinds import Kind
 from app.services.jobs.queue import SCHEDULED, USER
 
 if TYPE_CHECKING:
@@ -62,7 +63,7 @@ def check_payload(row: AiFixRun) -> dict[str, Any]:
 def queue_check(queue: Any, row: AiFixRun, priority: int = SCHEDULED) -> str:
     """One queued check per run."""
     job = queue.enqueue(
-        JOB,
+        Kind.AI_FIX,
         check_payload(row),
         organization_id=row.organization_id,
         app_id=row.app_id,
@@ -204,7 +205,7 @@ class CiResume:
             lambda r: r.attempting(run_id, attempt, f"CI fails on {pr.sha[:12]}")
         )
         job = self.queue.enqueue(
-            JOB,
+            Kind.AI_FIX,
             {**check_payload(row), "phase": ATTEMPT, "head_sha": pr.sha},
             organization_id=row.organization_id,
             app_id=row.app_id,

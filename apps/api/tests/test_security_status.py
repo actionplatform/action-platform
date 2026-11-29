@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from datetime import datetime
 
+from app.services.jobs.kinds import Kind
 from tests.test_security_scan import LOCK, SecurityCase
 
 BASE = "/api/v1/projects/p1/security"
@@ -144,7 +145,7 @@ class StatusTest(SecurityCase):
         self.ship("v1.1.0", datetime(2026, 11, 21))
 
         with self.app.state.db.session() as s:
-            jobs = s.query(Job).filter(Job.kind == "security_scan").all()
+            jobs = s.query(Job).filter(Job.kind == Kind.SECURITY_SCAN).all()
 
         self.assertEqual([(j.app_id, j.status) for j in jobs], [("a1", "queued")])
 
@@ -198,7 +199,7 @@ class StatusTest(SecurityCase):
             s.get(Deployment, "d-prod-v1.1.0").status = "verified"
 
         with self.app.state.db.session() as s:
-            jobs = s.query(Job).filter(Job.kind == "security_scan").all()
+            jobs = s.query(Job).filter(Job.kind == Kind.SECURITY_SCAN).all()
 
         self.assertEqual([(j.app_id, j.status) for j in jobs], [("a1", "queued")])
 
@@ -225,7 +226,7 @@ class StatusTest(SecurityCase):
 
         with self.app.state.db.session() as s:
             self.assertEqual(
-                s.query(Job).filter(Job.kind == "security_scan").count(), 0
+                s.query(Job).filter(Job.kind == Kind.SECURITY_SCAN).count(), 0
             )
 
     def test_the_fix_prompt_says_release_and_deploy_instead_of_bump(self):

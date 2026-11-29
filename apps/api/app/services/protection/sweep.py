@@ -14,11 +14,10 @@ from app.core.db.models import Job
 from app.core.shared.clock import now
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.protection import ProtectionStore
+from app.services.jobs.kinds import Kind
 from app.services.jobs.queue import SCHEDULED
 
 SWEEP_EVERY = timedelta(hours=1)
-SWEEP = "protection_sweep"
-RECONCILE = "protection"
 
 
 class ProtectionSweep:
@@ -31,11 +30,15 @@ class ProtectionSweep:
         """Queue the next sweep unless one is already waiting."""
         with self.database.session() as s:
             waiting = s.scalar(
-                select(Job.id).where(Job.kind == SWEEP, Job.status == "queued")
+                select(Job.id).where(
+                    Job.kind == Kind.PROTECTION_SWEEP, Job.status == "queued"
+                )
             )
 
         if waiting is None:
-            self.queue.enqueue(SWEEP, {}, run_after=now() + after, priority=SCHEDULED)
+            self.queue.enqueue(
+                Kind.PROTECTION_SWEEP, {}, run_after=now() + after, priority=SCHEDULED
+            )
 
     def run(self) -> dict[str, int]:
         self.schedule()
@@ -53,7 +56,7 @@ class ProtectionSweep:
 
         for org, app_id, registry_id in wanted:
             self.queue.enqueue(
-                RECONCILE,
+                Kind.PROTECTION,
                 reconcile_payload(org, app_id, registry_id),
                 organization_id=org,
                 app_id=app_id,

@@ -10,6 +10,7 @@ from typer.testing import CliRunner
 from action_platform.core.exception import ProviderError
 from app.core.db.models import Worker
 from app.core.shared.clock import now
+from app.services.jobs.kinds import Kind
 from tests.test_access import GateCase
 
 
@@ -133,14 +134,14 @@ class OwnerViewTest(HealthCase):
         self.both()
         queue = JobQueue(self.app.state.db)
         org = self.org["id"]
-        queue.enqueue("sync", {}, organization_id=org)
-        queue.enqueue("sync", {}, organization_id=org, dedupe_key="b", app_id="a")
-        queue.enqueue("deploy", {}, organization_id=org)
+        queue.enqueue(Kind.SYNC, {}, organization_id=org)
+        queue.enqueue(Kind.SYNC, {}, organization_id=org, dedupe_key="b", app_id="a")
+        queue.enqueue(Kind.DEPLOY, {}, organization_id=org)
         queue.claim("w", ["deploy"])
         with self.app.state.db.session() as s:
             from app.core.db.models import Job
 
-            s.query(Job).filter(Job.kind == "sync").update(
+            s.query(Job).filter(Job.kind == Kind.SYNC).update(
                 {"run_after": now() - timedelta(seconds=300)}
             )
 
@@ -168,7 +169,9 @@ class OwnerViewTest(HealthCase):
     def test_an_owner_does_not_see_another_organizations_queue(self):
         from app.services.jobs import JobQueue
 
-        JobQueue(self.app.state.db).enqueue("sync", {}, organization_id=self.org["id"])
+        JobQueue(self.app.state.db).enqueue(
+            Kind.SYNC, {}, organization_id=self.org["id"]
+        )
         other = self.client.post(
             "/api/auth/organizations",
             json={"name": "Beta", "slug": "beta"},
@@ -290,7 +293,7 @@ class HeartbeatTest(HealthCase):
         from app.services.jobs.worker import Worker as Runner
 
         Runner(self.app.state.db, self.app.state.secrets, "main").run(
-            once=True, kinds=["sync", "release"]
+            once=True, kinds=[Kind.SYNC, Kind.RELEASE]
         )
 
         with self.app.state.db.session() as s:

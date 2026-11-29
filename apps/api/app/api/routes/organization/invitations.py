@@ -52,15 +52,15 @@ def seats_of(
 ) -> tuple[str, dict[str, str] | None]:
     """The organization role and the teams an invitation names. `role` is owner, admin or member, and a member picks at least one team with a role in each; a team role as `role` (older clients) stands for a member with that role in `team_ids`, or in General."""
     if body.role in TEAM_ROLES:
-        teams = {t: body.role for t in body.team_ids} or {
+        teams = dict.fromkeys(body.team_ids, body.role) or {
             writes.general_team(org.id).id: body.role
         }
         role = "member"
     else:
         role = body.role
-        teams = {seat.team_id: seat.role for seat in body.teams} or {
-            t: "developer" for t in body.team_ids
-        }
+        teams = {seat.team_id: seat.role for seat in body.teams} or dict.fromkeys(
+            body.team_ids, "developer"
+        )
 
     for team_id in teams:
         if writes.team(org.id, team_id) is None:

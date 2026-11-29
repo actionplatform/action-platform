@@ -61,6 +61,7 @@ from app.services.integrations.hosts import AppHostCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.integrations.plugins import ConnectionChecks, ConnectionSweep
 from app.services.jobs.context import JobContext
+from app.services.jobs.kinds import Kind
 from app.services.jobs.locks import (
     DEPLOY,
     PROTECTION,
@@ -88,7 +89,7 @@ from app.services.releases import (
 )
 from app.services.scopes import ScopesService
 from app.services.security import PushScan, SecurityFix, SecurityScan, SecuritySweep
-from app.services.security.sweep import SCAN, scan_payload
+from app.services.security.sweep import scan_payload
 from app.services.workspace import git_auth as auth
 from app.services.workspace.app_context import AppContext
 from app.services.workspace.remote_snapshot import from_host
@@ -371,7 +372,7 @@ class JobHandlers:
 
             if app is not None:
                 JobQueue(self.database).enqueue(
-                    SCAN,
+                    Kind.SECURITY_SCAN,
                     scan_payload(payload["organization_id"], app),
                     organization_id=payload["organization_id"],
                     app_id=app.id,
@@ -968,29 +969,31 @@ def retried(error: Exception, payload: dict[str, Any]) -> bool:
     return int(payload.get("attempt") or MAX_ATTEMPTS) < MAX_ATTEMPTS
 
 
-register("sync", lambda s: JobHandlers.of(s).sync)
-register("destroy_organization", lambda s: JobHandlers.of(s).destroy_organization)
-register("readiness", lambda s: JobHandlers.of(s).readiness)
-register("release", lambda s: JobHandlers.of(s).release, locks=(WORKSPACE,))
-register("deploy", lambda s: JobHandlers.of(s).deploy, locks=(DEPLOY,))
-register("merge", lambda s: JobHandlers.of(s).merge)
-register("push", lambda s: JobHandlers.of(s).push)
-register("deploy_step", lambda s: JobHandlers.of(s).deploy_step, locks=(DEPLOY,))
-register("destroy", lambda s: JobHandlers.of(s).destroy, locks=(WORKSPACE,))
-register("destroy_project", lambda s: JobHandlers.of(s).destroy_project)
-register("import", lambda s: JobHandlers.of(s).import_activity)
-register("import_organization", lambda s: JobHandlers.of(s).import_organization)
-register("import_github", lambda s: JobHandlers.of(s).import_organization)
-register("install", lambda s: JobHandlers.of(s).install, locks=(WORKSPACE,))
-register("protection", lambda s: JobHandlers.of(s).protection, locks=(PROTECTION,))
-register("protection_sweep", lambda s: JobHandlers.of(s).protection_sweep)
-register("sync_sweep", lambda s: JobHandlers.of(s).sync_sweep)
-register("security_scan", lambda s: JobHandlers.of(s).security_scan, locks=(SECURITY,))
-register("security_fix", lambda s: JobHandlers.of(s).security_fix, locks=(SECURITY,))
-register("security_sweep", lambda s: JobHandlers.of(s).security_sweep)
-register("ai_fix", lambda s: JobHandlers.of(s).ai_fix)
-register("back_merge", lambda s: JobHandlers.of(s).back_merge)
-register("connection_check", lambda s: JobHandlers.of(s).connection_check)
-register("connection_sweep", lambda s: JobHandlers.of(s).connection_sweep)
-register("ai_task", lambda s: JobHandlers.of(s).ai_task)
-register("change_run", lambda s: JobHandlers.of(s).change_run)
+register(Kind.SYNC, lambda s: JobHandlers.of(s).sync)
+register(Kind.DESTROY_ORGANIZATION, lambda s: JobHandlers.of(s).destroy_organization)
+register(Kind.READINESS, lambda s: JobHandlers.of(s).readiness)
+register(Kind.RELEASE, lambda s: JobHandlers.of(s).release, locks=(WORKSPACE,))
+register(Kind.DEPLOY, lambda s: JobHandlers.of(s).deploy, locks=(DEPLOY,))
+register(Kind.MERGE, lambda s: JobHandlers.of(s).merge)
+register(Kind.PUSH, lambda s: JobHandlers.of(s).push)
+register(Kind.DEPLOY_STEP, lambda s: JobHandlers.of(s).deploy_step, locks=(DEPLOY,))
+register(Kind.DESTROY, lambda s: JobHandlers.of(s).destroy, locks=(WORKSPACE,))
+register(Kind.DESTROY_PROJECT, lambda s: JobHandlers.of(s).destroy_project)
+register(Kind.IMPORT, lambda s: JobHandlers.of(s).import_activity)
+register(Kind.IMPORT_ORGANIZATION, lambda s: JobHandlers.of(s).import_organization)
+register(Kind.IMPORT_GITHUB, lambda s: JobHandlers.of(s).import_organization)
+register(Kind.INSTALL, lambda s: JobHandlers.of(s).install, locks=(WORKSPACE,))
+register(Kind.PROTECTION, lambda s: JobHandlers.of(s).protection, locks=(PROTECTION,))
+register(Kind.PROTECTION_SWEEP, lambda s: JobHandlers.of(s).protection_sweep)
+register(Kind.SYNC_SWEEP, lambda s: JobHandlers.of(s).sync_sweep)
+register(
+    Kind.SECURITY_SCAN, lambda s: JobHandlers.of(s).security_scan, locks=(SECURITY,)
+)
+register(Kind.SECURITY_FIX, lambda s: JobHandlers.of(s).security_fix, locks=(SECURITY,))
+register(Kind.SECURITY_SWEEP, lambda s: JobHandlers.of(s).security_sweep)
+register(Kind.AI_FIX, lambda s: JobHandlers.of(s).ai_fix)
+register(Kind.BACK_MERGE, lambda s: JobHandlers.of(s).back_merge)
+register(Kind.CONNECTION_CHECK, lambda s: JobHandlers.of(s).connection_check)
+register(Kind.CONNECTION_SWEEP, lambda s: JobHandlers.of(s).connection_sweep)
+register(Kind.AI_TASK, lambda s: JobHandlers.of(s).ai_task)
+register(Kind.CHANGE_RUN, lambda s: JobHandlers.of(s).change_run)

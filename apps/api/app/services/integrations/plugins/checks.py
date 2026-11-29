@@ -21,13 +21,12 @@ from app.core.shared.clock import now
 from app.services.deployments.identity import AppIdentity
 from app.services.integrations.plugins.connections import SharedConnections
 from app.services.integrations.plugins.options import DbOptions, secret_keys
+from app.services.jobs.kinds import Kind
 from app.services.jobs.queue import SCHEDULED, USER
 
 log = logging.getLogger(__name__)
 
 TIMEOUT = 45
-CHECK = "connection_check"
-SWEEP = "connection_sweep"
 SWEEP_EVERY = timedelta(hours=24)
 
 
@@ -167,11 +166,15 @@ class ConnectionSweep:
     def schedule(self, after: timedelta = SWEEP_EVERY) -> None:
         with self.database.session() as s:
             waiting = s.scalar(
-                select(Job.id).where(Job.kind == SWEEP, Job.status == "queued")
+                select(Job.id).where(
+                    Job.kind == Kind.CONNECTION_SWEEP, Job.status == "queued"
+                )
             )
 
         if waiting is None:
-            self.queue.enqueue(SWEEP, {}, run_after=now() + after, priority=SCHEDULED)
+            self.queue.enqueue(
+                Kind.CONNECTION_SWEEP, {}, run_after=now() + after, priority=SCHEDULED
+            )
 
     def run(self) -> dict[str, int]:
         self.schedule()
@@ -200,7 +203,7 @@ def request_check(
     queue: Any, organization_id: str, slug: str, priority: int = USER
 ) -> None:
     queue.enqueue(
-        CHECK,
+        Kind.CONNECTION_CHECK,
         {"organization_id": organization_id, "plugin": slug},
         organization_id=organization_id,
         dedupe_key=slug,

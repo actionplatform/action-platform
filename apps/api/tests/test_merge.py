@@ -6,6 +6,7 @@ import unittest
 from unittest import mock
 
 from action_platform.core.context import CommitRow, MergeRef, PullRequestState
+from app.services.jobs.kinds import Kind
 from tests.support import seat_everywhere
 from tests.test_clone_free import CloneFreeCase, HostRepository
 
@@ -133,7 +134,7 @@ class MergeTest(CloneFreeCase):
         job = res.json()["job"]
 
         Worker(self.app.state.db, self.app.state.secrets, "test").run(
-            once=True, kinds=["merge"]
+            once=True, kinds=[Kind.MERGE]
         )
         done = self.client.get(f"/api/v1/jobs/{job}", headers=self.h()).json()
 
@@ -153,7 +154,7 @@ class MergeTest(CloneFreeCase):
 
         job = self.merge({"number": 7, "dry_run": False}).json()["job"]
         Worker(self.app.state.db, self.app.state.secrets, "test").run(
-            once=True, kinds=["merge"]
+            once=True, kinds=[Kind.MERGE]
         )
         done = self.client.get(f"/api/v1/jobs/{job}", headers=self.h()).json()
 

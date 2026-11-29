@@ -10,6 +10,7 @@ from unittest import mock
 
 from action_platform.runtime import dispatch
 from action_platform.testing.fixtures import TempCase
+from app.services.jobs.kinds import Kind
 from tests.support import migrated_url
 from tests.test_access import GateCase
 
@@ -65,8 +66,8 @@ class LockKeyTest(ParallelCase):
         from app.services.jobs.locks import keys_of
         from app.services.jobs.registry import locks_of
 
-        release = keys_of(locks_of("release"), "a1", {})
-        deploy = keys_of(locks_of("deploy"), "a1", {"body": {"stage": "test"}})
+        release = keys_of(locks_of(Kind.RELEASE), "a1", {})
+        deploy = keys_of(locks_of(Kind.DEPLOY), "a1", {"body": {"stage": "test"}})
 
         self.assertFalse(set(release) & set(deploy))
 
@@ -77,7 +78,7 @@ class ClaimTest(ParallelCase):
 
         for stage in ("test", "production"):
             queue.enqueue(
-                "deploy",
+                Kind.DEPLOY,
                 {"body": {"stage": stage}},
                 organization_id="o1",
                 app_id="a1",
@@ -96,7 +97,7 @@ class ClaimTest(ParallelCase):
         queue = self.queue()
 
         for n in range(2):
-            queue.enqueue("release", {}, organization_id="o1", app_id=f"a{n}")
+            queue.enqueue(Kind.RELEASE, {}, organization_id="o1", app_id=f"a{n}")
 
         queue.claim("w", org_cap=1)
 
@@ -120,10 +121,10 @@ class WaitingTest(ParallelCase):
         db = self.database()
         queue = self.queue(db)
         holder = queue.enqueue(
-            "deploy", {"body": {"stage": "test"}}, organization_id="o1", app_id="a1"
+            Kind.DEPLOY, {"body": {"stage": "test"}}, organization_id="o1", app_id="a1"
         )
         waiting = queue.enqueue(
-            "deploy", {"body": {"stage": "test"}}, organization_id="o1", app_id="a1"
+            Kind.DEPLOY, {"body": {"stage": "test"}}, organization_id="o1", app_id="a1"
         )
         worker = Worker(db, None, "w", registry=mock.Mock())
         worker.handlers = {"deploy": lambda payload: {"ok": True}}
@@ -144,7 +145,7 @@ class WaitingTest(ParallelCase):
         queue = self.queue()
 
         for n in range(3):
-            queue.enqueue("release", {}, organization_id="o1", app_id=f"a{n}")
+            queue.enqueue(Kind.RELEASE, {}, organization_id="o1", app_id=f"a{n}")
 
         queue.claim("w", org_cap=2)
         queue.claim("w", org_cap=2)
@@ -157,13 +158,13 @@ class WaitingTest(ParallelCase):
 
     def test_a_due_job_with_room_waits_for_a_worker_slot(self):
         queue = self.queue()
-        job = queue.enqueue("release", {}, organization_id="o1", app_id="a1")
+        job = queue.enqueue(Kind.RELEASE, {}, organization_id="o1", app_id="a1")
 
         self.assertIn("every worker slot is busy", queue.waiting(job, org_cap=4))
 
     def test_a_retry_says_what_failed(self):
         queue = self.queue()
-        job = queue.enqueue("release", {}, organization_id="o1", app_id="a1")
+        job = queue.enqueue(Kind.RELEASE, {}, organization_id="o1", app_id="a1")
         queue.claim("w")
         queue.fail(job.id, "RuntimeError: code host down")
 
@@ -174,7 +175,7 @@ class WaitingTest(ParallelCase):
 
     def test_a_running_job_does_not_wait(self):
         queue = self.queue()
-        queue.enqueue("release", {}, app_id="a1")
+        queue.enqueue(Kind.RELEASE, {}, app_id="a1")
 
         self.assertIsNone(queue.waiting(queue.claim("w")))
 
@@ -190,7 +191,7 @@ class FollowingWorkerTest(GateCase):
 
         for stage in ("test", "staging", "production"):
             queue.enqueue(
-                "deploy",
+                Kind.DEPLOY,
                 {"body": {"stage": stage, "dry_run": False}},
                 organization_id=self.org["id"],
                 app_id="a1",
@@ -218,7 +219,7 @@ class FollowingWorkerTest(GateCase):
         worker = Worker(self.app.state.db, self.app.state.secrets, "test")
         worker.handlers = {"deploy": deploy}
         started = time.monotonic()
-        worker.run(once=True, concurrency=2, kinds=["deploy"])
+        worker.run(once=True, concurrency=2, kinds=[Kind.DEPLOY])
 
         self.assertEqual(running["max"], 3)
         self.assertLess(time.monotonic() - started, 2.0)
@@ -231,7 +232,7 @@ class FollowingWorkerTest(GateCase):
 
         self.register()
         job = JobQueue(self.app.state.db).enqueue(
-            "release", {"user_id": "u"}, organization_id=self.org["id"], app_id="a1"
+            Kind.RELEASE, {"user_id": "u"}, organization_id=self.org["id"], app_id="a1"
         )
 
         one = self.client.get(f"/api/v1/jobs/{job.id}", headers=self.h()).json()

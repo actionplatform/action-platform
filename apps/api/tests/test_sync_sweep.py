@@ -6,6 +6,7 @@ import json
 import unittest
 from datetime import datetime, timedelta
 
+from app.services.jobs.kinds import Kind
 from tests.test_access import GateCase
 
 try:
@@ -49,7 +50,7 @@ class SyncSweepTest(GateCase):
         self.assertEqual(self.sweep().run(), {"apps": 0, "deferred": 0})
 
         with self.app.state.db.session() as s:
-            jobs = s.scalars(select(Job).where(Job.kind == "sync")).all()
+            jobs = s.scalars(select(Job).where(Job.kind == Kind.SYNC)).all()
             app = s.get(App, "a1")
 
             self.assertEqual(len(jobs), 1)
@@ -60,7 +61,7 @@ class SyncSweepTest(GateCase):
                 len(
                     s.scalars(
                         select(Job).where(
-                            Job.kind == "sync_sweep", Job.status == "queued"
+                            Job.kind == Kind.SYNC_SWEEP, Job.status == "queued"
                         )
                     ).all()
                 ),
@@ -149,7 +150,9 @@ class SyncSweepTest(GateCase):
 
         with self.app.state.db.session() as s:
             self.assertGreaterEqual(s.get(App, "a1").next_sync_at, reset)
-            self.assertEqual(s.scalars(select(Job).where(Job.kind == "sync")).all(), [])
+            self.assertEqual(
+                s.scalars(select(Job).where(Job.kind == Kind.SYNC)).all(), []
+            )
 
     def test_a_rate_limited_sync_backs_off_instead_of_failing(self):
         from unittest import mock

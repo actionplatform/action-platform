@@ -11,6 +11,7 @@ from action_platform.core.config import Config
 from action_platform.core.context import Context, Run, RunRef
 from action_platform.runtime import dispatch
 from action_platform.testing.fixtures import TempCase
+from app.services.jobs.kinds import Kind
 from tests.support import migrated_url
 
 RUN_URL = "https://jenkins.acme.io/job/api/job/api-prod/24/"
@@ -95,7 +96,7 @@ class ResumeTest(TempCase):
             s.add(App(id="a1", project_id="p1", registry_id="r1", name="api"))
 
         self.job = self.queue.enqueue(
-            "deploy", {"body": {"stage": "prod", "version": "0.69.1"}}, app_id="a1"
+            Kind.DEPLOY, {"body": {"stage": "prod", "version": "0.69.1"}}, app_id="a1"
         )
 
         with self.db.session() as s:
@@ -265,7 +266,7 @@ class ResumeTest(TempCase):
         from app.core.shared.clock import now
         from app.services.jobs.queue import MAX_ATTEMPTS, STALE_AFTER
 
-        sync = self.queue.enqueue("sync", {}, app_id="a1")
+        sync = self.queue.enqueue(Kind.SYNC, {}, app_id="a1")
         self.queue.claim("w1", ["sync"])
 
         with self.db.session() as s:

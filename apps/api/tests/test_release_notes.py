@@ -14,6 +14,7 @@ from action_platform.core.remote_view import HostView
 from action_platform.providers.ai import FakeProvider
 from app.core.errors import Invalid, NotFound
 from app.services.ai import AiTasks, ProviderFactory, payload_of, task_spec
+from app.services.jobs.kinds import Kind
 from app.services.jobs.queue import JobQueue
 from app.services.releases import ReleaseNotesService
 from tests.support import seat_everywhere
@@ -168,7 +169,7 @@ class NotesCase(GateCase):
             organization.id, app, "release_notes", {"tag": tag}, self.user_id
         )
         job = queue.enqueue(
-            "ai_task", payload, organization_id=organization.id, app_id=app.id
+            Kind.AI_TASK, payload, organization_id=organization.id, app_id=app.id
         )
         tasks = AiTasks(
             self.app.state.db, self.app.state.sealer, None, factory=self.factory
@@ -226,7 +227,7 @@ class ReleaseNotesTest(NotesCase):
         from app.core.db.models import Job
 
         with self.app.state.db.session() as s:
-            audit = s.query(Job).filter(Job.kind == "release_notes").one()
+            audit = s.query(Job).filter(Job.kind == Kind.RELEASE_NOTES).one()
             self.assertEqual(json.loads(audit.payload)["body"]["result_id"], result_id)
 
     def test_a_dry_run_answers_the_body_and_writes_nothing(self):
@@ -244,7 +245,7 @@ class ReleaseNotesTest(NotesCase):
 
         with self.app.state.db.session() as s:
             self.assertEqual(
-                s.query(Job).filter(Job.kind == "release_notes").count(), 0
+                s.query(Job).filter(Job.kind == Kind.RELEASE_NOTES).count(), 0
             )
 
     def test_applying_again_keeps_one_changelog(self):

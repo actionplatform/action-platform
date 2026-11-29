@@ -16,7 +16,8 @@ from app.api.dependencies import (
     project_of,
 )
 from app.schemas import protection as schemas
-from app.services.protection.sweep import RECONCILE, SWEEP, reconcile_payload
+from app.services.jobs.kinds import Kind
+from app.services.protection.sweep import reconcile_payload
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -27,7 +28,7 @@ def _actor(caller: CallerDep) -> str:
 
 def _queue_apply(queue: QueueDep, org_id: str, app: Any, actor: str) -> str:
     return queue.enqueue(
-        RECONCILE,
+        Kind.PROTECTION,
         {**reconcile_payload(org_id, app.id, app.registry_id, "apply"), "actor": actor},
         organization_id=org_id,
         app_id=app.id,
@@ -116,6 +117,6 @@ def set_protection_default(
     db.commit()
 
     if body.enforce:
-        queue.enqueue(SWEEP, {})
+        queue.enqueue(Kind.PROTECTION_SWEEP, {})
 
     return schemas.ProtectionDefault(enforce=body.enforce)

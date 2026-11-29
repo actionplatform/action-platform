@@ -6,6 +6,7 @@ import unittest
 from datetime import datetime, timezone
 
 from action_platform.core.context import Run
+from app.services.jobs.kinds import Kind
 from tests.test_access import GateCase
 
 try:
@@ -119,7 +120,7 @@ class PagesTest(GateCase):
                 organization_id=self.org["id"],
                 app_id="a1",
             )
-        queue.enqueue("sync", {}, organization_id=self.org["id"], app_id="a1")
+        queue.enqueue(Kind.SYNC, {}, organization_id=self.org["id"], app_id="a1")
 
         body = self.client.get(
             f"/api/v1/jobs?app={self.registry_id}&per=5", headers=self.h()

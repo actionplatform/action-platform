@@ -6,6 +6,7 @@ import unittest
 from unittest import mock
 
 from action_platform.testing.fixtures import TempCase
+from app.services.jobs.kinds import Kind
 from tests.support import migrated_url
 from tests.test_access import GateCase
 
@@ -22,10 +23,10 @@ class QueueTest(TempCase):
     def test_enqueue_claim_finish(self):
         queue = self.queue()
         job = queue.enqueue(
-            "sync", {"registry_id": "r1"}, app_id="a1", dedupe_key="sync"
+            Kind.SYNC, {"registry_id": "r1"}, app_id="a1", dedupe_key="sync"
         )
         self.assertEqual(
-            queue.enqueue("sync", {}, app_id="a1", dedupe_key="sync").id, job.id
+            queue.enqueue(Kind.SYNC, {}, app_id="a1", dedupe_key="sync").id, job.id
         )
         claimed = queue.claim("w1")
         self.assertEqual(
@@ -37,20 +38,20 @@ class QueueTest(TempCase):
         done = queue.get(job.id)
         self.assertEqual((done.status, done.result), ("done", '{"ok": true}'))
         self.assertNotEqual(
-            queue.enqueue("sync", {}, app_id="a1", dedupe_key="sync").id, job.id
+            queue.enqueue(Kind.SYNC, {}, app_id="a1", dedupe_key="sync").id, job.id
         )
 
     def test_user_work_is_claimed_before_scheduled_work_then_oldest_first(self):
         from app.services.jobs.queue import LOWEST, SCHEDULED, USER
 
         queue = self.queue()
-        sweep = queue.enqueue("sync_sweep", {}, priority=LOWEST)
+        sweep = queue.enqueue(Kind.SYNC_SWEEP, {}, priority=LOWEST)
         scheduled = queue.enqueue(
-            "sync", {}, app_id="a1", dedupe_key="sync", priority=LOWEST
+            Kind.SYNC, {}, app_id="a1", dedupe_key="sync", priority=LOWEST
         )
-        reconcile = queue.enqueue("protection", {}, app_id="a2", priority=SCHEDULED)
-        first = queue.enqueue("release", {}, app_id="a3", priority=USER)
-        second = queue.enqueue("deploy", {}, app_id="a4")
+        reconcile = queue.enqueue(Kind.PROTECTION, {}, app_id="a2", priority=SCHEDULED)
+        first = queue.enqueue(Kind.RELEASE, {}, app_id="a3", priority=USER)
+        second = queue.enqueue(Kind.DEPLOY, {}, app_id="a4")
 
         order = [queue.claim("w").id for _ in range(5)]
 
@@ -63,11 +64,11 @@ class QueueTest(TempCase):
 
         queue = self.queue()
         scheduled = queue.enqueue(
-            "sync", {}, app_id="a1", dedupe_key="sync", priority=LOWEST
+            Kind.SYNC, {}, app_id="a1", dedupe_key="sync", priority=LOWEST
         )
-        joined = queue.enqueue("sync", {}, app_id="a1", dedupe_key="sync")
+        joined = queue.enqueue(Kind.SYNC, {}, app_id="a1", dedupe_key="sync")
         again = queue.enqueue(
-            "sync", {}, app_id="a1", dedupe_key="sync", priority=LOWEST
+            Kind.SYNC, {}, app_id="a1", dedupe_key="sync", priority=LOWEST
         )
 
         self.assertEqual(joined.id, scheduled.id)
@@ -78,10 +79,10 @@ class QueueTest(TempCase):
         queue = self.queue()
 
         for n in range(3):
-            queue.enqueue("release", {}, organization_id="big", app_id=f"b{n}")
+            queue.enqueue(Kind.RELEASE, {}, organization_id="big", app_id=f"b{n}")
 
-        small = queue.enqueue("release", {}, organization_id="small", app_id="s1")
-        appless = queue.enqueue("sync_sweep", {})
+        small = queue.enqueue(Kind.RELEASE, {}, organization_id="small", app_id="s1")
+        appless = queue.enqueue(Kind.SYNC_SWEEP, {})
 
         taken = [queue.claim("w", org_cap=2).id for _ in range(2)]
         self.assertEqual({queue.get(i).organization_id for i in taken}, {"big"})
@@ -98,7 +99,7 @@ class QueueTest(TempCase):
         queue = self.queue()
 
         for n in range(3):
-            queue.enqueue("release", {}, organization_id="big", app_id=f"b{n}")
+            queue.enqueue(Kind.RELEASE, {}, organization_id="big", app_id=f"b{n}")
 
         self.assertEqual(len([queue.claim("w", org_cap=0) for _ in range(3)]), 3)
         self.assertIsNone(queue.claim("w", org_cap=0))
@@ -124,7 +125,7 @@ class QueueTest(TempCase):
         from app.services.jobs import MAX_ATTEMPTS
 
         queue = self.queue()
-        job = queue.enqueue("release", {})
+        job = queue.enqueue(Kind.RELEASE, {})
 
         for attempt in range(1, MAX_ATTEMPTS + 1):
             with queue.database.session() as s:
@@ -140,7 +141,7 @@ class QueueTest(TempCase):
 
     def test_refused_jobs_do_not_retry(self):
         queue = self.queue()
-        job = queue.enqueue("deploy", {})
+        job = queue.enqueue(Kind.DEPLOY, {})
         queue.claim("w")
         queue.fail(job.id, "nope", retry=False)
         self.assertEqual(queue.get(job.id).status, "failed")
@@ -152,7 +153,7 @@ class QueueTest(TempCase):
         from app.core.shared.clock import now
 
         queue = self.queue()
-        job = queue.enqueue("sync", {})
+        job = queue.enqueue(Kind.SYNC, {})
         queue.claim("w")
 
         with queue.database.session() as s:
@@ -170,7 +171,7 @@ class QueueTest(TempCase):
         from app.core.shared.clock import now
 
         queue = self.queue()
-        job = queue.enqueue("deploy", {})
+        job = queue.enqueue(Kind.DEPLOY, {})
         queue.claim("w")
 
         with queue.database.session() as s:
@@ -230,7 +231,7 @@ class AsyncRouteTest(GateCase):
         self.assertEqual(again.json()["job"], job_id)
 
         worker = Worker(self.app.state.db, self.app.state.secrets, "test")
-        self.assertEqual(worker.run(once=True, kinds=["sync"]), 1)
+        self.assertEqual(worker.run(once=True, kinds=[Kind.SYNC]), 1)
 
         done = self.client.get(f"/api/v1/jobs/{job_id}", headers=self.h()).json()
         self.assertEqual(done["status"], "done", done)
@@ -398,7 +399,7 @@ class AsyncRouteTest(GateCase):
 
         self.assertEqual(res.status_code, 202, res.text)
         Worker(self.app.state.db, self.app.state.secrets, "test").run(
-            once=True, kinds=["sync"]
+            once=True, kinds=[Kind.SYNC]
         )
         jobs = {
             j["kind"]: j["status"]
@@ -439,7 +440,9 @@ class AsyncRouteTest(GateCase):
     def test_jobs_of_another_organization_are_invisible(self):
         from app.services.jobs import JobQueue
 
-        job = JobQueue(self.app.state.db).enqueue("sync", {}, organization_id="other")
+        job = JobQueue(self.app.state.db).enqueue(
+            Kind.SYNC, {}, organization_id="other"
+        )
         self.assertEqual(
             self.client.get(f"/api/v1/jobs/{job.id}", headers=self.h()).status_code, 404
         )
@@ -972,7 +975,7 @@ class JobLockTest(TempCase):
         from app.services.jobs import JobQueue
 
         queue = JobQueue(self.database())
-        job = queue.enqueue("readiness", {}, app_id="a1")
+        job = queue.enqueue(Kind.READINESS, {}, app_id="a1")
         queue.claim("w")
         queue.defer(job.id, "w", timedelta(0))
         back = queue.get(job.id)
@@ -990,7 +993,7 @@ class JobLockTest(TempCase):
 
         db = self.database()
         queue = JobQueue(db)
-        job = queue.enqueue("release", {}, app_id="a1")
+        job = queue.enqueue(Kind.RELEASE, {}, app_id="a1")
         worker = Worker(db, None, "w", registry=mock.Mock())
         worker.handlers = {"release": lambda payload: {"ok": True}}
 
@@ -1024,8 +1027,8 @@ class JobLockTest(TempCase):
                 "sync": lambda payload: {"ok": True},
             }
         )
-        release = queue.enqueue("release", {}, app_id="a1")
-        sync = queue.enqueue("sync", {}, app_id="a1", dedupe_key="sync")
+        release = queue.enqueue(Kind.RELEASE, {}, app_id="a1")
+        sync = queue.enqueue(Kind.SYNC, {}, app_id="a1", dedupe_key="sync")
 
         with JobLocks(queue.database).hold(["workspace:a1"]):
             worker.handle(queue.claim("w", ["release"]))
@@ -1046,7 +1049,7 @@ class JobLockTest(TempCase):
             raise Busy("workspace:a1")
 
         queue, worker = self.worker({"sync": busy})
-        job = queue.enqueue("sync", {}, app_id="a1", dedupe_key="sync")
+        job = queue.enqueue(Kind.SYNC, {}, app_id="a1", dedupe_key="sync")
         worker.handle(queue.claim("w"))
         back = queue.get(job.id)
 
@@ -1056,9 +1059,9 @@ class JobLockTest(TempCase):
         ran = []
         queue, worker = self.worker({"deploy": ran.append, "deploy_step": ran.append})
         deploy = queue.enqueue(
-            "deploy", {"body": {"stage": "dev", "dry_run": False}}, app_id="a1"
+            Kind.DEPLOY, {"body": {"stage": "dev", "dry_run": False}}, app_id="a1"
         )
-        step = queue.enqueue("deploy_step", {"body": {"stage": "dev"}}, app_id="a1")
+        step = queue.enqueue(Kind.DEPLOY_STEP, {"body": {"stage": "dev"}}, app_id="a1")
 
         with mock.patch.object(type(queue), "held_rollout", return_value="running"):
             worker.handle(queue.claim("w", ["deploy"]))
@@ -1084,7 +1087,7 @@ class DeployScopeWorkerTest(GateCase):
 
         for stage in ("dev", "dev", "prod"):
             queue.enqueue(
-                "deploy",
+                Kind.DEPLOY,
                 {"body": {"stage": stage, "dry_run": False}},
                 organization_id=self.org["id"],
                 app_id="a1",
@@ -1117,7 +1120,7 @@ class DeployScopeWorkerTest(GateCase):
         deadline = time.monotonic() + 10
 
         while time.monotonic() < deadline:
-            worker.run(once=True, concurrency=3, kinds=["deploy"])
+            worker.run(once=True, concurrency=3, kinds=[Kind.DEPLOY])
 
             with self.app.state.db.session() as s:
                 if s.query(Job).filter(Job.status != "done").count() == 0:
@@ -1142,7 +1145,7 @@ class AppSerialWorkerTest(GateCase):
 
         for app_id in ("a1", "a1", "a1", "a2", "a2"):
             queue.enqueue(
-                "release",
+                Kind.RELEASE,
                 {"app": app_id},
                 organization_id=self.org["id"],
                 app_id=app_id,
@@ -1176,14 +1179,14 @@ class AppSerialWorkerTest(GateCase):
         deadline = time.monotonic() + 10
 
         while time.monotonic() < deadline:
-            worker.run(once=True, concurrency=3, kinds=["release"])
+            worker.run(once=True, concurrency=3, kinds=[Kind.RELEASE])
 
             with self.app.state.db.session() as s:
                 if s.query(Job).filter(Job.status != "done").count() == 0:
                     break
 
         with self.app.state.db.session() as s:
-            jobs = s.query(Job).filter_by(kind="release").all()
+            jobs = s.query(Job).filter_by(kind=Kind.RELEASE).all()
 
         self.assertEqual({(j.status, j.attempts) for j in jobs}, {("done", 1)})
         self.assertEqual((peak["a1"], peak["a2"]), (1, 1))
@@ -1253,7 +1256,7 @@ class WorkerKindsTest(TempCase):
             mock.patch.object(worker, "_run_serial", return_value=0),
             mock.patch.object(worker, "beating"),
         ):
-            worker.run(kinds=["sync", "sync_sweep", "protection_sweep"])
+            worker.run(kinds=[Kind.SYNC, Kind.SYNC_SWEEP, Kind.PROTECTION_SWEEP])
 
         with worker.database.session() as s:
             self.assertEqual(

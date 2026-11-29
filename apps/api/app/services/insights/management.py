@@ -688,7 +688,7 @@ class Management:
     ) -> dict[str, Any]:
         ids = facts.ids()
         open_pairs = self._open_pairs(facts, ids, facts.at)
-        severity = {s: 0 for s in m.SEVERITIES}
+        severity = dict.fromkeys(m.SEVERITIES, 0)
 
         for p in open_pairs:
             if p.severity in severity:

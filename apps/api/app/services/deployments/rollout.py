@@ -29,8 +29,8 @@ from app.core.errors import Conflict, Invalid, NotFound
 from app.core.shared.clock import now
 from app.repositories.deployments import RolloutStore, dumps, loads
 from app.services.deployments.traffic import previous_release
+from app.services.jobs.kinds import Kind
 
-KIND = "deploy_step"
 log = logging.getLogger("action_platform.rollout")
 POLL = timedelta(seconds=15)
 ADVANCING = ("running", "rolling_back")
@@ -187,12 +187,12 @@ class Rollout:
         self, deployment_id: str, payload: dict[str, Any], at: Any = None
     ) -> None:
         self.queue.ensure(
-            KIND,
+            Kind.DEPLOY_STEP,
             {
                 **{k: v for k, v in payload.items() if k not in ("job_id", "attempt")},
                 "deployment_id": deployment_id,
             },
-            dedupe_key=f"{KIND}:{deployment_id}",
+            dedupe_key=f"{Kind.DEPLOY_STEP}:{deployment_id}",
             organization_id=payload.get("organization_id"),
             app_id=payload.get("app_id"),
             run_after=at,

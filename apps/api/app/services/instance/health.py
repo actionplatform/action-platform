@@ -26,7 +26,7 @@ class InstanceHealth:
         """The open status: database, migrations, a live worker per group."""
         reachable = self._reachable()
         current = reachable and self._current()
-        groups = self.workers.groups() if current else {g: False for g in GROUPS}
+        groups = self.workers.groups() if current else dict.fromkeys(GROUPS, False)
         ok = reachable and current and all(groups.values())
 
         return {
