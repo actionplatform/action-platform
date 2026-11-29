@@ -1,3 +1,11 @@
+## v0.60.0 — 2026-11-28
+
+### Features
+- **install:** kotlin is detected and listed as its own language (#968)
+
+### Bug Fixes
+- **api:** release readiness and deploy evaluate and ship the release tag from an isolated checkout, so the working tree no longer decides what a release contains (#977, #981)
+
 ## v0.59.1 — 2026-11-28
 
 ### Features
