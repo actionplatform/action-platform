@@ -8,9 +8,11 @@ from rich.console import Console
 from action_platform.bootstrap import bootstrap
 from action_platform.cli.setup import app
 from action_platform.core.exception import ActionPlatformError
+from action_platform.runtime.console import utf8
 
 
 def main() -> None:
+    utf8()
     bootstrap("cli")
 
     try:

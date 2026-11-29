@@ -4,12 +4,7 @@ from __future__ import annotations
 
 import typer
 
-from action_platform.core.exception import ActionPlatformError
-
-try:
-    from action_platform.mcp.server import main as mcp_main
-except ModuleNotFoundError:
-    mcp_main = None
+from action_platform.mcp.server import main as mcp_main
 
 
 def run(
@@ -25,11 +20,6 @@ def run(
     ),
 ) -> None:
     """Run the embedded MCP server so AI agents can scaffold, deploy and operate projects."""
-    if mcp_main is None:
-        raise ActionPlatformError(
-            "MCP support is not installed: pip install 'action-platform[mcp]'"
-        )
-
     argv = ["--http", "--host", host, "--port", str(port)] if http else []
 
     if remote:

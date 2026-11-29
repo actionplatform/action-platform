@@ -22,6 +22,7 @@ from action_platform.mcp.tools import (
 from action_platform.mcp.tools.remote.since import outdated
 from action_platform.plugins import registry
 from action_platform.remote.client import Remote
+from action_platform.runtime.console import utf8
 
 INSTRUCTIONS = """Scaffold, deploy and operate projects on the Action Platform.
 
@@ -208,6 +209,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> None:
+    utf8()
     bootstrap("mcp")
     args = parse_args(argv)
     mcp = build(remote=args.remote)
