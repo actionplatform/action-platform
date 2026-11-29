@@ -229,6 +229,46 @@ class Manifest:
 
         self.path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
+    def set_project(self, fields: dict[str, str]) -> None:
+        """Replace (or add) these string keys of [project], leaving its other keys, comments and the other tables as written."""
+        lines = self.text().splitlines()
+        start = next(
+            (i for i, line in enumerate(lines) if line.strip() == "[project]"), None
+        )
+
+        if start is None:
+            lines[:0] = ["[project]", ""]
+            start = 0
+
+        end = next(
+            (
+                i
+                for i in range(start + 1, len(lines))
+                if lines[i].lstrip().startswith("[")
+            ),
+            len(lines),
+        )
+        last = start
+
+        for i in range(start + 1, end):
+            if lines[i].strip() and not lines[i].lstrip().startswith("#"):
+                last = i
+
+        missing = []
+
+        for key, value in fields.items():
+            line = f"{key} = {toml_str(value)}"
+
+            for i in range(start + 1, end):
+                if re.match(rf"\s*{re.escape(key)}\s*=", lines[i]):
+                    lines[i] = line
+                    break
+            else:
+                missing.append(line)
+
+        lines[last + 1 : last + 1] = missing
+        self.path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
     def set_service(self, name: str, provider: str) -> None:
         text = self.text()
         line = f"{name} = {toml_str(provider)}"

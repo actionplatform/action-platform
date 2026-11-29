@@ -10,7 +10,7 @@ from app.core.db.models import AppAdoption, PullRequest
 from app.core.shared.clock import now
 from app.repositories.base import DirectoryBase
 
-DETAILS = ("language", "ci", "version", "branch")
+DETAILS = ("type", "language", "ci", "version", "branch", "change")
 FIELDS = ("state", "reason", "pull_request_number", "pull_request_url", *DETAILS)
 
 
@@ -27,7 +27,7 @@ class AdoptionStore(DirectoryBase):
         }
 
     def record(self, app_id: str, keep: bool = False, **fields: Any) -> AppAdoption:
-        """`keep` leaves what an earlier run found about the app (language, CI, version, branch) when this one did not look."""
+        """`keep` leaves what an earlier run found about the app (type, language, CI, version, branch, install or update) when this one did not look."""
         row = self.db.get(AppAdoption, app_id)
 
         if row is None:

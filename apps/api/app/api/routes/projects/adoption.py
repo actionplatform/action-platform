@@ -49,14 +49,17 @@ def install(
     writes: ProjectsRepoDep,
     queue: QueueDep,
 ) -> schemas.InstallQueued:
-    """A dry run (the default) answers each app's plan; `dry_run: false` commits on `chore/<code>` and opens a pull request per repository. Both run on the worker."""
+    """A dry run (the default) answers each app's plan; `dry_run: false` commits on `chore/<code>` and opens a pull request per repository. Both run on the worker. An app that already has platform.toml reads as `installed`, unless a type, language or ci the request names (per app, or for the run) differs from its [project] table: then it reads as `update` with the changes, and the pull request updates those keys."""
     allowed(caller, org, "project.manage")
     project = project_of(writes, org, project_id)
     service = Adoption(writes, queue)
     apps = service.apps_of(
         project, body.app_ids(), lambda a: caller.within_reach(a.id, project.id)
     )
-    request = body.model_dump(exclude={"apps"}) | {"overrides": body.overrides()}
+    request = body.model_dump(exclude={"apps"}) | {
+        "overrides": body.overrides(),
+        "chosen": body.chosen(),
+    }
     job = service.enqueue(org, project, apps, caller.user.id, request)
 
     return schemas.InstallQueued(job=job.id, poll=f"/api/v1/jobs/{job.id}")

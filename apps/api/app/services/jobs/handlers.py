@@ -863,6 +863,7 @@ class JobHandlers:
                 language=body.get("language") or None,
                 code=body.get("code") or "platform",
                 dry_run=bool(body.get("dry_run", True)),
+                chosen=frozenset(body.get("chosen") or ()),
             ),
             dict(body.get("overrides") or {}),
         )

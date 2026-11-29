@@ -257,6 +257,14 @@ class ProjectInstallRequest(BaseModel):
     def app_ids(self) -> list[str]:
         return [a if isinstance(a, str) else a.app_id for a in self.apps]
 
+    def chosen(self) -> list[str]:
+        """The settings the request names itself, not left to their defaults: only these can differ from an installed app's platform.toml."""
+        return sorted(
+            name
+            for name in ("type", "ci", "language")
+            if name in self.model_fields_set and getattr(self, name) is not None
+        )
+
     def overrides(self) -> dict[str, dict[str, str]]:
         return {
             a.app_id: fields
@@ -277,6 +285,7 @@ class ProjectInstallPlanApp(BaseModel):
     state: str
     reason: str | None = None
     skipped: bool = False
+    settings: dict[str, str] | None = None
     plan: dict[str, Any] | None = None
 
 
@@ -298,8 +307,10 @@ class AdoptionRow(BaseModel):
     registry_id: str
     state: str
     reason: str | None = None
+    type: str | None = None
     language: str | None = None
     ci: str | None = None
+    change: str | None = None
     version: str | None = None
     branch: str | None = None
     pull_request: AdoptionPullRequest | None = None

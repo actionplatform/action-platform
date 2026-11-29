@@ -23,7 +23,7 @@ class Adoption:
         self.queue = queue
 
     def states(self, apps: list[App]) -> list[dict[str, Any]]:
-        """One row per app: `unchecked` until an install run looked at it; an open pull request the code host reports merged reads as `installed`, closed as `missing`."""
+        """One row per app: `unchecked` until an install run looked at it; an open pull request the code host reports merged reads as `installed`, closed as `missing` (`installed` again when it only updated the settings)."""
         store = AdoptionStore(self.directory.db)
         rows = store.of([a.id for a in apps])
 
@@ -36,8 +36,10 @@ class Adoption:
             "registry_id": app.registry_id,
             "state": "unchecked",
             "reason": None,
+            "type": None,
             "language": None,
             "ci": None,
+            "change": None,
             "version": None,
             "branch": None,
             "pull_request": None,
@@ -50,8 +52,10 @@ class Adoption:
         out.update(
             state=row.state,
             reason=row.reason,
+            type=row.type,
             language=row.language,
             ci=row.ci,
+            change=row.change,
             version=row.version,
             branch=row.branch,
             checked_at=row.checked_at,
@@ -68,6 +72,11 @@ class Adoption:
 
             if host == "merged":
                 out["state"] = "installed"
+            elif host == "closed" and row.change == "update":
+                out["state"] = "installed"
+                out["reason"] = (
+                    f"settings pull request #{row.pull_request_number} was closed"
+                )
             elif host == "closed":
                 out["state"] = "missing"
                 out["reason"] = (

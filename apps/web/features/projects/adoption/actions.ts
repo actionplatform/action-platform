@@ -1,13 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { Schemas } from "@/lib/api";
 import { failed, type Result } from "@/lib/result";
 import { requireOrg } from "@/lib/session";
 import { v1 } from "@/lib/v1";
-import type { InstallRun } from "./model";
+import type { InstallRequest, InstallRun } from "./model";
 
-export async function startInstall(projectId: string, body: Schemas["ProjectInstallRequest"]): Promise<Result<{ job: string }>> {
+export async function startInstall(projectId: string, body: InstallRequest): Promise<Result<{ job: string }>> {
   await requireOrg();
   try {
     return { ok: true, data: await v1.installApps(projectId, body) };

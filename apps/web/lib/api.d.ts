@@ -3659,8 +3659,10 @@ export interface components {
             registry_id: string;
             state: string;
             reason?: string | null;
+            type?: string | null;
             language?: string | null;
             ci?: string | null;
+            change?: string | null;
             version?: string | null;
             branch?: string | null;
             pull_request?: components["schemas"]["AdoptionPullRequest"] | null;
@@ -5173,6 +5175,9 @@ export interface components {
             state: string;
             reason?: string | null;
             skipped: boolean;
+            settings?: {
+                [key: string]: string;
+            } | null;
             plan?: {
                 [key: string]: unknown;
             } | null;

@@ -82,7 +82,7 @@ describe("Suggest with AI in adoption settings", () => {
     fireEvent.click(screen.getByRole("button", { name: /preview plans/i }));
 
     await waitFor(() =>
-      expect(startInstall).toHaveBeenCalledWith("p1", { apps: [{ app_id: "a-orders", type: "web", language: "java", ci: "jenkins" }], type: "web", code: "platform", dry_run: true }),
+      expect(startInstall).toHaveBeenCalledWith("p1", { apps: [{ app_id: "a-orders", type: "web", language: "java", ci: "jenkins" }], code: "platform", dry_run: true }),
     );
   });
 });

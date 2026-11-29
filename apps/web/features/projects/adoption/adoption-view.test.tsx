@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { AdoptionView } from "./adoption-view";
 import { type AdoptionRow, checkedAgo, stateLabel, toOpen } from "./model";
 
@@ -32,6 +32,8 @@ describe("stateLabel", () => {
     expect(stateLabel(rows[2]).label).toBe("failed: unknown language: pick one");
     expect(stateLabel(rows[3]).label).toBe("installed");
     expect(stateLabel(rows[4]).label).toBe("not checked");
+    expect(stateLabel({ state: "update" }).label).toBe("settings change");
+    expect(stateLabel({ state: "pr_open", change: "update", pull_request: { number: 3 } }).label).toBe("settings PR #3 open");
   });
 });
 
@@ -59,9 +61,10 @@ describe("toOpen", () => {
         { app_id: "a", name: "a", state: "missing", skipped: false, reason: null, pull_request: null, plan },
         { app_id: "b", name: "b", state: "installed", skipped: true, reason: null, pull_request: null, plan: null },
         { app_id: "c", name: "c", state: "failed", skipped: false, reason: "archived: the repository is read-only", pull_request: null, plan: null },
+        { app_id: "d", name: "d", state: "update", skipped: false, reason: null, pull_request: null, plan: { ...plan, changes: [{ field: "type", from: "docs", to: "web" }] } },
       ],
     };
-    expect(toOpen(run).map((a) => a.app_id)).toEqual(["a"]);
+    expect(toOpen(run).map((a) => a.app_id)).toEqual(["a", "d"]);
     expect(toOpen(null)).toEqual([]);
   });
 });
@@ -73,6 +76,10 @@ const view = (props: Partial<Parameters<typeof AdoptionView>[0]> = {}) => render
 const done = (value: unknown) => installJob.mockResolvedValue({ ok: true, data: { status: "done", result: value, error: null } });
 
 describe("AdoptionView", () => {
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
   afterEach(() => {
     cleanup();
     startInstall.mockClear();
@@ -96,7 +103,7 @@ describe("AdoptionView", () => {
     expect(screen.getByRole("link", { name: /pull request/i })).toHaveAttribute("href", "https://code.example/pr/7");
     expect(screen.queryByRole("checkbox", { name: "Select site" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Check done again" }));
-    expect(startInstall).toHaveBeenCalledWith("p1", { apps: [{ app_id: "a-done", type: "web" }], type: "web", code: "platform", dry_run: true });
+    expect(startInstall).toHaveBeenCalledWith("p1", { apps: ["a-done"], code: "platform", dry_run: true });
   });
 
   it("shows a failure that settings cannot fix disabled with its reason", () => {
@@ -161,7 +168,6 @@ describe("AdoptionView", () => {
         { app_id: "a-shop", type: "library", language: "python", ci: "github" },
         { app_id: "a-new", type: "web", language: "kotlin", ci: null },
       ],
-      type: "web",
       code: "platform",
       dry_run: true,
     });
@@ -175,7 +181,6 @@ describe("AdoptionView", () => {
         { app_id: "a-shop", type: "library", language: "python", ci: "github" },
         { app_id: "a-new", type: "web", language: "kotlin", ci: null },
       ],
-      type: "web",
       code: "platform",
       dry_run: false,
     });
@@ -217,7 +222,7 @@ describe("AdoptionView", () => {
     done({ dry_run: true, branch: "chore/platform", opened: 0, skipped: 0, failed: 0, apps: [] });
     fireEvent.click(screen.getByRole("button", { name: "Check all again" }));
     await waitFor(() => expect(startInstall).toHaveBeenCalledTimes(1));
-    expect(startInstall).toHaveBeenLastCalledWith("p1", { apps: [], type: "web", code: "platform", dry_run: true });
+    expect(startInstall).toHaveBeenLastCalledWith("p1", { apps: [], code: "platform", dry_run: true });
     expect(await screen.findByText("Check finished. The list shows what it found.", undefined, { timeout: 4000 })).toBeInTheDocument();
   }, 15000);
 
@@ -226,7 +231,7 @@ describe("AdoptionView", () => {
     installJob.mockResolvedValue({ ok: true, data: { status: "queued", result: null, error: null } });
     fireEvent.click(screen.getByRole("button", { name: "Check docs again" }));
     await waitFor(() => expect(startInstall).toHaveBeenCalledTimes(1));
-    expect(startInstall).toHaveBeenLastCalledWith("p1", { apps: [{ app_id: "a-docs", type: "web" }], type: "web", code: "platform", dry_run: true });
+    expect(startInstall).toHaveBeenLastCalledWith("p1", { apps: ["a-docs"], code: "platform", dry_run: true });
     expect(screen.getByRole("status")).toHaveTextContent("Checking");
     expect(screen.getByRole("button", { name: "Check all again" })).toBeDisabled();
   });
@@ -244,6 +249,46 @@ describe("AdoptionView", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Select late" }));
     fireEvent.click(screen.getByRole("button", { name: /continue to settings/i }));
     expect(screen.getByRole("combobox", { name: "Language for late" })).toHaveTextContent("go");
+  });
+
+  it("changes the settings of an installed app, sending only what changed, and opens the update", async () => {
+    const installed = row("blog", "installed", { type: "library", language: "python", ci: "none" });
+    view({ rows: [...rows, installed] });
+    expect(screen.getByText("platform.toml: type library · language python · CI none")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select shop" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select new" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Change the settings of blog" }));
+    expect(screen.queryByRole("checkbox", { name: "Change the settings of done" })).not.toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Change the settings of site" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /continue to settings/i }));
+    expect(screen.getByRole("combobox", { name: "Type for blog" })).toHaveTextContent("Library");
+    expect(screen.getByRole("combobox", { name: "CI for blog" })).toHaveTextContent("No CI files");
+    expect(screen.getByText(/a change opens a pull request that updates its platform\.toml/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("combobox", { name: "Type for blog" }));
+    fireEvent.click(screen.getByRole("option", { name: "Web" }));
+    const changes = [{ field: "type", from: "library", to: "web" }];
+    done({ dry_run: true, branch: "chore/platform", opened: 0, skipped: 0, failed: 0, apps: [result("blog", { state: "update", settings: { type: "library", language: "python", ci: "none" }, plan: plan({ created: [".code_quality/"], kept: ["platform.toml"], changes }) })] });
+    fireEvent.click(screen.getByRole("button", { name: /preview plans/i }));
+    await waitFor(() => expect(startInstall).toHaveBeenCalledTimes(1));
+    expect(startInstall).toHaveBeenLastCalledWith("p1", { apps: [{ app_id: "a-blog", type: "web" }], code: "platform", dry_run: true });
+    const list = await screen.findByRole("list", { name: "Settings that change for blog" }, { timeout: 4000 });
+    expect(list).toHaveTextContent("type library → web");
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
+    expect(screen.getByText(/updates type/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open 1 pull request" }));
+    await waitFor(() => expect(startInstall).toHaveBeenCalledTimes(2));
+    expect(startInstall).toHaveBeenLastCalledWith("p1", { apps: [{ app_id: "a-blog", type: "web" }], code: "platform", dry_run: false });
+  }, 15000);
+
+  it("sends an installed app with nothing changed bare, so its settings stay", async () => {
+    view({ rows: [row("done", "installed")], only: "a-done" });
+    expect(screen.getByRole("checkbox", { name: "Change the settings of done" })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: /continue to settings/i }));
+    expect(screen.getByRole("combobox", { name: "Type for done" })).toHaveTextContent("Keep current");
+    expect(screen.getByRole("combobox", { name: "Language for done" })).toHaveTextContent("Keep current");
+    fireEvent.click(screen.getByRole("button", { name: /preview plans/i }));
+    await waitFor(() => expect(startInstall).toHaveBeenCalledTimes(1));
+    expect(startInstall).toHaveBeenLastCalledWith("p1", { apps: [{ app_id: "a-done" }], code: "platform", dry_run: true });
   });
 
   it("hides the check buttons from a role that cannot manage projects", () => {

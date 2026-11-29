@@ -13,10 +13,10 @@ from action_platform.core.flow import gitflow
 from app.core.db.models import App, Job, Organization, Project
 from app.core.errors import NotFound
 from app.services.briefs import Brief, compact, plural, repo_of
+from app.services.projects.adoption.install import MESSAGE, UPDATE_MESSAGE
 from app.services.projects.adoption.service import JOB_KIND
 
 LOOKBACK = 50
-MESSAGE = "chore(platform): install the platform"
 
 
 NO_PLAN = "run an install dry run of the project first: preview_install, or Preview plans on the project's adoption page"
@@ -96,7 +96,12 @@ class AdoptionPrompt:
     def build(self, project: Project, app: App, result: dict[str, Any]) -> str:
         plan = result.get("plan")
         repo = repo_of(self.db, app, self.rules, "chore/0")
-        brief = Brief(f"Install the platform on {app.name}", self.rules)
+        title = (
+            f"Update the platform settings of {app.name}"
+            if _changes(plan)
+            else f"Install the platform on {app.name}"
+        )
+        brief = Brief(title, self.rules)
         brief.goal(*self._goal(project, app, result, plan))
         brief.context(*self._context(brief))
         brief.facts("Repository", self._repository(repo, plan), keep=True)
@@ -134,6 +139,16 @@ class AdoptionPrompt:
         warnings = plural(len(plan["warnings"]), "warning")
         files = plural(len(plan["created"]), "file")
 
+        if _changes(plan):
+            settings = plural(len(_changes(plan)), "setting")
+
+            return [
+                f"Update the platform settings of `{app.name}`: {settings} change in the [project] table of its `platform.toml`, {files} created, {warnings}.",
+                scope,
+                "",
+                "Review the plan below, change those keys and add the files in a local checkout, check the result against the plan, and bring it back as one pull request through git-flow.",
+            ]
+
         return [
             f"Install the platform on `{app.name}`: {files} created, {len(plan['kept'])} kept, {warnings}.",
             scope,
@@ -169,6 +184,20 @@ class AdoptionPrompt:
             f"- CI: `{plan['ci']}` (already in the repository: {detected})",
             f"- Starting version: `{version}`{source}",
             "",
+        ]
+
+        if _changes(plan):
+            out += [
+                "Settings that change in the [project] table of `platform.toml`:",
+                "",
+                *[
+                    f"- `{c['field']}`: `{c['from'] or 'none'}` → `{c['to'] or 'none'}`"
+                    for c in _changes(plan)
+                ],
+                "",
+            ]
+
+        out += [
             "Files the install creates:",
             "",
             *[f"- `{f}`" for f in plan["created"]],
@@ -209,19 +238,36 @@ class AdoptionPrompt:
         return " ".join(parts)
 
     def _local(self, plan: dict[str, Any], repo: Any) -> list[str]:
+        changes = _changes(plan)
+        edit = (
+            [
+                "In the [project] table of `platform.toml`, set "
+                + ", ".join(f'`{c["field"]} = "{c["to"]}"`' for c in changes)
+                + "; change no other key or table."
+            ]
+            if changes
+            else []
+        )
+        staged = (
+            "`platform.toml` and the created files" if changes else "the created files"
+        )
+        steps = [
+            f"`git switch {plan['base']}` and pull it up to date, then `git switch -c {plan['branch']}`.",
+            *edit,
+            f"Preview: `{self._command(plan, True)}`. It prints what it would create and keep, and the warnings; it should match the plan above.",
+            f"Install: `{self._command(plan, False)}`. It writes the files (never overwriting existing ones) and installs the git hooks into `.git/hooks`, which are not versioned.",
+            "Read every created file. Resolve each warning above: a second CI next to an existing one, a version seed taken from a tag or changelog, a changelog style the release will respect. Remove files the repository does not want, change nothing else.",
+            f"`git add` {staged} by name and commit once: `{_message(plan)}`. Push `{plan['branch']}` through the platform with `action-platform push` (or the `push_branch` tool): git-flow audited, never forced, recorded with who pushed.",
+        ]
         out = [
             "With the `action-platform` CLI installed, in a clone of the repository:",
             "",
-            f"1. `git switch {plan['base']}` and pull it up to date, then `git switch -c {plan['branch']}`.",
-            f"2. Preview: `{self._command(plan, True)}`. It prints what it would create and keep, and the warnings; it should match the plan above.",
-            f"3. Install: `{self._command(plan, False)}`. It writes the files (never overwriting existing ones) and installs the git hooks into `.git/hooks`, which are not versioned.",
-            "4. Read every created file. Resolve each warning above: a second CI next to an existing one, a version seed taken from a tag or changelog, a changelog style the release will respect. Remove files the repository does not want, change nothing else.",
-            f"5. `git add` the created files by name and commit once: `{MESSAGE}`. Push `{plan['branch']}` through the platform with `action-platform push` (or the `push_branch` tool): git-flow audited, never forced, recorded with who pushed.",
+            *[f"{i}. {step}" for i, step in enumerate(steps, 1)],
         ]
 
         if plan["ci"] == "jenkins":
             out.append(
-                "6. The installer keeps an existing `Jenkinsfile` and prints stages to add to it; add them by hand if the pipeline should run the platform's checks."
+                f"{len(steps) + 1}. The installer keeps an existing `Jenkinsfile` and prints stages to add to it; add them by hand if the pipeline should run the platform's checks."
             )
 
         return out
@@ -255,7 +301,7 @@ class AdoptionPrompt:
             purpose="the install",
             example=plan["branch"],
             base=f"Base branch of your branch and of the PR: `{plan['base']}`.",
-            commit=f"The install is `{MESSAGE}`",
+            commit=f"The {'update' if _changes(plan) else 'install'} is `{_message(plan)}`",
             pr="Open the PR against the base branch, list the created files and the warnings you resolved in its description, and wait for CI to be green.",
         )
 
@@ -272,7 +318,7 @@ class AdoptionPrompt:
             "The preview matched the plan above.",
             "Every warning read and resolved or reported.",
             "Created files reviewed; none overwrote existing content.",
-            f"One commit, `{MESSAGE}`; no attribution lines, no secrets.",
+            f"One commit, `{_message(plan)}`; no attribution lines, no secrets.",
             "PR opened against the base branch, CI green.",
         )
 
@@ -283,3 +329,11 @@ class AdoptionPrompt:
             f"- State: `{result.get('state')}`",
             *([f"- Reason: {reason}"] if reason else []),
         ]
+
+
+def _changes(plan: dict[str, Any] | None) -> list[dict[str, str]]:
+    return list((plan or {}).get("changes") or [])
+
+
+def _message(plan: dict[str, Any]) -> str:
+    return UPDATE_MESSAGE if _changes(plan) else MESSAGE

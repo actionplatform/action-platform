@@ -6,7 +6,7 @@ import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { AiSuggestion, AiUnavailable } from "@/features/ai";
 import { AdoptionPromptButton } from "./adoption-prompt";
-import { type AdoptionRow, checkedAgo, fixable, type InstallResult, type InstallRun, plural, type Setting, stateLabel } from "./model";
+import { type AdoptionRow, changeable, checkedAgo, fixable, type InstallResult, type InstallRun, plural, type Setting, stateLabel } from "./model";
 import { type Proposal, ProposalView, proposalOf, type Rationale, Why } from "./suggestion";
 
 export const CI = [
@@ -23,6 +23,16 @@ export const LANGUAGES = [
   ...["python", "node", "go", "php", "java", "kotlin", "rust", "ruby", "csharp", "elixir", "swift", "scala"].map((l) => ({ value: l, label: l })),
   { value: "none", label: "No language" },
 ];
+
+const KEEP = "Keep current";
+
+function keepable(options: { value: string; label: string }[], installed: boolean): { value: string; label: string }[] {
+  return installed ? options.map((o) => (o.value === "" ? { ...o, label: KEEP } : o)) : options;
+}
+
+function declared(r: AdoptionRow): string {
+  return [r.type && `type ${r.type}`, r.language != null && `language ${r.language || "none"}`, r.ci && `CI ${r.ci}`].filter(Boolean).join(" · ");
+}
 
 export function ChooseStep({ projectId, rows, installed, picked, canManage, checking, onToggle, onAll, onCheck }: { projectId: string; rows: AdoptionRow[]; installed: AdoptionRow[]; picked: Set<string>; canManage: boolean; checking: boolean; onToggle: (id: string) => void; onAll: () => void; onCheck: (ids: string[]) => void }) {
   const choosable = rows.filter((r) => r.state !== "failed");
@@ -63,12 +73,13 @@ export function ChooseStep({ projectId, rows, installed, picked, canManage, chec
       </Panel>
       {installed.length > 0 && (
         <details className="group rounded-lg border border-border">
-          <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Already on the platform · {installed.length}</summary>
+          <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Already on the platform · {installed.length}{canManage && installed.some(changeable) && <span className="font-normal text-secondary"> · select one to change its settings</span>}</summary>
           <ul className="divide-y divide-border border-t border-border">
             {installed.map((r) => {
               const state = stateLabel(r);
               return (
                 <li key={r.app_id} className="flex items-start gap-3 px-4 py-3">
+                  {canManage && changeable(r) && <input id={`adopt-${r.app_id}`} type="checkbox" aria-label={`Change the settings of ${r.name}`} className="mt-1 size-4 shrink-0 accent-foreground" checked={picked.has(r.app_id)} onChange={() => onToggle(r.app_id)} />}
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
                       <Link href={`/projects/${projectId}/apps/${r.app_id}`} className="hover:underline underline-offset-4">{r.name}</Link>
@@ -76,6 +87,7 @@ export function ChooseStep({ projectId, rows, installed, picked, canManage, chec
                       {checkedAgo(r.checked_at) && <span className="text-[13px] font-normal text-secondary" suppressHydrationWarning>{checkedAgo(r.checked_at)}</span>}
                       {r.pull_request?.url && <a href={r.pull_request.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] text-secondary hover:text-foreground"><ExternalLink className="size-3.5" strokeWidth={1.75} aria-hidden="true" />Pull request</a>}
                     </div>
+                    {changeable(r) && declared(r) && <div className="mt-0.5 text-[13px] text-secondary">platform.toml: {declared(r)}</div>}
                   </div>
                   {canManage && <Button variant="ghost" size="sm" disabled={checking} aria-label={`Check ${r.name} again`} onClick={() => onCheck([r.app_id])}>Check</Button>}
                 </li>
@@ -98,17 +110,22 @@ export function SettingsStep({ projectId, apps, settings, types, ai, aiReason = 
           {apps.map((r) => {
             const s = settings[r.app_id];
             const why = rationale[r.app_id] ?? {};
+            const installed = changeable(r);
+            const typeOptions = [...(installed && !r.type ? [{ value: "", label: KEEP }] : []), ...types.map((t) => ({ value: t.id, label: t.label }))];
             return (
               <li key={r.app_id} className="space-y-2 px-4 py-3">
                 <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,11rem))] md:items-start">
-                  <span className="truncate text-sm font-medium md:pt-2">{r.name}</span>
-                  <div><Select value={s.type} onChange={(type) => onChange(r.app_id, { type })} aria-label={`Type for ${r.name}`} options={types.map((t) => ({ value: t.id, label: t.label }))} /><Why s={why.type} /></div>
+                  <span className="min-w-0 text-sm font-medium md:pt-2">
+                    <span className="block truncate">{r.name}</span>
+                    {installed && <small className="block text-xs font-normal text-secondary">Already installed: a change opens a pull request that updates its platform.toml.</small>}
+                  </span>
+                  <div><Select value={s.type} onChange={(type) => onChange(r.app_id, { type })} aria-label={`Type for ${r.name}`} options={typeOptions} /><Why s={why.type} /></div>
                   <div className="space-y-1">
-                    <Select value={s.language} onChange={(language) => onChange(r.app_id, { language })} aria-label={`Language for ${r.name}`} options={LANGUAGES} className={fixable(r) && !s.language ? "ring-1 ring-status-warn" : undefined} />
+                    <Select value={s.language} onChange={(language) => onChange(r.app_id, { language })} aria-label={`Language for ${r.name}`} options={keepable(LANGUAGES, installed)} className={fixable(r) && !s.language ? "ring-1 ring-status-warn" : undefined} />
                     {fixable(r) && !s.language && <p role="note" className="text-xs text-status-warn">The check could not detect the language. Pick one, or none.</p>}
                     <Why s={why.language} />
                   </div>
-                  <div><Select value={s.ci} onChange={(ci) => onChange(r.app_id, { ci })} aria-label={`CI for ${r.name}`} options={CI} /><Why s={why.ci} /></div>
+                  <div><Select value={s.ci} onChange={(ci) => onChange(r.app_id, { ci })} aria-label={`CI for ${r.name}`} options={keepable(CI, installed)} /><Why s={why.ci} /></div>
                 </div>
                 <AiSuggestion projectId={projectId} appId={r.app_id} task="adoption" available={ai} onResult={(res) => onSuggest(r.app_id, proposalOf(res.value))}>
                   {(res) => <ProposalView proposal={proposalOf(res.value)} />}
@@ -143,10 +160,16 @@ function PlanCard({ projectId, jobId, result }: { projectId: string; jobId: stri
         <span className="min-w-0 truncate">{result.name}</span>
         {plan ? <Badge>{plan.type}</Badge> : <Badge tone={state.tone} className="max-w-full truncate" title={state.label}>{result.reason && result.state === "failed" ? "failed" : state.label}</Badge>}
         {result.skipped && <Badge>skipped</Badge>}
+        {plan && result.state === "update" && <Badge tone={state.tone}>{state.label}</Badge>}
         {plan && <span className="ml-auto"><AdoptionPromptButton projectId={projectId} appId={result.app_id} appName={result.name} job={jobId} /></span>}
       </header>
       {plan ? (
         <PanelBody className="space-y-3 text-sm">
+          {plan.changes && plan.changes.length > 0 && (
+            <ul aria-label={`Settings that change for ${result.name}`} className="space-y-0.5 rounded-md border border-status-warn/30 bg-status-warn/10 px-3 py-2 text-[13px]">
+              {plan.changes.map((c) => <li key={c.field}><span className="text-secondary">{c.field}</span> <span className="font-mono">{c.from || "none"} → {c.to || "none"}</span></li>)}
+            </ul>
+          )}
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-[13px]">
             <dt className="text-secondary">Language</dt><dd className="font-mono">{plan.language || "none"}</dd>
             <dt className="text-secondary">CI</dt><dd className="font-mono">{plan.ci}{plan.detected_ci.length > 0 && <span className="font-sans text-secondary"> · detected {plan.detected_ci.join(", ")}</span>}</dd>
@@ -171,9 +194,9 @@ export function OpenStep({ plans }: { plans: InstallResult[] }) {
     <Panel>
       <PanelBody className="space-y-3">
         <h2 className="text-sm font-semibold">Ready to open {plural(plans.length, "pull request")}</h2>
-        <p className="text-sm text-secondary">Each repository gets one commit on <span className="font-mono text-foreground">chore/platform</span> with the files from its plan and a pull request against its base branch. The pull requests follow each repository&apos;s own protection rules; nothing merges by itself.</p>
+        <p className="text-sm text-secondary">Each repository gets one commit on <span className="font-mono text-foreground">chore/platform</span> with the files from its plan and a pull request against its base branch. An app already on the platform gets its changed settings written into the [project] table of its platform.toml in that commit. The pull requests follow each repository&apos;s own protection rules; nothing merges by itself.</p>
         <ul className="space-y-1 text-sm">
-          {plans.map((a) => <li key={a.app_id}><span className="font-medium">{a.name}</span> <span className="font-mono text-[13px] text-secondary">→ {a.plan?.base}</span></li>)}
+          {plans.map((a) => <li key={a.app_id}><span className="font-medium">{a.name}</span> <span className="font-mono text-[13px] text-secondary">→ {a.plan?.base}</span>{a.plan?.changes && a.plan.changes.length > 0 && <span className="text-[13px] text-secondary"> · updates {a.plan.changes.map((c) => c.field).join(", ")}</span>}</li>)}
         </ul>
       </PanelBody>
     </Panel>

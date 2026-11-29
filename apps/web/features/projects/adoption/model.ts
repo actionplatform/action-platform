@@ -14,7 +14,10 @@ export type InstallPlan = {
   version_source: string;
   base: string;
   branch: string;
+  changes?: Change[];
 };
+
+export type Change = { field: string; from: string; to: string };
 
 export type InstallResult = {
   app_id: string;
@@ -24,18 +27,23 @@ export type InstallResult = {
   reason: string | null;
   pull_request: { number: number; url: string } | null;
   plan: InstallPlan | null;
+  settings?: Record<string, string> | null;
+  change?: string | null;
 };
 
 export type InstallRun = { dry_run: boolean; branch: string; apps: InstallResult[]; opened: number; skipped: number; failed: number };
 
 export type Tone = "neutral" | "ok" | "warning" | "danger" | "success";
 
-export function stateLabel(row: { state: string; reason?: string | null; pull_request?: { number: number } | null }): { label: string; tone: Tone } {
+export function stateLabel(row: { state: string; reason?: string | null; change?: string | null; pull_request?: { number: number } | null }): { label: string; tone: Tone } {
+  const kind = row.change === "update" ? "settings" : "install";
   switch (row.state) {
     case "installed":
       return { label: "installed", tone: "success" };
+    case "update":
+      return { label: "settings change", tone: "warning" };
     case "pr_open":
-      return { label: row.pull_request ? `install PR #${row.pull_request.number} open` : "install PR open", tone: "ok" };
+      return { label: row.pull_request ? `${kind} PR #${row.pull_request.number} open` : `${kind} PR open`, tone: "ok" };
     case "missing":
       return { label: "no platform.toml", tone: "warning" };
     case "failed":
@@ -53,8 +61,12 @@ export function selectable(row: AdoptionRow): boolean {
   return row.state !== "installed" && row.state !== "pr_open";
 }
 
+export function changeable(row: AdoptionRow): boolean {
+  return row.state === "installed";
+}
+
 export function toOpen(run: InstallRun | null): InstallResult[] {
-  return (run?.apps ?? []).filter((a) => a.state === "missing" && a.plan !== null);
+  return (run?.apps ?? []).filter((a) => (a.state === "missing" || a.state === "update") && a.plan !== null);
 }
 
 export type Setting = { type: string; language: string; ci: string };
@@ -69,20 +81,28 @@ export const STEPS: { title: string; hint: (count: number) => string }[] = [
 ];
 
 export function initialSetting(row: AdoptionRow, defaultType: string): Setting {
+  if (changeable(row)) return { type: row.type ?? "", language: row.language === "" ? "none" : (row.language ?? ""), ci: row.ci ?? "" };
   return { type: defaultType, language: row.language ?? "", ci: row.ci ?? "" };
 }
 
-export function installBody(apps: { id: string; setting: Setting }[], dryRun: boolean): Schemas["ProjectInstallRequest"] {
+export type InstallRequest = Omit<Schemas["ProjectInstallRequest"], "type"> & { type?: string };
+
+export type InstallApp = { id: string; setting: Setting; edited?: Partial<Setting> };
+
+export function installBody(apps: InstallApp[], dryRun: boolean): InstallRequest {
   return {
-    apps: apps.map(({ id, setting }) => ({ app_id: id, type: setting.type, language: setting.language || null, ci: setting.ci || null })),
-    type: "web",
+    apps: apps.map(({ id, setting, edited }) => {
+      if (!edited) return { app_id: id, type: setting.type, language: setting.language || null, ci: setting.ci || null };
+      const fields = Object.fromEntries((["type", "language", "ci"] as const).filter((k) => edited[k]).map((k) => [k, edited[k]]));
+      return { app_id: id, ...fields };
+    }),
     code: "platform",
     dry_run: dryRun,
   };
 }
 
-export function checkBody(ids: string[], type: string): Schemas["ProjectInstallRequest"] {
-  return { apps: ids.map((app_id) => ({ app_id, type })), type, code: "platform", dry_run: true };
+export function checkBody(ids: string[]): InstallRequest {
+  return { apps: ids, code: "platform", dry_run: true };
 }
 
 export function checkedAgo(checkedAt: string | null | undefined, now: number = Date.now()): string | null {
