@@ -858,6 +858,29 @@ class GitflowToolsTest(RemoteToolsCase):
         self.assertIn("not a conventional commit", text)
         self.assertIn(
             "not found", self.refused(server, "gitflow_fix_prompt", id="nope")
+
+
+class RollbackPromptToolTest(RemoteToolsCase):
+    def test_the_rollback_prompt_is_the_markdown_of_the_target(self):
+        from app.repositories.configuration.config_store import ConfigStore
+
+        registry_id = self.register()
+        ConfigStore(self.app.state.db).set(
+            registry_id,
+            {
+                "project": {"name": "demo"},
+                "deploy": {"targets": [{"name": "lambda", "kind": "aws/lambda"}]},
+            },
+        )
+        server = self.server("read")
+
+        text = self.call(server, "rollback_prompt", id=registry_id, target="lambda")
+
+        self.assertIn("# Roll back `lambda`", text)
+        self.assertIn("No successful deployment", text)
+        self.assertIn(
+            "no deploy target",
+            self.refused(server, "rollback_prompt", id=registry_id, target="nope"),
         )
 
 

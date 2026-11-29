@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from urllib.parse import quote
+
 from action_platform.remote.resources.base import (
     JOB_WAIT_SECONDS,
     _as,
@@ -190,3 +192,21 @@ class DeployAPI(JobsAPI):
                 },
             ),
         )
+
+    def rollback_prompt(
+        self,
+        project: str,
+        app: str,
+        target: str,
+        stage: str | None = None,
+        organization: str | None = None,
+    ) -> str:
+        body = self._call(
+            "GET",
+            f"projects/{project}/apps/{app}/deploy-targets/{quote(target, safe='/')}/rollback-prompt",
+            None,
+            organization,
+            stage=stage,
+        )
+
+        return str((body or {}).get("markdown", ""))
