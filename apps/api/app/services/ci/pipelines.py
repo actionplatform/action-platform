@@ -16,6 +16,7 @@ from app.core.db.models import App, RegistryEntry
 from app.core.errors import Invalid, NotFound, Upstream
 from app.schemas import ci as schemas
 from app.services.ci.service import CiService
+from app.services.ci.trigger import clean_trigger
 from app.services.workspace.app_context import AppContext
 
 MAX_LOG_BYTES = 256 * 1024
@@ -122,6 +123,22 @@ def run_ref(run: Run, spec: TargetSpec | None) -> str | None:
     return run.branch
 
 
+def cause_lines(run: Run) -> list[str]:
+    lines = []
+
+    for cause in run.causes:
+        text = clean_trigger(cause.description)
+
+        if text:
+            lines.append(
+                f"{text} ({cause.user})"
+                if cause.user and cause.user not in text
+                else text
+            )
+
+    return lines
+
+
 def run_row(
     job: str, run: Run, spec: TargetSpec | None = None
 ) -> schemas.CiPipelineRun:
@@ -133,7 +150,7 @@ def run_row(
         url=run.url,
         branch=run_ref(run, spec),
         sha=run.sha,
-        trigger=run.trigger,
+        trigger=clean_trigger(run.trigger),
         started_at=run.started_at,
         duration_ms=run.duration_ms,
     )
@@ -349,12 +366,7 @@ class Pipelines:
             run=run_row(job, run, self.spec_of(app, job)),
             job=item,
             parameters={k: redact(str(v)) for k, v in (run.params or {}).items()},
-            causes=[
-                f"{c.description} ({c.user})"
-                if c.user and c.user not in c.description
-                else c.description
-                for c in run.causes
-            ],
+            causes=cause_lines(run),
             changes=[
                 schemas.CiChange(sha=c.sha, author=c.author, message=c.message)
                 for c in run.changes
