@@ -35,6 +35,7 @@ from action_platform.remote.schemas.base import (
     Removed,
     UtcDateTime as UtcDateTime,
 )
+from action_platform.remote.schemas.change_runs import ChangeRun
 from action_platform.remote.schemas.ci import (
     CiCheck,
     CiChecks,
@@ -169,6 +170,7 @@ __all__ = [
     "AcceptedRiskView",
     "AiFixQueued",
     "AiFixRun",
+    "ChangeRun",
     "AppProduction",
     "AppSecurity",
     "AppSecurityList",
