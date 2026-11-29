@@ -2,6 +2,14 @@
 
 from action_platform.core.service_access.provider import AccessProvider
 
+from .ai import (
+    AIInput,
+    AIProvider,
+    AIProviderError,
+    AIRequest,
+    AIResult,
+    AIUsage,
+)
 from .branch_protection import BranchProtection
 from .changelog_renderer import ChangelogRenderer
 from .ci_runner import CIRunner
@@ -36,6 +44,12 @@ from .template_store import TemplateStore
 from .working_copy import WorkingCopy
 
 __all__ = [
+    "AIInput",
+    "AIProvider",
+    "AIProviderError",
+    "AIRequest",
+    "AIResult",
+    "AIUsage",
     "AccessProvider",
     "BranchProtection",
     "CIRunner",

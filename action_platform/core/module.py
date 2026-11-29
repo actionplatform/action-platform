@@ -36,3 +36,7 @@ def load_release_strategies() -> dict[str, type]:
 
 def load_changelog_renderers() -> dict[str, type]:
     return load_providers("action_platform.changelog")
+
+
+def load_ai_providers() -> dict[str, type]:
+    return load_providers("action_platform.ai_provider")
