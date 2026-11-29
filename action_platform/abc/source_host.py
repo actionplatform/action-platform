@@ -103,6 +103,14 @@ class ListsPullRequests(Protocol):
 
 
 @runtime_checkable
+class ListsChangedFiles(Protocol):
+    """A host that names the files two commits differ by."""
+
+    def changed_files(self, repo: str, base: str, head: str) -> list[str] | None:
+        """The paths `head` changes against `base`; None when the host cannot give the whole list."""
+
+
+@runtime_checkable
 class ReadsRepository(Protocol):
     """A host that answers what a clone would: commits and files at a ref."""
 

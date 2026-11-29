@@ -30,6 +30,7 @@ from action_platform.core.context import (
 from action_platform.core.exception import ProviderError
 
 REPO_NAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]*)/[A-Za-z0-9._-]+$")
+COMPARE_FILES_CAP = 300
 
 
 class SourceGithub(SourceHost):
@@ -358,6 +359,24 @@ class SourceGithub(SourceHost):
         )
 
         return [_commit(r) for r in reversed((data or {}).get("commits") or [])]
+
+    def changed_files(self, repo: str, base: str, head: str) -> list[str] | None:
+        data = rest.call(
+            "GET",
+            f"{self.api}/repos/{repo}/compare/{quote(base, safe='')}...{quote(head, safe='')}",
+            self._read_headers(),
+        )
+        files = (data or {}).get("files") or []
+
+        if len(files) >= COMPARE_FILES_CAP:
+            return None
+
+        return [
+            p
+            for f in files
+            for p in (f.get("filename"), f.get("previous_filename"))
+            if p
+        ]
 
     def file(self, repo: str, ref: str, path: str) -> str | None:
         try:

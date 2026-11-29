@@ -38,8 +38,18 @@ LOCKFILES: tuple[Lockfile, ...] = (
 )
 
 
+MANIFESTS = frozenset(lock.companion for lock in LOCKFILES if lock.companion)
+
+
 def lockfile_of(filename: str) -> Lockfile | None:
     return next((lock for lock in LOCKFILES if lock.matches(filename)), None)
+
+
+def tracked(path: str) -> bool:
+    """Whether `path` is a lockfile a parser reads or the manifest next to one."""
+    name = path.rsplit("/", 1)[-1]
+
+    return lockfile_of(name) is not None or name in MANIFESTS
 
 
 def parse(path: str, text: str, companion: str | None = None) -> list[Package]:
