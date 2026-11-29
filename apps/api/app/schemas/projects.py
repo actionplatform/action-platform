@@ -187,6 +187,10 @@ class ReadinessRow(BaseModel):
     updated_at: UtcDateTime | None = None
 
 
+class ReadinessPromptView(BaseModel):
+    markdown: str
+
+
 class ReadinessRequest(BaseModel):
     stage: str | None = None
     strategy: str | None = None

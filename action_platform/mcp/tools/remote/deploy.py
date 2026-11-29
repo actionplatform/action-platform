@@ -92,6 +92,24 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return [row for row in rows if scope is None or row.stage == scope]
 
+    @tool(mcp, annotations=READ_ONLY)
+    def readiness_fix_prompt(
+        id: AppId,
+        tag: Tag,
+        scope: Annotated[
+            str | None,
+            Field(
+                description="Only this scope; default every scope with a failed check"
+            ),
+        ] = None,
+    ) -> str:
+        """The Markdown brief that makes any coding agent unblock a release: per scope the failed checks (and warnings) with id, detail and the fix the check reports, what each kind of fix needs, the platform tools that apply it, the git-flow rules when the fix is a repository change, and how to re-run readiness (recheck_readiness, job_status, release_readiness). Same data as the release page's readiness; paste it into any agent terminal or follow it yourself."""
+        project, app = app_in_project(remote, id)
+
+        return remote.readiness_fix_prompt(
+            project.id, app.id, tag_of(tag), scope, org_of(project)
+        )
+
     @tool(mcp, annotations=REACHES_OUT)
     def recheck_readiness(
         id: AppId,

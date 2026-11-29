@@ -78,6 +78,8 @@ export const projects = {
     unwrap(await client.PUT("/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets/{name}/overlay", { params: { path: { project_id: projectId, app_id: appId, name } } })),
   readiness: async (projectId: string, appId: string, tag: string) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/releases/{tag}/readiness", { params: { path: { project_id: projectId, app_id: appId, tag } } })),
+  readinessPrompt: async (projectId: string, appId: string, tag: string, stage: string) =>
+    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/releases/{tag}/readiness/prompt", { params: { path: { project_id: projectId, app_id: appId, tag }, query: { stage } }, headers: { Accept: "application/json" } })) as Schemas["ReadinessPromptView"],
   checkReadiness: async (projectId: string, appId: string, tag: string, stage: string | null = null) =>
     unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/releases/{tag}/readiness", { params: { path: { project_id: projectId, app_id: appId, tag } }, body: { stage } })),
   timeline: async (projectId: string, appId: string, tag: string) =>

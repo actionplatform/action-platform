@@ -1032,6 +1032,7 @@ CONCERNS = {
         "update_scope",
         "delete_scope",
         "release_readiness",
+        "readiness_fix_prompt",
         "recheck_readiness",
         "deploy",
         "diagnose",

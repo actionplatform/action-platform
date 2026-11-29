@@ -8,6 +8,7 @@ import { Panel, PanelHeader } from "@/components/ui/panel";
 import type { ReadinessCheck, ReadinessRow } from "@/lib/releases";
 import { relativeTime } from "@/lib/time";
 import { checkReadiness, readiness as fetchReadiness } from "./actions";
+import { ReadinessPromptButton } from "./readiness-prompt";
 
 const VERDICT: Record<string, { tone: "success" | "danger" | "neutral"; label: string }> = {
   ok: { tone: "success", label: "Deployable" },
@@ -21,7 +22,7 @@ function Mark({ check }: { check: ReadinessCheck }) {
   return <XCircle className="size-4 shrink-0 text-status-bad" strokeWidth={1.75} aria-label="failed" />;
 }
 
-function Stage({ row }: { row: ReadinessRow }) {
+function Stage({ row, projectId, appId, tag }: { row: ReadinessRow; projectId: string; appId: string; tag: string }) {
   const v = VERDICT[row.verdict] ?? VERDICT.pending;
   const checks = [...row.checks].sort((a, b) => Number(a.ok) - Number(b.ok));
   return (
@@ -30,6 +31,7 @@ function Stage({ row }: { row: ReadinessRow }) {
         <span className="font-mono text-sm font-semibold">{row.stage}</span>
         <Badge tone={v.tone} className="h-5 px-2 text-[11px]">{row.verdict === "pending" && <Loader2 className="mr-1 size-3 animate-spin" aria-hidden="true" />}{v.label}</Badge>
         <span className="ml-auto text-xs text-secondary" suppressHydrationWarning>{row.checked_at ? `checked ${relativeTime(row.checked_at)}` : row.status}</span>
+        {row.verdict === "blocked" && <ReadinessPromptButton projectId={projectId} appId={appId} tag={tag} stage={row.stage} />}
       </div>
       {checks.length === 0 ? (
         <div className="px-4 py-3 text-[13px] text-secondary">{row.verdict === "pending" ? "The worker is running the checks." : "Nothing was checked."}</div>
@@ -91,7 +93,7 @@ export function ReadinessPanel({ projectId, appId, tag, initial, canCheck }: { p
         {error && <div className="rounded-md border border-status-bad/30 bg-status-bad/10 px-3 py-2 text-sm text-status-bad">{error}</div>}
         {rows.length === 0 ? (
           <div className="text-[13px] text-secondary">Not checked yet.{canCheck && " Re-check runs the checks for dev and prod."}</div>
-        ) : rows.map((r) => <Stage key={r.stage} row={r} />)}
+        ) : rows.map((r) => <Stage key={r.stage} row={r} projectId={projectId} appId={appId} tag={tag} />)}
       </div>
     </Panel>
   );

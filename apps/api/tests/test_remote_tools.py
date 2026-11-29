@@ -360,6 +360,30 @@ class ReadinessAndJobToolsTest(AppToolsCase):
             [],
         )
 
+    def test_the_fix_prompt_is_the_markdown_of_the_release_page(self):
+        server = self.server("read")
+
+        text = self.call(
+            server,
+            "readiness_fix_prompt",
+            id=self.registry_id,
+            tag="1.2.3",
+            scope="prod",
+        )
+
+        self.assertIn("# Unblock release v1.2.3 of", text)
+        self.assertIn("`aws.permissions`", text)
+        self.assertIn("Fix the check reports: grant it", text)
+        self.assertIn("`recheck_readiness`", text)
+        never = self.call(
+            server,
+            "readiness_fix_prompt",
+            id=self.registry_id,
+            tag="v1.2.3",
+            scope="dev",
+        )
+        self.assertIn("never checked", never)
+
     def test_recheck_queues_a_job_the_job_tools_follow(self):
         server = self.server()
 
