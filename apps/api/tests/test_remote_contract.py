@@ -76,6 +76,8 @@ SHARED = {
     "VulnerableApp": "VulnerableApp",
     "PluginOptions": "PluginOptions",
     "ProjectRow": "ProjectRow",
+    "ProjectInstallPlan": "ProjectInstallPlan",
+    "ProjectInstallPlanApp": "ProjectInstallPlanApp",
     "PullRequestPlan": "PullRequestProposal",
     "ReadinessCheck": "ReadinessCheck",
     "ReadinessQueued": "ReadinessQueued",

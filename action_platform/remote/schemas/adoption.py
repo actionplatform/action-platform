@@ -86,3 +86,19 @@ class ImportPreview(Open):
     people: list[ImportPerson]
     problems: list[str] = Field(default_factory=list)
     limits: list[str] = Field(default_factory=list)
+
+
+class ProjectInstallPlanApp(Open):
+    app_id: str
+    name: str
+    state: str
+    reason: str | None = None
+    skipped: bool = False
+    plan: dict | None = None
+
+
+class ProjectInstallPlan(Open):
+    job: str
+    finished_at: UtcDateTime | None = None
+    branch: str | None = None
+    apps: list[ProjectInstallPlanApp]

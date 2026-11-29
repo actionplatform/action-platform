@@ -428,6 +428,109 @@ class AdoptionTest(ToolsExist, GateCase):
 
         self.assertEqual(self.prompt("shop").status_code, 403)
 
+    def plan(self, **query):
+        return self.client.get(
+            f"/api/v1/projects/{self.project}/install/plan",
+            params=query,
+            headers=self.h(),
+        )
+
+    def test_the_latest_plan_is_read_back_by_job(self):
+        from app.core.db.models import Member
+        from app.services.jobs.worker import Worker
+
+        self.assertEqual(self.plan().status_code, 404)
+        self.assertIn("preview_install", self.plan().json()["detail"])
+        first = self.client.post(
+            f"/api/v1/projects/{self.project}/install", json={}, headers=self.h()
+        ).json()["job"]
+        Worker(self.app.state.db, self.app.state.secrets, "test").run(once=True)
+        self.install(type="library")
+
+        latest = self.plan().json()
+        apps = {r["name"]: r for r in latest["apps"]}
+        self.assertEqual(latest["branch"], "chore/platform")
+        self.assertEqual(apps["shop"]["plan"]["type"], "library")
+        self.assertEqual(apps["docs"]["state"], "failed")
+        self.assertIsNone(apps["docs"]["plan"])
+
+        named = self.plan(job=first).json()
+        self.assertEqual(named["job"], first)
+        self.assertEqual(
+            {r["name"]: r["plan"]["type"] for r in named["apps"] if r["plan"]},
+            {"shop": "web", "vault": "web"},
+        )
+        self.assertEqual(self.plan(job="nope").status_code, 404)
+
+        with self.app.state.db.session() as s:
+            s.query(Member).update({"role": "developer"})
+
+        self.assertEqual(self.plan().status_code, 403)
+
+    def test_mcp_starts_the_dry_run_and_reads_its_plan(self):
+        import asyncio
+        import io
+        import urllib.error
+
+        from action_platform.mcp.server import REMOTE_INSTRUCTIONS, MCPServer
+        from action_platform.mcp.tools import remote as remote_tools
+        from action_platform.remote import client
+        from action_platform.remote.client import Remote
+        from app.services.jobs.worker import Worker
+        from tests.test_remote_tools import SERVER, Answer
+
+        def urlopen(req, timeout=None):
+            res = self.client.request(
+                req.get_method(),
+                req.full_url.removeprefix(SERVER),
+                content=req.data,
+                headers=dict(req.header_items()),
+            )
+
+            if res.status_code >= 400:
+                raise urllib.error.HTTPError(
+                    req.full_url,
+                    res.status_code,
+                    res.reason_phrase,
+                    res.headers,
+                    io.BytesIO(res.content),
+                )
+
+            return Answer(res.content)
+
+        self.patch(client.destination, "urlopen", urlopen)
+        server = MCPServer("action-platform", instructions=REMOTE_INSTRUCTIONS)
+        remote_tools.register(
+            server, Remote(SERVER, self.token("read,write,release,admin"))
+        )
+
+        def call(tool, **args):
+            result = asyncio.run(server.call_tool(tool, args))
+            content = result.structured_content or {}
+
+            return content["result"] if set(content) == {"result"} else content
+
+        queued = call(
+            "preview_install",
+            project=self.project,
+            apps=["r-shop", "a-docs"],
+            overrides={"r-shop": {"type": "library"}},
+        )
+        Worker(self.app.state.db, self.app.state.secrets, "test").run(once=True)
+        self.assertEqual(call("job_status", job_id=queued["job"])["status"], "done")
+
+        plan = call("install_plan", project=self.project)
+        apps = {r["name"]: r for r in plan["apps"]}
+        self.assertEqual(plan["job"], queued["job"])
+        self.assertEqual(set(apps), {"shop", "docs"})
+        self.assertEqual(apps["shop"]["plan"]["type"], "library")
+        self.assertEqual(self.opened, [])
+        self.assertNotIn("chore/platform", self.branches("shop"))
+
+        text = call("adoption_prompt", id="r-shop")
+        self.assertIn("`preview_install`", text)
+        self.assertIn("`install_plan`", text)
+
 
 class ReasonTest(GateCase):
     def test_reasons_name_archived_and_permission_refusals(self):
