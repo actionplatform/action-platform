@@ -52,13 +52,14 @@ def previous_release(db: DbSession, row: Deployment) -> str | None:
 def traffic_of(
     row: Deployment, steps: list[DeploymentStep], previous_release: str | None
 ) -> dict[str, Any] | None:
-    """`current_*` is the version serving before this deployment, `new_*` the one it ships; `observed` says the provider reported it, otherwise it is the last finished step's target."""
+    """`current_*` is the version serving before this deployment, `new_*` the one it ships; `observed` says the provider reported it, otherwise it is the last finished step's target; `first_deploy` says nothing served before it, so there is no current version."""
     base = {
         "current_release": previous_release,
         "new_release": row.version,
         "current_version": previous_release,
         "new_version": row.version,
         "observed": False,
+        "first_deploy": False,
         "at": None,
         "step": None,
     }
@@ -68,10 +69,30 @@ def traffic_of(
         if step.status not in DONE:
             continue
 
+        data = _loads(step.result).get("data") or {}
+
+        if data.get("first_deploy"):
+            base = {
+                **base,
+                "first_deploy": True,
+                "current_release": None,
+                "current_version": None,
+            }
+
+        if step.status == "skipped" and data.get("alone"):
+            continue
+
         reported = _reported(step)
 
         if reported is not None:
             found = {**base, **reported, "observed": True}
+        elif data.get("alone"):
+            found = {
+                **base,
+                "current_version": None,
+                "new_percent": 100,
+                "current_percent": 0,
+            }
         elif step.kind in MOVES:
             aimed = target_percent(step.kind, _loads(step.params))
 
