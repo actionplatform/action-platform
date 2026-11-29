@@ -246,6 +246,28 @@ class ObservedReadinessTest(TempCase):
             "self-hosted: action-platform plugin install aws-amplify",
         )
 
+    def test_a_docker_target_without_an_image_names_the_option_and_how_to_set_it(
+        self,
+    ):
+        config = Config.from_dict(
+            {
+                "scopes": [{"name": "test", "criticality": "test"}],
+                "deploy": {"target": "docker"},
+            }
+        )
+        readiness = Readiness(config, self.repo, Deployer(config, self.repo))
+
+        check = {c.id: c for c in readiness.check("test", version="1.2.3")}[
+            "deploy.targets"
+        ]
+
+        self.assertFalse(check.ok)
+        self.assertIn("the docker target has no image", check.detail)
+        self.assertEqual(
+            check.fix,
+            'add image = "ghcr.io/<owner>/<repo>" to the docker target under [deploy] in platform.toml',
+        )
+
     def test_no_target_at_all_still_blocks(self):
         checks = self.check([])
 

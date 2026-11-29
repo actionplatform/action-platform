@@ -7,7 +7,7 @@ target that cannot do one of them raises NotImplementedError and the CLI says so
 """
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from action_platform.abc.target_operations import TargetOperations
@@ -18,6 +18,11 @@ class DeployTarget(ABC):
     """DeployTarget"""
 
     name: str
+
+    @classmethod
+    def defaults(cls, manifest: dict[str, Any]) -> dict[str, Any]:
+        """The fields of its `[deploy]` entry the kind's overlay sets, from the project's platform.toml: options for the provider and, when a pipeline publishes it, `run_by` and `workflow`. None by default."""
+        return {}
 
     @abstractmethod
     def preflight(self, ctx: "Context") -> None:

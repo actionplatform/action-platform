@@ -13,8 +13,9 @@ import os
 import re
 import urllib.error
 import urllib.request
+from typing import Any
 
-from action_platform.core.exception import ConfigError, ProviderError
+from action_platform.core.exception import ProviderError, TargetOptionMissing
 from action_platform.core.security import destination
 from action_platform.providers.deploy.pipeline_published import PipelinePublishedTarget
 
@@ -26,6 +27,7 @@ MANIFESTS = ", ".join(
         "application/vnd.oci.image.index.v1+json",
     ]
 )
+OVERLAY_WORKFLOW = "deploy.yml"
 
 
 class DeployDocker(PipelinePublishedTarget):
@@ -38,6 +40,22 @@ class DeployDocker(PipelinePublishedTarget):
 
     name = "docker"
 
+    @classmethod
+    def defaults(cls, manifest: dict[str, Any]) -> dict[str, Any]:
+        """GHCR for a GitHub repository, `ghcr.io/<owner>/<repo>`; with GitHub Actions as the CI, pushed by the overlay's `deploy.yml`, which a deploy dispatches on the release tag."""
+        source = manifest.get("source_host") or {}
+        repo = str(source.get("repo") or "")
+
+        if source.get("kind") != "github" or "/" not in repo:
+            return {}
+
+        found: dict[str, Any] = {"image": f"ghcr.io/{repo.lower()}"}
+
+        if (manifest.get("project") or {}).get("ci", "github") == "github":
+            found.update(run_by="github_actions", workflow=OVERLAY_WORKFLOW)
+
+        return found
+
     def __init__(
         self,
         image: str = "",
@@ -47,7 +65,12 @@ class DeployDocker(PipelinePublishedTarget):
         **_: object,
     ) -> None:
         if not image:
-            raise ConfigError("docker target needs an image")
+            raise TargetOptionMissing(
+                "docker",
+                "image",
+                "ghcr.io/<owner>/<repo>",
+                "the image the pipeline pushes, tagged with each release",
+            )
 
         self.registry, self.repository = self._split(image)
         self.image = image

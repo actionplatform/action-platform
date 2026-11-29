@@ -35,6 +35,20 @@ class ProviderMissing(ConfigError):
         )
 
 
+class TargetOptionMissing(ConfigError):
+    """A deploy target lacks an option its provider cannot work without."""
+
+    def __init__(self, kind: str, option: str, example: str, what: str) -> None:
+        self.kind = kind
+        self.option = option
+        self.example = example
+        super().__init__(f"the {kind} target has no {option}: {what}")
+
+    @property
+    def fix(self) -> str:
+        return f'add {self.option} = "{self.example}" to the {self.kind} target under [deploy] in platform.toml'
+
+
 class ProviderError(ActionPlatformError):
     """Provider operation failed."""
 

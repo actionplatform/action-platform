@@ -9,7 +9,12 @@ from unittest import mock
 
 from action_platform.core.config import Config
 from action_platform.core.context import Context
-from action_platform.core.exception import ConfigError, DeployError, ProviderError
+from action_platform.core.exception import (
+    ConfigError,
+    DeployError,
+    ProviderError,
+    TargetOptionMissing,
+)
 from action_platform.providers.deploy import (
     DeployDocker,
     DeployGo,
@@ -159,6 +164,51 @@ class DockerTest(unittest.TestCase):
             DeployDocker(image="acme/app", tag_prefix="v").url("1.0.0"),
             "https://hub.docker.com/r/acme/app/tags?name=v1.0.0",
         )
+
+    def test_without_an_image_it_says_which_option_and_how_to_set_it(self):
+        with self.assertRaises(TargetOptionMissing) as raised:
+            DeployDocker()
+
+        self.assertIn("the docker target has no image", str(raised.exception))
+        self.assertEqual(
+            raised.exception.fix,
+            'add image = "ghcr.io/<owner>/<repo>" to the docker target under [deploy] in platform.toml',
+        )
+
+    def test_a_github_repository_publishes_to_ghcr_through_the_overlay_workflow(
+        self,
+    ):
+        self.assertEqual(
+            DeployDocker.defaults(
+                {
+                    "project": {"ci": "github"},
+                    "source_host": {"kind": "github", "repo": "Acme/Web-App"},
+                }
+            ),
+            {
+                "image": "ghcr.io/acme/web-app",
+                "run_by": "github_actions",
+                "workflow": "deploy.yml",
+            },
+        )
+
+    def test_another_ci_gets_the_image_alone(self):
+        self.assertEqual(
+            DeployDocker.defaults(
+                {
+                    "project": {"ci": "gitlab"},
+                    "source_host": {"kind": "github", "repo": "acme/app"},
+                }
+            ),
+            {"image": "ghcr.io/acme/app"},
+        )
+
+    def test_another_source_host_gets_nothing(self):
+        self.assertEqual(
+            DeployDocker.defaults({"source_host": {"kind": "gitlab", "repo": "a/b"}}),
+            {},
+        )
+        self.assertEqual(DeployDocker.defaults({}), {})
 
 
 PACKAGIST = {

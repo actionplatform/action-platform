@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core import module
+from action_platform.core.config import target_defaults
 from action_platform.core.exception import ConfigError, TemplateError
 from action_platform.core.scaffold.catalog import Cloud
 from action_platform.core.target_edit import (
@@ -90,7 +91,7 @@ class DeployTargetsService:
             raise NotFound(f"no deploy target named {name!r}")
 
         self._overlay(app, spec.kind)
-        entry = {**self._raw(deploy, name), "overlay": True}
+        entry = {**self._completed(app, self._raw(deploy, name)), "overlay": True}
         self._write(app, self._merged(app, deploy, entry, name))
 
         return spec.kind
@@ -107,7 +108,8 @@ class DeployTargetsService:
 
         if body.overlay:
             self._overlay(app, entry["kind"])
-            result = self._merged(app, deploy, {**entry, "overlay": True}, replacing)
+            entry = {**self._completed(app, entry), "overlay": True}
+            result = self._merged(app, deploy, entry, replacing)
 
         self._write(app, result)
 
@@ -126,6 +128,14 @@ class DeployTargetsService:
             raise (NotFound if "no deploy target named" in str(e) else Invalid)(
                 str(e)
             ) from e
+
+    def _completed(self, app: App, entry: dict) -> dict:
+        """`entry` with what its kind's overlay sets for this app (an image, the workflow that publishes it) wherever the entry says nothing."""
+        found = target_defaults(
+            str(entry["kind"]), self.configs.get(app.registry_id) or {}
+        )
+
+        return {**entry, **{k: v for k, v in found.items() if k not in entry}}
 
     def _write(self, app: App, deploy: dict) -> None:
         data = dict(self.configs.get(app.registry_id) or {})

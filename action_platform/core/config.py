@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import tomllib
 
@@ -301,6 +302,16 @@ def _build_source_host(cfg: dict, tokens: SourceTokens) -> SourceHost | None:
 
 def _providers() -> dict[str, type]:
     return {**wiring.builder("deploy_targets")(), **module.load_deploy_targets()}
+
+
+def target_defaults(kind: str, manifest: dict[str, Any]) -> dict[str, Any]:
+    """The fields the overlay of `kind` sets on its `[deploy]` entry for the project `manifest` declares; none for a kind no provider deploys."""
+    provider = _providers().get(kind)
+
+    if provider is None or not issubclass(provider, DeployTarget):
+        return {}
+
+    return dict(provider.defaults(manifest))
 
 
 def _build_target(spec: TargetSpec) -> DeployTarget:

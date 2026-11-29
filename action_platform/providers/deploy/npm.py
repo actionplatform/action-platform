@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
-from action_platform.core.exception import ConfigError
+from action_platform.core.exception import TargetOptionMissing
 from action_platform.providers.deploy.pipeline_published import PipelinePublishedTarget
 
 
@@ -21,7 +21,9 @@ class DeployNpm(PipelinePublishedTarget):
         self, package: str = "", registry: str | None = None, **_: object
     ) -> None:
         if not package:
-            raise ConfigError("npm target needs a package")
+            raise TargetOptionMissing(
+                "npm", "package", "@scope/name", "the package the pipeline publishes"
+            )
 
         self.package = package
         self.registry = (registry or "https://registry.npmjs.org").rstrip("/")
