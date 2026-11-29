@@ -1,3 +1,9 @@
+## v0.59.0 — 2026-11-29
+
+### Bug Fixes
+- **web:** name why Generate notes and AI suggestions are unavailable (#1188, #1189)
+- **web:** change the settings of an installed app on the adoption page (#1180, #1190)
+
 ## v0.58.0 — 2026-11-29
 
 ### Features
