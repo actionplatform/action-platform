@@ -52,3 +52,31 @@ export function selectable(row: AdoptionRow): boolean {
 export function toOpen(run: InstallRun | null): InstallResult[] {
   return (run?.apps ?? []).filter((a) => a.state === "missing" && a.plan !== null);
 }
+
+export type Setting = { type: string; language: string; ci: string };
+
+export type Step = 1 | 2 | 3 | 4;
+
+export const STEPS: { title: string; hint: (count: number) => string }[] = [
+  { title: "Choose apps", hint: (n) => `${n} selected` },
+  { title: "Settings", hint: () => "type, language, CI" },
+  { title: "Review plans", hint: (n) => `${n} ${n === 1 ? "plan" : "plans"}` },
+  { title: "Open pull requests", hint: () => "nothing merges by itself" },
+];
+
+export function initialSetting(row: AdoptionRow, defaultType: string): Setting {
+  return { type: defaultType, language: row.language ?? "", ci: row.ci ?? "" };
+}
+
+export function installBody(apps: { id: string; setting: Setting }[], dryRun: boolean): Schemas["ProjectInstallRequest"] {
+  return {
+    apps: apps.map(({ id, setting }) => ({ app_id: id, type: setting.type, language: setting.language || null, ci: setting.ci || null })),
+    type: "web",
+    code: "platform",
+    dry_run: dryRun,
+  };
+}
+
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
