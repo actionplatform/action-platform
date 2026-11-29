@@ -364,7 +364,7 @@ class WatchTest(ResumeCase):
         ):
             done = JobHandlers.sync_sweep(handlers, {})
 
-        self.assertEqual(done, {"apps": 0, "ai_fix_checks": 0})
+        self.assertEqual(done, {"apps": 0, "ai_fix_checks": 0, "change_run_checks": 0})
 
     def test_a_ci_webhook_checks_the_app_at_once(self):
         from app.repositories.workspace.source import get_registry

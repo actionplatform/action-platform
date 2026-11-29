@@ -18,6 +18,7 @@ from app.core.shared.urls import GitUrl
 from app.repositories.projects import ProjectsRepository
 from app.repositories.workspace.registry import Registry
 from app.services.ai_fix.watch import CI_EVENTS, AiFixWatch
+from app.services.configuration.change_runs import ChangeRunWatch
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.jobs import JobQueue
 from app.services.jobs.queue import SCHEDULED
@@ -100,6 +101,9 @@ class Webhooks:
         if ci:
             AiFixWatch(self.queue.database, self.queue).delivered(
                 delivery.event, [app.id for app, _ in apps]
+            )
+            ChangeRunWatch(self.queue.database, self.queue).delivered(
+                [app.id for app, _ in apps]
             )
 
         if not delivery.accepted:

@@ -20,6 +20,9 @@ from app.repositories.base import (
     DirectoryError,
 )
 
+MANUAL = "manual"
+CHANGE_FLOWS = (MANUAL, "automatic")
+
 
 class OrganizationsReads(DirectoryBase):
     def organizations_of(self, user_id: str) -> list[tuple[Organization, str | None]]:
@@ -129,6 +132,11 @@ class OrganizationsReads(DirectoryBase):
             (row.git_author_name, row.git_author_email) if row else DEFAULT_GIT_AUTHOR
         )
 
+    def change_flow_of(self, organization_id: str) -> str:
+        row = self.db.get(OrganizationSetting, organization_id)
+
+        return row.change_flow if row and row.change_flow in CHANGE_FLOWS else MANUAL
+
 
 class OrganizationsWrites(OrganizationsReads):
     def remove_member(self, organization_id: str, user_id: str) -> None:
@@ -227,3 +235,23 @@ class OrganizationsWrites(OrganizationsReads):
         self.db.flush()
 
         return name, email
+
+    def set_change_flow(self, organization_id: str, mode: str) -> str:
+        if mode not in CHANGE_FLOWS:
+            raise DirectoryError("the mode is automatic or manual")
+
+        row = self.db.get(OrganizationSetting, organization_id)
+
+        if row is None:
+            row = OrganizationSetting(
+                organization_id=organization_id,
+                git_author_name=DEFAULT_GIT_AUTHOR[0],
+                git_author_email=DEFAULT_GIT_AUTHOR[1],
+            )
+            self.db.add(row)
+
+        row.change_flow = mode
+        row.updated_at = now()
+        self.db.flush()
+
+        return mode

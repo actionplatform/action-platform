@@ -133,6 +133,9 @@ class OrganizationSetting(Base):
     )
     git_author_name: Mapped[str] = mapped_column(Text, nullable=False)
     git_author_email: Mapped[str] = mapped_column(Text, nullable=False)
+    change_flow: Mapped[str] = mapped_column(
+        SHORT, nullable=False, default="manual", server_default="manual"
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )

@@ -81,7 +81,8 @@ class DeployTargetsService:
 
         self._write(app, result)
 
-    def apply_overlay(self, app: App, name: str) -> None:
+    def apply_overlay(self, app: App, name: str) -> str:
+        """Apply the overlay of the target `name`; the overlay's name."""
         deploy = self._deploy(app)
         spec = next((t for t in self._specs(deploy) if t.name == name), None)
 
@@ -91,6 +92,8 @@ class DeployTargetsService:
         self._overlay(app, spec.kind)
         entry = {**self._raw(deploy, name), "overlay": True}
         self._write(app, self._merged(app, deploy, entry, name))
+
+        return spec.kind
 
     def _put(self, app: App, body: DeployTargetRequest, replacing: str | None) -> None:
         entry = self._entry(body)
