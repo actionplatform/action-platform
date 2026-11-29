@@ -1,3 +1,15 @@
+## v0.58.0 — 2026-11-29
+
+### Features
+- **mcp:** `add_app` takes `install_language`, and `shell` and `none` are named as languages
+
+### Fixes
+- **scaffold:** language detection skips tests, fixtures, examples and vendored code
+- **install:** a language with no template, shell or type empty installs without one
+
+### Refactoring
+- **install:** one skip list for detection and one `resolve_language` shared by every path
+
 ## v0.57.0 — 2026-11-29
 
 ### Features
