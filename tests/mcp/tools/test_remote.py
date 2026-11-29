@@ -1289,6 +1289,7 @@ CONCERNS = {
         "access_sync",
     },
     "github": {"github_branch_protection", "github_repo_settings"},
+    "release_notes": {"release_notes"},
 }
 
 
@@ -1388,3 +1389,95 @@ class RemoteToolsOverTheWireTest(TempCase):
         self.assertEqual(row["apps"][0]["registry_id"], "a1")
         self.assertIs(row["tearing_down"], False)
         self.assertEqual(self.sent[-1][3], "other")
+
+
+@unittest.skipUnless(HAS_MCP, "mcp is not installed")
+class ReleaseNotesToolTest(TempCase):
+    def setUp(self):
+        super().setUp()
+        from action_platform.mcp.server import REMOTE_INSTRUCTIONS, MCPServer
+        from action_platform.mcp.tools import remote as remote_tools
+        from action_platform.remote import client
+
+        self.sent: list[tuple[str, str, Any]] = []
+        self.status = "done"
+
+        def fake_request(method, url, body=None, token=None, **kwargs):
+            self.sent.append((method, url.split("?")[0], body))
+            path = url.split("?")[0]
+
+            if path.endswith("/projects"):
+                return WIRE_PROJECTS
+
+            if path.endswith("/ai/release_notes"):
+                return {"job_id": "j9", "task": "release_notes"}
+
+            if "/ai/jobs/" in path:
+                return {
+                    "job_id": "j9",
+                    "task": "release_notes",
+                    "status": self.status,
+                    "result": {
+                        "task": "release_notes",
+                        "value": {"headline": "Notes"},
+                        "prompt_version": "v1",
+                        "digest": "d",
+                        "provider": "xai",
+                        "model": "grok-4.7",
+                        "dropped": [{"field": "fixes[1]", "reason": "cites no input"}],
+                        "reused": False,
+                        "result_id": "r9",
+                    }
+                    if self.status == "done"
+                    else None,
+                }
+
+            return {
+                "tag": "v2.0.0",
+                "url": "https://h/releases/v2.0.0",
+                "body": "Notes\n\n---\n<!-- conventional changelog -->\n\n## v2.0.0",
+                "dry_run": body["dry_run"],
+            }
+
+        self.patch(client, "_request", fake_request)
+        self.server = MCPServer("action-platform", instructions=REMOTE_INSTRUCTIONS)
+        remote_tools.register(self.server, Remote("https://p.example", "tok"))
+
+    def call(self, args: dict[str, Any]):
+        result = asyncio.run(self.server.call_tool("release_notes", args))
+
+        return result.structured_content.get("result", result.structured_content)
+
+    def test_a_dry_run_starts_the_task_and_answers_the_body_unwritten(self):
+        answer = self.call({"id": "a1", "tag": "v2.0.0"})
+
+        base = "https://p.example/api/v1/projects/p1/apps/d1"
+        self.assertIn(
+            ("POST", f"{base}/ai/release_notes", {"params": {"tag": "v2.0.0"}}),
+            self.sent,
+        )
+        self.assertEqual(
+            self.sent[-1],
+            (
+                "POST",
+                f"{base}/releases/v2.0.0/notes",
+                {"result_id": "r9", "dry_run": True},
+            ),
+        )
+        self.assertTrue(answer["dry_run"])
+        self.assertTrue(answer["body"].startswith("Notes"))
+        self.assertEqual((answer["provider"], answer["model"]), ("xai", "grok-4.7"))
+        self.assertEqual(answer["dropped"][0]["field"], "fixes[1]")
+
+    def test_writing_reuses_the_job_without_asking_the_model_again(self):
+        answer = self.call({"id": "a1", "tag": "v2.0.0", "dry_run": False, "job": "j9"})
+
+        self.assertFalse(any(u.endswith("/ai/release_notes") for _, u, _ in self.sent))
+        self.assertEqual(self.sent[-1][2], {"result_id": "r9", "dry_run": False})
+        self.assertFalse(answer["dry_run"])
+
+    def test_a_failed_run_is_an_error(self):
+        self.status = "failed"
+
+        with self.assertRaises((ToolError, UnexpectedToolError)):
+            self.call({"id": "a1", "tag": "v2.0.0"})

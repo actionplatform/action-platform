@@ -20,6 +20,7 @@ from action_platform.mcp.tools.remote import (
     jobs,
     matrix,
     protection,
+    release_notes,
     security,
 )
 from action_platform.remote.client import Remote
@@ -36,6 +37,7 @@ MODULES = (
     protection,
     security,
     ai_fix,
+    release_notes,
     connections,
     adoption,
     matrix,
