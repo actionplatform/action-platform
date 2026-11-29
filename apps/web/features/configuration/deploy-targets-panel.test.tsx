@@ -19,6 +19,7 @@ function data(targets: DeployTargetRow[], overlaps: Record<string, string[]> = {
     kinds: [
       { kind: "aws/lambda", label: "AWS Lambda", source: "plugin", plugin: "aws-lambda", connected: true, reason: null, overlay: "aws/lambda", icon: null, description: "Deploy to Lambda" },
       { kind: "vault", label: "Vault", source: "plugin", plugin: "vault", connected: false, reason: "Connect Vault under Settings › Plugins to use it.", overlay: null, icon: null, description: "" },
+      { kind: "aws/amplify", label: "aws/amplify", source: "overlay", plugin: null, connected: false, reason: "No plugin deploys aws/amplify on this platform.", overlay: "aws/amplify", icon: null, description: "" },
       { kind: "pypi", label: "pypi", source: "builtin", plugin: null, connected: true, reason: null, overlay: null, icon: null, description: "" },
     ],
     scopes: ["dev", "prod"],
@@ -120,6 +121,16 @@ describe("DeployTargetsPanel", () => {
     const option = await screen.findByRole("option", { name: /Vault/ });
     expect(option).toHaveAttribute("aria-disabled", "true");
     expect(option).toHaveTextContent("Connect Vault under Settings");
+  });
+
+  it("disables an overlay no plugin deploys and says so", async () => {
+    mount(data([row()]));
+
+    fireEvent.click(screen.getByRole("button", { name: "Add target" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Kind" }));
+    const option = await screen.findByRole("option", { name: /aws\/amplify/ });
+    expect(option).toHaveAttribute("aria-disabled", "true");
+    expect(option).toHaveTextContent("No plugin deploys aws/amplify on this platform.");
   });
 
   it("refuses a second platform target of one kind on the same scope before asking the API", async () => {

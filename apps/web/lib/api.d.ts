@@ -4300,7 +4300,7 @@ export interface components {
         DeployKindRow: {
             kind: string;
             label: string;
-            source: "builtin" | "plugin";
+            source: "builtin" | "plugin" | "overlay";
             plugin?: string | null;
             connected: boolean;
             reason?: string | null;

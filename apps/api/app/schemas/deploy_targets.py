@@ -42,7 +42,7 @@ class DeployTargetRow(BaseModel):
 class DeployKindRow(BaseModel):
     kind: str
     label: str
-    source: Literal["builtin", "plugin"]
+    source: Literal["builtin", "plugin", "overlay"]
     plugin: str | None = None
     connected: bool
     reason: str | None = None
