@@ -11,6 +11,7 @@ from action_platform.core.vulnerabilities.advisory import Advisory, advisory
 from action_platform.core.vulnerabilities.lockfiles import lockfile_of, parse
 from action_platform.core.vulnerabilities.osv import Hit, OsvClient
 from action_platform.core.vulnerabilities.packages import Package
+from action_platform.core.vulnerabilities.toolchain import WORKFLOWS, Toolchain, detect
 
 Records = Callable[[Hit], "dict[str, Any] | None"]
 
@@ -101,6 +102,24 @@ class Scanner:
                 found += parse(path, text, companion)
 
         return Inventory(ref, tuple(files), tuple(_merge(found)))
+
+    def toolchains(self, ref: str, roots: Sequence[str] = ("",)) -> list[Toolchain]:
+        """What CI and each of `roots` say the dependencies are installed with at `ref`."""
+        texts: dict[str, str | None] = {}
+
+        def read(path: str) -> str | None:
+            if path not in texts:
+                texts[path] = self.reader.file(self.repo, ref, path.strip("/"))
+
+            return texts[path]
+
+        workflows = [
+            p
+            for p in self.reader.listing(self.repo, ref, WORKFLOWS)
+            if p.endswith((".yml", ".yaml"))
+        ]
+
+        return detect(read, workflows, roots)
 
 
 def findings(
