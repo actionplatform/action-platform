@@ -553,3 +553,73 @@ class PnpmWorkspaceTest(unittest.TestCase):
             pnpm_workspace(None, [bump("tough-cookie", "4.1.3")]),
             "overrides:\n  'tough-cookie': '^4.1.3'\n",
         )
+
+
+class CiVersionTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        (self.root / "package.json").write_text(
+            json.dumps({"name": "t", "dependencies": {"lodash": "^4.17.15"}}),
+            encoding="utf-8",
+        )
+        (self.root / "package-lock.json").write_text(
+            npm_lock({"lodash": "4.17.15"}), encoding="utf-8"
+        )
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def workflow(self, text: str) -> None:
+        (self.root / ".github/workflows").mkdir(parents=True)
+        (self.root / ".github/workflows/ci.yml").write_text(text, encoding="utf-8")
+
+    def test_lock_command_runs_the_version_ci_pins(self):
+        self.assertEqual(
+            lock_command("npm", [bump()], version="10.8.2")[:4],
+            ["npx", "--yes", "npm@10.8.2", "install"],
+        )
+        self.assertEqual(
+            lock_command("pnpm", [bump()], version="9.12.0")[:4],
+            ["npx", "--yes", "pnpm@9.12.0", "install"],
+        )
+
+    def test_the_npm_the_lowest_ci_node_ships_relocks(self):
+        self.workflow(
+            "jobs:\n  t:\n    strategy:\n      matrix:\n        node: [18, 20]\n"
+            "    steps:\n      - uses: actions/setup-node@v4\n        with:\n"
+            "          node-version: ${{ matrix.node }}\n"
+        )
+        run = Runner(self.root, npm_lock({"lodash": "4.17.21"}))
+        result = Remedy(self.root, run).apply([bump()])
+
+        self.assertEqual(run.calls[0][0][:3], ["npx", "--yes", "npm@10"])
+        self.assertEqual([b.package for b in result.fixed], ["lodash"])
+
+    def test_package_manager_field_pins_npm(self):
+        (self.root / "package.json").write_text(
+            json.dumps(
+                {
+                    "name": "t",
+                    "packageManager": "npm@10.8.2",
+                    "dependencies": {"lodash": "^4.17.15"},
+                }
+            ),
+            encoding="utf-8",
+        )
+
+        self.assertEqual(
+            Remedy(self.root).ci_version("package-lock.json", "npm"), "10.8.2"
+        )
+
+    def test_nothing_pinned_keeps_the_installed_npm(self):
+        run = Runner(self.root, npm_lock({"lodash": "4.17.21"}))
+        Remedy(self.root, run).apply([bump()])
+
+        self.assertEqual(run.calls[0][0][:2], ["npm", "install"])
+
+    def test_a_failure_names_the_pinned_manager(self):
+        self.workflow("jobs:\n  t:\n    steps:\n      - run: npm i -g npm@10.8.2\n")
+        result = Remedy(self.root, Runner(self.root, code=1)).apply([bump()])
+
+        self.assertTrue(result.left[0].reason.startswith("npm@10.8.2 install failed"))

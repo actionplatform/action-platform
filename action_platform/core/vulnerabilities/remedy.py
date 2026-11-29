@@ -17,6 +17,7 @@ import tomllib
 
 from action_platform.core.vulnerabilities.lockfiles import lockfile_of, parse
 from action_platform.core.vulnerabilities.packages import PYPI, compare, osv_name
+from action_platform.core.vulnerabilities.toolchain import WORKFLOWS, detect
 from action_platform.runtime.logging import emit
 
 NPM = "npm"
@@ -204,13 +205,17 @@ def is_berry(yarn_lock: str) -> bool:
     return "__metadata:" in yarn_lock
 
 
+def _tool(manager: str, version: str | None) -> list[str]:
+    return ["npx", "--yes", f"{manager}@{version}"] if version else [manager]
+
+
 def lock_command(
-    manager: str, bumps: Sequence[Bump], lock_text: str = ""
+    manager: str, bumps: Sequence[Bump], lock_text: str = "", version: str | None = None
 ) -> list[str] | None:
-    """The command that rewrites the lockfile of `manager` without installing the project or running its scripts; None for a requirements file, which is edited in place."""
+    """The command that rewrites the lockfile of `manager` without installing the project or running its scripts, with npm or pnpm at `version` when CI pins one; None for a requirements file, which is edited in place."""
     if manager == NPM:
         return [
-            "npm",
+            *_tool(NPM, version),
             "install",
             "--package-lock-only",
             "--ignore-scripts",
@@ -219,7 +224,7 @@ def lock_command(
         ]
 
     if manager == PNPM:
-        return ["pnpm", "install", "--lockfile-only", "--ignore-scripts"]
+        return [*_tool(PNPM, version), "install", "--lockfile-only", "--ignore-scripts"]
 
     if manager == YARN:
         if is_berry(lock_text):
@@ -761,10 +766,38 @@ class Remedy:
 
         return None, unplaced
 
+    def ci_version(self, lockfile: str, manager: str) -> str | None:
+        """The version of `manager` the repository's CI installs for the folder of `lockfile`, for npm and pnpm."""
+        if manager not in (NPM, PNPM):
+            return None
+
+        folder = lockfile.rsplit("/", 1)[0] if "/" in lockfile else ""
+        workflows = self.root / WORKFLOWS
+        listed = (
+            [
+                f"{WORKFLOWS}/{p.name}"
+                for p in sorted(workflows.iterdir())
+                if p.suffix in (".yml", ".yaml")
+            ]
+            if workflows.is_dir()
+            else []
+        )
+        chains = detect(self._read, listed, [folder])
+        tool = chains[0].manager(manager) if chains else None
+
+        version = tool.versions[0] if tool and tool.versions else ""
+
+        return version if version[:1].isdigit() else None
+
     def _lock(
         self, folder: Path, manager: str, group: Sequence[Bump], lockfile: str
     ) -> str | None:
-        command = lock_command(manager, group, self._read(lockfile) or "")
+        command = lock_command(
+            manager,
+            group,
+            self._read(lockfile) or "",
+            self.ci_version(lockfile, manager),
+        )
 
         if command is None:
             return None
@@ -793,7 +826,9 @@ class Remedy:
         for line in lines[-40:]:
             emit(line)
 
-        return f"{' '.join(command[:2])} failed: {lines[-1].strip() if lines else f'exit {done.returncode}'}"
+        shown = command[2:] if command[0] == "npx" else command
+
+        return f"{' '.join(shown[:2])} failed: {lines[-1].strip() if lines else f'exit {done.returncode}'}"
 
     def _restore(self, before: dict[str, str | None]) -> None:
         for path, text in before.items():
