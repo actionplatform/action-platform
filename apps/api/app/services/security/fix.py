@@ -9,6 +9,7 @@ import uuid
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from functools import cmp_to_key
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +19,7 @@ from action_platform.core.context import Context, PRRef
 from action_platform.core.exception import ActionPlatformError, ProviderError
 from action_platform.core.flow import gitflow
 from action_platform.core.flow.local.repository import Repository
+from action_platform.core.vulnerabilities.packages import compare
 from action_platform.core.vulnerabilities.remedy import (
     Bump,
     Remedy,
@@ -121,8 +123,10 @@ def title_of(found: Sequence[Bump]) -> str:
     packages = sorted({b.package for b in found})
     targets = {b.target for b in found}
 
-    if len(packages) == 1 and len(targets) == 1:
-        return f"fix(security): bump {packages[0]} to {found[0].target}"
+    if len(packages) == 1:
+        ordered = sorted(targets, key=cmp_to_key(compare))
+
+        return f"fix(security): bump {packages[0]} to {' and '.join(ordered)}"
 
     return f"fix(security): bump {len(packages)} vulnerable dependencies"
 

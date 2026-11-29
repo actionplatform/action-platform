@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import unittest
 from datetime import datetime
 from pathlib import Path
 from unittest import mock
@@ -275,3 +276,34 @@ class FixJobTest(FixCase):
 
         self.assertIn("security_fix", kinds())
         self.assertEqual(locks_of("security_fix"), ("security",))
+
+
+class FixTitleTest(unittest.TestCase):
+    def test_one_package_in_two_major_lines_names_both_targets(self):
+        from action_platform.core.vulnerabilities.remedy import Bump
+        from app.services.security.fix import title_of
+
+        found = [
+            Bump(
+                "package-lock.json",
+                "npm",
+                "brace-expansion",
+                ("2.0.1",),
+                "2.0.2",
+                False,
+                (),
+            ),
+            Bump(
+                "package-lock.json",
+                "npm",
+                "brace-expansion",
+                ("1.1.11",),
+                "1.1.12",
+                False,
+                (),
+            ),
+        ]
+
+        self.assertEqual(
+            title_of(found), "fix(security): bump brace-expansion to 1.1.12 and 2.0.2"
+        )
