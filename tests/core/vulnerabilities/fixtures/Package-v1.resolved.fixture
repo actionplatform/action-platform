@@ -1,0 +1,16 @@
+{
+  "object": {
+    "pins": [
+      {
+        "package": "Alamofire",
+        "repositoryURL": "https://github.com/Alamofire/Alamofire.git",
+        "state": {
+          "branch": null,
+          "revision": "f577e131ec82f6bc7a8c4ccad2f3f8ec4a1c47f5",
+          "version": "5.8.1"
+        }
+      }
+    ]
+  },
+  "version": 1
+}

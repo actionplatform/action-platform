@@ -186,6 +186,37 @@ class OsvClientTest(unittest.TestCase):
         )
         self.assertEqual(client.vuln("GHSA-x/y")["id"], "GHSA-x%2Fy")
 
+    def test_every_ecosystem_is_queried_by_the_name_osv_knows(self):
+        packages = [
+            package("Go", "github.com/gin-gonic/gin", "v1.9.1"),
+            package("crates.io", "serde", "1.0.188"),
+            package("Packagist", "laravel/framework", "v10.48.2"),
+            package("RubyGems", "rails", "7.1.3"),
+            package("Maven", "org.apache.logging.log4j:log4j-core", "2.14.1"),
+            package("NuGet", "Newtonsoft.Json", "13.0.1"),
+            package("Hex", "phoenix", "1.7.10"),
+            package("SwiftURL", "https://github.com/apple/swift-nio.git", "2.62.0"),
+        ]
+        call = FakeCall(lambda m, u, b: {"results": [{} for _ in b["queries"]]})
+        OsvClient(call=call).query(packages)
+
+        self.assertEqual(
+            [
+                (q["package"]["ecosystem"], q["package"]["name"], q["version"])
+                for q in call.calls[0][2]["queries"]
+            ],
+            [
+                ("Go", "github.com/gin-gonic/gin", "1.9.1"),
+                ("crates.io", "serde", "1.0.188"),
+                ("Packagist", "laravel/framework", "10.48.2"),
+                ("RubyGems", "rails", "7.1.3"),
+                ("Maven", "org.apache.logging.log4j:log4j-core", "2.14.1"),
+                ("NuGet", "Newtonsoft.Json", "13.0.1"),
+                ("Hex", "phoenix", "1.7.10"),
+                ("SwiftURL", "github.com/apple/swift-nio", "2.62.0"),
+            ],
+        )
+
     def test_batches_of_a_thousand(self):
         call = FakeCall(lambda m, u, b: {"results": [{} for _ in b["queries"]]})
         OsvClient(call=call).query([package("npm", f"p{i}", "1") for i in range(1500)])
@@ -247,16 +278,18 @@ class ScannerTest(unittest.TestCase):
             ],
         }
         call = FakeCall(
-            lambda m, u, b: {
-                "results": [
-                    {"vulns": [{"id": "GHSA-1"}]}
-                    if q["package"]["name"] == "axios"
-                    else {}
-                    for q in b["queries"]
-                ]
-            }
-            if m == "POST"
-            else record
+            lambda m, u, b: (
+                {
+                    "results": [
+                        {"vulns": [{"id": "GHSA-1"}]}
+                        if q["package"]["name"] == "axios"
+                        else {}
+                        for q in b["queries"]
+                    ]
+                }
+                if m == "POST"
+                else record
+            )
         )
         cached = []
         found = findings(
