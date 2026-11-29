@@ -10,6 +10,7 @@ from app.schemas.activity import (
     PullRequestProposal,
     PullRequestRequest,
     PullRequestResult,
+    PushBranchRequest,
     StartBranchRequest,
 )
 from app.schemas.apps import (
@@ -225,6 +226,7 @@ __all__ = [
     "MergeResult",
     "NewIssueRequest",
     "NewIssueResult",
+    "PushBranchRequest",
     "PullRequestRequest",
     "PullRequestResult",
     "PullRequestRow",

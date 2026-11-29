@@ -20,6 +20,7 @@ from action_platform.core.wiring import Wiring, slot, wired
 
 HOOK_MARK = "# action-platform hook"
 HOOK_NAMES = ("pre-commit", "commit-msg", "pre-push")
+MAX_BUNDLE_BYTES = 1_400_000
 
 
 class BranchError(ActionPlatformError):
@@ -322,8 +323,56 @@ class GitFlow:
 
         return ref
 
+    def commit(self, paths: list[str], message: str) -> None:
+        """Commit exactly `paths` with `message` on the current work branch; a protected branch or a message that is not a Conventional Commit is refused before anything is staged."""
+        self._work_branch()
+        problem = rules.check_commit(message)
+
+        if problem:
+            raise PushError(problem)
+
+        if not paths:
+            raise PushError("name the files to commit")
+
+        self.repo.add(paths)
+        self.repo.commit(message)
+
     def push(self) -> Pushed:
         """Push the current branch after the git-flow audit passes: created upstream when origin lacks it, otherwise fast-forwarded with the commits origin does not have yet."""
+        return self._push(self._audited())
+
+    def bundle(self, path: Path) -> Pushed:
+        """Write the current branch's commits that origin does not have to the git bundle at `path`, after the git-flow audit passes — what the platform pushes on the caller's behalf."""
+        head = self._audited()
+        self.repo.fetch(tags=False)
+        tracking = f"origin/{head}"
+
+        if self.repo.tracking_branch_exists(head):
+            if not self.repo.is_ancestor(tracking, "HEAD"):
+                raise PushError(
+                    f"{tracking} has commits this checkout does not: pull or rebase onto it first; the platform never force-pushes"
+                )
+
+            commits = self.repo.commits_since(tracking)
+            created = False
+        else:
+            base = self._merge_base(head)
+            commits = self.repo.commits_since(base) if base else []
+            created = True
+
+        if not commits:
+            raise PushError(f"origin already has every commit of {head}")
+
+        self.repo.bundle(head, path)
+
+        if path.stat().st_size > MAX_BUNDLE_BYTES:
+            raise PushError(
+                f"the commits of {head} take {path.stat().st_size // 1024} KB bundled, over the {MAX_BUNDLE_BYTES // 1024} KB the platform accepts"
+            )
+
+        return Pushed(branch=head, commits=commits, created=created)
+
+    def _work_branch(self) -> str:
         head = self.repo.branch
 
         if head in rules.current().protected:
@@ -331,6 +380,10 @@ class GitFlow:
                 f"'{head}' is a protected branch — start a branch first: action-platform branch feature <code>"
             )
 
+        return head
+
+    def _audited(self) -> str:
+        head = self._work_branch()
         report = self.audit()
 
         if not report.ok:
@@ -339,7 +392,7 @@ class GitFlow:
                 + "\n  - ".join(report.problems)
             )
 
-        return self._push(head)
+        return head
 
     def _push(self, head: str) -> Pushed:
         if not self.repo.remote_branch_exists(head):

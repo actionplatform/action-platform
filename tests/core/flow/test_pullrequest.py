@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from action_platform.core.context import PRRef
 from action_platform.core.flow import workflow
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.flow.workflow import (
     GitFlow,
     PullRequestError,
@@ -235,3 +236,77 @@ class PushTest(TempCase):
         self.assertNotIn(
             "bugfix/9-lockfile", git(self.repo, "ls-remote", "--heads", "origin")
         )
+
+
+class CommitAndBundleTest(TempCase):
+    def setUp(self):
+        super().setUp()
+        self.repo = repo_with_origin(
+            self.tmp_path, files={}, message="chore: bootstrap"
+        )
+        git(self.repo, "checkout", "-qb", "develop")
+        git(self.repo, "push", "-q", "-u", "origin", "develop")
+        git(self.repo, "checkout", "-qb", "bugfix/9-lockfile")
+        (self.repo / "package-lock.json").write_text("{}\n", encoding="utf-8")
+        (self.repo / "notes.txt").write_text("x\n", encoding="utf-8")
+
+    def test_commit_stages_only_the_named_files(self):
+        GitFlow(self.repo).commit(["package-lock.json"], "fix(deps): relock")
+
+        self.assertEqual(
+            git(self.repo, "show", "--name-only", "--pretty=format:%s", "HEAD"),
+            "fix(deps): relock\npackage-lock.json",
+        )
+        self.assertIn("notes.txt", git(self.repo, "status", "--porcelain"))
+
+    def test_commit_refuses_a_bad_message_a_protected_branch_and_no_files(self):
+        with self.assertRaisesRegex(PushError, "not a conventional commit"):
+            GitFlow(self.repo).commit(["package-lock.json"], "relock")
+
+        with self.assertRaisesRegex(PushError, "name the files"):
+            GitFlow(self.repo).commit([], "fix(deps): relock")
+
+        git(self.repo, "checkout", "-q", "develop")
+
+        with self.assertRaisesRegex(PushError, "protected"):
+            GitFlow(self.repo).commit(["package-lock.json"], "fix(deps): relock")
+
+        self.assertEqual(git(self.repo, "log", "-1", "--pretty=%s"), "chore: bootstrap")
+
+    def test_bundle_carries_only_the_commits_origin_lacks(self):
+        flow = GitFlow(self.repo)
+        flow.commit(["package-lock.json"], "fix(deps): relock")
+        flow.push()
+        flow.commit(["notes.txt"], "docs: note")
+        path = self.tmp_path / "out.bundle"
+
+        pushed = flow.bundle(path)
+
+        self.assertEqual((pushed.created, pushed.commits), (False, ["docs: note"]))
+        self.assertEqual(
+            Repository(self.repo).bundle_heads(path), ["refs/heads/bugfix/9-lockfile"]
+        )
+        self.assertIn(
+            git(self.repo, "rev-parse", "origin/bugfix/9-lockfile"),
+            git(self.repo, "bundle", "verify", str(path)),
+        )
+
+    def test_bundle_refuses_nothing_new_and_a_failing_audit(self):
+        flow = GitFlow(self.repo)
+        flow.commit(["package-lock.json"], "fix(deps): relock")
+        flow.push()
+
+        with self.assertRaisesRegex(PushError, "already has every commit"):
+            flow.bundle(self.tmp_path / "a.bundle")
+
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "wip")
+
+        with self.assertRaisesRegex(PushError, "git-flow"):
+            flow.bundle(self.tmp_path / "b.bundle")
+
+    def test_bundle_refuses_one_over_the_limit(self):
+        self.patch(workflow, "MAX_BUNDLE_BYTES", 10)
+        GitFlow(self.repo).commit(["package-lock.json"], "fix(deps): relock")
+
+        with self.assertRaisesRegex(PushError, "the platform accepts"):
+            GitFlow(self.repo).bundle(self.tmp_path / "c.bundle")

@@ -189,6 +189,17 @@ def register(mcp: Any) -> None:
             "pushed": ref.pushed,
         }
 
+    @tool(mcp, annotations=REACHES_OUT)
+    def push_branch(project: ProjectDir = None) -> schemas.LocalBranchPushed:
+        """Push the current branch after gitflow_audit passes: created on origin when missing, otherwise fast-forwarded with the new commits. Never forced, never to a protected branch. Confirm with the user before calling."""
+        pushed = wired.gitflow(_root(project)).push()
+
+        return {
+            "branch": pushed.branch,
+            "created": pushed.created,
+            "commits": pushed.commits,
+        }
+
     @tool(mcp, annotations=WRITES_LOCAL)
     def install_hooks(project: ProjectDir = None) -> schemas.HooksInstalled:
         """Install the platform git hooks into .git/hooks so git-flow is enforced before commit and push. Re-run after upgrading the CLI."""

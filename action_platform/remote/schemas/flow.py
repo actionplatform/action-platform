@@ -47,6 +47,20 @@ class PullRequestOpened(BaseModel):
     url: str
 
 
+class PushedPullRequest(BaseModel):
+    number: int
+    url: str
+    existing: bool = False
+    updated: bool = False
+
+
+class BranchPushed(BaseModel):
+    branch: str
+    created: bool
+    commits: list[str]
+    pull_request: PushedPullRequest | None = None
+
+
 class MergePreview(Open):
     number: int
     url: str

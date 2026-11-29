@@ -402,6 +402,34 @@ class RemoteClientTest(TempCase):
             calls, [("POST", "projects/-/apps/a1/merge"), ("GET", "jobs/j1")]
         )
 
+    def test_a_push_sends_the_bundle_as_base64_and_follows_the_job(self):
+        pushed = {
+            "branch": "bugfix/9-x",
+            "created": False,
+            "commits": ["fix: y"],
+            "pull_request": None,
+        }
+        calls = self.followed({"status": "done", "result": pushed})
+        sent: list = []
+        original = client._request
+
+        def spy(method, url, body=None, *args, **kwargs):
+            sent.append(body)
+            return original(method, url, body, *args, **kwargs)
+
+        self.patch(client, "_request", spy)
+
+        answer = client.Remote("https://p.example", "tok").push_branch(
+            "a1", "bugfix/9-x", b"bundle-bytes", pull_request=True, body="b"
+        )
+
+        self.assertEqual(answer.commits, ["fix: y"])
+        self.assertEqual(
+            calls, [("POST", "projects/-/apps/a1/push"), ("GET", "jobs/j1")]
+        )
+        self.assertEqual(sent[0]["bundle"], "YnVuZGxlLWJ5dGVz")
+        self.assertEqual((sent[0]["pull_request"], sent[0]["body"]), (True, "b"))
+
     def test_a_sync_runs_as_a_job_and_answers_the_entry(self):
         calls = self.followed(
             {

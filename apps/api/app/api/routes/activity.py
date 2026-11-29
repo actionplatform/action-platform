@@ -78,3 +78,12 @@ def create_issue(
     flow: FlowDep,
 ) -> schemas.NewIssueResult:
     return flow.create_issue(id, body)
+
+
+@router.post("/{id}/push", status_code=201)
+def push_branch(
+    id: str,
+    body: schemas.PushBranchRequest,
+    flow: FlowDep,
+) -> schemas.BranchPushed:
+    return flow.push(id, body)
