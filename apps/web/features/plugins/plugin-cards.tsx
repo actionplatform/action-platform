@@ -33,6 +33,8 @@ export type PluginCardData = {
   values: Record<string, unknown>;
   secrets?: string[];
   checks?: boolean;
+  latest?: string;
+  update_available?: boolean;
   check?: ConnectionCheck | null;
 };
 
@@ -191,8 +193,11 @@ export function PluginCards({
                     )}
                   </div>
                 )}
-                <div className="flex h-6 items-center text-[13px] text-muted-foreground">
+                <div className="flex h-6 items-center gap-2 text-[13px] text-muted-foreground">
                   {p.version ? `v${p.version}` : ""}
+                  {p.update_available && p.latest && (
+                    <span className="rounded-full border border-[#5a4a1f] px-2 text-[12px] text-[#d6b25e]">Update available · v{p.latest}</span>
+                  )}
                 </div>
               </div>
             </section>

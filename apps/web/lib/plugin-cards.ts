@@ -37,7 +37,7 @@ export async function pluginCards(groups?: PluginGroup[]): Promise<{ plugins: Pl
         action_copy: o.action_copy ? filled(o.action_copy, issuer, org.slug, (v) => v) : "",
       }));
       const stored = canManage && options.length > 0 ? await v1.pluginOptions(p.slug).catch(() => ({ options: {}, secrets: [] })) : { options: {}, secrets: [] };
-      return { slug: p.slug, name: p.name || p.slug, version: p.version, description: p.description, error: p.error ?? null, options, values: stored.options as Record<string, unknown>, secrets: stored.secrets ?? [], checks: p.checks ?? false, check: checks.get(p.slug) ?? null };
+      return { slug: p.slug, name: p.name || p.slug, version: p.version, description: p.description, error: p.error ?? null, options, values: stored.options as Record<string, unknown>, secrets: stored.secrets ?? [], checks: p.checks ?? false, check: checks.get(p.slug) ?? null, latest: p.latest ?? "", update_available: p.update_available ?? false };
     }),
   );
   return { plugins, canManage, organization: org.slug, issuerHost: new URL(issuer).host };

@@ -155,6 +155,15 @@ describe("PluginCards", () => {
     expect(screen.getByText(/travels unencrypted/)).toBeInTheDocument();
   });
 
+  it("says an update is available only when the index has a newer version", () => {
+    render(<PluginCards plugins={[{ ...lambda, version: "1.3.1", latest: "1.5.1", update_available: true }]} canManage />);
+    expect(screen.getByText("Update available · v1.5.1")).toBeInTheDocument();
+    cleanup();
+
+    render(<PluginCards plugins={[{ ...lambda, version: "1.5.1", latest: "1.5.1", update_available: false }]} canManage />);
+    expect(screen.queryByText(/Update available/)).toBeNull();
+  });
+
   const dokploy: PluginCardData = {
     slug: "dokploy",
     name: "Dokploy",
