@@ -64,7 +64,7 @@ export function RolloutPanel({ projectId, appId, rollout, canDeploy }: { project
           <Item label="Strategy">{labelOf(strategy)}</Item>
           <Item label="Configuration">{summary.length > 0 ? summary.join(" · ") : "—"}</Item>
           <Item label="Rollback">{safety.auto_rollback === false ? "Manual" : "Automatic"}</Item>
-          <Item label="Approval">{`${safety.manual_approval ? "Required" : "Not required"} · ${formatDuration(safety.bake_seconds ?? 0)} bake`}</Item>
+          <Item label="Approval">{`${safety.manual_approval ? (safety.skip_approval_on_first_deploy ? "Required, skipped on a first deploy" : "Required") : "Not required"} · ${formatDuration(safety.bake_seconds ?? 0)} bake`}</Item>
         </dl>
         {split && <TrafficBar traffic={split} />}
         <StepTimeline steps={steps} />
