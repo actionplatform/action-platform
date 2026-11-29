@@ -156,6 +156,7 @@ class AuditBehindTest(TempCase):
         self.assertEqual(GitFlow(self.repo).audit().behind, [])
 
 
+@unittest.skipIf(os.name == "nt", "the shell hooks run under bash on POSIX runners")
 class HookTargetTest(TempCase):
     def target(self, head: str, base: str, has_develop: str = "true") -> int:
         return subprocess.run(
