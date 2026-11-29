@@ -327,14 +327,14 @@ dev = ["pytest (>=8)", "ruff (>=0.6)"]
 
 [[package]]
 name = "apx-aws-lambda"
-version = "1.9.0"
+version = "1.9.1"
 description = "AWS Lambda for Action Platform: the aws/lambda deploy target (SAM) with its overlay, and tools to read stacks and functions."
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "apx_aws_lambda-1.9.0-py3-none-any.whl", hash = "sha256:05eec5f217c65f020c90547ad480cbec053d0d5f17bea40ed44cc77632c13e9d"},
-    {file = "apx_aws_lambda-1.9.0.tar.gz", hash = "sha256:751b7131b5121d73c75d5d24d19c79d6210b0d04402e11ba3a78b792570306f3"},
+    {file = "apx_aws_lambda-1.9.1-py3-none-any.whl", hash = "sha256:631cab09d893c5aa11a9da214668807c00f322b0f80d580b0e692c02e75d12d0"},
+    {file = "apx_aws_lambda-1.9.1.tar.gz", hash = "sha256:a43f97e6f47c266652cd9ed04a4c55bfc6d1a288741000e8d5bf752379838555"},
 ]
 
 [package.dependencies]
@@ -4592,4 +4592,4 @@ propcache = ">=0.2.1"
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "cde2ab9911bfa45f7d69d4eea287ac4374c57af79d1d2d523d9e7bebfa439b4b"
+content-hash = "16550bed1095aca04e8322ccecfe4ed90ce815edd2c206ed344afc70dc306b16"
