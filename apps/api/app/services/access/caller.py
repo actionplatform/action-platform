@@ -1,3 +1,4 @@
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session as DbSession
@@ -14,6 +15,7 @@ from app.core.auth.cookies import SessionCookie
 from app.core.auth.jwt import looks_like_jwt
 from app.core.db.models import Organization, Project, User
 from app.repositories.organization import OrganizationRepository
+from app.repositories.projects import ProjectReach
 from app.services.auth.service import AuthService
 
 
@@ -109,6 +111,19 @@ class Caller:
             return role
 
         return self.teams.get(project.team_id) if project.team_id else None
+
+    def project_reach(self, organization_ids: Iterable[str]) -> ProjectReach:
+        """The projects of `organization_ids` the caller reaches, as a query reads them: what `reaches` says one project at a time."""
+        wanted = {o for o in organization_ids if self.role_in(o) is not None}
+
+        return ProjectReach(
+            organizations=frozenset(wanted),
+            administered=frozenset(o for o in wanted if self.role_in(o) in ADMIN_ROLES),
+            teams=frozenset(
+                t for o, t, role in self.memberships if o in wanted and role
+            ),
+            project_id=self.project_id,
+        )
 
     def reaches(self, project: Project, app_id: str | None = None) -> bool:
         """Whether the project (and the app, when given) exists for the caller: a role on it, and inside the token's project or app."""

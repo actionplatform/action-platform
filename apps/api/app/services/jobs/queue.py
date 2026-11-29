@@ -352,13 +352,16 @@ class JobQueue:
 
         return None
 
-    def projects_being_destroyed(self, organization_id: str) -> set[str]:
-        """The projects of the organization with a `destroy_project` job still queued or running."""
+    def projects_being_destroyed(self, organization_ids: list[str]) -> set[str]:
+        """The projects of the organizations with a `destroy_project` job still queued or running."""
+        if not organization_ids:
+            return set()
+
         with self.database.session() as s:
             rows = s.scalars(
                 select(Job).where(
                     Job.kind == Kind.DESTROY_PROJECT,
-                    Job.organization_id == organization_id,
+                    Job.organization_id.in_(organization_ids),
                     Job.status.in_(LIVE),
                 )
             )

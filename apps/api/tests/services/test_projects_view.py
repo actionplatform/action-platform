@@ -1,81 +1,20 @@
-"""app.services.projects.view — the rows the projects listing returns."""
-
-import unittest
+import json
 from datetime import datetime
 from types import SimpleNamespace
 
+from action_platform.testing.fixtures import TempCase
+from app.core.db import Database
+from app.core.db.models import App, Job, Organization, Project, Team
+from app.repositories.projects import ProjectsRepository
 from app.services.access.caller import Caller
+from app.services.jobs import JobQueue
 from app.services.projects.view import ProjectView
+from tests.support import counted_queries, migrated_url
 
 EARLY = datetime(2026, 1, 1)
 LATER = datetime(2026, 2, 1)
 LATEST = datetime(2026, 3, 1)
-
-
-class FakeDirectory:
-    def __init__(self):
-        self.projects = {
-            "o1": [
-                SimpleNamespace(
-                    id="p1",
-                    organization_id="o1",
-                    name="One",
-                    slug="one",
-                    description="",
-                    team_id="t1",
-                    created_at=EARLY,
-                ),
-                SimpleNamespace(
-                    id="p2",
-                    organization_id="o1",
-                    name="Two",
-                    slug="two",
-                    description="d",
-                    team_id=None,
-                    created_at=LATER,
-                ),
-            ],
-            "o2": [
-                SimpleNamespace(
-                    id="p3",
-                    organization_id="o2",
-                    name="Three",
-                    slug="three",
-                    description="",
-                    team_id=None,
-                    created_at=EARLY,
-                )
-            ],
-        }
-        self.apps = {
-            "p1": [
-                SimpleNamespace(
-                    id="a1",
-                    name="api",
-                    registry_id="r1",
-                    source_host_id="h1",
-                    created_at=LATER,
-                    last_synced_at=LATEST,
-                )
-            ]
-        }
-        self.calls = []
-
-    def projects_of(self, org_id, project_id):
-        self.calls.append(("projects_of", org_id, project_id))
-        return self.projects.get(org_id, [])
-
-    def team(self, org_id, team_id):
-        return SimpleNamespace(id=team_id, name="Core")
-
-    def apps_of(self, project_id, app_id):
-        self.calls.append(("apps_of", project_id, app_id))
-        return self.apps.get(project_id, [])
-
-
-class FakeQueue:
-    def projects_being_destroyed(self, organization_id):
-        return {"p2"} if organization_id == "o1" else set()
+QUERY_BOUND = 4
 
 
 def caller(*orgs, project_id=None, app_id=None, role="owner", memberships=()):
@@ -93,15 +32,71 @@ def caller(*orgs, project_id=None, app_id=None, role="owner", memberships=()):
     )
 
 
-class ProjectViewTest(unittest.TestCase):
+def project(id: str, organization_id: str, name: str, **fields) -> Project:
+    return Project(
+        id=id,
+        organization_id=organization_id,
+        name=name,
+        slug=name.lower(),
+        description=fields.pop("description", ""),
+        created_at=fields.pop("created_at", EARLY),
+        **fields,
+    )
+
+
+class ProjectViewTest(TempCase):
     def setUp(self):
-        self.directory = FakeDirectory()
-        self.view = ProjectView(self.directory, FakeQueue())
-        self.o1 = SimpleNamespace(id="o1", name="Acme")
-        self.o2 = SimpleNamespace(id="o2", name="Beta")
+        super().setUp()
+        self.database = Database(migrated_url(self.tmp_path / "view.db"))
+
+        with self.database.session() as s:
+            s.add_all(
+                [
+                    Organization(id="o1", name="Acme", slug="acme"),
+                    Organization(id="o2", name="Beta", slug="beta"),
+                ]
+            )
+            s.flush()
+            s.add(Team(id="t1", organization_id="o1", name="Core", slug="core"))
+            s.flush()
+            s.add_all(
+                [
+                    project("p1", "o1", "One", team_id="t1"),
+                    project("p2", "o1", "Two", description="d", created_at=LATER),
+                    project("p3", "o2", "Three"),
+                ]
+            )
+            s.flush()
+            s.add(
+                App(
+                    id="a1",
+                    project_id="p1",
+                    registry_id="r1",
+                    name="api",
+                    created_at=LATER,
+                    last_synced_at=LATEST,
+                )
+            )
+            s.add(
+                Job(
+                    id="j1",
+                    kind="destroy_project",
+                    status="queued",
+                    organization_id="o1",
+                    payload=json.dumps({"project_id": "p2"}),
+                )
+            )
+
+        self.session = self.database.sessions()
+        self.addCleanup(self.session.close)
+        self.view = ProjectView(
+            ProjectsRepository(self.session), JobQueue(self.database)
+        )
+        self.o1 = self.session.get(Organization, "o1")
+        self.o2 = self.session.get(Organization, "o2")
 
     def test_rows_join_team_and_apps(self):
-        first, second = self.view.rows(caller(self.o1), self.o1)
+        first, second = self.view.rows(caller(self.o1), self.o1).items
 
         self.assertEqual(first.team.name, "Core")
         self.assertEqual([a.id for a in first.apps], ["a1"])
@@ -111,25 +106,27 @@ class ProjectViewTest(unittest.TestCase):
         self.assertEqual(second.apps, [])
 
     def test_updated_at_is_the_latest_moment(self):
-        first, second = self.view.rows(caller(self.o1), self.o1)
+        first, second = self.view.rows(caller(self.o1), self.o1).items
 
         self.assertEqual(first.updated_at, LATEST)
         self.assertEqual(second.updated_at, LATER)
 
     def test_tearing_down_follows_the_queue(self):
-        first, second = self.view.rows(caller(self.o1), self.o1)
+        first, second = self.view.rows(caller(self.o1), self.o1).items
 
         self.assertFalse(first.tearing_down)
         self.assertTrue(second.tearing_down)
 
     def test_rows_honour_the_token_scope(self):
-        self.view.rows(caller(self.o1, project_id="p1", app_id="a1"), self.o1)
+        rows = self.view.rows(
+            caller(self.o1, project_id="p1", app_id="a9"), self.o1
+        ).items
 
-        self.assertIn(("projects_of", "o1", "p1"), self.directory.calls)
-        self.assertIn(("apps_of", "p1", "a1"), self.directory.calls)
+        self.assertEqual([r.id for r in rows], ["p1"])
+        self.assertEqual(rows[0].apps, [])
 
     def test_across_tags_every_organization(self):
-        rows = self.view.across(caller(self.o1, self.o2))
+        rows = self.view.across(caller(self.o1, self.o2)).items
 
         self.assertEqual([r.id for r in rows], ["p1", "p2", "p3"])
         self.assertEqual([r.organization.name for r in rows], ["Acme", "Acme", "Beta"])
@@ -138,7 +135,30 @@ class ProjectViewTest(unittest.TestCase):
         rows = self.view.rows(
             caller(self.o1, role="member", memberships=[("o1", "t1", "viewer")]),
             self.o1,
-        )
+        ).items
 
         self.assertEqual([(r.id, r.role) for r in rows], [("p1", "viewer")])
         self.assertFalse(any(rows[0].permissions.values()))
+
+    def test_a_member_of_no_team_sees_no_project(self):
+        rows = self.view.rows(caller(self.o1, role="member"), self.o1).items
+
+        self.assertEqual(rows, [])
+
+    def test_a_page_is_sliced_and_counted_by_the_database(self):
+        found = self.view.across(caller(self.o1, self.o2), page=2, per=2)
+
+        self.assertEqual([r.id for r in found.items], ["p3"])
+        self.assertEqual(found.total, 3)
+
+    def test_the_listing_runs_a_fixed_number_of_queries(self):
+        with self.database.session() as s:
+            s.add_all(
+                project(f"x{i}", "o1", f"Extra {i:02}", team_id="t1") for i in range(20)
+            )
+
+        with counted_queries(self.database.engine) as statements:
+            rows = self.view.across(caller(self.o1, self.o2)).items
+
+        self.assertEqual(len(rows), 23)
+        self.assertLessEqual(len(statements), QUERY_BOUND)

@@ -17,7 +17,6 @@ from app.api.dependencies.briefs import brief_answer
 from app.core.errors import Invalid
 from app.core.shared import people
 from app.schemas import deployments as schemas
-from app.schemas.common import page_bounds
 from app.services.deployments.prompt import DeployFixPrompt
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
@@ -36,21 +35,8 @@ def deployments(
 ) -> schemas.Deployments | schemas.DeploymentsPage:
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
-    answer = records.page(app)
 
-    if page is None:
-        return answer
-
-    page, per, offset = page_bounds(page, per)
-
-    return schemas.DeploymentsPage(
-        targets=answer.targets,
-        deployments=answer.deployments[offset : offset + per],
-        error=answer.error,
-        total=len(answer.deployments),
-        page=page,
-        per=per,
-    )
+    return records.page(app, page=page, per=per)
 
 
 @router.post("/projects/{project_id}/apps/{app_id}/deployments/sync")

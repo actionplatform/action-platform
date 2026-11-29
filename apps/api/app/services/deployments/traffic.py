@@ -5,12 +5,11 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.db.models import Deployment, DeploymentStep
 from app.core.shared.traffic import percent, target_percent
-from app.repositories.deployments import RolloutStore
+from app.repositories.deployments import DeploymentHistory, RolloutStore
 
 MOVES = ("deploy_new", "shift", "replace", "retire_old", "rollback")
 DONE = ("succeeded", "skipped")
@@ -18,35 +17,26 @@ DONE = ("succeeded", "skipped")
 
 def traffic_for(db: DbSession, row: Deployment) -> dict[str, Any] | None:
     """The split of a deployment run step by step; None for one deployed in one go."""
-    if (row.strategy or "recreate") == "recreate" and not row.operations:
-        return None
-
-    steps = RolloutStore(db).steps(row.id)
-
-    if not steps:
-        return None
-
-    return traffic_of(row, steps, previous_release(db, row))
+    return traffics(db, [row]).get(row.id)
 
 
-def previous_release(db: DbSession, row: Deployment) -> str | None:
-    """The version the same target and scope served before `row`: its last successful deployment started earlier."""
-    query = select(Deployment.version).where(
-        Deployment.app_id == row.app_id,
-        Deployment.target == row.target,
-        Deployment.status == "success",
-        Deployment.id != row.id,
-    )
-    query = query.where(
-        Deployment.stage == row.stage
-        if row.stage is not None
-        else Deployment.stage.is_(None)
-    )
+def traffics(db: DbSession, rows: list[Deployment]) -> dict[str, dict[str, Any]]:
+    """deployment id → its split, for each of `rows` run step by step; two queries whatever the number of rows."""
+    stepped = [
+        r for r in rows if (r.strategy or "recreate") != "recreate" or r.operations
+    ]
+    steps = RolloutStore(db).steps_of([r.id for r in stepped])
+    planned = [r for r in stepped if r.id in steps]
+    previous = DeploymentHistory(db).previous_releases(planned)
+    found: dict[str, dict[str, Any]] = {}
 
-    if row.started_at is not None:
-        query = query.where(Deployment.started_at < row.started_at)
+    for row in planned:
+        traffic = traffic_of(row, steps[row.id], previous.get(row.id))
 
-    return db.scalar(query.order_by(Deployment.started_at.desc()).limit(1))
+        if traffic is not None:
+            found[row.id] = traffic
+
+    return found
 
 
 def traffic_of(

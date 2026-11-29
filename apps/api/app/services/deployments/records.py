@@ -20,20 +20,23 @@ from app.core.db.database import Sessions, within
 from app.core.db.models import App, CiRun, Deployment, User
 from app.core.shared import people
 from app.core.shared.clock import now
-from app.repositories.deployments import VerificationStore
+from app.repositories.deployments import DeploymentHistory, VerificationStore
+from app.repositories.pagination import paginate
 from app.repositories.releases.store import ReleaseStore
 from app.schemas.deployments import (
     DeploymentRow,
     Deployments,
+    DeploymentsPage,
     RecordDeploymentRequest,
     TargetRow,
     Traffic,
 )
-from app.services.deployments.traffic import traffic_for
+from app.services.deployments.traffic import traffics
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.workspace.app_context import AppContext
 
 LIMIT = 50
+LISTED = 200
 
 RUN_STATUS = {
     "queued": "queued",
@@ -85,16 +88,37 @@ class DeploymentRecords:
             for t in self._context().config_of(app).targets
         ]
 
-    def page(self, app: App, error: str | None = None) -> Deployments:
-        return Deployments(
-            targets=self.targets(app),
-            deployments=[self.row(r) for r in self.list(app.id)],
+    def page(
+        self,
+        app: App,
+        error: str | None = None,
+        page: int | None = None,
+        per: int = 10,
+    ) -> Deployments | DeploymentsPage:
+        """The app's targets and its deployments, newest first: the latest `LISTED`, or page `page` of them."""
+        history = DeploymentHistory.of_app(app.id)
+        found = paginate(
+            self.db, history if page is not None else history.limit(LISTED), page, per
+        )
+        traffic = traffics(self.db, found.items)
+        rows = [self.row(r, traffic.get(r.id)) for r in found.items]
+        targets = self.targets(app)
+
+        if page is None:
+            return Deployments(targets=targets, deployments=rows, error=error)
+
+        return DeploymentsPage(
+            targets=targets,
+            deployments=rows,
             error=error,
+            total=found.total,
+            page=found.page,
+            per=found.per,
         )
 
-    def row(self, found: Deployment) -> DeploymentRow:
+    @staticmethod
+    def row(found: Deployment, traffic: dict[str, Any] | None) -> DeploymentRow:
         row = DeploymentRow.model_validate(found, from_attributes=True)
-        traffic = traffic_for(self.db, found)
 
         if traffic is not None:
             row.traffic = Traffic.model_validate(traffic)
@@ -126,19 +150,6 @@ class DeploymentRecords:
         self.verify(app, config)
 
         return row
-
-    def list(self, app_id: str, limit: int = 200) -> list[Deployment]:
-        return list(
-            self.db.scalars(
-                select(Deployment)
-                .where(Deployment.app_id == app_id)
-                .order_by(
-                    Deployment.started_at.desc().nullslast(),
-                    Deployment.synced_at.desc(),
-                )
-                .limit(limit)
-            )
-        )
 
     def _upsert(
         self,

@@ -74,10 +74,9 @@ def job(
     if found is None or not _visible(caller, directory, found):
         raise HTTPException(404, "no such job")
 
-    return _out(
-        directory,
-        {**JobQueue.view(found, queue.live_kinds()), "waiting": queue.waiting(found)},
-    )
+    view = {**JobQueue.view(found, queue.live_kinds()), "waiting": queue.waiting(found)}
+
+    return _out(view, _users(directory, [view]))
 
 
 class LogLine(BaseModel):
@@ -151,11 +150,14 @@ def _visible(caller: Caller, directory: ProjectsRepoDep, job: Job) -> bool:
     )
 
 
-def _out(directory: ProjectsRepoDep, view: dict) -> JobOut:
-    user_id = view.pop("user_id", None)
-    user = directory.db.get(User, user_id) if user_id else None
+def _users(directory: ProjectsRepoDep, views: list[dict]) -> dict[str, User]:
+    return directory.users_by_id({v["user_id"] for v in views if v.get("user_id")})
 
-    return JobOut(**view, by=people.label(user))
+
+def _out(view: dict, users: dict[str, User]) -> JobOut:
+    user_id = view.pop("user_id", None)
+
+    return JobOut(**view, by=people.label(users.get(user_id) if user_id else None))
 
 
 @router.get("/jobs")
@@ -183,11 +185,14 @@ def jobs(
     live = queue.live_kinds()
     page, per, offset = page_bounds(page, limit or per)
 
+    views = [
+        JobQueue.view(j, live)
+        for j in queue.for_app(found[0].id, limit=per, kinds=wanted, offset=offset)
+    ]
+    users = _users(directory, views)
+
     return JobPage(
-        items=[
-            _out(directory, JobQueue.view(j, live))
-            for j in queue.for_app(found[0].id, limit=per, kinds=wanted, offset=offset)
-        ],
+        items=[_out(v, users) for v in views],
         total=queue.count_for_app(found[0].id, kinds=wanted),
         page=page,
         per=per,

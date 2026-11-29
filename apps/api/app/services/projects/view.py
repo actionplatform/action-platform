@@ -1,8 +1,10 @@
 """The projects a caller sees — those their teams own, every one for an owner or admin — each with its team, the apps within reach, the caller's role and permissions on it, when it last moved and whether it is being torn down."""
 
-from app.core.db.models import Organization, Project
+from app.core.db.models import App, Organization, Project, Team
+from app.repositories.pagination import paginate
 from app.repositories.projects import ProjectsRepository
 from app.schemas import common, projects as schemas
+from app.schemas.common import Page
 from app.services.access.caller import Caller
 from app.services.jobs import JobQueue
 
@@ -13,33 +15,61 @@ class ProjectView:
         self.queue = queue
 
     def rows(
-        self, caller: Caller, org: Organization, tag: bool = False
-    ) -> list[schemas.ProjectRow]:
-        """The organization's projects within the caller's reach; `tag` names the organization on each row."""
-        tearing = self.queue.projects_being_destroyed(org.id)
+        self, caller: Caller, org: Organization, page: int | None = None, per: int = 10
+    ) -> Page[schemas.ProjectRow]:
+        """The organization's projects within the caller's reach."""
+        return self._listed(caller, [org], False, page, per)
 
-        return [
-            self._row(caller, org, p, tag, p.id in tearing)
-            for p in self.directory.projects_of(org.id, caller.project_id)
-            if caller.reaches(p)
-        ]
-
-    def across(self, caller: Caller) -> list[schemas.ProjectRow]:
+    def across(
+        self, caller: Caller, page: int | None = None, per: int = 10
+    ) -> Page[schemas.ProjectRow]:
         """Every project of every organization the caller belongs to, each row tagged with its organization."""
-        return [
-            row for o, _ in caller.organizations for row in self.rows(caller, o, True)
-        ]
+        return self._listed(
+            caller, [o for o, _ in caller.organizations], True, page, per
+        )
 
-    def _row(
+    def _listed(
         self,
         caller: Caller,
-        org: Organization,
-        project: Project,
+        orgs: list[Organization],
         tag: bool,
+        page: int | None,
+        per: int,
+    ) -> Page[schemas.ProjectRow]:
+        ids = [o.id for o in orgs]
+        found: Page[Project] = paginate(
+            self.directory.db,
+            self.directory.reachable(caller.project_reach(ids)),
+            page,
+            per,
+        )
+        by_org = {o.id: o for o in orgs}
+        teams = self.directory.teams_in(ids)
+        apps = self.directory.apps_by_project(
+            [p.id for p in found.items], caller.app_id
+        )
+        tearing = self.queue.projects_being_destroyed(ids)
+
+        return found.map(
+            lambda p: self._row(
+                caller,
+                by_org[p.organization_id] if tag else None,
+                p,
+                teams.get(p.team_id) if p.team_id else None,
+                apps.get(p.id, []),
+                p.id in tearing,
+            )
+        )
+
+    @staticmethod
+    def _row(
+        caller: Caller,
+        org: Organization | None,
+        project: Project,
+        team: Team | None,
+        apps: list[App],
         tearing_down: bool,
     ) -> schemas.ProjectRow:
-        team = self.directory.team(org.id, project.team_id) if project.team_id else None
-        apps = self.directory.apps_of(project.id, caller.app_id)
         moments = [project.created_at] + [
             m for a in apps for m in (a.created_at, a.last_synced_at) if m
         ]
@@ -60,7 +90,7 @@ class ProjectView:
                 )
                 for a in apps
             ],
-            organization=common.Named(id=org.id, name=org.name) if tag else None,
+            organization=common.Named(id=org.id, name=org.name) if org else None,
             created_at=project.created_at,
             updated_at=max(moments),
             tearing_down=tearing_down,

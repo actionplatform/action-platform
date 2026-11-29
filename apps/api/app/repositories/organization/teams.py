@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 
 from action_platform.core.access import ADMIN_ROLES, ORG_ROLES, TEAM_ROLES
 from app.core.db.models import (
@@ -28,14 +28,37 @@ class TeamsReads(DirectoryBase):
             )
         )
 
-    def teams_of(self, organization_id: str) -> list[Team]:
-        return list(
-            self.db.scalars(
-                select(Team)
-                .where(Team.organization_id == organization_id)
-                .order_by(Team.name)
-            )
+    @staticmethod
+    def teams_listing(organization_id: str) -> Select[tuple[Team]]:
+        return (
+            select(Team)
+            .where(Team.organization_id == organization_id)
+            .order_by(Team.name)
         )
+
+    def teams_of(self, organization_id: str) -> list[Team]:
+        return list(self.db.scalars(self.teams_listing(organization_id)))
+
+    def teams_in(self, organization_ids: list[str]) -> dict[str, Team]:
+        """team id → team, for every team of the organizations."""
+        if not organization_ids:
+            return {}
+
+        return {
+            team.id: team
+            for team in self.db.scalars(
+                select(Team).where(Team.organization_id.in_(organization_ids))
+            )
+        }
+
+    def users_by_id(self, user_ids: set[str]) -> dict[str, User]:
+        if not user_ids:
+            return {}
+
+        return {
+            user.id: user
+            for user in self.db.scalars(select(User).where(User.id.in_(user_ids)))
+        }
 
     def team_members_of(self, team_id: str) -> list[User]:
         return [user for user, _ in self.team_roster(team_id)]
@@ -50,6 +73,37 @@ class TeamsReads(DirectoryBase):
         ).all()
 
         return [(user, role) for user, role in rows]
+
+    def rosters_of(self, team_ids: list[str]) -> dict[str, list[tuple[User, str]]]:
+        """team id → each member with their role in it, by name; one query for every team."""
+        found: dict[str, list[tuple[User, str]]] = {}
+
+        if not team_ids:
+            return found
+
+        for team_id, user, role in self.db.execute(
+            select(TeamMember.team_id, User, TeamMember.role)
+            .join(User, User.id == TeamMember.user_id)
+            .where(TeamMember.team_id.in_(team_ids))
+            .order_by(User.name)
+        ):
+            found.setdefault(team_id, []).append((user, role))
+
+        return found
+
+    def projects_by_team(self, team_ids: list[str]) -> dict[str, list[Project]]:
+        """team id → the projects it owns, by name; one query for every team."""
+        found: dict[str, list[Project]] = {}
+
+        if not team_ids:
+            return found
+
+        for project in self.db.scalars(
+            select(Project).where(Project.team_id.in_(team_ids)).order_by(Project.name)
+        ):
+            found.setdefault(project.team_id or "", []).append(project)
+
+        return found
 
     def team_projects_of(self, team_id: str) -> list[Project]:
         return list(

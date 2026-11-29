@@ -24,7 +24,7 @@ from app.api.dependencies.services import get_config_store
 from app.repositories.configuration.config_store import ConfigStore
 from app.schemas import common, projects as schemas
 from app.schemas.briefs import BriefView
-from app.schemas.common import Page, paged
+from app.schemas.common import Page, answered
 from app.services.access.job_dispatcher import JobDispatcher
 from app.services.projects.context_prompt import ProjectContext
 
@@ -42,10 +42,13 @@ def projects(
 ) -> list[schemas.ProjectRow] | Page[schemas.ProjectRow]:
     org = requested_org(caller, x_organization, organization)
 
-    if org is None:
-        return paged(view.across(caller), page, per)
+    found = (
+        view.across(caller, page, per)
+        if org is None
+        else view.rows(caller, org, page, per)
+    )
 
-    return paged(view.rows(caller, org), page, per)
+    return answered(found, page)
 
 
 @router.get(
