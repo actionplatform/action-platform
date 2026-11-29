@@ -236,7 +236,7 @@ class SourceGitlab(SourceHost):
     ) -> MergeRef:
         if method == "rebase":
             raise ProviderError(
-                "GitLab merges with the project's own merge method: set [gitflow] merge to merge or squash"
+                "GitLab merges with the project's own merge method: set this kind to merge or squash in [gitflow.merge]"
             )
 
         data = (

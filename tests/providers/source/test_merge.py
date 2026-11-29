@@ -192,7 +192,9 @@ class GitlabMergeTest(unittest.TestCase):
 
         with (
             mock.patch.object(rest, "call", calls),
-            self.assertRaisesRegex(ProviderError, "merge or squash"),
+            self.assertRaisesRegex(
+                ProviderError, r"merge or squash in \[gitflow\.merge\]"
+            ),
         ):
             self.host.merge_pull_request("acme/x", 7, "rebase", "abc")
 
