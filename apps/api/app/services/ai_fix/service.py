@@ -37,6 +37,7 @@ from app.services.ai.factory import ProviderFactory
 from app.services.ai_fix.ci_mode import CiMode, HostFactory, build_host
 from app.services.ai_fix.resume import ATTEMPT, CHECK, CiResume
 from app.services.ai_fix.sandbox import SandboxConfig, open_sandbox
+from app.services.ai_fix.start import Starter
 from app.services.ai_fix.titles import CI, KINDS, SECURITY, title_of
 from app.services.integrations.hosts import HostCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
@@ -142,7 +143,7 @@ def body_of(
     return "\n".join(lines) + "\n"
 
 
-class AiFix:
+class AiFix(Starter):
     def __init__(
         self,
         database: Database,

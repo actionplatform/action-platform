@@ -8,6 +8,7 @@ from app.core.auth.secrets import same_setup_token
 from app.core.db.models import (
     Account,
     Invitation,
+    Organization,
     Session,
     User,
 )
@@ -27,6 +28,9 @@ from app.services.auth.errors import (
 class Accounts(AuthBase):
     def user_count(self) -> int:
         return self.db.scalar(select(func.count()).select_from(User)) or 0
+
+    def organization_count(self) -> int:
+        return self.db.scalar(select(func.count()).select_from(Organization)) or 0
 
     def setup_token(self) -> str:
         """`AP_SETUP_TOKEN` when set, otherwise the one derived from the auth secret."""

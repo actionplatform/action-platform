@@ -1,23 +1,21 @@
 """Whether a release of an app can reach a stage: what the worker last checked, and a new check on request."""
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Query, Request
 
 from app.api.dependencies import (
     CallerDep,
     DbDep,
     OrgDep,
-    ProjectsRepoDep,
+    ProjectDirectoryDep,
     QueueDep,
+    ScopesDep,
     app_of,
     brief_answer,
     project_of,
 )
-from app.api.dependencies.services import get_config_store
 from app.core.errors import Invalid
-from app.repositories.configuration.config_store import ConfigStore
 from app.schemas import projects as schemas
 from app.services.releases import ReadinessPrompt, ReadinessRequests
-from app.services.scopes import ScopesService
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -30,7 +28,7 @@ def readiness(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     queue: QueueDep,
 ) -> list[schemas.ReadinessRow]:
     project = project_of(writes, caller, org, project_id)
@@ -54,7 +52,7 @@ def readiness_prompt(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     queue: QueueDep,
     db: DbDep,
     stage: str | None = Query(None, max_length=255),
@@ -77,14 +75,13 @@ def check_readiness(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     queue: QueueDep,
-    db: DbDep,
-    configs: ConfigStore = Depends(get_config_store),
+    scopes_of: ScopesDep,
 ) -> schemas.ReadinessQueued:
     project = project_of(writes, caller, org, project_id, "app.release")
     app = app_of(writes, caller, project, app_id)
-    scopes = ScopesService(db, configs).names(app)
+    scopes = scopes_of.names(app)
 
     if body.stage and body.stage not in scopes:
         raise Invalid(

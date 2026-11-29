@@ -5,43 +5,36 @@ from fastapi import APIRouter, Request
 from action_platform.runtime.settings import settings
 from app.api.dependencies import (
     CallerDep,
-    DbDep,
     IntegrationsDep,
     OrgDep,
-    QueueDep,
+    WebhooksDep,
     allowed,
 )
-from app.repositories.workspace.source import get_registry
 from app.schemas import integrations as schemas
-from app.services.integrations.webhooks import Webhooks
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
 
 @router.post("/webhooks/github-app", status_code=202)
 async def receive_app(
-    request: Request, db: DbDep, queue: QueueDep
+    request: Request, webhooks: WebhooksDep
 ) -> schemas.WebhookReceived:
     """The platform's GitHub App calls this for every installation; the signature is the only credential."""
     body = await request.body()
     headers = {k.lower(): v for k, v in request.headers.items()}
-    result = Webhooks(db, request.app.state.sealer, get_registry(), queue).receive_app(
-        headers, body
-    )
+    result = webhooks.receive_app(headers, body)
 
     return schemas.WebhookReceived(**result)
 
 
 @router.post("/webhooks/{host_id}", status_code=202)
 async def receive(
-    host_id: str, request: Request, db: DbDep, queue: QueueDep
+    host_id: str, request: Request, webhooks: WebhooksDep
 ) -> schemas.WebhookReceived:
     """The code host calls this; the signature or token in the headers is the only credential."""
     body = await request.body()
     headers = {k.lower(): v for k, v in request.headers.items()}
-    result = Webhooks(db, request.app.state.sealer, get_registry(), queue).receive(
-        host_id, headers, body
-    )
+    result = webhooks.receive(host_id, headers, body)
 
     return schemas.WebhookReceived(**result)
 

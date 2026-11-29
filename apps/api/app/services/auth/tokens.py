@@ -12,6 +12,9 @@ from app.core.auth import jwt
 from app.core.db.models import (
     ApiToken,
     ApiTokenClient,
+    App,
+    Organization,
+    Project,
     Session,
 )
 from app.services.auth.base import (
@@ -184,6 +187,15 @@ class Tokens(AuthBase):
             )
         elif (moment - seen.last_seen_at).total_seconds() > 60:
             seen.last_seen_at = moment
+
+    def target_name(self, kind: str, id: str | None) -> str | None:
+        """The name of the organization, project or app a token is limited to; None when it names none or the row is gone."""
+        model = {"organization": Organization, "project": Project, "app": App}[kind]
+
+        if not id:
+            return None
+
+        return self.db.scalar(select(model.name).where(model.id == id))
 
     def tokens_of(
         self, user_id: str, organization_id: str | None = None

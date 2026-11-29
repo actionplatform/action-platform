@@ -9,10 +9,10 @@ from app.api.routes.auth.support import (
     current_session,
     organization_out,
 )
-from app.core.db.models import (
+from app.schemas import auth as schemas
+from app.services.entities import (
     Session,
 )
-from app.schemas import auth as schemas
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 

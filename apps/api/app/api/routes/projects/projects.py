@@ -1,16 +1,15 @@
 """Projects: listing, creation, team assignment, deletion."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Request, Response
 
-from action_platform.core.access import can
 from app.api.dependencies import (
     CallerDep,
-    DbDep,
     LegacyOrganizationQuery,
     OrganizationHeader,
     OrgDep,
+    ProjectContextDep,
+    ProjectDirectoryDep,
     ProjectsDep,
-    ProjectsRepoDep,
     ProjectViewDep,
     QueueDep,
     allowed,
@@ -20,13 +19,10 @@ from app.api.dependencies import (
     requested_org,
     required_org,
 )
-from app.api.dependencies.services import get_config_store
-from app.repositories.configuration.config_store import ConfigStore
 from app.schemas import common, projects as schemas
 from app.schemas.briefs import BriefView
 from app.schemas.common import Page, answered
 from app.services.access.job_dispatcher import JobDispatcher
-from app.services.projects.context_prompt import ProjectContext
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -61,60 +57,26 @@ def project_context_prompt(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
-    db: DbDep,
-    configs: ConfigStore = Depends(get_config_store),
+    writes: ProjectDirectoryDep,
+    context: ProjectContextDep,
 ):
     """A self-contained Markdown brief to start work on the project: its apps with type, stack and repository, how they relate, what runs where, open vulnerabilities per app, recent activity and the git-flow rules; only the apps within the caller's reach. text/markdown, or `{markdown}` when the caller accepts JSON."""
     project = project_of(writes, caller, org, project_id)
     apps = [a for a in writes.apps_of(project.id) if caller.reaches(project, a.id)]
-    markdown = ProjectContext(db, configs).build(project, apps)
+    markdown = context.build(project, apps)
 
     return brief_answer(request, markdown, BriefView)
-
-
-def owning_team(
-    caller: CallerDep, directory: ProjectsRepoDep, org, team_id: str | None
-) -> str | None:
-    """The team a project is given to: any team, or none, for an owner or admin; a team the caller maintains otherwise."""
-    if caller.project_id or caller.app_id:
-        raise HTTPException(
-            403, "a token limited to a project or app cannot manage projects"
-        )
-
-    team = directory.team(org.id, team_id) if team_id else None
-
-    if team_id and team is None:
-        raise HTTPException(404, "team not found")
-
-    if caller.is_admin(org.id):
-        allowed(caller, org, "project.manage")
-
-        return team.id if team else None
-
-    if team is None:
-        raise HTTPException(422, "pick the team that owns the project")
-
-    if not can(caller.teams.get(team.id), "project.manage"):
-        raise HTTPException(403, "only a maintainer of the team can give it a project")
-
-    ok, why = caller.allows(None, "project.manage")
-
-    if not ok:
-        raise HTTPException(403, why)
-
-    return team.id
 
 
 @router.post("/projects", status_code=201)
 def create_project(
     body: schemas.CreateProjectRequest,
     caller: CallerDep,
-    directory: ProjectsRepoDep,
+    directory: ProjectDirectoryDep,
     x_organization: OrganizationHeader = None,
 ) -> common.Created:
     org = required_org(caller, x_organization, None)
-    team_id = owning_team(caller, directory, org, body.team_id)
+    team_id = directory.owning_team(caller, org.id, body.team_id)
     project = directory.create_project(
         org.id, body.name, body.description or "", team_id
     )
@@ -127,7 +89,7 @@ def set_project_team(
     project_id: str,
     body: schemas.ProjectTeam,
     caller: CallerDep,
-    directory: ProjectsRepoDep,
+    directory: ProjectDirectoryDep,
     x_organization: OrganizationHeader = None,
 ) -> common.Ok:
     org = required_org(caller, x_organization, None)
@@ -138,7 +100,7 @@ def set_project_team(
     if not body.team_id:
         allowed(caller, org, "org.manage")
     else:
-        owning_team(caller, directory, org, body.team_id)
+        directory.owning_team(caller, org.id, body.team_id)
 
     directory.assign_project_team(org.id, project.id, body.team_id or None)
 
@@ -149,7 +111,7 @@ def set_project_team(
 def assign_project_team(
     body: schemas.ProjectTeamRequest,
     caller: CallerDep,
-    directory: ProjectsRepoDep,
+    directory: ProjectDirectoryDep,
     x_organization: OrganizationHeader = None,
 ) -> common.Ok:
     return set_project_team(
@@ -170,7 +132,7 @@ def delete_project(
     project_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     projects: ProjectsDep,
     queue: QueueDep,
     response: Response,

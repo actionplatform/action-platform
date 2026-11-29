@@ -1,22 +1,19 @@
 """Organization settings."""
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Response
 
 from app.api.dependencies import (
     CallerDep,
-    DbDep,
-    OrganizationRepoDep,
+    OrganizationDirectoryDep,
+    OrganizationRemovalDep,
     OrgDep,
     QueueDep,
     allowed,
 )
 from app.core.errors import NotFound
-from app.repositories.workspace.registry import Registry
-from app.repositories.workspace.source import get_registry
 from app.schemas import back_merge, common, organization as schemas
 from app.services.access.job_dispatcher import JobDispatcher
 from app.services.organization.naming import OrganizationNaming
-from app.services.organization.removal import OrganizationRemoval
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -26,7 +23,7 @@ def rename_organization(
     body: schemas.OrganizationUpdate,
     org: OrgDep,
     caller: CallerDep,
-    writes: OrganizationRepoDep,
+    writes: OrganizationDirectoryDep,
 ) -> schemas.OrganizationInfo:
     allowed(caller, org, "org.manage")
     renamed = OrganizationNaming(writes).apply(org, body.name, body.slug)
@@ -38,7 +35,7 @@ def rename_organization(
 def git_author(
     org: OrgDep,
     caller: CallerDep,
-    writes: OrganizationRepoDep,
+    writes: OrganizationDirectoryDep,
 ) -> schemas.GitAuthor:
     name, email = writes.git_author_of(org.id)
 
@@ -50,7 +47,7 @@ def set_git_author(
     body: schemas.GitAuthor,
     org: OrgDep,
     caller: CallerDep,
-    writes: OrganizationRepoDep,
+    writes: OrganizationDirectoryDep,
 ) -> schemas.GitAuthor:
     allowed(caller, org, "org.manage")
     name, email = writes.set_git_author(org.id, body.name, body.email)
@@ -62,7 +59,7 @@ def set_git_author(
 def back_merge_mode(
     org: OrgDep,
     caller: CallerDep,
-    writes: OrganizationRepoDep,
+    writes: OrganizationDirectoryDep,
 ) -> back_merge.BackMergeSetting:
     return back_merge.BackMergeSetting(mode=writes.back_merge_of(org.id))
 
@@ -72,7 +69,7 @@ def set_back_merge_mode(
     body: back_merge.BackMergeSetting,
     org: OrgDep,
     caller: CallerDep,
-    writes: OrganizationRepoDep,
+    writes: OrganizationDirectoryDep,
 ) -> back_merge.BackMergeSetting:
     """`auto`: after the stable branch moves, the platform opens the sync pull request into develop and merges it once its gates pass. `manual`: it only opens the pull request and flags it pending."""
     allowed(caller, org, "org.manage")
@@ -88,13 +85,11 @@ def set_back_merge_mode(
 )
 def delete_organization(
     organization_id: str,
-    request: Request,
     response: Response,
     org: OrgDep,
     caller: CallerDep,
-    db: DbDep,
+    removal: OrganizationRemovalDep,
     queue: QueueDep,
-    registry: Registry = Depends(get_registry),
     confirm: str | None = None,
     repositories: bool = False,
     cloud: bool = False,
@@ -106,7 +101,6 @@ def delete_organization(
     if target is None or target.id != org.id:
         raise NotFound("no such organization")
 
-    removal = OrganizationRemoval(db, request.app.state.sealer, registry)
     removal.check(org, caller.user.id, confirm)
 
     if cloud:

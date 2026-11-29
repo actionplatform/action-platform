@@ -49,6 +49,10 @@ class AiSettingsService:
         self.store = store
         self.env = env
 
+    @classmethod
+    def on(cls, db: Any, sealer: Any) -> AiSettingsService:
+        return cls(AiStore(db, sealer))
+
     def view(self, organization_id: str) -> dict[str, Any]:
         row = self.store.of(organization_id)
         used = self.store.usage(organization_id)

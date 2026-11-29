@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from action_platform.core.access import Grant, parse_scopes
 from app.api.dependencies import (
     AuthDep,
-    ProjectsRepoDep,
+    ProjectDirectoryDep,
     org_dict,
 )
 from app.api.routes.auth.support import (
@@ -14,12 +14,12 @@ from app.api.routes.auth.support import (
     token_out,
     user_out,
 )
-from app.core.db.models import (
-    Session,
-)
 from app.schemas import auth as schemas
 from app.schemas.common import AppRef, Named, Page, paged
 from app.services.auth.errors import Unauthenticated
+from app.services.entities import (
+    Session,
+)
 from app.services.organization.sessions import TokenMinter
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -29,7 +29,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 def issue_token(
     body: schemas.IssueTokenRequest,
     auth: AuthDep,
-    directory: ProjectsRepoDep,
+    directory: ProjectDirectoryDep,
     session: Session = Depends(current_session),
 ) -> schemas.TokenIssued:
     grant = Grant.parse(body.scope)

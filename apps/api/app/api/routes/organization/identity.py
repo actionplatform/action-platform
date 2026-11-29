@@ -12,7 +12,7 @@ from app.api.dependencies import (
     AuthDep,
     CallerDep,
     OrganizationHeader,
-    ProjectsRepoDep,
+    ProjectDirectoryDep,
     org_dict,
     requested_org,
     team_role,
@@ -25,7 +25,7 @@ router = APIRouter(prefix="/api/v1", tags=["identity"])
 
 
 def teams_of(
-    caller: CallerDep, directory: ProjectsRepoDep, organization_id: str
+    caller: CallerDep, directory: ProjectDirectoryDep, organization_id: str
 ) -> list[schemas.TeamRole]:
     """The caller's teams in the organization, each with their role there."""
     roles = caller.team_roles_in(organization_id)
@@ -40,7 +40,7 @@ def teams_of(
 @router.get("/me")
 def me(
     caller: CallerDep,
-    directory: ProjectsRepoDep,
+    directory: ProjectDirectoryDep,
     x_organization: OrganizationHeader = None,
 ) -> schemas.Me:
     """Who is calling: the organization role, each team with its role, the organization-wide permissions (project permissions come with each project) and what the token limits."""
@@ -89,7 +89,7 @@ def access(
 @router.get("/organizations")
 def organizations(
     caller: CallerDep,
-    directory: ProjectsRepoDep,
+    directory: ProjectDirectoryDep,
 ) -> list[schemas.OrganizationRow]:
     return [
         schemas.OrganizationRow(
@@ -113,7 +113,7 @@ def issue(
     body: schemas.IssueRequest,
     caller: CallerDep,
     auth: AuthDep,
-    directory: ProjectsRepoDep,
+    directory: ProjectDirectoryDep,
 ) -> schemas.Issued:
     minted = TokenMinter(auth, directory).mint(caller, body.scope, body.name)
     organization, project, app = minted.organization, minted.project, minted.app

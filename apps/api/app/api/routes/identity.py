@@ -2,7 +2,13 @@
 
 from fastapi import APIRouter, HTTPException, Request
 
-from app.api.dependencies import CallerDep, OrgDep, ProjectsRepoDep, app_of, project_of
+from app.api.dependencies import (
+    CallerDep,
+    OrgDep,
+    ProjectDirectoryDep,
+    app_of,
+    project_of,
+)
 from app.schemas import identity as schemas
 from app.services.identity import TTL, IdentityIssuer, subject_for
 
@@ -34,7 +40,7 @@ def identity_token(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    directory: ProjectsRepoDep,
+    directory: ProjectDirectoryDep,
 ) -> schemas.IdentityToken:
     """A short-lived token about the caller's organization (and project, app) for `audience` — what a local `action-platform deploy` hands to `sts assume-role-with-web-identity`."""
     project = (

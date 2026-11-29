@@ -1,6 +1,5 @@
 """Jobs the API queued for the worker."""
 
-import json
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -8,16 +7,15 @@ from pydantic import BaseModel
 
 from app.api.dependencies import (
     CallerDep,
-    ProjectsRepoDep,
+    ProjectDirectoryDep,
     QueueDep,
 )
-from app.core.db.models import Job
-from app.core.db.models.auth import User
 from app.core.shared import people
 from app.schemas.common import UtcDateTime, page_bounds
-from app.services.access.caller import Caller
+from app.services.entities import User
 from app.services.jobs import JobQueue
 from app.services.jobs.logs import JobLogs
+from app.services.jobs.visibility import visible_to
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -53,7 +51,7 @@ class JobPage(BaseModel):
 def jobs_page(
     app: str,
     caller: CallerDep,
-    directory: ProjectsRepoDep,
+    directory: ProjectDirectoryDep,
     queue: QueueDep,
     kinds: str = "deploy,destroy",
     page: int = 1,
@@ -66,12 +64,12 @@ def jobs_page(
 def job(
     id: str,
     caller: CallerDep,
-    directory: ProjectsRepoDep,
+    directory: ProjectDirectoryDep,
     queue: QueueDep,
 ) -> JobOut:
     found = queue.get(id)
 
-    if found is None or not _visible(caller, directory, found):
+    if found is None or not visible_to(caller, directory, found):
         raise HTTPException(404, "no such job")
 
     view = {**JobQueue.view(found, queue.live_kinds()), "waiting": queue.waiting(found)}
@@ -100,14 +98,14 @@ def job_logs(
     id: str,
     request: Request,
     caller: CallerDep,
-    directory: ProjectsRepoDep,
+    directory: ProjectDirectoryDep,
     queue: QueueDep,
     after: int = 0,
     limit: int = 1000,
 ) -> JobLogsOut:
     found = queue.get(id)
 
-    if found is None or not _visible(caller, directory, found):
+    if found is None or not visible_to(caller, directory, found):
         raise HTTPException(404, "no such job")
 
     logs = JobLogs(request.app.state.db)
@@ -121,36 +119,7 @@ def job_logs(
     )
 
 
-def _visible(caller: Caller, directory: ProjectsRepoDep, job: Job) -> bool:
-    """A job exists for the caller when its app's or project's project does; one about neither, or about one already gone, for an owner, an admin or whoever queued it."""
-    if not job.organization_id:
-        return True
-
-    if caller.member_of(job.organization_id) is None:
-        return False
-
-    try:
-        payload = json.loads(job.payload or "{}")
-    except ValueError:
-        payload = {}
-
-    found = directory.app_by_id(job.app_id) if job.app_id else None
-    project = (
-        found[1]
-        if found
-        else directory.project(job.organization_id, payload.get("project_id") or "")
-    )
-
-    if project is not None:
-        return caller.reaches(project, found[0].id if found else None)
-
-    return caller.is_admin(job.organization_id) or (
-        payload.get("user_id") == caller.user.id
-        and not (caller.project_id or caller.app_id)
-    )
-
-
-def _users(directory: ProjectsRepoDep, views: list[dict]) -> dict[str, User]:
+def _users(directory: ProjectDirectoryDep, views: list[dict]) -> dict[str, User]:
     return directory.users_by_id({v["user_id"] for v in views if v.get("user_id")})
 
 
@@ -164,7 +133,7 @@ def _out(view: dict, users: dict[str, User]) -> JobOut:
 def jobs(
     app: str,
     caller: CallerDep,
-    directory: ProjectsRepoDep,
+    directory: ProjectDirectoryDep,
     queue: QueueDep,
     kinds: str | None = None,
     page: int = 1,
