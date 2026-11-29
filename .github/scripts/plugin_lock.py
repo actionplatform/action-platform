@@ -1,8 +1,9 @@
 import json
 import re
 import sys
-import tomllib
 import urllib.request
+
+import tomllib
 
 INDEX = "https://raw.githubusercontent.com/actionplatform/plugins-index/main/index.json"
 
