@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
-from sqlalchemy import or_, select
+from dataclasses import dataclass
+
+from sqlalchemy import Select, false, or_, select
 
 from app.core.db.models import (
     App,
+    Organization,
     Project,
 )
 from app.core.shared.clock import now
@@ -16,7 +19,61 @@ from app.repositories.base import (
 )
 
 
+@dataclass(frozen=True)
+class ProjectReach:
+    """The projects a caller reaches: in `organizations`, every one of those they administer and, elsewhere, those their `teams` own; only `project_id` when a token is limited to it."""
+
+    organizations: frozenset[str]
+    administered: frozenset[str]
+    teams: frozenset[str]
+    project_id: str | None = None
+
+
 class ProjectsReads(DirectoryBase):
+    @staticmethod
+    def reachable(reach: ProjectReach) -> Select[tuple[Project]]:
+        """The projects within `reach`, by organization name then project name."""
+        query = (
+            select(Project)
+            .join(Organization, Organization.id == Project.organization_id)
+            .where(
+                Project.organization_id.in_(reach.organizations),
+                or_(
+                    Project.organization_id.in_(reach.administered),
+                    Project.team_id.in_(reach.teams) if reach.teams else false(),
+                ),
+            )
+            .order_by(Organization.name, Project.name)
+        )
+
+        if reach.project_id:
+            query = query.where(Project.id == reach.project_id)
+
+        return query
+
+    def apps_by_project(
+        self, project_ids: list[str], app_id: str | None = None
+    ) -> dict[str, list[App]]:
+        """project id → its apps, newest first; only `app_id` when given."""
+        found: dict[str, list[App]] = {}
+
+        if not project_ids:
+            return found
+
+        query = (
+            select(App)
+            .where(App.project_id.in_(project_ids))
+            .order_by(App.created_at.desc())
+        )
+
+        if app_id:
+            query = query.where(App.id == app_id)
+
+        for app in self.db.scalars(query):
+            found.setdefault(app.project_id, []).append(app)
+
+        return found
+
     def projects_of(
         self, organization_id: str, project_id: str | None = None
     ) -> list[Project]:

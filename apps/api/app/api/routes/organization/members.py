@@ -17,7 +17,8 @@ from app.api.dependencies import (
 )
 from app.core.errors import Forbidden, Invalid
 from app.schemas import common, organization as schemas
-from app.schemas.common import Page, paged
+from app.schemas.common import Page, answered, paged
+from app.services.organization.teams import TeamView
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -33,34 +34,7 @@ def teams(
 ) -> list[schemas.TeamRow] | Page[schemas.TeamRow]:
     org = required_org(caller, x_organization, organization)
 
-    return paged(
-        [
-            schemas.TeamRow(
-                id=t.id,
-                name=t.name,
-                slug=t.slug,
-                description=t.description,
-                members=[
-                    schemas.TeamMemberRow(
-                        userId=u.id,
-                        name=u.name,
-                        email=u.email,
-                        role=role,
-                        role_label=ROLE_LABELS.get(role, role),
-                    )
-                    for u, role in directory.team_roster(t.id)
-                ],
-                projects=[
-                    common.Named(id=p.id, name=p.name)
-                    for p in directory.team_projects_of(t.id)
-                    if caller.reaches(p)
-                ],
-            )
-            for t in directory.teams_of(org.id)
-        ],
-        page,
-        per,
-    )
+    return answered(TeamView(directory).rows(caller, org, page, per), page)
 
 
 @router.get("/members")
