@@ -20,7 +20,7 @@ from action_platform.remote.schemas.ai import (
     AiTaskStarted,
     AiTaskUsage,
 )
-from action_platform.remote.schemas.ai_fix import AiFixQueued
+from action_platform.remote.schemas.ai_fix import AiFixQueued, AiFixRun
 from action_platform.remote.schemas.apps import (
     AppAdded,
     AppDetail,
@@ -165,6 +165,7 @@ __all__ = [
     "AiTaskUsage",
     "AcceptedRiskView",
     "AiFixQueued",
+    "AiFixRun",
     "AppProduction",
     "AppSecurity",
     "AppSecurityList",

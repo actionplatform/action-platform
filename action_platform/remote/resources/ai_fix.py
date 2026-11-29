@@ -1,9 +1,9 @@
-"""Fix with AI: the organization's model fixes an app in a sandbox and the platform opens the pull request when the app's tests pass."""
+"""Fix with AI: start the organization's model on an app, and read how a run stands."""
 
 from __future__ import annotations
 
 from action_platform.remote.resources.base import Resource, _as
-from action_platform.remote.schemas import AiFixQueued
+from action_platform.remote.schemas import AiFixQueued, AiFixRun
 
 
 class AiFixAPI(Resource):
@@ -22,6 +22,23 @@ class AiFixAPI(Resource):
                 "POST",
                 f"projects/{project}/apps/{app}/ai-fix",
                 {"kind": kind, "run": run, "job": job},
+                organization,
+            ),
+        )
+
+    def ai_fix_run(
+        self,
+        project: str,
+        app: str,
+        job_id: str,
+        organization: str | None = None,
+    ) -> AiFixRun:
+        return _as(
+            AiFixRun,
+            self._call(
+                "GET",
+                f"projects/{project}/apps/{app}/ai-fix/{job_id}",
+                None,
                 organization,
             ),
         )

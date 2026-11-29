@@ -24,6 +24,7 @@ SINCE: dict[str, str] = {
     "add_service": "0.5.0",
     "add_team_member": "0.6.8",
     "adoption_prompt": "0.49.0",
+    "ai_fix_run": "0.52.0",
     "app_branches": "0.3.0",
     "app_commits": "0.3.0",
     "app_context_prompt": "0.49.0",

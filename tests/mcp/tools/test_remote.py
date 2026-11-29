@@ -112,7 +112,18 @@ CI = {"link": {"kind": "jenkins", "ci_host_id": "c1", "job": "app"}, "runs": []}
 QUEUED = {"job": "j1", "poll": "/api/v1/jobs/j1", "status": "queued"}
 SHAPES.update(
     {
-        "fix_with_ai": {"job_id": "j1"},
+        "fix_with_ai": {"job_id": "j1", "mode": "ci", "status": "queued"},
+        "ai_fix_run": {
+            "job_id": "j1",
+            "app_id": "d1",
+            "kind": "security_fix_ai",
+            "mode": "ci",
+            "status": "waiting_ci",
+            "attempt": 1,
+            "max_attempts": 3,
+            "usage": {"input_tokens": 1, "output_tokens": 1},
+            "created_at": "2026-11-29T06:00:00",
+        },
         "scopes": SCOPES,
         "create_scope": SCOPES,
         "update_scope": SCOPES,
@@ -253,6 +264,13 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         {"project": "p1", "app": "a1", "kind": "ci", "run": 12, "job": "ci.yml"},
         "fix_with_ai",
         ("p1", "d1", "ci_fix_ai", 12, "ci.yml", None),
+        {},
+    ),
+    (
+        "ai_fix_run",
+        {"project": "shop", "app": "orders", "job_id": "j1"},
+        "ai_fix_run",
+        ("p1", "d1", "j1", None),
         {},
     ),
     (
@@ -1184,7 +1202,7 @@ CONCERNS = {
         "security_fix_prompt",
         "open_security_fix_pr",
     },
-    "ai_fix": {"fix_with_ai"},
+    "ai_fix": {"fix_with_ai", "ai_fix_run"},
     "directory": {
         "whoami",
         "list_organizations",
