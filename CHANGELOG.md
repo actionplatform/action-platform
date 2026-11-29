@@ -1,3 +1,18 @@
+## v0.55.0 — 2026-11-29
+
+### Features
+- **core:** sync branch rules: `chore/sync-<main>-<version or sha>` targets develop only and merges with a merge commit; a release from a branch that lacks commits of the stable branch is refused with them listed; the git-flow audit reports `stable` and `behind` (#1237)
+- **core:** start a branch at a commit through the GitHub and GitLab APIs, and the files a sync of the stable branch conflicts on (#1238)
+- **scaffold:** a cloud can exclude a template with a reason: the matrix does not offer it and applying the overlay is refused with the reason (#1280)
+- **mcp:** `apply_overlay` and `change_run`: apply an overlay or pending changes, automatic or step by step, and follow the run (#1230)
+- **mcp:** `sync_develop` brings the stable branch back into develop; `gitflow_audit` names `stable` and `behind` (#1240)
+- **mcp:** `insights` and the `action-platform insights` command read the management dashboard: overview, delivery and risk (#1279)
+
+### Fixes
+- **rollout:** blue-green moves 10% every 60 seconds by default (#1236)
+- **core:** a declared deploy target with no installed provider names the plugin to install (#1231)
+- **mcp:** `job_status` and `job_logs` take `id` like the other tools (#1260)
+
 ## v0.54.0 — 2026-11-29
 
 ### Features
