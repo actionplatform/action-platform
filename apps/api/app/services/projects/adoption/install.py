@@ -17,8 +17,12 @@ from action_platform.core.files import CONFIG_FILE, LAST_VERSION_FILE
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.flow.workflow import branch_name
 from action_platform.core.manifest import Manifest
-from action_platform.core.scaffold.installer import EMPTY, Plan
-from action_platform.core.scaffold.language import detect_language
+from action_platform.core.scaffold.installer import (
+    LANGUAGE_OPTIONAL,
+    NONE,
+    Plan,
+    resolve_language,
+)
 from action_platform.core.wiring import wired
 from app.core.db.database import Database
 from app.core.errors import NotFound
@@ -33,8 +37,6 @@ log = logging.getLogger("action_platform.adoption")
 MESSAGE = "chore(platform): install the platform"
 UPDATE_MESSAGE = "chore(platform): update the platform settings"
 SETTINGS = ("type", "language", "ci")
-
-WITHOUT_LANGUAGE = (EMPTY, "automation")
 PERMISSION = ("permission", "denied", "403", "forbidden", "not granted")
 
 
@@ -111,7 +113,7 @@ def changes_of(
 
         wanted = getattr(options, key) or ""
 
-        if key == "language" and wanted == "none":
+        if key == "language" and wanted == NONE:
             wanted = ""
 
         if wanted != current[key]:
@@ -302,11 +304,13 @@ class BulkInstall:
             if current is not None:
                 return self._update(target, options, repo, flow, base, current, changes)
 
-            language = options.language or (
-                "" if options.type == EMPTY else detect_language(root)
-            )
+            language = resolve_language(root, options.type, options.language)
 
-            if not language and options.type not in WITHOUT_LANGUAGE:
+            if (
+                not language
+                and not options.language
+                and options.type not in LANGUAGE_OPTIONAL
+            ):
                 raise NotAdoptable(
                     "unknown language: pick one, or none to install without the quality config"
                 )
@@ -314,7 +318,7 @@ class BulkInstall:
             installer = wired.installer(
                 root,
                 type_=options.type,
-                language=language or "none",
+                language=language or NONE,
                 ci=options.ci,
                 name=target.name,
             )
@@ -353,7 +357,7 @@ class BulkInstall:
         installer = wired.installer(
             root,
             type_=wanted["type"] or options.type,
-            language=wanted["language"] or "none",
+            language=wanted["language"] or NONE,
             ci=wanted["ci"] or None,
             name=target.name,
         )

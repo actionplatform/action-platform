@@ -28,6 +28,8 @@ MARKERS = [
     ("tsconfig.json", "node"),
 ]
 
+SHELL = "shell"
+
 EXTENSIONS = {
     ".py": "python",
     ".go": "go",
@@ -46,7 +48,7 @@ EXTENSIONS = {
     ".swift": "swift",
     ".scala": "scala",
     ".sc": "scala",
-    ".sh": "shell",
+    ".sh": SHELL,
 }
 
 SHEBANG = re.compile(rb"^#!\S*(?:/|\s)(?:env\s+)?bash(?:\s|$)")
@@ -66,17 +68,12 @@ SKIP_DIRS = {
     ".venv",
     "venv",
     "target",
-}
-
-IGNORED_DIRS = {
     "tests",
     "test",
     "fixtures",
     "__fixtures__",
     "testdata",
     "examples",
-    "vendor",
-    "node_modules",
 }
 
 
@@ -100,10 +97,8 @@ class LanguageDetector:
         return ""
 
     def ignored(self, path: Path) -> bool:
-        """Whether `path` sits in a tree that is not the repository's own source: tests, fixtures, examples, vendored code, build output."""
-        parts = path.relative_to(self.root).parts
-
-        return any(part in SKIP_DIRS or part in IGNORED_DIRS for part in parts)
+        """Whether `path` lies under a tree in SKIP_DIRS: tests, fixtures, examples, vendored code, build output."""
+        return any(part in SKIP_DIRS for part in path.relative_to(self.root).parts)
 
     def has_kotlin(self) -> bool:
         for directory in KOTLIN_DIRS:
@@ -142,7 +137,7 @@ class LanguageDetector:
                 continue
 
             language = EXTENSIONS.get(path.suffix) or (
-                "shell" if not path.suffix and _shell_script(path) else None
+                SHELL if not path.suffix and _bash_script(path) else None
             )
 
             if language:
@@ -156,13 +151,13 @@ class LanguageDetector:
         if language != "node":
             return language or self.by_extension()
 
-        counts = {k: v for k, v in self.extension_counts().items() if k != "shell"}
+        counts = {k: v for k, v in self.extension_counts().items() if k != SHELL}
         top = max(counts, key=counts.__getitem__, default="node")
 
         return top if counts.get(top, 0) > counts.get("node", 0) else "node"
 
 
-def _shell_script(path: Path) -> bool:
+def _bash_script(path: Path) -> bool:
     try:
         with path.open("rb") as f:
             head = f.readline(128)

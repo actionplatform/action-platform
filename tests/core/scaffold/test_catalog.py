@@ -339,6 +339,19 @@ class PlainRepositoryTest(TempCase):
 
                 self.assertEqual(detect_language(root), "shell")
 
+    def test_kotlin_under_a_fixtures_tree_does_not_make_java_kotlin(self):
+        (self.tmp_path / "pom.xml").write_text("", encoding="utf-8")
+        (self.tmp_path / "A.java").write_text("", encoding="utf-8")
+        nested = self.tmp_path / "fixtures" / "src" / "main" / "kotlin"
+        nested.mkdir(parents=True)
+        (self.tmp_path / "fixtures" / "pom.xml").write_text(
+            "<artifactId>kotlin-maven-plugin</artifactId>", encoding="utf-8"
+        )
+        (self.tmp_path / "tests").mkdir()
+        (self.tmp_path / "tests" / "B.kt").write_text("", encoding="utf-8")
+
+        self.assertEqual(detect_language(self.tmp_path), "java")
+
     def test_scripts_only_repository_is_shell(self):
         fixtures = self.tmp_path / "tests" / "fixtures" / "elixir"
         (fixtures / "lib").mkdir(parents=True)

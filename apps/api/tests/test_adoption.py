@@ -319,9 +319,9 @@ class AdoptionTest(AdoptionCase):
                 self.assertNotIn(".code_quality/", plan["created"])
 
     def test_empty_never_detects_a_language(self):
-        from app.services.projects.adoption import install as adoption
+        from action_platform.core.scaffold import installer
 
-        with mock.patch.object(adoption, "detect_language") as detected:
+        with mock.patch.object(installer, "detect_language") as detected:
             result = self.install(apps=["a-shop"], type="empty")
 
         detected.assert_not_called()

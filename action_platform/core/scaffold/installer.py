@@ -21,7 +21,11 @@ from action_platform.core.scaffold.existing import (
     declared_components,
     source_host_of,
 )
-from action_platform.core.scaffold.language import detect_language, detect_stack
+from action_platform.core.scaffold.language import (
+    SHELL,
+    detect_language,
+    detect_stack,
+)
 from action_platform.core.scaffold.seed import Seed, changelog_style, seed
 from action_platform.core.wiring import slot, wired
 
@@ -80,7 +84,11 @@ Git-flow: work on `<kind>/<code>[-slug]` started with `action-platform branch <k
 
 EMPTY = "empty"
 
-TEMPLATELESS = ("shell",)
+NONE = "none"
+
+LANGUAGE_OPTIONAL = (EMPTY, "automation")
+
+TEMPLATELESS = (SHELL,)
 
 
 class InstallError(ActionPlatformError):
@@ -154,7 +162,7 @@ class Installer:
             )
 
         ci = ci or (detected[0] if detected else ci_for_remote(self.repo))
-        language = self._language()
+        language = resolve_language(self.root, self.type, self.requested_language)
 
         if ci not in CI_FILES:
             raise InstallError(f"unknown ci: {ci} (available: {', '.join(CI_FILES)})")
@@ -212,18 +220,8 @@ class Installer:
 
         return plan
 
-    def _language(self) -> str:
-        """The requested language, `none` as no language; else the detected one, except for an `empty` project, which is never detected."""
-        if self.requested_language == "none":
-            return ""
-
-        if self.requested_language or self.type == EMPTY:
-            return self.requested_language or ""
-
-        return detect_language(self.root) or ""
-
     def _quality_leaf(self, repo: Path, matrix: Matrix, language: str) -> Path | None:
-        """The template the quality config comes from; None for no language, an `empty` project, or a language no template has. A requested language no template has is refused, unless it installs without one (shell)."""
+        """The template the quality config comes from, None when there is none to borrow; a requested language outside TEMPLATELESS with no template is refused."""
         if not language or self.type == EMPTY:
             return None
 
@@ -260,6 +258,17 @@ class Installer:
                     f"{Path(found.file).with_name(CHANGELOG_FILE).as_posix()} starts with {style!r}; "
                     "release adds its entries above it as '## vX.Y.Z — date'"
                 )
+
+
+def resolve_language(root: Path, type_: str, requested: str | None) -> str:
+    """The requested language (`none` as ""), else the detected one; an `empty` project is never detected."""
+    if requested == NONE:
+        return ""
+
+    if requested or type_ == EMPTY:
+        return requested or ""
+
+    return detect_language(root)
 
 
 def install(
