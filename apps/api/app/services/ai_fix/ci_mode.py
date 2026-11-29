@@ -112,7 +112,7 @@ def body_of(
         else "the failed CI run"
     )
     tests = (
-        "The app's CI tests this pull request; it stays a draft until a person marks it ready."
+        "The app's CI tests this pull request. The platform marks it ready for review once CI is green; when CI fails, the agent tries again on this branch, 3 attempts in all, and the pull request stays a draft if CI still fails."
         if tested
         else "Not tested: the app has no CI the platform reads, and nothing ran on the platform. It stays a draft; test it before marking it ready."
     )

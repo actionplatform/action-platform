@@ -36,9 +36,11 @@ from app.schemas import PushBranchRequest, SourceCredentials
 from app.services.activity import PushService
 from app.services.ai.factory import ProviderFactory
 from app.services.ai_fix.ci_mode import CiMode, HostFactory, build_host
+from app.services.ai_fix.resume import ATTEMPT, CHECK, CiResume
 from app.services.ai_fix.sandbox import SandboxConfig, open_sandbox
 from app.services.ai_fix.titles import CI, KINDS, SECURITY, title_of
 from app.services.integrations.hosts.directory import IntegrationsDirectory
+from app.services.jobs.queue import JobQueue
 from app.services.security.scan import where
 from app.services.workspace import git_auth as auth
 from app.services.workspace.host import host_refs
@@ -153,6 +155,7 @@ class AiFix:
         budget: Budget | None = None,
         public_url: str = "",
         hosts: HostFactory = build_host,
+        queue: Any = None,
     ) -> None:
         self.database = database
         self.sealer = sealer
@@ -164,9 +167,13 @@ class AiFix:
         self.budget = budget or Budget()
         self.public_url = public_url.rstrip("/")
         self.hosts = hosts
+        self.queue = queue
 
     def run(self, job_id: str, payload: dict[str, Any]) -> dict[str, Any]:
-        """The run of job `job_id`; any error ends it as failed, never retried, so a model is never paid twice for one click."""
+        """The run of job `job_id`, or a check or an attempt of the CI-mode run it names; any error ends it as failed, never retried, so a model is never paid twice for one click."""
+        if payload.get("phase") in (CHECK, ATTEMPT):
+            return self._resume(job_id, payload)
+
         if self._cancelled(job_id):
             self._runs(lambda r: r.queued(job_id, payload))
             self._runs(
@@ -189,6 +196,26 @@ class AiFix:
             reason = str(e) or type(e).__name__
             self._runs(lambda r: r.queued(job_id, payload))
             self._runs(lambda r: r.ended(job_id, "failed", reason))
+
+            if isinstance(e, ActionPlatformError):
+                raise
+
+            raise ActionPlatformError(reason) from e
+
+    def _resume(self, job_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        run_id = payload["run_id"]
+        resume = CiResume(
+            self, CiMode(self, self.hosts), self.queue or JobQueue(self.database)
+        )
+
+        try:
+            if payload["phase"] == CHECK:
+                return resume.check(payload)
+
+            return resume.attempt(job_id, payload)
+        except Exception as e:
+            reason = str(e) or type(e).__name__
+            self._runs(lambda r: r.ended(run_id, "failed", reason))
 
             if isinstance(e, ActionPlatformError):
                 raise

@@ -156,6 +156,14 @@ class LabelsPullRequests(Protocol):
 
 
 @runtime_checkable
+class ReadiesPullRequests(Protocol):
+    """A host that turns a draft pull (merge) request into one ready for review."""
+
+    def mark_ready(self, repo: str, number: int) -> None:
+        """Mark draft pull request `number` ready for review; one already ready stays so."""
+
+
+@runtime_checkable
 class DescribesChanges(Protocol):
     """A host that describes a pull (merge) request and an issue by number, and reads and replaces the body of a published release."""
 
