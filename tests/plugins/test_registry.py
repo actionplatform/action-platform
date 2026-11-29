@@ -267,16 +267,20 @@ class PlainOverlayTest(TempCase):
 
         root = Path(self.tmp_path) / "overlays"
         (root / "cloud" / "plain").mkdir(parents=True)
-        (root / "cloud" / "plain" / "DEPLOY.md").write_text("# plain\n")
+        (root / "cloud" / "plain" / "DEPLOY.md").write_text(
+            "# plain\n", encoding="utf-8"
+        )
         project = Path(self.tmp_path) / "proj"
         project.mkdir()
         manifest = '[project]\nname = "proj"\ntype = "web"\nlanguage = "python"\n'
-        (project / "platform.toml").write_text(manifest)
+        (project / "platform.toml").write_text(manifest, encoding="utf-8")
 
         apply_cloud(root, Cloud("plain", root=root), project, record=False)
 
         self.assertTrue((project / "DEPLOY.md").exists())
-        self.assertEqual((project / "platform.toml").read_text(), manifest)
+        self.assertEqual(
+            (project / "platform.toml").read_text(encoding="utf-8"), manifest
+        )
 
 
 class OptionsTest(TempCase):
