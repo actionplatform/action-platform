@@ -35,6 +35,18 @@ The environment defaults to `production`; set `AP_SENTRY_ENVIRONMENT` / `SENTRY_
 
 ## Web and CLI details
 
-The browser reads the DSN at runtime from the page, so no rebuild is needed to set or change it; server-side request errors are logged as JSON and forwarded. Source maps upload only when `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are present at build time; the published images do not upload them.
+The browser reads the DSN at runtime from the page, so no rebuild is needed to set or change it; server-side request errors are logged as JSON and forwarded. Source maps upload only when `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are present at build time; the published images build with them when the repository secret `SENTRY_AUTH_TOKEN` exists (see Releases below).
 
 The CLI reports only when the SDK is installed and `AP_SENTRY_DSN` is exported — never from a developer's machine by default.
+
+## Releases
+
+On each stable `api/vX.Y.Z` and `web/vX.Y.Z` tag the `Package Docker` workflow registers the Sentry release `api@X.Y.Z` or `web@X.Y.Z` in the `action-platform` organization, with its commits (`set_commits: auto`) and the `production` environment. The worker image reports as `api` and shares the `action-platform-api` project; web goes to `action-platform-web`, and its source maps are uploaded by the Sentry Next plugin during the image build. The release name comes from each component's `LAST_VERSION`, the same value the SDKs report.
+
+Add the repository Actions secret `SENTRY_AUTH_TOKEN` (an organization auth token or internal integration with the scopes `project:releases` and `org:read`); without it the steps are skipped and the workflow stays green. Link the GitHub repository under Sentry → Settings → Integrations so commits resolve, then add these code mappings:
+
+| Project | Stack trace root | Source root |
+|---|---|---|
+| `action-platform-api` | `/usr/local/lib/python3.12/site-packages/app/` | `apps/api/app/` |
+| `action-platform-api` | `/usr/local/lib/python3.12/site-packages/action_platform/` | `action_platform/` |
+| `action-platform-web` | `app:///` | `apps/web/` |
