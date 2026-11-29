@@ -25,13 +25,13 @@ Workers write a heartbeat (table `worker`: name, kinds, host, started, last seen
 ## What is sent
 
 - Unhandled exceptions and HTTP 5xx, with the request route (never the body) and the release. In the web app every server action that answers `{ ok: false }` also reports the underlying error unless it is an expected API answer below 500 (`lib/result.ts`).
-- Python `logging` records at warning and above, as Sentry logs.
+- Python `logging` records at INFO and above, as Sentry logs; the browser, server and edge send `console.warn` and `console.error` as logs.
 - Traces for a sample of requests — `AP_SENTRY_TRACES_SAMPLE_RATE` / `SENTRY_TRACES_SAMPLE_RATE`, default `0.1`.
 - In the browser, a session replay only when an error happens, with all text masked and media blocked.
 
 `send_default_pii` / `sendDefaultPii` are off: no IPs, cookies, headers or user identifiers. Code-host tokens never enter a request body that Sentry could see — they travel in the `credentials` field of API requests, which the SDK does not capture.
 
-The environment defaults to `production`; set `AP_SENTRY_ENVIRONMENT` / `SENTRY_ENVIRONMENT` to tell staging apart.
+The environment defaults to `production`; set `AP_SENTRY_ENVIRONMENT` / `SENTRY_ENVIRONMENT` to tell another instance apart (an instance that is not the cloud, such as Stackin, reports as `stackin`). With the compose files and Dokploy, `AP_SENTRY_ENVIRONMENT` in `.env` reaches the api, worker, worker-sync and web.
 
 ## Web and CLI details
 

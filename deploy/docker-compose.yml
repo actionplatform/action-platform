@@ -165,6 +165,7 @@ services:
       ACTION_PLATFORM_TEMPLATES_REPO: ${ACTION_PLATFORM_TEMPLATES_REPO:-https://github.com/actionplatform/templates.git}
       ACTION_PLATFORM_GIT_HOSTS: ${ACTION_PLATFORM_GIT_HOSTS:-}
       AP_SENTRY_DSN: ${AP_SENTRY_DSN_API:-}
+      AP_SENTRY_ENVIRONMENT: ${AP_SENTRY_ENVIRONMENT:-production}
       AP_SMTP_HOST: ${AP_SMTP_HOST:-}
       AP_SMTP_PORT: ${AP_SMTP_PORT:-}
       AP_SMTP_USER: ${AP_SMTP_USER:-}
@@ -220,6 +221,7 @@ services:
       ACTION_PLATFORM_TEMPLATES_REPO: ${ACTION_PLATFORM_TEMPLATES_REPO:-https://github.com/actionplatform/templates.git}
       ACTION_PLATFORM_GIT_HOSTS: ${ACTION_PLATFORM_GIT_HOSTS:-}
       AP_SENTRY_DSN: ${AP_SENTRY_DSN_API:-}
+      AP_SENTRY_ENVIRONMENT: ${AP_SENTRY_ENVIRONMENT:-production}
       AP_SMTP_HOST: ${AP_SMTP_HOST:-}
       AP_SMTP_PORT: ${AP_SMTP_PORT:-}
       AP_SMTP_USER: ${AP_SMTP_USER:-}
@@ -273,6 +275,7 @@ services:
       ACTION_PLATFORM_TEMPLATES_REPO: ${ACTION_PLATFORM_TEMPLATES_REPO:-https://github.com/actionplatform/templates.git}
       ACTION_PLATFORM_GIT_HOSTS: ${ACTION_PLATFORM_GIT_HOSTS:-}
       AP_SENTRY_DSN: ${AP_SENTRY_DSN_API:-}
+      AP_SENTRY_ENVIRONMENT: ${AP_SENTRY_ENVIRONMENT:-production}
     secrets: [postgres_password, better_auth_secret, api_token]
 
   web:
@@ -292,6 +295,7 @@ services:
     environment:
       AP_API: http://api:7788
       SENTRY_DSN: ${AP_SENTRY_DSN_WEB:-}
+      SENTRY_ENVIRONMENT: ${AP_SENTRY_ENVIRONMENT:-production}
       PUBLIC_URL: ${PUBLIC_URL}
     labels:
       - traefik.enable=true
