@@ -1,3 +1,9 @@
+## v0.61.0 — 2026-11-28
+
+### Features
+- **api:** a project install takes the type, language and CI of each app (#975, #980)
+- **api:** a `security_fix` job opens the fix pull request on the app's code host (#963, #982)
+
 ## v0.60.0 — 2026-11-28
 
 ### Features
