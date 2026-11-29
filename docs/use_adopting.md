@@ -132,8 +132,8 @@ observe = true
 **Manual**: `run_by = "manual"` for something a person does. After doing it, write it down:
 
 ```bash
-action-platform deploy-record api-prod 1.4.0 --scope prod-eu --url https://api.example.com
-action-platform deploy-record api-prod 1.3.9 --scope prod-eu --failed
+action-platform deployments record api-prod 1.4.0 --scope prod-eu --url https://api.example.com
+action-platform deployments record api-prod 1.3.9 --scope prod-eu --failed
 ```
 
 `--app` names the app when the command does not run inside its repository. It needs `action-platform login`. `POST /api/v1/projects/{p}/apps/{a}/deployments` and the `record_deployment` tool do the same; use them to backfill what each scope runs today so Deployments starts truthful.
@@ -142,7 +142,7 @@ What the platform does with an observed target:
 
 - **Deploy.** A deploy whose only matching targets are observed is refused, naming the executor: `api-prod is deployed by jenkins; the platform records it, it does not run it`.
 - **Readiness.** The target is listed as `api-prod (observed, jenkins)` and passes, so an app deployed only by Jenkins is not blocked for lacking a target the platform runs. Its own checks run when its kind has a provider, and every one is a warning, never a block.
-- **History.** Each run becomes a deployment on **Sync** (`action-platform deployments --sync`), linked to the CI run, and is verified at the destination when the kind can answer.
+- **History.** Each run becomes a deployment on **Sync** (`action-platform deployments list --sync`), linked to the CI run, and is verified at the destination when the kind can answer.
 
 A Jenkins job the platform should also be able to start is a dispatched target (`observe = false`): see [dispatched Jenkins jobs](concept_deployments.md#dispatched-jenkins-jobs).
 
@@ -179,7 +179,7 @@ For an observed target a version already at the destination is the expected stat
 - [ ] One scope per place a release lands, with kind and criticality.
 - [ ] A `[[deploy.targets]]` per place a pipeline deploys, with `run_by`, `job` or `workflow`, `stages` and, for Jenkins, `version_parameter` and, when the job serves several scopes, `stage_parameter`.
 - [ ] Jenkins connected, the account able to read every observed folder, the app's CI linked.
-- [ ] What each scope runs today recorded with `deploy-record`.
-- [ ] `action-platform deployments --sync` lists the targets and their latest versions; `action-platform readiness --version X.Y.Z --scope <scope>` shows the observed targets as warnings at most.
+- [ ] What each scope runs today recorded with `deployments record`.
+- [ ] `action-platform deployments list --sync` lists the targets and their latest versions; `action-platform readiness --version X.Y.Z --scope <scope>` shows the observed targets as warnings at most.
 
 Related: [deploy from the web](guide_first_deploy.md) · [deployments](concept_deployments.md) · [scopes](concept_scopes.md) · [manifest](concept_manifest.md) · [git-flow](concept_git_flow.md) · [troubleshooting](start_troubleshooting.md).

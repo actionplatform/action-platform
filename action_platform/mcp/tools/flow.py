@@ -25,29 +25,7 @@ def register_rules(mcp: Any) -> None:
     @tool(mcp, annotations=READ_ONLY)
     def gitflow_rules() -> schemas.GitflowRules:
         """The git-flow rules every project follows: branch kinds, their base and merge target, protected branches, commit format."""
-        return {
-            "kinds": sorted(gitflow.current().kinds),
-            "protected": sorted(gitflow.current().protected),
-            "base": {
-                "develop (or default branch when no develop)": sorted(
-                    gitflow.current().develop_based
-                ),
-                "default branch (main/master)": sorted(gitflow.current().main_based),
-            },
-            "merge_into": {
-                "feature, bugfix, chore, docs, refactor, test, ci, perf": "develop (or default)",
-                "release, hotfix": "main and develop",
-                "develop": "main",
-                "support": "nothing",
-            },
-            "branch_name": "<kind>/<code>[-slug], e.g. feature/42-login, hotfix/PROJ-7",
-            "commit": "Conventional Commits 1.0.0: type(scope)!: description, types "
-            + ", ".join(sorted(gitflow.current().types)),
-            "exceptions_on_protected": [
-                "chore(release): X.Y.Z",
-                "chore: bootstrap ...",
-            ],
-        }
+        return gitflow.summary()
 
 
 def register(mcp: Any) -> None:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from rich.console import Console
 
-from action_platform.cli.commands import deploy
+from action_platform.cli.commands import deploy, jobs
 from action_platform.core.exception import ActionPlatformError
 from action_platform.remote import client
 from tests.support import TempCase
@@ -49,6 +49,7 @@ class DeployRemoteTest(TempCase):
         self.calls: list[tuple[str, str, object]] = []
         self.console = Console(record=True, width=200)
         self.patch(deploy, "console", self.console)
+        self.patch(jobs, "console", self.console)
         self.patch(
             client.Remote,
             "from_credentials",
@@ -92,7 +93,7 @@ class DeployRemoteTest(TempCase):
         self.assertIn("recorded web 1.3.0 verified", self.console.export_text())
 
     def test_logs_prints_each_line_and_the_status(self):
-        deploy.logs(job="j1", follow=False)
+        jobs.logs(job="j1", follow=False)
 
         out = self.console.export_text()
         self.assertIn("built", out)

@@ -24,134 +24,15 @@ Windows Smart App Control, and some antivirus and AppLocker policies, block the 
 
 Git for Windows is required for git itself. `install` installs the git hooks; they run under the `sh` that ships with Git for Windows and call the same Python.
 
-## Scaffold
+`action-platform --help` groups the commands by context, in this order: Session, Project, Git-flow, Release & deploy, Observe, Code host & CI, Organization, Extend. This page follows it.
+
+## Session
 
 ```bash
-action-platform init                              # interactive: type → stack → template → name → ci
-action-platform init web go gin --ci gitlab       # direct
-action-platform init web python --cloud docker    # project + deploy overlay
-action-platform init ... --no-push                # keep it local
-action-platform init ... --owner acme --author "Acme Inc" --license mit --host gitlab --public
-action-platform init --list                       # the templates matrix
-action-platform init --source URL[@ref] ...       # templates from another repository (also cloud set, service add)
-action-platform install [--type web] [--language python|none] [--ci github|gitlab|jenkins|bitbucket|none] [--version X.Y.Z] [--dry-run]
-                                                  # existing repo: platform.toml, LAST_VERSION (newest release tag, else the manifest version, else the newest CHANGELOG entry, else 0.0.0),
-                                                  # AGENTS.md, .code_quality/, CI files (none with --ci none), hooks — never overwrites; --dry-run plans only
-action-platform plugin install aws-lambda         # deploy target + overlay for aws/lambda (see use_plugins.md)
-action-platform cloud set aws/lambda              # add or switch the deploy target
-action-platform service add postgres --provider aws-rds
-```
-
-`init` renders a cookiecutter from the matrix, applies the cloud overlay, then by default creates the remote repository through `[source_host]` and pushes the first commit.
-
-Whose project it is comes from you, never from the templates:
-
-| Option | Default |
-|---|---|
-| `--owner` | the account the host's credentials belong to (`ACTION_PLATFORM_GITHUB_TOKEN`/`GH_TOKEN`, else `gh`; `ACTION_PLATFORM_GITLAB_TOKEN`; `ACTION_PLATFORM_BITBUCKET_USERNAME`), else asked; without a terminal `init` stops and asks for `--owner` or `--no-push` |
-| `--author` | `git config user.name`; it goes into the manifest's authors and the LICENSE copyright |
-| `--license mit\|apache-2.0\|none` | asked; `none` without a terminal — no `LICENSE` file |
-| `--host github\|gitlab\|bitbucket` | `gitlab` or `bitbucket` when `--ci` names it, else `github` |
-| `--public` / `--private` | private |
-
-The owner names `[source_host] repo` and, in the templates, the repository URLs, Go module path, npm scope, Composer vendor and Java/Kotlin package (`com.<owner>.<name>`). With no owner (`--no-push`), `platform.toml` has no `[source_host]` and those use `example` until you set one.
-
-## Git-flow
-
-```bash
-action-platform branch feature 42 login           # develop (or main) → pull → feature/42-login → push
-action-platform branch hotfix PROJ-7              # from main/master
-action-platform branch feature 42 login --from origin/develop   # create it from <base> or origin/<base>, without checking the base out
-action-platform branch feature 42 login --worktree ../wt-42     # create it in a new git worktree; the current checkout stays as it is
-action-platform gitflow [--install-hooks]         # audit current branch + commits; with a develop branch, also what develop lacks of main/master
-action-platform pr [--draft] [--dry-run]          # pull request: target from the rules, body from the commits
-action-platform pr [--body text]                  # again on a branch with an open pull request: pushes the new commits (never forced), reports it; --body replaces its description
-action-platform push [files…] -m "fix(deps): relock" [--pr] [--body text]  # commit the named files, audit, push; through the platform when logged in (a `push` job), --local with this machine's git credentials
-action-platform merge 42 [--app id|name] [--merge] # on the hosted platform: the gates and the method; --merge merges
-action-platform issue "title" [--body] [--label]  # on the hosted platform: open an issue on the app's GitHub or GitLab repository; prints its number
-```
-
-See [git-flow](concept_git_flow.md).
-
-## Release and operate
-
-```bash
-action-platform release [patch|minor|major|X.Y.Z] [--dry-run] [--rc|--stable] [--component web]
-action-platform scopes                                    # the repository's [[scopes]]: name, kind, criticality; none means it does not deploy
-action-platform readiness [--version X.Y.Z] [--target name] [--stage|--scope name]
-action-platform deploy [--version X.Y.Z] [--target name] [--stage|--scope name] [--dry-run]   # a dispatched Jenkins target needs the app's connected server: deploy it from the platform
-action-platform rollback [X.Y.Z] [--target name] [--stage|--scope name]
-action-platform diagnose [--target name] [--stage|--scope name]
-action-platform destroy [--target name] [--stage|--scope name] [--yes]
-action-platform deployments [--app id|name] [--sync]      # on the hosted platform: every target, what arrived at each; --sync asks the observed pipelines first
-action-platform logs <job-id> [--follow]                  # on the hosted platform: what the worker wrote for a job, live with -f
-action-platform insights [overview|delivery|risk] [--period 7|30|90] [--project id|slug] [--page n]   # on the hosted platform: the management dashboard over the projects you see, JSON
-action-platform app move <app> <project> [--dry-run]   # on the hosted platform: move the app into another project of its organization, keeping its id, scopes, deployments, releases, readiness, jobs, scans, CI link, code host and protection; needs project.manage on both
-action-platform deploy-record <target> <version> [--stage|--scope s] [--url u] [--failed] [--app id|name]   # on the hosted platform: write down a delivery made outside it
-```
-
-`release` plans first (refuses a dirty tree, an existing version or tag), then bumps `LAST_VERSION`, prepends `CHANGELOG.md`, syncs `pyproject.toml` / `package.json` / `Cargo.toml` / `composer.json` / `pom.xml`, `__version__` and version constants, commits `chore(release): X.Y.Z`, tags, pushes, publishes the release on the source host and triggers CI runners. A push the remote refuses undoes the commit and the tag. Off `main`/`master` the version is `X.Y.Z-rc.N`. `--component <name>` releases one [component](concept_releases.md). Off `main`/`master` (except `support/*`) it first fetches the stable branch from origin and refuses when the branch lacks any of its changes, listing the missing commits — see [Keeping develop in sync](concept_git_flow.md#keeping-develop-in-sync).
-
-`--scope` defaults to `prod` on `main`/`master` and `dev` on any other branch; `--stage` is the same option. The scope must be one of the `[[scopes]]` in `platform.toml`.
-
-`readiness` says whether a release can reach a scope without building or changing anything: the static checks (stage, tag shape, manifests at the tag's version, lockfiles) and what the `[deploy]` targets can verify (credentials, permissions, the destination's state); one line per check with its fix, a verdict per scope, exit `1` when something blocks. The same checks the hosted platform runs after every release — see [deployments › readiness](concept_deployments.md#readiness).
-
-`deploy` ships a release, never a working tree: `--version X.Y.Z` names the tag `vX.Y.Z` (or pass the tag itself); without it, HEAD must sit on a release tag, otherwise the command refuses. The tag is checked out for the duration and the branch put back afterwards. It runs the `[deploy]` target's `preflight`, then `create` / `deploy` / `switch_traffic`; `--dry-run` stops after preflight.
-
-## Overlays, services and plugins
-
-```bash
-action-platform cloud list [-p path]                       # cloud overlays, or only those that fit the project
-action-platform cloud set <name> [-p path] [--update] [--source url@ref]   # apply an overlay and set [deploy] target
-action-platform service list                               # services and their providers
-action-platform service add <name> [--provider p] [-p path] [--update] [--source url@ref]
-action-platform plugin list | search <name> | install <name> [--package spec] [-y] | remove | enable | disable <name>
-action-platform plugin index list | add <url>              # the indexes search and install read
-```
-
-Installed plugins add their own command groups, for example `action-platform aws-lambda connect|stacks|functions` and `action-platform dokploy projects|applications|deployments`. See [plugins](use_plugins.md).
-
-## CI servers
-
-```bash
-action-platform ci runs <job> [--limit 20] [--kind jenkins]    # the latest runs of a job
-action-platform ci run <job> [number]                          # one run: parameters, causes, changes; the latest when 0
-action-platform ci log <job> <number> [--start n] [--node id] [-f]   # the log, window by window, secrets masked
-action-platform ci queue                                       # what waits and why
-```
-
-`--kind` picks the CI server plugin; with one installed it can be left out. These four read a CI server a plugin brings (Jenkins) from this machine.
-
-For an app on the platform the CLI is logged in to, the platform reads its CI with the credentials it holds (GitHub Actions, GitLab CI, Jenkins), with the account's role and scope:
-
-```bash
-action-platform ci pipelines <app> [--status failure] [--limit 20] [--job ci.yml]   # the app's runs, newest first
-action-platform ci checks <app> [--ref branch|sha|pr-number]                         # the checks of a ref, with the run and job of each
-action-platform ci run-log <app> [number] [--job j] [--node id] [--start n]          # a run's log, the latest failed run's when no number; a GitHub Actions job by --node
-```
-
-On GitHub Actions a run's log is its failed jobs (every job when none failed); `--node` takes a job id from `checks` or the run's stages.
-
-## Platform services
-
-```bash
-action-platform-api serve [--reload] [--host] [--port] [--cors]   # JSON API for the web app (:7788, OpenAPI at /docs)
-action-platform mcp [--http] [--remote]                     # MCP server (local tools, or the hosted platform's)
 action-platform login <url> [--scope read,write] [--name label] [--no-browser]   # device flow → bearer token; asks for everything your roles allow unless --scope narrows it
 action-platform login <url> --token < token.txt               # no browser: keep a token created in the web app or by `action-platform-api tokens issue` (stdin or AP_TOKEN)
 action-platform whoami                                      # server — account — scope — on Org / project / app
 action-platform logout
-action-platform access audit | who | grant | revoke | offboard | sync   # service access on the logged-in platform; dry runs unless --apply
-action-platform protection status <app-id> [--refresh]   # what the app's code host enforces of git-flow, rule by rule
-action-platform protection apply <app-id> [--enforce|--no-enforce]   # apply the rules now; --enforce keeps them (reapplied on drift)
-action-platform github branch-protection | repo-settings [--repo <name>]   # read-only checks of the GitHub organization's repositories, on the logged-in platform
-action-platform connection test <plugin> [--organization <org>]   # run a plugin connection's check, as Test on its Connect card; exits 1 unless connected
-action-platform-api db status | migrate [--url …]            # the API's database: revision, migrate on demand
-action-platform-api db backup [--out FILE|-] | restore FILE|- [--force]   # pg_dump / psql; restore refuses a database with tables unless --force
-action-platform-api worker [--once] [--interval 2] [--name]  # run queued jobs against AP_DATABASE_URL
-action-platform-api users list | create | reset-password | disable | enable   # accounts, from inside the API container
-action-platform-api tokens issue EMAIL [--scope …] [--org …]  # a bearer token for automation on stdout
-action-platform-api setup token                              # the token the first sign-up needs, until an account exists
 ```
 
 The token from `login` lives in the OS keyring (Credential Manager, Keychain, Secret Service), one entry per profile; `~/.action-platform/credentials.json` keeps only the server and scope. Without a usable keyring (headless Linux) the token stays in that file, mode 600, and on Windows `login` warns that the file only has the permissions of your user folder; an older file with a token moves to the keyring on first use; `AP_SERVER` + `AP_TOKEN` override them.
@@ -179,6 +60,172 @@ AP_PROFILE=abc action-platform whoami
 ```
 
 Names take letters, digits, `-` and `_`; `plugins`, `workspaces` and `hooks` are taken. Set `AP_PROFILE` in the MCP server's environment to give an agent session one profile.
+
+## Project
+
+```bash
+action-platform init                              # interactive: type → stack → template → name → ci
+action-platform init web go gin --ci gitlab       # direct
+action-platform init web python --cloud docker    # project + deploy overlay
+action-platform init ... --no-push                # keep it local
+action-platform init ... --owner acme --author "Acme Inc" --license mit --host gitlab --public
+action-platform init --list                       # the templates matrix
+action-platform init --source URL[@ref] ...       # templates from another repository (also cloud set, service add)
+action-platform install [--type web] [--language python|none] [--ci github|gitlab|jenkins|bitbucket|none] [--version X.Y.Z] [--dry-run]
+                                                  # existing repo: platform.toml, LAST_VERSION (newest release tag, else the manifest version, else the newest CHANGELOG entry, else 0.0.0),
+                                                  # AGENTS.md, .code_quality/, CI files (none with --ci none), hooks — never overwrites; --dry-run plans only
+action-platform cloud set aws/lambda              # add or switch the deploy target
+action-platform service add postgres --provider aws-rds
+action-platform app info [id]                     # on the hosted platform: platform.toml, branch, latest tag and whether the clone is clean; the id defaults to this checkout's app
+action-platform app move <app> <project> [--dry-run]   # on the hosted platform: move the app into another project of its organization, keeping its id, scopes, deployments, releases, readiness, jobs, scans, CI link, code host and protection; needs project.manage on both
+action-platform app remove <id> [--yes]           # on the hosted platform: remove the app and drop the platform's clone; a dry run without --yes, the repository on the code host stays
+```
+
+`init` renders a cookiecutter from the matrix, applies the cloud overlay, then by default creates the remote repository through `[source_host]` and pushes the first commit.
+
+Whose project it is comes from you, never from the templates:
+
+| Option | Default |
+|---|---|
+| `--owner` | the account the host's credentials belong to (`ACTION_PLATFORM_GITHUB_TOKEN`/`GH_TOKEN`, else `gh`; `ACTION_PLATFORM_GITLAB_TOKEN`; `ACTION_PLATFORM_BITBUCKET_USERNAME`), else asked; without a terminal `init` stops and asks for `--owner` or `--no-push` |
+| `--author` | `git config user.name`; it goes into the manifest's authors and the LICENSE copyright |
+| `--license mit\|apache-2.0\|none` | asked; `none` without a terminal — no `LICENSE` file |
+| `--host github\|gitlab\|bitbucket` | `gitlab` or `bitbucket` when `--ci` names it, else `github` |
+| `--public` / `--private` | private |
+
+The owner names `[source_host] repo` and, in the templates, the repository URLs, Go module path, npm scope, Composer vendor and Java/Kotlin package (`com.<owner>.<name>`). With no owner (`--no-push`), `platform.toml` has no `[source_host]` and those use `example` until you set one.
+
+### Overlays and services
+
+```bash
+action-platform cloud list [-p path]                       # cloud overlays, or only those that fit the project
+action-platform cloud set <name> [-p path] [--update] [--source url@ref]   # apply an overlay and set [deploy] target
+action-platform service list                               # services and their providers
+action-platform service add <name> [--provider p] [-p path] [--update] [--source url@ref]
+```
+
+## Git-flow
+
+```bash
+action-platform issue "title" [--body] [--label]  # on the hosted platform: open an issue on the app's GitHub or GitLab repository; prints its number
+action-platform branch feature 42 login           # develop (or main) → pull → feature/42-login → push
+action-platform branch hotfix PROJ-7              # from main/master
+action-platform branch feature 42 login --from origin/develop   # create it from <base> or origin/<base>, without checking the base out
+action-platform branch feature 42 login --worktree ../wt-42     # create it in a new git worktree; the current checkout stays as it is
+action-platform gitflow [audit] [--install-hooks]  # audit current branch + commits; with a develop branch, also what develop lacks of main/master
+action-platform gitflow rules                     # the rules every project follows: branch kinds, bases, merge targets, protected branches, commit format (JSON)
+action-platform pr [--draft] [--dry-run]          # pull request: target from the rules, body from the commits
+action-platform pr [--body text]                  # again on a branch with an open pull request: pushes the new commits (never forced), reports it; --body replaces its description
+action-platform push [files…] -m "fix(deps): relock" [--pr] [--body text]  # commit the named files, audit, push; through the platform when logged in (a `push` job), --local with this machine's git credentials
+action-platform merge 42 [--app id|name] [--merge] # on the hosted platform: the gates and the method; --merge merges
+```
+
+See [git-flow](concept_git_flow.md).
+
+## Release & deploy
+
+```bash
+action-platform release [patch|minor|major|X.Y.Z] [--dry-run] [--rc|--stable] [--component web]
+action-platform readiness [--version X.Y.Z] [--target name] [--stage|--scope name]
+action-platform deploy [--version X.Y.Z] [--target name] [--stage|--scope name] [--dry-run]   # a dispatched Jenkins target needs the app's connected server: deploy it from the platform
+action-platform rollback [X.Y.Z] [--target name] [--stage|--scope name]
+action-platform destroy [--target name] [--stage|--scope name] [--yes]
+```
+
+`release` plans first (refuses a dirty tree, an existing version or tag), then bumps `LAST_VERSION`, prepends `CHANGELOG.md`, syncs `pyproject.toml` / `package.json` / `Cargo.toml` / `composer.json` / `pom.xml`, `__version__` and version constants, commits `chore(release): X.Y.Z`, tags, pushes, publishes the release on the source host and triggers CI runners. A push the remote refuses undoes the commit and the tag. Off `main`/`master` the version is `X.Y.Z-rc.N`. `--component <name>` releases one [component](concept_releases.md). Off `main`/`master` (except `support/*`) it first fetches the stable branch from origin and refuses when the branch lacks any of its changes, listing the missing commits — see [Keeping develop in sync](concept_git_flow.md#keeping-develop-in-sync).
+
+`--scope` defaults to `prod` on `main`/`master` and `dev` on any other branch; `--stage` is the same option. The scope must be one of the `[[scopes]]` in `platform.toml`.
+
+`readiness` says whether a release can reach a scope without building or changing anything: the static checks (stage, tag shape, manifests at the tag's version, lockfiles) and what the `[deploy]` targets can verify (credentials, permissions, the destination's state); one line per check with its fix, a verdict per scope, exit `1` when something blocks. The same checks the hosted platform runs after every release — see [deployments › readiness](concept_deployments.md#readiness).
+
+`deploy` ships a release, never a working tree: `--version X.Y.Z` names the tag `vX.Y.Z` (or pass the tag itself); without it, HEAD must sit on a release tag, otherwise the command refuses. The tag is checked out for the duration and the branch put back afterwards. It runs the `[deploy]` target's `preflight`, then `create` / `deploy` / `switch_traffic`; `--dry-run` stops after preflight.
+
+## Observe
+
+```bash
+action-platform deployments [list] [--app id|name] [--sync]   # on the hosted platform: every target, what arrived at each; --sync asks the observed pipelines first
+action-platform deployments record <target> <version> [--stage|--scope s] [--url u] [--failed] [--app id|name]   # on the hosted platform: write down a delivery made outside it
+action-platform diagnose [--target name] [--stage|--scope name]
+action-platform jobs status <job-id>                      # on the hosted platform: where a job stands, with its result or error (JSON)
+action-platform jobs logs <job-id> [--follow]             # on the hosted platform: what the worker wrote for a job, live with -f
+action-platform scopes                                    # the repository's [[scopes]]: name, kind, criticality; none means it does not deploy
+action-platform insights [overview|delivery|risk] [--period 7|30|90] [--project id|slug] [--page n]   # on the hosted platform: the management dashboard over the projects you see, JSON
+```
+
+Bare `deployments` is `deployments list`.
+
+## Code host & CI
+
+### CI servers
+
+```bash
+action-platform ci runs <job> [--limit 20] [--kind jenkins]    # the latest runs of a job
+action-platform ci run <job> [number]                          # one run: parameters, causes, changes; the latest when 0
+action-platform ci log <job> <number> [--start n] [--node id] [-f]   # the log, window by window, secrets masked
+action-platform ci queue                                       # what waits and why
+```
+
+`--kind` picks the CI server plugin; with one installed it can be left out. These four read a CI server a plugin brings (Jenkins) from this machine.
+
+For an app on the platform the CLI is logged in to, the platform reads its CI with the credentials it holds (GitHub Actions, GitLab CI, Jenkins), with the account's role and scope:
+
+```bash
+action-platform ci pipelines <app> [--status failure] [--limit 20] [--job ci.yml]   # the app's runs, newest first
+action-platform ci checks <app> [--ref branch|sha|pr-number]                         # the checks of a ref, with the run and job of each
+action-platform ci run-log <app> [number] [--job j] [--node id] [--start n]          # a run's log, the latest failed run's when no number; a GitHub Actions job by --node
+```
+
+On GitHub Actions a run's log is its failed jobs (every job when none failed); `--node` takes a job id from `checks` or the run's stages.
+
+
+### Code host
+
+```bash
+action-platform host protection status <app-id> [--refresh]   # what the app's code host enforces of git-flow, rule by rule
+action-platform host protection apply <app-id> [--enforce|--no-enforce]   # apply the rules now; --enforce keeps them (reapplied on drift)
+action-platform host settings branch-protection | repo-settings [--repo <name>]   # read-only checks of the GitHub organization's repositories, on the logged-in platform
+```
+
+## Organization
+
+```bash
+action-platform access audit | who | grant | revoke | offboard | sync   # service access on the logged-in platform; dry runs unless --apply
+action-platform connection test <plugin> [--organization <org>]   # run a plugin connection's check, as Test on its Connect card; exits 1 unless connected
+```
+
+## Extend
+
+```bash
+action-platform plugin list | search <name> | install <name> [--package spec] [-y] | remove | enable | disable <name>
+action-platform plugin install aws-lambda         # deploy target + overlay for aws/lambda (see use_plugins.md)
+action-platform plugin index list | add <url>              # the indexes search and install read
+action-platform mcp [--http] [--remote]                     # MCP server (local tools, or the hosted platform's)
+```
+
+Installed plugins add their own command groups, for example `action-platform aws-lambda connect|stacks|functions` and `action-platform dokploy projects|applications|deployments`. See [plugins](use_plugins.md).
+
+### API server
+
+```bash
+action-platform-api serve [--reload] [--host] [--port] [--cors]   # JSON API for the web app (:7788, OpenAPI at /docs)
+action-platform-api db status | migrate [--url …]            # the API's database: revision, migrate on demand
+action-platform-api db backup [--out FILE|-] | restore FILE|- [--force]   # pg_dump / psql; restore refuses a database with tables unless --force
+action-platform-api worker [--once] [--interval 2] [--name]  # run queued jobs against AP_DATABASE_URL
+action-platform-api users list | create | reset-password | disable | enable   # accounts, from inside the API container
+action-platform-api tokens issue EMAIL [--scope …] [--org …]  # a bearer token for automation on stdout
+action-platform-api setup token                              # the token the first sign-up needs, until an account exists
+```
+
+## Renamed commands
+
+The old names still work for one release, hidden from the help; each runs the new command and prints `` `<old>` is now `<new>`; the old name goes away in the next minor release`` to stderr.
+
+| Old | New |
+|---|---|
+| `deploy-record` | `deployments record` |
+| `logs` | `jobs logs` |
+| `github` | `host settings` |
+| `protection` | `host protection` |
 
 ## Environment
 

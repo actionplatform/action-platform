@@ -1,4 +1,4 @@
-"""`action-platform protection …` — git-flow enforced on an app's code host, through the platform the CLI is logged in to; JSON on stdout."""
+"""`action-platform host protection …` — git-flow enforced on an app's code host, through the platform the CLI is logged in to; JSON on stdout."""
 
 from __future__ import annotations
 

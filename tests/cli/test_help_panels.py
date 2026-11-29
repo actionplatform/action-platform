@@ -12,15 +12,8 @@ PANELS = {
     "Project": ["init", "install", "cloud", "service", "app"],
     "Git-flow": ["issue", "branch", "push", "pr", "merge", "gitflow"],
     "Release & deploy": ["release", "readiness", "deploy", "rollback", "destroy"],
-    "Observe": [
-        "deployments",
-        "deploy-record",
-        "diagnose",
-        "logs",
-        "scopes",
-        "insights",
-    ],
-    "Code host & CI": ["ci", "github", "protection"],
+    "Observe": ["deployments", "diagnose", "jobs", "scopes", "insights"],
+    "Code host & CI": ["ci", "host"],
     "Organization": ["access", "connection"],
     "Extend": ["plugin", "mcp"],
 }

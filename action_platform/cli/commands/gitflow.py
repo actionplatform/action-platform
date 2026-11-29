@@ -1,7 +1,8 @@
-"""`action-platform gitflow` command."""
+"""`action-platform gitflow audit | rules` commands."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import typer
@@ -14,18 +15,36 @@ from action_platform.core.wiring import wired
 console = Console()
 
 
-def run(
-    since: str | None = typer.Option(
-        None,
-        "--since",
-        help="Check commits after this ref (default: merge base with develop/main)",
-    ),
-    install: bool = typer.Option(
-        False,
-        "--install-hooks",
-        help="Install the bundled git hooks into .git/hooks and exit",
-    ),
+app = typer.Typer(
+    help="Git-flow: audit the branch and commits, or print the rules.",
+    invoke_without_command=True,
+)
+
+SINCE = typer.Option(
+    None,
+    "--since",
+    help="Check commits after this ref (default: merge base with develop/main)",
+)
+INSTALL = typer.Option(
+    False,
+    "--install-hooks",
+    help="Install the bundled git hooks into .git/hooks and exit",
+)
+
+
+@app.callback()
+def main(
+    ctx: typer.Context,
+    since: str | None = SINCE,
+    install: bool = INSTALL,
 ) -> None:
+    """Git-flow: audit the branch and commits, or print the rules."""
+    if ctx.invoked_subcommand is None:
+        audit(since, install)
+
+
+@app.command("audit")
+def audit(since: str | None = SINCE, install: bool = INSTALL) -> None:
     """Check the current branch and commits against git-flow and Conventional Commits."""
     cwd = Path.cwd()
 
@@ -65,6 +84,12 @@ def run(
         console.print(f"[red]✗[/red] {problem}")
 
     raise typer.Exit(code=1)
+
+
+@app.command("rules")
+def rules_() -> None:
+    """The git-flow rules every project follows: branch kinds, their base and merge target, protected branches, commit format."""
+    typer.echo(json.dumps(gitflow.summary(), indent=2))
 
 
 def check(

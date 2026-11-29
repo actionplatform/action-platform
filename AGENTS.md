@@ -12,7 +12,7 @@ Git-flow: work on `<kind>/<code>[-slug]` started with `action-platform branch <k
 
 ## Platform
 
-`platform.toml` declares the project; `action-platform release` cuts versions from `LAST_VERSION`; `action-platform gitflow` audits a branch before a pull request.
+`platform.toml` declares the project; `action-platform release` cuts versions from `LAST_VERSION`; `action-platform gitflow audit` audits a branch before a pull request.
 
 ## Layout
 

@@ -47,11 +47,11 @@ gitGraph
 
 Rules the hooks, CI and the code host apply: branch names are `<kind>/<code>[-slug]`; commits are [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/); no direct commits on `main`, `master` or `develop` except `chore(release):`, `chore(platform):` and the bootstrap commit; a pull request may only target what the table allows.
 
-What the audit (`action-platform gitflow`, the app's *Branch policy* card) looks at: on a work branch, the commits since it left `develop`/`main`; on `main`, `master` or `develop`, the commits after the last tag — and once `platform.toml` is in the history, only those on the path down from the commit that added it. A repository imported with years of commits in another style is not asked to rewrite them, and merged pull requests are not "direct commits". The hooks, not the audit, are what stop a commit landing on a protected branch.
+What the audit (`action-platform gitflow audit`, the app's *Branch policy* card) looks at: on a work branch, the commits since it left `develop`/`main`; on `main`, `master` or `develop`, the commits after the last tag — and once `platform.toml` is in the history, only those on the path down from the commit that added it. A repository imported with years of commits in another style is not asked to rewrite them, and merged pull requests are not "direct commits". The hooks, not the audit, are what stop a commit landing on a protected branch.
 
 ```bash
 action-platform branch feature 42 login     # develop → pull → feature/42-login → push
-action-platform gitflow                     # audit branch + commits
+action-platform gitflow audit               # audit branch + commits
 action-platform pr                          # target and body from the rules and the commits
 action-platform pr                          # run again: the audit, then the new commits pushed to the pull request already open
 action-platform release patch               # rc off main, stable on main
@@ -63,7 +63,7 @@ A `release/…` or `hotfix/…` branch merged into `main` must also reach `devel
 
 What counts as missing: the commits of `main`/`master` whose change `develop` does not hold. Nothing is missing when merging the stable branch into `develop` would leave `develop`'s files as they are; otherwise a commit is missing when it is not on `develop` and no commit of `develop` carries the same patch (`git patch-id`), so a hotfix squashed or cherry-picked into `develop` counts as there. Merge commits and commits without content (an empty `chore(release):`) are never listed.
 
-- The audit (`action-platform gitflow`, `gitflow_audit`) prints `develop behind <main>: N commit(s)` with their subjects, from the last fetch; it does not fail on it.
+- The audit (`action-platform gitflow audit`, `gitflow_audit`) prints `develop behind <main>: N commit(s)` with their subjects, from the last fetch; it does not fail on it.
 - A release from any branch but `main`, `master` or `support/*` is refused while that branch lacks a commit of the stable branch, and the refusal lists them (up to 20): `action-platform release` compares against `origin/<main>` after fetching it; the hosted platform (the app's Release action, the `release` MCP tool, its dry run included) answers on a blobless clone when the code host's compare lists anything, and the compare alone (merge commits left out) when that clone fails. When a back-merge pull request is already open, the refusal names it.
 - On the hosted platform the *Branch policy* card and `gitflow_audit` show `develop behind <main>: N commits` the same way, refreshed with the app's snapshot.
 - A release readiness check of a pre-release (`X.Y.Z-rc.N`) adds `synced`: a warning, never a block, listing the commits the host's compare shows on the stable branch and not at the tag — deploying it would undo them on that scope.
