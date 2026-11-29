@@ -1,6 +1,7 @@
 """Every table the API owns, one module per context; `TABLES` is the creation order."""
 
 from app.core.db.models.activity import PullRequest, Release, ReleaseReadiness
+from app.core.db.models.ai import AiSettings, AiUsage
 from app.core.db.models.auth import Account, DeviceCode, Session, User, Verification
 from app.core.db.models.base import KEY, SHORT, Base, now
 from app.core.db.models.ci import CiHost, CiRun
@@ -55,6 +56,8 @@ from app.core.db.models.security import (
 
 __all__ = [
     "AcceptedRisk",
+    "AiSettings",
+    "AiUsage",
     "Account",
     "ApiToken",
     "ApiTokenClient",

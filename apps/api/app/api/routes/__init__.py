@@ -4,6 +4,7 @@ from fastapi import APIRouter
 
 from app.api.routes import (
     activity,
+    ai,
     apps,
     configuration,
     deployments,
@@ -69,6 +70,7 @@ routers = [
     members,
     invitations,
     settings,
+    ai,
     template_sources,
     hosts,
     webhooks,
