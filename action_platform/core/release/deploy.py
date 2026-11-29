@@ -12,9 +12,10 @@ from pathlib import Path
 
 from action_platform.abc.deploy_target import DeployTarget
 from action_platform.core.config import Config
-from action_platform.core.context import Context, DeployResult, Diagnosis
+from action_platform.core.context import Context, Deferred, DeployResult, Diagnosis
 from action_platform.core.exception import DeployError
 from action_platform.core.flow.local.repository import Repository
+from action_platform.core.repo_view import RepoView
 from action_platform.core.targets import TargetSpec
 from action_platform.core.wiring import Wiring, slot, wired
 from action_platform.runtime.logging import logger
@@ -30,11 +31,13 @@ class Deployer:
         repo: Repository | Path,
         identity: Callable[[str], str] | None = None,
         env: dict[str, str] | None = None,
+        files: RepoView | None = None,
     ) -> None:
         self.config = config
         self.repo = repo if isinstance(repo, Repository) else Repository(repo)
         self.identity = identity
         self.env = dict(env or {})
+        self.files = files
 
     def runnable(
         self, name: str | None = None, stage: str | None = None
@@ -76,11 +79,20 @@ class Deployer:
         raise DeployError(missing_target(name, stage))
 
     def _context(self, dry_run: bool = False, stage: str | None = None) -> Context:
-        ctx = (
-            (self.wiring or wired)
-            .releaser(self.config, self.repo)
-            .context(dry_run=dry_run, stage=stage)
-        )
+        if self.files is not None:
+            ctx = Context(
+                repo_root=Deferred(self.files.materialize),
+                dry_run=dry_run,
+                stage=stage or "",
+                files=self.files,
+            )
+        else:
+            ctx = (
+                (self.wiring or wired)
+                .releaser(self.config, self.repo)
+                .context(dry_run=dry_run, stage=stage)
+            )
+
         ctx.next_version = ctx.current_version
         ctx.identity = self.identity
         ctx.env = {**ctx.env, **self.env}
@@ -88,7 +100,17 @@ class Deployer:
         return ctx
 
     def release_tag(self, version: str | None = None) -> tuple[str, str]:
-        """The tag a deploy ships and its version: `v<version>` (or the tag itself when `version` names one), else the tag HEAD sits on. Anything else is refused — a deploy is always a release."""
+        """The tag a deploy ships and its version: `v<version>` (or the tag itself when `version` names one), else the tag HEAD sits on — or the ref `files` is pinned at. Anything else is refused — a deploy is always a release."""
+        if self.files is not None:
+            pinned = self.files.ref
+
+            if version and pinned not in (version, f"v{version.lstrip('v')}"):
+                raise DeployError(
+                    f"no release {version!r}: the files read are {pinned}"
+                )
+
+            return pinned, _version_of(pinned)
+
         if version:
             candidates = [version, f"v{version.lstrip('v')}"]
             tag = next((c for c in candidates if self.repo.has_tag(c)), None)
@@ -105,13 +127,15 @@ class Deployer:
                     "a deploy ships a release: pass the version to deploy, or check out a release tag"
                 )
 
-        found = re.search(r"v?(\d[^/]*)$", tag)
-
-        return tag, found.group(1) if found else tag
+        return tag, _version_of(tag)
 
     @contextmanager
     def at_release(self, tag: str) -> Iterator[None]:
-        """The repository checked out at `tag` for the block, then back where it was."""
+        """The repository checked out at `tag` for the block, then back where it was; nothing to do when `files` already reads the tag."""
+        if self.files is not None:
+            yield
+            return
+
         before = self.repo.branch
         moved = self.repo.tag_at_head() != tag
 
@@ -210,6 +234,12 @@ def shared(
     )
 
     return [replace(result, target=spec.name, stage=s) for s in stages]
+
+
+def _version_of(tag: str) -> str:
+    found = re.search(r"v?(\d[^/]*)$", tag)
+
+    return found.group(1) if found else tag
 
 
 def missing_target(name: str | None, stage: str | None) -> str:

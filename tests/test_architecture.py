@@ -15,6 +15,7 @@ SHARED = (
     "action_platform.core.context",
     "action_platform.core.exception",
     "action_platform.core.flow.protection",
+    "action_platform.core.repo_view",
     "action_platform.core.rollout.operations",
     "action_platform.core.service_access.provider",
     "action_platform.core.service_access.spec",

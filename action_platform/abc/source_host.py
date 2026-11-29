@@ -130,3 +130,14 @@ class ReadsRepository(Protocol):
 
     def tags(self, repo: str) -> "list[TagRow]":
         """Every tag, newest first."""
+
+
+@runtime_checkable
+class ReadsTree(Protocol):
+    """A host that answers the whole tree of a ref in one request, and its files as one archive."""
+
+    def tree(self, repo: str, ref: str) -> list[str] | None:
+        """Every file path at `ref`; None when the host cuts the list short."""
+
+    def archive(self, repo: str, ref: str, dest: Path) -> None:
+        """The files at `ref`, extracted into the empty directory `dest`."""

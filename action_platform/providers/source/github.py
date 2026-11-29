@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from action_platform.abc.source_host import SourceHost
-from action_platform.core import rest
+from action_platform.core import archive, rest
 from action_platform.core.context import (
     CommitRow,
     Context,
@@ -413,6 +413,35 @@ class SourceGithub(SourceHost):
             return []
 
         return [r["path"] for r in data if r.get("type") == "file" and r.get("path")]
+
+    def tree(self, repo: str, ref: str) -> list[str] | None:
+        try:
+            data = rest.call(
+                "GET",
+                f"{self.api}/repos/{repo}/git/trees/{quote(ref, safe='')}?recursive=1",
+                self._read_headers(),
+            )
+        except rest.Missing:
+            return []
+
+        if not isinstance(data, dict) or data.get("truncated"):
+            return None
+
+        return [
+            r["path"]
+            for r in data.get("tree") or []
+            if r.get("type") == "blob" and r.get("path")
+        ]
+
+    def archive(self, repo: str, ref: str, dest: Path) -> None:
+        archive.fetch(
+            lambda file: rest.download(
+                f"{self.api}/repos/{repo}/tarball/{quote(ref, safe='')}",
+                self._read_headers(),
+                file,
+            ),
+            dest,
+        )
 
     def tags(self, repo: str) -> list[TagRow]:
         owner, name = repo.split("/", 1)

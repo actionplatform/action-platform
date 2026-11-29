@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterator, Mapping
@@ -11,6 +12,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from email.message import Message
+from pathlib import Path
 from typing import Any, Protocol
 
 from action_platform.core.exception import ProviderError
@@ -218,6 +220,29 @@ def text(url: str, headers: dict[str, str]) -> str | None:
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return None
+
+        raise ProviderError(
+            f"GET {url} → {e.code}: {e.read().decode(errors='replace')[:300] or e.reason}"
+        ) from e
+    except urllib.error.URLError as e:
+        raise ProviderError(f"cannot reach {url}: {e.reason}") from e
+
+
+def download(url: str, headers: dict[str, str], dest: Path) -> None:
+    """The body of a GET streamed into the file `dest`, for archives; `Missing` on 404."""
+    req = urllib.request.Request(
+        url, method="GET", headers={"user-agent": "action-platform", **headers}
+    )
+
+    try:
+        with destination.urlopen(req, timeout=300) as res, dest.open("wb") as out:
+            _observe(_transport.get(), res.headers)
+            shutil.copyfileobj(res, out, 1 << 20)
+    except urllib.error.HTTPError as e:
+        _observe(_transport.get(), e.headers)
+
+        if e.code == 404:
+            raise Missing(f"GET {url} → 404") from e
 
         raise ProviderError(
             f"GET {url} → {e.code}: {e.read().decode(errors='replace')[:300] or e.reason}"
