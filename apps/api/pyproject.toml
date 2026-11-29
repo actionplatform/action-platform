@@ -18,7 +18,7 @@ dependencies = [
   "typer>=0.15",
   "apx-aws-lambda>=1.5.1",
   "apx-dokploy>=0.7.0",
-  "apx-jenkins>=0.2.0",
+  "apx-jenkins>=0.2.2",
   "apx-sentry>=0.2.0",
 ]
 
