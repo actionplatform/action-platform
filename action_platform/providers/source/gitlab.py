@@ -13,8 +13,10 @@ from action_platform.core import archive, rest
 from action_platform.core.context import (
     CommitRow,
     Context,
+    MergeRef,
     PRRef,
     PullRequestRow,
+    PullRequestState,
     ReleaseRef,
     ReleaseRow,
     TagRow,
@@ -207,6 +209,57 @@ class SourceGitlab(SourceHost):
             data = rows[0]
 
         return PRRef(number=data["iid"], url=data["web_url"])
+
+    def pull_request(self, repo: str, number: int) -> PullRequestState:
+        path = f"/projects/{urllib.parse.quote(repo, safe='')}/merge_requests/{number}"
+        found = self._rest("GET", path) or {}
+
+        try:
+            approvals = self._rest("GET", f"{path}/approvals") or {}
+        except rest.Missing:
+            approvals = {}
+
+        return PullRequestState(
+            number=found["iid"],
+            url=found["web_url"],
+            head=found["source_branch"],
+            base=found["target_branch"],
+            sha=found["sha"],
+            state=MR_STATE.get(found.get("state"), "closed"),
+            draft=bool(found.get("draft") or found.get("work_in_progress")),
+            checks=_pipeline(found.get("head_pipeline")),
+            reviews=_approvals(approvals),
+        )
+
+    def merge_pull_request(
+        self, repo: str, number: int, method: str, sha: str
+    ) -> MergeRef:
+        if method == "rebase":
+            raise ProviderError(
+                "GitLab merges with the project's own merge method: set [gitflow] merge to merge or squash"
+            )
+
+        data = (
+            self._rest(
+                "PUT",
+                f"/projects/{urllib.parse.quote(repo, safe='')}/merge_requests/{number}/merge",
+                {"sha": sha, "squash": method == "squash"},
+            )
+            or {}
+        )
+
+        if data.get("state") != "merged":
+            raise ProviderError(
+                f"GitLab did not merge !{number}: {data.get('merge_error') or data.get('state')}"
+            )
+
+        return MergeRef(
+            number=number,
+            sha=data.get("squash_commit_sha")
+            or data.get("merge_commit_sha")
+            or data.get("sha")
+            or sha,
+        )
 
     def commit_files(
         self,
@@ -425,6 +478,37 @@ class SourceGitlab(SourceHost):
                 2,
             )
         ]
+
+
+MR_STATE = {
+    "opened": "open",
+    "merged": "merged",
+    "closed": "closed",
+    "locked": "closed",
+}
+PIPELINE_FAILED = {"failed", "canceled"}
+
+
+def _pipeline(pipeline: dict | None) -> str | None:
+    status = (pipeline or {}).get("status")
+
+    if not status:
+        return None
+
+    if status == "success":
+        return "success"
+
+    return "failure" if status in PIPELINE_FAILED else "pending"
+
+
+def _approvals(approvals: dict) -> str | None:
+    if (approvals.get("approvals_left") or 0) > 0:
+        return "required"
+
+    if (approvals.get("approvals_required") or 0) > 0:
+        return "approved"
+
+    return None
 
 
 def _commit(r: dict) -> CommitRow:

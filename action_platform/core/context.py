@@ -25,6 +25,27 @@ class PRRef:
 
 
 @dataclass
+class PullRequestState:
+    """What a merge is decided on: where the pull request goes, the commit it would merge, whether it is a draft, its CI on that commit (None: no check reported) and its reviews (None: none required)."""
+
+    number: int
+    url: str
+    head: str
+    base: str
+    sha: str
+    state: Literal["open", "merged", "closed"]
+    draft: bool
+    checks: Literal["success", "pending", "failure"] | None
+    reviews: Literal["approved", "required", "changes_requested"] | None
+
+
+@dataclass
+class MergeRef:
+    number: int
+    sha: str
+
+
+@dataclass
 class ReleaseRow:
     """One release a source host publishes, in the platform's shape."""
 

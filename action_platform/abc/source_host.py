@@ -16,8 +16,10 @@ if TYPE_CHECKING:
     from action_platform.core.context import (
         CommitRow,
         Context,
+        MergeRef,
         PRRef,
         PullRequestRow,
+        PullRequestState,
         ReleaseRef,
         ReleaseRow,
         TagRow,
@@ -100,6 +102,19 @@ class ListsPullRequests(Protocol):
         self, repo: str, since: "datetime | None" = None
     ) -> "list[PullRequestRow]":
         """The pull (merge) requests of `repo`, most recently updated first; with `since`, the host may stop at the first one not updated since."""
+
+
+@runtime_checkable
+class MergesPullRequests(Protocol):
+    """A host that reports a pull (merge) request's CI and reviews and merges it."""
+
+    def pull_request(self, repo: str, number: int) -> "PullRequestState":
+        """Pull request `number`: its branches, head commit, draft flag, CI on the head and review verdict."""
+
+    def merge_pull_request(
+        self, repo: str, number: int, method: str, sha: str
+    ) -> "MergeRef":
+        """Merge `number` with `method` (merge, squash or rebase) only while its head is still `sha`."""
 
 
 @runtime_checkable
