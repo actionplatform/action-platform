@@ -6,6 +6,7 @@ import { refreshProject } from "@/lib/revalidate";
 import { api, ApiError } from "@/lib/api";
 import { requireOrg } from "@/lib/session";
 import { v1 } from "@/lib/v1";
+import { projectContext } from "./context-api";
 
 export async function pullReleases(projectId: string, appId: string): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
   await requireOrg();
@@ -94,6 +95,16 @@ export async function setAppHost(projectId: string, appId: string, sourceHostId:
     const out = await v1.setAppHost(projectId, appId, sourceHostId);
     refreshProject(projectId);
     return { ok: true, data: { sourceHostId: out.source_host_id ?? null } };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+export async function contextPrompt(projectId: string): Promise<Result<string>> {
+  await requireOrg();
+  try {
+    const { markdown } = await projectContext.prompt(projectId);
+    return { ok: true, data: markdown };
   } catch (e) {
     return failed(e);
   }
