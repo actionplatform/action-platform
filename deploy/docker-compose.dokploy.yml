@@ -165,6 +165,9 @@ services:
       AP_SMTP_SECURITY: ${AP_SMTP_SECURITY:-starttls}
       AP_GOOGLE_CLIENT_ID: ${AP_GOOGLE_CLIENT_ID:-}
       AP_GOOGLE_CLIENT_SECRET: ${AP_GOOGLE_CLIENT_SECRET:-}
+      AP_AI_SANDBOX: ${AP_AI_SANDBOX:-}
+      AP_AI_SANDBOX_DOCKER_HOST: ${AP_AI_SANDBOX_DOCKER_HOST:-}
+      AP_AI_SANDBOX_NETWORK: ${AP_AI_SANDBOX_NETWORK:-}
 
   ap-worker-sync:
     image: ${AP_IMAGE_WORKER:?set AP_IMAGE_WORKER in .env, e.g. actionplatformio/action-platform-worker:X.Y.Z}

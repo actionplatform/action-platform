@@ -228,6 +228,9 @@ services:
       AP_SMTP_SECURITY: ${AP_SMTP_SECURITY:-starttls}
       AP_GOOGLE_CLIENT_ID: ${AP_GOOGLE_CLIENT_ID:-}
       AP_GOOGLE_CLIENT_SECRET: ${AP_GOOGLE_CLIENT_SECRET:-}
+      AP_AI_SANDBOX: ${AP_AI_SANDBOX:-}
+      AP_AI_SANDBOX_DOCKER_HOST: ${AP_AI_SANDBOX_DOCKER_HOST:-}
+      AP_AI_SANDBOX_NETWORK: ${AP_AI_SANDBOX_NETWORK:-}
     secrets: [postgres_password, better_auth_secret, api_token]
 
   worker-sync:
