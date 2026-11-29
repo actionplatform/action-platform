@@ -52,14 +52,25 @@ path = "apps/api/app"
 2. Computes the next version from `<path>/LAST_VERSION`, or from `0.0.0` when the component has never been tagged. On a branch other than `main`/`master` (or with `--rc`) it is `X.Y.Z-rc.N`, counting only that component's tags; `--stable` forces a stable version.
 3. Renders the changelog from Conventional Commits since the component's last tag, limited to commits that touched `path`; the root excludes every component path.
 4. Writes `LAST_VERSION`, prepends `CHANGELOG.md`, syncs `package.json` / `pyproject.toml` / `__version__` under `path`.
-5. Commits `chore(release): [<name> ]X.Y.Z`, tags, pushes both, publishes the release on the source host (pre-release when rc). A refused push (the branch moved on the remote meanwhile) deletes the tag and the commit again, so nothing half-published stays in the workspace.
+5. Commits `chore(release): [<name> ]X.Y.Z`.
+   - **On a branch git-flow protects** (`main`, `master`, `develop`), nothing is pushed to that branch:
+     1. The release first reads the branch's rules on the host and refuses with the reason when they ask for something the platform cannot give alone: approving reviews, a code owner review, the merge queue.
+     2. It commits on `release/X.Y.Z` (`release/<name>-X.Y.Z` for a component) and pushes that branch.
+     3. It opens a pull request into the base and waits for its checks to pass, for up to an hour. A pull request on which no check reports is merged after about two minutes.
+     4. The host merges the pull request with the method git-flow gives a `release/*` branch: `merge` by default, or what `[gitflow.merge] release` names. The method goes through the same merge service as `merge_pull_request`.
+     5. The release tags the merge commit, pushes the tag, publishes the release on the source host and deletes `release/X.Y.Z`.
+
+     A failed check, missing or requested-changes reviews, or a pull request closed or turned into a draft meanwhile stops the release before anything is tagged. A merge the host refuses (a conflict) also stops it. A host that cannot merge through its API (Bitbucket) is refused on these branches.
+   - **On any other branch**, the release commits on the branch, tags, pushes both and publishes the release (pre-release when rc). A refused push (the branch moved on the remote meanwhile) deletes the tag and the commit again, so nothing half-published stays in the workspace.
+
+   Neither path needs a bypass of the branch's rules.
 6. When a CI server (Jenkins) is connected to the app, starts its job with the new version as the `version` parameter, waits for it, and fails with `CI <name> failed` when the build fails.
 
 In the web app the release card offers a **Component** field when `platform.toml` declares components — the repository itself or one of them, each with its own current version, tag prefix (`api/v…`) and changelog; the releases list badges every component release with its name and marks the latest of each. The CLI takes `--component`, the API and the remote MCP `release` tool `component`.
 
-The hosted API cuts a release without the app's clone. On GitHub and GitLab it reads the branch's head and tags from the remote, the commits since the last tag from the host's compare API, and commits the bumped files and makes the tag and the release through the host's API; when the host refuses a commit on the branch (protected), the bump goes on `release/<version>` with a pull request back to the branch and the tag points at that commit. On Bitbucket, for an app without host credentials, and for a repository with components, it clones the branch into a temporary folder, runs the steps above there and deletes the folder after. The web form and the API also take a release **name** and Markdown **notes**, which go above the generated changelog in `CHANGELOG.md` and on the host.
+The hosted API cuts a release without the app's clone. On GitHub and GitLab it reads the branch's head and tags from the remote, the commits since the last tag from the host's compare API, and commits the bumped files, opens and merges the pull request and makes the tag and the release through the host's API, following step 5 above. On Bitbucket, for an app without host credentials, and for a repository with components, it clones the branch into a temporary folder, runs the steps above there and deletes the folder after. The web form and the API also take a release **name** and Markdown **notes**, which go above the generated changelog in `CHANGELOG.md` and on the host.
 
-`--dry-run` stops after step 3 and prints the version and changelog.
+`--dry-run` stops after step 3 and prints the version, the changelog and the steps the release would take. The API and both MCP `release` tools return those steps as `steps`, and the pull request's URL as `pull_request`. A hosted release runs as a job: the remote MCP tool follows it for 15 minutes, then answers with its job id for `job_status` and `job_logs`.
 
 ## Deploys ship releases
 
