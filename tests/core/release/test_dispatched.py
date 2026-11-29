@@ -63,6 +63,41 @@ def test_deploy_dispatches_the_workflow_on_the_tag_and_follows_the_run(
     assert result.url == "https://pypi.org/project/my-lib/1.2.0/"
 
 
+def test_a_version_listed_late_is_asked_again_until_it_is_there(tmp_path, monkeypatch):
+    monkeypatch.setattr("action_platform.providers.deploy.dispatched.POLL_SECONDS", 0)
+    pauses = []
+    monkeypatch.setattr(
+        "action_platform.providers.deploy.dispatched.dispatch.pause", pauses.append
+    )
+    inner = DeployPypi(package="my-lib")
+    answers = [False, False, True]
+    monkeypatch.setattr(inner, "verify", lambda version, stage=None: answers.pop(0))
+    target = DispatchedTarget(inner, FakeRunner(["success"]), "publish.yml")
+
+    result = target.deploy(context(tmp_path))
+
+    assert result.ok
+    assert result.verified is True
+    assert result.error is None
+    assert answers == []
+    assert pauses[-2:] == [5, 10]
+
+
+def test_a_version_still_missing_is_unverified_not_failed(tmp_path, monkeypatch):
+    monkeypatch.setattr("action_platform.providers.deploy.dispatched.POLL_SECONDS", 0)
+    inner = DeployPypi(package="my-lib")
+    monkeypatch.setattr(inner, "verify", lambda version, stage=None: False)
+    target = DispatchedTarget(inner, FakeRunner(["success"]), "publish.yml")
+    ctx = context(tmp_path)
+    ctx.env["AP_VERIFY_TIMEOUT"] = "0"
+
+    result = target.deploy(ctx)
+
+    assert result.ok
+    assert result.verified is False
+    assert "1.2.0 was not at pypi after 0s; sync asks again" in result.error
+
+
 def test_a_failed_run_fails_the_deploy(tmp_path, monkeypatch):
     monkeypatch.setattr("action_platform.providers.deploy.dispatched.POLL_SECONDS", 0)
     target = DispatchedTarget(

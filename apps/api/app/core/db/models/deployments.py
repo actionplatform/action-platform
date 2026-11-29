@@ -22,6 +22,7 @@ DEPLOYMENT_STATUSES = (
     "success",
     "failure",
     "verified",
+    "unverified",
     "paused",
     "awaiting_approval",
     "rolling_back",

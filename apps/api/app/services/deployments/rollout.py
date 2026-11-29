@@ -26,7 +26,14 @@ from app.repositories.deployments import RolloutStore, dumps, loads
 KIND = "deploy_step"
 POLL = timedelta(seconds=15)
 ADVANCING = ("running", "rolling_back")
-FINISHED = ("success", "failure", "verified", "rolled_back", "aborted")
+FINISHED = (
+    "success",
+    "failure",
+    "verified",
+    "unverified",
+    "rolled_back",
+    "aborted",
+)
 DEPLOYED = ("deploy_new", "shift", "replace", "mirror", "native")
 
 

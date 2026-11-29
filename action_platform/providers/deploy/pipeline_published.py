@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 import json
+import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 
 from action_platform.abc.deploy_target import DeployTarget
 from action_platform.core.context import Check, Context, DeployResult
 from action_platform.core.exception import DeployError, ProviderError
 from action_platform.core.security import destination
+
+SETTLE_SECONDS = 300
+SETTLE_FIRST_PAUSE = 5
+SETTLE_MAX_PAUSE = 60
 
 
 class PipelinePublishedTarget(DeployTarget):
@@ -60,6 +66,29 @@ class PipelinePublishedTarget(DeployTarget):
                 else None,
             )
         ]
+
+    def settled(
+        self,
+        version: str,
+        stage: str | None = None,
+        within: float = SETTLE_SECONDS,
+        pause: Callable[[float], None] = time.sleep,
+    ) -> bool:
+        """`verify`, asked again with a growing pause until the destination lists `version` or `within` seconds have passed: a registry lists a release some time after the pipeline published it."""
+        deadline = time.monotonic() + within
+        wait = SETTLE_FIRST_PAUSE
+
+        while True:
+            if self.verify(version, stage):
+                return True
+
+            left = deadline - time.monotonic()
+
+            if left <= 0:
+                return False
+
+            pause(min(wait, left))
+            wait = min(wait * 2, SETTLE_MAX_PAUSE)
 
     @staticmethod
     def _json(url: str) -> dict | None:

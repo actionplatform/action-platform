@@ -132,6 +132,7 @@ class DeploymentsService:
                 "url": r.url,
                 "error": r.error,
                 "stage": r.stage,
+                "verified": r.verified,
             }
             for r in results
         ]

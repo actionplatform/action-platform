@@ -35,6 +35,7 @@ from action_platform.core.exception import (
 )
 from action_platform.core.targets import EMBEDDED_EXECUTORS
 from action_platform.providers.deploy.pipeline_published import (
+    SETTLE_SECONDS,
     PipelinePublishedTarget,
 )
 from action_platform.runtime import dispatch
@@ -133,16 +134,18 @@ class DispatchedTarget(DeployTarget):
                 ok=True, target=self.name, version=ctx.next_version, url=run.url
             )
 
-        published = self._verify(ctx.next_version, registry)
+        within = float(ctx.env.get("AP_VERIFY_TIMEOUT", SETTLE_SECONDS))
+        published = self._settled(ctx.next_version, registry, within)
 
         return DeployResult(
-            ok=published is not False,
+            ok=True,
             target=self.name,
             version=ctx.next_version,
             url=self.inner.url(ctx.next_version, registry) or run.url,
             error=None
             if published is not False
-            else f"the run succeeded but {ctx.next_version} is not at {self.name}",
+            else f"the run succeeded but {ctx.next_version} was not at {self.name} after {within:g}s; sync asks again",
+            verified=published,
         )
 
     def _start(
@@ -291,6 +294,17 @@ class DispatchedTarget(DeployTarget):
                 return run
 
         return None
+
+    def _settled(self, version: str, stage: str, within: float) -> bool | None:
+        """Whether the destination lists `version`: a pipeline-published one is asked again for `within` seconds before the answer is no."""
+        if not isinstance(self.inner, PipelinePublishedTarget):
+            return self._verify(version, stage)
+
+        try:
+            return self.inner.settled(version, stage, within, dispatch.pause)
+        except ActionPlatformError as e:
+            logger.warning("%s: could not verify %s: %s", self.name, version, e)
+            return None
 
     def _verify(self, version: str, stage: str) -> bool | None:
         try:

@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.config import Config
@@ -39,6 +39,15 @@ RUN_STATUS = {
     "aborted": "failure",
     "unknown": "failure",
 }
+
+LEGACY_UNVERIFIED = "the run succeeded but % is not at %"
+
+
+def _status_of(result: DeployResult) -> str:
+    if not result.ok:
+        return "failure"
+
+    return "unverified" if result.verified is False else "success"
 
 
 class DeploymentRecords:
@@ -186,7 +195,7 @@ class DeploymentRecords:
                     job_id,
                     stage=result.stage or stage,
                     version=result.version,
-                    status="success" if result.ok else "failure",
+                    status=_status_of(result),
                     job_id=job_id,
                     url=result.url,
                     actor=actor,
@@ -471,13 +480,17 @@ class DeploymentRecords:
         )
 
     def verify(self, app: App, config: Config) -> None:
-        """Successes never verified are asked at the destination; a yes becomes `verified`."""
+        """Successes never verified, deployments left `unverified` and runs that failed only because the destination did not list the version yet are asked at the destination; a yes becomes `verified`."""
         pending = list(
             self.db.scalars(
                 select(Deployment).where(
                     Deployment.app_id == app.id,
-                    Deployment.status == "success",
                     Deployment.verified_at.is_(None),
+                    or_(
+                        Deployment.status.in_(("success", "unverified")),
+                        (Deployment.status == "failure")
+                        & Deployment.error.like(LEGACY_UNVERIFIED),
+                    ),
                 )
             )
         )
@@ -503,6 +516,7 @@ class DeploymentRecords:
             if there:
                 row.status = "verified"
                 row.verified_at = now()
+                row.error = None
                 row.url = row.url or target.url(row.version, row.stage)
 
         self.db.flush()
