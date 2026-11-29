@@ -28,7 +28,7 @@ export function TemplateSources({ sources, canManage }: { sources: SourceRow[]; 
   const where = (s: SourceRow) => { const link = webUrl(s.url); const shown = s.url.replace(/^https?:\/\//, "").replace(/\.git$/, ""); return <Inline className="font-mono text-xs text-secondary">{link ? <a href={link} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1 hover:text-foreground"><span className="truncate">{shown}</span> <ExternalLink className="size-3 shrink-0" strokeWidth={1.75} /></a> : <span className="truncate">{s.url}</span>}<span aria-hidden>@</span><span className="shrink-0">{s.ref}</span></Inline>; };
 
   return (
-    <div className="mb-4 space-y-3 md:mb-6">
+    <div className="mt-4 space-y-3 md:mt-6">
       {error && <div className="rounded-md border border-border px-3 py-2 text-[13px] text-secondary">{error}</div>}
       <DataTable
         title="Template repositories"
