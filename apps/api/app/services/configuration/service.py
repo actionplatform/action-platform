@@ -66,7 +66,22 @@ class ConfigurationService:
 
         return {"target": target}
 
-    def _remember(self, id: str, root: Path) -> None:
+    def apply_overlay(
+        self, id: str, kind: str, source: SourceSpec | str | None = None
+    ) -> None:
+        """A target's overlay files as pending changes; the deploy table is the platform's record and stays as it is."""
+        repo, matrix = TemplateRepos.resolve(source)
+        root = self._root(id)
+
+        try:
+            wired.scaffolder().apply_cloud(repo, matrix.cloud(kind), root, record=False)
+        except TemplateError as e:
+            raise Invalid(str(e)) from e
+
+        self._remember(id, root, deploy=False)
+        self._drafted(id, root)
+
+    def _remember(self, id: str, root: Path, deploy: bool = True) -> None:
         """An overlay wrote `[deploy]` or `[services]` into the clone's file; the platform's record takes them."""
         file = root / CONFIG_FILE
 
@@ -74,9 +89,12 @@ class ConfigurationService:
             return
 
         data = tomllib.loads(file.read_text())
-        self.configs.merge(
-            id, root, deploy=data.get("deploy", {}), services=data.get("services", {})
-        )
+        tables = {"services": data.get("services", {})}
+
+        if deploy:
+            tables["deploy"] = data.get("deploy", {})
+
+        self.configs.merge(id, root, **tables)
 
     def add_service(
         self,

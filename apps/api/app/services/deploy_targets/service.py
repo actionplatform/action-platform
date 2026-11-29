@@ -1,0 +1,279 @@
+"""App › Deploy targets: the `[deploy]` table of the platform's configuration, edited one target at a time."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from sqlalchemy.orm import Session as DbSession
+
+from action_platform.core import module
+from action_platform.core.exception import ConfigError, TemplateError
+from action_platform.core.scaffold.catalog import Cloud
+from action_platform.core.target_edit import (
+    drop_target,
+    entry_of,
+    legacy_to_list,
+    overlaps,
+    put_target,
+)
+from action_platform.core.targets import EMBEDDED_EXECUTORS, TargetSpec, parse_targets
+from action_platform.plugins import registry
+from action_platform.providers.deploy import BUILTIN_DEPLOY_TARGETS
+from app.core.db.models import App
+from app.core.errors import Invalid, NotFound
+from app.repositories.configuration.config_store import ConfigStore
+from app.repositories.workspace.registry import Registry
+from app.schemas.deploy_targets import DeployTargetRequest
+from app.services.configuration.service import ConfigurationService
+from app.services.integrations.plugins.connections import env_prefix, owner_of
+from app.services.scopes import ScopesService
+from app.services.templates import TemplateRepos
+
+RUNNERS = ["platform", *EMBEDDED_EXECUTORS]
+
+
+class DeployTargetsService:
+    def __init__(
+        self, registry_: Registry, configs: ConfigStore, db: DbSession
+    ) -> None:
+        self.registry = registry_
+        self.configs = configs
+        self.db = db
+        self.config = ConfigurationService(registry_, configs)
+        self.scopes = ScopesService(db, configs)
+
+    def read(self, app: App, organization_id: str) -> dict:
+        deploy = self._deploy(app)
+        specs = self._specs(deploy)
+        clouds = self._clouds(app)
+        pending = bool(self.registry.drafts.paths(app.registry_id))
+        names = self.scopes.names(app)
+        marked = {
+            str(t.get("name") or t.get("kind")): bool(t.get("overlay"))
+            for t in deploy.get("targets") or []
+            if isinstance(t, dict)
+        }
+
+        return {
+            "targets": [
+                self._row(spec, deploy, clouds, marked, pending) for spec in specs
+            ],
+            "kinds": self._kinds(organization_id, clouds),
+            "scopes": names,
+            "runners": RUNNERS,
+            "overlaps": overlaps(specs, names),
+            "pending": pending,
+        }
+
+    def add(self, app: App, body: DeployTargetRequest) -> None:
+        self._put(app, body, None)
+
+    def update(self, app: App, name: str, body: DeployTargetRequest) -> None:
+        self._put(app, body, name)
+
+    def remove(self, app: App, name: str) -> None:
+        deploy = self._deploy(app)
+
+        try:
+            result = drop_target(deploy, name, self._cloud_names(app))
+        except ConfigError as e:
+            raise NotFound(str(e)) from e
+
+        self._write(app, result)
+
+    def apply_overlay(self, app: App, name: str) -> None:
+        deploy = self._deploy(app)
+        spec = next((t for t in self._specs(deploy) if t.name == name), None)
+
+        if spec is None:
+            raise NotFound(f"no deploy target named {name!r}")
+
+        self._overlay(app, spec.kind)
+        entry = {**self._raw(deploy, name), "overlay": True}
+        self._write(app, self._merged(app, deploy, entry, name))
+
+    def _put(self, app: App, body: DeployTargetRequest, replacing: str | None) -> None:
+        entry = self._entry(body)
+        deploy = self._deploy(app)
+        result = self._merged(app, deploy, entry, replacing)
+
+        if body.overlay:
+            self._overlay(app, entry["kind"])
+            result = self._merged(app, deploy, {**entry, "overlay": True}, replacing)
+
+        self._write(app, result)
+
+    def _merged(
+        self, app: App, deploy: dict, entry: dict, replacing: str | None
+    ) -> dict:
+        try:
+            return put_target(
+                deploy,
+                entry,
+                replacing,
+                self.scopes.names(app),
+                self._cloud_names(app),
+            )
+        except ConfigError as e:
+            raise (NotFound if "no deploy target named" in str(e) else Invalid)(
+                str(e)
+            ) from e
+
+    def _write(self, app: App, deploy: dict) -> None:
+        data = dict(self.configs.get(app.registry_id) or {})
+
+        if deploy:
+            data["deploy"] = deploy
+        else:
+            data.pop("deploy", None)
+
+        self.configs.set(app.registry_id, data)
+
+    def _deploy(self, app: App) -> dict:
+        return dict((self.configs.get(app.registry_id) or {}).get("deploy") or {})
+
+    @staticmethod
+    def _specs(deploy: dict) -> list[TargetSpec]:
+        try:
+            return parse_targets(deploy)
+        except ConfigError as e:
+            raise Invalid(f"the configuration's deploy targets are invalid: {e}") from e
+
+    @staticmethod
+    def _raw(deploy: dict, name: str) -> dict:
+        listed = legacy_to_list(deploy)
+
+        return dict(
+            next(t for t in listed["targets"] if (t.get("name") or t["kind"]) == name)
+        )
+
+    @staticmethod
+    def _entry(body: DeployTargetRequest) -> dict[str, Any]:
+        options = {
+            **body.options,
+            "workflow": body.workflow,
+            "job": body.job,
+            "version_parameter": body.version_parameter,
+            "stage_parameter": body.stage_parameter,
+        }
+
+        try:
+            entry = entry_of(
+                body.name or "",
+                body.kind,
+                body.run_by,
+                body.stages,
+                body.observe,
+                options,
+            )
+        except ConfigError as e:
+            raise Invalid(str(e)) from e
+
+        if body.run_by == "platform":
+            for key in ("workflow", "job", "version_parameter", "stage_parameter"):
+                entry.pop(key, None)
+
+        return entry
+
+    def _overlay(self, app: App, kind: str) -> None:
+        if kind not in self._clouds(app):
+            raise Invalid(f"no overlay for {kind} supports this app")
+
+        self.config.apply_overlay(app.registry_id, kind)
+
+    def _clouds(self, app: App) -> dict[str, Cloud]:
+        try:
+            _, matrix = TemplateRepos.resolve(None)
+        except TemplateError:
+            return {}
+
+        config = self.configs.config_of(app.registry_id)
+
+        return {
+            c.name: c
+            for c in matrix.clouds
+            if c.supports(config.project_type or "", config.language or "")
+        }
+
+    def _cloud_names(self, app: App) -> list[str]:
+        return list(self._clouds(app))
+
+    def _row(
+        self,
+        spec: TargetSpec,
+        deploy: dict,
+        clouds: dict[str, Cloud],
+        marked: dict[str, bool],
+        pending: bool,
+    ) -> dict:
+        legacy = bool(deploy.get("target")) and spec.name == deploy["target"]
+
+        return {
+            "name": spec.name,
+            "kind": spec.kind,
+            "run_by": spec.run_by,
+            "stages": list(spec.stages),
+            "workflow": spec.workflow,
+            "job": spec.job,
+            "version_parameter": spec.version_parameter,
+            "stage_parameter": spec.stage_parameter,
+            "observe": spec.observe,
+            "options": {
+                k: v
+                for k, v in spec.options.items()
+                if k not in ("workflow", "job", "version_parameter", "stage_parameter")
+            },
+            "legacy": legacy,
+            "overlay": self._state(
+                spec.kind in clouds, legacy or marked.get(spec.name, False), pending
+            ),
+            "overlay_name": spec.kind if spec.kind in clouds else None,
+        }
+
+    @staticmethod
+    def _state(has_overlay: bool, applied: bool, pending: bool) -> str:
+        if not has_overlay:
+            return "not_needed"
+
+        if not applied:
+            return "missing"
+
+        return "pending" if pending else "applied"
+
+    def _kinds(self, organization_id: str, clouds: dict[str, Cloud]) -> list[dict]:
+        plugins = {
+            env_prefix(row.slug): (row.slug, row.plugin.title)
+            for row in registry.installed().enabled()
+        }
+        provided = module.load_deploy_targets()
+        rows = []
+
+        for kind in sorted({*BUILTIN_DEPLOY_TARGETS, *provided}):
+            plugin = plugins.get(env_prefix(kind)) if kind in provided else None
+            connected, reason = True, None
+
+            if (
+                plugin is not None
+                and owner_of(self.db, plugin[0], organization_id) is None
+            ):
+                connected = False
+                reason = f"Connect {plugin[1]} under Settings › Plugins to use it."
+
+            rows.append(
+                {
+                    "kind": kind,
+                    "label": plugin[1] if plugin else kind,
+                    "source": "plugin" if kind in provided else "builtin",
+                    "plugin": plugin[0] if plugin else None,
+                    "connected": connected,
+                    "reason": reason,
+                    "overlay": kind if kind in clouds else None,
+                    "icon": (clouds[kind].icon or None) if kind in clouds else None,
+                    "description": clouds[kind].description if kind in clouds else "",
+                }
+            )
+
+        return rows
+
+
+__all__ = ["DeployTargetsService"]
