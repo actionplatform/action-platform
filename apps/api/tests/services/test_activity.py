@@ -101,13 +101,6 @@ class FlowTest(ApiCase):
         )
         self.assertEqual(
             self.client.post(
-                f"/api/apps/{id}/release",
-                json={"level": "patch", "branch": "feature/1"},
-            ).status_code,
-            409,
-        )
-        self.assertEqual(
-            self.client.post(
                 f"/api/apps/{id}/branches",
                 json={"kind": "chore", "code": "9", "push": False},
             ).status_code,

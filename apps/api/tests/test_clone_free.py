@@ -205,3 +205,104 @@ class CloneFreeReadsTest(CloneFreeCase):
 
         self.assertEqual(res.status_code, 502, res.text)
         self.assertIn("could not read Username", res.text)
+
+
+class TreeRepository(HostRepository):
+    """`HostRepository` that also answers whole trees and archives, the way GitHub does."""
+
+    def detect(self, remote_url: str) -> bool:
+        return "github.com" in remote_url
+
+    def tree(self, repo: str, ref: str) -> list[str]:
+        return sorted(self.files)
+
+    def archive(self, repo: str, ref: str, dest: Path) -> None:
+        for name, text in self.files.items():
+            (dest / name).parent.mkdir(parents=True, exist_ok=True)
+            (dest / name).write_text(text, encoding="utf-8")
+
+    def compare(self, repo: str, base: str, head: str) -> list[CommitRow]:
+        return [
+            CommitRow(sha="m1abcdef", subject="feat: login", author="Ada", date=STAMP)
+        ]
+
+
+@unittest.skipUnless(TestClient, "fastapi is not installed")
+class CloneFreeReleaseTest(CloneFreeCase):
+    def setUp(self):
+        super().setUp()
+        self.host = TreeRepository()
+
+    def patches(self) -> list:
+        from action_platform.core.context import ReleaseRef
+        from action_platform.providers.source.github import SourceGithub
+
+        self.writes = mock.Mock(return_value="c2abcdef")
+        self.tagged = mock.Mock()
+        self.published = mock.Mock(
+            return_value=ReleaseRef(id="1", tag="v1.1.0", url="")
+        )
+
+        return [
+            *super().patches(),
+            mock.patch.multiple(
+                SourceGithub,
+                commit_files=self.writes,
+                tag_commit=self.tagged,
+                create_release=self.published,
+            ),
+        ]
+
+    def release(self, **body):
+        from app.schemas import ReleaseRequest, SourceCredentials
+        from app.services.releases import ReleasesService
+
+        request = ReleaseRequest(
+            credentials=SourceCredentials(kind="github", token="ghp"), **body
+        )
+
+        return ReleasesService(self.registry).release(self.registry_id, request)
+
+    def test_a_release_commits_and_tags_through_the_host(self):
+        result = self.release(level="minor", dry_run=False)
+
+        self.assertEqual((result["current"], result["next"]), ("1.0.0", "1.1.0"))
+        self.assertIn("- login", result["changelog"])
+        branch, parent, message, files, *_ = self.writes.call_args.args
+        self.assertEqual((branch, parent), ("main", "m1abcdef"))
+        self.assertEqual(message, "chore(release): 1.1.0")
+        self.assertEqual(files["LAST_VERSION"], "1.1.0\n")
+        self.assertIn("- login", files["CHANGELOG.md"])
+        self.tagged.assert_called_once_with("v1.1.0", "c2abcdef", "v1.1.0")
+        self.assertEqual(self.published.call_args.kwargs["tag"], "v1.1.0")
+        self.assertFalse(self.path.exists())
+
+    def test_a_preview_writes_nothing(self):
+        result = self.release(level="patch", dry_run=True)
+
+        self.assertEqual(result["next"], "1.0.1")
+        self.writes.assert_not_called()
+        self.tagged.assert_not_called()
+        self.assertFalse(self.path.exists())
+
+    def test_the_next_version_comes_from_the_host(self):
+        from app.schemas import SourceCredentials
+        from app.services.releases import ReleasesService
+
+        found = ReleasesService(self.registry).next_version(
+            self.registry_id,
+            "patch",
+            "feature/7-login",
+            None,
+            SourceCredentials(kind="github", token="ghp"),
+        )
+
+        self.assertEqual(found["branch"], "feature/7-login")
+        self.assertTrue(found["prerelease"])
+        self.assertFalse(self.path.exists())
+
+    def test_a_branch_the_remote_lacks_is_refused(self):
+        from app.core.errors import Invalid
+
+        with self.assertRaises(Invalid):
+            self.release(branch="feature/9-gone", dry_run=True)

@@ -1,18 +1,27 @@
-"""App › Releases: cut a release from a branch and preview the next version — the core's releaser on the app's clone with the configuration the platform keeps."""
+"""App › Releases: cut a release from a branch and preview the next version — through the code host's API when it writes commits and tags (`HostReleaser`), else the core's releaser on a clone made for the release and removed after it, with the configuration the platform keeps."""
 
-from collections.abc import Callable
-from pathlib import Path
+import subprocess
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 
+from action_platform.abc.source_host import ReadsRepository, ReadsTree, WritesRepository
+from action_platform.core import extensions
+from action_platform.core.context import Context
 from action_platform.core.facade import ActionPlatform
+from action_platform.core.files import CONFIG_FILE
 from action_platform.core.flow.local import git
-from action_platform.core.flow.local.repository import Repository
 from action_platform.core.release.components import resolve
+from action_platform.core.release.hosted import Head, HostReleaser
 from action_platform.core.release.release import STABLE_BRANCHES
-from app.core.errors import Conflict, Invalid
+from action_platform.core.remote_view import HostView
+from app.core.errors import Gone, Invalid
+from app.core.shared.urls import GitUrl
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
-from app.schemas import ReleaseRequest
-from app.services.workspace import Workspaces, git_auth as auth
+from app.schemas import ReleaseRequest, SourceCredentials
+from app.services.workspace import git_auth as auth
+from app.services.workspace.host import host_reader, host_refs
+from app.services.workspace.scratch import scratch_clone
 
 
 class ReleasesService:
@@ -30,82 +39,158 @@ class ReleasesService:
         self.env = env
         self.configs = configs or ConfigStore(registry.store.database)
 
-    def _tool(self, id: str, fresh: bool = False) -> ActionPlatform:
-        _, root = Workspaces(self.registry).checkout(id, fresh=fresh)
+    @contextmanager
+    def _cloned(
+        self, id: str, branch: str | None, credentials: SourceCredentials | None
+    ) -> Iterator[ActionPlatform]:
+        """The core's releaser on a clone of `branch` made for this call alone."""
+        entry = self.registry.get(id)
 
-        return ActionPlatform(
-            config=self.configs.config(id, root),
-            repo_root=root,
-            identity=self.identity
-            or (self.identities(id) if self.identities else None),
-            env=self.env,
-        )
+        if not entry.url:
+            raise Gone(f"{entry.name} has no remote to release from")
+
+        if branch:
+            try:
+                git.check_ref(branch)
+            except git.BadRef as e:
+                raise Invalid(str(e)) from e
+
+        try:
+            with scratch_clone(entry.url, branch) as root:
+                yield ActionPlatform(
+                    config=auth.apply(self.configs.config(id, root), credentials),
+                    repo_root=root,
+                    identity=self.identity
+                    or (self.identities(id) if self.identities else None),
+                    env=self.env,
+                )
+        except subprocess.CalledProcessError as e:
+            problem = (e.stderr or "").strip() or str(e)
+
+            raise Invalid(
+                f"cannot clone {branch or 'the default branch'} of {entry.name}: {problem}"
+            ) from e
+
+    @contextmanager
+    def _hosted(
+        self, id: str, branch: str | None, credentials: SourceCredentials | None
+    ) -> Iterator[HostReleaser | None]:
+        """The releaser through the code host for the branch's head, when the host reads trees and writes commits and tags and the repository has no components; None leaves it to a clone."""
+        entry = self.registry.get(id)
+        repo = GitUrl(entry.url).path if entry.url else None
+
+        if not repo or credentials is None or not credentials.token:
+            yield None
+            return
+
+        host = host_reader(credentials, repo)
+
+        detect = getattr(host, "detect", None)
+
+        if not (
+            isinstance(host, ReadsTree)
+            and isinstance(host, ReadsRepository)
+            and callable(detect)
+            and detect(entry.url)
+        ):
+            yield None
+            return
+
+        refs = host_refs(entry.url, credentials)
+        name = branch or refs.default_branch or entry.default_branch
+        sha = refs.branches.get(name or "")
+
+        if not name or not sha:
+            raise Invalid(f"{entry.name} has no branch {name} on its remote")
+
+        with HostView(host, repo, name, at=sha) as files:
+            config = auth.apply(
+                self.configs.config_text(id, files.read_text(CONFIG_FILE)), credentials
+            )
+
+            if [c for c in config.components if c] or not isinstance(
+                config.source_host, WritesRepository
+            ):
+                yield None
+                return
+
+            yield HostReleaser(
+                config,
+                config.source_host,
+                host,
+                repo,
+                Head(name, sha, dict(refs.tags)),
+                files,
+            )
 
     def release(self, id: str, body: ReleaseRequest) -> dict:
         with auth.git_auth(body.credentials):
-            platform = self._tool(id, fresh=not body.dry_run)
-            auth.apply(platform.config, body.credentials)
+            if not body.component:
+                with self._hosted(id, body.branch, body.credentials) as hosted:
+                    if hosted is not None:
+                        ctx = hosted.release(
+                            level=body.level,
+                            dry_run=body.dry_run,
+                            name=body.name,
+                            notes=body.notes,
+                            latest=body.latest,
+                        )
 
-            if body.branch:
-                self._switch(platform.repo_root, body.branch)
+                        if not body.dry_run:
+                            extensions.current().after_release(ctx)
 
-            ctx = platform.release(
-                level=body.level,
-                dry_run=body.dry_run,
-                component=body.component,
-                name=body.name,
-                notes=body.notes,
-                latest=body.latest,
-            )
+                        return self._result(ctx, body.dry_run, hosted.pull_request)
 
+            with self._cloned(id, body.branch, body.credentials) as platform:
+                ctx = platform.release(
+                    level=body.level,
+                    dry_run=body.dry_run,
+                    component=body.component,
+                    name=body.name,
+                    notes=body.notes,
+                    latest=body.latest,
+                )
+
+        return self._result(ctx, body.dry_run)
+
+    @staticmethod
+    def _result(ctx: Context, dry_run: bool, pull_request: str | None = None) -> dict:
         return {
             "current": ctx.current_version,
             "next": ctx.next_version,
             "changelog": ctx.changelog,
             "branch": ctx.branch,
-            "prerelease": ctx.branch not in {"main", "master"},
-            "dry_run": body.dry_run,
+            "prerelease": ctx.branch not in STABLE_BRANCHES,
+            "dry_run": dry_run,
+            **({"pull_request": pull_request} if pull_request else {}),
         }
 
-    def _switch(self, root: Path, branch: str) -> None:
-        try:
-            git.check_ref(branch)
-        except git.BadRef as e:
-            raise Invalid(str(e)) from e
-
-        repo = Repository(root)
-
-        if repo.branch == branch:
-            return
-
-        if not repo.is_clean():
-            raise Conflict(
-                "working tree is dirty — commit or discard changes before releasing from another branch",
-            )
-
-        repo.fetch(tags=False)
-
-        try:
-            repo.checkout(branch)
-        except Exception as e:
-            raise Invalid(f"cannot check out {branch}: {e}") from e
-
-        repo.run(["pull", "--ff-only", "--end-of-options", "origin", branch])
-
     def next_version(
-        self, id: str, level: str, branch: str | None, component: str | None
+        self,
+        id: str,
+        level: str,
+        branch: str | None,
+        component: str | None,
+        credentials: SourceCredentials | None = None,
     ) -> dict:
-        platform = self._tool(id)
-        current = platform.releaser.current_version(
-            resolve(platform.config.components, component)
-        )
-        chosen = branch or platform.repo.branch
+        with auth.git_auth(credentials):
+            if not component:
+                with self._hosted(id, branch, credentials) as hosted:
+                    if hosted is not None:
+                        return self._preview(hosted, level, None, hosted.head.branch)
 
+            with self._cloned(id, branch, credentials) as platform:
+                return self._preview(
+                    platform.releaser, level, component, platform.repo.branch
+                )
+
+    @staticmethod
+    def _preview(releaser, level: str, component: str | None, branch: str) -> dict:
         return {
-            "current": current,
-            "next": platform.releaser.next_version(
-                level, component=component, branch=chosen
+            "current": releaser.current_version(
+                resolve(releaser.config.components, component)
             ),
-            "branch": chosen,
-            "prerelease": chosen not in STABLE_BRANCHES,
+            "next": releaser.next_version(level, component=component, branch=branch),
+            "branch": branch,
+            "prerelease": branch not in STABLE_BRANCHES,
         }
