@@ -22,7 +22,7 @@ from app.core.db.models import AiFixRun
 from app.core.shared.clock import now
 from app.repositories.ai_fix import WAITING
 from app.services.ai_fix.ci_mode import CHECK_EVERY, MASKER, CiMode
-from app.services.ai_fix.runs import JOB, MAX_ATTEMPTS
+from app.services.ai_fix.runs import JOB, MAX_ATTEMPTS, SECURITY_TARGET
 from app.services.ci.prompt import clean, tail_of
 from app.services.ci.service import CiService
 from app.services.jobs.queue import SCHEDULED, USER
@@ -37,6 +37,15 @@ LOG_BYTES = 24 * 1024
 MAX_DIFF_FILES = 20
 DIFF_CHARS = 30_000
 MAX_FAILED = 5
+
+
+def existing(row: AiFixRun) -> bool:
+    """Whether the run works on a pull request that was already open, not one it opened."""
+    return (row.target or "").startswith(f"{SECURITY_TARGET}:pr:")
+
+
+def left(row: AiFixRun) -> str:
+    return "is left as it is" if existing(row) else "stays a draft"
 
 
 def check_payload(row: AiFixRun) -> dict[str, Any]:
@@ -157,23 +166,24 @@ class CiResume:
             return self._again(row, pr.sha, "CI runs")
 
         if found == "unverified":
-            self._untested(host, target, pr.number, pr.sha)
+            if not existing(row):
+                self._untested(host, target, pr.number, pr.sha)
 
             return self._end(
                 row,
                 "unverified",
-                f"no CI check reported on {pr.sha[:12]} within {int(NO_CHECK_WAIT.total_seconds() // 60)} minutes: the draft pull request was not tested",
+                f"no CI check reported on {pr.sha[:12]} within {int(NO_CHECK_WAIT.total_seconds() // 60)} minutes: the {'commit on the pull request' if existing(row) else 'draft pull request'} was not tested",
             )
 
         if found == "timeout":
             return self._end(
                 row,
                 "failed",
-                f"CI did not finish on {pr.sha[:12]} within {int(CI_WAIT.total_seconds() // 3600)} hours; #{pr.number} stays a draft",
+                f"CI did not finish on {pr.sha[:12]} within {int(CI_WAIT.total_seconds() // 3600)} hours; #{pr.number} {left(row)}",
             )
 
         if found == "green":
-            if isinstance(host, ReadiesPullRequests):
+            if pr.draft and isinstance(host, ReadiesPullRequests):
                 host.mark_ready(target.repo, pr.number)
 
             return self._end(
@@ -186,7 +196,7 @@ class CiResume:
             return self._end(
                 row,
                 "failed",
-                f"CI still fails after {MAX_ATTEMPTS} attempts; #{pr.number} stays a draft",
+                f"CI still fails after {MAX_ATTEMPTS} attempts; #{pr.number} {left(row)}",
             )
 
         attempt = row.attempt + 1
@@ -247,10 +257,10 @@ class CiResume:
             return self._end(
                 row,
                 "failed",
-                f"attempt {row.attempt} changed nothing; #{row.pr_number} stays a draft",
+                f"attempt {row.attempt} changed nothing; #{row.pr_number} {left(row)}",
             )
 
-        message = f"fix: make CI pass, attempt {row.attempt} of Fix with AI (#{row.issue_number})"
+        message = f"fix: make CI pass, attempt {row.attempt} of Fix with AI (#{row.issue_number or row.pr_number})"
         problem = gitflow.check_commit(message)
 
         if problem:
@@ -272,7 +282,7 @@ class CiResume:
         """The original brief, the failed checks with their log tails, and the change so far."""
         failed, logs = self._failures(target, head)
         lines = [
-            f"# Attempt {row.attempt} of {MAX_ATTEMPTS}: CI fails on draft pull request #{row.pr_number}",
+            f"# Attempt {row.attempt} of {MAX_ATTEMPTS}: CI fails on {'pull request' if existing(row) else 'draft pull request'} #{row.pr_number}",
             "",
             f"Your change is on `{row.branch}` (head `{head[:12]}`). The app's CI fails on it. Fix what fails; the files you read are the branch's, your change included.",
             "",

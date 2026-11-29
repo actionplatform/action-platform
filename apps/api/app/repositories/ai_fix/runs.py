@@ -169,6 +169,28 @@ class AiFixRuns:
         self.step(row, "pr_opened", f"#{number}")
         self.db.flush()
 
+    def onto(
+        self,
+        job_id: str,
+        base_sha: str,
+        head_sha: str,
+        number: int,
+        url: str,
+    ) -> None:
+        """The agent's change is committed on the head of the existing pull request `number`."""
+        row = self.get(job_id)
+
+        if row is None:
+            return
+
+        row.base_sha = base_sha
+        row.head_sha = head_sha
+        row.pr_number = number
+        row.pr_url = url
+        row.attempt = max(row.attempt, 1)
+        self.step(row, "on_pull_request", f"#{number}")
+        self.db.flush()
+
     def waiting(self, job_id: str, head_sha: str, check_at: datetime) -> None:
         """The app's CI runs on `head_sha`; the run holds no worker until `check_at`."""
         row = self.get(job_id)

@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any
 from action_platform.abc.source_host import (
     CreatesIssues,
     LabelsPullRequests,
+    MergesPullRequests,
     ReadsRepository,
     ReadsTree,
     WritesRepository,
@@ -178,6 +179,9 @@ class CiMode:
             )
 
     def start(self, job_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        if payload.get("pull_request") is not None:
+            return self.start_on_pull_request(job_id, payload)
+
         kind = payload["kind"]
         run = payload.get("run")
         provider = self.fix._provider(payload["organization_id"])
@@ -274,6 +278,116 @@ class CiMode:
             "branch": branch,
             "base": base,
             "head_sha": head,
+            "summary": outcome.summary,
+            "agent": outcome.as_dict(),
+            "files": sorted(changes),
+        }
+
+    def start_on_pull_request(
+        self, job_id: str, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        """The run on an open fix pull request: the agent reads and commits on its branch; no issue, branch or pull request is opened, and the pull request's CI tests the commit."""
+        kind = payload["kind"]
+        number = payload["pull_request"]
+        provider = self.fix._provider(payload["organization_id"])
+        target = self.fix._target(payload["app_id"])
+        host = self.host_of(target)
+
+        if not isinstance(host, MergesPullRequests):
+            raise ActionPlatformError(
+                f"the platform cannot read pull requests on {target.credentials.kind}: Fix with AI on an existing pull request is not available there"
+            )
+
+        pr = host.pull_request(target.repo, number)
+
+        if pr.state != "open":
+            raise ActionPlatformError(f"#{number} is {pr.state}, not open")
+
+        refs = host_refs(target.url, target.credentials)
+        branch = pr.head
+        head = refs.branches.get(branch) or ""
+        base_sha = refs.branches.get(pr.base) or ""
+
+        if not head:
+            raise ActionPlatformError(
+                f"the branch {branch} of #{number} is not on {target.repo}: a pull request from a fork cannot take Fix with AI"
+            )
+
+        if not base_sha:
+            raise ActionPlatformError(f"{target.app.name} has no branch {pr.base}")
+
+        problems = [
+            p
+            for p in (
+                gitflow.check_branch(branch),
+                gitflow.check_protected(branch),
+            )
+            if p
+        ]
+
+        if problems:
+            return self._failed(job_id, "git-flow refuses: " + "; ".join(problems))
+
+        self.fix._runs(lambda r: r.start(job_id, payload, pr.base, branch, ""))
+        emit(f"reading {target.repo} at {branch} (#{number}) through the code host")
+
+        with HostView(host, target.repo, branch, at=head) as view:
+            files = StagedFiles(view, lambda: host.tree(target.repo, head))
+            outcome = self._agent(
+                job_id, target.organization_id, provider, files, payload["brief"]
+            )
+
+            if not outcome.finished:
+                return self.fix._report(
+                    job_id, outcome, f"nothing committed: {outcome.reason}"
+                )
+
+            changes = files.changed()
+            added = files.added() & frozenset(changes)
+
+        if not changes:
+            return self.fix._report(
+                job_id, outcome, "nothing committed: the agent changed nothing"
+            )
+
+        message = f"{title_of(kind, target.app)} (#{number})"
+        problem = gitflow.check_commit(message)
+
+        if problem:
+            return self._failed(job_id, f"git-flow refuses: {problem}")
+
+        sha = host.commit_files(branch, head, message, changes, added=added)
+        emit(f"committed {len(changes)} file(s) on {branch}")
+        report = audit(host, target.repo, branch, refs, [])
+
+        if report.problems:
+            return self._failed(
+                job_id, "the git-flow audit fails: " + "; ".join(report.problems)
+            )
+
+        self._label(host, target.repo, number)
+        self.fix._runs(lambda r: r.onto(job_id, base_sha, sha, number, pr.url))
+
+        if self.ci_kind(target) != NO_CI:
+            self.fix._runs(lambda r: r.waiting(job_id, sha, now() + CHECK_EVERY))
+            status = "waiting_ci"
+        else:
+            self.fix._runs(
+                lambda r: r.ended(
+                    job_id,
+                    "unverified",
+                    f"the app has no CI: the commit on #{number} was not tested",
+                )
+            )
+            status = "unverified"
+
+        return {
+            "status": status,
+            "mode": "ci",
+            "pull_request": {"number": number, "url": pr.url, "draft": pr.draft},
+            "branch": branch,
+            "base": pr.base,
+            "head_sha": sha,
             "summary": outcome.summary,
             "agent": outcome.as_dict(),
             "files": sorted(changes),
