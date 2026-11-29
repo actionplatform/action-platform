@@ -34,7 +34,6 @@ class RegistryTest(ApiCase):
 
         self.assertEqual(self.registry.list(), [])
 
-
     def test_scratch_clones_with_the_entry_credentials(self):
         from unittest.mock import patch
 
