@@ -22,7 +22,7 @@ export const LANGUAGES = [
   { value: "none", label: "No language" },
 ];
 
-export function ChooseStep({ projectId, rows, hidden, picked, canManage, checking, onToggle, onAll, onCheck }: { projectId: string; rows: AdoptionRow[]; hidden: number; picked: Set<string>; canManage: boolean; checking: boolean; onToggle: (id: string) => void; onAll: () => void; onCheck: (ids: string[]) => void }) {
+export function ChooseStep({ projectId, rows, installed, picked, canManage, checking, onToggle, onAll, onCheck }: { projectId: string; rows: AdoptionRow[]; installed: AdoptionRow[]; picked: Set<string>; canManage: boolean; checking: boolean; onToggle: (id: string) => void; onAll: () => void; onCheck: (ids: string[]) => void }) {
   const choosable = rows.filter((r) => r.state !== "failed");
   const all = choosable.length > 0 && choosable.every((r) => picked.has(r.app_id));
   return (
@@ -39,7 +39,7 @@ export function ChooseStep({ projectId, rows, hidden, picked, canManage, checkin
           )}
         />
         <ul className="divide-y divide-border">
-          {rows.length === 0 && <li className="px-4 py-6 text-center text-sm text-secondary">No apps to install on.</li>}
+          {rows.length === 0 && <li className="px-4 py-6 text-center text-sm text-secondary">{installed.length > 0 ? "Every app is already on the platform." : "No apps to install on."}</li>}
           {rows.map((r) => {
             const state = stateLabel(r);
             const failed = r.state === "failed";
@@ -59,7 +59,28 @@ export function ChooseStep({ projectId, rows, hidden, picked, canManage, checkin
           })}
         </ul>
       </Panel>
-      {hidden > 0 && <p className="text-[13px] text-secondary">{plural(hidden, "app")} already installed or with an install pull request open {hidden === 1 ? "is" : "are"} not listed.</p>}
+      {installed.length > 0 && (
+        <details className="group rounded-lg border border-border">
+          <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Already on the platform · {installed.length}</summary>
+          <ul className="divide-y divide-border border-t border-border">
+            {installed.map((r) => {
+              const state = stateLabel(r);
+              return (
+                <li key={r.app_id} className="flex items-start gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                      <Link href={`/projects/${projectId}/apps/${r.app_id}`} className="hover:underline underline-offset-4">{r.name}</Link>
+                      <Badge tone={state.tone} className="max-w-full truncate" title={state.label}>{state.label}</Badge>
+                      {r.pull_request?.url && <a href={r.pull_request.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] text-secondary hover:text-foreground"><ExternalLink className="size-3.5" strokeWidth={1.75} aria-hidden="true" />Pull request</a>}
+                    </div>
+                  </div>
+                  {canManage && <Button variant="ghost" size="sm" disabled={checking} aria-label={`Check ${r.name} again`} onClick={() => onCheck([r.app_id])}>Check</Button>}
+                </li>
+              );
+            })}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }
