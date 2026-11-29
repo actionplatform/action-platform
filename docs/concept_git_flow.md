@@ -78,7 +78,7 @@ The merge is pinned to the head commit its gates checked: a push in between make
 
 ## Kinds
 
-`feature bugfix hotfix release support chore docs refactor test ci perf` — branch names are `<kind>/<code>[-slug]`; `<code>` is the issue or ticket (`42`, `PROJ-7`, `0.3.2` for a release).
+`feature bugfix hotfix release support chore docs refactor test ci perf` — branch names are `<kind>/<code>[-slug]`; `<code>` is the issue or ticket (`42`, `PROJ-7`, `0.3.2` for a release). On the hosted platform, `create_issue` (remote MCP) and `action-platform issue "title"` open the issue on the app's GitHub or GitLab repository and answer its number.
 
 ## Where the rules live
 
