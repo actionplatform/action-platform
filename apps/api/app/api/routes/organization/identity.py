@@ -15,6 +15,7 @@ from app.api.dependencies import (
     ProjectsRepoDep,
     org_dict,
     requested_org,
+    team_role,
 )
 from app.schemas import common, organization as schemas
 from app.services.briefs import MIN_CLIENT_VERSION
@@ -23,12 +24,26 @@ from app.services.organization.sessions import TokenMinter
 router = APIRouter(prefix="/api/v1", tags=["identity"])
 
 
+def teams_of(
+    caller: CallerDep, directory: ProjectsRepoDep, organization_id: str
+) -> list[schemas.TeamRole]:
+    """The caller's teams in the organization, each with their role there."""
+    roles = caller.team_roles_in(organization_id)
+
+    return [
+        team_role(t.id, t.name, roles[t.id])
+        for t in directory.teams_of(organization_id)
+        if t.id in roles
+    ]
+
+
 @router.get("/me")
 def me(
     caller: CallerDep,
     directory: ProjectsRepoDep,
     x_organization: OrganizationHeader = None,
 ) -> schemas.Me:
+    """Who is calling: the organization role, each team with its role, the organization-wide permissions (project permissions come with each project) and what the token limits."""
     org = requested_org(caller, x_organization, None)
     role = caller.role_in(org.id) if org else None
     project = (
@@ -60,6 +75,7 @@ def me(
         if app
         else None,
         min_client_version=MIN_CLIENT_VERSION,
+        teams=teams_of(caller, directory, org.id) if org else [],
     )
 
 
@@ -73,6 +89,7 @@ def access(
 @router.get("/organizations")
 def organizations(
     caller: CallerDep,
+    directory: ProjectsRepoDep,
 ) -> list[schemas.OrganizationRow]:
     return [
         schemas.OrganizationRow(
@@ -85,6 +102,7 @@ def organizations(
             grantable_scopes=grantable_scopes(
                 role, *caller.team_roles_in(o.id).values()
             ),
+            teams=teams_of(caller, directory, o.id),
         )
         for o, role in caller.organizations
     ]

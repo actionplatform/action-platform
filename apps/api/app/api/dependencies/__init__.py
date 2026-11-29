@@ -20,6 +20,7 @@ from app.api.dependencies.lookups import (
     project_of,
     pull_requests_page,
     releases_page,
+    team_role,
 )
 from app.api.dependencies.services import (
     get_app_service,
@@ -139,6 +140,7 @@ __all__ = [
     "imports_of",
     "pull_requests_page",
     "releases_page",
+    "team_role",
     "legacy_surface",
     "manageable",
     "org_dict",
