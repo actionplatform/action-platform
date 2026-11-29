@@ -55,7 +55,7 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(kinds(steps), ["replace", "replace"])
 
     def test_blue_green(self):
-        steps = strategy("blue_green").plan({"keep_old_seconds": 30})
+        steps = strategy("blue_green").plan({"keep_old_seconds": 30, "block_size": 100})
 
         self.assertEqual(
             kinds(steps),
@@ -65,12 +65,26 @@ class PlanTest(unittest.TestCase):
         self.assertEqual(steps[2].params, {"weight": 100})
         self.assertEqual([s.params["seconds"] for s in steps[3:5]], [300, 30])
 
-    def test_blue_green_defaults_keep_the_all_at_once_plan(self):
+    def test_blue_green_defaults_move_ten_percent_every_sixty_seconds(self):
+        steps = [s.as_dict() for s in strategy("blue_green").plan(None)]
+        swap = [
+            {"kind": "pause", "params": {"seconds": 60, "reason": "swap"}},
+            {"kind": "health", "params": {}},
+        ]
+
         self.assertEqual(
-            [s.as_dict() for s in strategy("blue_green").plan(None)],
+            steps,
             [
                 {"kind": "deploy_new", "params": {"weight": 0}},
                 {"kind": "health", "params": {}},
+                *(
+                    step
+                    for weight in range(10, 100, 10)
+                    for step in (
+                        {"kind": "shift", "params": {"weight": weight}},
+                        *swap,
+                    )
+                ),
                 {"kind": "shift", "params": {"weight": 100}},
                 {"kind": "pause", "params": {"seconds": 300, "reason": "bake"}},
                 {"kind": "retire_old", "params": {}},
@@ -81,11 +95,24 @@ class PlanTest(unittest.TestCase):
             {
                 "bake_seconds": 300,
                 "keep_old_seconds": 0,
-                "block_size": 100,
-                "swap_interval_seconds": 0,
+                "block_size": 10,
+                "swap_interval_seconds": 60,
                 "monitored": True,
                 "max_failures": 0,
             },
+        )
+
+    def test_blue_green_explicit_block_and_interval_override_the_defaults(self):
+        config = strategy("blue_green").validate(
+            {"block_size": 100, "swap_interval_seconds": 0}
+        )
+
+        self.assertEqual(
+            (config["block_size"], config["swap_interval_seconds"]), (100, 0)
+        )
+        self.assertEqual(
+            kinds(strategy("blue_green").plan(config)),
+            ["deploy_new", "health", "shift", "pause", "retire_old"],
         )
 
     def test_blue_green_moves_traffic_in_blocks_checking_between_swaps(self):
@@ -115,7 +142,12 @@ class PlanTest(unittest.TestCase):
 
     def test_blue_green_unmonitored_checks_health_only_before_the_first_swap(self):
         steps = strategy("blue_green").plan(
-            {"bake_seconds": 0, "block_size": 50, "monitored": False}
+            {
+                "bake_seconds": 0,
+                "block_size": 50,
+                "swap_interval_seconds": 0,
+                "monitored": False,
+            }
         )
 
         self.assertEqual(
@@ -224,7 +256,7 @@ class PlanTest(unittest.TestCase):
                 "type": "integer",
                 "minimum": 1,
                 "maximum": 100,
-                "default": 100,
+                "default": 10,
                 "title": "Block size (%)",
                 "description": "Share of traffic moved per swap; 100 moves it all at once.",
             },

@@ -301,20 +301,20 @@ STRATEGIES: dict[str, Strategy] = {
         Strategy(
             "blue_green",
             "Blue-green",
-            "Start the new version beside the old one, check it, move traffic to it a block at a time (all at once by default), keep the old one until the bake ends.",
+            "Start the new version beside the old one, check it, move traffic to it 10% at a time by default, keep the old one until the bake ends.",
             schema(
                 {
                     "bake_seconds": integer(300, 0),
                     "keep_old_seconds": integer(0, 0),
                     "block_size": integer(
-                        100,
+                        10,
                         1,
                         100,
                         "Block size (%)",
                         "Share of traffic moved per swap; 100 moves it all at once.",
                     ),
                     "swap_interval_seconds": integer(
-                        0,
+                        60,
                         0,
                         None,
                         "Swap interval (seconds)",
