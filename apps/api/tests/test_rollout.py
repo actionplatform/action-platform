@@ -101,6 +101,20 @@ class RolloutCase(GateCase):
 
         return [(s["kind"], s["status"]) for s in res.json()]
 
+    def rows(self) -> list[dict]:
+        return self.client.get(f"{BASE}/deployments", headers=self.h()).json()[
+            "deployments"
+        ]
+
+    def details(self, id: str) -> list[str]:
+        res = self.client.get(f"{BASE}/deployments/{id}/steps", headers=self.h())
+
+        return [
+            (s["result"] or {}).get("detail")
+            for s in res.json()
+            if s["status"] == "skipped"
+        ]
+
     def control(self, id: str, action: str):
         return self.client.post(f"{BASE}/deployments/{id}/{action}", headers=self.h())
 
@@ -770,20 +784,6 @@ class FirstDeployTest(RolloutCase):
         ("retire_old", "skipped"),
     ]
 
-    def rows(self) -> list[dict]:
-        return self.client.get(f"{BASE}/deployments", headers=self.h()).json()[
-            "deployments"
-        ]
-
-    def details(self, id: str) -> list[str]:
-        res = self.client.get(f"{BASE}/deployments/{id}/steps", headers=self.h())
-
-        return [
-            (s["result"] or {}).get("detail")
-            for s in res.json()
-            if s["status"] == "skipped"
-        ]
-
     def test_a_canary_to_a_scope_with_nothing_live_deploys_checks_health_and_ends(self):
         from action_platform.core.rollout import FIRST_DEPLOY
 
@@ -895,3 +895,61 @@ class FirstDeployTest(RolloutCase):
         self.assertEqual(row["status"], "success")
         self.assertEqual(set(self.details(row["id"])), {ALREADY_LIVE})
         self.assertFalse(row["traffic"]["first_deploy"])
+
+
+class FirstDeployApprovalTest(RolloutCase):
+    CONFIG = FirstDeployTest.CONFIG
+
+    def canary(self, **safety) -> dict:
+        self.deploy(
+            strategy="canary",
+            strategy_config=self.CONFIG,
+            safety={"manual_approval": True, **safety},
+        )
+        self.work()
+
+        return next(r for r in self.rows() if r["strategy"] == "canary")
+
+    def approval(self, id: str) -> dict:
+        res = self.client.get(f"{BASE}/deployments/{id}/steps", headers=self.h())
+
+        return next(s for s in res.json() if s["kind"] == "approval")
+
+    def test_off_a_first_deploy_still_waits_for_approval(self):
+        self.ops.answer("deploy_new", alone())
+        row = self.canary()
+
+        self.assertEqual(row["status"], "awaiting_approval")
+        self.assertEqual(self.approval(row["id"])["status"], "waiting")
+        self.assertEqual(self.ops.called(), ["deploy_new"])
+
+    def test_on_a_first_deploy_skips_the_approval_with_the_reason(self):
+        from action_platform.core.rollout import APPROVAL_SKIPPED, FIRST_DEPLOY
+
+        self.ops.answer("deploy_new", alone())
+        row = self.canary(skip_approval_on_first_deploy=True)
+
+        approval = self.approval(row["id"])
+        self.assertEqual(row["status"], "success")
+        self.assertEqual(approval["status"], "skipped")
+        self.assertEqual(approval["result"]["detail"], APPROVAL_SKIPPED)
+        self.assertEqual(set(self.details(row["id"])), {FIRST_DEPLOY, APPROVAL_SKIPPED})
+        self.assertEqual(self.ops.called(), ["deploy_new", "health"])
+
+    def test_on_a_second_deploy_still_waits_for_approval(self):
+        self.deploy()
+        self.work()
+        self.ops.answer("deploy_new", alone("1", 0))
+        row = self.canary(skip_approval_on_first_deploy=True)
+
+        self.assertEqual(row["status"], "awaiting_approval")
+        self.assertEqual(self.approval(row["id"])["status"], "waiting")
+
+    def test_on_a_redeploy_already_live_still_waits_for_approval(self):
+        self.deploy()
+        self.work()
+        self.ops.answer("deploy_new", alone())
+        row = self.canary(skip_approval_on_first_deploy=True)
+
+        self.assertEqual(row["status"], "awaiting_approval")
+        self.assertEqual(self.approval(row["id"])["status"], "waiting")

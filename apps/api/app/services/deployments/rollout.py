@@ -5,12 +5,13 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.rollout import (
     ALREADY_LIVE,
+    APPROVAL_SKIPPED,
     FIRST_DEPLOY,
     OperationContext,
     OperationResult,
@@ -120,6 +121,14 @@ def _deploy(tool: Any, target: Any, call: StepCall) -> OperationResult:
         bool(results) and all(r.ok for r in results),
         errors or f"{call.version} deployed",
         data={"url": url} if url else {},
+    )
+
+
+def _skip(step: DeploymentStep, reason: str, moment: datetime) -> None:
+    step.status = "skipped"
+    step.finished_at = moment
+    step.result = dumps(
+        OperationResult(True, reason, data={"skipped": True, "alone": True}).as_dict()
     )
 
 
@@ -387,7 +396,7 @@ class Rollout:
                 step.finished_at = now()
 
                 if alone:
-                    self._skip_needless(store, step, alone)
+                    self._skip_needless(store, row, step, alone)
 
                 if outcome.data.get("url") and not row.url:
                     row.url = str(outcome.data["url"])
@@ -439,7 +448,10 @@ class Rollout:
         return FIRST_DEPLOY if first else ALREADY_LIVE
 
     @staticmethod
-    def _skip_needless(store: RolloutStore, step: DeploymentStep, reason: str) -> None:
+    def _skip_needless(
+        store: RolloutStore, row: Deployment, step: DeploymentStep, reason: str
+    ) -> None:
+        """Skip the steps left with nothing to move, and the approvals too on a first deploy whose safety says `skip_approval_on_first_deploy`."""
         steps = store.steps(step.deployment_id)
         left = [
             s for s in steps if s.position > step.position and s.status == "pending"
@@ -448,13 +460,15 @@ class Rollout:
         moment = now()
 
         for i in needless([s.kind for s in left], checked):
-            left[i].status = "skipped"
-            left[i].finished_at = moment
-            left[i].result = dumps(
-                OperationResult(
-                    True, reason, data={"skipped": True, "alone": True}
-                ).as_dict()
-            )
+            _skip(left[i], reason, moment)
+
+        if (
+            reason == FIRST_DEPLOY
+            and validate_safety(loads(row.safety, {}))["skip_approval_on_first_deploy"]
+        ):
+            for s in left:
+                if s.kind == "approval":
+                    _skip(s, APPROVAL_SKIPPED, moment)
 
         log.info("the new version serves alone (%s)", reason)
 
