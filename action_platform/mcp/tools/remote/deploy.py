@@ -195,6 +195,26 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.deploy_fix_prompt(project.id, app.id, deployment, org_of(project))
 
+    @tool(mcp, annotations=READ_ONLY)
+    def rollback_prompt(
+        id: AppId,
+        target: Annotated[
+            str, Field(description="A target name from list_deployments")
+        ],
+        stage: Annotated[
+            str | None,
+            Field(
+                description="The scope to roll back, as the target's deployments name it; none for deployments recorded without one"
+            ),
+        ] = None,
+    ) -> str:
+        """The Markdown brief that makes any coding agent roll one deploy target back in one scope: the release it runs, the earlier successful ones, the releases going back undoes, the migrations between them where the platform can see them, the risks, and the steps with the platform's tools (release_readiness, a deploy dry run of the earlier tag, then the deploy). Same data as the Deployments screen; paste it into any agent terminal or follow it yourself."""
+        project, app = app_in_project(remote, id)
+
+        return remote.rollback_prompt(
+            project.id, app.id, target, stage, org_of(project)
+        )
+
     @tool(mcp, annotations=REACHES_OUT)
     def record_deployment(
         id: AppId,

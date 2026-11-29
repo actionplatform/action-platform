@@ -1679,6 +1679,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets/{name}/rollback-prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["rollback_prompt_api_v1_projects__project_id__apps__app_id__deploy_targets__name__rollback_prompt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets/{name}/overlay": {
         parameters: {
             query?: never;
@@ -5056,6 +5072,9 @@ export interface components {
             description: string;
             permissions: string[];
             grantable_scopes: string[];
+        };
+        RollbackPromptView: {
+            markdown: string;
         };
         ScopeInfo: {
             id: string;
@@ -9558,6 +9577,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeployTargetList"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rollback_prompt_api_v1_projects__project_id__apps__app_id__deploy_targets__name__rollback_prompt_get: {
+        parameters: {
+            query?: {
+                stage?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RollbackPromptView"];
+                    "text/markdown": unknown;
                 };
             };
             422: {
