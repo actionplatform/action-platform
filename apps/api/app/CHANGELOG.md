@@ -1,3 +1,17 @@
+## v0.64.0 — 2026-11-28
+
+### Features
+- **security:** lockfile parsers for Go, Cargo, Composer, Bundler, Maven, NuGet, Hex and SwiftPM (#912, #1016)
+- **install:** borrow the WordPress code quality for a WordPress plugin or theme (#878, #1022)
+- **mcp:** `get_ci_run_log` reads a CI run's log from the code host's CI (#880, #1024)
+
+### Bug Fixes
+- **jobs:** a dispatched deploy survives the worker that follows it (#1011, #1021)
+- **deploy:** the cloud runs the compose of the api release it deploys; a release attaches its compose only once its commands parse on the pinned images (#879, #1023)
+- **api:** install onto the imported app instead of registering it twice (#900, #1018)
+- **api:** `commit_changes` refuses `chore(platform)` on a protected branch unless direct (#902, #1020)
+- **api:** remove the app push route that always answered 409 (#616, #1017)
+
 ## v0.63.0 — 2026-11-28
 
 ### Features
