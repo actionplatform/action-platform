@@ -175,9 +175,7 @@ class BackMergeService:
             project = db.get(Project, app.project_id)
             organization = db.get(Organization, project.organization_id)
             directory = IntegrationsDirectory(db, self.sealer)
-            creds = directory.credentials_for(
-                organization.id, directory.app_host_id(organization.id, app)
-            )
+            creds = directory.for_app(organization.id, app)
             mode = OrganizationsReads(db).back_merge_of(organization.id)
             db.expunge(app)
 

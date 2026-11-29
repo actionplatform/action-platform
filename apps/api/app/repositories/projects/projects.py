@@ -75,6 +75,17 @@ class ProjectsReads(DirectoryBase):
 
         return (row[0], row[1]) if row else None
 
+    def apps_of_registry(self, registry_id: str) -> list[tuple[App, str]]:
+        """Every app registered on the entry, with its organization id."""
+        rows = self.db.execute(
+            select(App, Project.organization_id)
+            .join(Project, Project.id == App.project_id)
+            .where(App.registry_id == registry_id)
+            .order_by(App.created_at)
+        ).all()
+
+        return [(row[0], row[1]) for row in rows]
+
     def app_by_id(self, app_id: str) -> tuple[App, Project] | None:
         row = self.db.execute(
             select(App, Project)

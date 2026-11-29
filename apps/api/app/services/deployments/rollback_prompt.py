@@ -23,8 +23,8 @@ from app.core.db.models.deployments import SHIPPED_STATUSES
 from app.core.errors import NotFound
 from app.core.shared.urls import GitUrl
 from app.repositories.releases.store import tag_of
-from app.schemas import SourceCredentials
 from app.services.briefs import Brief, compact, day, fence, plural, repo_of
+from app.services.integrations.hosts import HostCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.workspace.app_context import AppContext
 from app.services.workspace.host import host_reader
@@ -233,10 +233,7 @@ class RollbackPrompt:
             return None, "the earlier release is not older than the one running"
 
         directory = IntegrationsDirectory(self.db, self.sealer)
-        creds = directory.credentials_for(
-            organization_id, directory.app_host_id(organization_id, app)
-        )
-        credentials = SourceCredentials(**creds.as_dict()) if creds else None
+        credentials = HostCredentials(directory).for_app(organization_id, app)
         url = repo_of(self.db, app, self.rules).url
         repo = GitUrl(url).repo or ""
         reader = host_reader(credentials, repo)

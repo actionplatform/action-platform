@@ -12,8 +12,8 @@ from app.core.shared.urls import GitUrl
 from app.repositories.base import DEFAULT_GIT_AUTHOR
 from app.repositories.projects import AppFootprint
 from app.schemas import InitRequest, InstallSpec, SourceCredentials
-from app.services.access.enrich import credentials_for
 from app.services.activity import ActivityService
+from app.services.integrations.hosts import HostCredentials
 from app.services.projects.apps import AppService
 from app.services.projects.organization_import.directory import ImportDirectory
 from app.services.workspace.app_context import AppContext
@@ -53,8 +53,10 @@ class ProjectService:
                 f"No {kind} host at {Origin.parse(url) or url} is connected to this organization. Connect one in Settings so private repositories can be cloned.",
             )
 
-        credentials = credentials_for(self.writes, org, None, {"url": url})
-        entry = self.apps.add(url, None, SourceCredentials(**credentials), install)
+        credentials = HostCredentials(self.writes).for_url(
+            org.id, url, with_author=True
+        )
+        entry = self.apps.add(url, None, credentials, install)
         existing = self.writes.app_by_registry_id(entry["id"])
 
         if existing is not None:
@@ -200,8 +202,7 @@ class ProjectService:
         except ActionPlatformError:
             return None
 
-        creds = self.writes.credentials_for(org.id, app.source_host_id)
-        credentials = SourceCredentials(**creds.as_dict()) if creds else None
+        credentials = HostCredentials(self.writes).for_app(org.id, app)
         repo = GitUrl(entry.url).repo if entry.url else None
         reader = host_reader(credentials, repo) if repo else None
 
@@ -232,15 +233,8 @@ class ProjectService:
 
     def sync_activity(self, org: Organization, app: App) -> dict[str, str | None]:
         """Import releases and pull requests again, attaching a host to the app when its url says which. The tags come from the app's snapshot, built from the host when it has none; a failure to read them is reported with the others."""
-        url = self.apps.registry.get(app.registry_id).url
-
-        if app.source_host_id is None:
-            host_id = self.writes.host_id_for_url(org.id, url)
-
-            if host_id:
-                self.writes.set_app_host(app, host_id)
-
-        creds = self.writes.credentials_for(org.id, app.source_host_id)
+        self.writes.relink_app_host(org.id, app)
+        creds = self.writes.for_app(org.id, app)
         tags: list[dict[str, Any]] | None = None
 
         with git_auth(SourceCredentials(**creds.as_dict()) if creds else None):

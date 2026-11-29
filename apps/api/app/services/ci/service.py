@@ -94,11 +94,8 @@ class CiService:
 
             return host.kind if host else "none"
 
-        host = (
-            self.directory.host(organization_id, app.source_host_id)
-            if app.source_host_id
-            else None
-        )
+        host_id = self.directory.app_host_id(organization_id, app)
+        host = self.directory.host(organization_id, host_id) if host_id else None
 
         return embedded_ci_kind(host.kind if host else None)
 
@@ -123,7 +120,7 @@ class CiService:
         if app.ci_host_id:
             return self.host_runner(organization_id, app.ci_host_id, repo)
 
-        creds = self.directory.credentials_for(organization_id, app.source_host_id)
+        creds = self.directory.for_app(organization_id, app)
         kind = embedded_ci_kind(creds.kind if creds else None)
 
         return build_ci_runner(

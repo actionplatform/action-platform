@@ -17,7 +17,6 @@ from app.services.configuration.commit import CommitService
 from app.services.configuration.service import ConfigurationService
 from app.services.deployments import (
     AppCiRunners,
-    AppHostCredentials,
     AppIdentity,
     DeployEnv,
     DeploymentRecords,
@@ -27,7 +26,12 @@ from app.services.integrations.connections import (
     ConnectionProviders,
     connection_providers,
 )
-from app.services.integrations.hosts import HostProviders, OAuthState, host_providers
+from app.services.integrations.hosts import (
+    AppHostCredentials,
+    HostProviders,
+    OAuthState,
+    host_providers,
+)
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.integrations.plugins import ConnectionChecks, PluginManager
 from app.services.jobs import JobQueue

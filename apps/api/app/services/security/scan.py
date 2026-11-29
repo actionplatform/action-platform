@@ -38,6 +38,7 @@ from app.repositories.integrations.host_budget import (
 from app.repositories.security import BRANCH, RELEASE, Place, SecurityStore, Seen
 from app.repositories.workspace.registry import Registry
 from app.schemas import SourceCredentials
+from app.services.integrations.hosts import HostCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.workspace.host import host_reader, host_refs
 
@@ -153,10 +154,7 @@ class SecurityScan:
             project = db.get(Project, app.project_id)
             organization = db.get(Organization, project.organization_id)
             directory = IntegrationsDirectory(db, self.sealer)
-            creds = directory.credentials_for(
-                organization.id, directory.app_host_id(organization.id, app)
-            )
-            credentials = SourceCredentials(**creds.as_dict()) if creds else None
+            credentials = HostCredentials(directory).for_app(organization.id, app)
             scopes = deployed(db, app.id)
             latest = newest_release(db, app.id)
             host_key = host_key_of(organization.id, app.source_host_id)

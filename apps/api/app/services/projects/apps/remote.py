@@ -8,6 +8,7 @@ from action_platform.providers.source import build_source_host
 from app.core.errors import Conflict, Upstream
 from app.core.shared.urls import GitUrl
 from app.schemas import SourceCredentials
+from app.services.integrations.hosts import HostCredentials
 from app.services.projects.apps.base import AppsBase
 
 
@@ -68,7 +69,7 @@ class AppRemote(AppsBase):
         if remote is None:
             return None
 
-        creds = writes.credentials_for(organization_id, app.source_host_id)
+        creds = HostCredentials(writes).for_app(organization_id, app)
 
         if creds is None:
             raise Conflict(
@@ -76,6 +77,4 @@ class AppRemote(AppsBase):
                 "attach one in the app's settings or keep the repository",
             )
 
-        return self.delete_repository(
-            app.registry_id, SourceCredentials(**creds.as_dict())
-        )
+        return self.delete_repository(app.registry_id, creds)

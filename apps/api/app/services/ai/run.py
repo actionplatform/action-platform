@@ -13,9 +13,9 @@ from app.core.db.database import Database
 from app.core.db.models import App, Organization
 from app.core.errors import Forbidden, NotFound
 from app.repositories.ai import AiResultStore, AiStore
-from app.schemas import SourceCredentials
 from app.services.ai.factory import ProviderFactory
 from app.services.ai.tasks import AiSource, task_spec
+from app.services.integrations.hosts import HostCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.workspace.views import ReleaseFiles
 
@@ -147,10 +147,6 @@ class AiTasks:
     ) -> AbstractContextManager[RepoView]:
         with self.database.session() as db:
             directory = IntegrationsDirectory(db, self.sealer)
-            found = directory.credentials_for(
-                organization.id, directory.app_host_id(organization.id, app)
-            )
-
-        credentials = SourceCredentials(**found.as_dict()) if found else None
+            credentials = HostCredentials(directory).for_app(organization.id, app)
 
         return ReleaseFiles(self.registry, credentials).at_head(app.registry_id)

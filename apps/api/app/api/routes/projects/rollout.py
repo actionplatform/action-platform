@@ -23,13 +23,13 @@ from app.repositories.workspace.source import get_registry
 from app.schemas import deployments as schemas
 from app.services.deployments import (
     AppCiRunners,
-    AppHostCredentials,
     AppIdentity,
     DeployEnv,
     DeploymentsService,
     Rollout,
     traffic_for,
 )
+from app.services.integrations.hosts import AppHostCredentials
 from app.services.scopes import ScopesService
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
