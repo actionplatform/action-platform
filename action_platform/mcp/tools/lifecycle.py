@@ -226,6 +226,7 @@ def register(mcp: Any) -> None:
                 "version": r.version,
                 "url": r.url,
                 "error": r.error,
+                "verified": r.verified,
             }
             for r in results
         ]

@@ -86,6 +86,51 @@ class NpmTest(unittest.TestCase):
             exists.call_args.args[0], "https://registry.npmjs.org/@acme%2Fsdk/1.0.0"
         )
 
+    def test_a_scoped_package_is_asked_at_its_encoded_url(self):
+        target = DeployNpm(package="@stackin-io/stackin-node-sdk")
+        res = mock.MagicMock(status=200)
+        res.__enter__.return_value = res
+
+        with mock.patch(
+            "action_platform.core.security.destination.urlopen", return_value=res
+        ) as urlopen:
+            self.assertTrue(target.verify("0.32.0", "npm"))
+
+        req = urlopen.call_args.args[0]
+        self.assertEqual(
+            req.full_url,
+            "https://registry.npmjs.org/@stackin-io%2Fstackin-node-sdk/0.32.0",
+        )
+        self.assertEqual(req.get_header("User-agent"), "action-platform")
+
+    def test_a_version_the_registry_lists_late_settles_after_a_404(self):
+        target = DeployNpm(package="@acme/sdk")
+        res = mock.MagicMock(status=200)
+        res.__enter__.return_value = res
+        missing = urllib.error.HTTPError(
+            "https://registry.npmjs.org/@acme%2Fsdk/1.0.0", 404, "", {}, io.BytesIO()
+        )
+        pauses = []
+
+        with mock.patch(
+            "action_platform.core.security.destination.urlopen",
+            side_effect=[missing, missing, res],
+        ) as urlopen:
+            self.assertTrue(target.settled("1.0.0", within=600, pause=pauses.append))
+
+        self.assertEqual(urlopen.call_count, 3)
+        self.assertEqual(pauses, [5, 10])
+
+    def test_a_version_never_listed_settles_as_absent_once_the_time_is_up(self):
+        target = DeployNpm(package="@acme/sdk")
+        pauses = []
+
+        with mock.patch.object(DeployNpm, "_exists", return_value=False) as exists:
+            self.assertFalse(target.settled("1.0.0", within=0, pause=pauses.append))
+
+        self.assertEqual(exists.call_count, 1)
+        self.assertEqual(pauses, [])
+
 
 class DockerTest(unittest.TestCase):
     def test_image_split(self):
