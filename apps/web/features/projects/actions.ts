@@ -19,18 +19,6 @@ export async function appContextPrompt(projectId: string, appId: string): Promis
   }
 }
 
-export async function pullReleases(projectId: string, appId: string): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
-  await requireOrg();
-  try {
-    const imports = await v1.syncImports(projectId, appId);
-    const error = imports.errors?.releases;
-    return error ? { ok: false, error } : { ok: true, count: imports.releases.length };
-  } catch (e) {
-    return failed(e);
-  }
-}
-
-
 export async function gitflowFixPrompt(projectId: string, registryId: string): Promise<Result<string>> {
   await requireOrg();
   try {

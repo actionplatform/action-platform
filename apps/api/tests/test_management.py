@@ -25,11 +25,11 @@ class ProjectsAndAppsTest(GateCase):
         self.assertEqual(get_registry().get(registry_id).url, self.url)
         rows = self.client.get("/api/v1/projects", headers=self.h()).json()
         self.assertEqual(rows[0]["apps"][0]["registry_id"], registry_id)
-        imports = self.client.get(
-            f"/api/v1/projects/{project['id']}/apps/{added.json()['id']}/imports",
+        releases = self.client.get(
+            f"/api/v1/projects/{project['id']}/apps/{added.json()['id']}/releases",
             headers=self.h(),
         ).json()
-        self.assertEqual(imports, {"releases": [], "pull_requests": [], "errors": {}})
+        self.assertEqual(releases["items"], [])
         removed = self.client.delete(
             f"/api/v1/projects/{project['id']}", headers=self.h()
         )

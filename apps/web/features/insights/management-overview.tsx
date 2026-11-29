@@ -3,7 +3,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Table, TBody, Td, Th, Tr } from "@/components/ui/table";
 import type { Insights, InsightsOverview } from "@/lib/insights";
 import { Boxes } from "lucide-react";
-import { count, duration, HEALTH_LABELS, percent, signed, toneOf } from "./management-format";
+import { formatDuration } from "@/lib/time";
+import { count, HEALTH_LABELS, percent, signed, toneOf } from "./management-format";
 import { collectingText, Kpi, Pager, Pill, Section } from "./management-parts";
 import type { Period } from "./management-url";
 
@@ -24,8 +25,8 @@ function Kpis({ data, overview }: { data: Insights; overview: InsightsOverview }
     <section aria-label="Key figures" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
       <Kpi label="Production deploys" value={count(k.deploys.value)} delta={signed(k.deploys.delta, "count")} tone={toneOf(k.deploys.delta, false)} hint={`vs the previous ${data.period} days`} />
       <Kpi label="Change failure rate" value={percent(k.change_failure_rate.value)} delta={signed(k.change_failure_rate.delta, "ratio")} tone={toneOf(k.change_failure_rate.delta, true)} hint="Failed or rolled-back deploys" />
-      <Kpi label="Lead time (median)" value={duration(k.lead_time.value)} delta={signed(k.lead_time.delta, "duration")} tone={toneOf(k.lead_time.delta, true)} hint="First commit to prod" collecting={waiting} />
-      <Kpi label="Time to restore" value={duration(k.time_to_restore.value)} delta={signed(k.time_to_restore.delta, "duration")} tone={toneOf(k.time_to_restore.delta, true)} hint="Failed prod deploy to the next good one" />
+      <Kpi label="Lead time (median)" value={formatDuration(k.lead_time.value)} delta={signed(k.lead_time.delta, "duration")} tone={toneOf(k.lead_time.delta, true)} hint="First commit to prod" collecting={waiting} />
+      <Kpi label="Time to restore" value={formatDuration(k.time_to_restore.value)} delta={signed(k.time_to_restore.delta, "duration")} tone={toneOf(k.time_to_restore.delta, true)} hint="Failed prod deploy to the next good one" />
       <Kpi label="Open critical and high vulns" value={count(k.open_vulnerabilities.value)} delta={signed(k.open_vulnerabilities.delta, "count")} tone={toneOf(k.open_vulnerabilities.delta, true)} hint="Runtime, in prod" />
       <Kpi label="Apps on the platform" value={`${count(k.apps_on_platform.value)} of ${count(k.apps_on_platform.total)}`} delta={signed(k.apps_on_platform.delta, "count")} hint="With platform.toml" />
     </section>
@@ -142,7 +143,7 @@ function Scorecard({ data, overview, base, period }: { data: Insights; overview:
                   <Td numeric>{p.apps}</Td>
                   <Td numeric>{p.deploys}</Td>
                   <Td numeric>{percent(p.change_failure_rate)}</Td>
-                  <Td numeric>{waiting && p.lead_time === null ? "Collecting" : duration(p.lead_time)}</Td>
+                  <Td numeric>{waiting && p.lead_time === null ? "Collecting" : formatDuration(p.lead_time)}</Td>
                   <Td numeric>{p.critical} / {p.high}</Td>
                   <Td numeric>{percent(p.gitflow)}</Td>
                 </Tr>

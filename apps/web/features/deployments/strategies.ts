@@ -1,3 +1,5 @@
+import { formatDuration } from "@/lib/time";
+
 export type JsonSchema = {
   type?: string;
   title?: string;
@@ -90,27 +92,21 @@ export function canaryError(steps: CanaryStep[]): string | null {
   return null;
 }
 
-export function duration(seconds: number): string {
-  if (seconds < 60) return `${seconds}s`;
-  if (seconds < 3600) return seconds % 60 === 0 ? `${seconds / 60}m` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-  return seconds % 3600 === 0 ? `${seconds / 3600}h` : `${Math.floor(seconds / 3600)}h ${Math.round((seconds % 3600) / 60)}m`;
-}
-
 export function configSummary(id: string | null | undefined, config: Config | null | undefined): string[] {
   const c = config ?? {};
   const num = (k: string) => (typeof c[k] === "number" ? (c[k] as number) : null);
   const out: string[] = [];
   if (id === "rolling") {
     if (num("batch_percent") !== null) out.push(`${num("batch_percent")}% per batch`);
-    if (num("pause_seconds") !== null) out.push(`${duration(num("pause_seconds")!)} between batches`);
+    if (num("pause_seconds") !== null) out.push(`${formatDuration(num("pause_seconds")!)} between batches`);
   } else if (id === "blue_green") {
-    if (num("bake_seconds") !== null) out.push(`${duration(num("bake_seconds")!)} bake`);
-    if (num("keep_old_seconds") !== null) out.push(`keep old ${duration(num("keep_old_seconds")!)}`);
+    if (num("bake_seconds") !== null) out.push(`${formatDuration(num("bake_seconds")!)} bake`);
+    if (num("keep_old_seconds") !== null) out.push(`keep old ${formatDuration(num("keep_old_seconds")!)}`);
   } else if (id === "canary") {
     const steps = Array.isArray(c.steps) ? (c.steps as CanaryStep[]) : [];
     if (steps.length > 0) out.push(weightPath(steps));
   } else if (id === "shadow") {
-    if (num("duration_seconds") !== null) out.push(`mirror for ${duration(num("duration_seconds")!)}`);
+    if (num("duration_seconds") !== null) out.push(`mirror for ${formatDuration(num("duration_seconds")!)}`);
   }
   return out;
 }
@@ -152,7 +148,7 @@ export function stepTone(status: string): StepTone {
 export function stepDetail(step: DeploymentStep): string | null {
   const p = step.params ?? {};
   if (step.status === "skipped" && step.result?.detail) return step.result.detail;
-  if (step.kind === "pause" && typeof p.seconds === "number") return `${duration(p.seconds)}${typeof p.reason === "string" ? ` · ${p.reason.replace(/_/g, " ")}` : ""}`;
+  if (step.kind === "pause" && typeof p.seconds === "number") return `${formatDuration(p.seconds)}${typeof p.reason === "string" ? ` · ${p.reason.replace(/_/g, " ")}` : ""}`;
   if (step.kind === "replace" && typeof p.batch_percent === "number") return `${p.batch_percent}% per batch`;
   if (step.kind === "mirror") return p.on === false ? "off" : "on";
   return null;

@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
-import { type PipelineRunDetail, duration, logDownloadHref, runHref } from "@/lib/ci-kinds";
-import { relativeTime } from "@/lib/time";
+import { type PipelineRunDetail, logDownloadHref, runHref } from "@/lib/ci-kinds";
+import { formatDurationMs, relativeTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { ArtifactsPanel } from "./artifacts-panel";
 import { Console } from "./console";
@@ -80,7 +80,7 @@ export function RunView({ projectId, appId, base, repositoryUrl, detail, tab: in
             <Fact label="Ref"><span className="font-mono">{run.branch ?? "—"}</span></Fact>
             <Fact label="Commit"><span className="font-mono">{run.sha ? run.sha.slice(0, 7) : "—"}</span></Fact>
             <Fact label="Started">{run.startedAt ? relativeTime(run.startedAt) : "—"}</Fact>
-            <Fact label="Duration">{duration(run.durationMs)}</Fact>
+            <Fact label="Duration">{formatDurationMs(run.durationMs)}</Fact>
             <Fact label="Started by">{detail.causes.length ? detail.causes.join(" · ") : run.trigger ?? "—"}</Fact>
           </dl>
           {detail.waiting && (

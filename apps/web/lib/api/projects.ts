@@ -50,8 +50,6 @@ export const projects = {
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/ci/runs/{number}/tests", { params: { path: { project_id: projectId, app_id: appId, number }, query: { job } } })),
   pipelineArtifacts: async (projectId: string, appId: string, job: string, number: number) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/ci/runs/{number}/artifacts", { params: { path: { project_id: projectId, app_id: appId, number }, query: { job } } })),
-  imports: async (projectId: string, appId: string) =>
-    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/imports", { params: { path: { project_id: projectId, app_id: appId } } })),
   syncImports: async (projectId: string, appId: string) =>
     unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/imports", { params: { path: { project_id: projectId, app_id: appId } } })),
   linkCi: async (projectId: string, appId: string, ciHostId: string | null, job: string) =>

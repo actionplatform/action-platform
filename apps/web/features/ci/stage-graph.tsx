@@ -1,7 +1,8 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import { type CiRunStatus, type CiStage, duration } from "@/lib/ci-kinds";
+import { type CiRunStatus, type CiStage } from "@/lib/ci-kinds";
+import { formatDurationMs } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { RunIcon } from "./run-badge";
 import { stageColumns } from "./stages";
@@ -33,7 +34,7 @@ function StageBox({ stage, selected, onSelect, nested }: { stage: CiStage; selec
     >
       <RunIcon status={stage.status} />
       <span className="min-w-0 flex-1 truncate" title={stage.name}>{stage.name}</span>
-      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{duration(stage.durationMs)}</span>
+      <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{formatDurationMs(stage.durationMs)}</span>
     </button>
   );
 }

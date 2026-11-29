@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { elapsed, relativeTime, utc } from "./time";
+import { elapsed, formatDuration, formatDurationMs, relativeTime, utc } from "./time";
 
 describe("relativeTime", () => {
   const now = Date.UTC(2026, 8, 15, 12, 0, 0);
@@ -31,5 +31,30 @@ describe("elapsed", () => {
     expect(elapsed(null, now)).toBe("—");
     expect(elapsed(undefined, now)).toBe("—");
     expect(elapsed("2026-09-15T12:00:30Z", now)).toBe("0s");
+  });
+});
+
+describe("formatDuration", () => {
+  it("keeps the two largest units and drops a zero one", () => {
+    expect(formatDuration(45)).toBe("45s");
+    expect(formatDuration(125)).toBe("2m 5s");
+    expect(formatDuration(300)).toBe("5m");
+    expect(formatDuration(3600)).toBe("1h");
+    expect(formatDuration(3900)).toBe("1h 5m");
+    expect(formatDuration(86400)).toBe("1d");
+    expect(formatDuration(1.4 * 86400)).toBe("1d 9h");
+  });
+
+  it("shows a dash for a missing or invalid value and never goes negative", () => {
+    expect(formatDuration(null)).toBe("—");
+    expect(formatDuration(undefined)).toBe("—");
+    expect(formatDuration(Number.NaN)).toBe("—");
+    expect(formatDuration(-5)).toBe("0s");
+  });
+
+  it("reads milliseconds", () => {
+    expect(formatDurationMs(null)).toBe("—");
+    expect(formatDurationMs(12_000)).toBe("12s");
+    expect(formatDurationMs(3_900_000)).toBe("1h 5m");
   });
 });

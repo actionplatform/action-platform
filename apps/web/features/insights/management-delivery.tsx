@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Table, TBody, Td, Th, Tr } from "@/components/ui/table";
 import type { Insights, InsightsDelivery } from "@/lib/insights";
-import { ciLabel, duration, milliseconds, percent, perDay, shortDate, TIER_LABELS } from "./management-format";
+import { formatDuration } from "@/lib/time";
+import { ciLabel, milliseconds, percent, perDay, shortDate, TIER_LABELS } from "./management-format";
 import { collectingText, Meter, Pager, Pill, Section, Sparkline } from "./management-parts";
 import type { Period } from "./management-url";
 
@@ -50,7 +51,7 @@ function Stages({ data, delivery }: { data: Insights; delivery: InsightsDelivery
               <li key={s.id} className="flex items-center gap-3 text-sm">
                 <span className={`size-2.5 shrink-0 rounded-sm ${s.color}`} aria-hidden />
                 <span className="flex-1 text-secondary">{s.label}</span>
-                <span className="tabular-nums">{duration(values[i])}</span>
+                <span className="tabular-nums">{formatDuration(values[i])}</span>
               </li>
             ))}
           </ul>
@@ -148,9 +149,9 @@ export function DeliveryView({ data, base, period }: { data: Insights; base: str
     <div className="space-y-5">
       <section aria-label="DORA metrics" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <DoraCard label="Deploy frequency" hint="Prod deploys" metric={d.deploy_frequency} value={perDay(d.deploy_frequency.value)} tone="run" />
-        <DoraCard label="Lead time for changes" hint="Median, first commit to prod" metric={d.lead_time} value={duration(d.lead_time.value)} tone="run" collecting={waiting} />
+        <DoraCard label="Lead time for changes" hint="Median, first commit to prod" metric={d.lead_time} value={formatDuration(d.lead_time.value)} tone="run" collecting={waiting} />
         <DoraCard label="Change failure rate" hint="Failed or rolled-back deploys" metric={d.change_failure_rate} value={percent(d.change_failure_rate.value)} tone="warn" />
-        <DoraCard label="Time to restore" hint="Failed prod deploy to the next good one" metric={d.time_to_restore} value={duration(d.time_to_restore.value)} tone="warn" />
+        <DoraCard label="Time to restore" hint="Failed prod deploy to the next good one" metric={d.time_to_restore} value={formatDuration(d.time_to_restore.value)} tone="warn" />
       </section>
       <div className="grid gap-5 lg:grid-cols-2">
         <Stages data={data} delivery={delivery} />

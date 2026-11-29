@@ -1,19 +1,7 @@
-const MINUTE = 60;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
+import { formatDuration } from "@/lib/time";
 
 function trim(value: number): string {
   return value >= 10 ? String(Math.round(value)) : value.toFixed(1).replace(/\.0$/, "");
-}
-
-export function duration(seconds: number | null | undefined): string {
-  if (seconds === null || seconds === undefined) return "—";
-  const s = Math.abs(seconds);
-  if (s < MINUTE) return `${Math.round(s)} s`;
-  if (s < HOUR) return `${Math.round(s / MINUTE)} min`;
-  if (s < DAY) return `${trim(s / HOUR)} h`;
-  const days = s / DAY;
-  return `${trim(days)} ${days === 1 ? "day" : "days"}`;
 }
 
 export function percent(ratio: number | null | undefined): string {
@@ -43,7 +31,7 @@ export function signed(delta: number | null | undefined, kind: "count" | "ratio"
   if (delta === null || delta === undefined) return null;
   const sign = delta > 0 ? "+" : delta < 0 ? "−" : "±";
   const size = Math.abs(delta);
-  const text = kind === "ratio" ? `${Math.round(size * 100)} pp` : kind === "duration" ? duration(size) : String(Math.round(size));
+  const text = kind === "ratio" ? `${Math.round(size * 100)} pp` : kind === "duration" ? formatDuration(size) : String(Math.round(size));
   return `${sign}${text}`;
 }
 

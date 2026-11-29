@@ -7,7 +7,6 @@ HIDDEN = [
     ("GET", "/api/v1/projects/p1/apps/a1"),
     ("GET", "/api/v1/projects/p1/apps/a1/releases"),
     ("GET", "/api/v1/projects/p1/apps/a1/pull-requests"),
-    ("GET", "/api/v1/projects/p1/apps/a1/imports"),
     ("GET", "/api/v1/projects/p1/apps/a1/deployments"),
     ("GET", "/api/v1/projects/p1/apps/a1/deploy-targets"),
     ("GET", "/api/v1/projects/p1/apps/a1/scopes"),

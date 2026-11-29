@@ -12,10 +12,6 @@ export type Scope = (typeof SCOPES)[number];
 
 export type Grants = Record<Permission, boolean>;
 
-export function isRole(value: string): value is Role {
-  return (ROLES as readonly string[]).includes(value);
-}
-
 export function isTeamRole(value: string): value is TeamRole {
   return (TEAM_ROLES as readonly string[]).includes(value);
 }

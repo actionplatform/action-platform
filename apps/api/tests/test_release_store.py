@@ -86,16 +86,16 @@ class ReleaseStoreTest(GateCase):
             self.store(s).from_tags("a1", tags)
 
         body = self.client.get(
-            "/api/v1/projects/p1/apps/a1/imports", headers=self.h()
+            "/api/v1/projects/p1/apps/a1/releases", headers=self.h()
         ).json()
         self.assertEqual(
             sorted(
                 (r["tag"], r["component"], r["version"], r["source"])
-                for r in body["releases"]
+                for r in body["items"]
             ),
             [("v0.2.0", "", "0.2.0", "git"), ("web/v0.1.0", "web", "0.1.0", "git")],
         )
-        self.assertEqual(body["releases"][0]["published_at"][:10], "2026-09-17")
+        self.assertEqual(body["items"][0]["published_at"][:10], "2026-09-17")
 
     def test_sync_imports_the_clones_tags(self):
         res = self.client.post("/api/v1/projects/p1/apps/a1/imports", headers=self.h())
