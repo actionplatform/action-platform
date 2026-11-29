@@ -1,3 +1,8 @@
+## v0.59.0 — 2026-11-29
+
+### Features
+- **rollout:** `skip_approval_on_first_deploy` safety option, off by default, skips the manual approval on a first deploy (#1336)
+
 ## v0.58.0 — 2026-11-29
 
 ### Features
