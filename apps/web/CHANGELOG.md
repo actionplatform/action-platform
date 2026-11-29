@@ -1,3 +1,8 @@
+## v0.53.0 — 2026-11-28
+
+### Features
+- **web:** Copy fix prompt in the Security header and in a vulnerability's detail opens a dialog with a Markdown brief to paste into any coding agent, with a preview, Copy and Download .md (#956)
+
 ## v0.52.0 — 2026-11-28
 
 ### Features
