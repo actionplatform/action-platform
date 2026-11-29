@@ -5819,6 +5819,7 @@ export interface components {
         };
         Release: {
             tag: string;
+            component: string;
             version: string;
             date: string;
             sha: string;

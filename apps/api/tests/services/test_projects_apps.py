@@ -60,6 +60,7 @@ class AppsCrudTest(ApiCase):
         rows = self.client.get(f"/api/apps/{id}/releases").json()
 
         self.assertEqual(rows[0]["tag"], "v1.2.3")
+        self.assertEqual(rows[0]["component"], "")
         self.assertEqual(rows[0]["version"], "1.2.3")
         self.assertTrue(rows[0]["latest"])
         self.assertFalse(rows[0]["prerelease"])

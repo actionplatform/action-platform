@@ -25,15 +25,6 @@ class ReleaseStoreTest(GateCase):
 
         return ReleaseStore(db)
 
-    def test_split_and_tag(self):
-        from app.repositories.releases import split_tag, tag_of
-
-        self.assertEqual(split_tag("v1.2.3"), ("", "1.2.3"))
-        self.assertEqual(split_tag("web/v1.2.3"), ("web", "1.2.3"))
-        self.assertEqual(split_tag("1.2.3"), ("", "1.2.3"))
-        self.assertEqual(tag_of("", "1.2.3"), "v1.2.3")
-        self.assertEqual(tag_of("api", "0.22.0"), "api/v0.22.0")
-
     def test_git_creates_a_host_enriches_git_never_downgrades(self):
         with self.app.state.db.session() as s:
             store = self.store(s)

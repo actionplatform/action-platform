@@ -92,6 +92,7 @@ class Branch(BaseModel):
 
 class Release(BaseModel):
     tag: str
+    component: str = ""
     version: str
     date: str
     sha: str

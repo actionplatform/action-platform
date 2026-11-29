@@ -11,7 +11,7 @@ from action_platform.abc.repo_view import RepoView
 from action_platform.core.exception import ActionPlatformError, DeployError
 from action_platform.core.facade import ActionPlatform
 from action_platform.core.files import CONFIG_FILE
-from action_platform.core.release.deploy import version_of
+from action_platform.core.release.tags import split_tag
 from action_platform.core.rollout import (
     STRATEGIES,
     OperationContext,
@@ -270,10 +270,10 @@ class DeploymentsService:
             if not version:
                 found = files.head_release(id)
 
-                return version_of(found) if found else None
+                return split_tag(found)[1] if found else None
 
             with files.at_tag(id, version) as view:
-                return version_of(view.ref)
+                return split_tag(view.ref)[1]
         except Gone:
             return version
 

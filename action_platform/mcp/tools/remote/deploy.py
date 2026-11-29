@@ -7,6 +7,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field
 
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.release.tags import normalize_tag
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import AppId, app_in_project, org_of
@@ -21,12 +22,6 @@ Tag = Annotated[
         description="The release as app_releases lists it: v1.4.0, web/v1.4.0; a bare 1.4.0 means v1.4.0"
     ),
 ]
-
-
-def tag_of(value: str) -> str:
-    value = value.strip()
-
-    return f"v{value}" if value[:1].isdigit() else value
 
 
 SHIPPED = ("verified", "success")
@@ -60,7 +55,7 @@ def previous_release(rows: list[schemas.DeploymentRow], target: str, stage: str)
             f"{target} in {stage} runs {shipped[0].version} and no earlier successful release is recorded: pass `version`"
         )
 
-    return tag_of(earlier.version)
+    return normalize_tag(earlier.version)
 
 
 def register(mcp: Any, remote: Remote) -> None:
@@ -122,7 +117,7 @@ def register(mcp: Any, remote: Remote) -> None:
     ) -> list[schemas.ReadinessRow]:
         """Whether a release can reach each scope, as the release page shows it: per scope a verdict (ok, blocked, pending) and the checks with id, severity, detail and fix. A blocked verdict makes deploy refuse that scope. No row for a scope means it was never checked: recheck_readiness queues the check. Call before a deploy's dry run."""
         project, app = app_in_project(remote, id)
-        rows = remote.readiness(project.id, app.id, tag_of(tag), org_of(project))
+        rows = remote.readiness(project.id, app.id, normalize_tag(tag), org_of(project))
 
         return [row for row in rows if scope is None or row.stage == scope]
 
@@ -141,7 +136,7 @@ def register(mcp: Any, remote: Remote) -> None:
         project, app = app_in_project(remote, id)
 
         return remote.readiness_fix_prompt(
-            project.id, app.id, tag_of(tag), scope, org_of(project)
+            project.id, app.id, normalize_tag(tag), scope, org_of(project)
         )
 
     @tool(mcp, annotations=REACHES_OUT)
@@ -156,7 +151,7 @@ def register(mcp: Any, remote: Remote) -> None:
         project, app = app_in_project(remote, id)
 
         return remote.check_readiness(
-            project.id, app.id, tag_of(tag), scope, org_of(project)
+            project.id, app.id, normalize_tag(tag), scope, org_of(project)
         )
 
     @tool(mcp, annotations=REACHES_OUT)
@@ -243,7 +238,7 @@ def register(mcp: Any, remote: Remote) -> None:
                 remote.deployments(project.id, app.id).deployments, target, stage
             )
 
-        tag = tag_of(version)
+        tag = normalize_tag(version)
 
         if background and not dry_run:
             return remote.deploy_later(id, stage, tag, target)

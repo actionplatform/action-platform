@@ -1,6 +1,6 @@
 """App › Releases."""
 
-from app.repositories.releases import ReleaseStore, split_tag, tag_of
+from app.repositories.releases import ReleaseStore
 from app.services.releases.notes import ReleaseNotesService
 from app.services.releases.prompt import ReadinessPrompt
 from app.services.releases.readiness import ReadinessRequests, ReadinessService
@@ -13,6 +13,4 @@ __all__ = [
     "ReleaseNotesService",
     "ReleaseStore",
     "ReleasesService",
-    "split_tag",
-    "tag_of",
 ]

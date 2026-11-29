@@ -19,6 +19,7 @@ from action_platform.core.context import Context, Deferred
 from action_platform.core.exception import ActionPlatformError, ConfigError
 from action_platform.core.flow import gitflow
 from action_platform.core.flow.hosted.remote_audit import audit
+from action_platform.core.release.tags import join_tag
 from action_platform.core.remote_view import HostView
 from action_platform.providers.source import build_source_host
 from action_platform.runtime.logging import emit
@@ -29,7 +30,7 @@ from app.core.shared.clock import now
 from app.core.shared.urls import GitUrl
 from app.repositories.configuration.change_runs import ChangeRuns
 from app.repositories.configuration.config_store import ConfigStore
-from app.repositories.releases import ReadinessStore, ReleaseStore, tag_of, verdict
+from app.repositories.releases import ReadinessStore, ReleaseStore, verdict
 from app.repositories.workspace.registry import Registry
 from app.schemas import MergeRequest, SourceCredentials
 from app.services.activity import MergeService
@@ -472,7 +473,7 @@ class ChangeFlow:
                 step="release_failed",
             )
 
-        tag = tag_of("", version)
+        tag = join_tag("", version)
         self._runs(lambda r: r.update(run_id, "released", tag, release_tag=tag))
 
         if not row.scope:

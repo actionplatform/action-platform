@@ -27,7 +27,7 @@ function formatDate(d: string | null): string {
 const SOURCE: Record<string, string> = { github: "GitHub", gitlab: "GitLab", bitbucket: "Bitbucket", git: "Git tags", platform: "Platform" };
 
 export function toRows(stored: StoredRelease[], repositoryUrl: string | null): Row[] {
-  return stored.map((r) => ({ tag: r.tag, component: r.tag.includes("/") ? r.tag.slice(0, r.tag.lastIndexOf("/")) : null, version: r.version || r.tag.split("/").pop()!.replace(/^v/, ""), name: r.name, body: r.body, url: r.url ?? (repositoryUrl ? `${repositoryUrl}/releases/tag/${r.tag}` : null), author: r.author, sha: r.sha, prerelease: r.prerelease, draft: r.draft, date: r.publishedAt ? r.publishedAt.toISOString() : null, source: r.source }));
+  return stored.map((r) => ({ tag: r.tag, component: r.component || null, version: r.version, name: r.name, body: r.body, url: r.url ?? (repositoryUrl ? `${repositoryUrl}/releases/tag/${r.tag}` : null), author: r.author, sha: r.sha, prerelease: r.prerelease, draft: r.draft, date: r.publishedAt ? r.publishedAt.toISOString() : null, source: r.source }));
 }
 
 export function ReleasesTable({ page, repositoryUrl, newHref, base, ci, notes }: { page: Paged<StoredRelease>; repositoryUrl: string | null; newHref?: string | null; base?: string; ci?: Record<string, CiRun | null>; notes?: { projectId: string; appId: string; ai: AiStatus } | null }) {

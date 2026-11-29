@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 import uuid
 from datetime import datetime
 from typing import Any
@@ -10,27 +9,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
+from action_platform.core.release.tags import join_tag, split_tag
 from action_platform.core.scopes import shape_of
 from app.core.db.models import Release
 from app.core.shared.clock import now
 
-TAG = re.compile(r"^(?:(?P<component>[A-Za-z0-9_.-]+)/)?v?(?P<version>\d.*)$")
-
 HOST_FIELDS = ("name", "body", "url", "author", "prerelease", "draft", "published_at")
-
-
-def split_tag(tag: str) -> tuple[str, str]:
-    """(component, version) of a tag: `v1.2.3` → ("", "1.2.3"), `web/v1.2.3` → ("web", "1.2.3")."""
-    found = TAG.match(tag.strip())
-
-    if found is None:
-        return "", tag.strip()
-
-    return found.group("component") or "", found.group("version")
-
-
-def tag_of(component: str, version: str) -> str:
-    return f"{component}/v{version}" if component else f"v{version}"
 
 
 class ReleaseStore:
@@ -106,7 +90,7 @@ class ReleaseStore:
     def for_version(
         self, app_id: str, component: str, version: str, sha: str | None = None
     ) -> Release:
-        return self.ensure(app_id, tag_of(component, version), "git", sha=sha)
+        return self.ensure(app_id, join_tag(component, version), "git", sha=sha)
 
     @staticmethod
     def _date(value: Any) -> datetime | None:
