@@ -7,7 +7,12 @@ import unittest
 from action_platform.runtime.settings import settings
 from action_platform.testing.fixtures import TempCase, git
 from app.repositories.base import DirectoryError
-from tests.support import migrated_url, plug_ci_server, seeded_repo
+from tests.support import (
+    migrated_url,
+    plug_ci_server,
+    plug_plugins_index,
+    seeded_repo,
+)
 
 try:
     from fastapi.testclient import TestClient
@@ -23,6 +28,7 @@ class GateCase(TempCase):
         from app.api.routes.auth.support import LIMITS
 
         plug_ci_server(self)
+        plug_plugins_index(self)
 
         self.setenv("AP_HOME", str(self.tmp_path / "home"))
         self.setenv(

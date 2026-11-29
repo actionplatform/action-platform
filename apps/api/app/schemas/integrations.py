@@ -132,6 +132,8 @@ class PluginRow(BaseModel):
     options: list[PluginOption] = []
     error: str | None = None
     checks: bool = False
+    latest: str = ""
+    update_available: bool = False
 
 
 class Plugins(BaseModel):

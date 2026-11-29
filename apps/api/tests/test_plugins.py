@@ -121,6 +121,61 @@ class PluginsApiTest(GateCase):
             ],
         )
 
+    def test_catalog_says_when_the_index_has_a_newer_version(self):
+        from tests.support import plug_plugins_index
+
+        plug_plugins_index(
+            self,
+            {
+                "plugins": [
+                    {"name": "aws-lambda", "latest": "1.5.0"},
+                    {"name": "vault", "latest": "0.1.0"},
+                    {"name": "garbled"},
+                ]
+            },
+        )
+        found = [
+            registry.Loaded(Lambda(), "apx-aws-lambda", "1.3.1"),
+            registry.Loaded(Vault(), "apx-vault", "0.1.0"),
+        ]
+
+        with mock.patch.object(
+            registry.Plugins, "find", staticmethod(lambda known=None: found)
+        ):
+            rows = {
+                p["slug"]: p
+                for p in self.client.get("/api/v1/plugins", headers=self.h()).json()[
+                    "plugins"
+                ]
+            }
+
+        self.assertEqual(rows["aws-lambda"]["latest"], "1.5.0")
+        self.assertTrue(rows["aws-lambda"]["update_available"])
+        self.assertEqual(rows["vault"]["latest"], "0.1.0")
+        self.assertFalse(rows["vault"]["update_available"])
+
+    def test_catalog_works_without_the_index(self):
+        found = [registry.Loaded(Lambda(), "apx-aws-lambda", "1.3.1")]
+
+        with mock.patch.object(
+            registry.Plugins, "find", staticmethod(lambda known=None: found)
+        ):
+            rows = self.client.get("/api/v1/plugins", headers=self.h()).json()[
+                "plugins"
+            ]
+
+        self.assertEqual(rows[0]["latest"], "")
+        self.assertFalse(rows[0]["update_available"])
+
+    def test_versions_compare_as_numbers_not_text(self):
+        from app.services.integrations.plugins.manager import newer
+
+        self.assertTrue(newer("1.10.0", "1.9.2"))
+        self.assertFalse(newer("1.4.0", "1.4.0"))
+        self.assertFalse(newer("1.3.1", "1.4.0"))
+        self.assertFalse(newer("", "1.0.0"))
+        self.assertFalse(newer("2.0.0", ""))
+
     def test_install_switch_and_restart_are_gone(self):
         for path in (
             "aws-lambda/install",
