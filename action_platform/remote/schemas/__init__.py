@@ -113,6 +113,7 @@ from action_platform.remote.schemas.flow import (
     ReleaseRow,
     SyncDevelopPreview,
 )
+from action_platform.remote.schemas.insights import Insights
 from action_platform.remote.schemas.jobs import (
     Job,
     JobLogs,
@@ -200,6 +201,7 @@ __all__ = [
     "Pushed",
     "CloudSet",
     "ServiceAdded",
+    "Insights",
     "InstallPlan",
     "InstallReport",
     "InstallSeed",

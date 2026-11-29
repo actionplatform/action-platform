@@ -1377,6 +1377,7 @@ CONCERNS = {
         "security_fix_prompt",
         "open_security_fix_pr",
     },
+    "insights": {"insights"},
     "ai_fix": {"fix_with_ai", "ai_fix_run"},
     "change_runs": {"apply_overlay", "change_run"},
     "directory": {
@@ -1548,6 +1549,19 @@ class RemoteToolsOverTheWireTest(TempCase):
             if path.endswith("/scopes"):
                 return {"items": [], "kinds": ["web"], "criticalities": ["low"]}
 
+            if path.endswith("/insights"):
+                return {
+                    "scope": "project",
+                    "project_id": "p1",
+                    "section": "risk",
+                    "period": 90,
+                    "start": "2026-08-29T00:00:00Z",
+                    "end": "2026-11-27T00:00:00Z",
+                    "previous_start": "2026-05-31T00:00:00Z",
+                    "collecting": [],
+                    "risk": {"severity": {"critical": 1}},
+                }
+
             return {"removed": ["d1"], "repositories": [], "job": "j1"}
 
         self.patch(client, "_request", fake_request)
@@ -1574,6 +1588,26 @@ class RemoteToolsOverTheWireTest(TempCase):
         self.assertEqual(
             self.sent[-1][1], "https://p.example/api/v1/projects/p1/apps/d1/scopes"
         )
+
+    def test_insights_of_one_project_and_of_the_organization(self):
+        found = self.call(
+            "insights", {"section": "risk", "period": 90, "project": "shop"}
+        )
+
+        self.assertEqual(found["risk"], {"severity": {"critical": 1}})
+        method, url, _, organization = self.sent[-1]
+        self.assertEqual(method, "GET")
+        self.assertTrue(url.startswith("https://p.example/api/v1/insights?"))
+        self.assertIn("scope=project", url)
+        self.assertIn("id=p1", url)
+        self.assertIn("period=90", url)
+        self.assertIn("section=risk", url)
+        self.assertEqual(organization, "o2")
+
+        self.call("insights", {})
+        self.assertIn("scope=org", self.sent[-1][1])
+        self.assertNotIn("id=", self.sent[-1][1])
+        self.assertIn("period=30", self.sent[-1][1])
 
     def test_list_projects_keeps_what_the_platform_sent(self):
         (row,) = self.call("list_projects", {"organization": "other"})
