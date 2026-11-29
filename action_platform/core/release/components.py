@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from action_platform.core.exception import ReleaseError
+from action_platform.core.release.tags import join_tag
 
 
 @dataclass(frozen=True)
@@ -32,10 +33,10 @@ class Component:
 
     @property
     def tag_prefix(self) -> str:
-        return f"{self.name}/v" if self.name else "v"
+        return join_tag(self.name, "")
 
     def tag(self, version: str) -> str:
-        return f"{self.tag_prefix}{version}"
+        return join_tag(self.name, version)
 
     @property
     def tag_glob(self) -> str:

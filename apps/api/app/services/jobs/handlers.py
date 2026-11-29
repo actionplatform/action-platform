@@ -9,6 +9,7 @@ from action_platform.abc.ci_runner import CIRunner
 from action_platform.core import rest
 from action_platform.core.context import DeployResult
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.release.tags import join_tag
 from action_platform.core.rollout import strategy as strategy_of, validate_safety
 from action_platform.core.scopes import shape_of
 from action_platform.runtime import dispatch
@@ -82,7 +83,6 @@ from app.services.releases import (
     ReleaseNotesService,
     ReleasesService,
     ReleaseStore,
-    tag_of,
 )
 from app.services.scopes import ScopesService
 from app.services.security import PushScan, SecurityFix, SecurityScan, SecuritySweep
@@ -414,7 +414,7 @@ class JobHandlers:
             store = ReleaseStore(db)
             release = store.ensure(
                 ctx.app.id,
-                tag_of(request.component or "", result["next"]),
+                join_tag(request.component or "", result["next"]),
                 "platform",
                 shape=shape_of(result["next"], request.branch),
                 name=request.name or None,

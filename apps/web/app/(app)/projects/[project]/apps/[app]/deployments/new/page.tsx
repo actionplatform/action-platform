@@ -9,13 +9,13 @@ export default async function NewDeploymentPage({ params }: { params: Promise<{ 
   const { project, app } = await params;
   const loaded = await loadApp(project, app);
   if (!loaded.ok) return null;
-  const { view } = loaded;
+  const { view, releases } = loaded;
   const base = `/projects/${view.projectId}/apps/${view.appId}`;
   const [jobs, scopes] = await Promise.all([v1.jobs(view.registryId, "deploy").catch(() => []), scopesOf(view.projectId, view.appId).catch(() => ({ items: [] }))]);
   return (
     <div className="space-y-4">
       <Link href={`${base}/deployments`} className="inline-flex items-center gap-1.5 text-[13px] text-secondary hover:text-foreground"><ArrowLeft className="size-3.5" strokeWidth={1.75} /> Deployments</Link>
-      <DeployCard view={view} scopes={scopes.items} liveStages={jobs.filter((j) => j.status === "queued" || j.status === "running").map((j) => j.stage ?? "")} />
+      <DeployCard view={view} releases={releases} scopes={scopes.items} liveStages={jobs.filter((j) => j.status === "queued" || j.status === "running").map((j) => j.stage ?? "")} />
     </div>
   );
 }

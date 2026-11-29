@@ -4,7 +4,6 @@ A deploy ships a release, never a working tree: it names a version (or takes the
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -17,6 +16,7 @@ from action_platform.core.config import Config
 from action_platform.core.context import Context, Deferred, DeployResult, Diagnosis
 from action_platform.core.exception import DeployError
 from action_platform.core.flow.local.repository import Repository
+from action_platform.core.release.tags import split_tag
 from action_platform.core.repo_view import RepoView
 from action_platform.core.targets import TargetSpec
 from action_platform.core.wiring import Wiring, slot, wired
@@ -111,7 +111,7 @@ class Deployer:
                     f"no release {version!r}: the files read are {pinned}"
                 )
 
-            return pinned, version_of(pinned)
+            return pinned, split_tag(pinned)[1]
 
         if version:
             candidates = [version, f"v{version.lstrip('v')}"]
@@ -129,7 +129,7 @@ class Deployer:
                     "a deploy ships a release: pass the version to deploy, or check out a release tag"
                 )
 
-        return tag, version_of(tag)
+        return tag, split_tag(tag)[1]
 
     @contextmanager
     def at_release(self, tag: str) -> Iterator[None]:
@@ -236,13 +236,6 @@ def shared(
     )
 
     return [replace(result, target=spec.name, stage=s) for s in stages]
-
-
-def version_of(tag: str) -> str:
-    """The version a release tag names: `v1.2.3` and `api/v1.2.3` both give `1.2.3`."""
-    found = re.search(r"v?(\d[^/]*)$", tag)
-
-    return found.group(1) if found else tag
 
 
 def missing_target(name: str | None, stage: str | None) -> str:

@@ -10,7 +10,7 @@ import { targetsOf } from "./targets";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Hint } from "@/components/ui/hint";
 import { Select } from "@/components/ui/select";
-import type { DeployResult } from "@/lib/api";
+import type { DeployResult, Release } from "@/lib/api";
 import type { ReadinessRow } from "@/lib/releases";
 import { ACCEPTS, CRITICALITY, type Criticality, type Scope, shapeOf } from "@/lib/scope-kinds";
 import { CriticalityBadge } from "@/features/scopes";
@@ -26,16 +26,14 @@ import { SafetyFields, SchemaForm, StrategyPicker } from "./strategy-form";
 
 type Outcome = { dryRun: boolean; rows: DeployResult[] };
 
-const versionOf = (tag: string) => tag.replace(/^v/, "");
-
-
-export function DeployCard({ view, liveStages = [], scopes = [] }: { view: AppView; liveStages?: string[]; scopes?: Scope[] }) {
+export function DeployCard({ view, releases: published, liveStages = [], scopes = [] }: { view: AppView; releases: Release[]; liveStages?: string[]; scopes?: Scope[] }) {
   const router = useRouter();
-  const releases = view.tags.filter((t) => /^v?\d/.test(t));
+  const releases = published.filter((r) => !r.component && /^\d/.test(r.version));
   const [stage, setStage] = useState(scopes[0]?.name ?? "");
   const scope = scopes.find((s) => s.name === stage) ?? null;
   const target = targetsOf(view.deploy, stage);
-  const [tag, setTag] = useState(releases[0] ?? "");
+  const [tag, setTag] = useState(releases[0]?.tag ?? "");
+  const version = releases.find((r) => r.tag === tag)?.version ?? "";
   const [dryRun, setDryRun] = useState(false);
   const [force, setForce] = useState(false);
   const [readiness, setReadiness] = useState<ReadinessRow[] | null>(null);
@@ -93,7 +91,7 @@ export function DeployCard({ view, liveStages = [], scopes = [] }: { view: AppVi
   );
 
   const action = useAction<never, Outcome>({
-    run: () => startDeploy(view.projectId, view.registryId, stage, dry.current, versionOf(tag), force, rollout),
+    run: () => startDeploy(view.projectId, view.registryId, stage, dry.current, version, force, rollout),
     poll,
     onDone: () => router.refresh(),
   });
@@ -136,7 +134,7 @@ export function DeployCard({ view, liveStages = [], scopes = [] }: { view: AppVi
       primary={{ label: `Deploy to ${stage}`, icon: Rocket, onClick: () => launch(false), disabled: !canDeploy, busy: action.busy && !dryRun, busyLabel: "Deploying…" }}
       secondary={{ label: "Run preflight", icon: ListChecks, onClick: () => launch(true), disabled: !canDeploy, busy: action.busy && dryRun, busyLabel: "Checking…" }}
       blocker={action.error ? null : blocker}
-      summary={[{ label: "Target", value: target ?? "—" }, { label: "Release", value: tag ? `${tag} · ${shapeOf(tag)}` : "—" }, { label: "Scope", value: scope ? `${scope.name} · ${CRITICALITY[scope.criticality as Criticality]?.label ?? scope.criticality}` : "—" }, { label: "Version", value: tag ? versionOf(tag) : "—" }, { label: "Strategy", value: labelOf(strategy) }]}
+      summary={[{ label: "Target", value: target ?? "—" }, { label: "Release", value: tag ? `${tag} · ${shapeOf(tag)}` : "—" }, { label: "Scope", value: scope ? `${scope.name} · ${CRITICALITY[scope.criticality as Criticality]?.label ?? scope.criticality}` : "—" }, { label: "Version", value: version || "—" }, { label: "Strategy", value: labelOf(strategy) }]}
       alerts={
         <>
           {tag && readiness !== null && (
@@ -168,7 +166,7 @@ export function DeployCard({ view, liveStages = [], scopes = [] }: { view: AppVi
             </div>
           )}
           {live && !action.job && <p className="text-[13px] text-secondary">A deploy to {stage} is running; another one queues and starts when it finishes.</p>}
-          {action.busy && action.step === "polling" && <Running label={dryRun ? "Preflight running" : "Deploying"} detail={`${versionOf(tag)} → ${stage}`} />}
+          {action.busy && action.step === "polling" && <Running label={dryRun ? "Preflight running" : "Deploying"} detail={`${version} → ${stage}`} />}
           {action.job && <LiveLog jobId={action.job} live={action.step === "polling"} title={dryRun ? "Preflight log" : "Deploy log"} />}
           {action.error && <RunAlert tone="danger" title={`${kind} failed`} summary={summarize(action.error)} log={action.error} />}
           {okRows.map((row) => <RunAlert key={row.target} tone="success" title={action.result?.dryRun ? "Preflight passed" : "Deployed"} summary={`${row.target} · ${row.version}${row.url ? ` · ${row.url}` : ""}`} />)}
@@ -180,8 +178,8 @@ export function DeployCard({ view, liveStages = [], scopes = [] }: { view: AppVi
         </>
       }
       dialogs={
-        <ConfirmDialog open={action.step === "confirming"} onClose={action.cancel} title={`Deploy ${view.name} ${versionOf(tag)} to ${stage}?`} confirmLabel={`Deploy ${versionOf(tag)}`} pending={action.busy} onConfirm={action.execute}>
-          <ActionSummary items={[{ label: "Target", value: target ?? "—" }, { label: "Scope", value: stage }, { label: "Release", value: tag }, { label: "Version", value: versionOf(tag) }, { label: "Strategy", value: labelOf(strategy) }]} />
+        <ConfirmDialog open={action.step === "confirming"} onClose={action.cancel} title={`Deploy ${view.name} ${version} to ${stage}?`} confirmLabel={`Deploy ${version}`} pending={action.busy} onConfirm={action.execute}>
+          <ActionSummary items={[{ label: "Target", value: target ?? "—" }, { label: "Scope", value: stage }, { label: "Release", value: tag }, { label: "Version", value: version }, { label: "Strategy", value: labelOf(strategy) }]} />
           <p className="mt-4 text-sm text-secondary">Checks out the tag, builds and runs the target for real on the platform&apos;s worker. Run preflight first to check credentials and the template without changing anything.</p>
         </ConfirmDialog>
       }
@@ -189,7 +187,7 @@ export function DeployCard({ view, liveStages = [], scopes = [] }: { view: AppVi
       <ActionFields>
         <ActionField label="Release" hint={<Hint text="A deploy always ships a tagged release — the tag is checked out, built and deployed; the working tree never is." />}>
           {releases.length > 0 ? (
-            <Select size="lg" mono icon={<Tag className="size-4" strokeWidth={1.75} />} value={tag} onChange={(v) => { setTag(v); action.clearOutcome(); }} options={releases.map((t, i) => ({ value: t, label: versionOf(t), hint: i === 0 ? "latest" : undefined }))} />
+            <Select size="lg" mono icon={<Tag className="size-4" strokeWidth={1.75} />} value={tag} onChange={(v) => { setTag(v); action.clearOutcome(); }} options={releases.map((r, i) => ({ value: r.tag, label: r.version, hint: i === 0 ? "latest" : undefined }))} />
           ) : (
             <div className="flex h-[42px] items-center rounded-[7px] border border-dashed border-border px-3 font-mono text-sm text-muted-foreground">No releases yet</div>
           )}

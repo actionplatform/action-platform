@@ -13,12 +13,13 @@ from action_platform.core.exception import ActionPlatformError
 from action_platform.core.facade import ActionPlatform
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.flow.sync import listed, stable_of
+from action_platform.core.release.tags import join_tag
 from app.core.db.database import Database
 from app.core.db.models import App, Release
 from app.core.errors import Conflict, NotFound
 from app.core.shared.urls import GitUrl
 from app.repositories.configuration.config_store import ConfigStore
-from app.repositories.releases import ReadinessStore, ReleaseStore, tag_of, verdict
+from app.repositories.releases import ReadinessStore, ReleaseStore, verdict
 from app.repositories.workspace.registry import Registry
 from app.schemas import SourceCredentials
 from app.services.integrations.plugins.connections import ConnectionGuard
@@ -225,7 +226,7 @@ class ReadinessRequests:
         with self.database.session() as db:
             releases = ReleaseStore(db)
             release = releases.get(app.id, version) or releases.get(
-                app.id, tag_of("", version.lstrip("v"))
+                app.id, join_tag("", version.lstrip("v"))
             )
 
             if release is None or ReadinessStore(db).get(release.id, stage) is not None:
@@ -247,7 +248,7 @@ class ReadinessRequests:
         with self.database.session() as db:
             releases = ReleaseStore(db)
             release = releases.get(app.id, version) or releases.get(
-                app.id, tag_of("", version.lstrip("v"))
+                app.id, join_tag("", version.lstrip("v"))
             )
 
             if release is None:

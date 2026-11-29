@@ -15,6 +15,7 @@ from action_platform.core import rest
 from action_platform.core.ai.masking import redact
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.flow import gitflow
+from action_platform.core.release.tags import join_tag
 from action_platform.core.targets import TargetSpec
 from action_platform.core.vulnerabilities.packages import compare
 from app.core.auth.crypto import Sealer
@@ -22,7 +23,6 @@ from app.core.db.models import App, Deployment, Release, Scope
 from app.core.db.models.deployments import SHIPPED_STATUSES
 from app.core.errors import NotFound
 from app.core.shared.urls import GitUrl
-from app.repositories.releases.store import tag_of
 from app.services.briefs import Brief, compact, day, fence, plural, repo_of
 from app.services.integrations.hosts import HostCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
@@ -141,7 +141,7 @@ class RollbackPrompt:
 
     def _shipped(self, row: Deployment, spec: TargetSpec) -> Shipped:
         release = self.db.get(Release, row.release_id) if row.release_id else None
-        tag = release.tag if release else tag_of(spec.component, row.version)
+        tag = release.tag if release else join_tag(spec.component, row.version)
 
         return Shipped(row, tag, release)
 

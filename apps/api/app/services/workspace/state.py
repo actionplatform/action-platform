@@ -4,6 +4,7 @@ from pathlib import Path
 from action_platform.core.flow import gitflow
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.release.release import STABLE_BRANCHES
+from action_platform.core.release.tags import split_tag
 from action_platform.core.wiring import wired
 from app.repositories.workspace.registry import Registry
 
@@ -54,10 +55,11 @@ class GitStateService:
         releases = []
 
         for i, (tag, date, sha, subject) in enumerate(rows):
-            version = tag.split("/")[-1].removeprefix("v")
+            component, version = split_tag(tag)
             releases.append(
                 {
                     "tag": tag,
+                    "component": component,
                     "version": version,
                     "date": date,
                     "sha": sha[:7],
