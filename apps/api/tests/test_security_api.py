@@ -269,3 +269,175 @@ class SecurityApiTest(SecurityCase):
             ).status_code,
             404,
         )
+
+
+class FixPromptTest(SecurityCase):
+    def prepared(self) -> None:
+        SecurityApiTest.prepared(self)
+
+    def role(self, role: str) -> None:
+        SecurityApiTest.role(self, role)
+
+    def prompt(self, query: str = "", accept: str = "text/markdown"):
+        return self.client.get(
+            f"{BASE}/prompt{query}", headers={**self.h(), "Accept": accept}
+        )
+
+    def test_markdown_has_every_section(self):
+        self.prepared()
+
+        res = self.prompt()
+        text = res.text
+
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.headers["content-type"].startswith("text/markdown"))
+
+        for heading in (
+            "## Goal",
+            "## Context",
+            "## Apps",
+            "## Vulnerabilities to fix",
+            "## How to fix",
+            "## Rules you must follow",
+            "## Verification",
+            "## Final checklist",
+        ):
+            self.assertIn(heading, text)
+
+        self.assertIn("Fix 2 vulnerabilities (1 critical, 1 high) in 1 app", text)
+        self.assertIn("`demo`", text)
+        self.assertIn("### 1. CVE-2026-31201: axios (npm), high", text)
+        self.assertIn("Fixed in: 1.21.0", text)
+        self.assertIn("Also known as: GHSA-wf5p-g6vw-rhxx", text)
+        self.assertIn("transitive via axios 1.6.8 → follow-redirects 1.15.5", text)
+        self.assertIn("no fixed version exists", text)
+        self.assertIn("prod 1.0.0 (production)", text)
+        self.assertIn("Integration branch (base of your branch and PR): `main`", text)
+        self.assertIn("npm install", text)
+        self.assertNotIn("poetry", text)
+        self.assertIn("Never commit directly to `develop`, `main`, `master`", text)
+        self.assertIn("`bugfix` or `chore`", text)
+        self.assertIn("No attribution lines", text)
+        self.assertLess(text.index("CVE-2026-31201"), text.index("GHSA-cxjh-pqwp-8mfp"))
+
+    def test_json_when_accepted(self):
+        self.prepared()
+
+        body = self.prompt(accept="application/json").json()
+
+        self.assertEqual(set(body), {"markdown"})
+        self.assertIn("## Goal", body["markdown"])
+
+    def test_filters_one_vulnerability_and_one_app(self):
+        self.prepared()
+
+        prod = self.prompt("?filter=prod").text
+        fixable = self.prompt("?filter=fixable").text
+        single = self.prompt("?vuln=GHSA-wf5p-g6vw-rhxx").text
+        app = self.prompt("?app=a1").text
+
+        self.assertIn("running in production", prod)
+        self.assertIn("Fix 1 vulnerability (1 high)", prod)
+        self.assertNotIn("GHSA-cxjh-pqwp-8mfp", prod)
+        self.assertIn("have a fixed version", fixable)
+        self.assertNotIn("GHSA-cxjh-pqwp-8mfp", fixable)
+        self.assertIn("vulnerability GHSA-wf5p-g6vw-rhxx", single)
+        self.assertIn("Fix 1 vulnerability", single)
+        self.assertNotIn("GHSA-cxjh-pqwp-8mfp", single)
+        self.assertIn("app demo", app)
+        self.assertEqual(self.prompt("?vuln=nope").status_code, 404)
+        self.assertEqual(self.prompt("?app=nope").status_code, 404)
+        self.assertEqual(self.prompt("?filter=nope").status_code, 422)
+
+    def test_accepted_risks_are_listed_apart(self):
+        self.prepared()
+        self.role("admin")
+        self.client.post(
+            f"{BASE}/risks",
+            json={"vuln_id": "GHSA-cxjh-pqwp-8mfp", "reason": "build only"},
+            headers=self.h(),
+        )
+
+        text = self.prompt().text
+
+        self.assertIn("Fix 1 vulnerability (1 high)", text)
+        self.assertIn("## Accepted risks (do not change)", text)
+        accepted = text.split("## Accepted risks (do not change)")[1].split("## How")[0]
+        self.assertIn("GHSA-cxjh-pqwp-8mfp", accepted)
+        self.assertNotIn("### 2.", text)
+
+    def test_the_integration_branch_is_develop_when_the_repo_has_it(self):
+        from app.core.db.models import AppSnapshot
+
+        self.prepared()
+
+        with self.app.state.db.session() as s:
+            s.add(
+                AppSnapshot(
+                    registry_id=self.registry_id,
+                    data=json.dumps(
+                        {"branches": [{"name": "develop"}, {"name": "main"}]}
+                    ),
+                )
+            )
+
+        text = self.prompt().text
+
+        self.assertIn(
+            "Integration branch (base of your branch and PR): `develop`", text
+        )
+
+    def test_viewers_read_it_and_an_empty_project_says_so(self):
+        self.role("viewer")
+
+        res = self.prompt()
+
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("Nothing to fix", res.text)
+        self.assertEqual(
+            self.client.get(
+                "/api/v1/projects/nope/security/prompt", headers=self.h()
+            ).status_code,
+            404,
+        )
+
+    def test_many_vulnerabilities_are_grouped_by_package(self):
+        from app.core.db.models import VulnerabilityFinding
+        from app.core.shared.clock import now
+
+        self.prepared()
+
+        with self.app.state.db.session() as s:
+            for n in range(60):
+                s.add(
+                    VulnerabilityFinding(
+                        id=f"f{n}",
+                        app_id="a1",
+                        ref_kind="branch",
+                        ref_name="main",
+                        ref="main",
+                        ecosystem="npm",
+                        package=f"lib{n // 2}",
+                        package_version="1.0.0",
+                        direct=True,
+                        vuln_id=f"CVE-2026-{n:04d}",
+                        osv_id=f"CVE-2026-{n:04d}",
+                        severity="medium",
+                        fix="2.0.0",
+                        first_seen_at=now(),
+                        last_seen_at=now(),
+                    )
+                )
+
+        text = self.prompt().text
+
+        self.assertIn("62 vulnerabilities in 32 packages", text)
+        self.assertIn("The first 20 packages (39 vulnerabilities) are in full", text)
+        self.assertIn("### Remaining packages", text)
+        self.assertIn(
+            "| lib29 | npm | 2.0.0 | medium | CVE-2026-0058, CVE-2026-0059 |", text
+        )
+        self.assertIn("### 1. axios (npm)", text)
+        full = text.split("### Remaining packages")[0]
+        self.assertEqual(full.count("- CVE-2026-"), 39)
+        self.assertLess(len(text.splitlines()), 400)

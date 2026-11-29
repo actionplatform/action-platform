@@ -47,3 +47,23 @@ class SecurityAPI(Resource):
             SecurityScanQueued,
             self._call("POST", f"projects/{project}/security/scan", None, organization),
         )
+
+    def security_fix_prompt(
+        self,
+        project: str,
+        filter: str = "all",
+        vuln: str | None = None,
+        app: str | None = None,
+        organization: str | None = None,
+    ) -> str:
+        body = self._call(
+            "GET",
+            f"projects/{project}/security/prompt",
+            None,
+            organization,
+            filter=filter,
+            vuln=vuln,
+            app=app,
+        )
+
+        return str((body or {}).get("markdown", ""))

@@ -39,3 +39,26 @@ def register(mcp: Any, remote: Remote) -> None:
         row = project_of(remote, project, organization)
 
         return remote.scan_project_security(row.id, org_of(row))
+
+    @tool(mcp, annotations=READ_ONLY)
+    def security_fix_prompt(
+        project: ProjectId,
+        filter: Annotated[
+            Literal["all", "prod", "fixable"],
+            Field(
+                description="all, prod (running in a production scope) or fixable (a fixed version exists)"
+            ),
+        ] = "all",
+        vuln: Annotated[
+            str | None,
+            Field(description="one vulnerability id or alias, e.g. CVE-2026-31201"),
+        ] = None,
+        app: Annotated[
+            str | None, Field(description="limit the brief to one app id")
+        ] = None,
+        organization: OrgId = None,
+    ) -> str:
+        """The Markdown brief that makes any coding agent fix the project's vulnerabilities: scope and counts, context, per-app repository and base branch, each vulnerability in fix-first order with fixed version and dependency path, how to fix per ecosystem, the platform's git-flow rules and how to verify. Accepted risks are listed apart as do-not-change. Same data as the Security tab; paste it into any agent terminal or follow it yourself."""
+        row = project_of(remote, project, organization)
+
+        return remote.security_fix_prompt(row.id, filter, vuln, app, org_of(row))

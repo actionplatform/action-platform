@@ -131,3 +131,7 @@ class AcceptedRisk(BaseModel):
     reason: str
     until: date | None = None
     by: str | None = None
+
+
+class FixPromptView(BaseModel):
+    markdown: str
