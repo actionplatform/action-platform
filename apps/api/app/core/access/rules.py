@@ -9,6 +9,7 @@ class Rule:
     permission: str | None
     credentials: bool = False
     imports: bool = False
+    audit: str | None = None
 
 
 RULES = [
@@ -50,12 +51,26 @@ RULES = [
     Rule("POST", re.compile(r"^apps/[^/]+/readiness$"), None),
     Rule(
         "POST",
-        re.compile(r"^apps/[^/]+/(branches|checkout|pull-request)$"),
+        re.compile(r"^apps/[^/]+/(branches|checkout)$"),
         "app.flow",
         credentials=True,
         imports=True,
     ),
-    Rule("POST", re.compile(r"^apps/[^/]+/issues$"), "app.flow", credentials=True),
+    Rule(
+        "POST",
+        re.compile(r"^apps/[^/]+/pull-request$"),
+        "app.flow",
+        credentials=True,
+        imports=True,
+        audit="pull_request",
+    ),
+    Rule(
+        "POST",
+        re.compile(r"^apps/[^/]+/issues$"),
+        "app.flow",
+        credentials=True,
+        audit="issue",
+    ),
     Rule("PUT", re.compile(r"^apps/[^/]+/(manifest|cloud)$"), "app.configure"),
     Rule(
         "POST",
@@ -68,6 +83,7 @@ RULES = [
         "app.configure",
         credentials=True,
         imports=True,
+        audit="commit",
     ),
 ]
 

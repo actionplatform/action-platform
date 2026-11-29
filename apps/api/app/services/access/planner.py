@@ -217,6 +217,29 @@ class Planner:
 
         return parsed
 
+    def audit(self, plan: Plan, caller: Caller, method: str, answer: bytes) -> None:
+        kind = plan.target.rule.audit
+
+        if kind is None or plan.target.app is None or plan.target.organization is None:
+            return
+
+        try:
+            result = json.loads(answer) if answer else None
+            body = json.loads(plan.body) if plan.body else {}
+        except ValueError:
+            result, body = None, {}
+
+        JobDispatcher(JobQueue(self.state.db)).audit(
+            plan.target.organization,
+            plan.target.app,
+            caller,
+            kind,
+            plan.path,
+            method,
+            body if isinstance(body, dict) else {},
+            result,
+        )
+
     def import_later(self, plan: Plan, caller: Caller, path: str, method: str) -> None:
         if plan.target.app is None or plan.target.organization is None:
             return
