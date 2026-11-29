@@ -12,7 +12,11 @@ from action_platform.abc.deploy_target import DeployTarget
 from action_platform.core.assume_role import explain_in, explained_check
 from action_platform.core.config import Config
 from action_platform.core.context import Check, Context
-from action_platform.core.exception import ActionPlatformError, DeployError
+from action_platform.core.exception import (
+    ActionPlatformError,
+    DeployError,
+    ProviderMissing,
+)
 from action_platform.core.release.deploy import missing_target
 from action_platform.core.release.versioning import VERSION_PATTERNS
 from action_platform.core.repo_view import LocalView, RepoView
@@ -87,7 +91,11 @@ class Readiness:
                     False,
                     str(e),
                     level="static",
-                    fix="declare a target under [deploy] in platform.toml",
+                    fix=(
+                        e.fix
+                        if isinstance(e, ProviderMissing)
+                        else "declare a target under [deploy] in platform.toml"
+                    ),
                 )
             )
 

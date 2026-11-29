@@ -223,11 +223,36 @@ class ObservedReadinessTest(TempCase):
             {"static"},
         )
 
+    def test_a_declared_kind_nothing_deploys_says_so_and_how_to_install(self):
+        config = Config.from_dict(
+            {
+                "scopes": [{"name": "prod", "criticality": "high"}],
+                "deploy": {"target": "aws/amplify"},
+            }
+        )
+        readiness = Readiness(config, self.repo, Deployer(config, self.repo))
+
+        check = {c.id: c for c in readiness.check("prod", version="1.2.3")}[
+            "deploy.targets"
+        ]
+
+        self.assertFalse(check.ok)
+        self.assertIn("no provider installed for deploy target 'aws/amplify'", check.detail)
+        self.assertEqual(
+            check.fix,
+            "no plugin deploys aws/amplify on this platform; "
+            "self-hosted: action-platform plugin install aws-amplify",
+        )
+
     def test_no_target_at_all_still_blocks(self):
         checks = self.check([])
 
         self.assertFalse(checks["deploy.targets"].ok)
         self.assertIn("no deploy target configured", checks["deploy.targets"].detail)
+        self.assertEqual(
+            checks["deploy.targets"].fix,
+            "declare a target under [deploy] in platform.toml",
+        )
 
 
 class Reading(Speaking):
