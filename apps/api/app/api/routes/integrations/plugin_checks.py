@@ -6,7 +6,11 @@ from app.api.dependencies import CallerDep, OrgDep, allowed
 from app.api.dependencies.briefs import brief_answer
 from app.api.dependencies.typed import ConnectionChecksDep
 from app.schemas.integrations import ConnectionFixPromptView, ConnectionResult
-from app.services.integrations.plugins.prompt import ConnectionFixPrompt, plugin_of
+from app.services.integrations.plugins.prompt import (
+    ConnectionFixPrompt,
+    masked,
+    plugin_of,
+)
 
 router = APIRouter(prefix="/api/v1/connections/deploy", tags=["plugins"])
 
@@ -51,7 +55,8 @@ def fix_prompt(
 def check(
     plugin: str, org: OrgDep, caller: CallerDep, checks: ConnectionChecksDep
 ) -> ConnectionResult:
-    """Asks the plugin's service with this organization's options and identity, within a short timeout, and keeps the answer."""
+    """Asks the plugin's service with this organization's options and identity, within a short timeout, and keeps the answer; the connection's secrets are masked in it."""
     allowed(caller, org, "org.manage")
+    result = checks.run(org, plugin)
 
-    return ConnectionResult(**checks.run(org, plugin))
+    return ConnectionResult(**masked(result, checks.secrets(org.id, plugin)))

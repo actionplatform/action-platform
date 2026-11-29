@@ -9,6 +9,7 @@ from action_platform.cli.commands import (
     branch as branch_cmd,
     ci as ci_cmd,
     cloud as cloud_cmd,
+    connection as connection_cmd,
     deploy as deploy_cmd,
     gitflow as gitflow_cmd,
     github as github_cmd,
@@ -80,4 +81,5 @@ app.add_typer(access_cmd.app, name="access")
 app.add_typer(ci_cmd.app, name="ci")
 app.add_typer(github_cmd.app, name="github")
 app.add_typer(protection_cmd.app, name="protection")
+app.add_typer(connection_cmd.app, name="connection")
 registry.installed().register(None, app)

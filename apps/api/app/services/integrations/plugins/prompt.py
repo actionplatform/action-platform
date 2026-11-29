@@ -47,6 +47,17 @@ def hidden(text: str, secrets: list[str]) -> str:
     return redact(text)
 
 
+def masked(check: dict[str, Any], secrets: list[str]) -> dict[str, Any]:
+    return {
+        **check,
+        "detail": hidden(str(check.get("detail") or ""), secrets),
+        "facts": {
+            str(k): MASK if SECRET.search(str(k)) else hidden(str(v), secrets)
+            for k, v in (check.get("facts") or {}).items()
+        },
+    }
+
+
 def filled(template: str, values: dict[str, str]) -> str:
     missing = False
 
@@ -117,7 +128,7 @@ class ConnectionFixPrompt:
         self.tools = brief.tools
 
         brief.goal(
-            f"Make the organization's {name} connection pass its check: the plugin's card under Connect in the web app must read Connected after you press **Test** on it.",
+            f"Make the organization's {name} connection pass its check: {brief.tool('test_connection')} with `plugin={plugin.slug}` must answer `connected`, as the plugin's card under Connect in the web app reads after **Test**.",
             "",
             "Nothing in a repository changes: the fix is in the service's own console and in the plugin's options on the platform.",
         )
@@ -141,7 +152,11 @@ class ConnectionFixPrompt:
             [
                 (
                     "whoami",
-                    "confirm the organization and that your role can manage it (org.manage), which saving options and Test need",
+                    "confirm the organization and that your role can manage it (org.manage), which saving options and running the check need",
+                ),
+                (
+                    "test_connection",
+                    f"`plugin={plugin.slug}`: run the check after each fix; it answers status, detail and facts, as Test on the card does",
                 ),
                 (
                     "release_readiness",
@@ -154,17 +169,17 @@ class ConnectionFixPrompt:
             [
                 "- Never paste a secret, API key, token or credential into this chat, a commit, an issue or a log; type it only into the plugin's Configure form.",
                 "- Change only what the check points at; do not touch other connections or plugins.",
-                "- Do not deploy to test the connection: the Test button asks the service directly.",
+                "- Do not deploy to test the connection: `test_connection` asks the service directly.",
             ],
         )
         brief.verification(
-            f"- Press **Test** on the {name} card: it must read Connected, with no error under it.",
-            "- If it still fails, read the new answer on the card and copy this prompt again: it follows the latest check.",
+            f"- `test_connection` with `plugin={plugin.slug}` answers `connected`, and the {name} card reads Connected with no error under it.",
+            f"- If it still fails, read the new answer and ask {brief.tool('connection_fix_prompt')} again: it follows the latest check.",
         )
         brief.checklist(
             "The cause in the check's answer is fixed at the service",
             "The plugin's options are saved through Configure",
-            "Test reads Connected",
+            "`test_connection` answers connected",
             "No secret was written anywhere but the Configure form",
         )
 
@@ -245,7 +260,7 @@ class ConnectionFixPrompt:
             )
 
         steps.append(
-            f"Press **Test** on the {name} card. Saving the options also queues a check; Test answers at once."
+            f"Run `test_connection` with `plugin={plugin.slug}`, or press **Test** on the {name} card. Saving the options also queues a check; both answer at once."
         )
 
         return [f"{n}. {step}" for n, step in enumerate(steps, 1)]

@@ -146,6 +146,7 @@ SHAPES.update(
             "created_at": "2026-11-24T00:00:00",
         },
         "test_ci_host": {"ok": True},
+        "test_connection": {"plugin": "dokploy", "status": "connected"},
         "set_app_host": {"source_host_id": "h1"},
         "import_organizations": {"organizations": []},
         "import_preview": {
@@ -489,6 +490,13 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
     ),
     ("list_ci_hosts", {}, "ci_hosts", (None,), {}),
     ("test_ci_host", {"id": "c1"}, "test_ci_host", ("c1", None), {}),
+    (
+        "test_connection",
+        {"plugin": "dokploy", "organization": "acme"},
+        "test_connection",
+        ("dokploy", "acme"),
+        {},
+    ),
     ("list_hosts", {"organization": "acme"}, "hosts", ("acme",), {}),
     (
         "set_app_host",
@@ -1060,7 +1068,7 @@ class RemoteToolsTest(TempCase):
 
 CONCERNS = {
     "protection": {"protection_status", "apply_protection"},
-    "connections": {"connection_fix_prompt"},
+    "connections": {"connection_fix_prompt", "test_connection"},
     "security": {
         "project_security",
         "scan_project_security",

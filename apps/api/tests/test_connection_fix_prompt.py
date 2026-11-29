@@ -139,6 +139,7 @@ class ConnectionFixPromptTest(GateCase, ToolsExist):
         self.assertIn('"aws:RequestTag/action-platform:prefix": "ap-acme-*"', text)
         self.assertIn("IssuerUrl=https://ap.example.com Organization=acme", text)
         self.assertIn("**Test**", text)
+        self.assertIn("`test_connection` with `plugin=aws-lambda`", text)
         self.assertNotIn(TOKEN, text)
         self.assertIn("****", text)
 

@@ -123,6 +123,7 @@ action-platform access audit | who | grant | revoke | offboard | sync   # servic
 action-platform protection status <app-id> [--refresh]   # what the app's code host enforces of git-flow, rule by rule
 action-platform protection apply <app-id> [--enforce|--no-enforce]   # apply the rules now; --enforce keeps them (reapplied on drift)
 action-platform github branch-protection | repo-settings [--repo <name>]   # read-only checks of the GitHub organization's repositories, on the logged-in platform
+action-platform connection test <plugin> [--organization <org>]   # run a plugin connection's check, as Test on its Connect card; exits 1 unless connected
 action-platform-api db status | migrate [--url …]            # the API's database: revision, migrate on demand
 action-platform-api db backup [--out FILE|-] | restore FILE|- [--force]   # pg_dump / psql; restore refuses a database with tables unless --force
 action-platform-api worker [--once] [--interval 2] [--name]  # run queued jobs against AP_DATABASE_URL
