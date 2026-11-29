@@ -1,9 +1,11 @@
 """Apps inside a project: added from a repository or generated, their host, their imported activity."""
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
 from app.api.dependencies import (
     CallerDep,
+    CiDep,
+    DbDep,
     IntegrationsDep,
     OrgDep,
     ProjectsDep,
@@ -11,13 +13,18 @@ from app.api.dependencies import (
     QueueDep,
     allowed,
     app_of,
+    brief_answer,
     imports_of,
     project_of,
     pull_requests_page,
     releases_page,
 )
+from app.api.dependencies.services import get_app_context
 from app.schemas import common, projects as schemas
+from app.schemas.briefs import BriefView
 from app.services.access.job_dispatcher import JobDispatcher
+from app.services.app_brief import ContextPrompt
+from app.services.workspace.app_context import AppContext
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -188,3 +195,34 @@ def sync_imports(
     errors = projects.sync_activity(org, app)
 
     return imports_of(writes.db, app.id, errors)
+
+
+@router.get(
+    "/projects/{project_id}/apps/{app_id}/context-prompt",
+    response_model=BriefView,
+    responses={200: {"content": {"text/markdown": {}}}},
+)
+def app_context_prompt(
+    project_id: str,
+    app_id: str,
+    request: Request,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectsRepoDep,
+    db: DbDep,
+    ci: CiDep,
+    context: AppContext = Depends(get_app_context),
+):
+    """A self-contained Markdown brief that readies any coding agent to work on the app: repository and branches, stack, scopes and what runs in each, CI, git-flow rules, open vulnerabilities, recent releases and deployments, where to start. text/markdown, or `{markdown}` when the caller accepts JSON."""
+    project = project_of(writes, org, project_id)
+    app = app_of(writes, caller, project, app_id)
+    config = context.config_of(app)
+    markdown = ContextPrompt(db).build(
+        project,
+        app,
+        (context.configs.get(app.registry_id) or {}).get("project") or {},
+        list(config.targets),
+        ci.link(org.id, app),
+    )
+
+    return brief_answer(request, markdown, BriefView)
