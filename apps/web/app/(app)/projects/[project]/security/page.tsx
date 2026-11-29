@@ -4,7 +4,7 @@ import { projectById } from "@/lib/projects";
 import { pageQuery } from "@/lib/page";
 import { requireOrg } from "@/lib/session";
 import { ProjectTabs } from "@/features/projects";
-import { canAcceptRisk, canScan, FILTERS, type Filter, SecurityView, security } from "@/features/security";
+import { canAcceptRisk, canOpenFixPr, canScan, FILTERS, type Filter, SecurityView, security } from "@/features/security";
 
 const ACCEPTED_SCAN = 100;
 
@@ -38,6 +38,7 @@ export default async function SecurityPage({ params, searchParams }: { params: P
           filter={filter}
           canScan={canScan(session.grants)}
           canAccept={canAcceptRisk(session.grants)}
+          canOpenPr={canOpenFixPr(session.grants)}
         />
       </>
     );
