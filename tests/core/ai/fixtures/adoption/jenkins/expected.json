@@ -1,0 +1,90 @@
+{
+  "value": {
+    "summary": "A Spring Boot web service built with Maven on Jenkins and shipped as a container image.",
+    "type": {
+      "value": "web",
+      "why": "spring-boot-starter-web in pom.xml.",
+      "confidence": 0.9,
+      "evidence": [
+        "pom.xml"
+      ]
+    },
+    "language": {
+      "value": "java",
+      "why": "Maven project.",
+      "confidence": 0.95,
+      "evidence": [
+        "pom.xml"
+      ]
+    },
+    "ci": {
+      "value": "jenkins",
+      "why": "The pipeline is a Jenkinsfile.",
+      "confidence": 0.95,
+      "evidence": [
+        "Jenkinsfile"
+      ]
+    },
+    "deploy_targets": [
+      {
+        "kind": "docker",
+        "why": "The Image stage pushes to a registry.",
+        "confidence": 0.8,
+        "evidence": [
+          "Jenkinsfile",
+          "Dockerfile"
+        ]
+      }
+    ],
+    "build": [
+      {
+        "step": "build",
+        "command": "mvn -B package -DskipTests",
+        "why": "Build stage.",
+        "evidence": [
+          "Jenkinsfile"
+        ]
+      },
+      {
+        "step": "test",
+        "command": "mvn -B test",
+        "why": "Test stage.",
+        "evidence": [
+          "Jenkinsfile"
+        ]
+      }
+    ],
+    "ci_jobs": [
+      {
+        "file": "Jenkinsfile",
+        "job": "Lint",
+        "platform_check": "code-quality",
+        "keep": false,
+        "why": "Checkstyle is what the code quality check runs.",
+        "evidence": [
+          "Jenkinsfile"
+        ]
+      },
+      {
+        "file": "Jenkinsfile",
+        "job": "Image",
+        "platform_check": "none",
+        "keep": true,
+        "why": "Publishing the image stays in the pipeline.",
+        "evidence": [
+          "Jenkinsfile"
+        ]
+      }
+    ]
+  },
+  "dropped": [
+    {
+      "field": "deploy_targets[1]",
+      "reason": "unknown deploy target kind 'kubernetes' (known: docker, npm, pypi, go, dokploy, aws/lambda)"
+    },
+    {
+      "field": "ci_jobs[2]",
+      "reason": "'Makefile' is not a CI file of the repository that was read"
+    }
+  ]
+}

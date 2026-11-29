@@ -1,0 +1,74 @@
+{
+  "value": {
+    "summary": "A Python command-line tool tested on GitHub Actions and published to PyPI on release.",
+    "type": null,
+    "language": {
+      "value": "python",
+      "why": "pyproject.toml.",
+      "confidence": 1.0,
+      "evidence": [
+        "pyproject.toml"
+      ]
+    },
+    "ci": {
+      "value": "github",
+      "why": "Workflows under .github/workflows.",
+      "confidence": 0.95,
+      "evidence": [
+        ".github/workflows/ci.yml"
+      ]
+    },
+    "deploy_targets": [
+      {
+        "kind": "pypi",
+        "why": "pypi publish action on release.",
+        "confidence": 0.9,
+        "evidence": [
+          ".github/workflows/publish.yml"
+        ]
+      }
+    ],
+    "build": [
+      {
+        "step": "test",
+        "command": "pytest -q",
+        "why": "ci.yml runs it.",
+        "evidence": [
+          ".github/workflows/ci.yml"
+        ]
+      }
+    ],
+    "ci_jobs": [
+      {
+        "file": ".github/workflows/ci.yml",
+        "job": "test",
+        "platform_check": "code-quality",
+        "keep": true,
+        "why": "Ruff overlaps code quality; tests stay.",
+        "evidence": [
+          ".github/workflows/ci.yml"
+        ]
+      },
+      {
+        "file": ".github/workflows/publish.yml",
+        "job": "pypi",
+        "platform_check": "none",
+        "keep": true,
+        "why": "Publishing stays.",
+        "evidence": [
+          ".github/workflows/publish.yml"
+        ]
+      }
+    ]
+  },
+  "dropped": [
+    {
+      "field": "type",
+      "reason": "unknown type 'service' (known: web, static, worker, job, library, cli)"
+    },
+    {
+      "field": "build[1]",
+      "reason": "a command is one line of at most 300 characters"
+    }
+  ]
+}
