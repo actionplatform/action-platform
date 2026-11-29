@@ -9,6 +9,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from app.core.db.models import App, Organization
 from app.core.errors import Conflict, Invalid
+from app.schemas import PushBranchRequest
 from app.services.access.caller import Caller
 from app.services.jobs import JobQueue
 
@@ -22,6 +23,16 @@ def dry_run(body: dict[str, Any]) -> bool:
         return TypeAdapter(bool).validate_python(body.get("dry_run", True))
     except ValidationError as e:
         raise Invalid("dry_run must be true or false") from e
+
+
+def pushable(body: dict[str, Any]) -> None:
+    """A push names its branch and carries its bundle before it is queued, so a malformed one is refused on the request instead of failing on the worker."""
+    try:
+        PushBranchRequest.model_validate(body)
+    except ValidationError as e:
+        raise Invalid(
+            "a push needs `branch` and `bundle` (a base64 git bundle of at most 1.4 MB)"
+        ) from e
 
 
 class JobDispatcher:
@@ -68,6 +79,9 @@ class JobDispatcher:
             return None
 
         kind = queued.group(2)
+
+        if kind == "push":
+            pushable(body)
 
         if kind == "deploy":
             stage = body.get("stage") or ""

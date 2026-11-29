@@ -671,14 +671,15 @@ class ShippingDeployTest(GateCase):
             [(queued["job"], "deploy", False, "dev", "1.2.3", "Ana")],
         )
 
-    def test_push_is_not_a_route(self):
+    def test_push_needs_a_branch_and_its_bundle(self):
         res = self.client.post(
             f"/api/v1/apps/{self.registry_id}/push",
             json={},
             headers=self.h(),
         )
 
-        self.assertEqual(res.status_code, 404, res.text)
+        self.assertEqual(res.status_code, 400, res.text)
+        self.assertIn("branch", res.json()["detail"])
 
     def test_sync_and_release_are_always_jobs(self):
         for path, body in (
