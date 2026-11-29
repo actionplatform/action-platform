@@ -9,6 +9,7 @@ from app.api.dependencies.access import (
     requested_org,
     required_org,
 )
+from app.api.dependencies.briefs import brief_answer
 from app.api.dependencies.lookups import (
     app_of,
     host_row,
@@ -76,6 +77,7 @@ from app.api.dependencies.typed import (
 )
 
 __all__ = [
+    "brief_answer",
     "AppsDep",
     "AuthDep",
     "CallerDep",
