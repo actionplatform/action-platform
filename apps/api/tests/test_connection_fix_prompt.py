@@ -142,7 +142,7 @@ class ConnectionFixPromptTest(GateCase, ToolsExist):
         self.assertIn("**Test**", text)
         self.assertIn("`test_connection` with `plugin=aws-lambda`", text)
         self.assertNotIn(TOKEN, text)
-        self.assertIn("****", text)
+        self.assertIn("is not trusted by", text)
 
     def test_dokploy_never_shows_the_key_and_points_at_where_to_make_one(self):
         self.save("dokploy", url="https://dok.example.com", api_key="sk-live-123")
