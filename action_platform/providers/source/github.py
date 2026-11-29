@@ -14,7 +14,7 @@ import shutil
 import subprocess
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 from action_platform.abc.source_host import SourceHost
 from action_platform.core import archive, rest
@@ -60,6 +60,7 @@ class SourceGithub(SourceHost):
 
         self.repo = repo
         self.token = token
+        self._gh_token: str | None = None
         self.api = (base_url or "https://api.github.com").rstrip("/")
         self.web = (
             "https://github.com"
@@ -74,47 +75,54 @@ class SourceGithub(SourceHost):
                 "in Settings; on the CLI, set ACTION_PLATFORM_GITHUB_TOKEN or install https://cli.github.com"
             )
 
+    def _bearer(self) -> str | None:
+        """The configured token, else the token of the gh CLI's login for this host (`gh auth token`)."""
+        if self.token:
+            return self.token
+
+        if self._gh_token is None:
+            self._gh_token = ""
+
+            if shutil.which("gh"):
+                host = urlparse(self.web).hostname or "github.com"
+                result = subprocess.run(
+                    ["gh", "auth", "token", "--hostname", host],
+                    check=False,
+                    capture_output=True,
+                    encoding="utf-8",
+                    errors="replace",
+                )
+
+                if result.returncode == 0:
+                    self._gh_token = result.stdout.strip()
+
+        return self._gh_token or None
+
     def _rest(self, method: str, path: str, body: dict | None = None):
         self._require_credentials()
+        token = self._bearer()
+
+        if token is None:
+            raise ProviderError(
+                "no GitHub token: set ACTION_PLATFORM_GITHUB_TOKEN, or sign the gh CLI in with `gh auth login`"
+            )
 
         return rest.call(
             method,
             f"{self.api}{path}",
             {
-                "authorization": f"Bearer {self.token}",
+                "authorization": f"Bearer {token}",
                 "x-github-api-version": "2022-11-28",
             },
             body,
         )
 
-    def _api(self, method: str, path: str, body: dict | None = None):
-        """`_rest` with the token, else the gh CLI's own login."""
-        if self.token:
-            return self._rest(method, path, body)
-
-        self._require_credentials()
-        result = subprocess.run(
-            ["gh", "api", "-X", method, path, *(["--input", "-"] if body else [])],
-            input=json.dumps(body) if body else None,
-            check=False,
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-        )
-
-        if result.returncode != 0:
-            error = rest.Missing if "HTTP 404" in result.stderr else ProviderError
-
-            raise error(f"{method} {path} → {result.stderr.strip()}")
-
-        return json.loads(result.stdout) if result.stdout.strip() else {}
-
     def _rules(self, branch: str) -> tuple[list[dict], dict]:
         """The ruleset rules that apply to `branch`, and its classic protection (empty when it has none or it cannot be read)."""
-        rules = self._api("GET", f"/repos/{self.repo}/rules/branches/{quote(branch)}")
+        rules = self._rest("GET", f"/repos/{self.repo}/rules/branches/{quote(branch)}")
 
         try:
-            classic = self._api(
+            classic = self._rest(
                 "GET", f"/repos/{self.repo}/branches/{quote(branch)}/protection"
             )
         except ProviderError:
@@ -158,7 +166,7 @@ class SourceGithub(SourceHost):
 
     def delete_branch(self, branch: str) -> None:
         try:
-            self._api("DELETE", f"/repos/{self.repo}/git/refs/heads/{quote(branch)}")
+            self._rest("DELETE", f"/repos/{self.repo}/git/refs/heads/{quote(branch)}")
         except rest.Missing:
             return
 
@@ -524,8 +532,10 @@ class SourceGithub(SourceHost):
     def _read_headers(self) -> dict[str, str]:
         headers = {"x-github-api-version": "2022-11-28"}
 
-        if self.token:
-            headers["authorization"] = f"Bearer {self.token}"
+        token = self._bearer()
+
+        if token:
+            headers["authorization"] = f"Bearer {token}"
 
         return headers
 

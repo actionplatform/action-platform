@@ -121,3 +121,56 @@ class GitlabLandingTest(unittest.TestCase):
 
         with mock.patch.object(rest, "call", self.call):
             self.assertEqual(self.host.merge_rules("main"), ["1 approval(s)"])
+
+
+class GithubCliLoginTest(unittest.TestCase):
+    def login(self, code=0, out="gho_cli\n", web=None):
+        done = mock.Mock(returncode=code, stdout=out)
+
+        return (
+            mock.patch("shutil.which", return_value="/usr/bin/gh"),
+            mock.patch("subprocess.run", return_value=done),
+        )
+
+    def test_without_a_token_the_gh_login_signs_the_rest_calls(self):
+        host = SourceGithub(repo="acme/x")
+        seen = []
+        which, run = self.login()
+
+        with (
+            which,
+            run as ran,
+            mock.patch.object(
+                rest, "call", lambda m, u, headers, b=None, *a: seen.append(headers)
+            ),
+        ):
+            host.delete_branch("release/1.0.0")
+            host.delete_branch("release/1.0.1")
+
+        self.assertEqual(seen[0]["authorization"], "Bearer gho_cli")
+        self.assertEqual(ran.call_count, 1)
+        self.assertEqual(
+            ran.call_args.args[0], ["gh", "auth", "token", "--hostname", "github.com"]
+        )
+
+    def test_a_configured_token_wins(self):
+        which, run = self.login()
+
+        with which, run as ran:
+            self.assertEqual(SourceGithub(repo="acme/x", token="ghp")._bearer(), "ghp")
+
+        ran.assert_not_called()
+
+    def test_no_login_is_a_clear_error(self):
+        which, run = self.login(code=1, out="")
+
+        with which, run, self.assertRaisesRegex(Exception, "gh auth login"):
+            SourceGithub(repo="acme/x").merge_rules("main")
+
+    def test_enterprise_asks_gh_for_its_own_host(self):
+        which, run = self.login()
+
+        with which, run as ran:
+            SourceGithub(repo="acme/x", base_url="https://ghe.acme.io/api/v3")._bearer()
+
+        self.assertEqual(ran.call_args.args[0][-1], "ghe.acme.io")
