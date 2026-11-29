@@ -199,6 +199,28 @@ class SecurityApiTest(SecurityCase):
 
         self.assertTrue(self.client.get(BASE, headers=self.h()).json()["scanning"])
 
+    def test_scan_state_is_idle_then_scanning_then_finished(self):
+        idle = self.client.get(f"{BASE}/scan", headers=self.h()).json()
+
+        self.assertEqual(idle, {"scanning": False, "scanned_at": None})
+
+        self.client.post(f"{BASE}/scan", headers=self.h())
+
+        queued = self.client.get(f"{BASE}/scan", headers=self.h()).json()
+
+        self.assertTrue(queued["scanning"])
+
+    def test_scan_state_reports_when_the_last_scan_finished(self):
+        self.prepared()
+
+        state = self.client.get(f"{BASE}/scan", headers=self.h()).json()
+        report = self.client.get(BASE, headers=self.h()).json()
+
+        self.assertIsNotNone(state["scanned_at"])
+        self.assertEqual(
+            state, {"scanning": report["scanning"], "scanned_at": report["scanned_at"]}
+        )
+
     def test_viewer_reads_developer_scans_admin_accepts(self):
         self.prepared()
         self.role("viewer")

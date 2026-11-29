@@ -393,6 +393,49 @@ class InsightsTest(GateCase):
 
         self.assertEqual([d["id"] for d in body["in_progress"]], ["r1", "r2"])
 
+    def test_in_progress_endpoint_returns_only_the_active_deployments(self):
+        from app.core.db.models import Deployment
+
+        self.register()
+        self.seed()
+        with self.app.state.db.session() as s:
+            for ref, status in (("r1", "running"), ("r2", "paused"), ("r3", "success")):
+                s.add(
+                    Deployment(
+                        id=ref,
+                        app_id="a1",
+                        target="lambda",
+                        kind="aws/lambda",
+                        stage="prod",
+                        version="1.2.0",
+                        status=status,
+                        executor="jenkins",
+                        external_ref=f"jenkins:{ref}",
+                    )
+                )
+
+        res = self.client.get("/api/v1/dashboard/in-progress", headers=self.h())
+
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(
+            {d["id"]: d["status"] for d in res.json()},
+            {"r1": "running", "r2": "paused"},
+        )
+        self.assertEqual(res.json()[0]["app"], "demo")
+
+    def test_in_progress_endpoint_is_empty_without_active_deployments(self):
+        self.register()
+        self.seed()
+
+        res = self.client.get("/api/v1/dashboard/in-progress", headers=self.h())
+
+        self.assertEqual(res.json(), [])
+
+    def test_in_progress_endpoint_needs_a_session(self):
+        self.assertEqual(
+            self.client.get("/api/v1/dashboard/in-progress").status_code, 401
+        )
+
     def test_in_progress_is_empty_without_active_deployments(self):
         self.register()
         self.seed()

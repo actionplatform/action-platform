@@ -1263,6 +1263,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["app_removal_api_v1_projects__project_id__apps__app_id__removal_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["move_apps_api_v1_apps_move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/apps/{app_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["move_app_api_v1_apps__app_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/apps/{app_id}/host": {
         parameters: {
             query?: never;
@@ -2870,7 +2918,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: operations["project_security_scan_api_v1_projects__project_id__security_scan_get"];
         put?: never;
         post: operations["scan_project_security_api_v1_projects__project_id__security_scan_post"];
         delete?: never;
@@ -3063,6 +3111,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["dashboard_api_v1_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/in-progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["dashboard_in_progress_api_v1_dashboard_in_progress_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4022,9 +4086,36 @@ export interface components {
             language?: string | null;
             ci?: string | null;
         };
+        AppMove: {
+            id: string;
+            registry_id: string;
+            name: string;
+            from_project: components["schemas"]["ProjectRef"];
+            to_project: components["schemas"]["ProjectRef"];
+            moved: boolean;
+        };
         AppProduction: {
             scope: string;
             version?: string | null;
+        };
+        AppRemoval: {
+            id: string;
+            registry_id: string;
+            name: string;
+            scopes: number;
+            deployments: number;
+            readiness: number;
+            vulnerabilities: number;
+            scanned: boolean;
+            jobs: number;
+            ci_link: boolean;
+            code_host: boolean;
+            protection: boolean;
+            adoption: boolean;
+            drafts: boolean;
+            manifest: boolean | null;
+            lost: string[];
+            warnings: string[];
         };
         AppRow: {
             id: string;
@@ -4051,6 +4142,11 @@ export interface components {
         };
         AppSecurityList: {
             items: components["schemas"]["AppSecurity"][];
+        };
+        AppsMoved: {
+            dry_run: boolean;
+            project: components["schemas"]["ProjectRef"];
+            apps: components["schemas"]["AppMove"][];
         };
         Audit: {
             organization_members: number;
@@ -5399,6 +5495,15 @@ export interface components {
             sha: string;
             subject: string;
         };
+        MoveAppRequest: {
+            project: string;
+            dry_run: boolean;
+        };
+        MoveAppsRequest: {
+            apps: string[];
+            project: string;
+            dry_run: boolean;
+        };
         Named: {
             id: string;
             name: string;
@@ -5648,6 +5753,11 @@ export interface components {
         ProjectPick: {
             number: number | string;
             project_id?: string | null;
+        };
+        ProjectRef: {
+            id: string;
+            name: string;
+            slug: string;
         };
         ProjectRow: {
             id: string;
@@ -5975,6 +6085,10 @@ export interface components {
         };
         SecurityScanQueued: {
             jobs: string[];
+        };
+        SecurityScanState: {
+            scanning: boolean;
+            scanned_at?: string | null;
         };
         SecuritySummary: {
             critical: number;
@@ -9403,6 +9517,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Removed"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    app_removal_api_v1_projects__project_id__apps__app_id__removal_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppRemoval"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_apps_api_v1_apps_move_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveAppsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppsMoved"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_app_api_v1_apps__app_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveAppRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppsMoved"];
                 };
             };
             422: {
@@ -13255,6 +13469,37 @@ export interface operations {
             };
         };
     };
+    project_security_scan_api_v1_projects__project_id__security_scan_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityScanState"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     scan_project_security_api_v1_projects__project_id__security_scan_post: {
         parameters: {
             query?: never;
@@ -13701,6 +13946,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dashboard_in_progress_api_v1_dashboard_in_progress_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveDeployment"][];
                 };
             };
             422: {

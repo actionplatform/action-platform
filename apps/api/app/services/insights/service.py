@@ -44,10 +44,21 @@ class InsightsService:
 
         return {
             **cached,
-            "in_progress": self.insights.in_progress(
+            "in_progress": self.in_progress(
                 organization_id, project_id, app_id, project_ids
             ),
         }
+
+    def in_progress(
+        self,
+        organization_id: str,
+        project_id: str | None = None,
+        app_id: str | None = None,
+        project_ids: Sequence[str] | None = None,
+    ) -> list[dict[str, Any]]:
+        return self.insights.in_progress(
+            organization_id, project_id, app_id, project_ids
+        )
 
     def app_activity(
         self,

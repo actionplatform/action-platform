@@ -16,6 +16,15 @@ from app.services.insights import InsightsService, Management, audience_of
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
 
+def _seen_projects(
+    org: OrgDep, caller: CallerDep, writes: ProjectsRepoDep
+) -> list[str] | None:
+    if caller.is_admin(org.id):
+        return None
+
+    return [p.id for p in writes.projects_of(org.id) if caller.reaches(p)]
+
+
 @router.get("/dashboard")
 def dashboard(
     request: Request,
@@ -27,16 +36,30 @@ def dashboard(
     tz: str | None = None,
 ) -> schemas.Dashboard:
     """The organization's day over the projects the caller sees."""
-    seen = (
-        None
-        if caller.is_admin(org.id)
-        else [p.id for p in writes.projects_of(org.id) if caller.reaches(p)]
-    )
+    seen = _seen_projects(org, caller, writes)
     data = InsightsService(db).dashboard(
         org.id, caller.project_id, caller.app_id, fresh=fresh, tz=tz, project_ids=seen
     )
 
     return schemas.Dashboard(**data)
+
+
+@router.get("/dashboard/in-progress")
+def dashboard_in_progress(
+    org: OrgDep,
+    caller: CallerDep,
+    db: DbDep,
+    writes: ProjectsRepoDep,
+) -> list[schemas.ActiveDeployment]:
+    """Only the deployments still queued, running or waiting, uncached."""
+    rows = InsightsService(db).in_progress(
+        org.id,
+        caller.project_id,
+        caller.app_id,
+        _seen_projects(org, caller, writes),
+    )
+
+    return [schemas.ActiveDeployment(**row) for row in rows]
 
 
 @router.get("/insights")
