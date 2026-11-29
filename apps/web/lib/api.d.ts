@@ -4005,6 +4005,7 @@ export interface components {
             scope?: string | null;
             dry_run: boolean;
             version?: string | null;
+            target?: string | null;
             force: boolean;
             strategy?: string | null;
             strategy_config?: {

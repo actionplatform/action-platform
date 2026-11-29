@@ -14,6 +14,7 @@ class DeployRequest(BaseModel):
     scope: str | None = None
     dry_run: bool = True
     version: str | None = None
+    target: str | None = None
     force: bool = False
     strategy: str | None = None
     strategy_config: dict[str, Any] | None = None

@@ -148,12 +148,15 @@ class RollbackPromptTest(GateCase, ToolsExist):
         self.assertIn("Newest attempt: `1.5.0`, `failure`", text)
         self.assertIn("boom token ****", text)
         self.assertNotIn("ghp_", text)
-        self.assertIn("`site` at `v1.3.0`: they go back too", text)
-        self.assertIn("`version=v1.3.0`, `dry_run=true`", text)
+        self.assertNotIn("`site`", text)
+        self.assertNotIn("go back too", text)
+        self.assertIn(
+            "`target=lambda`, `stage=prod`, `version=v1.3.0`, `dry_run=true`", text
+        )
         self.assertIn("criticality `high`", text)
         self.assertEqual(fake.asked[0][1:], ("v1.3.0", "v1.4.0"))
-        self.assertNotIn("`rollback`", text)
-        self.assertTrue({"deploy", "release_readiness", "list_deployments"} <= tools)
+        self.assertNotIn("has no rollback command", text)
+        self.assertTrue({"rollback", "release_readiness", "list_deployments"} <= tools)
         self.assertToolsExist(tools)
 
     def test_migrations_the_host_cannot_list_are_not_detectable(self):
@@ -193,7 +196,7 @@ class RollbackPromptTest(GateCase, ToolsExist):
         text, tools = self.build("pypi", None)
 
         self.assertIn("run by github_actions (workflow `publish.yml`)", text)
-        self.assertIn("a platform deploy does not move it", text)
+        self.assertIn("`rollback` does not move it", text)
         self.assertIn("`run_ci`", text)
         self.assertNotIn("`dry_run=true`", text)
         self.assertNotIn("Other targets", text)

@@ -531,6 +531,7 @@ class JobHandlers:
                     payload["job_id"],
                     actor,
                     started,
+                    request.target,
                 )
             }
 
@@ -627,6 +628,7 @@ class JobHandlers:
                 payload["job_id"],
                 records.actor_name(payload.get("user_id")),
                 started,
+                request.target,
             )
 
     def _record_deploy_failure(
@@ -651,6 +653,7 @@ class JobHandlers:
                 records.actor_name(payload.get("user_id")),
                 started,
                 error,
+                request.target,
             )
 
     def destroy(self, payload: dict[str, Any]) -> Any:
