@@ -1,4 +1,5 @@
 import { v1 } from "@/lib/v1";
+import { FAILED_STATUSES, type FailedDeployment } from "./job-state";
 import type { RolloutView } from "./rollout-panel";
 import type { Config, DeploymentStep, Safety } from "./strategies";
 
@@ -28,4 +29,8 @@ export async function runRolloutsOf(projectId: string, appId: string): Promise<R
     if (!known || known.strategy === "recreate") out[d.job_id] = { strategy: d.strategy, status: d.status };
   }
   return out;
+}
+
+export async function failedOf(projectId: string, appId: string, jobId: string): Promise<FailedDeployment[]> {
+  return (await deploymentsOf(projectId, appId)).filter((d) => d.job_id === jobId && FAILED_STATUSES.includes(d.status)).map((d) => ({ id: d.id, target: d.target }));
 }

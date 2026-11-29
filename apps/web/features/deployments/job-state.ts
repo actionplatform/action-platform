@@ -52,3 +52,7 @@ export function deploymentHref(base: string, id: string): string {
 export function releaseTag(version: string): string {
   return /^v\d/.test(version) || version.includes("/") ? version : `v${version}`;
 }
+
+export type FailedDeployment = { id: string; target: string };
+
+export const FAILED_STATUSES = ["failure", "rolled_back"];
