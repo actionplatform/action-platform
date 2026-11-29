@@ -25,7 +25,11 @@ from action_platform.remote.schemas.apps import (
     AppAdded,
     AppDetail,
     AppEntry,
+    AppMove,
+    AppRemoval,
     AppRow,
+    AppsMoved,
+    MovedProject,
 )
 from action_platform.remote.schemas.base import (
     Created,
@@ -279,6 +283,10 @@ __all__ = [
     "AppRow",
     "AppAdded",
     "Removed",
+    "AppMove",
+    "AppRemoval",
+    "AppsMoved",
+    "MovedProject",
     "AppEntry",
     "AppDetail",
     "Commit",

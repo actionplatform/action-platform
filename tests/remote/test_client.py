@@ -237,6 +237,41 @@ class RemoteClientTest(TempCase):
         self.assertEqual(remote.remove_app("p1", "d1").removed, [])
         self.assertEqual(remote.delete_project("p1").repositories, [])
 
+    def test_one_app_moves_on_its_own_path_and_several_in_bulk(self):
+        remote = client.Remote("https://p.example", "tok")
+        self.answer = {
+            "dry_run": True,
+            "project": {"id": "p2", "name": "Ops", "slug": "ops"},
+            "apps": [],
+        }
+
+        remote.move_apps(["a1"], "ops")
+        self.assertEqual(self.seen["method"], "POST")
+        self.assertTrue(self.seen["url"].endswith("/api/v1/apps/a1/move"))
+        self.assertEqual(self.seen["body"], {"project": "ops", "dry_run": True})
+
+        remote.move_apps(["a1", "a2"], "ops", False)
+        self.assertTrue(self.seen["url"].endswith("/api/v1/apps/move"))
+        self.assertEqual(
+            self.seen["body"],
+            {"apps": ["a1", "a2"], "project": "ops", "dry_run": False},
+        )
+
+    def test_the_removal_preview_reads_what_is_lost(self):
+        remote = client.Remote("https://p.example", "tok")
+        self.answer = {
+            "id": "d1",
+            "registry_id": "a1",
+            "name": "orders",
+            "lost": ["2 scopes"],
+        }
+
+        found = remote.removal("p1", "d1")
+
+        self.assertEqual(self.seen["method"], "GET")
+        self.assertTrue(self.seen["url"].endswith("/projects/p1/apps/d1/removal"))
+        self.assertEqual(found.lost, ["2 scopes"])
+
     def test_deleting_a_scope_answers_with_the_scopes_left(self):
         remote = client.Remote("https://p.example", "tok")
         self.answer = {"items": [], "kinds": [], "criticalities": []}

@@ -51,3 +51,44 @@ class AppDetail(Open):
     branch: str | None = None
     latest_tag: str | None = None
     clean: bool | None = None
+
+
+class MovedProject(Open):
+    id: str
+    name: str
+    slug: str = ""
+
+
+class AppMove(Open):
+    id: str
+    registry_id: str
+    name: str
+    from_project: MovedProject
+    to_project: MovedProject
+    moved: bool
+
+
+class AppsMoved(Open):
+    dry_run: bool
+    project: MovedProject
+    apps: list[AppMove] = Field(default_factory=list)
+
+
+class AppRemoval(Open):
+    id: str
+    registry_id: str
+    name: str
+    scopes: int = 0
+    deployments: int = 0
+    readiness: int = 0
+    vulnerabilities: int = 0
+    scanned: bool = False
+    jobs: int = 0
+    ci_link: bool = False
+    code_host: bool = False
+    protection: bool = False
+    adoption: bool = False
+    drafts: bool = False
+    manifest: bool | None = None
+    lost: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)

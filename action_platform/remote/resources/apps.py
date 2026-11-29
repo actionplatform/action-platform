@@ -12,7 +12,9 @@ from action_platform.remote.schemas import (
     AppAdded,
     AppDetail,
     AppEntry,
+    AppRemoval,
     AppRow,
+    AppsMoved,
     Initialized,
     JobQueued,
     Removed,
@@ -60,6 +62,44 @@ class AppsAPI(JobsAPI):
                 repository="true" if repository else None,
             )
             or {},
+        )
+
+    def removal(
+        self, project: str, app: str, organization: str | None = None
+    ) -> AppRemoval:
+        return _as(
+            AppRemoval,
+            self._call(
+                "GET", f"projects/{project}/apps/{app}/removal", None, organization
+            ),
+        )
+
+    def move_apps(
+        self,
+        apps: list[str],
+        project: str,
+        dry_run: bool = True,
+        organization: str | None = None,
+    ) -> AppsMoved:
+        if len(apps) == 1:
+            return _as(
+                AppsMoved,
+                self._call(
+                    "POST",
+                    f"apps/{apps[0]}/move",
+                    {"project": project, "dry_run": dry_run},
+                    organization,
+                ),
+            )
+
+        return _as(
+            AppsMoved,
+            self._call(
+                "POST",
+                "apps/move",
+                {"apps": apps, "project": project, "dry_run": dry_run},
+                organization,
+            ),
         )
 
     def delete_project(
