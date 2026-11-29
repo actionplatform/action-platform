@@ -82,6 +82,23 @@ def deployed(db: Any, app_id: str) -> dict[str, tuple[str, str | None]]:
     return out
 
 
+def where(app: App, registry: Registry, configs: ConfigStore) -> tuple[str, str, str]:
+    """The app's repository on its host (owner/name), its clone URL and its default branch, from the registry; empty when unknown."""
+    data = configs.get(app.registry_id) or {}
+    repo = str((data.get("source_host") or {}).get("repo") or "")
+
+    try:
+        entry = registry.get(app.registry_id)
+        url, branch = entry.url, entry.default_branch
+    except ActionPlatformError:
+        url, branch = "", ""
+
+    if not repo and url:
+        repo = GitUrl(url).repo
+
+    return repo, url, branch
+
+
 def tag_candidates(version: str, tag: str | None) -> list[str]:
     if tag:
         return [tag]
@@ -203,19 +220,7 @@ class SecurityScan:
     def _where(
         self, app: App, credentials: SourceCredentials | None
     ) -> tuple[str, str, str]:
-        data = self.configs.get(app.registry_id) or {}
-        repo = str((data.get("source_host") or {}).get("repo") or "")
-
-        try:
-            entry = self.registry.get(app.registry_id)
-            url, branch = entry.url, entry.default_branch
-        except ActionPlatformError:
-            url, branch = "", ""
-
-        if not repo and url:
-            repo = GitUrl(url).repo
-
-        return repo, url, branch
+        return where(app, self.registry, self.configs)
 
     def _roots(self, app: App) -> list[str]:
         try:

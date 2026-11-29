@@ -52,16 +52,19 @@ COPY --from=ruby /usr/local/lib/pkgconfig /usr/local/lib/pkgconfig
 COPY --from=ruby /usr/local/bundle /usr/local/bundle
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+ && ln -s /usr/local/lib/node_modules/corepack/dist/corepack.js /usr/local/bin/corepack \
+ && corepack enable --install-directory /usr/local/bin pnpm yarn \
  && ldconfig
 
-RUN pip install --no-cache-dir "poetry>=1.8" poetry-plugin-export \
+RUN pip install --no-cache-dir "poetry>=1.8" poetry-plugin-export "uv>=0.8" \
       "ap-build @ git+https://github.com/actionplatform/images-base@v0.1.0" \
  && chown -R app:app /usr/local/bundle
 
 ENV PATH=/usr/local/go/bin:/home/app/go/bin:$PATH \
     GOPATH=/home/app/go \
     GEM_HOME=/usr/local/bundle \
-    BUNDLE_SILENCE_ROOT_WARNING=1
+    BUNDLE_SILENCE_ROOT_WARNING=1 \
+    COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
 USER app
 CMD ["action-platform-api", "worker"]

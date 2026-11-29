@@ -793,6 +793,28 @@ class SecurityToolsTest(RemoteToolsCase):
         self.assertIn("## Rules you must follow", text)
         self.assertIn("Nothing to fix", text)
 
+    def test_open_the_fix_pull_request_queues_the_job(self):
+        self.register()
+        server = self.server()
+
+        queued = self.call(server, "open_security_fix_pr", project="web", app="demo")
+
+        self.assertIsNotNone(queued["job_id"])
+        self.assertIsNone(queued["pull_request"])
+        self.assertIn(
+            "no app",
+            self.refused(server, "open_security_fix_pr", project="web", app="nope"),
+        )
+
+    def test_a_read_only_token_cannot_open_the_fix_pull_request(self):
+        self.register()
+        server = self.server("read")
+
+        self.assertIn(
+            "app.flow",
+            self.refused(server, "open_security_fix_pr", project="web", app="demo"),
+        )
+
     def test_a_read_only_token_cannot_scan(self):
         self.register()
         server = self.server("read")

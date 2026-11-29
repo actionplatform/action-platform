@@ -101,3 +101,8 @@ class AppSecurityList(Open):
 
 class SecurityScanQueued(Open):
     jobs: list[str] = []
+
+
+class SecurityFixQueued(Open):
+    job_id: str | None = None
+    pull_request: FixPullRequest | None = None
