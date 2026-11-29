@@ -47,6 +47,7 @@ ASYNC_ROUTES = {
     "sync": "app.sync",
     "release": "app.release",
     "deploy": "app.release",
+    "merge": "app.release",
 }
 
 

@@ -40,6 +40,13 @@ RULES = [
         imports=True,
     ),
     Rule("POST", re.compile(r"^apps/[^/]+/deploy$"), "app.release"),
+    Rule(
+        "POST",
+        re.compile(r"^apps/[^/]+/merge$"),
+        "app.release",
+        credentials=True,
+        imports=True,
+    ),
     Rule("POST", re.compile(r"^apps/[^/]+/readiness$"), None),
     Rule(
         "POST",

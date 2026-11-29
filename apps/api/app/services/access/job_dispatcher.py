@@ -1,4 +1,4 @@
-"""Calls that leave the request: every sync, release and deploy that is not a dry run becomes a job, and the code-host import after a call always does."""
+"""Calls that leave the request: every sync, release, deploy and merge that is not a dry run becomes a job, and the code-host import after a call always does."""
 
 from __future__ import annotations
 
@@ -13,11 +13,11 @@ from app.services.access.caller import Caller
 from app.services.jobs import JobQueue
 
 WAITS_FOR_SOMEONE = ("paused", "awaiting_approval")
-ASYNC_PATH = re.compile(r"^apps/([^/]+)/(sync|release|deploy)$")
+ASYNC_PATH = re.compile(r"^apps/([^/]+)/(sync|release|deploy|merge)$")
 
 
 def dry_run(body: dict[str, Any]) -> bool:
-    """A release or deploy preview, read as the request model reads it: it answers inline and leaves no job; both default to one when `dry_run` is missing."""
+    """A release, deploy or merge preview, read as the request model reads it: it answers inline and leaves no job; both default to one when `dry_run` is missing."""
     try:
         return TypeAdapter(bool).validate_python(body.get("dry_run", True))
     except ValidationError as e:
@@ -56,7 +56,7 @@ class JobDispatcher:
         method: str,
         body: dict[str, Any] | None,
     ) -> str | None:
-        """The job a sync, release or deploy becomes; None for every other call and for a release or deploy dry run, which run inline."""
+        """The job a sync, release, deploy or merge becomes; None for every other call and for a dry run, which runs inline."""
         queued = ASYNC_PATH.match(path)
 
         if not (
@@ -64,7 +64,7 @@ class JobDispatcher:
         ):
             return None
 
-        if queued.group(2) in ("release", "deploy") and dry_run(body):
+        if queued.group(2) in ("release", "deploy", "merge") and dry_run(body):
             return None
 
         kind = queued.group(2)

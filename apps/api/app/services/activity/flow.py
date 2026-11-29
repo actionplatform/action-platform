@@ -6,7 +6,8 @@ from action_platform.core.wiring import wired
 from app.core.errors import Conflict, Invalid, NotFound
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
-from app.schemas import PullRequestRequest, StartBranchRequest
+from app.schemas import MergeRequest, PullRequestRequest, StartBranchRequest
+from app.services.activity.merge import MergeService
 from app.services.workspace import Workspaces, git_auth as auth
 from app.services.workspace.snapshot import SnapshotService
 
@@ -88,3 +89,6 @@ class FlowService:
             )
 
         return {"number": ref.number, "url": ref.url}
+
+    def merge_pr(self, id: str, body: MergeRequest) -> dict:
+        return MergeService(self.registry, self.configs).merge(id, body)
