@@ -1,3 +1,8 @@
+## v0.62.0 — 2026-11-29
+
+### Features
+- **web:** team roles, project ownership and empty states: a role per team on the team page and in the invite dialog, each person's organization role and teams on the members page (#1225)
+
 ## v0.61.0 — 2026-11-29
 
 ### Features
