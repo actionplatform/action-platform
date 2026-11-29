@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import shutil
 import subprocess
 import unittest
 from datetime import datetime
@@ -78,7 +77,7 @@ class HostRepository:
 
 
 class CloneFreeCase(GateCase):
-    """An app registered with a GitHub url and a connected host, its clone removed and every new clone refused; the host answers from `self.host`."""
+    """An app registered with a GitHub url and a connected host, every clone refused; the host answers from `self.host`."""
 
     def setUp(self):
         super().setUp()
@@ -89,7 +88,6 @@ class CloneFreeCase(GateCase):
 
         self.registry_id = self.register()
         self.registry = get_registry()
-        path = Path(self.registry.get(self.registry_id).path)
 
         with self.app.state.db.session() as s:
             s.get(RegistryEntry, self.registry_id).url = URL
@@ -109,8 +107,6 @@ class CloneFreeCase(GateCase):
             self.registry_id, {"source_host": {"kind": "github", "repo": "acme/demo"}}
         )
         SnapshotStore(self.app.state.db).delete(self.registry_id)
-        shutil.rmtree(path)
-        self.path = path
         self.host = HostRepository()
 
         for patcher in self.patches():
@@ -121,12 +117,14 @@ class CloneFreeCase(GateCase):
         from action_platform.core.flow.local.repository import Repository
         from action_platform.providers.source.github import SourceGithub
 
-        refused = subprocess.CalledProcessError(
-            128, "git clone", stderr="fatal: could not read Username"
+        self.clone = mock.Mock(
+            side_effect=subprocess.CalledProcessError(
+                128, "git clone", stderr="fatal: could not read Username"
+            )
         )
 
         return [
-            mock.patch.object(Repository, "clone", side_effect=refused),
+            mock.patch.object(Repository, "clone", self.clone),
             mock.patch(
                 "app.services.workspace.host.build_source_host",
                 side_effect=lambda *a, **k: self.host,
@@ -159,7 +157,7 @@ class CloneFreeReadsTest(CloneFreeCase):
         self.assertEqual(detail["project"]["name"], "demo")
         self.assertEqual(detail["last_version"], "1.0.0")
         self.assertEqual(detail["latest_tag"], "v1.0.0")
-        self.assertFalse(self.path.exists())
+        self.clone.assert_not_called()
 
     def test_every_read_answers_without_a_clone(self):
         answers = {name: self.get(f"/{name}") for name in READS}
@@ -172,7 +170,7 @@ class CloneFreeReadsTest(CloneFreeCase):
         )
         self.assertIn('name = "demo"', answers["manifest"]["content"])
         self.assertTrue(answers["gitflow"]["ok"])
-        self.assertFalse(self.path.exists())
+        self.clone.assert_not_called()
 
     def test_imports_take_the_tags_from_the_host(self):
         res = self.client.post("/api/v1/projects/p1/apps/a1/imports", headers=self.h())
@@ -307,7 +305,7 @@ class CloneFreeReleaseTest(CloneFreeCase):
         self.assertEqual(result["pull_request"], "https://github.com/pr/9")
         self.assertIn("wait for its checks to pass", result["steps"])
         self.assertEqual(self.published.call_args.kwargs["tag"], "v1.1.0")
-        self.assertFalse(self.path.exists())
+        self.clone.assert_not_called()
 
     def test_a_preview_writes_nothing(self):
         result = self.release(level="patch", dry_run=True)
@@ -315,7 +313,7 @@ class CloneFreeReleaseTest(CloneFreeCase):
         self.assertEqual(result["next"], "1.0.1")
         self.writes.assert_not_called()
         self.tagged.assert_not_called()
-        self.assertFalse(self.path.exists())
+        self.clone.assert_not_called()
 
     def test_the_next_version_comes_from_the_host(self):
         from app.schemas import SourceCredentials
@@ -331,7 +329,7 @@ class CloneFreeReleaseTest(CloneFreeCase):
 
         self.assertEqual(found["branch"], "feature/7-login")
         self.assertTrue(found["prerelease"])
-        self.assertFalse(self.path.exists())
+        self.clone.assert_not_called()
 
     def test_a_branch_the_remote_lacks_is_refused(self):
         from app.core.errors import Invalid

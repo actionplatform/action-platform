@@ -1,4 +1,5 @@
-from pathlib import Path
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from action_platform.core.flow.local import git
 from action_platform.core.flow.local.repository import Repository
@@ -17,6 +18,7 @@ from app.services.activity.issues import IssueService
 from app.services.activity.merge import MergeService
 from app.services.activity.push import PushService
 from app.services.workspace import Workspaces, git_auth as auth
+from app.services.workspace.host import host_refs
 from app.services.workspace.snapshot import SnapshotService
 
 
@@ -25,15 +27,14 @@ class FlowService:
         self.registry = registry
         self.configs = configs or ConfigStore(registry.store.database)
 
-    def _root(self, id: str) -> Path:
-        return Workspaces(self.registry).checkout(id)[1]
-
-    def _repo(self, id: str) -> Repository:
-        return Repository(self._root(id))
+    @contextmanager
+    def _repo(self, id: str) -> Iterator[Repository]:
+        with Workspaces(self.registry).scratch(id) as (_, root):
+            yield Repository(root)
 
     def start_branch(self, id: str, body: StartBranchRequest) -> dict:
-        with auth.git_auth(body.credentials):
-            branch = wired.gitflow(self._repo(id)).start(
+        with auth.git_auth(body.credentials), self._repo(id) as repo:
+            branch = wired.gitflow(repo).start(
                 body.kind, body.code, body.slug, push=True
             )
 
@@ -46,7 +47,8 @@ class FlowService:
         SnapshotService(self.registry, self.configs).take(id)
 
     def plan_branch(self, id: str, kind: str, code: str, slug: str | None) -> dict:
-        branch = wired.gitflow(self._repo(id)).plan_branch(kind, code or "code", slug)
+        with self._repo(id) as repo:
+            branch = wired.gitflow(repo).plan_branch(kind, code or "code", slug)
 
         return {"branch": branch.name, "base": branch.base, "pushed": False}
 
@@ -59,20 +61,19 @@ class FlowService:
         if self.registry.drafts.paths(id):
             raise Conflict("commit or discard the pending changes first")
 
-        repo = self._repo(id)
-        repo.fetch(tags=False)
+        entry = self.registry.get(id)
 
-        if not repo.tracking_branch_exists(branch):
+        if branch not in host_refs(entry.url, auth.current()).branches:
             raise NotFound(f"branch {branch} does not exist on the remote")
 
         self.registry.set_branch(id, branch)
-        _, root = Workspaces(self.registry).refresh(id)
         self._snapshot(id)
 
-        return {"branch": Repository(root).branch}
+        return {"branch": branch}
 
     def propose_pr(self, id: str, base: str | None, title: str | None) -> dict:
-        proposal = wired.gitflow(self._repo(id)).propose(base=base, title=title)
+        with self._repo(id) as repo:
+            proposal = wired.gitflow(repo).propose(base=base, title=title)
 
         return {
             "head": proposal.head,
@@ -83,12 +84,10 @@ class FlowService:
         }
 
     def open_pr(self, id: str, body: PullRequestRequest) -> dict:
-        root = self._root(id)
-        config = self.configs.config(id, root)
-        auth.apply(config, body.credentials)
-
-        with auth.git_auth(body.credentials):
-            ref = wired.gitflow(root).open_pr(
+        with auth.git_auth(body.credentials), self._repo(id) as repo:
+            config = self.configs.config(id, repo.path)
+            auth.apply(config, body.credentials)
+            ref = wired.gitflow(repo).open_pr(
                 base=body.base,
                 title=body.title,
                 body=body.body,

@@ -1,3 +1,5 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import tomllib
@@ -20,11 +22,12 @@ class ConfigurationService:
         self.registry = registry
         self.configs = configs or ConfigStore(registry.store.database)
 
-    def _root(self, id: str) -> Path:
-        return Workspaces(self.registry).checkout(id)[1]
-
-    def _drafted(self, id: str, root: Path) -> list[str]:
-        return self.registry.drafts.capture(id, root)
+    @contextmanager
+    def _editing(self, id: str) -> Iterator[Path]:
+        """The app's checkout for one edit; whatever the block changes becomes the app's pending edits."""
+        with Workspaces(self.registry).scratch(id) as (_, root):
+            yield root
+            self.registry.drafts.capture(id, root)
 
     def manifest(self, id: str) -> dict:
         """The configuration the platform keeps, rendered as platform.toml; whether the clone's file matches it."""
@@ -43,9 +46,8 @@ class ConfigurationService:
 
     def export_manifest(self, id: str) -> dict:
         """Write platform.toml in the clone from what the platform keeps — a pending change to commit like any other."""
-        root = self._root(id)
-        self.configs.export(id, root)
-        self._drafted(id, root)
+        with self._editing(id) as root:
+            self.configs.export(id, root)
 
         return self.manifest(id)
 
@@ -54,15 +56,13 @@ class ConfigurationService:
     ) -> dict:
         repo, matrix = TemplateRepos.resolve(source)
 
-        root = self._root(id)
+        with self._editing(id) as root:
+            try:
+                wired.scaffolder().apply_cloud(repo, matrix.cloud(target), root)
+            except TemplateError as e:
+                raise Invalid(str(e)) from e
 
-        try:
-            wired.scaffolder().apply_cloud(repo, matrix.cloud(target), root)
-        except TemplateError as e:
-            raise Invalid(str(e)) from e
-
-        self._remember(id, root)
-        self._drafted(id, root)
+            self._remember(id, root)
 
         return {"target": target}
 
@@ -71,15 +71,15 @@ class ConfigurationService:
     ) -> None:
         """A target's overlay files as pending changes; the deploy table is the platform's record and stays as it is."""
         repo, matrix = TemplateRepos.resolve(source)
-        root = self._root(id)
+        with self._editing(id) as root:
+            try:
+                wired.scaffolder().apply_cloud(
+                    repo, matrix.cloud(kind), root, record=False
+                )
+            except TemplateError as e:
+                raise Invalid(str(e)) from e
 
-        try:
-            wired.scaffolder().apply_cloud(repo, matrix.cloud(kind), root, record=False)
-        except TemplateError as e:
-            raise Invalid(str(e)) from e
-
-        self._remember(id, root, deploy=False)
-        self._drafted(id, root)
+            self._remember(id, root, deploy=False)
 
     def _remember(self, id: str, root: Path, deploy: bool = True) -> None:
         """An overlay wrote `[deploy]` or `[services]` into the clone's file; the platform's record takes them."""
@@ -109,10 +109,9 @@ class ConfigurationService:
         if service is None:
             raise Invalid(f"unknown service: {name}")
 
-        root = self._root(id)
-        wired.scaffolder().apply_service(repo, service, root, provider=provider)
-        self._remember(id, root)
-        self._drafted(id, root)
+        with self._editing(id) as root:
+            wired.scaffolder().apply_service(repo, service, root, provider=provider)
+            self._remember(id, root)
 
         return {
             "name": name,
@@ -126,15 +125,15 @@ class ConfigurationService:
 
     def discard(self, id: str) -> dict:
         self.registry.drafts.clear(id)
-        Workspaces(self.registry).refresh(id)
 
         return {"clean": True, "files": []}
 
     def install_platform(
         self, id: str, type_: str, language: str | None, ci: str | None
     ) -> dict:
-        entry, root = Workspaces(self.registry).checkout(id)
-        plan = install(root, type_=type_, language=language, ci=ci, name=entry.name)
-        self._drafted(id, root)
+        entry = self.registry.get(id)
+
+        with self._editing(id) as root:
+            plan = install(root, type_=type_, language=language, ci=ci, name=entry.name)
 
         return {"installed": plan.created, "report": plan.report()}
