@@ -26,6 +26,7 @@ from .source_host import (
     SourceHost,
     SupportsRepoCreation,
     SupportsRepoDeletion,
+    UpdatesPullRequests,
     WritesRepository,
 )
 from .target_operations import TargetOperations
@@ -44,6 +45,7 @@ __all__ = [
     "DeployTarget",
     "ListsPullRequests",
     "MergesPullRequests",
+    "UpdatesPullRequests",
     "Option",
     "Options",
     "Plugin",
