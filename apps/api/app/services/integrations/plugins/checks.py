@@ -19,7 +19,7 @@ from app.core.errors import NotFound
 from app.core.shared.clock import now
 from app.services.deployments.identity import AppIdentity
 from app.services.integrations.plugins.connections import SharedConnections
-from app.services.integrations.plugins.options import DbOptions
+from app.services.integrations.plugins.options import DbOptions, secret_keys
 from app.services.jobs.queue import SCHEDULED, USER
 
 log = logging.getLogger(__name__)
@@ -79,6 +79,19 @@ class ConnectionChecks:
             ).all()
 
             return [row_of(r, r.plugin) for r in rows]
+
+    def secrets(self, organization_id: str, slug: str) -> list[str]:
+        """The secret values the plugin's connection uses for the organization, so a text built from its check can mask them."""
+        options = DbOptions(
+            self.database,
+            slug,
+            organization_id,
+            self.sealer,
+            self.policy or SharedConnections.from_settings(),
+        )
+        found = (options.get(key) for key in sorted(secret_keys(slug)))
+
+        return [str(v) for v in found if v]
 
     def run(self, organization: Organization, slug: str) -> dict[str, Any]:
         plugins = registry.installed()
