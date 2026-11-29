@@ -149,7 +149,7 @@ export function DataTable<T>({ title, rows, paging: paged, rowKey, columns, noun
           {description && <p className="mt-0.5 truncate text-[13px] text-secondary">{description}</p>}
         </div>
         {(action || newHref) && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2 [&>*]:h-9 [&>*]:flex-1 sm:[&>*]:h-8 sm:[&>*]:flex-none">
+          <div className="flex shrink-0 flex-wrap items-center gap-2 [&>*]:min-h-9 [&>*]:flex-1 sm:[&>*]:min-h-8 sm:[&>*]:flex-none">
             {action}
             {newHref && <NewLink href={newHref} label={newLabel} />}
           </div>

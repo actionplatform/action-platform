@@ -55,10 +55,10 @@ export function PipelinesTable({ page, base, data, job, status, connectHref }: P
         meta={connected ? CI_LABELS[data.kind] ?? data.kind : undefined}
         action={
           connected && data.jobs.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-2">
+            <>
               <Select size="sm" aria-label="Job" value={job} onChange={(v) => filter("job", v)} options={[{ value: "", label: "Every job" }, ...data.jobs.map((j) => ({ value: j.name, label: j.label, hint: j.name || undefined }))]} className="w-48" />
               <Select size="sm" aria-label="Status" value={status} onChange={(v) => filter("status", v)} options={STATUSES} className="w-36" />
-            </div>
+            </>
           ) : undefined
         }
         newHref={connected ? null : connectHref}

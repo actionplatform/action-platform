@@ -25,7 +25,7 @@ function FilterTabs({ active, counts }: { active: Filter; counts: Record<Filter,
     return s ? `${pathname}?${s}` : pathname;
   };
   return (
-    <div role="group" aria-label="Filter" className="flex gap-1.5">
+    <div role="group" aria-label="Filter" className="flex flex-wrap gap-1.5">
       {(Object.keys(FILTER_LABEL) as Filter[]).map((f) => (
         <Link
           key={f}
