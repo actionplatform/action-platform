@@ -72,6 +72,7 @@ from app.services.jobs.locks import (
 )
 from app.services.jobs.queue import LOWEST, MAX_ATTEMPTS, JobQueue
 from app.services.jobs.registry import JobServices, register
+from app.services.jobs.retention import RetentionSweep
 from app.services.organization.removal import OrganizationRemoval
 from app.services.projects.adoption import BulkInstall, InstallOptions
 from app.services.projects.apps import AppService
@@ -211,6 +212,13 @@ class JobHandlers:
 
     def connection_sweep(self, payload: dict[str, Any]) -> Any:
         return ConnectionSweep(self.database, JobQueue(self.database)).run()
+
+    def retention_sweep(self, payload: dict[str, Any]) -> Any:
+        return RetentionSweep(
+            self.database,
+            JobQueue(self.database),
+            settings.database.job_retention_days,
+        ).run()
 
     def sync_sweep(self, payload: dict[str, Any]) -> Any:
         queue = JobQueue(self.database)
@@ -986,6 +994,7 @@ register(Kind.INSTALL, lambda s: JobHandlers.of(s).install, locks=(WORKSPACE,))
 register(Kind.PROTECTION, lambda s: JobHandlers.of(s).protection, locks=(PROTECTION,))
 register(Kind.PROTECTION_SWEEP, lambda s: JobHandlers.of(s).protection_sweep)
 register(Kind.SYNC_SWEEP, lambda s: JobHandlers.of(s).sync_sweep)
+register(Kind.RETENTION_SWEEP, lambda s: JobHandlers.of(s).retention_sweep)
 register(
     Kind.SECURITY_SCAN, lambda s: JobHandlers.of(s).security_scan, locks=(SECURITY,)
 )

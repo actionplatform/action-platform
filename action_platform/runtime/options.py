@@ -216,6 +216,7 @@ class DatabaseConfig:
     pool_recycle: int = 1800
     pgbouncer: bool | None = None
     auto_migrate: bool = True
+    job_retention_days: int = 30
 
     @classmethod
     def from_env(cls, env: Env) -> DatabaseConfig:
@@ -227,6 +228,7 @@ class DatabaseConfig:
             pool_recycle=int(env.get("AP_DATABASE_POOL_RECYCLE", "1800")),
             pgbouncer=switch(env.get("AP_DATABASE_PGBOUNCER", "")),
             auto_migrate=switch(env.get("AP_DATABASE_AUTO_MIGRATE", "")) is not False,
+            job_retention_days=int(env.get("AP_JOB_RETENTION_DAYS", "30")),
         )
 
 
