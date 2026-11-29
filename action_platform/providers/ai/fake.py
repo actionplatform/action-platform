@@ -2,21 +2,28 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import json
+from collections.abc import Callable, Sequence
 from typing import Any, ClassVar
 
 from pydantic import BaseModel, ValidationError
 
 from action_platform.abc.ai import (
+    AIMessage,
     AIProvider,
     AIProviderError,
     AIRequest,
     AIResult,
+    AIStep,
+    AITool,
+    AIToolCall,
     AIUsage,
+    Effort,
     T,
 )
 
 Answer = BaseModel | dict[str, Any] | str | Exception | Callable[[AIRequest], Any]
+Scripted = AIStep | Exception | Callable[[Sequence[AIMessage]], AIStep]
 
 
 class FakeProvider(AIProvider):
@@ -32,11 +39,46 @@ class FakeProvider(AIProvider):
         retries: int = 2,
         answers: list[Answer] | None = None,
         usage: AIUsage | None = None,
+        steps: list[Scripted] | None = None,
     ) -> None:
         super().__init__(api_key, model, timeout, retries)
         self.answers: list[Answer] = list(answers or [])
         self.requests: list[AIRequest] = []
         self.usage = usage or AIUsage(100, 50)
+        self.steps: list[Scripted] = list(steps or [])
+        self.conversations: list[list[AIMessage]] = []
+        self.tools: list[list[AITool]] = []
+        self.called = 0
+
+    def call(self, name: str, text: str = "", **arguments: Any) -> AIStep:
+        """A scripted turn that calls `name` with `arguments`."""
+        self.called += 1
+        call = AIToolCall(f"call-{self.called}", name, json.dumps(arguments))
+
+        return AIStep(text, (call,), self.name, self.model, self.usage, "tool_calls")
+
+    def say(self, text: str) -> AIStep:
+        return AIStep(text, (), self.name, self.model, self.usage, "stop")
+
+    def step(
+        self,
+        conversation: Sequence[AIMessage],
+        tools: Sequence[AITool],
+        max_output: int = 4000,
+        effort: Effort = "medium",
+    ) -> AIStep:
+        self.conversations.append(list(conversation))
+        self.tools.append(list(tools))
+
+        if not self.steps:
+            raise AIProviderError("the fake provider has no step left", "failed")
+
+        scripted = self.steps.pop(0)
+
+        if isinstance(scripted, Exception):
+            raise scripted
+
+        return scripted if isinstance(scripted, AIStep) else scripted(conversation)
 
     def generate(self, request: AIRequest, schema: type[T]) -> AIResult[T]:
         self.requests.append(request)

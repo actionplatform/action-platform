@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import ClassVar, Generic, Literal, TypeVar
+from typing import Any, ClassVar, Generic, Literal, TypeVar
 
 from pydantic import BaseModel
 
@@ -81,6 +82,50 @@ class AIResult(Generic[T]):
     prompt_version: str = ""
 
 
+Role = Literal["system", "user", "assistant", "tool"]
+
+
+@dataclass(frozen=True)
+class AITool:
+    """A function the model may call: `parameters` is the JSON schema of its arguments."""
+
+    name: str
+    description: str
+    parameters: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class AIToolCall:
+    """One call the model asked for; `arguments` is the JSON text it sent, parsed by whoever runs the tool."""
+
+    id: str
+    name: str
+    arguments: str = "{}"
+
+
+@dataclass(frozen=True)
+class AIMessage:
+    role: Role
+    content: str = ""
+    tool_calls: tuple[AIToolCall, ...] = ()
+    tool_call_id: str = ""
+
+
+@dataclass(frozen=True)
+class AIStep:
+    """The model's next turn: what it said, the tools it called, and what the turn cost."""
+
+    text: str
+    tool_calls: tuple[AIToolCall, ...]
+    provider: str
+    model: str
+    usage: AIUsage = field(default_factory=AIUsage)
+    finish: str = ""
+
+    def message(self) -> AIMessage:
+        return AIMessage("assistant", self.text, self.tool_calls)
+
+
 class AIProvider(ABC):
     """A model behind an API. `name` is the kind platform settings pick it by, `models` the ids it documents, `default_model` the one used when none is set."""
 
@@ -104,14 +149,29 @@ class AIProvider(ABC):
     def generate(self, request: AIRequest, schema: type[T]) -> AIResult[T]:
         """One answer to `request` as a `schema` instance; raises AIProviderError when there is none."""
 
+    def step(
+        self,
+        conversation: Sequence[AIMessage],
+        tools: Sequence[AITool],
+        max_output: int = 4000,
+        effort: Effort = "medium",
+    ) -> AIStep:
+        """The model's next turn of `conversation` with `tools` to call; a provider without tool calling refuses."""
+        raise AIProviderError(f"{self.name} has no tool calling", "refused")
+
 
 __all__ = [
     "AIInput",
+    "AIMessage",
     "AIProvider",
     "AIProviderError",
     "AIRequest",
     "AIResult",
+    "AIStep",
+    "AITool",
+    "AIToolCall",
     "AIUsage",
     "Effort",
     "Reason",
+    "Role",
 ]
