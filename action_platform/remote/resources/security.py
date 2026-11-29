@@ -1,4 +1,4 @@
-"""Known vulnerabilities of a project's apps, and a scan of them now."""
+"""Known vulnerabilities of a project's apps, a scan of them now, the fix brief and the platform's fix pull request."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from action_platform.remote.resources.base import Resource, _as
 from action_platform.remote.schemas import (
     AppSecurityList,
     ProjectSecurity,
+    SecurityFixQueued,
     SecurityScanQueued,
 )
 
@@ -46,6 +47,19 @@ class SecurityAPI(Resource):
         return _as(
             SecurityScanQueued,
             self._call("POST", f"projects/{project}/security/scan", None, organization),
+        )
+
+    def open_security_fix_pr(
+        self, project: str, app: str, organization: str | None = None
+    ) -> SecurityFixQueued:
+        return _as(
+            SecurityFixQueued,
+            self._call(
+                "POST",
+                f"projects/{project}/security/fix-pr",
+                {"app_id": app},
+                organization,
+            ),
         )
 
     def security_fix_prompt(
