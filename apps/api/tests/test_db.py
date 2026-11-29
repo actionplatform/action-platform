@@ -287,6 +287,26 @@ class DatabaseTest(TempCase):
         self.assertEqual((before["ready"], before["database"]), (False, "behind"))
         self.assertEqual((after["ready"], after["database"]), (True, "up to date"))
 
+    def test_the_migration_head_is_read_once_across_version_calls(self):
+        from alembic.script import ScriptDirectory
+        from fastapi.testclient import TestClient
+
+        from app.api.app import build
+
+        app = build(database_url=self.url(), auth_secret="s" * 32, token="t")
+        client = TestClient(app)
+
+        with mock.patch.object(
+            ScriptDirectory, "from_config", wraps=ScriptDirectory.from_config
+        ) as parsed:
+            bodies = [client.get("/api/version").json() for _ in range(5)]
+            app.state.db.migrate()
+
+        self.assertLessEqual(parsed.call_count, 1)
+        self.assertEqual(
+            {(b["ready"], b["database"]) for b in bodies}, {(True, "up to date")}
+        )
+
 
 @unittest.skipUnless(TestClient, "fastapi is not installed")
 class BootTest(TempCase):
