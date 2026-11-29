@@ -154,7 +154,7 @@ action-platform-api tokens issue EMAIL [--scope …] [--org …]  # a bearer tok
 action-platform-api setup token                              # the token the first sign-up needs, until an account exists
 ```
 
-Credentials from `login` live in `~/.action-platform/credentials.json` (mode 600 on Linux and macOS; on Windows the file keeps the permissions of your user folder); `AP_SERVER` + `AP_TOKEN` override them.
+The token from `login` lives in the OS keyring (Credential Manager, Keychain, Secret Service), one entry per profile; `~/.action-platform/credentials.json` keeps only the server and scope. Without a usable keyring (headless Linux) the token stays in that file, mode 600, and on Windows `login` warns that the file only has the permissions of your user folder; an older file with a token moves to the keyring on first use; `AP_SERVER` + `AP_TOKEN` override them.
 
 ### Profiles
 

@@ -41,7 +41,7 @@ def login(
         help="No browser: keep a token created in the web app or by `action-platform-api tokens issue`, read from AP_TOKEN or stdin",
     ),
 ) -> None:
-    """Sign in to a hosted Action Platform through the browser, or with --token; a scoped bearer token is kept in ~/.action-platform."""
+    """Sign in to a hosted Action Platform through the browser, or with --token; a scoped bearer token is kept in the OS keyring."""
     if token:
         creds, who = login_with_token(server, _read_token())
         typer.echo(f"logged in to {creds.server} — {_describe(creds, who)}")

@@ -1,17 +1,28 @@
-"""Where `action-platform login` keeps the token: ~/.action-platform/credentials.json, mode 600 on POSIX; on Windows the mode only toggles the read-only flag and the file keeps the ACL of its folder."""
+"""Where `action-platform login` keeps the token: the OS keyring (service `action-platform`, one entry per config directory), with the server and scope in ~/.action-platform/credentials.json; without a usable keyring the token stays in that file, mode 600 on POSIX."""
 
 from __future__ import annotations
 
 import json
 import os
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 
+import keyring
+from keyring.backends import chainer, fail
+from rich.console import Console
+
 from action_platform.core.home import home
+
+SERVICE = "action-platform"
 
 
 def path() -> Path:
     return home() / "credentials.json"
+
+
+def entry() -> str:
+    """The keyring username: the config directory, so every profile has its own entry."""
+    return str(home())
 
 
 @dataclass
@@ -19,6 +30,22 @@ class Credentials:
     server: str
     token: str
     scope: str = ""
+
+
+def usable() -> bool:
+    """Whether a real keyring backend is available on this machine."""
+    try:
+        backend = keyring.get_keyring()
+
+        if isinstance(backend, fail.Keyring) or backend.priority <= 0:
+            return False
+
+        if isinstance(backend, chainer.ChainerBackend):
+            return bool(backend.backends)
+
+        return True
+    except Exception:
+        return False
 
 
 def load() -> Credentials | None:
@@ -33,30 +60,91 @@ def load() -> Credentials | None:
         return None
 
     data = json.loads(file.read_text(encoding="utf-8") or "{}")
+    server, scope = data.get("server"), data.get("scope", "")
 
-    if not data.get("server") or not data.get("token"):
+    if not server:
         return None
 
-    return Credentials(data["server"], data["token"], data.get("scope", ""))
+    token = data.get("token")
+
+    if token:
+        _migrate(file, server, token, scope)
+        return Credentials(server, token, scope)
+
+    token = _read_keyring()
+
+    return Credentials(server, token, scope) if token else None
 
 
 def save(creds: Credentials) -> None:
-    """On POSIX, created with mode 600 from the first byte, so no umask window ever exposes the token; on Windows the file inherits the ACL of its folder."""
-    file = path()
-    file.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    if _write_keyring(creds.token):
+        _write_file(path(), creds.server, creds.scope, None)
+        return
 
-    with os.fdopen(fd, "w", encoding="utf-8") as handle:
-        handle.write(json.dumps(asdict(creds), indent=2) + "\n")
+    _write_file(path(), creds.server, creds.scope, creds.token)
 
-    file.chmod(0o600)
+    if os.name == "nt":
+        Console(stderr=True).print(
+            "[yellow]warning:[/yellow] no OS keyring available; the token is kept in "
+            f"{path()} with the permissions of your user folder"
+        )
 
 
 def clear() -> bool:
+    removed = False
     file = path()
 
     if file.exists():
         file.unlink()
-        return True
+        removed = True
 
-    return False
+    if usable():
+        try:
+            keyring.delete_password(SERVICE, entry())
+            removed = True
+        except Exception:
+            pass
+
+    return removed
+
+
+def _migrate(file: Path, server: str, token: str, scope: str) -> None:
+    if _write_keyring(token):
+        _write_file(file, server, scope, None)
+
+
+def _read_keyring() -> str | None:
+    if not usable():
+        return None
+
+    try:
+        return keyring.get_password(SERVICE, entry())
+    except Exception:
+        return None
+
+
+def _write_keyring(token: str) -> bool:
+    if not usable():
+        return False
+
+    try:
+        keyring.set_password(SERVICE, entry(), token)
+        return keyring.get_password(SERVICE, entry()) == token
+    except Exception:
+        return False
+
+
+def _write_file(file: Path, server: str, scope: str, token: str | None) -> None:
+    """On POSIX, created with mode 600 from the first byte, so no umask window ever exposes the token; on Windows the file inherits the ACL of its folder."""
+    data = {"server": server, "scope": scope}
+
+    if token:
+        data["token"] = token
+
+    file.parent.mkdir(parents=True, exist_ok=True)
+    fd = os.open(file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(json.dumps(data, indent=2) + "\n")
+
+    file.chmod(0o600)
