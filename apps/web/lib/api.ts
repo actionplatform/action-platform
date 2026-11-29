@@ -74,6 +74,8 @@ type Queued = { job: string; status: string; poll: string };
 export const api = {
   version: async () => unwrap(await client.GET("/api/version")),
   matrix: async () => unwrap(await client.GET("/api/matrix")),
+  templatePrompt: async (type: string, template: string, stack: string) =>
+    unwrap(await client.GET("/api/templates/prompt", { params: { query: { type, template, stack } }, headers: { Accept: "application/json" } })) as Schemas["BriefView"],
   gitflowRules: async () => unwrap(await client.GET("/api/gitflow/rules")),
   apps: {
     list: async (projectId: string) => unwrap(await client.GET("/api/v1/projects/{project_id}/apps", { params: { path: { project_id: projectId } } })),
