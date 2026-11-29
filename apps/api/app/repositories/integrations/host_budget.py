@@ -16,13 +16,21 @@ RESERVE = 50
 
 
 class ResponseStore:
+    """Answers are kept in memory while the work runs and written by `flush` once it is done, so storing one never opens a session."""
+
     def __init__(self, database: Any, app_id: str) -> None:
         self.database = database
         self.app_id = app_id
+        self.pending: dict[str, Cached] = {}
 
     def load(self, url: str) -> Cached | None:
+        key = _key(url)
+
+        if key in self.pending:
+            return self.pending[key]
+
         with self.database.session() as s:
-            row = s.get(HostResponse, (self.app_id, _key(url)))
+            row = s.get(HostResponse, (self.app_id, key))
 
             if row is None:
                 return None
@@ -30,12 +38,18 @@ class ResponseStore:
             return Cached(row.etag, row.last_modified, json.loads(row.body))
 
     def store(self, url: str, cached: Cached) -> None:
-        values = {
-            "etag": cached.etag,
-            "last_modified": cached.last_modified,
-            "body": json.dumps(cached.body),
-        }
-        _upsert(self.database, HostResponse, (self.app_id, _key(url)), values)
+        self.pending[_key(url)] = cached
+
+    def flush(self) -> None:
+        for key, cached in self.pending.items():
+            values = {
+                "etag": cached.etag,
+                "last_modified": cached.last_modified,
+                "body": json.dumps(cached.body),
+            }
+            _upsert(self.database, HostResponse, (self.app_id, key), values)
+
+        self.pending = {}
 
 
 class QuotaMeter:
