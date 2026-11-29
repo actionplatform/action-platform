@@ -316,7 +316,7 @@ class Worker:
                         return done
 
                     if once:
-                        wait(live, return_when=FIRST_COMPLETED)
+                        wait(live, timeout=0.05, return_when=FIRST_COMPLETED)
                         continue
 
                     self._idle(interval if not live else min(interval, 0.5))
