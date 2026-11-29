@@ -19,10 +19,14 @@ from app.core.db.models import (
     VulnerabilityRecord,
 )
 
+BRANCH = "branch"
+SCOPE = "scope"
+RELEASE = "release"
+
 
 @dataclass(frozen=True)
 class Place:
-    """Where a scan read an app: `branch` (the default branch) or `scope` (the release a scope runs)."""
+    """Where a scan read an app: `branch` (the default branch), `scope` (the release a scope runs) or `release` (the newest release, which tells whether a fix is released yet)."""
 
     kind: str
     name: str
@@ -185,7 +189,8 @@ class SecurityStore:
             return []
 
         query = select(VulnerabilityFinding).where(
-            VulnerabilityFinding.app_id.in_(app_ids)
+            VulnerabilityFinding.app_id.in_(app_ids),
+            VulnerabilityFinding.ref_kind != RELEASE,
         )
 
         if since is None:
@@ -202,16 +207,49 @@ class SecurityStore:
         return list(self.db.scalars(query))
 
     def every_finding(self, app_ids: Sequence[str]) -> list[VulnerabilityFinding]:
+        """Every row of the branch and the scopes, open or fixed."""
         if not app_ids:
             return []
 
         return list(
             self.db.scalars(
                 select(VulnerabilityFinding).where(
-                    VulnerabilityFinding.app_id.in_(app_ids)
+                    VulnerabilityFinding.app_id.in_(app_ids),
+                    VulnerabilityFinding.ref_kind != RELEASE,
                 )
             )
         )
+
+    def released(self, app_ids: Sequence[str]) -> dict[str, tuple[str, set[str]]]:
+        """Per app whose newest release was read: its tag and the vulnerabilities still open in it."""
+        out: dict[str, tuple[str, set[str]]] = {}
+
+        for app_id, scan in self.scans(app_ids).items():
+            place = next(
+                (
+                    p
+                    for p in json.loads(scan.refs or "[]")
+                    if isinstance(p, dict) and p.get("kind") == RELEASE
+                ),
+                None,
+            )
+
+            if place and place.get("ref"):
+                out[app_id] = (str(place["ref"]), set())
+
+        if not out:
+            return out
+
+        for row in self.db.scalars(
+            select(VulnerabilityFinding).where(
+                VulnerabilityFinding.app_id.in_(list(out)),
+                VulnerabilityFinding.ref_kind == RELEASE,
+                VulnerabilityFinding.fixed_at.is_(None),
+            )
+        ):
+            out[row.app_id][1].add(row.vuln_id)
+
+        return out
 
     def risks(self, project_id: str) -> list[AcceptedRisk]:
         return list(

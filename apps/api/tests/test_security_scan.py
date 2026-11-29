@@ -224,17 +224,19 @@ class SecurityScanTest(SecurityCase):
         result = self.scan()
 
         self.assertIsNone(result["error"])
-        self.assertEqual(result["findings"], 4)
+        self.assertEqual(result["findings"], 6)
         self.assertEqual(
             [r[:5] for r in self.rows()],
             [
                 ("branch", "main", "axios", "CVE-2026-31201", False),
                 ("branch", "main", "follow-redirects", "GHSA-cxjh-pqwp-8mfp", False),
+                ("release", "latest", "axios", "CVE-2026-31201", False),
+                ("release", "latest", "follow-redirects", "GHSA-cxjh-pqwp-8mfp", False),
                 ("scope", "prod", "axios", "CVE-2026-31201", False),
                 ("scope", "prod", "follow-redirects", "GHSA-cxjh-pqwp-8mfp", False),
             ],
         )
-        axios = self.rows()[2][5]
+        axios = self.rows()[4][5]
         self.assertEqual((axios.ref, axios.version), ("v1.0.0", "1.0.0"))
         self.assertEqual(axios.severity, "high")
         self.assertEqual(axios.fix, "1.21.0")

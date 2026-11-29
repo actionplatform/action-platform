@@ -22,6 +22,7 @@ class SecurityFilters(Open):
     all: int = 0
     prod: int = 0
     fixable: int = 0
+    fixed: int = 0
 
 
 class SecurityRef(Open):
@@ -44,6 +45,9 @@ class AcceptedRiskView(Open):
 class VulnerableApp(Open):
     app_id: str
     name: str
+    status: str = "open"
+    release: str | None = None
+    deploy_to: list[str] = []
     refs: list[SecurityRef] = []
     path: list[str] = []
     fix_pr: FixPullRequest | None = None
@@ -63,6 +67,8 @@ class Vulnerability(Open):
     in_production: bool = False
     first_seen: UtcDateTime
     accepted_risk: AcceptedRiskView | None = None
+    status: str = "open"
+    fixed_at: UtcDateTime | None = None
     apps: list[VulnerableApp] = []
     references: list[str] = []
 

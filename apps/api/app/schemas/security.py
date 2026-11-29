@@ -8,7 +8,8 @@ from pydantic import BaseModel, Field
 from app.schemas.common import UtcDateTime
 
 Severity = Literal["critical", "high", "medium", "low", "unknown"]
-Filter = Literal["all", "prod", "fixable"]
+Filter = Literal["all", "prod", "fixable", "fixed"]
+Status = Literal["open", "fix_merged", "released", "fixed"]
 
 
 class SecuritySummary(BaseModel):
@@ -26,6 +27,7 @@ class SecurityFilters(BaseModel):
     all: int = 0
     prod: int = 0
     fixable: int = 0
+    fixed: int = 0
 
 
 class SecurityRef(BaseModel):
@@ -46,8 +48,13 @@ class AcceptedRiskView(BaseModel):
 
 
 class VulnerableApp(BaseModel):
+    """`status`: `open` while the default branch is vulnerable, `fix_merged` once it is not but no release has the fix, `released` once the newest release (`release`) has it while a scope (`deploy_to`) still runs a vulnerable one, `fixed` once every scope that ran a vulnerable version runs a fixed one."""
+
     app_id: str
     name: str
+    status: Status = "open"
+    release: str | None = None
+    deploy_to: list[str] = []
     refs: list[SecurityRef]
     path: list[str] = []
     fix_pr: FixPullRequest | None = None
@@ -67,6 +74,8 @@ class Vulnerability(BaseModel):
     in_production: bool = False
     first_seen: UtcDateTime
     accepted_risk: AcceptedRiskView | None = None
+    status: Status = "open"
+    fixed_at: UtcDateTime | None = None
     apps: list[VulnerableApp]
     references: list[str] = []
 
