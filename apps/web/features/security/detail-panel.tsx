@@ -4,6 +4,7 @@ import { ExternalLink, Rocket, Tag } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { AiUnavailable } from "@/features/ai";
 import { FixWithAiButton } from "@/features/ai-fix";
 import { cn } from "@/lib/utils";
 import { AcceptRiskDialog } from "./accept-risk-dialog";
@@ -23,13 +24,14 @@ export function RiskAcceptedTag({ until, className }: { until?: string | null; c
 
 export const AUTO_FIXED = ["npm", "PyPI"];
 
-export function DetailPanel({ projectId, finding, canAccept, canOpenPr = false, aiFix = false }: { projectId: string; finding: Finding; canAccept: boolean; canOpenPr?: boolean; aiFix?: boolean }) {
+export function DetailPanel({ projectId, finding, canAccept, canOpenPr = false, aiFix = false, aiFixUnavailable }: { projectId: string; finding: Finding; canAccept: boolean; canOpenPr?: boolean; aiFix?: boolean; aiFixUnavailable?: string }) {
   const [accepting, setAccepting] = useState(false);
   const live = finding.apps.filter((a) => (a.status ?? "open") === "open");
   const prs = live.filter((a) => a.fix_pr);
   const open = canOpenPr && finding.fixed_in && !finding.accepted_risk ? live.filter((a) => !a.fix_pr && a.refs.some((r) => r.kind === "branch")) : [];
   const beyond = !finding.fixed_in || !AUTO_FIXED.includes(finding.ecosystem);
-  const agent = aiFix && canOpenPr && beyond && !finding.accepted_risk ? live.filter((a) => !a.fix_pr && a.refs.some((r) => r.kind === "branch")) : [];
+  const fixable = canOpenPr && beyond && !finding.accepted_risk ? live.filter((a) => !a.fix_pr && a.refs.some((r) => r.kind === "branch")) : [];
+  const agent = aiFix ? fixable : [];
   const merged = finding.apps.filter((a) => a.status === "fix_merged");
   const released = finding.apps.filter((a) => a.status === "released");
   const steps = [...merged, ...released];
@@ -111,6 +113,7 @@ export function DetailPanel({ projectId, finding, canAccept, canOpenPr = false, 
         {agent.map((a) => (
           <FixWithAiButton key={a.app_id} projectId={projectId} appId={a.app_id} kind="security_fix_ai" appName={agent.length > 1 ? a.name : undefined} />
         ))}
+        {!aiFix && aiFixUnavailable && fixable.length > 0 && <AiUnavailable reason={`Fix with AI: ${aiFixUnavailable}`} />}
         {finding.status !== "fixed" && <FixPromptButton projectId={projectId} filter="all" vuln={finding.id} />}
         {canAccept && !finding.accepted_risk && <Button variant="outline" onClick={() => setAccepting(true)}>Accept risk…</Button>}
       </div>

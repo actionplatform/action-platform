@@ -12,11 +12,19 @@ import { removeAiKey, saveAiSettings } from "./actions";
 
 const number = new Intl.NumberFormat("en-US");
 
+type Mode = "ci" | "sandbox";
+
+const MODES: Record<Mode, string> = {
+  ci: "CI mode: the agent reads and writes the app's files through the code host and nothing runs on the platform. The platform opens an issue and a draft pull request, the app's CI tests it, and it is marked ready for review once CI is green; when CI fails the agent tries again, 3 attempts in all. A fix that needs a lockfile regenerated is left to Open fix PR.",
+  sandbox: "Sandbox mode: the agent runs the app's install, build, test and lint commands and its package manager's relock in a sandbox on the platform's worker, and the platform opens the pull request only when the app's tests pass there. Needs a worker whose sandbox is ready.",
+};
+
 export function AiSettingsCard({ initial, canManage }: { initial: AiSettingsRow | null; canManage: boolean }) {
   const [view, setView] = useState(initial);
   const [enabled, setEnabled] = useState(!!initial?.enabled);
   const [provider, setProvider] = useState(initial?.provider ?? "xai");
   const [model, setModel] = useState(initial?.model ?? "");
+  const [mode, setMode] = useState<Mode>(initial?.mode ?? "ci");
   const [limit, setLimit] = useState(String(initial?.monthly_token_limit ?? 0));
   const [key, setKey] = useState("");
   const [saved, setSaved] = useState(false);
@@ -26,11 +34,13 @@ export function AiSettingsCard({ initial, canManage }: { initial: AiSettingsRow 
 
   const info = view.providers.find((p) => p.name === provider);
   const tokens = Number.parseInt(limit || "0", 10);
+  const sandboxReady = view.sandbox?.status === "ready";
+  const modes: Mode[] = sandboxReady || view.mode === "sandbox" ? ["ci", "sandbox"] : ["ci"];
 
   const save = () =>
     start(async () => {
       setError(null);
-      const r = await saveAiSettings({ enabled, provider, model: model.trim(), monthly_token_limit: Number.isFinite(tokens) ? tokens : 0, api_key: key.trim() ? key.trim() : null });
+      const r = await saveAiSettings({ enabled, provider, model: model.trim(), mode, monthly_token_limit: Number.isFinite(tokens) ? tokens : 0, api_key: key.trim() ? key.trim() : null });
       if (!r.ok) { setError(r.error); return; }
       setView(r.data);
       setKey("");
@@ -70,13 +80,18 @@ export function AiSettingsCard({ initial, canManage }: { initial: AiSettingsRow 
                 <Input type="number" min={0} value={limit} onChange={(e) => setLimit(e.target.value)} />
               </Field>
             </div>
+            <div className="space-y-2">
+              <SegmentedControl<Mode> label="Fix with AI mode" value={mode} onChange={setMode} options={modes.map((m) => ({ id: m, label: m === "ci" ? "CI" : "Sandbox" }))} className="max-w-xs" />
+              <p className="text-[13px] text-secondary">{MODES[mode]}</p>
+              {!modes.includes("sandbox") && <p className="text-[13px] text-secondary">Sandbox mode is offered once a worker&apos;s sandbox is ready.</p>}
+            </div>
             <div className="flex items-center gap-3">
               <Button size="sm" disabled={pending} onClick={save}>{saved ? <Check className="size-3.5" strokeWidth={2.5} /> : null} {pending ? "Saving…" : saved ? "Saved" : "Save"}</Button>
               {view.has_key && <Button size="sm" variant="destructive" disabled={pending} onClick={forget}>Remove key</Button>}
             </div>
           </>
         ) : (
-          <p>{view.available ? `On — ${view.effective_model}` : "Off"}</p>
+          <p>{view.available ? `On — ${view.effective_model} · Fix with AI in ${view.mode === "sandbox" ? "sandbox" : "CI"} mode` : "Off"}</p>
         )}
         <p className="text-[13px] text-secondary">
           This month: <span className="text-foreground">{number.format(view.usage.total)}</span> tokens in {number.format(view.usage.calls)} call{view.usage.calls === 1 ? "" : "s"}
@@ -88,7 +103,7 @@ export function AiSettingsCard({ initial, canManage }: { initial: AiSettingsRow 
             {view.sandbox.status === "ready" ? (
               <span className="text-foreground">Ready{view.sandbox.isolation && ` · ${view.sandbox.isolation}`}</span>
             ) : (
-              <span className="text-foreground">Unavailable — {view.sandbox.reason}. The Fix with AI buttons stay hidden until a worker&apos;s sandbox is ready.</span>
+              <span className="text-foreground">Unavailable — {view.sandbox.reason}. {view.mode === "sandbox" ? "Fix with AI cannot run in sandbox mode until a worker's sandbox is ready; CI mode needs none." : "CI mode needs none."}</span>
             )}
           </p>
         )}

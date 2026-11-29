@@ -1,15 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import type { AiFixRunRow as AiFixRun, AiFixTranscriptRow as AiFixTranscript } from "@/lib/v1";
-
-const STATUS: Record<AiFixRun["status"], string> = {
-  queued: "Queued",
-  running: "Running",
-  pr_opened: "Pull request opened",
-  no_pr: "No pull request",
-  failed: "Failed",
-  cancelled: "Cancelled",
-};
+import { AiFixTimeline, STATUS } from "./timeline";
 
 const number = new Intl.NumberFormat("en-US");
 
@@ -33,9 +25,11 @@ export function AiFixTranscriptView({ run, transcript }: { run: AiFixRun; transc
           <dl className="grid grid-cols-2 gap-x-6 gap-y-3 text-sm md:grid-cols-4">
             <div><dt className="text-xs text-secondary">Model</dt><dd className="font-mono">{run.provider ? `${run.provider}/${run.model}` : "—"}</dd></div>
             <div><dt className="text-xs text-secondary">Branch</dt><dd className="font-mono">{run.branch ?? "—"}{run.base && <span className="text-secondary"> → {run.base}</span>}</dd></div>
-            <div><dt className="text-xs text-secondary">Sandbox</dt><dd>{run.isolation ?? "—"}</dd></div>
+            <div><dt className="text-xs text-secondary">{run.mode === "ci" ? "Mode" : "Sandbox"}</dt><dd>{run.mode === "ci" ? "CI: nothing ran on the platform" : (run.isolation ?? "—")}</dd></div>
             <div><dt className="text-xs text-secondary">Turns · tokens</dt><dd>{run.steps} · {number.format(run.usage.input_tokens + run.usage.output_tokens)}</dd></div>
           </dl>
+          <div className="mt-3"><AiFixTimeline run={run} /></div>
+          {run.issue && <p className="mt-3 text-sm">Issue <a href={run.issue.url} target="_blank" rel="noreferrer" className="underline underline-offset-4">#{run.issue.number}</a></p>}
           {run.reason && <p className="mt-3 text-sm">{run.reason}</p>}
           {run.summary && <p className="mt-3 whitespace-pre-wrap text-sm">{run.summary}</p>}
         </PanelBody>

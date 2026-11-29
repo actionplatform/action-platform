@@ -12,8 +12,8 @@ vi.mock("./actions", () => ({ scanProject: vi.fn(), acceptRisk: vi.fn(), fixProm
 vi.mock("@/features/ai-fix", () => ({ FixWithAiButton: ({ appId }: { appId: string }) => <button type="button">Fix with AI {appId}</button> }));
 vi.mock("@/features/jobs", () => ({ LiveLog: () => null }));
 
-function view(item: ReturnType<typeof finding>, aiFix = true) {
-  return render(<SecurityView projectId="p1" report={report({ items: [item] })} apps={APPS} weeks={[]} accepted={[]} filter="all" canScan={false} canAccept={false} canOpenPr aiFix={aiFix} />);
+function view(item: ReturnType<typeof finding>, aiFix = true, aiFixUnavailable?: string) {
+  return render(<SecurityView projectId="p1" report={report({ items: [item] })} apps={APPS} weeks={[]} accepted={[]} filter="all" canScan={false} canAccept={false} canOpenPr aiFix={aiFix} aiFixUnavailable={aiFixUnavailable} />);
 }
 
 describe("Fix with AI on a finding", () => {
@@ -38,5 +38,13 @@ describe("Fix with AI on a finding", () => {
 
     view(finding({ fixed_in: null }), false);
     expect(screen.queryByRole("button", { name: /Fix with AI/ })).toBeNull();
+  });
+
+  it("says why it is unavailable instead of hiding", () => {
+    view(finding({ fixed_in: null }), false, "No API key saved.");
+
+    expect(screen.queryByRole("button", { name: /Fix with AI/ })).toBeNull();
+    expect(screen.getByRole("note")).toHaveTextContent("Fix with AI: No API key saved.");
+    expect(screen.getByRole("link", { name: "Open Settings, AI" })).toHaveAttribute("href", "/settings?tab=ai");
   });
 });

@@ -1,11 +1,14 @@
+import { aiStatusFailed, aiStatusOf, type AiStatus } from "@/features/ai";
 import { v1 } from "@/lib/v1";
 
-export async function aiAvailable(): Promise<boolean> {
+export async function aiFixStatus(): Promise<AiStatus> {
   try {
     const settings = await v1.aiSettings();
-    return settings.available && settings.sandbox?.status === "ready";
-  } catch {
-    return false;
+    const status = aiStatusOf(settings);
+    if (!status.available || settings.mode !== "sandbox" || settings.sandbox?.status === "ready") return status;
+    return { available: false, reason: `Fix with AI is in sandbox mode and no sandbox is ready: ${settings.sandbox?.reason || "no worker reported one"}.` };
+  } catch (e) {
+    return aiStatusFailed(e);
   }
 }
 

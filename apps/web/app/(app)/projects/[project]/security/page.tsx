@@ -3,7 +3,7 @@ import { ApiOffline } from "@/components/api-offline";
 import { projectById } from "@/lib/projects";
 import { pageQuery } from "@/lib/page";
 import { requireOrg } from "@/lib/session";
-import { aiAvailable } from "@/features/ai-fix/load";
+import { aiFixStatus } from "@/features/ai-fix/load";
 import { ProjectTabs } from "@/features/projects";
 import { canAcceptRisk, canOpenFixPr, canScan, FILTERS, type Filter, SecurityView, security } from "@/features/security";
 
@@ -24,7 +24,7 @@ export default async function SecurityPage({ params, searchParams }: { params: P
   if (!project) notFound();
 
   try {
-    const [report, apps, trend, ai] = await Promise.all([security.report(project.id, filter, page, per), security.apps(project.id), security.trend(project.id, 5), aiAvailable()]);
+    const [report, apps, trend, ai] = await Promise.all([security.report(project.id, filter, page, per), security.apps(project.id), security.trend(project.id, 5), aiFixStatus()]);
     const everything = filter === "all" && report.items.length === report.total ? report : await security.report(project.id, "all", 1, ACCEPTED_SCAN);
 
     return (
@@ -40,7 +40,8 @@ export default async function SecurityPage({ params, searchParams }: { params: P
           canScan={canScan(session.grants)}
           canAccept={canAcceptRisk(session.grants)}
           canOpenPr={canOpenFixPr(session.grants)}
-          aiFix={ai && canOpenFixPr(session.grants)}
+          aiFix={ai.available && canOpenFixPr(session.grants)}
+          aiFixUnavailable={!ai.available && canOpenFixPr(session.grants) ? ai.reason : undefined}
         />
       </>
     );

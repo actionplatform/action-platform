@@ -27,6 +27,7 @@ export type AiTaskJobRow = Schemas["AiTaskJob"];
 export type AiTaskOutcomeRow = Schemas["AiTaskOutcome"];
 export type ReleaseNotesRow = Schemas["ReleaseNotesApplied"];
 export type AiFixRunRow = Schemas["AiFixRunView"];
+export type AiFixQueuedRow = Schemas["AiFixQueued"];
 export type AiFixTranscriptRow = Schemas["AiFixTranscript"];
 export type AiFixKind = Schemas["AiFixRequest"]["kind"];
 export type CiHostRow = Schemas["CiHostRow"];
