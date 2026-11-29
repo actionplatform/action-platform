@@ -19,8 +19,8 @@ function view(props: Props = {}) {
   return render(<SecurityView projectId="p1" report={report()} apps={APPS} weeks={weeks} accepted={[]} filter="all" canScan canAccept {...props} />);
 }
 
-const second = finding({ id: "CVE-2026-31201", package: "axios", versions: ["1.6.8"], severity: "high", cvss: 7.5, apps: [{ app_id: "a3", name: "owline-frontend", refs: [{ kind: "scope", name: "prod", version: "1.0.0" }], path: [], fix_pr: { number: 74, url: "https://github.com/o/r/pull/74" } }] });
-const accepted = finding({ id: "CVE-2026-22540", package: "image-size", versions: ["1.1.1"], severity: "medium", in_production: false, fixed_in: null, accepted_risk: { reason: "pinned", until: "2026-12-31", by: "ana" }, apps: [{ app_id: "a2", name: "owline-app", refs: [{ kind: "branch", name: "main" }], path: [], fix_pr: null }] });
+const second = finding({ id: "CVE-2026-31201", package: "axios", versions: ["1.6.8"], severity: "high", cvss: 7.5, apps: [{ app_id: "a3", name: "owline-frontend", status: "open", deploy_to: [], refs: [{ kind: "scope", name: "prod", version: "1.0.0" }], path: [], fix_pr: { number: 74, url: "https://github.com/o/r/pull/74" } }] });
+const accepted = finding({ id: "CVE-2026-22540", package: "image-size", versions: ["1.1.1"], severity: "medium", in_production: false, fixed_in: null, accepted_risk: { reason: "pinned", until: "2026-12-31", by: "ana" }, apps: [{ app_id: "a2", name: "owline-app", status: "open", deploy_to: [], refs: [{ kind: "branch", name: "main" }], path: [], fix_pr: null }] });
 
 describe("SecurityView", () => {
   beforeEach(() => { nav.params = new URLSearchParams("filter=prod"); });

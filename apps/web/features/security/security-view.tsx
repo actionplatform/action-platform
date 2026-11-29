@@ -1,8 +1,10 @@
 "use client";
 
 import { Loader2, ShieldCheck, ShieldQuestion } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { PageHeader } from "@/components/layout/page";
+import { buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Panel } from "@/components/ui/panel";
 import { relativeTime } from "@/lib/time";
@@ -51,7 +53,7 @@ export function SecurityView({ projectId, report, apps, weeks, accepted, filter,
       actions={never ? status : (
         <>
           {status}
-          {!clean && <FixPromptButton projectId={projectId} filter={filter} />}
+          {!clean && <FixPromptButton projectId={projectId} filter={filter === "fixed" ? "all" : filter} />}
           {canScan && <ScanButton projectId={projectId} scanning={report.scanning} />}
         </>
       )}
@@ -82,9 +84,14 @@ export function SecurityView({ projectId, report, apps, weeks, accepted, filter,
     <div className="flex flex-col gap-6">
       <div>{header}</div>
 
-      {clean ? (
+      {clean && filter !== "fixed" ? (
         <Panel>
-          <EmptyState icon={ShieldCheck} title="No known vulnerabilities" text={`The last scan found nothing in the dependencies of ${apps.length} ${apps.length === 1 ? "app" : "apps"}.`} />
+          <EmptyState
+            icon={ShieldCheck}
+            title="No known vulnerabilities"
+            text={`The last scan found nothing in the dependencies of ${apps.length} ${apps.length === 1 ? "app" : "apps"}.`}
+            action={report.filters.fixed ? <Link href={`/projects/${projectId}/security?filter=fixed`} className={buttonVariants({ variant: "outline" })}>See {report.filters.fixed} fixed</Link> : undefined}
+          />
         </Panel>
       ) : (
         <>

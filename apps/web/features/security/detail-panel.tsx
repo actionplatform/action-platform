@@ -1,13 +1,14 @@
 "use client";
 
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Rocket, Tag } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AcceptRiskDialog } from "./accept-risk-dialog";
 import { FixPromptButton } from "./fix-prompt";
 import { FixPrButton } from "./fix-pr";
-import { longDate, refLabel, versionLabel } from "./format";
+import { longDate, nextStep, refLabel, statusLabel, versionLabel } from "./format";
 import { SeverityBadge } from "./severity-badge";
 import type { Finding } from "./types";
 
@@ -21,8 +22,13 @@ export function RiskAcceptedTag({ until, className }: { until?: string | null; c
 
 export function DetailPanel({ projectId, finding, canAccept, canOpenPr = false }: { projectId: string; finding: Finding; canAccept: boolean; canOpenPr?: boolean }) {
   const [accepting, setAccepting] = useState(false);
-  const prs = finding.apps.filter((a) => a.fix_pr);
-  const open = canOpenPr && finding.fixed_in && !finding.accepted_risk ? finding.apps.filter((a) => !a.fix_pr && a.refs.some((r) => r.kind === "branch")) : [];
+  const live = finding.apps.filter((a) => (a.status ?? "open") === "open");
+  const prs = live.filter((a) => a.fix_pr);
+  const open = canOpenPr && finding.fixed_in && !finding.accepted_risk ? live.filter((a) => !a.fix_pr && a.refs.some((r) => r.kind === "branch")) : [];
+  const merged = finding.apps.filter((a) => a.status === "fix_merged");
+  const released = finding.apps.filter((a) => a.status === "released");
+  const steps = [...merged, ...released];
+  const named = finding.apps.length > 1;
   const paths = finding.apps.filter((a) => a.path.length > 0);
   const cvss = finding.cvss == null ? "CVSS —" : `CVSS ${finding.cvss.toFixed(1)}`;
 
@@ -32,6 +38,7 @@ export function DetailPanel({ projectId, finding, canAccept, canOpenPr = false }
         <div className="flex flex-wrap items-center gap-2">
           <SeverityBadge severity={finding.severity} />
           {finding.accepted_risk && <RiskAcceptedTag until={finding.accepted_risk.until} />}
+          {finding.status && finding.status !== "open" && <span className="text-xs text-secondary">{statusLabel(finding)}</span>}
         </div>
         <h2 className="text-lg font-semibold leading-6">{finding.package} <span className="font-normal text-secondary">{versionLabel(finding)}</span></h2>
         <span className="break-all font-mono text-xs text-secondary">{finding.id} · {cvss}</span>
@@ -65,7 +72,13 @@ export function DetailPanel({ projectId, finding, canAccept, canOpenPr = false }
 
       <section className="flex flex-col gap-1.5">
         <Label>Fix</Label>
-        <p className="text-sm text-foreground/90">{finding.fixed_in ? <>Upgrade to <span className="font-mono">{finding.fixed_in}</span>.</> : "No compatible fix"}</p>
+        {finding.status === "fixed" ? (
+          <p className="text-sm text-foreground/90">Fixed in every scope that ran a vulnerable version.</p>
+        ) : steps.length > 0 && live.length === 0 ? (
+          steps.map((a) => <p key={a.app_id} className="text-sm text-foreground/90">{named && <span className="font-medium">{a.name}: </span>}{nextStep(a)}</p>)
+        ) : (
+          <p className="text-sm text-foreground/90">{finding.fixed_in ? <>Upgrade to <span className="font-mono">{finding.fixed_in}</span>.</> : "No compatible fix"}</p>
+        )}
       </section>
 
       <div className="flex flex-wrap gap-2">
@@ -75,10 +88,22 @@ export function DetailPanel({ projectId, finding, canAccept, canOpenPr = false }
             <ExternalLink className="size-3.5" aria-hidden />
           </a>
         ))}
+        {merged.map((a) => (
+          <Link key={a.app_id} href={`/projects/${projectId}/apps/${a.app_id}/releases/new`} className={buttonVariants({ variant: "default" })}>
+            <Tag className="size-4" strokeWidth={1.75} aria-hidden />
+            Fix merged · release it{named && <span className="font-normal opacity-70"> · {a.name}</span>}
+          </Link>
+        ))}
+        {released.map((a) => (
+          <Link key={a.app_id} href={`/projects/${projectId}/apps/${a.app_id}/deployments/new`} className={buttonVariants({ variant: "default" })}>
+            <Rocket className="size-4" strokeWidth={1.75} aria-hidden />
+            Released · deploy to {a.deploy_to?.[0] ?? "a scope"}{named && <span className="font-normal opacity-70"> · {a.name}</span>}
+          </Link>
+        ))}
         {open.map((a) => (
           <FixPrButton key={a.app_id} projectId={projectId} appId={a.app_id} appName={open.length > 1 || prs.length > 0 ? a.name : undefined} />
         ))}
-        <FixPromptButton projectId={projectId} filter="all" vuln={finding.id} />
+        {finding.status !== "fixed" && <FixPromptButton projectId={projectId} filter="all" vuln={finding.id} />}
         {canAccept && !finding.accepted_risk && <Button variant="outline" onClick={() => setAccepting(true)}>Accept risk…</Button>}
       </div>
 

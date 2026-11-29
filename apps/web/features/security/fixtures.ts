@@ -15,7 +15,8 @@ export function finding(over: Partial<Finding> = {}): Finding {
     in_production: true,
     first_seen: "2026-11-25T10:00:00Z",
     accepted_risk: null,
-    apps: [{ app_id: "a1", name: "owline-api", refs: [{ kind: "branch", name: "main" }, { kind: "scope", name: "prod", version: "1.4.2" }], path: ["fastapi 0.115.0", "starlette 0.38.2"], fix_pr: null }],
+    status: "open",
+    apps: [{ app_id: "a1", name: "owline-api", status: "open", deploy_to: [], refs: [{ kind: "branch", name: "main" }, { kind: "scope", name: "prod", version: "1.4.2" }], path: ["fastapi 0.115.0", "starlette 0.38.2"], fix_pr: null }],
     references: [],
     ...over,
   };
@@ -25,7 +26,7 @@ export const SUMMARY = { critical: 1, high: 2, medium: 3, low: 1, total: 7, in_p
 
 export function report(over: Partial<Report> = {}): Report {
   const items = over.items ?? [finding()];
-  return { scanned_at: "2026-11-28T22:00:00Z", scanning: false, summary: SUMMARY, filters: { all: 7, prod: 5, fixable: 6 }, items, total: items.length, page: 1, per_page: 25, ...over };
+  return { scanned_at: "2026-11-28T22:00:00Z", scanning: false, summary: SUMMARY, filters: { all: 7, prod: 5, fixable: 6, fixed: 0 }, items, total: items.length, page: 1, per_page: 25, ...over };
 }
 
 export const APPS: AppSecurity[] = [
