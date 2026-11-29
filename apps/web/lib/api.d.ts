@@ -3023,6 +3023,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["insights_api_v1_insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/apps/{app_id}/activity": {
         parameters: {
             query?: never;
@@ -4866,6 +4882,221 @@ export interface components {
             template: string;
             cloud?: string | null;
             pushed: boolean;
+        };
+        Insights: {
+            scope: string;
+            project_id?: string | null;
+            section: string;
+            period: number;
+            start: string;
+            end: string;
+            previous_start: string;
+            collecting_since?: string | null;
+            collecting: string[];
+            overview?: components["schemas"]["InsightsOverview"] | null;
+            delivery?: components["schemas"]["InsightsDelivery"] | null;
+            risk?: components["schemas"]["InsightsRisk"] | null;
+        };
+        InsightsAppList: {
+            items: components["schemas"]["InsightsAppRef"][];
+            total: number;
+        };
+        InsightsAppRef: {
+            app_id: string;
+            app: string;
+            project_id: string;
+            project: string;
+        };
+        InsightsAttention: {
+            overdue_critical: components["schemas"]["InsightsVulnerabilityList"];
+            stalled_releases: components["schemas"]["InsightsStalledList"];
+            without_ci: components["schemas"]["InsightsAppList"];
+            off_platform: components["schemas"]["InsightsAppList"];
+        };
+        InsightsBucket: {
+            bucket: string;
+            count: number;
+        };
+        InsightsCadence: {
+            project_id: string;
+            project: string;
+            count: number;
+            releases: components["schemas"]["InsightsRelease"][];
+        };
+        InsightsCi: {
+            app_id: string;
+            app: string;
+            project_id: string;
+            project: string;
+            ci?: string | null;
+            runs: number;
+            success_rate?: number | null;
+            median_duration_ms?: number | null;
+            default_branch_red: number;
+            open_pull_requests: number;
+        };
+        InsightsCiPage: {
+            items: components["schemas"]["InsightsCi"][];
+            total: number;
+            page: number;
+            per_page: number;
+        };
+        InsightsDelivery: {
+            dora: components["schemas"]["InsightsDoraSet"];
+            stages: components["schemas"]["InsightsStages"];
+            cadence: components["schemas"]["InsightsCadence"][];
+            ci: components["schemas"]["InsightsCiPage"];
+        };
+        InsightsDora: {
+            value?: number | null;
+            tier?: string | null;
+            weeks: components["schemas"]["InsightsPoint"][];
+        };
+        InsightsDoraSet: {
+            deploy_frequency: components["schemas"]["InsightsDora"];
+            lead_time: components["schemas"]["InsightsDora"];
+            change_failure_rate: components["schemas"]["InsightsDora"];
+            time_to_restore: components["schemas"]["InsightsDora"];
+        };
+        InsightsGovernance: {
+            on_platform: components["schemas"]["InsightsShare"];
+            protected_branch: components["schemas"]["InsightsShare"];
+            conventional_commits: components["schemas"]["InsightsShare"];
+            with_ci: components["schemas"]["InsightsShare"];
+            deploy_by_tag: components["schemas"]["InsightsShare"];
+            reviewed: components["schemas"]["InsightsShare"];
+        };
+        InsightsKpis: {
+            deploys: components["schemas"]["InsightsStat"];
+            change_failure_rate: components["schemas"]["InsightsStat"];
+            lead_time: components["schemas"]["InsightsStat"];
+            time_to_restore: components["schemas"]["InsightsStat"];
+            open_vulnerabilities: components["schemas"]["InsightsStat"];
+            apps_on_platform: components["schemas"]["InsightsStat"];
+        };
+        InsightsOverview: {
+            kpis: components["schemas"]["InsightsKpis"];
+            weekly: components["schemas"]["InsightsWeek"][];
+            attention: components["schemas"]["InsightsAttention"];
+            projects: components["schemas"]["InsightsProjectPage"];
+        };
+        InsightsPoint: {
+            start: string;
+            value?: number | null;
+        };
+        InsightsProject: {
+            project_id: string;
+            project: string;
+            health: string;
+            apps: number;
+            deploys: number;
+            change_failure_rate?: number | null;
+            lead_time?: number | null;
+            critical: number;
+            high: number;
+            gitflow?: number | null;
+        };
+        InsightsProjectPage: {
+            items: components["schemas"]["InsightsProject"][];
+            total: number;
+            page: number;
+            per_page: number;
+        };
+        InsightsRelease: {
+            tag: string;
+            app: string;
+            at: string;
+        };
+        InsightsRisk: {
+            severity: {
+                [key: string]: number;
+            };
+            sla: components["schemas"]["InsightsSla"][];
+            aging: components["schemas"]["InsightsBucket"][];
+            vulnerabilities: components["schemas"]["InsightsVulnerabilityPage"];
+            governance: components["schemas"]["InsightsGovernance"];
+            by_team?: components["schemas"]["InsightsTeamGovernance"][] | null;
+        };
+        InsightsShare: {
+            count: number;
+            total: number;
+            share?: number | null;
+        };
+        InsightsSla: {
+            severity: string;
+            days: number;
+            fixed: number;
+            within: number;
+            open: number;
+            overdue: number;
+        };
+        InsightsStages: {
+            code_to_pr?: number | null;
+            review_wait?: number | null;
+            ci_and_merge?: number | null;
+            merge_to_prod?: number | null;
+        };
+        InsightsStalled: {
+            app_id: string;
+            app: string;
+            project_id: string;
+            project: string;
+            tag?: string | null;
+            days_since_tag: number;
+            commits: number;
+            more: boolean;
+        };
+        InsightsStalledList: {
+            items: components["schemas"]["InsightsStalled"][];
+            total: number;
+            days: number;
+        };
+        InsightsStat: {
+            value?: number | null;
+            previous?: number | null;
+            delta?: number | null;
+            total?: number | null;
+        };
+        InsightsTeamGovernance: {
+            on_platform: components["schemas"]["InsightsShare"];
+            protected_branch: components["schemas"]["InsightsShare"];
+            conventional_commits: components["schemas"]["InsightsShare"];
+            with_ci: components["schemas"]["InsightsShare"];
+            deploy_by_tag: components["schemas"]["InsightsShare"];
+            reviewed: components["schemas"]["InsightsShare"];
+            team_id?: string | null;
+            team?: string | null;
+            projects: number;
+        };
+        InsightsVulnerability: {
+            app_id: string;
+            app: string;
+            project_id: string;
+            project: string;
+            vuln_id?: string | null;
+            package?: string | null;
+            versions?: string[] | null;
+            severity: string;
+            open_days: number;
+            sla_days?: number | null;
+            overdue: boolean;
+            state?: string | null;
+        };
+        InsightsVulnerabilityList: {
+            items: components["schemas"]["InsightsVulnerability"][];
+            total: number;
+        };
+        InsightsVulnerabilityPage: {
+            items: components["schemas"]["InsightsVulnerability"][];
+            total: number;
+            page: number;
+            per_page: number;
+            redacted: boolean;
+        };
+        InsightsWeek: {
+            start: string;
+            success: number;
+            failed: number;
         };
         InstallQueued: {
             job: string;
@@ -13280,6 +13511,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Dashboard"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    insights_api_v1_insights_get: {
+        parameters: {
+            query?: {
+                scope?: string;
+                id?: string | null;
+                period?: number;
+                section?: string;
+                page?: number;
+                per_page?: number;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Insights"];
                 };
             };
             422: {
