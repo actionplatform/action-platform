@@ -7,6 +7,7 @@ from typing import Any
 from action_platform.mcp.tools.remote import (
     access,
     adoption,
+    ai_fix,
     apps,
     ci,
     configuration,
@@ -34,6 +35,7 @@ MODULES = (
     ci,
     protection,
     security,
+    ai_fix,
     connections,
     adoption,
     matrix,

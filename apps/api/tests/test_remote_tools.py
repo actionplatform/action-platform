@@ -997,6 +997,31 @@ class SecurityToolsTest(RemoteToolsCase):
             self.refused(server, "open_security_fix_pr", project="web", app="nope"),
         )
 
+    def test_fix_with_ai_needs_ai_enabled_then_queues_the_job(self):
+        from app.repositories.ai import AiStore
+
+        self.register()
+        server = self.server()
+
+        self.assertIn(
+            "has not enabled AI",
+            self.refused(
+                server, "fix_with_ai", project="web", app="demo", kind="security"
+            ),
+        )
+
+        with self.app.state.db.session() as s:
+            AiStore(s, self.app.state.sealer).save(
+                self.org["id"], "t", True, "xai", "", 0, key="xai-test-key"
+            )
+            s.commit()
+
+        queued = self.call(
+            server, "fix_with_ai", project="web", app="demo", kind="security"
+        )
+
+        self.assertIsNotNone(queued["job_id"])
+
     def test_a_read_only_token_cannot_open_the_fix_pull_request(self):
         self.register()
         server = self.server("read")
