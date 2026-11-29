@@ -166,7 +166,35 @@ export function currentWeight(steps: DeploymentStep[]): number | null {
   return found;
 }
 
-export const ACTIVE_STATES = ["running", "paused", "awaiting_approval", "rolling_back"];
+const TRAFFIC_KINDS = ["shift", "replace"];
+const GROUPED_PAUSES = [undefined, "swap"];
+
+export const REMAINING = "remaining";
+
+export type TimelineItem =
+  | { type: "step"; step: DeploymentStep }
+  | { type: "group"; label: string; from: number; to: number; steps: DeploymentStep[] };
+
+function groupable(step: DeploymentStep): boolean {
+  if (step.status !== "pending") return false;
+  if (TRAFFIC_KINDS.includes(step.kind) || step.kind === "health") return true;
+  return step.kind === "pause" && GROUPED_PAUSES.includes(step.params?.reason as string | undefined);
+}
+
+export function timelineOf(steps: DeploymentStep[]): TimelineItem[] {
+  const plain = steps.map((step): TimelineItem => ({ type: "step", step }));
+  const start = steps.findIndex((s, i) => TRAFFIC_KINDS.includes(s.kind) && steps.slice(i).every((n) => n.status === "pending"));
+  if (start < 0) return plain;
+  let end = start;
+  while (end < steps.length && groupable(steps[end])) end++;
+  const run = steps.slice(start, end);
+  const shifts = run.filter((s) => stepWeight(s) !== null);
+  if (shifts.length < 2) return plain;
+  const label = shifts.every((s) => s.kind === "replace") ? "Remaining batches" : "Remaining traffic shifts";
+  return [...plain.slice(0, start), { type: "group", label, from: stepWeight(shifts[0])!, to: stepWeight(shifts[shifts.length - 1])!, steps: run }, ...plain.slice(end)];
+}
+
+export const ACTIVE_STATES =["running", "paused", "awaiting_approval", "rolling_back"];
 
 export const STATE_TONES: Record<string, "danger" | "warning" | "success" | "neutral" | "info"> = {
   running: "warning",

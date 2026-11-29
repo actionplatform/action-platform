@@ -58,11 +58,11 @@ export function RolloutPanel({ projectId, appId, rollout, canDeploy }: { project
       />
       <PanelBody className="space-y-5 text-sm">
         {error && <div role="alert" className="rounded-md border border-border px-3 py-2 text-[13px] text-secondary">{error}</div>}
-        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 min-[400px]:grid-cols-2 sm:grid-cols-4">
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border-subtle bg-background px-3 py-2.5 lg:grid-cols-4">
           <Item label="Strategy">{labelOf(strategy)}</Item>
           <Item label="Configuration">{summary.length > 0 ? summary.join(" · ") : "—"}</Item>
           <Item label="Rollback">{safety.auto_rollback === false ? "Manual" : "Automatic"}</Item>
-          <Item label="Approval · bake">{`${safety.manual_approval ? "Required" : "Not required"} · ${duration(safety.bake_seconds ?? 0)}`}</Item>
+          <Item label="Approval">{`${safety.manual_approval ? "Required" : "Not required"} · ${duration(safety.bake_seconds ?? 0)} bake`}</Item>
         </dl>
         {traffic && <TrafficBar weight={weight} />}
         <StepTimeline steps={steps} />

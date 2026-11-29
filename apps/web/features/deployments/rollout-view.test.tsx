@@ -29,8 +29,8 @@ describe("StepTimeline", () => {
     expect(items).toHaveLength(5);
     expect(items.map((i) => i.getAttribute("data-status"))).toEqual(["succeeded", "succeeded", "running", "pending", "failed"]);
     expect(screen.getByText("Deploy new version")).toBeInTheDocument();
-    expect(screen.getByText("5%")).toBeInTheDocument();
-    expect(screen.getByText("25%")).toBeInTheDocument();
+    expect(screen.getByText("5% target")).toBeInTheDocument();
+    expect(screen.getByText("25% target")).toBeInTheDocument();
     expect(screen.getByText("20s")).toBeInTheDocument();
     expect(screen.getByText("5m")).toBeInTheDocument();
   });
@@ -61,7 +61,8 @@ describe("StepTimeline", () => {
 
   it("shows no toggle for a step without a job or a result", () => {
     render(<StepTimeline steps={[step(0, "deploy_new", "succeeded")]} />);
-    expect(screen.getByRole("button", { name: /Deploy new version/ })).toBeDisabled();
+    expect(screen.getByText("Deploy new version")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(screen.queryByTestId("log")).not.toBeInTheDocument();
   });
 
@@ -75,7 +76,9 @@ describe("TrafficBar", () => {
   it("shows the share of the new version", () => {
     render(<TrafficBar weight={25} />);
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "25");
-    expect(screen.getByText(/New version 25% · Current 75%/)).toBeInTheDocument();
+    const split = screen.getByRole("region", { name: "Traffic split" });
+    expect(split).toHaveTextContent("Current version 75%");
+    expect(split).toHaveTextContent("New version 25%");
   });
 
   it("follows the steps already shifted", () => {

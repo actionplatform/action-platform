@@ -1,19 +1,25 @@
 "use client";
 
-import { Check, ChevronRight, Circle, CircleDashed, Loader2, Pause, X } from "lucide-react";
-import { useState } from "react";
+import { Check, ChevronRight, Circle, CircleDashed, Layers, Loader2, Pause, X } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { LiveLog } from "@/features/jobs";
 import { cn } from "@/lib/utils";
 import { when } from "./job-state";
-import { type DeploymentStep, type StepTone, stepDetail, stepLabel, stepTone, stepWeight } from "./strategies";
+import { type DeploymentStep, REMAINING, type StepTone, stepDetail, stepLabel, stepTone, stepWeight, timelineOf } from "./strategies";
 
-const ICONS: Record<StepTone, { icon: typeof Check; className: string; spin?: boolean }> = {
+type Look = { icon: typeof Check; className: string; spin?: boolean };
+
+const ICONS: Record<StepTone, Look> = {
   done: { icon: Check, className: "border-status-ok/40 bg-status-ok/10 text-status-ok" },
   active: { icon: Loader2, className: "border-status-warn/40 bg-status-warn/10 text-status-warn", spin: true },
   failed: { icon: X, className: "border-status-bad/40 bg-status-bad/10 text-status-bad" },
   waiting: { icon: Pause, className: "border-status-run/40 bg-status-run/10 text-status-run" },
-  skipped: { icon: Circle, className: "border-border text-muted-foreground" },
+  skipped: { icon: Circle, className: "border-border bg-surface text-muted-foreground" },
 };
+
+const PENDING: Look = { icon: CircleDashed, className: "border-border bg-surface text-muted-foreground" };
+
+const HEADER = "flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-2 text-left text-sm";
 
 function timing(step: DeploymentStep): string | null {
   if (!step.started_at) return null;
@@ -24,52 +30,102 @@ function timing(step: DeploymentStep): string | null {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, "0")}s`;
 }
 
-function Row({ step }: { step: DeploymentStep }) {
-  const [chosen, setChosen] = useState<boolean | null>(null);
-  const tone = stepTone(step.status);
-  const idle = step.status === "pending";
-  const { icon: Icon, className, spin } = idle ? { icon: CircleDashed, className: "border-border text-muted-foreground", spin: false } : ICONS[tone];
-  const weight = stepWeight(step);
-  const note = stepDetail(step);
-  const time = timing(step);
-  const detail = step.result?.detail || null;
-  const data = step.result?.data ?? null;
-  const jobId = step.job_id ?? null;
-  const running = step.status === "running";
-  const expandable = !!jobId || !!detail || (!!data && Object.keys(data).length > 0);
-  const open = chosen ?? (running && !!jobId);
+const isActive = (step: DeploymentStep) => step.status === "running" || step.status === "waiting";
 
+function expandable(step: DeploymentStep): boolean {
+  const data = step.result?.data;
+  return !!step.job_id || !!step.result?.detail || (!!data && Object.keys(data).length > 0);
+}
+
+function Marker({ icon: Icon, className, spin }: Look) {
   return (
-    <li className="relative pl-9" data-status={step.status}>
-      <span aria-hidden className="absolute bottom-0 left-[11px] top-7 w-px bg-border-subtle" />
-      <span aria-hidden className={cn("absolute left-0 top-1.5 inline-flex size-[23px] items-center justify-center rounded-full border", className)}>
-        <Icon className={cn("size-3", spin && "animate-spin")} strokeWidth={2} />
-      </span>
-      <button type="button" aria-expanded={expandable ? open : undefined} disabled={!expandable} onClick={() => setChosen(!open)} className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-2 text-left text-sm enabled:hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground">
-        <span className="font-medium">{stepLabel(step.kind)}</span>
-        {weight !== null && <span className="rounded-full border border-border px-1.5 font-mono text-xs text-secondary">{weight}%</span>}
-        {note && <span className="min-w-0 truncate text-[13px] text-secondary">{note}</span>}
-        <span className="ml-auto flex shrink-0 items-center gap-2 text-xs text-secondary" suppressHydrationWarning>
-          {time}
-          {expandable && <ChevronRight className={cn("size-3.5 transition-transform", open && "rotate-90")} strokeWidth={1.75} />}
-        </span>
-      </button>
-      {open && expandable && (
-        <div className="mb-2 ml-2 space-y-2 rounded-md border border-border bg-background p-3 text-[13px]">
-          {jobId && <LiveLog jobId={jobId} live={running} title={`${stepLabel(step.kind)} log`} maxHeight="max-h-60" />}
-          {detail && <p className="whitespace-pre-wrap break-words font-mono text-xs leading-5 text-secondary">{detail}</p>}
-          {data && Object.keys(data).length > 0 && <pre className="overflow-auto font-mono text-xs leading-5 text-secondary">{JSON.stringify(data, null, 2)}</pre>}
-        </div>
-      )}
+    <span aria-hidden className={cn("absolute left-0 top-1.5 z-10 inline-flex size-[23px] items-center justify-center rounded-full border", className)}>
+      <Icon className={cn("size-3", spin && "animate-spin")} strokeWidth={2} />
+    </span>
+  );
+}
+
+function Item({ last, status, look, children }: { last: boolean; status?: string; look: Look; children: ReactNode }) {
+  return (
+    <li className="relative pl-9" data-status={status}>
+      {!last && <span aria-hidden className="absolute bottom-0 left-[11px] top-[29px] border-l border-dotted border-border-hover" />}
+      <Marker {...look} />
+      {children}
     </li>
   );
 }
 
-export function StepTimeline({ steps }: { steps: DeploymentStep[] }) {
-  if (steps.length === 0) return <p className="text-[13px] text-secondary">No steps recorded yet.</p>;
+function Toggle({ open, onToggle, children }: { open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
-    <ol aria-label="Deployment steps" className="space-y-0.5">
-      {steps.map((s) => <Row key={s.id} step={s} />)}
+    <button type="button" aria-expanded={open} onClick={onToggle} className={cn(HEADER, "hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground")}>
+      {children}
+      <ChevronRight aria-hidden className={cn("size-3.5 shrink-0 text-secondary transition-transform", open && "rotate-90")} strokeWidth={1.75} />
+    </button>
+  );
+}
+
+function Details({ step }: { step: DeploymentStep }) {
+  const detail = step.result?.detail || null;
+  const data = step.result?.data ?? null;
+  const json = data && Object.keys(data).length > 0 ? JSON.stringify(data, null, 2) : null;
+  if (step.job_id) {
+    return (
+      <div className="mb-2 ml-2 space-y-1.5">
+        <LiveLog jobId={step.job_id} live={step.status === "running"} title={`${stepLabel(step.kind)} log`} maxHeight="max-h-60" />
+        {detail && <p className="whitespace-pre-wrap break-words text-[13px] text-secondary">{detail}</p>}
+      </div>
+    );
+  }
+  return <pre className="mb-2 ml-2 max-h-60 overflow-auto rounded-lg border border-border bg-background p-3 font-mono text-xs leading-5 text-secondary [overflow-wrap:anywhere] whitespace-pre-wrap">{[detail, json].filter(Boolean).join("\n\n")}</pre>;
+}
+
+function Row({ step, last, open, onToggle }: { step: DeploymentStep; last: boolean; open: boolean; onToggle: () => void }) {
+  const weight = stepWeight(step);
+  const note = stepDetail(step);
+  const time = timing(step);
+  const more = expandable(step);
+  const content = (
+    <>
+      <span className="shrink-0 font-medium">{stepLabel(step.kind)}</span>
+      {weight !== null && <span className="shrink-0 rounded-full border border-border px-1.5 font-mono text-xs text-secondary">{weight}% target</span>}
+      {note && <span className="min-w-0 truncate text-[13px] text-secondary">{note}</span>}
+      <span className="ml-auto min-w-0 truncate text-xs text-secondary" suppressHydrationWarning>{time}</span>
+    </>
+  );
+  return (
+    <Item last={last} status={step.status} look={step.status === "pending" ? PENDING : ICONS[stepTone(step.status)]}>
+      {more ? <Toggle open={open} onToggle={onToggle}>{content}</Toggle> : <div className={HEADER}>{content}</div>}
+      {open && more && <Details step={step} />}
+    </Item>
+  );
+}
+
+export function StepTimeline({ steps }: { steps: DeploymentStep[] }) {
+  const [chosen, setChosen] = useState<Record<string, boolean>>({});
+  if (steps.length === 0) return <p className="text-[13px] text-secondary">No steps recorded yet.</p>;
+  const items = timelineOf(steps);
+  const openOf = (step: DeploymentStep) => expandable(step) && (chosen[step.id] ?? isActive(step));
+  const toggle = (key: string, open: boolean) => setChosen((c) => ({ ...c, [key]: !open }));
+  const row = (step: DeploymentStep, last: boolean) => <Row key={step.id} step={step} last={last} open={openOf(step)} onToggle={() => toggle(step.id, openOf(step))} />;
+
+  return (
+    <ol aria-label="Deployment steps">
+      {items.map((item, i) => {
+        const last = i === items.length - 1;
+        if (item.type === "step") return row(item.step, last);
+        const open = chosen[REMAINING] ?? false;
+        const range = item.from === item.to ? `${item.to}%` : `${item.from}%–${item.to}%`;
+        return (
+          <Item key={REMAINING} last={last} status="group" look={{ ...PENDING, icon: Layers }}>
+            <Toggle open={open} onToggle={() => toggle(REMAINING, open)}>
+              <span className="font-medium">{item.label}</span>
+              <span className="shrink-0 font-mono text-xs text-secondary">· {range}</span>
+              <span className="ml-auto shrink-0 text-xs text-secondary">{item.steps.length} steps</span>
+            </Toggle>
+            {open && <ol aria-label={`${item.label} ${range}`} className="pb-1">{item.steps.map((s, j) => row(s, j === item.steps.length - 1))}</ol>}
+          </Item>
+        );
+      })}
     </ol>
   );
 }
