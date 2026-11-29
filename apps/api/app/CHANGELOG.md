@@ -1,3 +1,12 @@
+## v0.73.0 — 2026-11-29
+
+### Fixes
+- **deployments:** a first deploy with a weighted strategy skips the shifts, waits and retire it has nothing to move, and its result says it was a first deploy (#1327)
+
+### Dependencies
+- **deps:** action-platform 0.57.0
+- **deps:** apx-aws-lambda 1.10.1 (#1335)
+
 ## v0.72.0 — 2026-11-29
 
 ### Features
