@@ -11,11 +11,11 @@ Create a project from a template, push it to GitHub, open a pull request through
 ## 1. Install the CLI
 
 ```bash
-pipx install "action-platform[mcp]"
+pipx install action-platform
 action-platform --help
 ```
 
-The `mcp` extra adds the MCP server for AI agents. Leave it out if you only want the CLI.
+The install includes the MCP server for AI agents: `action-platform mcp`.
 
 ### Windows
 

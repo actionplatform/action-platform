@@ -1,7 +1,7 @@
 # CLI
 
 ```bash
-pipx install "action-platform[mcp]"   # library + CLI + MCP server
+pipx install action-platform   # library + CLI + MCP server
 ```
 
 ### Windows
