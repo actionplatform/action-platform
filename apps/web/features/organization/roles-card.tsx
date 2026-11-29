@@ -10,12 +10,12 @@ import { TBody, Table, Td, Th, Tr } from "@/components/ui/table";
 import type { AccessCatalog } from "@/lib/permissions";
 
 export function RolesCard({ access }: { access: AccessCatalog }) {
-  const roles = access.roles;
+  const roles = [...access.roles, ...access.team_roles];
   const [viewing, setViewing] = useState(roles[0]?.id ?? "");
   const role = roles.find((r) => r.id === viewing) ?? roles[0];
   return (
     <Panel>
-      <PanelHeader title={<>Roles and permissions <Info className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-label="Roles are assigned per member under Members" /></>} description="Define what each role can do within this workspace." aside={<Badge className="h-6 shrink-0 px-2.5">{roles.length} roles</Badge>} />
+      <PanelHeader title={<>Roles and permissions <Info className="size-3.5 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-label="Organization roles are set under Members, team roles under Teams" /></>} description="What each organization role and team role can do. A member acts on a project with their role in the team that owns it." aside={<Badge className="h-6 shrink-0 px-2.5">{roles.length} roles</Badge>} />
       <div className="lg:hidden">
         <div className="border-b border-border-subtle px-4 py-3">
           <label className="block">

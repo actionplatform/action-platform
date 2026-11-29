@@ -13,7 +13,7 @@ export default async function AdoptionPage({ params, searchParams }: { params: P
   const { project: projectId } = await params;
   const query = await searchParams;
   const only = Array.isArray(query.app) ? query.app[0] : query.app;
-  const { session, org } = await requireOrg();
+  const { org } = await requireOrg();
   const project = await projectById(org.id, projectId);
   if (!project) notFound();
 
@@ -32,7 +32,7 @@ export default async function AdoptionPage({ params, searchParams }: { params: P
   return (
     <>
       <PageHeader title={`Adoption · ${project.name}`} description="Bring this project's repositories onto the platform: preview each install plan, then open one pull request per repository." />
-      <AdoptionView projectId={project.id} rows={rows} canManage={!!session.grants["project.manage"]} options={{ types }} only={only} ai={ai.available} aiReason={ai.available ? null : ai.reason} />
+      <AdoptionView projectId={project.id} rows={rows} canManage={!!project.permissions["project.manage"]} options={{ types }} only={only} ai={ai.available} aiReason={ai.available ? null : ai.reason} />
     </>
   );
 }

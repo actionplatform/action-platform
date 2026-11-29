@@ -1,6 +1,7 @@
 export { ApiCard } from "./api-card";
 export { GitflowCard } from "./gitflow-card";
 export { IdentityCard } from "./identity-card";
+export { NoTeamNotice } from "./no-team-notice";
 export { MembersPanel } from "./members-panel";
 export { OrganizationCard } from "./organization-card";
 export { RolesCard } from "./roles-card";

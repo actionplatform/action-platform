@@ -6,7 +6,7 @@ import { ProjectCard, type ProjectItem, type TeamOption } from "./project-card";
 import { ProjectsEmptyState, ProjectsNoResults } from "./projects-empty-state";
 import { ProjectsToolbar, type SortId } from "./projects-toolbar";
 
-export function ProjectsView({ projects, teams, canManage }: { projects: ProjectItem[]; teams: TeamOption[]; canManage: boolean }) {
+export function ProjectsView({ projects, teams, anyTeam, canCreate, inNoTeam }: { projects: ProjectItem[]; teams: TeamOption[]; anyTeam: boolean; canCreate: boolean; inNoTeam: boolean }) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortId>("updated-desc");
   const [creating, setCreating] = useState(false);
@@ -26,8 +26,8 @@ export function ProjectsView({ projects, teams, canManage }: { projects: Project
   if (projects.length === 0) {
     return (
       <>
-        <ProjectsEmptyState onCreate={canManage ? () => setCreating(true) : undefined} />
-        <NewProjectDialog open={creating} onClose={() => setCreating(false)} />
+        <ProjectsEmptyState inNoTeam={inNoTeam} onCreate={canCreate ? () => setCreating(true) : undefined} />
+        <NewProjectDialog open={creating} onClose={() => setCreating(false)} teams={teams} anyTeam={anyTeam} />
       </>
     );
   }
@@ -39,7 +39,7 @@ export function ProjectsView({ projects, teams, canManage }: { projects: Project
         <ProjectsNoResults query={query.trim()} onClear={() => setQuery("")} />
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
-          {visible.map((p) => <ProjectCard key={p.id} project={p} teams={teams} canManage={canManage} />)}
+          {visible.map((p) => <ProjectCard key={p.id} project={p} teams={teams} anyTeam={anyTeam} />)}
         </div>
       )}
     </>

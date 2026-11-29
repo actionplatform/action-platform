@@ -1,7 +1,10 @@
-export const ROLES = ["owner", "admin", "deployer", "developer", "viewer"] as const;
+export const ROLES = ["owner", "admin", "member"] as const;
 export type Role = (typeof ROLES)[number];
 
-export const PERMISSIONS = ["org.manage", "project.manage", "app.release", "app.configure", "app.flow", "app.sync"] as const;
+export const TEAM_ROLES = ["maintainer", "deployer", "developer", "viewer"] as const;
+export type TeamRole = (typeof TEAM_ROLES)[number];
+
+export const PERMISSIONS = ["org.manage", "team.manage", "project.manage", "app.release", "app.configure", "app.flow", "app.sync"] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 export const SCOPES = ["read", "write", "release", "admin"] as const;
@@ -11,6 +14,26 @@ export type Grants = Record<Permission, boolean>;
 
 export function isRole(value: string): value is Role {
   return (ROLES as readonly string[]).includes(value);
+}
+
+export function isTeamRole(value: string): value is TeamRole {
+  return (TEAM_ROLES as readonly string[]).includes(value);
+}
+
+export function isAdmin(role: string | null | undefined): boolean {
+  return role === "owner" || role === "admin";
+}
+
+export type TeamSeat = { id: string; name: string; role: string };
+
+export function managesTeam(orgRole: string | null | undefined, teamId: string, seats: TeamSeat[]): boolean {
+  return isAdmin(orgRole) || seats.some((s) => s.id === teamId && s.role === "maintainer");
+}
+
+export function teamsToCreateIn<T extends { id: string }>(orgRole: string | null | undefined, teams: T[], seats: TeamSeat[]): T[] {
+  if (isAdmin(orgRole)) return teams;
+  const maintained = new Set(seats.filter((s) => s.role === "maintainer").map((s) => s.id));
+  return teams.filter((t) => maintained.has(t.id));
 }
 
 export function isScope(value: string): value is Scope {
@@ -25,4 +48,4 @@ export function parseScopes(value: string | null | undefined): Scope[] {
 
 export type RoleInfo = { id: string; label: string; description: string; permissions: string[]; grantable_scopes: string[] };
 export type ScopeInfo = { id: string; label: string; description: string; permissions: string[] };
-export type AccessCatalog = { roles: RoleInfo[]; permissions: { id: string; description: string }[]; scopes: ScopeInfo[]; default_scopes: string[] };
+export type AccessCatalog = { roles: RoleInfo[]; team_roles: RoleInfo[]; permissions: { id: string; description: string }[]; scopes: ScopeInfo[]; default_scopes: string[] };

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { AssignTeamDialog, DeleteProjectDialog, type ProjectRef, type TeamChoice } from "./project-dialogs";
 
-export function ProjectSettings({ project, teamName, teams }: { project: ProjectRef; teamName: string | null; teams: TeamChoice[] }) {
+export function ProjectSettings({ project, teamName, teams, anyTeam }: { project: ProjectRef; teamName: string | null; teams: TeamChoice[]; anyTeam: boolean }) {
   const router = useRouter();
   const [assigning, setAssigning] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -27,7 +27,7 @@ export function ProjectSettings({ project, teamName, teams }: { project: Project
           <Button variant="destructive" onClick={() => setConfirm(true)}>Delete project</Button>
         </PanelBody>
       </Panel>
-      <AssignTeamDialog key={project.teamId ?? ""} project={project} teams={teams} open={assigning} onClose={() => setAssigning(false)} onSaved={() => router.refresh()} />
+      <AssignTeamDialog key={project.teamId ?? ""} project={project} teams={teams} allowNone={anyTeam} open={assigning} onClose={() => setAssigning(false)} onSaved={() => router.refresh()} />
       <DeleteProjectDialog project={project} open={confirm} onClose={() => setConfirm(false)} onDeleted={() => router.push("/projects")} />
     </div>
   );

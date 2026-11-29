@@ -2,6 +2,7 @@ import { type Grants } from "@/lib/permissions";
 import { PageHeader } from "@/components/layout/page";
 import { api, type Matrix } from "@/lib/api";
 import { appsOf, projectsOf } from "@/lib/projects";
+import { ownableTeams } from "@/lib/teams";
 
 import { requireOrg } from "@/lib/session";
 import { templateSourcesOf } from "@/lib/template-sources";
@@ -31,10 +32,12 @@ export default async function TemplatesPage() {
   }
 
   const projects = await projectsOf(org.id);
-  const targets = (await Promise.all(projects.map(async (p) => (await appsOf(p.id)).map((a) => ({ id: a.id, projectId: p.id, registryId: a.registryId, name: a.name, project: p.name }))))).flat();
+  const owning = await ownableTeams(org.id, session.role);
+  const canCreate = projects.some((p) => p.permissions["project.manage"]) || owning.teams.length > 0;
+  const targets = (await Promise.all(projects.filter((p) => p.permissions["app.configure"]).map(async (p) => (await appsOf(p.id)).map((a) => ({ id: a.id, projectId: p.id, registryId: a.registryId, name: a.name, project: p.name }))))).flat();
 
   const ids = new Map(rows.map((r) => [r.name, r.id]));
   const sources: SourceRow[] = matrix.sources.map((s) => ({ id: ids.get(s.name) ?? null, name: s.name, url: s.url, ref: s.ref, ok: s.ok, error: s.error ?? null, projects: s.projects, clouds: s.clouds, services: s.services, official: s.name === "official" }));
 
-  return <TemplatesCatalog matrix={matrix} targets={grants["app.configure"] ? targets : []} canCreate={grants["project.manage"]} sources={<TemplateSources sources={sources} canManage={grants["org.manage"]} />} />;
+  return <TemplatesCatalog matrix={matrix} targets={targets} canCreate={canCreate} sources={<TemplateSources sources={sources} canManage={grants["org.manage"]} />} />;
 }

@@ -14,7 +14,7 @@ type Search = { type?: string; stack?: string; template?: string; source?: strin
 export default async function NewAppPage({ params, searchParams }: { params: Promise<{ project: string }>; searchParams: Promise<Search> }) {
   const { project: projectId } = await params;
   const query = await searchParams;
-  const { session, org } = await requireOrg();
+  const { org } = await requireOrg();
 
   const fixed = projectId !== "_";
   const project = fixed ? await projectById(org.id, projectId) : null;
@@ -52,12 +52,12 @@ export default async function NewAppPage({ params, searchParams }: { params: Pro
         {" / "}<span className="text-foreground">New app</span>
       </div>
       <PageHeader title="Create app" description="Choose a foundation and configure your new app." />
-      {project && session.grants["project.manage"] && (
+      {project && project.permissions["project.manage"] && (
         <div className="mb-6 rounded-lg border border-border bg-surface p-4">
           <AddForm projectId={project.id} types={matrix.types.filter((t) => t.id !== "empty")} stacks={matrix.stacks} />
         </div>
       )}
-      <Wizard matrix={matrix} preset={preset} projectId={project?.id ?? null} projects={projects.map((p) => ({ id: p.id, name: p.name }))} hosts={hosts.map((h) => ({ id: h.id, name: h.name, kind: h.kind, defaultOwner: h.defaultOwner, owners: [...owners[h.id].accounts], installUrl: owners[h.id].installUrl, problem: owners[h.id].problem }))} />
+      <Wizard matrix={matrix} preset={preset} projectId={project?.id ?? null} projects={projects.filter((p) => p.permissions["project.manage"]).map((p) => ({ id: p.id, name: p.name }))} hosts={hosts.map((h) => ({ id: h.id, name: h.name, kind: h.kind, defaultOwner: h.defaultOwner, owners: [...owners[h.id].accounts], installUrl: owners[h.id].installUrl, problem: owners[h.id].problem }))} />
     </>
   );
 }

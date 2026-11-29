@@ -1,5 +1,6 @@
 "use server";
 
+import { isTeamRole } from "@/lib/permissions";
 import { failed, type Result } from "@/lib/result";
 import { revalidatePath } from "next/cache";
 import { requireOrg } from "@/lib/session";
@@ -44,10 +45,23 @@ export async function removeTeam(teamId: string): Promise<Result> {
   }
 }
 
-export async function addMemberToTeam(teamId: string, userId: string): Promise<Result> {
+export async function addMemberToTeam(teamId: string, userId: string, role: string): Promise<Result> {
   try {
     await requireOrg();
-    await v1.addTeamMember(teamId, userId);
+    if (!isTeamRole(role)) throw new Error("unknown team role");
+    await v1.addTeamMember(teamId, userId, role);
+    refresh(teamId);
+    return { ok: true, data: null };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+export async function changeTeamRole(teamId: string, userId: string, role: string): Promise<Result> {
+  try {
+    await requireOrg();
+    if (!isTeamRole(role)) throw new Error("unknown team role");
+    await v1.setTeamMemberRole(teamId, userId, role);
     refresh(teamId);
     return { ok: true, data: null };
   } catch (e) {

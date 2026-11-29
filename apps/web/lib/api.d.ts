@@ -527,6 +527,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/teams/{team_id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["set_team_member_role_api_v1_teams__team_id__members__user_id__put"];
+        post?: never;
+        delete: operations["remove_team_member_api_v1_teams__team_id__members__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/members/{user_id}": {
         parameters: {
             query?: never;
@@ -554,22 +570,6 @@ export interface paths {
         put: operations["update_team_api_v1_teams__team_id__put"];
         post?: never;
         delete: operations["delete_team_api_v1_teams__team_id__delete"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/teams/{team_id}/members/{user_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete: operations["remove_team_member_api_v1_teams__team_id__members__user_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3591,6 +3591,7 @@ export interface components {
         };
         AccessCatalog: {
             roles: components["schemas"]["RoleInfo"][];
+            team_roles: components["schemas"]["RoleInfo"][];
             permissions: components["schemas"]["PermissionInfo"][];
             scopes: components["schemas"]["ScopeInfo"][];
             default_scopes: string[];
@@ -4269,6 +4270,7 @@ export interface components {
         CreateProjectRequest: {
             name: string;
             description: string | null;
+            team_id?: string | null;
         };
         CreateTeamRequest: {
             name: string;
@@ -4791,6 +4793,7 @@ export interface components {
             login?: string | null;
             host_kind?: string | null;
             teams: string[];
+            team_roles: components["schemas"]["TeamRole"][];
             role?: string | null;
             status: string;
             expires_at: string;
@@ -4803,6 +4806,7 @@ export interface components {
         InviteRequest: {
             email: string;
             role: string;
+            teams: components["schemas"]["TeamSeat"][];
             team_ids: string[];
         };
         IssueTokenRequest: {
@@ -4931,6 +4935,7 @@ export interface components {
             project?: components["schemas"]["Named"] | null;
             app?: components["schemas"]["app__schemas__common__AppRef"] | null;
             min_client_version?: string | null;
+            teams: components["schemas"]["TeamRole"][];
         };
         MemberAdded: {
             user_id: string;
@@ -4942,6 +4947,7 @@ export interface components {
             email: string;
             role: string;
             role_label: string;
+            teams: components["schemas"]["TeamRole"][];
         };
         MemberUpdate: {
             role: string;
@@ -5065,6 +5071,7 @@ export interface components {
                 [key: string]: boolean;
             };
             grantable_scopes: string[];
+            teams: components["schemas"]["TeamRole"][];
         };
         OrganizationUpdate: {
             name?: string | null;
@@ -5226,6 +5233,10 @@ export interface components {
             created_at?: string | null;
             updated_at?: string | null;
             tearing_down: boolean;
+            role?: string | null;
+            permissions: {
+                [key: string]: boolean;
+            };
         };
         ProjectSecurity: {
             scanned_at?: string | null;
@@ -5681,11 +5692,23 @@ export interface components {
         };
         TeamMemberAdd: {
             user_id: string;
+            role: string;
+        };
+        TeamMemberRole: {
+            role: string;
         };
         TeamMemberRow: {
             userId: string;
             name: string;
             email: string;
+            role: string;
+            role_label: string;
+        };
+        TeamRole: {
+            id: string;
+            name: string;
+            role: string;
+            role_label: string;
         };
         TeamRow: {
             id: string;
@@ -5694,6 +5717,10 @@ export interface components {
             description?: string | null;
             members: components["schemas"]["TeamMemberRow"][];
             projects: components["schemas"]["Named"][];
+        };
+        TeamSeat: {
+            team_id: string;
+            role: string;
         };
         TeamUpdate: {
             name: string;
@@ -6970,6 +6997,72 @@ export interface operations {
             };
         };
     };
+    set_team_member_role_api_v1_teams__team_id__members__user_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                team_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TeamMemberRole"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ok"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_team_member_api_v1_teams__team_id__members__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                team_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     remove_member_api_v1_members__user_id__delete: {
         parameters: {
             query?: never;
@@ -7079,36 +7172,6 @@ export interface operations {
             };
             path: {
                 team_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    remove_team_member_api_v1_teams__team_id__members__user_id__delete: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Organization"?: string | null;
-            };
-            path: {
-                team_id: string;
-                user_id: string;
             };
             cookie?: never;
         };

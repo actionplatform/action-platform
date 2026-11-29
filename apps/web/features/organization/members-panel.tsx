@@ -9,11 +9,14 @@ import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { Cell, DataTable, Inline, type PageState } from "@/components/ui/data-table";
 import { type Role, type RoleInfo } from "@/lib/permissions";
+import { type RoleOption as TeamRoleOption } from "./team-role-select";
+import { type SeatTeam, type Seats, TeamSeats } from "./team-seats";
 import { addMember, changeRole, inviteMember, kickMember, resendInvitation, revokeInvitation, type InvitationSent } from "./actions";
 import { invitationEmail, invitationEmailNotice } from "./invitation-email";
 
-type Member = { id: string; userId: string; name: string; email: string; role: string };
-type Pending = { id: string; email: string | null; login: string | null; teams: string[]; role: string | null; inviter: string; expiresAt: string; emailState: string; emailError: string | null };
+type MemberTeam = { id: string; name: string; role: string; roleLabel: string };
+type Member = { id: string; userId: string; name: string; email: string; role: string; teams: MemberTeam[] };
+type Pending = { id: string; email: string | null; login: string | null; teams: string[]; teamRoles: MemberTeam[]; role: string | null; inviter: string; expiresAt: string; emailState: string; emailError: string | null };
 
 type RoleOption = { value: string; label: string; hint: string };
 
@@ -21,7 +24,7 @@ function roleOptions(roles: RoleInfo[]): RoleOption[] {
   return roles.map((r) => ({ value: r.id, label: r.label, hint: r.description }));
 }
 
-export function MembersPanel({ org, members, paging, invitations, me, canManage, origin, roles }: { org: { name: string; slug: string }; members: Member[]; paging: PageState; invitations: Pending[]; me: string; canManage: boolean; origin: string; roles: RoleInfo[] }) {
+export function MembersPanel({ org, members, paging, invitations, me, canManage, origin, roles, teams, teamRoles }: { org: { name: string; slug: string }; members: Member[]; paging: PageState; invitations: Pending[]; me: string; canManage: boolean; origin: string; roles: RoleInfo[]; teams: SeatTeam[]; teamRoles: TeamRoleOption[] }) {
   const ROLE_OPTIONS = roleOptions(roles);
   const [inviting, setInviting] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -31,9 +34,16 @@ export function MembersPanel({ org, members, paging, invitations, me, canManage,
 
   const role = (m: Member) =>
     canManage ? (
-      <Select size="sm" className="w-36" aria-label={`Role of ${m.name}`} value={m.role === "member" ? "developer" : m.role} disabled={pending} options={ROLE_OPTIONS} onChange={(v) => start(async () => { setError(null); const r = await changeRole(m.id, v as Role); if (!r.ok) setError(r.error); })} />
+      <Select size="sm" className="w-36" aria-label={`Role of ${m.name}`} value={m.role} disabled={pending} options={ROLE_OPTIONS} onChange={(v) => start(async () => { setError(null); const r = await changeRole(m.id, v as Role); if (!r.ok) setError(r.error); })} />
     ) : (
-      <Badge>{m.role}</Badge>
+      <Badge>{ROLE_OPTIONS.find((o) => o.value === m.role)?.label ?? m.role}</Badge>
+    );
+
+  const memberTeams = (m: Member) =>
+    m.role === "member" ? (
+      m.teams.length ? <Cell muted title={m.teams.map(teamLabel).join(", ")}>{m.teams.map(teamLabel).join(", ")}</Cell> : <Cell muted>No team</Cell>
+    ) : (
+      <Cell muted>Every project</Cell>
     );
 
   return (
@@ -50,9 +60,10 @@ export function MembersPanel({ org, members, paging, invitations, me, canManage,
         action={canManage ? <><Button size="sm" variant="outline" onClick={() => setInviting(true)}><Link2 className="size-3.5" strokeWidth={2} /> Copy invite link</Button><Button size="sm" onClick={() => setAdding(true)}><UserPlus className="size-3.5" strokeWidth={2} /> Add member</Button></> : undefined}
         empty={{ icon: UserPlus, title: "No members yet", text: "Add a member or share the invite link." }}
         columns={[
-          { key: "member", label: "Member", width: 34, render: (m) => <Inline><span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-background text-[11px] font-semibold">{initials(m.name || m.email)}</span><Cell className="font-medium">{m.name}</Cell>{m.userId === me && <Badge className="h-5 shrink-0 px-1.5 text-[11px]">You</Badge>}</Inline> },
-          { key: "email", label: "Email", width: 36, hideBelow: "lg", render: (m) => <Cell muted title={m.email}>{m.email}</Cell> },
-          { key: "role", label: "Role", width: 22, render: role },
+          { key: "member", label: "Member", width: 26, render: (m) => <Inline><span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-background text-[11px] font-semibold">{initials(m.name || m.email)}</span><Cell className="font-medium">{m.name}</Cell>{m.userId === me && <Badge className="h-5 shrink-0 px-1.5 text-[11px]">You</Badge>}</Inline> },
+          { key: "email", label: "Email", width: 24, hideBelow: "lg", render: (m) => <Cell muted title={m.email}>{m.email}</Cell> },
+          { key: "role", label: "Role", width: 20, render: role },
+          { key: "teams", label: "Teams and roles", width: 22, hideBelow: "md", render: memberTeams },
           { key: "actions", label: "Actions", width: 8, actions: true, render: (m) => canManage ? <button type="button" title="Remove member" aria-label={`Remove ${m.name}`} disabled={pending || m.userId === me} onClick={() => setRemoving(m)} className={buttonVariants({ variant: "ghost", size: "icon" })}><UserMinus className="size-4" strokeWidth={1.75} /></button> : null },
         ]}
       />
@@ -65,16 +76,16 @@ export function MembersPanel({ org, members, paging, invitations, me, canManage,
           empty={{ icon: Mail, title: "No invitations" }}
           columns={[
             { key: "email", label: "Email or login", width: 24, render: (i) => <Inline>{i.email ? <Mail className="size-4 shrink-0 text-secondary" strokeWidth={1.75} /> : <AtSign className="size-4 shrink-0 text-secondary" strokeWidth={1.75} />}<Cell>{i.email ?? i.login}</Cell></Inline> },
-            { key: "role", label: "Role", width: 12, render: (i) => <Cell muted>{i.role ?? "member"}</Cell> },
+            { key: "role", label: "Role", width: 12, render: (i) => <Cell muted>{ROLE_OPTIONS.find((o) => o.value === (i.role ?? "member"))?.label ?? i.role}</Cell> },
             { key: "email-sent", label: "Email", width: 14, hideBelow: "md", render: (i) => <EmailStatus invitation={i} /> },
-            { key: "teams", label: "Teams on joining", width: 16, hideBelow: "lg", render: (i) => <Cell muted title={i.teams.join(", ")}>{i.teams.length ? i.teams.join(", ") : "—"}</Cell> },
+            { key: "teams", label: "Teams on joining", width: 16, hideBelow: "lg", render: (i) => { const label = i.teamRoles.length ? i.teamRoles.map(teamLabel).join(", ") : i.teams.join(", "); return <Cell muted title={label}>{label || "—"}</Cell>; } },
             { key: "by", label: "Invited by", width: 14, hideBelow: "lg", render: (i) => <Cell muted title={i.inviter}>{i.inviter}</Cell> },
             { key: "expires", label: "Expires", width: 12, hideBelow: "md", render: (i) => <Cell muted>{new Date(i.expiresAt).toLocaleDateString()}</Cell> },
             { key: "actions", label: "Actions", width: 18, actions: true, render: (i) => <InvitationActions invitation={i} origin={origin} canManage={canManage} onError={setError} /> },
           ]}
         />
       )}
-      <InviteDialog open={inviting} onClose={() => setInviting(false)} origin={origin} org={org} roles={roles} />
+      <InviteDialog open={inviting} onClose={() => setInviting(false)} origin={origin} org={org} roles={roles} teams={teams} teamRoles={teamRoles} />
       <AddMemberDialog open={adding} onClose={() => setAdding(false)} org={org} roles={roles} />
       <ConfirmDialog
         open={removing !== null}
@@ -88,6 +99,10 @@ export function MembersPanel({ org, members, paging, invitations, me, canManage,
       />
     </div>
   );
+}
+
+function teamLabel(t: MemberTeam): string {
+  return `${t.name} (${t.roleLabel})`;
 }
 
 function inviteUrl(origin: string, id: string) {
@@ -125,16 +140,18 @@ function InvitationActions({ invitation, origin, canManage, onError }: { invitat
   );
 }
 
-function InviteDialog({ open, onClose, origin, org, roles }: { open: boolean; onClose: () => void; origin: string; org: { name: string }; roles: RoleInfo[] }) {
+function InviteDialog({ open, onClose, origin, org, roles, teams, teamRoles }: { open: boolean; onClose: () => void; origin: string; org: { name: string }; roles: RoleInfo[]; teams: SeatTeam[]; teamRoles: TeamRoleOption[] }) {
   const ROLE_OPTIONS = roleOptions(roles);
   const [email, setEmail] = useState("");
-  const [role, setRole] = useState<Role>("developer");
+  const [role, setRole] = useState<Role>("member");
+  const [seats, setSeats] = useState<Seats>({});
   const [link, setLink] = useState<string | null>(null);
   const [sent, setSent] = useState<InvitationSent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  const close = () => { if (pending) return; onClose(); setLink(null); setSent(null); setEmail(""); setRole("developer"); setError(null); };
+  const close = () => { if (pending) return; onClose(); setLink(null); setSent(null); setEmail(""); setRole("member"); setSeats({}); setError(null); };
+  const needsTeam = role === "member" && Object.keys(seats).length === 0;
 
   return (
     <Dialog
@@ -142,7 +159,7 @@ function InviteDialog({ open, onClose, origin, org, roles }: { open: boolean; on
       onClose={close}
       title={`Invite to ${org.name}`}
       description="Creates a link bound to the email, valid for 7 days. When the instance has email set up, the person also receives it by email; the link can always be shared by hand."
-      footer={link ? <Button onClick={close}>Done</Button> : <><Button variant="ghost" onClick={close} disabled={pending}>Cancel</Button><Button disabled={pending || !email.trim()} onClick={() => start(async () => { setError(null); const r = await inviteMember(email, role); if (r.ok) { setLink(inviteUrl(origin, r.data.id)); setSent(r.data); } else setError(r.error); })}>{pending ? "Creating…" : "Create invitation"}</Button></>}
+      footer={link ? <Button onClick={close}>Done</Button> : <><Button variant="ghost" onClick={close} disabled={pending}>Cancel</Button><Button disabled={pending || !email.trim() || needsTeam} onClick={() => start(async () => { setError(null); const r = await inviteMember(email, role, Object.entries(seats).map(([teamId, seat]) => ({ teamId, role: seat }))); if (r.ok) { setLink(inviteUrl(origin, r.data.id)); setSent(r.data); } else setError(r.error); })}>{pending ? "Creating…" : "Create invitation"}</Button></>}
     >
       {link ? (
         <div className="space-y-3">
@@ -158,6 +175,12 @@ function InviteDialog({ open, onClose, origin, org, roles }: { open: boolean; on
             <Select value={role} onChange={(v) => setRole(v as Role)} options={ROLE_OPTIONS} />
           </label>
           <p className="text-xs text-muted-foreground">{ROLE_OPTIONS.find((o) => o.value === role)?.hint}</p>
+          {role === "member" && (
+            <div className="space-y-1.5">
+              <span className="block text-xs text-secondary">Teams and team roles</span>
+              <TeamSeats teams={teams} roles={teamRoles} seats={seats} onChange={setSeats} />
+            </div>
+          )}
           {error && <div className="rounded-md border border-foreground px-3 py-2 text-sm">{error}</div>}
         </div>
       )}
@@ -170,11 +193,11 @@ function AddMemberDialog({ open, onClose, org, roles }: { open: boolean; onClose
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState<Role>("developer");
+  const [role, setRole] = useState<Role>("member");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  const close = () => { if (pending) return; onClose(); setName(""); setEmail(""); setPassword(""); setRole("developer"); setError(null); };
+  const close = () => { if (pending) return; onClose(); setName(""); setEmail(""); setPassword(""); setRole("member"); setError(null); };
   const canSubmit = email.trim() && (name.trim() && password.length >= 8 || !name.trim() && !password);
 
   return (
@@ -194,6 +217,7 @@ function AddMemberDialog({ open, onClose, org, roles }: { open: boolean; onClose
         <label className="block text-sm"><span className="mb-1 block text-xs text-secondary">Role</span>
           <Select value={role} onChange={(v) => setRole(v as Role)} options={ROLE_OPTIONS} />
         </label>
+        {role === "member" && <p className="text-xs text-muted-foreground">A member joins the General team as a developer. Change their team and role under Teams.</p>}
         {error && <div className="rounded-md border border-foreground px-3 py-2 text-sm">{error}</div>}
       </div>
     </Dialog>

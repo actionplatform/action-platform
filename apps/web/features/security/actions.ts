@@ -2,14 +2,15 @@
 
 import { failed, type Result } from "@/lib/result";
 import { refreshProject } from "@/lib/revalidate";
+import { projectGrants } from "@/lib/projects";
 import { requireOrg } from "@/lib/session";
 import { canAcceptRisk, canOpenFixPr, canScan } from "./access";
 import { security } from "./api";
 import type { Filter, FixJob, FixQueued, RiskInput } from "./types";
 
 export async function scanProject(projectId: string): Promise<Result> {
-  const { session } = await requireOrg();
-  if (!canScan(session.grants)) return { ok: false, error: "You do not have permission to scan this project." };
+  await requireOrg();
+  if (!canScan(await projectGrants(projectId))) return { ok: false, error: "You do not have permission to scan this project." };
   try {
     await security.scan(projectId);
     refreshProject(projectId);
@@ -30,8 +31,8 @@ export async function fixPrompt(projectId: string, filter: Filter, vuln?: string
 }
 
 export async function acceptRisk(projectId: string, input: RiskInput): Promise<Result> {
-  const { session } = await requireOrg();
-  if (!canAcceptRisk(session.grants)) return { ok: false, error: "You do not have permission to accept a risk." };
+  await requireOrg();
+  if (!canAcceptRisk(await projectGrants(projectId))) return { ok: false, error: "You do not have permission to accept a risk." };
   if (!input.reason.trim() || !input.until) return { ok: false, error: "Give a reason and an end date." };
   try {
     await security.accept(projectId, { ...input, reason: input.reason.trim() });
@@ -43,8 +44,8 @@ export async function acceptRisk(projectId: string, input: RiskInput): Promise<R
 }
 
 export async function openFixPr(projectId: string, appId: string): Promise<Result<FixQueued>> {
-  const { session } = await requireOrg();
-  if (!canOpenFixPr(session.grants)) return { ok: false, error: "You do not have permission to open a pull request." };
+  await requireOrg();
+  if (!canOpenFixPr(await projectGrants(projectId))) return { ok: false, error: "You do not have permission to open a pull request." };
   try {
     return { ok: true, data: await security.openFix(projectId, appId) };
   } catch (e) {
