@@ -26,6 +26,7 @@ from action_platform.core.vulnerabilities.packages import NPM
 from action_platform.core.vulnerabilities.toolchain import Toolchain
 from app.core.db.database import Database
 from app.core.db.models import App, Deployment, Organization, Project, Release
+from app.core.db.models.deployments import SHIPPED_STATUSES
 from app.core.shared.clock import now
 from app.core.shared.urls import GitUrl
 from app.repositories.configuration.config_store import ConfigStore
@@ -66,13 +67,13 @@ class Outcome:
 
 
 def deployed(db: Any, app_id: str) -> dict[str, tuple[str, str | None]]:
-    """Each scope the app was deployed to with success, and the version and tag it runs now."""
+    """Each scope the app was deployed to and shipped (success, verified or unverified), and the version and tag it runs now."""
     rows = db.execute(
         select(Deployment.stage, Deployment.version, Release.tag)
         .outerjoin(Release, Release.id == Deployment.release_id)
         .where(
             Deployment.app_id == app_id,
-            Deployment.status == "success",
+            Deployment.status.in_(SHIPPED_STATUSES),
             Deployment.stage.is_not(None),
         )
         .order_by(Deployment.finished_at.desc(), Deployment.started_at.desc())

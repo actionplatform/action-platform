@@ -40,7 +40,7 @@ class StatusTest(SecurityCase):
                 )
             )
 
-    def ship(self, tag: str, at: datetime) -> None:
+    def ship(self, tag: str, at: datetime, status: str = "success") -> None:
         from app.core.db.models import Deployment
 
         with self.app.state.db.session() as s:
@@ -53,7 +53,7 @@ class StatusTest(SecurityCase):
                     stage="prod",
                     version=tag.lstrip("v"),
                     release_id=f"r-{tag}",
-                    status="success",
+                    status=status,
                     executor="platform",
                     external_ref=f"prod-{tag}",
                     started_at=at,
@@ -142,6 +142,60 @@ class StatusTest(SecurityCase):
 
         self.release("v1.1.0", datetime(2026, 11, 20))
         self.ship("v1.1.0", datetime(2026, 11, 21))
+
+        with self.app.state.db.session() as s:
+            jobs = s.query(Job).filter(Job.kind == "security_scan").all()
+
+        self.assertEqual([(j.app_id, j.status) for j in jobs], [("a1", "queued")])
+
+    def test_a_verified_deploy_fixes_it(self):
+        self.scan()
+        self.merge_fix()
+        self.release("v1.1.0", datetime(2026, 11, 20))
+        self.ship("v1.1.0", datetime(2026, 11, 21), "verified")
+        self.scan()
+
+        self.assertIsNone(self.axios())
+        self.assertEqual(self.axios("fixed")["status"], "fixed")
+
+    def test_the_latest_verified_deploy_wins_over_an_older_success(self):
+        from app.services.security.scan import deployed
+
+        self.release("v1.1.0", datetime(2026, 11, 20))
+        self.ship("v1.1.0", datetime(2026, 11, 21), "verified")
+
+        with self.app.state.db.session() as s:
+            self.assertEqual(deployed(s, "a1")["prod"][0], "1.1.0")
+
+    def test_an_unverified_deploy_counts_as_running(self):
+        from app.services.security.scan import deployed
+
+        self.release("v1.1.0", datetime(2026, 11, 20))
+        self.ship("v1.1.0", datetime(2026, 11, 21), "unverified")
+
+        with self.app.state.db.session() as s:
+            self.assertEqual(deployed(s, "a1")["prod"][0], "1.1.0")
+
+    def test_a_failed_deploy_is_not_running(self):
+        from app.services.security.scan import deployed
+
+        self.release("v1.1.0", datetime(2026, 11, 20))
+        self.ship("v1.1.0", datetime(2026, 11, 21), "failure")
+
+        with self.app.state.db.session() as s:
+            self.assertEqual(deployed(s, "a1")["prod"][0], "1.0.0")
+
+    def test_a_status_change_to_verified_queues_a_scan(self):
+        from app.core.db.models import Deployment, Job
+
+        self.release("v1.1.0", datetime(2026, 11, 20))
+        self.ship("v1.1.0", datetime(2026, 11, 21), "running")
+
+        with self.app.state.db.session() as s:
+            s.query(Job).delete()
+
+        with self.app.state.db.session() as s:
+            s.get(Deployment, "d-prod-v1.1.0").status = "verified"
 
         with self.app.state.db.session() as s:
             jobs = s.query(Job).filter(Job.kind == "security_scan").all()

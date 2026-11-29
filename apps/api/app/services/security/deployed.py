@@ -10,6 +10,7 @@ from sqlalchemy import event, inspect
 
 from app.core.db.database import Database
 from app.core.db.models import App, Deployment, Project
+from app.core.db.models.deployments import SHIPPED_STATUSES
 from app.core.shared.clock import now
 from app.services.jobs.queue import JobQueue
 from app.services.security.sweep import SCAN, scan_payload
@@ -20,11 +21,15 @@ log = logging.getLogger(__name__)
 
 
 def deployed_apps(session: Any) -> set[str]:
-    """The apps whose deployment turned successful in what `session` is flushing."""
+    """The apps whose deployment entered a shipped status in what `session` is flushing."""
     found = set()
 
     for row in [*session.new, *session.dirty]:
-        if not isinstance(row, Deployment) or row.status != "success" or not row.stage:
+        if (
+            not isinstance(row, Deployment)
+            or row.status not in SHIPPED_STATUSES
+            or not row.stage
+        ):
             continue
 
         if row in session.new or inspect(row).attrs.status.history.has_changes():

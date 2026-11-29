@@ -13,13 +13,14 @@ from action_platform.core.exception import ActionPlatformError
 from action_platform.core.flow import gitflow
 from action_platform.core.targets import TargetSpec
 from app.core.db.models import App, Deployment, Job, JobLog, Release
+from app.core.db.models.deployments import SHIPPED_STATUSES
 from app.core.errors import NotFound
 from app.repositories.releases import ReadinessStore, verdict
 from app.services.briefs import Brief, compact, day, fence, plural, repo_of
 from app.services.ci.pipelines import Pipelines
 
 FAILED = ("failure", "rolled_back")
-SUCCEEDED = ("success", "verified")
+SUCCEEDED = SHIPPED_STATUSES
 JOB_LINES = 80
 CI_LINES = 120
 TAIL_BYTES = 16 * 1024

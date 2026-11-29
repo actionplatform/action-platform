@@ -19,6 +19,7 @@ from action_platform.core.targets import TargetSpec
 from action_platform.core.vulnerabilities.packages import compare
 from app.core.auth.crypto import Sealer
 from app.core.db.models import App, Deployment, Release, Scope
+from app.core.db.models.deployments import SHIPPED_STATUSES
 from app.core.errors import NotFound
 from app.core.shared.urls import GitUrl
 from app.repositories.releases.store import tag_of
@@ -30,7 +31,7 @@ from app.services.workspace.host import host_reader
 
 log = logging.getLogger(__name__)
 
-SHIPPED = ("verified", "success")
+SHIPPED = SHIPPED_STATUSES
 NAMED = ("list_deployments", "list_scopes", "rollback", "job_status", "diagnose")
 EARLIER = 5
 NOTE_LINES = 8
