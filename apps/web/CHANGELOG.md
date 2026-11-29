@@ -1,3 +1,8 @@
+## v0.61.0 — 2026-11-29
+
+### Features
+- **web:** Fix with AI on every open finding and on an existing fix pull request (#1218, #1220)
+
 ## v0.60.0 — 2026-11-29
 
 ### Features
