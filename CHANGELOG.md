@@ -1,3 +1,12 @@
+## v0.54.0 — 2026-11-29
+
+### Features
+- **core:** per-team roles: a member's permissions on a project are their role in the team that owns it (#1215)
+- **mcp:** team roles in `whoami`, invitations and team tools; `set_team_member_role` and `create_project` with `team_id` (#1226)
+
+### Fixes
+- **core:** name the token's sub, the role and the connect stack's Organizations when AWS denies the assume (#1234)
+
 ## v0.53.0 — 2026-11-29
 
 ### Features
