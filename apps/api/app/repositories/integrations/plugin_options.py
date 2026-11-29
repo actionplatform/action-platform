@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection
+
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session as DbSession
 
@@ -16,17 +18,20 @@ class PluginOptionStore:
     def every(self) -> list[PluginOption]:
         return list(self.db.scalars(select(PluginOption)))
 
-    def has_any(self, organization_id: str, plugin: str) -> bool:
-        return (
-            self.db.scalar(
-                select(PluginOption.key)
+    def configured(self, organization_id: str, plugins: Collection[str]) -> set[str]:
+        """The plugins among `plugins` that keep at least one option of their own for `organization_id`."""
+        if not plugins:
+            return set()
+
+        return set(
+            self.db.scalars(
+                select(PluginOption.plugin)
                 .where(
                     PluginOption.organization_id == organization_id,
-                    PluginOption.plugin == plugin,
+                    PluginOption.plugin.in_(plugins),
                 )
-                .limit(1)
+                .distinct()
             )
-            is not None
         )
 
     def get(self, organization_id: str, plugin: str, key: str) -> PluginOption | None:

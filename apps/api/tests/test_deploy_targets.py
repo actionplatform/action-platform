@@ -9,6 +9,8 @@ import tomllib
 from action_platform.abc import Option, Plugin
 from action_platform.core.scaffold.catalog import Cloud, Matrix
 from action_platform.plugins import registry
+from action_platform.plugins.state import PluginState
+from app.services.deploy_targets import providers
 from tests.support import seat_everywhere
 from tests.test_access import GateCase
 
@@ -36,14 +38,16 @@ class DeployTargetsTest(GateCase):
         from app.repositories.configuration.config_store import ConfigStore
 
         registry.reset()
+        providers.reset()
         self.addCleanup(registry.reset)
+        self.addCleanup(providers.reset)
         loaded = registry.Loaded(Vault(), "apx-vault", "0.1.0")
         for patcher in (
             mock.patch.object(
                 registry.Plugins, "find", staticmethod(lambda known=None: [loaded])
             ),
             mock.patch(
-                "app.services.deploy_targets.service.module.load_deploy_targets",
+                "app.services.deploy_targets.providers.module.load_deploy_targets",
                 return_value={"vault": object},
             ),
         ):
@@ -138,6 +142,54 @@ class DeployTargetsTest(GateCase):
 
         self.assertTrue(kinds["vault"]["connected"])
         self.assertIsNone(kinds["vault"]["reason"])
+
+    def test_the_providers_load_once_until_the_registry_changes(self):
+        with mock.patch(
+            "app.services.deploy_targets.providers.module.load_deploy_targets",
+            return_value={"vault": object},
+        ) as load:
+            for _ in range(3):
+                self.client.get(BASE, headers=self.h())
+
+            self.assertEqual(load.call_count, 1)
+
+            with mock.patch.object(PluginState, "stamp", return_value=5.0):
+                self.client.get(BASE, headers=self.h())
+                self.client.get(BASE, headers=self.h())
+
+            self.assertEqual(load.call_count, 2)
+
+    def test_the_owners_of_many_plugins_cost_one_query(self):
+        from sqlalchemy import event
+
+        from app.services.integrations.plugins import DbOptions
+        from app.services.integrations.plugins.connections import PLATFORM, owners_of
+
+        DbOptions(
+            self.app.state.db, "vault", self.org["id"], self.app.state.sealer
+        ).set("url", "https://vault.example.com")
+        statements: list[str] = []
+
+        def record(conn, cursor, statement, *rest):
+            statements.append(statement)
+
+        event.listen(self.app.state.db.engine, "before_cursor_execute", record)
+        self.addCleanup(
+            event.remove, self.app.state.db.engine, "before_cursor_execute", record
+        )
+
+        with self.app.state.db.session() as db:
+            owners = owners_of(db, ["vault", "b", "c", "d"], self.org["id"])
+
+        plugin_queries = [s for s in statements if "plugin_option" in s]
+
+        self.assertEqual(len(plugin_queries), 1)
+        self.assertEqual(owners["vault"], self.org["id"])
+        self.assertEqual({owners[k] for k in "bcd"}, {None})
+        self.assertEqual(
+            owners_of(self.app.state.db.sessions(), ["vault"], PLATFORM),
+            {"vault": PLATFORM},
+        )
 
     def test_an_overlay_no_plugin_deploys_is_listed_disabled_with_the_reason(self):
         kinds = {
