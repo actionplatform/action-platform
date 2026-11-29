@@ -6,7 +6,6 @@ from action_platform.core.access import (
     ROLES,
     TEAM_ROLES,
     can,
-    normalize_role,
 )
 from app.core.auth.passwords import hash_password
 from app.core.db.models import (
@@ -38,49 +37,50 @@ from app.services.auth.errors import (
 
 class Organizations(AuthBase):
     def organizations_of(self, user_id: str) -> list[Organization]:
-        rows = self.db.execute(
-            select(Organization)
-            .join(Member, Member.organization_id == Organization.id)
-            .where(Member.user_id == user_id)
-            .order_by(Organization.name)
-        ).scalars()
-
-        return list(rows)
+        return [
+            organization
+            for organization, _ in OrganizationRepository(self.db).organizations_of(
+                user_id
+            )
+        ]
 
     def role_in(self, user_id: str, organization_id: str | None) -> str | None:
         if not organization_id:
             return None
 
-        return normalize_role(
-            self.db.scalar(
-                select(Member.role).where(
-                    Member.user_id == user_id, Member.organization_id == organization_id
-                )
-            )
-        )
+        return OrganizationRepository(self.db).role_in(user_id, organization_id)
 
     def identity_of(self, session: Session) -> Identity:
-        user = self.db.get(User, session.user_id)
+        return self.identity_among(
+            session, OrganizationRepository(self.db).organizations_of(session.user_id)
+        )
+
+    def identity_among(
+        self, session: Session, organizations: list[tuple[Organization, str | None]]
+    ) -> Identity:
+        """The identity of `session` given the organizations its user belongs to, with the role in each; the first one becomes active when the session has none of them."""
+        user = session.user
 
         if user is None:
             raise Unauthenticated()
 
-        organizations = self.organizations_of(user.id)
-        organization = next(
-            (o for o in organizations if o.id == session.active_organization_id), None
+        active = next(
+            (
+                pair
+                for pair in organizations
+                if pair[0].id == session.active_organization_id
+            ),
+            None,
         )
 
-        if organization is None and organizations:
-            organization = organizations[0]
-            session.active_organization_id = organization.id
+        if active is None and organizations:
+            active = organizations[0]
+            session.active_organization_id = active[0].id
             self.db.flush()
 
-        return Identity(
-            user,
-            session,
-            organization,
-            self.role_in(user.id, organization.id) if organization else None,
-        )
+        organization, role = active if active else (None, None)
+
+        return Identity(user, session, organization, role)
 
     def set_active_organization(
         self, session: Session, organization_id: str

@@ -69,7 +69,7 @@ class Sessions(AuthBase):
             return None
 
         moment = now()
-        user = self.db.get(User, session.user_id)
+        user = session.user
 
         if session.expires_at < moment or user is None or user.disabled_at is not None:
             self.db.delete(session)

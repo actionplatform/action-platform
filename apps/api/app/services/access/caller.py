@@ -211,8 +211,8 @@ def resolve_caller(
     if session is None:
         return None
 
-    identity = auth.identity_of(session)
-    organizations = directory.organizations_of(identity.user.id)
+    organizations = directory.organizations_of(session.user_id)
+    identity = auth.identity_among(session, organizations)
 
     return Caller(
         user=identity.user,
