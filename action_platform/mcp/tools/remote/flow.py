@@ -129,3 +129,15 @@ def register(mcp: Any, remote: Remote) -> None:
         GitHub and GitLab only.
         """
         return remote.merge_pr(id, number, dry_run)
+
+    @tool(mcp, annotations=REACHES_OUT)
+    def create_issue(
+        id: AppId,
+        title: str,
+        body: str = "",
+        labels: Annotated[
+            list[str] | None, Field(description="Labels the repository already has")
+        ] = None,
+    ) -> schemas.IssueCreated:
+        """Open an issue on the app's GitHub or GitLab repository with the platform's credentials; needs app.flow. Its `number` is the `code` start_branch takes. Confirm the title and body with the user first."""
+        return remote.create_issue(id, title, body, labels)

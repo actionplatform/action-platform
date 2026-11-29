@@ -61,6 +61,11 @@ class MergePreview(Open):
     merge_sha: str | None = None
 
 
+class IssueCreated(BaseModel):
+    number: int
+    url: str
+
+
 class ReleasePlan(BaseModel):
     current: str
     next: str

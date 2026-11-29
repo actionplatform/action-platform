@@ -75,7 +75,8 @@ role and the token's scope allow. invite_member emails the link when the
 platform has SMTP; otherwise hand the person its link. Every app is a repository the platform has cloned:
 sync_app before auditing, editing or releasing so the clone is current.
 
-Work follows git-flow: start_branch, then write_manifest / set_cloud /
+Work follows git-flow: create_issue when the work has no issue yet (its
+number is the code), start_branch, then write_manifest / set_cloud /
 add_service, then commit_changes (which can create the branch and open the
 pull request in one call), or propose_pull_request + open_pull_request.
 merge_pull_request merges it once CI is green, the reviews are in, it is
