@@ -135,6 +135,16 @@ class SecurityView:
 
         return out
 
+    def fix_pr(self, app: App, number: int) -> PullRequest | None:
+        """The open fix pull request `number` of `app`: one of the platform's own, or a dependency bot's."""
+        return next(
+            (p for p in self._fix_prs([app]).get(app.id, []) if p.number == number),
+            None,
+        )
+
+    def fix_pr_numbers(self, app: App) -> list[int]:
+        return sorted(p.number for p in self._fix_prs([app]).get(app.id, []))
+
     def platform_fix_pr(self, app_id: str) -> PullRequest | None:
         """The open pull request the platform's `security_fix` job opened for the app, the newest when there are several."""
         return next(

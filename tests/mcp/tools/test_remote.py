@@ -256,14 +256,21 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         "fix_with_ai",
         {"project": "shop", "app": "orders", "kind": "security"},
         "fix_with_ai",
-        ("p1", "d1", "security_fix_ai", None, "", None),
+        ("p1", "d1", "security_fix_ai", None, "", None, None),
+        {},
+    ),
+    (
+        "fix_with_ai",
+        {"project": "shop", "app": "orders", "kind": "security", "pull_request": 77},
+        "fix_with_ai",
+        ("p1", "d1", "security_fix_ai", None, "", 77, None),
         {},
     ),
     (
         "fix_with_ai",
         {"project": "p1", "app": "a1", "kind": "ci", "run": 12, "job": "ci.yml"},
         "fix_with_ai",
-        ("p1", "d1", "ci_fix_ai", 12, "ci.yml", None),
+        ("p1", "d1", "ci_fix_ai", 12, "ci.yml", None, None),
         {},
     ),
     (
@@ -683,6 +690,16 @@ class RemoteToolsTest(TempCase):
                 "names the failed run",
             ),
             ({"project": "shop", "app": "nope", "kind": "security"}, "list_apps"),
+            (
+                {
+                    "project": "shop",
+                    "app": "orders",
+                    "kind": "ci",
+                    "run": 3,
+                    "pull_request": 77,
+                },
+                "applies to kind=security",
+            ),
         ):
             with self.subTest(args=args):
                 with self.assertRaises(ToolError) as caught:

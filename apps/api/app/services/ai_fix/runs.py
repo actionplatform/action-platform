@@ -8,7 +8,13 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 
-from app.core.db.models import AcceptedRisk, AiFixRun, App, VulnerabilityFinding
+from app.core.db.models import (
+    AcceptedRisk,
+    AiFixRun,
+    App,
+    PullRequest,
+    VulnerabilityFinding,
+)
 from app.core.errors import Conflict, NotFound
 from app.core.shared.clock import now
 from app.repositories.ai import AiStore
@@ -17,6 +23,7 @@ from app.services.ai import CI, SANDBOX, ProviderFactory, mode_of
 from app.services.ai_fix.health import SandboxHealth, sandbox_status
 from app.services.jobs.queue import USER
 from app.services.jobs.workers import Workers
+from app.services.security.view import SecurityView
 
 JOB = "ai_fix"
 MAX_ATTEMPTS = 3
@@ -79,7 +86,7 @@ def needs_relock(db: DbSession, app: App) -> list[VulnerabilityFinding]:
 
 
 def refuse_relock(db: DbSession, app: App, sandbox_ready: bool) -> None:
-    """CI mode refuses a security fix that needs a lockfile relock, and says what can make it."""
+    """CI mode refuses a security fix that needs a lockfile relock without a pull request that holds it, and says what can make it."""
     found = needs_relock(db, app)
 
     if not found:
@@ -87,16 +94,54 @@ def refuse_relock(db: DbSession, app: App, sandbox_ready: bool) -> None:
 
     names = ", ".join(sorted({f"{f.package} {f.package_version}" for f in found}))
     other = " or Fix with AI in sandbox mode (Settings › AI)" if sandbox_ready else ""
+    open_prs = SecurityView(db).fix_pr_numbers(app)
+    onto = (
+        f"; the app has open fix pull request {', '.join(f'#{n}' for n in open_prs)}, which already holds the lockfile change: start Fix with AI on it with `pull_request`"
+        if open_prs
+        else ""
+    )
 
     raise Conflict(
-        f"Fix with AI in CI mode cannot regenerate lockfiles, and the fix of {names} (a transitive dependency) needs one: use Open fix PR on the Security tab, which bumps and relocks it{other}"
+        f"Fix with AI in CI mode cannot regenerate lockfiles, and the fix of {names} (a transitive dependency) needs one: use Open fix PR on the Security tab, which bumps and relocks it{other}{onto}"
     )
 
 
-def target_of(kind: str, run: int | None = None, ci_job: str = "") -> str:
-    """What a run works on: the app's vulnerabilities, or one failed CI run."""
+def fix_pull_request(db: DbSession, app: App, number: int) -> PullRequest:
+    """The open fix pull request a run works on top of, or why it cannot."""
+    found = SecurityView(db).fix_pr(app, number)
+
+    if found is None:
+        raise Conflict(
+            f"#{number} is not an open fix pull request of {app.name}: Fix with AI on a pull request needs the app's open dependency fix"
+        )
+
+    return found
+
+
+def pull_request_brief(brief: str, pr: PullRequest) -> str:
+    return "\n".join(
+        [
+            f"# Work on top of pull request #{pr.number}",
+            "",
+            f"Your change is committed on `{pr.head}`, the branch of open pull request #{pr.number}, which already carries a dependency fix. The files you read are that branch's, its change included. Do not redo what it did: fix what it leaves. No new pull request is opened.",
+            "",
+            brief,
+        ]
+    )
+
+
+def target_of(
+    kind: str,
+    run: int | None = None,
+    ci_job: str = "",
+    pull_request: int | None = None,
+) -> str:
+    """What a run works on: the app's vulnerabilities, one fix pull request of it, or one failed CI run."""
     if kind == "ci_fix_ai":
         return f"ci:{ci_job}:{run}"
+
+    if pull_request is not None:
+        return f"{SECURITY_TARGET}:pr:{pull_request}"
 
     return SECURITY_TARGET
 
@@ -113,9 +158,10 @@ def queue_ai_fix(
     ci_job: str = "",
     ref: str = "",
     mode: str = SANDBOX,
+    pull_request: int | None = None,
 ) -> str:
     """One active run per app and target: a second start answers the run that has not ended, whether its job runs or it waits on CI."""
-    target = target_of(kind, run, ci_job)
+    target = target_of(kind, run, ci_job, pull_request)
     runs = AiFixRuns(db)
     active = runs.active(app.id, target)
 
@@ -125,7 +171,12 @@ def queue_ai_fix(
     payload = {
         "path": f"projects/{app.project_id}/apps/{app.id}/ai-fix",
         "method": "POST",
-        "body": {"kind": kind, "run": run, "job": ci_job},
+        "body": {
+            "kind": kind,
+            "run": run,
+            "job": ci_job,
+            "pull_request": pull_request,
+        },
         "registry_id": app.registry_id,
         "organization_id": organization_id,
         "project_id": app.project_id,
@@ -137,6 +188,7 @@ def queue_ai_fix(
         "brief": brief,
         "run": run,
         "ref": ref,
+        "pull_request": pull_request,
     }
     job = queue.enqueue(
         JOB,
@@ -224,7 +276,9 @@ __all__ = [
     "MAX_ATTEMPTS",
     "cancel_run",
     "check_available",
+    "fix_pull_request",
     "needs_relock",
+    "pull_request_brief",
     "queue_ai_fix",
     "refuse_relock",
     "run_of",

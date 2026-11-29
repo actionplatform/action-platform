@@ -14,6 +14,7 @@ class AiFixAPI(Resource):
         kind: str,
         run: int | None = None,
         job: str = "",
+        pull_request: int | None = None,
         organization: str | None = None,
     ) -> AiFixQueued:
         return _as(
@@ -21,7 +22,7 @@ class AiFixAPI(Resource):
             self._call(
                 "POST",
                 f"projects/{project}/apps/{app}/ai-fix",
-                {"kind": kind, "run": run, "job": job},
+                {"kind": kind, "run": run, "job": job, "pull_request": pull_request},
                 organization,
             ),
         )

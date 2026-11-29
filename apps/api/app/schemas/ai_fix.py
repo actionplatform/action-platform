@@ -25,6 +25,7 @@ class AiFixRequest(BaseModel):
     kind: AiFixKind
     run: int | None = None
     job: str = ""
+    pull_request: int | None = None
 
 
 class AiFixQueued(BaseModel):
