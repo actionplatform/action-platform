@@ -1,3 +1,23 @@
+## v0.50.0 — 2026-11-29
+
+### Features
+- **ai:** AI base in the library: a provider contract with a tool-calling turn and an agent loop over a sandboxed, allowlisted toolset (#1138, #1139, #1126, #1150, #1127, #1156)
+- **release:** release notes as an AI task (#1121, #1144)
+- **core:** hosts describe changes, and a written body for the release (#1120, #1131)
+- **adoption:** suggest each app's settings and CI mapping with AI (#1152, #1164)
+- **mcp:** `release_notes` and `fix_with_ai` tools (#1122, #1165, #1130, #1168)
+- **mcp:** project install dry run and its plan (#1105, #1115)
+- **mcp:** `test_connection` tool and connection test command (#1103, #1108)
+- **mcp:** rollback one deploy target through the deploy path (#1104, #1111)
+
+### Bug Fixes
+- **security:** report the package manager's error lines (#1141, #1157)
+- **security:** bump the parent that pins a vulnerable child (#1140, #1155)
+- **mcp:** briefs name only tools the client has (#1143, #1160)
+- **github:** ask for issues and checks permissions and report missing ones (#1149)
+- **ci:** GitHub Actions log tail reads the end of the log (#1113, #1116)
+- **deploy:** verify just-published versions again instead of failing (#1125)
+
 ## v0.49.0 — 2026-11-29
 
 ### Features
