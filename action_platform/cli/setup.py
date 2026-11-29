@@ -21,6 +21,7 @@ from action_platform.cli.commands import (
     plugin as plugin_cmd,
     pr as pr_cmd,
     protection as protection_cmd,
+    push as push_cmd,
     release as release_cmd,
     service as service_cmd,
 )
@@ -55,6 +56,7 @@ app.command("branch")(branch_cmd.run)
 app.command("gitflow")(gitflow_cmd.run)
 app.command("gitflow-check", hidden=True)(gitflow_cmd.check)
 app.command("pr")(pr_cmd.run)
+app.command("push")(push_cmd.run)
 app.command("merge")(merge_cmd.run)
 app.command("issue")(issue_cmd.run)
 app.command("release")(release_cmd.run)

@@ -65,6 +65,12 @@ SHAPES: dict[str, Any] = {
         "merged": False,
     },
     "create_issue": {"number": 42, "url": "https://x/issues/42"},
+    "push_branch": {
+        "branch": "bugfix/9-lockfile",
+        "created": True,
+        "commits": ["fix(deps): relock"],
+        "pull_request": {"number": 3, "url": "https://x/pr/3", "existing": True},
+    },
     "manifest": {"content": "[project]\n"},
     "write_manifest": {},
     "set_cloud": {},
@@ -709,6 +715,54 @@ class RemoteToolsTest(TempCase):
             text.index("wait for a yes"), text.index("Call import_organization")
         )
 
+    def test_push_branch_bundles_the_new_commits_of_the_checkout(self):
+        import subprocess
+        import tempfile
+        from pathlib import Path
+
+        repo = repo_with_origin(self.tmp_path, files={}, message="chore: bootstrap")
+        git(repo, "checkout", "-qb", "bugfix/9-lockfile")
+        git(repo, "commit", "-q", "--allow-empty", "-m", "fix(deps): relock")
+
+        answer = self.call(
+            "push_branch",
+            {"id": "a1", "project": str(repo), "pull_request": True, "body": "b"},
+        )
+
+        name, args, kwargs = self.fake.calls[-1]
+        self.assertEqual(
+            (name, args[0], args[1]), ("push_branch", "a1", "bugfix/9-lockfile")
+        )
+        self.assertEqual(
+            kwargs,
+            {"pull_request": True, "title": None, "body": "b", "draft": False},
+        )
+        self.assertEqual(answer["pull_request"]["number"], 3)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle = Path(tmp) / "b.bundle"
+            bundle.write_bytes(args[2])
+            heads = subprocess.run(
+                ["git", "bundle", "list-heads", str(bundle)],
+                capture_output=True,
+                encoding="utf-8",
+                check=True,
+            ).stdout
+
+        self.assertIn("refs/heads/bugfix/9-lockfile", heads)
+
+    def test_push_branch_refuses_a_branch_that_fails_the_audit(self):
+        repo = repo_with_origin(self.tmp_path, files={}, message="chore: bootstrap")
+        git(repo, "checkout", "-qb", "bugfix/9-lockfile")
+        git(repo, "commit", "-q", "--allow-empty", "-m", "wip")
+
+        with self.assertRaises((ToolError, UnexpectedToolError)):
+            asyncio.run(
+                self.server.call_tool("push_branch", {"id": "a1", "project": str(repo)})
+            )
+
+        self.assertNotIn("push_branch", [c[0] for c in self.fake.calls])
+
     def test_current_context_matches_the_checkout_to_an_app(self):
         repo = repo_with_origin(self.tmp_path)
         git(repo, "remote", "set-url", "origin", "git@github.com:Acme/Orders.git")
@@ -958,6 +1012,7 @@ CONCERNS = {
         "open_pull_request",
         "merge_pull_request",
         "create_issue",
+        "push_branch",
     },
     "configuration": {
         "read_manifest",

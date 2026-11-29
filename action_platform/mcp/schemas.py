@@ -1,5 +1,7 @@
 """The tools' answer models live with the remote client they describe; re-exported here so the MCP tools keep importing `schemas`."""
 
+from pydantic import BaseModel
+
 from action_platform.remote.schemas import *  # noqa: F401,F403
 from action_platform.remote.schemas import (
     BranchStarted,
@@ -18,4 +20,10 @@ class LocalPullRequestOpened(PullRequestOpened):
     pushed: int = 0
 
 
-__all__ = [*_all, "LocalBranchStarted", "LocalPullRequestOpened"]
+class LocalBranchPushed(BaseModel):
+    branch: str
+    created: bool
+    commits: list[str]
+
+
+__all__ = [*_all, "LocalBranchPushed", "LocalBranchStarted", "LocalPullRequestOpened"]

@@ -38,6 +38,7 @@ class ToolSurfaceTest(McpCase):
                 "install_hooks",
                 "propose_pull_request",
                 "open_pull_request",
+                "push_branch",
                 "list_scopes",
                 "readiness",
                 "job_logs",
@@ -346,6 +347,23 @@ class StartBranchToolTest(McpCase):
         self.assertEqual(data["branch"], "feature/3")
         self.assertEqual(data["worktree"], str(target.resolve()))
         self.assertEqual(git(target, "rev-parse", "--abbrev-ref", "HEAD"), "feature/3")
+
+    def test_push_branch_pushes_the_audited_branch(self):
+        repo = repo_with_origin(self.root(), files={}, message="chore: bootstrap")
+        git(repo, "checkout", "-qb", "bugfix/6-lockfile")
+        git(repo, "commit", "-q", "--allow-empty", "-m", "fix(deps): relock")
+
+        data = self.call("push_branch", project=str(repo))
+
+        self.assertEqual(
+            data,
+            {
+                "branch": "bugfix/6-lockfile",
+                "created": True,
+                "commits": ["fix(deps): relock"],
+            },
+        )
+        self.assertIn("bugfix/6-lockfile", git(repo, "ls-remote", "--heads", "origin"))
 
     def test_worktree_is_null_without_one(self):
         repo = repo_with_origin(self.root())

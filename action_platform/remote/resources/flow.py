@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import base64
+
 from action_platform.remote.resources.base import (
     JOB_WAIT_SECONDS,
     _as,
 )
 from action_platform.remote.resources.jobs import JobsAPI
 from action_platform.remote.schemas import (
+    BranchPushed,
     BranchRow,
     BranchStarted,
     CheckedOut,
@@ -150,4 +153,32 @@ class FlowAPI(JobsAPI):
                 f"projects/-/apps/{id}/issues",
                 {"title": title, "body": body, "labels": labels or []},
             ),
+        )
+
+    def push_branch(
+        self,
+        id: str,
+        branch: str,
+        bundle: bytes,
+        pull_request: bool = False,
+        title: str | None = None,
+        body: str | None = None,
+        draft: bool = False,
+        wait: float = JOB_WAIT_SECONDS,
+    ) -> BranchPushed | JobQueued:
+        """Hand the branch's new commits, as a git bundle, to the platform, which checks git-flow and pushes them with its credentials as a job; with `pull_request` the same job opens the pull request or updates the one already open."""
+        return self._followed(
+            self._queue(
+                f"projects/-/apps/{id}/push",
+                {
+                    "branch": branch,
+                    "bundle": base64.b64encode(bundle).decode(),
+                    "pull_request": pull_request,
+                    "title": title,
+                    "body": body,
+                    "draft": draft,
+                },
+            ),
+            BranchPushed,
+            wait,
         )

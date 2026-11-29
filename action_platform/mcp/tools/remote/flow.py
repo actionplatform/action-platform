@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Annotated, Any
 
 from pydantic import Field
@@ -10,6 +11,7 @@ from action_platform.mcp import schemas
 from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import AppId
 from action_platform.remote.client import Remote
+from action_platform.remote.push import push_through
 
 
 def register(mcp: Any, remote: Remote) -> None:
@@ -152,3 +154,37 @@ def register(mcp: Any, remote: Remote) -> None:
     ) -> schemas.IssueCreated:
         """Open an issue on the app's GitHub or GitLab repository with the platform's credentials; needs app.flow. Its `number` is the `code` start_branch takes. Confirm the title and body with the user first."""
         return remote.create_issue(id, title, body, labels)
+
+    @tool(mcp, annotations=REACHES_OUT)
+    def push_branch(
+        id: AppId,
+        project: Annotated[
+            str | None,
+            Field(description="Local checkout to push from; default is the cwd"),
+        ] = None,
+        pull_request: Annotated[
+            bool,
+            Field(
+                description="Also open the pull request, or update the one already open for the branch"
+            ),
+        ] = False,
+        title: str | None = None,
+        body: Annotated[
+            str | None,
+            Field(
+                description="Pull request description; on an open pull request it replaces the current one"
+            ),
+        ] = None,
+        draft: bool = False,
+    ) -> schemas.BranchPushed | schemas.JobQueued:
+        """Push the local checkout's current branch through the platform: for commits made on this machine, such as a regenerated lockfile.
+
+        The branch must pass gitflow_audit here; its commits origin lacks
+        travel as a git bundle, the platform checks git-flow on them again
+        and pushes with its credentials as a `push` job (app.flow) listed
+        with its author. Never forced, never to a protected branch. Commit
+        with Conventional Commits first. Confirm with the user before calling.
+        """
+        root = Path(project).resolve() if project else Path.cwd()
+
+        return push_through(remote, id, root, pull_request, title, body, draft)

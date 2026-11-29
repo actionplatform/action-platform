@@ -77,6 +77,7 @@ from action_platform.remote.schemas.directory import (
     WhoAmI,
 )
 from action_platform.remote.schemas.flow import (
+    BranchPushed,
     BranchRow,
     BranchStarted,
     CheckedOut,
@@ -87,6 +88,7 @@ from action_platform.remote.schemas.flow import (
     MergePreview,
     PullRequestOpened,
     PullRequestPlan,
+    PushedPullRequest,
     ReleasePlan,
     ReleasePreview,
     ReleaseRow,
@@ -175,6 +177,8 @@ __all__ = [
     "PullRequestPlan",
     "MergePreview",
     "IssueCreated",
+    "BranchPushed",
+    "PushedPullRequest",
     "PullRequestOpened",
     "HooksInstalled",
     "ReleasePlan",

@@ -31,8 +31,9 @@ repository visible to others — confirm with the user before calling it.
 
 Every project follows git-flow: work happens on <kind>/<code> branches
 started with start_branch, never directly on main or develop. Finish with
-propose_pull_request (preview) and open_pull_request (on approval);
-gitflow_rules explains the rules when in doubt.
+propose_pull_request (preview) and open_pull_request (on approval), which
+pushes new commits to a pull request already open; push_branch pushes
+the branch on its own. gitflow_rules explains the rules when in doubt.
 
 release and deploy default to dry runs: show the user what would happen,
 then call again with dry_run=false. rollback changes what is live; ask first."""
@@ -79,6 +80,9 @@ Work follows git-flow: create_issue when the work has no issue yet (its
 number is the code), start_branch, then write_manifest / set_cloud /
 add_service, then commit_changes (which can create the branch and open the
 pull request in one call), or propose_pull_request + open_pull_request.
+Commits made in the local checkout (a regenerated lockfile) reach the code
+host with push_branch: the platform checks git-flow on them and pushes
+with its credentials as a job, opening or updating the pull request too.
 merge_pull_request merges it once CI is green, the reviews are in, it is
 not a draft and git-flow passes; it needs app.release and defaults to a
 dry run. Protected branches refuse direct commits.
