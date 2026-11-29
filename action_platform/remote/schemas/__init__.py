@@ -46,6 +46,9 @@ from action_platform.remote.schemas.configuration import (
     Initialized,
     ManifestText,
 )
+from action_platform.remote.schemas.connections import (
+    ConnectionResult,
+)
 from action_platform.remote.schemas.context import (
     CurrentContext,
 )
@@ -195,6 +198,7 @@ __all__ = [
     "AppHost",
     "CiHostRow",
     "CiHostTest",
+    "ConnectionResult",
     "CiCheck",
     "CiChecks",
     "CiJob",

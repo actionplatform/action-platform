@@ -1087,6 +1087,33 @@ class ConnectionToolsTest(RemoteToolsCase):
             "404", self.refused(server, "connection_fix_prompt", plugin="nope")
         )
 
+    def test_test_connection_runs_the_check_with_org_manage(self):
+        self.client.put(
+            "/api/v1/plugins/dokploy/options",
+            json={"options": {"url": "https://dok.test", "api_key": "sk-live-9"}},
+            headers=self.h(),
+        )
+
+        result = self.call(self.server(), "test_connection", plugin="dokploy")
+
+        self.assertEqual(result["plugin"], "dokploy")
+        self.assertEqual(result["status"], "unauthorized")
+        self.assertEqual(result["facts"]["url"], "https://dok.test")
+        self.assertNotIn("sk-live-9", json.dumps(result))
+        self.assertEqual(
+            self.client.get(
+                "/api/v1/connections/deploy/dokploy/check", headers=self.h()
+            ).json()["status"],
+            "unauthorized",
+        )
+        self.assertIn(
+            "org.manage",
+            self.refused(self.server("read"), "test_connection", plugin="dokploy"),
+        )
+        self.assertIn(
+            "404", self.refused(self.server(), "test_connection", plugin="nope")
+        )
+
 
 class RollbackToolTest(AppToolsCase):
     def setUp(self):
