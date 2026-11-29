@@ -2,21 +2,20 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from typing import Any
 
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core import rest
 from action_platform.core.context import DeployResult
-from action_platform.core.exception import ActionPlatformError, ProviderError
+from action_platform.core.exception import ActionPlatformError
 from action_platform.core.rollout import strategy as strategy_of, validate_safety
 from action_platform.core.scopes import shape_of
 from action_platform.runtime import dispatch
 from action_platform.runtime.settings import settings
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
-from app.core.db.models import App, AppProtection, Organization, Project, Release
+from app.core.db.models import App, Organization, Project, Release
 from app.core.shared.clock import now
 from app.core.shared.urls import GitUrl
 from app.repositories.configuration.config_store import ConfigStore
@@ -224,7 +223,7 @@ class JobHandlers:
 
     def release(self, payload: dict[str, Any]) -> Any:
         ctx = self.context(payload)
-        request = self._as_platform(ctx, ReleaseRequest(**ctx.body))
+        request = ReleaseRequest(**ctx.body)
         identity = AppIdentity(self.database, self.sealer, settings.api.public_url)
         result = ReleasesService(
             self.registry, identity=identity.minter(ctx.organization, ctx.app)
@@ -251,50 +250,6 @@ class JobHandlers:
         self.import_activity(payload)
 
         return result
-
-    def _as_platform(self, ctx: JobContext, request: ReleaseRequest) -> ReleaseRequest:
-        """On a GitHub repository whose branches the platform protects, the release is pushed with the GitHub App's installation token: the app is the only bypass actor."""
-        creds = request.credentials
-
-        if (
-            ctx.app is None
-            or creds is None
-            or creds.kind != "github"
-            or request.dry_run
-        ):
-            return request
-
-        context = AppContext(self.registry, self.configs)
-
-        with self.database.session() as db:
-            row = db.get(AppProtection, ctx.app.id)
-
-            if row is None or not row.enforced:
-                return request
-
-            active = bool(json.loads(row.state or "{}").get("active"))
-            repo = context.repo_of(ctx.app)
-            acting, reason = ProtectionService(db, self.sealer, context).github_access(
-                repo
-            )
-
-        if acting is None:
-            if active:
-                raise ProviderError(
-                    f"the release cannot be pushed to the protected branches of {repo}: {reason}"
-                )
-
-            return request
-
-        token = acting[0]
-
-        return request.model_copy(
-            update={
-                "credentials": creds.model_copy(
-                    update={"token": token, "username": "x-access-token"}
-                )
-            }
-        )
 
     def protection(self, payload: dict[str, Any]) -> Any:
         ctx = self.context(payload)

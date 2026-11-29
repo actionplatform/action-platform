@@ -139,7 +139,7 @@ class ReleasesService:
                         if not body.dry_run:
                             extensions.current().after_release(ctx)
 
-                        return self._result(ctx, body.dry_run, hosted.pull_request)
+                        return self._result(ctx, body.dry_run)
 
             with self._cloned(id, body.branch, body.credentials) as platform:
                 ctx = platform.release(
@@ -154,7 +154,7 @@ class ReleasesService:
         return self._result(ctx, body.dry_run)
 
     @staticmethod
-    def _result(ctx: Context, dry_run: bool, pull_request: str | None = None) -> dict:
+    def _result(ctx: Context, dry_run: bool) -> dict:
         return {
             "current": ctx.current_version,
             "next": ctx.next_version,
@@ -162,7 +162,8 @@ class ReleasesService:
             "branch": ctx.branch,
             "prerelease": ctx.branch not in STABLE_BRANCHES,
             "dry_run": dry_run,
-            **({"pull_request": pull_request} if pull_request else {}),
+            "steps": ctx.steps,
+            **({"pull_request": ctx.pull_request} if ctx.pull_request else {}),
         }
 
     def next_version(
