@@ -1,3 +1,15 @@
+## v0.72.0 — 2026-11-29
+
+### Features
+- **projects:** move apps between projects with `POST /api/v1/apps/{id}/move` and `POST /api/v1/apps/move` (all or nothing, dry run, `project.manage` on both projects, same organization); audited as a `move` job and shown in the app activity; `GET /api/v1/projects/{project}/apps/{app}/removal` lists what removing an app loses (#1288)
+
+### Fixes
+- **workspace:** every clone of an app's repository runs under its source-host credentials; add deploy target, apply overlay and change runs work on private repositories (#1321)
+- **integrations:** a cached code-host answer or a quota written concurrently updates the row instead of failing on its primary key (#1323)
+
+### Dependencies
+- **deps:** action-platform 0.56.0
+
 ## v0.71.0 — 2026-11-29
 
 ### Features
