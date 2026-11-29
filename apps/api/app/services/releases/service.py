@@ -12,7 +12,7 @@ from action_platform.core.files import CONFIG_FILE
 from action_platform.core.flow.local import git
 from action_platform.core.release.components import resolve
 from action_platform.core.release.hosted import Head, HostReleaser
-from action_platform.core.release.release import STABLE_BRANCHES
+from action_platform.core.release.release import STABLE_BRANCHES, ReleasePlan
 from action_platform.core.remote_view import HostView
 from app.core.errors import Gone, Invalid
 from app.core.shared.urls import GitUrl
@@ -123,7 +123,13 @@ class ReleasesService:
                 files,
             )
 
-    def release(self, id: str, body: ReleaseRequest) -> dict:
+    def release(
+        self,
+        id: str,
+        body: ReleaseRequest,
+        describe: Callable[[ReleasePlan], str | None] | None = None,
+    ) -> dict:
+        """`describe` writes the body the release pull request and the host release show above the changelog; None keeps the changelog alone."""
         with auth.git_auth(body.credentials):
             if not body.component:
                 with self._hosted(id, body.branch, body.credentials) as hosted:
@@ -134,6 +140,7 @@ class ReleasesService:
                             name=body.name,
                             notes=body.notes,
                             latest=body.latest,
+                            describe=describe,
                         )
 
                         if not body.dry_run:
@@ -149,6 +156,7 @@ class ReleasesService:
                     name=body.name,
                     notes=body.notes,
                     latest=body.latest,
+                    describe=describe,
                 )
 
         return self._result(ctx, body.dry_run)

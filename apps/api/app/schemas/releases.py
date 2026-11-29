@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.schemas.common import SourceCredentials
 
@@ -32,3 +32,21 @@ class ReleasePreview(BaseModel):
     dry_run: bool
     steps: list[str] = []
     pull_request: str | None = None
+
+
+class ReleaseNotesApply(BaseModel):
+    result_id: str = Field(
+        min_length=1,
+        max_length=64,
+        description="The result_id of a finished release_notes AI job, whose notes are written",
+    )
+    dry_run: bool = Field(
+        True, description="Answer the body without writing it; false writes it"
+    )
+
+
+class ReleaseNotesApplied(BaseModel):
+    tag: str
+    url: str | None = None
+    body: str
+    dry_run: bool

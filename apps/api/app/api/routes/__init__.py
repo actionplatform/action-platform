@@ -54,6 +54,7 @@ from app.api.routes.projects import (
     organization_import,
     projects,
     readiness as project_readiness,
+    release_notes as project_release_notes,
     rollout as project_rollout,
     scopes as project_scopes,
 )
@@ -85,6 +86,7 @@ routers = [
     project_deployments,
     project_rollout,
     project_readiness,
+    project_release_notes,
     project_scopes,
     project_deploy_targets,
     project_adoption,

@@ -603,7 +603,7 @@ class GithubProtectionTest(GateCase):
         handlers = JobHandlers(self.app.state.db, self.app.state.sealer, get_registry())
         seen = []
 
-        def release(service, id, request):
+        def release(service, id, request, describe=None):
             seen.append(request.credentials.token)
 
             return {"current": "1.0.0", "next": "1.0.1"}
