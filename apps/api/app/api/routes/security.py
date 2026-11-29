@@ -8,7 +8,6 @@ from app.api.dependencies import (
     OrgDep,
     ProjectsRepoDep,
     QueueDep,
-    allowed,
     brief_answer,
     project_of,
 )
@@ -24,11 +23,15 @@ from app.services.security import (
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
 
-def _scope(writes: ProjectsRepoDep, org: OrgDep, caller: CallerDep, project_id: str):
-    project = project_of(writes, org, project_id)
-    apps = [
-        a for a in writes.apps_of(project.id) if caller.within_reach(a.id, project.id)
-    ]
+def _scope(
+    writes: ProjectsRepoDep,
+    org: OrgDep,
+    caller: CallerDep,
+    project_id: str,
+    permission: str | None = None,
+):
+    project = project_of(writes, caller, org, project_id, permission)
+    apps = [a for a in writes.apps_of(project.id) if caller.reaches(project, a.id)]
 
     return project, apps
 
@@ -111,8 +114,7 @@ def scan_project_security(
     queue: QueueDep,
 ) -> schemas.SecurityScanQueued:
     """A `security_scan` job per app at user priority; an app already waiting joins its queued scan."""
-    allowed(caller, org, "app.sync", whole_org=False)
-    _, apps = _scope(writes, org, caller, project_id)
+    _, apps = _scope(writes, org, caller, project_id, "app.sync")
 
     return schemas.SecurityScanQueued(
         jobs=queue_scans(queue, org.id, apps, user_id=caller.user.id)
@@ -130,8 +132,7 @@ def open_security_fix_pr(
     queue: QueueDep,
 ) -> schemas.SecurityFixQueued:
     """The platform's fix pull request for one app: the open one when there is one, otherwise a `security_fix` job that bumps the vulnerable dependencies of its default branch on the app's code host — follow it with the job's logs."""
-    allowed(caller, org, "app.flow", whole_org=False)
-    _, apps = _scope(writes, org, caller, project_id)
+    _, apps = _scope(writes, org, caller, project_id, "app.flow")
     app = next((a for a in apps if a.id == body.app_id), None)
 
     if app is None:
@@ -159,8 +160,7 @@ def accept_risk(
     db: DbDep,
 ) -> schemas.AcceptedRisk:
     """Accept a vulnerability for one app or, without `app_id`, every app of the project, until a date."""
-    allowed(caller, org, "project.manage", whole_org=False)
-    project, apps = _scope(writes, org, caller, project_id)
+    project, apps = _scope(writes, org, caller, project_id, "project.manage")
     row = SecurityView(db).accept(
         project,
         apps,
@@ -186,8 +186,7 @@ def revoke_risk(
     db: DbDep,
     app_id: str | None = None,
 ) -> Response:
-    allowed(caller, org, "project.manage", whole_org=False)
-    project, _ = _scope(writes, org, caller, project_id)
+    project, _ = _scope(writes, org, caller, project_id, "project.manage")
     SecurityView(db).revoke(project, vuln_id, app_id)
     db.commit()
 

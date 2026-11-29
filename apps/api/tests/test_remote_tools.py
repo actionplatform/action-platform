@@ -120,7 +120,7 @@ class InvitationToolsTest(RemoteToolsCase):
             server, "invite_member", email="Bob@example.com", role="deployer"
         )
 
-        self.assertEqual((sent["email"], sent["role"]), ("bob@example.com", "deployer"))
+        self.assertEqual((sent["email"], sent["role"]), ("bob@example.com", "member"))
         self.assertEqual(sent["link"], f"{SERVER}/invite/{sent['id']}")
         (row,) = self.call(server, "list_invitations")
         self.assertEqual(row["id"], sent["id"])
@@ -207,7 +207,7 @@ class MemberRemovalToolsTest(RemoteToolsCase):
             self.call(server, "remove_team_member", team_id=team["id"], user_id=bob),
             {"ok": True},
         )
-        (row,) = self.call(server, "list_teams")
+        row = next(t for t in self.call(server, "list_teams") if t["name"] == "Core")
         self.assertEqual(row["members"], [])
         self.assertEqual(self.call(server, "remove_member", user_id=bob), {"ok": True})
         self.assertEqual(
@@ -240,7 +240,7 @@ class MemberRemovalToolsTest(RemoteToolsCase):
 
         self.assertIn("org.manage", self.refused(server, "remove_member", user_id=bob))
         self.assertIn(
-            "org.manage",
+            "team.manage",
             self.refused(server, "remove_team_member", team_id="t", user_id=bob),
         )
 

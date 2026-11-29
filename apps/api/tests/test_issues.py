@@ -6,6 +6,7 @@ import unittest
 from unittest import mock
 
 from action_platform.core.context import IssueRef
+from tests.support import seat_everywhere
 from tests.test_clone_free import CloneFreeCase, HostRepository
 
 try:
@@ -67,10 +68,8 @@ class IssuesTest(CloneFreeCase):
         self.assertEqual(self.host.opened, [])
 
     def test_a_viewer_is_refused(self):
-        from app.core.db.models import Member
-
         with self.app.state.db.session() as s:
-            s.query(Member).filter_by(user_id=self.user_id).update({"role": "viewer"})
+            seat_everywhere(s, "viewer", self.user_id)
 
         self.assertEqual(self.open({"title": "t"}).status_code, 403)
 

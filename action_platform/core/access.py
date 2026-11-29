@@ -2,11 +2,24 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-ROLES = ("owner", "admin", "deployer", "developer", "viewer")
+ORG_ROLES = ("owner", "admin", "member")
+ADMIN_ROLES = ("owner", "admin")
+TEAM_ROLES = ("maintainer", "deployer", "developer", "viewer")
+ROLES = ORG_ROLES
 PERMISSIONS = (
     "org.manage",
+    "team.manage",
+    "project.manage",
+    "app.release",
+    "app.configure",
+    "app.flow",
+    "app.sync",
+)
+ORG_PERMISSIONS = ("org.manage",)
+PROJECT_PERMISSIONS = (
     "project.manage",
     "app.release",
     "app.configure",
@@ -18,6 +31,15 @@ SCOPES = ("read", "write", "release", "admin")
 GRANTS: dict[str, tuple[str, ...]] = {
     "owner": PERMISSIONS,
     "admin": PERMISSIONS,
+    "member": (),
+    "maintainer": (
+        "team.manage",
+        "project.manage",
+        "app.release",
+        "app.configure",
+        "app.flow",
+        "app.sync",
+    ),
     "deployer": ("app.release", "app.configure", "app.flow", "app.sync"),
     "developer": ("app.configure", "app.flow", "app.sync"),
     "viewer": (),
@@ -27,7 +49,7 @@ SCOPE_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "read": (),
     "write": ("app.configure", "app.flow", "app.sync"),
     "release": ("app.release",),
-    "admin": ("project.manage", "org.manage"),
+    "admin": ("project.manage", "team.manage", "org.manage"),
 }
 
 DEFAULT_SCOPES = ("read", "write", "release", "admin")
@@ -35,6 +57,8 @@ DEFAULT_SCOPES = ("read", "write", "release", "admin")
 ROLE_LABELS = {
     "owner": "Owner",
     "admin": "Admin",
+    "member": "Member",
+    "maintainer": "Maintainer",
     "deployer": "Deployer",
     "developer": "Developer",
     "viewer": "Viewer",
@@ -42,16 +66,19 @@ ROLE_LABELS = {
 
 ROLE_DESCRIPTIONS = {
     "owner": "Everything, including deleting the organization. At least one per organization.",
-    "admin": "Members, teams, code hosts, projects and every app action.",
-    "deployer": "Cuts releases and edits configuration, plus everything a developer can do.",
-    "developer": "Branches, pull requests, commits and sync. No releases.",
-    "viewer": "Read-only access to projects, apps, releases and activity.",
+    "admin": "Members, teams, code hosts, settings, and every project and app action.",
+    "member": "No organization management; what they do on a project comes from their role in the team that owns it.",
+    "maintainer": "Everything a deployer can do, plus the team's projects and apps and the team's membership.",
+    "deployer": "Cuts releases, deploys, merges and edits configuration, plus everything a developer can do.",
+    "developer": "Branches, pull requests, commits, configuration and sync. No releases.",
+    "viewer": "Read-only access to the team's projects, apps, releases and activity.",
 }
 
 PERMISSION_DESCRIPTIONS = {
     "org.manage": "Manage members, teams, code hosts and settings",
+    "team.manage": "Add and remove a team's members and change their team role",
     "project.manage": "Create and delete projects, add and remove apps",
-    "app.release": "Create releases",
+    "app.release": "Create releases, deploy and merge pull requests",
     "app.configure": "Edit configuration, deploy target, services and commit",
     "app.flow": "Start branches, check out, push and open pull requests",
     "app.sync": "Sync workspaces with the code host",
@@ -61,27 +88,38 @@ SCOPE_INFO = {
     "read": ("Read", "List projects, apps, releases, branches and activity"),
     "write": ("Write", "Configuration, branches, pull requests, commits and sync"),
     "release": ("Release", "Create releases"),
-    "admin": ("Admin", "Projects, apps, members, code hosts and settings"),
+    "admin": ("Admin", "Projects, apps, teams, members, code hosts and settings"),
 }
+
+TEAM_RANK = {role: len(TEAM_ROLES) - i for i, role in enumerate(TEAM_ROLES)}
 
 
 def normalize_role(value: str | None) -> str | None:
+    """The organization role a stored value stands for: owner and admin as they are, member for anything else known."""
     if not value:
         return None
 
-    if value == "member":
-        return "developer"
+    if value in ADMIN_ROLES:
+        return value
 
-    return value if value in ROLES else None
+    return "member" if value in ORG_ROLES or value in TEAM_ROLES else None
+
+
+def normalize_team_role(value: str | None) -> str | None:
+    return value if value in TEAM_ROLES else None
+
+
+def highest_team_role(roles: Iterable[str | None]) -> str | None:
+    known = [r for r in roles if r in TEAM_ROLES]
+
+    return max(known, key=TEAM_RANK.__getitem__) if known else None
 
 
 def can(role: str | None, permission: str) -> bool:
-    normalized = normalize_role(role)
-
-    if not normalized:
+    if role not in GRANTS:
         return False
 
-    return permission in GRANTS[normalized]
+    return permission in GRANTS[role]
 
 
 def grants_of(role: str | None) -> dict[str, bool]:
@@ -104,11 +142,12 @@ def scope_allows(scopes: list[str], permission: str | None) -> bool:
     return any(permission in SCOPE_PERMISSIONS[s] for s in scopes)
 
 
-def grantable_scopes(role: str | None) -> list[str]:
+def grantable_scopes(*roles: str | None) -> list[str]:
+    """The scopes a token may carry for someone holding `roles` (their organization role and every team role): read always, any other when one of its permissions is granted."""
     return [
         s
         for s in SCOPES
-        if s == "read" or all(can(role, p) for p in SCOPE_PERMISSIONS[s])
+        if s == "read" or any(can(r, p) for r in roles for p in SCOPE_PERMISSIONS[s])
     ]
 
 
@@ -151,16 +190,8 @@ class Grant:
 def catalog() -> dict:
     """The whole rule table, for anything that wants to display it."""
     return {
-        "roles": [
-            {
-                "id": role,
-                "label": ROLE_LABELS[role],
-                "description": ROLE_DESCRIPTIONS[role],
-                "permissions": list(GRANTS[role]),
-                "grantable_scopes": grantable_scopes(role),
-            }
-            for role in ROLES
-        ],
+        "roles": [_role(role) for role in ORG_ROLES],
+        "team_roles": [_role(role) for role in TEAM_ROLES],
         "permissions": [
             {"id": p, "description": PERMISSION_DESCRIPTIONS[p]} for p in PERMISSIONS
         ],
@@ -174,4 +205,14 @@ def catalog() -> dict:
             for scope in SCOPES
         ],
         "default_scopes": list(DEFAULT_SCOPES),
+    }
+
+
+def _role(role: str) -> dict:
+    return {
+        "id": role,
+        "label": ROLE_LABELS[role],
+        "description": ROLE_DESCRIPTIONS[role],
+        "permissions": list(GRANTS[role]),
+        "grantable_scopes": grantable_scopes(role),
     }

@@ -8,7 +8,6 @@ from app.api.dependencies import (
     OrgDep,
     ProjectsRepoDep,
     QueueDep,
-    allowed,
     app_of,
     project_of,
 )
@@ -33,9 +32,9 @@ def adoption(
     writes: ProjectsRepoDep,
     queue: QueueDep,
 ) -> list[schemas.AdoptionRow]:
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     service = Adoption(writes, queue)
-    apps = service.apps_of(project, [], lambda a: caller.within_reach(a.id, project.id))
+    apps = service.apps_of(project, [], lambda a: caller.reaches(project, a.id))
 
     return [schemas.AdoptionRow.model_validate(row) for row in service.states(apps)]
 
@@ -50,11 +49,12 @@ def install(
     queue: QueueDep,
 ) -> schemas.InstallQueued:
     """A dry run (the default) answers each app's plan; `dry_run: false` commits on `chore/<code>` and opens a pull request per repository. Both run on the worker. An app that already has platform.toml reads as `installed`, unless a type, language or ci the request names (per app, or for the run) differs from its [project] table: then it reads as `update` with the changes, and the pull request updates those keys."""
-    allowed(caller, org, "project.manage")
-    project = project_of(writes, org, project_id)
+    project = project_of(
+        writes, caller, org, project_id, "project.manage", narrowed=False
+    )
     service = Adoption(writes, queue)
     apps = service.apps_of(
-        project, body.app_ids(), lambda a: caller.within_reach(a.id, project.id)
+        project, body.app_ids(), lambda a: caller.reaches(project, a.id)
     )
     request = body.model_dump(exclude={"apps"}) | {
         "overrides": body.overrides(),
@@ -76,13 +76,14 @@ def install_plan(
     job: str | None = Query(None, max_length=255),
 ) -> schemas.ProjectInstallPlan:
     """The plan of a finished install dry run of the project: the one named by `job`, else the newest; each app the caller reaches with its state and the files it would create and keep. Needs `project.manage`, like the install."""
-    allowed(caller, org, "project.manage")
-    project = project_of(writes, org, project_id)
+    project = project_of(
+        writes, caller, org, project_id, "project.manage", narrowed=False
+    )
     found, result = latest_plan(db, org, project, job)
     reached = {
         a.id
         for a in Adoption(writes, queue).apps_of(
-            project, [], lambda a: caller.within_reach(a.id, project.id)
+            project, [], lambda a: caller.reaches(project, a.id)
         )
     }
 
@@ -114,8 +115,9 @@ def adoption_prompt(
     job: str | None = Query(None, max_length=255),
 ):
     """A self-contained Markdown brief a coding agent follows to review one app's install plan and install it locally: text/markdown, or `{markdown}` when the caller accepts JSON. The plan is the app's entry in the finished install dry run named by `job`, else the newest one; needs `project.manage`, like the install."""
-    allowed(caller, org, "project.manage")
-    project = project_of(writes, org, project_id)
+    project = project_of(
+        writes, caller, org, project_id, "project.manage", narrowed=False
+    )
     app = app_of(writes, caller, project, app_id)
     result = plan_of(db, org, project, app, job)
     markdown = AdoptionPrompt(db).build(project, app, result)

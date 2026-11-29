@@ -6,6 +6,7 @@ import unittest
 
 from action_platform.core.context import Check
 from tests import test_readiness
+from tests.support import seat_everywhere
 from tests.test_access import GateCase
 from tests.test_briefs import MCPServer, ToolsExist
 
@@ -67,10 +68,8 @@ class ReadinessPromptTest(Case):
         )
 
     def role(self, role: str) -> None:
-        from app.core.db.models import Member
-
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": role})
+            seat_everywhere(s, role)
 
     def test_the_failed_checks_with_the_fix_each_reports(self):
         self.stored("dev", [Check("aws.credentials", True, "ok")])

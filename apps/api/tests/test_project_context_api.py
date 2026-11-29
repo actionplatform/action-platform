@@ -5,6 +5,7 @@ from __future__ import annotations
 import unittest
 
 from tests import test_security_api
+from tests.support import seat_everywhere
 from tests.test_briefs import ToolsExist
 from tests.test_security_scan import SecurityCase
 
@@ -149,10 +150,8 @@ class ProjectContextTest(ToolsExist, SecurityCase):
         self.assertNotIn("demo", text)
 
     def test_viewers_read_it_and_an_unknown_project_is_not_found(self):
-        from app.core.db.models import Member
-
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "viewer"})
+            seat_everywhere(s, "viewer")
 
         res = self.prompt()
 

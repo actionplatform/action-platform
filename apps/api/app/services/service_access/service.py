@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from action_platform.core.access import ADMIN_ROLES, highest_team_role
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.service_access import (
     Access,
@@ -40,18 +41,23 @@ class OrganizationDirectory(Directory):
         self.caller_id = caller_id
 
     def people(self) -> list[Person]:
+        """Each member with the role the mapping's `role:` entries match — owner or admin, else their highest team role — and their team slugs."""
         teams: dict[str, list[str]] = {}
+        held: dict[str, list[str]] = {}
 
         for team in self.repo.teams_of(self.organization_id):
-            for user in self.repo.team_members_of(team.id):
+            for user, role in self.repo.team_roster(team.id):
                 teams.setdefault(user.id, []).append(team.slug)
+                held.setdefault(user.id, []).append(role)
 
         return [
             Person(
                 email=(user.email or "").lower(),
                 user_id=user.id,
                 name=user.name or "",
-                role=member.role,
+                role=member.role
+                if member.role in ADMIN_ROLES
+                else highest_team_role(held.get(user.id, [])) or member.role,
                 teams=tuple(sorted(teams.get(user.id, []))),
             )
             for member, user in self.repo.members_of(self.organization_id)

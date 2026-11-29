@@ -9,6 +9,7 @@ import tomllib
 from action_platform.abc import Option, Plugin
 from action_platform.core.scaffold.catalog import Cloud, Matrix
 from action_platform.plugins import registry
+from tests.support import seat_everywhere
 from tests.test_access import GateCase
 
 try:
@@ -302,10 +303,8 @@ class DeployTargetsTest(GateCase):
         self.assertEqual(self.deploy(), {"target": "aws/lambda", "region": "us-east-1"})
 
     def test_viewers_read_but_cannot_change(self):
-        from app.core.db.models import Member
-
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "viewer"})
+            seat_everywhere(s, "viewer")
 
         self.assertEqual(self.client.get(BASE, headers=self.h()).status_code, 200)
         self.assertEqual(self.post(kind="pypi", run_by="manual").status_code, 403)

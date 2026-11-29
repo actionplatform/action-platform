@@ -6,6 +6,7 @@ import unittest
 from unittest import mock
 
 from app.core.abc import HostDirectory
+from tests.support import seat_everywhere
 from tests.test_access import GateCase
 
 
@@ -161,15 +162,13 @@ class GithubImportTest(ImportCase):
         )
 
     def test_needs_a_github_host_and_org_manage(self):
-        from app.core.db.models import Member
-
         missing = self.client.get(
             "/api/v1/import/github/organizations?host=nope", headers=self.h()
         )
         self.assertEqual(missing.status_code, 404)
 
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "developer"})
+            seat_everywhere(s, "developer")
 
         forbidden = self.client.get(
             "/api/v1/import/github/organizations?host=gh", headers=self.h()
@@ -214,10 +213,14 @@ class GithubImportTest(ImportCase):
         projects = self.client.get("/api/v1/projects", headers=self.h()).json()
         self.assertEqual([p["name"] for p in projects], ["web"])
         self.assertEqual(len(projects[0]["apps"]), 1)
-        teams = self.client.get("/api/v1/teams", headers=self.h()).json()
-        self.assertEqual(teams[0]["name"], "Platform")
-        self.assertEqual(projects[0]["team"]["id"], teams[0]["id"])
-        self.assertEqual([m["email"] for m in teams[0]["members"]], ["ana@example.com"])
+        teams = {
+            t["name"]: t
+            for t in self.client.get("/api/v1/teams", headers=self.h()).json()
+        }
+        self.assertEqual(projects[0]["team"]["id"], teams["Platform"]["id"])
+        self.assertEqual(
+            [m["email"] for m in teams["Platform"]["members"]], ["ana@example.com"]
+        )
 
         again = self.client.get(
             "/api/v1/import/github/organizations/acme?host=gh", headers=self.h()
@@ -435,10 +438,12 @@ class LoginInvitationTest(ImportCase):
 
         bob = self.invitation("bob@example.com")
         ghost = self.invitation("ghost")
-        self.assertEqual((bob["role"], bob["teams"]), ("deployer", ["Platform"]))
         self.assertEqual(
-            (ghost["role"], ghost["email"], ghost["host_kind"], ghost["teams"]),
-            ("developer", None, "github", ["Platform"]),
+            (bob["role"], sorted(bob["teams"])), ("member", ["General", "Platform"])
+        )
+        self.assertEqual(
+            (ghost["role"], ghost["email"], ghost["host_kind"], sorted(ghost["teams"])),
+            ("member", None, "github", ["General", "Platform"]),
         )
 
         again = self.client.get(
@@ -458,9 +463,12 @@ class LoginInvitationTest(ImportCase):
         )
         self.assertEqual(accepted.status_code, 200, accepted.text)
 
-        teams = self.client.get("/api/v1/teams", headers=self.h()).json()
+        teams = {
+            t["name"]: t
+            for t in self.client.get("/api/v1/teams", headers=self.h()).json()
+        }
         self.assertEqual(
-            sorted(m["email"] for m in teams[0]["members"]),
+            sorted(m["email"] for m in teams["Platform"]["members"]),
             ["ana@example.com", "bob@example.com"],
         )
 
@@ -524,7 +532,7 @@ class LoginInvitationTest(ImportCase):
 
         members = self.client.get("/api/v1/members", headers=self.h()).json()
         self.assertEqual(
-            {m["email"]: m["role"] for m in members}["ghost@elsewhere.dev"], "viewer"
+            {m["email"]: m["role"] for m in members}["ghost@elsewhere.dev"], "member"
         )
         teams = self.client.get("/api/v1/teams", headers=self.h()).json()
         self.assertIn("ghost@elsewhere.dev", [m["email"] for m in teams[0]["members"]])

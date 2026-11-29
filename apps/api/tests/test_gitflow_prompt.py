@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import unittest
 
+from tests.support import seat_everywhere
 from tests.test_access import GateCase
 from tests.test_briefs import MCPServer, ToolsExist
 
@@ -150,10 +151,9 @@ class GitflowPromptTest(ToolsExist, GateCase):
 
     def test_it_is_read_like_the_audit_it_comes_from(self):
         registry_id = self.failing()
-        from app.core.db.models import Member
 
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "viewer"})
+            seat_everywhere(s, "viewer")
 
         self.client.get("/api/v1/me", headers=self.h())
         self.assertEqual(self.prompt(registry_id).status_code, 200)

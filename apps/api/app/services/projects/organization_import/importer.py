@@ -66,8 +66,23 @@ class OrganizationImport:
         TeamImporter(self.ctx, host).run(
             login, {t.lower() for t in teams}, by_repo, found
         )
+        self._own(by_repo.values())
 
         return self.ctx.summary.as_dict()
+
+    def _own(self, projects) -> None:
+        """Every imported project no team took goes to General, where the imported people are."""
+        teamless = [p for p in projects if p.team_id is None]
+
+        if not teamless:
+            return
+
+        general = self.ctx.writes.general_team(self.ctx.organization_id)
+
+        for project in teamless:
+            self.ctx.writes.assign_project_team(
+                self.ctx.organization_id, project.id, general.id
+            )
 
     def _project(self, project_id: str | None):
         if not project_id:

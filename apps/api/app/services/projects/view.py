@@ -1,4 +1,4 @@
-"""The projects a caller sees: each with its team, the apps within reach, when it last moved and whether it is being torn down."""
+"""The projects a caller sees — those their teams own, every one for an owner or admin — each with its team, the apps within reach, the caller's role and permissions on it, when it last moved and whether it is being torn down."""
 
 from app.core.db.models import Organization, Project
 from app.repositories.projects import ProjectsRepository
@@ -21,6 +21,7 @@ class ProjectView:
         return [
             self._row(caller, org, p, tag, p.id in tearing)
             for p in self.directory.projects_of(org.id, caller.project_id)
+            if caller.reaches(p)
         ]
 
     def across(self, caller: Caller) -> list[schemas.ProjectRow]:
@@ -63,4 +64,6 @@ class ProjectView:
             created_at=project.created_at,
             updated_at=max(moments),
             tearing_down=tearing_down,
+            role=caller.project_role(project),
+            permissions=caller.project_permissions(project) or {},
         )

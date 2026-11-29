@@ -14,7 +14,6 @@ from app.api.dependencies import (
     OrgDep,
     PipelinesDep,
     ProjectsRepoDep,
-    allowed,
     app_of,
     project_of,
 )
@@ -48,7 +47,7 @@ def ci_runs(
     page: int = 1,
     per: int = 10,
 ) -> schemas.CiRuns:
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
     return ci.page(org.id, app, page, per)
@@ -65,8 +64,7 @@ def link_ci(
     ci: CiDep,
     integrations: IntegrationsDep,
 ) -> schemas.CiLink:
-    allowed(caller, org, "app.configure", whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
 
     if body.ci_host_id and integrations.ci_host(org.id, body.ci_host_id) is None:
@@ -88,8 +86,7 @@ def sync_ci(
     page: int = 1,
     per: int = 10,
 ) -> schemas.CiRuns:
-    allowed(caller, org, "app.sync", whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, "app.sync")
     app = app_of(writes, caller, project, app_id)
 
     try:
@@ -111,8 +108,7 @@ def start_ci(
     writes: ProjectsRepoDep,
     ci: CiDep,
 ) -> schemas.CiStarted:
-    allowed(caller, org, "app.flow", whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, "app.flow")
     app = app_of(writes, caller, project, app_id)
 
     if not body.ref.strip():
@@ -136,7 +132,7 @@ def pipeline_runs(
     status: str | None = None,
     limit: int = 50,
 ) -> schemas.CiPipelines:
-    app = app_of(writes, caller, project_of(writes, org, project_id), app_id)
+    app = app_of(writes, caller, project_of(writes, caller, org, project_id), app_id)
 
     return pipelines.runs(org.id, app, job, status or None, limit)
 
@@ -155,7 +151,7 @@ def deploy_runs(
     until: datetime | None = None,
     url: list[str] = Query(default=[]),
 ) -> schemas.CiDeployRuns:
-    app = app_of(writes, caller, project_of(writes, org, project_id), app_id)
+    app = app_of(writes, caller, project_of(writes, caller, org, project_id), app_id)
 
     return pipelines.deploy_runs(org.id, app, stage, version, since, until, url)
 
@@ -170,7 +166,7 @@ def pipeline_checks(
     pipelines: PipelinesDep,
     ref: str | None = None,
 ) -> schemas.CiChecks:
-    app = app_of(writes, caller, project_of(writes, org, project_id), app_id)
+    app = app_of(writes, caller, project_of(writes, caller, org, project_id), app_id)
 
     return pipelines.checks(org.id, app, ref)
 
@@ -186,7 +182,7 @@ def pipeline_run(
     pipelines: PipelinesDep,
     job: str = "",
 ) -> schemas.CiRunDetail:
-    app = app_of(writes, caller, project_of(writes, org, project_id), app_id)
+    app = app_of(writes, caller, project_of(writes, caller, org, project_id), app_id)
 
     return pipelines.run(org.id, app, job, number)
 
@@ -206,7 +202,7 @@ def pipeline_log(
     tail: bool = False,
     before: int | None = None,
 ) -> schemas.CiLogChunk:
-    app = app_of(writes, caller, project_of(writes, org, project_id), app_id)
+    app = app_of(writes, caller, project_of(writes, caller, org, project_id), app_id)
 
     return pipelines.log(org.id, app, job, number, start, node, tail, before)
 
@@ -228,7 +224,7 @@ def pipeline_fix_prompt(
     job: str = "",
 ):
     """A self-contained Markdown brief a coding agent follows to fix one failed run: text/markdown, or `{markdown}` when the caller accepts JSON."""
-    app = app_of(writes, caller, project_of(writes, org, project_id), app_id)
+    app = app_of(writes, caller, project_of(writes, caller, org, project_id), app_id)
     markdown = CiFixPrompt(pipelines).build(org.id, app, job, number)
 
     return brief_answer(request, markdown, schemas.CiFixPromptView)
@@ -248,7 +244,7 @@ def pipeline_log_download(
     pipelines: PipelinesDep,
     job: str = "",
 ) -> StreamingResponse:
-    app = app_of(writes, caller, project_of(writes, org, project_id), app_id)
+    app = app_of(writes, caller, project_of(writes, caller, org, project_id), app_id)
     body = pipelines.log_download(org.id, app, job, number)
 
     return StreamingResponse(
@@ -269,7 +265,7 @@ def pipeline_tests(
     pipelines: PipelinesDep,
     job: str = "",
 ) -> schemas.CiTests:
-    app = app_of(writes, caller, project_of(writes, org, project_id), app_id)
+    app = app_of(writes, caller, project_of(writes, caller, org, project_id), app_id)
 
     return pipelines.tests(org.id, app, job, number)
 
@@ -285,7 +281,7 @@ def pipeline_artifacts(
     pipelines: PipelinesDep,
     job: str = "",
 ) -> schemas.CiArtifacts:
-    app = app_of(writes, caller, project_of(writes, org, project_id), app_id)
+    app = app_of(writes, caller, project_of(writes, caller, org, project_id), app_id)
 
     return pipelines.artifacts(org.id, app, job, number)
 
@@ -305,7 +301,7 @@ def pipeline_artifact(
     pipelines: PipelinesDep,
     job: str = "",
 ) -> StreamingResponse:
-    app = app_of(writes, caller, project_of(writes, org, project_id), app_id)
+    app = app_of(writes, caller, project_of(writes, caller, org, project_id), app_id)
     listed, body = pipelines.artifact(org.id, app, job, number, path)
     return StreamingResponse(
         body,

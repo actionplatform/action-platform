@@ -5,6 +5,7 @@ import secrets
 from sqlalchemy import select
 
 from action_platform.core.access import (
+    ADMIN_ROLES,
     DEFAULT_SCOPES,
     Grant,
     grantable_scopes,
@@ -15,6 +16,7 @@ from app.core.db.models import (
     DeviceCode,
     Project,
     Session,
+    TeamMember,
     User,
 )
 from app.services.auth.base import (
@@ -81,28 +83,46 @@ class Device(AuthBase):
             if role is None:
                 raise Forbidden("you are not a member of that organization")
 
-            allowed = grantable_scopes(role)
+            allowed = grantable_scopes(
+                role, *self.team_roles(session.user_id, grant.organization_id)
+            )
         else:
             roles = [
-                self.role_in(session.user_id, o.id)
+                (
+                    self.role_in(session.user_id, o.id),
+                    *self.team_roles(session.user_id, o.id),
+                )
                 for o in self.organizations_of(session.user_id)
             ]
             allowed = (
                 [
                     s
                     for s in parse_scopes(" ".join(grant.scope))
-                    if all(s in grantable_scopes(r) for r in roles)
+                    if all(s in grantable_scopes(*r) for r in roles)
                 ]
                 if roles
                 else []
             )
 
-        code.scope = self._narrow(grant, allowed).format()
+        code.scope = self._narrow(grant, allowed, session.user_id).format()
         self.db.flush()
 
         return code
 
-    def _narrow(self, grant: Grant, allowed: list[str]) -> Grant:
+    def _sees(self, user_id: str, project: Project) -> bool:
+        if self.role_in(user_id, project.organization_id) in ADMIN_ROLES:
+            return True
+
+        return project.team_id is not None and bool(
+            self.db.scalar(
+                select(TeamMember.id).where(
+                    TeamMember.team_id == project.team_id,
+                    TeamMember.user_id == user_id,
+                )
+            )
+        )
+
+    def _narrow(self, grant: Grant, allowed: list[str], user_id: str) -> Grant:
         scope = [s for s in grant.scope if s in allowed]
 
         if "read" not in scope:
@@ -111,12 +131,18 @@ class Device(AuthBase):
         if grant.organization_id == "*":
             return Grant(scope, "*")
 
-        if grant.project_id and not self.db.scalar(
-            select(Project.id).where(
-                Project.id == grant.project_id,
-                Project.organization_id == grant.organization_id,
+        project = (
+            self.db.scalar(
+                select(Project).where(
+                    Project.id == grant.project_id,
+                    Project.organization_id == grant.organization_id,
+                )
             )
-        ):
+            if grant.project_id
+            else None
+        )
+
+        if grant.project_id and (project is None or not self._sees(user_id, project)):
             raise AuthError("invalid", "that project is not in the organization")
 
         if grant.app_id and not self.db.scalar(

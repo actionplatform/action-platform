@@ -74,7 +74,7 @@ class Invitation(Base):
     host_kind: Mapped[str | None] = mapped_column(SHORT)
     host_login: Mapped[str | None] = mapped_column(SHORT)
     host_user_id: Mapped[str | None] = mapped_column(SHORT)
-    team_ids: Mapped[str | None] = mapped_column(Text)
+    teams: Mapped[str | None] = mapped_column(Text)
     role: Mapped[str | None] = mapped_column(SHORT)
     status: Mapped[str] = mapped_column(SHORT, nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
@@ -108,6 +108,7 @@ class Team(Base):
 
 class TeamMember(Base):
     __tablename__ = "team_member"
+    __table_args__ = (Index("ix_team_member_user", "user_id"),)
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)
     team_id: Mapped[str] = mapped_column(
@@ -116,6 +117,7 @@ class TeamMember(Base):
     user_id: Mapped[str] = mapped_column(
         KEY, ForeignKey("user.id", ondelete="CASCADE"), nullable=False
     )
+    role: Mapped[str] = mapped_column(SHORT, nullable=False, default="developer")
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )

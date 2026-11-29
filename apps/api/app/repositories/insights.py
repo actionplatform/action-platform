@@ -37,7 +37,13 @@ class Insights:
     def __init__(self, db: DbSession) -> None:
         self.db = db
 
-    def _apps(self, organization_id: str, project_id: str | None, app_id: str | None):
+    def _apps(
+        self,
+        organization_id: str,
+        project_id: str | None,
+        app_id: str | None,
+        project_ids: Sequence[str] | None = None,
+    ):
         query = (
             select(
                 App.id,
@@ -54,6 +60,9 @@ class Insights:
         if project_id:
             query = query.where(Project.id == project_id)
 
+        if project_ids is not None:
+            query = query.where(Project.id.in_(list(project_ids)))
+
         if app_id:
             query = query.where(App.id == app_id)
 
@@ -65,8 +74,10 @@ class Insights:
         project_id: str | None = None,
         app_id: str | None = None,
         zone: tzinfo = timezone.utc,
+        project_ids: Sequence[str] | None = None,
     ) -> dict[str, Any]:
-        apps = self._apps(organization_id, project_id, app_id)
+        """The organization's day, over the apps of `project_ids` when given."""
+        apps = self._apps(organization_id, project_id, app_id, project_ids)
         ids = [a[0] for a in apps]
         names = {
             a[0]: {"app_id": a[0], "app": a[1], "project_id": a[2], "project": a[3]}
@@ -136,11 +147,12 @@ class Insights:
         organization_id: str,
         project_id: str | None = None,
         app_id: str | None = None,
+        project_ids: Sequence[str] | None = None,
     ) -> list[dict[str, Any]]:
         """Deployments still queued or running, the latest started first."""
         names = {
             a[0]: {"app_id": a[0], "app": a[1], "project_id": a[2], "project": a[3]}
-            for a in self._apps(organization_id, project_id, app_id)
+            for a in self._apps(organization_id, project_id, app_id, project_ids)
         }
 
         if not names:

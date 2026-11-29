@@ -225,15 +225,36 @@ class ProjectsAndAppsTest(GateCase):
             self.client.get("/api/v1/projects", headers=self.h()).json(), []
         )
 
-    def test_viewer_cannot_manage(self):
-        from app.core.db.models import Member
+    def test_a_member_creates_projects_only_for_a_team_they_maintain(self):
+        from app.core.db.models import Member, Team, TeamMember
 
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "viewer"})
-        res = self.client.post(
-            "/api/v1/projects", json={"name": "Web"}, headers=self.h()
+            s.query(Member).update({"role": "member"})
+            s.add(Team(id="tv", organization_id=self.org["id"], name="V", slug="v"))
+            s.add(Team(id="tm", organization_id=self.org["id"], name="M", slug="m"))
+            s.flush()
+            s.add(TeamMember(id="a", team_id="tv", user_id=self.user_id, role="viewer"))
+            s.add(
+                TeamMember(
+                    id="b", team_id="tm", user_id=self.user_id, role="maintainer"
+                )
+            )
+
+        def create(**body):
+            return self.client.post(
+                "/api/v1/projects", json={"name": "Web", **body}, headers=self.h()
+            )
+
+        self.assertEqual(create().status_code, 422)
+        self.assertEqual(create(team_id="tv").status_code, 403)
+        self.assertEqual(create(team_id="nope").status_code, 404)
+        made = create(team_id="tm")
+        self.assertEqual(made.status_code, 201, made.text)
+        rows = self.client.get("/api/v1/projects", headers=self.h()).json()
+        self.assertEqual(
+            [(r["name"], r["team"]["id"], r["role"]) for r in rows],
+            [("Web", "tm", "maintainer")],
         )
-        self.assertEqual(res.status_code, 403)
 
 
 class TeamsAndMembersTest(GateCase):
@@ -306,7 +327,12 @@ class TeamsAndMembersTest(GateCase):
         members = self.client.get("/api/v1/members", headers=self.h()).json()
         self.assertEqual(
             {m["email"]: m["role"] for m in members},
-            {"ana@example.com": "owner", "bob@example.com": "developer"},
+            {"ana@example.com": "owner", "bob@example.com": "member"},
+        )
+        teams = self.client.get("/api/v1/teams", headers=self.h()).json()
+        self.assertEqual(
+            [(t["slug"], [m["email"] for m in t["members"]]) for t in teams],
+            [("general", ["bob@example.com"])],
         )
         self.assertEqual(
             self.client.delete(

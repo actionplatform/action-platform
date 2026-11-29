@@ -1,4 +1,4 @@
-"""What a /api/v1 call is aimed at — the rule, the organization, the app — and whether the caller may aim there: role ∩ scope ∩ reach."""
+"""What a /api/v1 call is aimed at — the rule, the organization, the app — and whether the caller may aim there: the role on the app's project (or in the organization) ∩ scope ∩ reach."""
 
 from __future__ import annotations
 
@@ -80,19 +80,18 @@ class Authorizer:
                     "this token spans every organization: send X-Organization: <id or slug>",
                 )
 
-        ok, why = caller.allows(
-            organization.id if organization else None, rule.permission
-        )
+        if app is not None and project is not None:
+            if not caller.reaches(project, app.id):
+                raise Refused(404, "app not found")
+
+            ok, why = caller.may(project, rule.permission)
+        else:
+            ok, why = caller.allows(
+                organization.id if organization else None, rule.permission
+            )
 
         if not ok:
             raise Refused(403, why)
-
-        if (
-            app is not None
-            and project is not None
-            and not caller.within_reach(app.id, project.id)
-        ):
-            raise Refused(404, "app not found")
 
         if (
             app is None
@@ -107,14 +106,17 @@ class Authorizer:
         return Target(rule, organization, app, project)
 
     def reach(self, caller: Caller, organization: Organization | None) -> set[str]:
-        """The registry ids the caller may list."""
+        """The registry ids the caller may list: the apps of the projects that exist for them."""
         allowed: set[str] = set()
 
         for org in (
             [organization] if organization else [o for o, _ in caller.organizations]
         ):
-            allowed |= self.directory.registry_ids_of(
-                org.id, caller.project_id, caller.app_id
-            )
+            for project in self.directory.projects_of(org.id, caller.project_id):
+                if caller.reaches(project):
+                    allowed |= {
+                        a.registry_id
+                        for a in self.directory.apps_of(project.id, caller.app_id)
+                    }
 
         return allowed

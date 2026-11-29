@@ -10,7 +10,6 @@ from app.api.dependencies import (
     OrgDep,
     PipelinesDep,
     ProjectsRepoDep,
-    allowed,
     app_of,
     project_of,
 )
@@ -35,7 +34,7 @@ def deployments(
     page: int | None = None,
     per: int = 10,
 ) -> schemas.Deployments | schemas.DeploymentsPage:
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
     answer = records.page(app)
 
@@ -63,8 +62,7 @@ def sync_deployments(
     writes: ProjectsRepoDep,
     records: DeploymentRecordsDep,
 ) -> schemas.Deployments:
-    allowed(caller, org, "app.sync", whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, "app.sync")
     app = app_of(writes, caller, project, app_id)
 
     try:
@@ -86,8 +84,7 @@ def record_deployment(
     writes: ProjectsRepoDep,
     records: DeploymentRecordsDep,
 ) -> schemas.DeploymentRow:
-    allowed(caller, org, "app.release", whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, "app.release")
     app = app_of(writes, caller, project, app_id)
 
     if not body.version.strip():
@@ -118,7 +115,7 @@ def deploy_fix_prompt(
     pipelines: PipelinesDep,
 ):
     """A self-contained Markdown brief a coding agent follows to fix one failed deployment: text/markdown, or `{markdown}` when the caller accepts JSON. A deployment that did not fail is described as it is."""
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
     markdown = DeployFixPrompt(db, pipelines).build(org.id, app, deployment_id)
 

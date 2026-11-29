@@ -6,7 +6,7 @@ import json
 
 from sqlalchemy import select
 
-from action_platform.core.access import ROLES
+from action_platform.core.access import ADMIN_ROLES, ROLES, TEAM_ROLES
 from app.core.db.models import (
     Invitation,
     Member,
@@ -48,12 +48,11 @@ class InvitationsWrites(InvitationsReads):
         inviter_id: str,
         email: str,
         role: str,
-        team_ids: list[str] | None = None,
+        teams: dict[str, str] | None = None,
     ) -> Invitation:
+        """An invitation by email; one already pending for the address takes the new teams."""
         email = email.strip().lower()
-
-        if role not in ROLES:
-            raise DirectoryError(f"role must be one of {', '.join(ROLES)}")
+        role, teams = self._seats(organization_id, role, teams)
 
         if not EMAIL.match(email):
             raise DirectoryError("enter a valid email")
@@ -69,12 +68,12 @@ class InvitationsWrites(InvitationsReads):
 
         for invitation, _ in self.invitations_of(organization_id):
             if invitation.email == email:
-                self.add_invitation_teams(invitation, team_ids or [])
+                self.add_invitation_teams(invitation, teams or {})
 
                 return invitation
 
         return self._new_invitation(
-            organization_id, inviter_id, role, team_ids, email=email
+            organization_id, inviter_id, role, teams, email=email
         )
 
     def create_login_invitation(
@@ -84,14 +83,12 @@ class InvitationsWrites(InvitationsReads):
         host_kind: str,
         login: str,
         role: str,
-        team_ids: list[str] | None = None,
+        teams: dict[str, str] | None = None,
         host_user_id: str | None = None,
     ) -> Invitation:
         """An invitation for whoever proves they own `login` on the code host, for people the host shows no email for. `host_user_id` is the account's immutable id: when present it is what must match, the login is only shown."""
         login = login.strip()
-
-        if role not in ROLES:
-            raise DirectoryError(f"role must be one of {', '.join(ROLES)}")
+        role, teams = self._seats(organization_id, role, teams)
 
         if not login:
             raise DirectoryError("enter a login")
@@ -101,7 +98,7 @@ class InvitationsWrites(InvitationsReads):
                 invitation.host_kind == host_kind
                 and (invitation.host_login or "").lower() == login.lower()
             ):
-                self.add_invitation_teams(invitation, team_ids or [])
+                self.add_invitation_teams(invitation, teams or {})
 
                 self.bind_invitation_host_user(invitation, host_user_id)
 
@@ -111,18 +108,32 @@ class InvitationsWrites(InvitationsReads):
             organization_id,
             inviter_id,
             role,
-            team_ids,
+            teams,
             host_kind=host_kind,
             host_login=login,
             host_user_id=host_user_id,
         )
+
+    def _seats(
+        self, organization_id: str, role: str, teams: dict[str, str] | None
+    ) -> tuple[str, dict[str, str] | None]:
+        """A team role given as the organization role stands for a member with that role in `teams`, or in General."""
+        if role in TEAM_ROLES:
+            teams = {t: role for t in teams or {}} or {
+                self.general_team(organization_id).id: role
+            }
+            role = "member"
+
+        check_invitation(role, teams)
+
+        return role, teams
 
     def _new_invitation(
         self,
         organization_id: str,
         inviter_id: str,
         role: str,
-        team_ids: list[str] | None,
+        teams: dict[str, str] | None,
         email: str | None = None,
         host_kind: str | None = None,
         host_login: str | None = None,
@@ -136,7 +147,7 @@ class InvitationsWrites(InvitationsReads):
             host_kind=host_kind,
             host_login=host_login,
             host_user_id=host_user_id,
-            team_ids=json.dumps(sorted(set(team_ids))) if team_ids else None,
+            teams=json.dumps(dict(sorted(teams.items()))) if teams else None,
             role=role,
             status="pending",
             expires_at=moment + INVITATION_TTL,
@@ -158,14 +169,17 @@ class InvitationsWrites(InvitationsReads):
         invitation.host_user_id = host_user_id
         self.db.flush()
 
-    def add_invitation_teams(self, invitation: Invitation, team_ids: list[str]) -> None:
-        """The teams the person joins on accepting, added to those already waiting."""
-        waiting = set(invitation_team_ids(invitation))
+    def add_invitation_teams(
+        self, invitation: Invitation, teams: dict[str, str]
+    ) -> None:
+        """The teams the person joins on accepting, with their role in each, merged into those already waiting."""
+        waiting = invitation_teams(invitation)
+        merged = {**waiting, **teams}
 
-        if not set(team_ids) - waiting:
+        if merged == waiting:
             return
 
-        invitation.team_ids = json.dumps(sorted(waiting | set(team_ids)))
+        invitation.teams = json.dumps(dict(sorted(merged.items())))
         self.db.flush()
 
     def record_invitation_email(self, id: str, error: str | None) -> None:
@@ -227,7 +241,7 @@ class InvitationsWrites(InvitationsReads):
         verified_login: str | None = None,
         verified_subject: str | None = None,
     ) -> Organization:
-        """Make `user` a member with the invitation's role and put them in its teams. A login invitation needs what the host just proved: the account's immutable id when the invitation holds one, else its login."""
+        """Make `user` a member with the invitation's organization role and put them in its teams with the role named for each. A login invitation needs what the host just proved: the account's immutable id when the invitation holds one, else its login."""
         found = self.invitation(id)
 
         if found is None:
@@ -264,21 +278,22 @@ class InvitationsWrites(InvitationsReads):
         elif invitation.email != user.email.lower():
             raise DirectoryError(f"this invitation is for {invitation.email}")
 
-        if self.role_in(user.id, organization.id) is None:
-            self.db.add(
-                Member(
-                    id=new_id(),
-                    organization_id=organization.id,
-                    user_id=user.id,
-                    role=invitation.role or "developer",
-                    created_at=now(),
-                )
-            )
-            self.db.flush()
+        teams = {
+            team_id: role
+            for team_id, role in invitation_teams(invitation).items()
+            if self.team(organization.id, team_id) is not None
+        }
 
-        for team_id in invitation_team_ids(invitation):
-            if self.team(organization.id, team_id) is not None:
-                self.add_team_member(organization.id, team_id, user.id)
+        if self.role_in(user.id, organization.id) is None:
+            self.seat_member(
+                organization.id,
+                user.id,
+                invitation.role if invitation.role in ROLES else "member",
+                teams,
+            )
+        else:
+            for team_id, role in teams.items():
+                self.add_team_member(organization.id, team_id, user.id, role)
 
         invitation.status = "accepted"
         self.db.flush()
@@ -286,10 +301,26 @@ class InvitationsWrites(InvitationsReads):
         return organization
 
 
-def invitation_team_ids(invitation: Invitation) -> list[str]:
-    try:
-        ids = json.loads(invitation.team_ids or "[]")
-    except ValueError:
-        return []
+def check_invitation(role: str, teams: dict[str, str] | None) -> None:
+    if role not in ROLES:
+        raise DirectoryError(f"role must be one of {', '.join(ROLES)}")
 
-    return [i for i in ids if isinstance(i, str)]
+    for team_role in (teams or {}).values():
+        if team_role not in TEAM_ROLES:
+            raise DirectoryError(f"team role must be one of {', '.join(TEAM_ROLES)}")
+
+    if role not in ADMIN_ROLES and not teams:
+        raise DirectoryError("a member joins at least one team: pick a team and a role")
+
+
+def invitation_teams(invitation: Invitation) -> dict[str, str]:
+    """team id → the role the person takes in it on accepting."""
+    try:
+        teams = json.loads(invitation.teams or "{}")
+    except ValueError:
+        return {}
+
+    if not isinstance(teams, dict):
+        return {}
+
+    return {k: v for k, v in teams.items() if isinstance(k, str) and v in TEAM_ROLES}

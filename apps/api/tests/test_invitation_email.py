@@ -58,7 +58,7 @@ class InvitationEmailTest(ImportCase):
         self.assertEqual(mail.to, "bob@example.com")
         self.assertIn("Acme", mail.subject)
         self.assertIn("Ana", mail.text)
-        self.assertIn("developer", mail.text)
+        self.assertIn("as member", mail.text)
         self.assertIn("UTC", mail.text)
         self.assertIn(link, mail.text)
         self.assertIn(link, mail.html)

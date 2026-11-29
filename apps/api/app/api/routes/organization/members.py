@@ -12,6 +12,7 @@ from app.api.dependencies import (
     allowed,
     manageable,
     required_org,
+    team_managed,
 )
 from app.core.errors import Forbidden
 from app.schemas import common, organization as schemas
@@ -104,8 +105,8 @@ def add_member_to_team(
     x_organization: OrganizationHeader = None,
 ) -> common.Ok:
     org = required_org(caller, x_organization, None)
-    manageable(caller, org, "teams/members")
-    directory.add_team_member(org.id, team_id, body.user_id)
+    team_managed(caller, org, team_id)
+    directory.add_team_member(org.id, team_id, body.user_id, body.role)
 
     return common.Ok()
 
@@ -119,7 +120,7 @@ def add_team_member(
 ) -> common.Ok:
     return add_member_to_team(
         body.team_id,
-        schemas.TeamMemberAdd(user_id=body.user_id),
+        schemas.TeamMemberAdd(user_id=body.user_id, role=body.role),
         caller,
         directory,
         x_organization,
@@ -197,7 +198,7 @@ def remove_team_member(
     caller: CallerDep,
     writes: OrganizationRepoDep,
 ) -> None:
-    allowed(caller, org, "org.manage")
+    team_managed(caller, org, team_id)
     writes.remove_team_member(org.id, team_id, user_id)
 
 

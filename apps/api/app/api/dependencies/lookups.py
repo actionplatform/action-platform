@@ -129,11 +129,29 @@ def imports_of(
     )
 
 
-def project_of(writes: ProjectsRepository, org: Organization, project_id: str):
+def project_of(
+    writes: ProjectsRepository,
+    caller: Caller,
+    org: Organization,
+    project_id: str,
+    permission: str | None = None,
+    narrowed: bool = True,
+):
+    """The project, when it exists for the caller (404 otherwise, so a name never leaks), and when their role on it and the token allow `permission` (403); `narrowed=False` also refuses a token limited to one project or app."""
     project = writes.project(org.id, project_id)
 
-    if project is None:
+    if project is None or not caller.reaches(project):
         raise HTTPException(404, "project not found")
+
+    ok, why = caller.may(project, permission)
+
+    if not ok:
+        raise HTTPException(403, why)
+
+    if not narrowed and (caller.project_id or caller.app_id):
+        raise HTTPException(
+            403, "a token limited to a project or app cannot manage the project"
+        )
 
     return project
 
@@ -141,7 +159,7 @@ def project_of(writes: ProjectsRepository, org: Organization, project_id: str):
 def app_of(writes: ProjectsRepository, caller: Caller, project, app_id: str):
     app = writes.app(project.id, app_id)
 
-    if app is None or not caller.within_reach(app.id, project.id):
+    if app is None or not caller.reaches(project, app.id):
         raise HTTPException(404, "app not found")
 
     return app

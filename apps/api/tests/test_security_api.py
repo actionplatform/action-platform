@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from datetime import datetime, timedelta
 
+from tests.support import seat_everywhere
 from tests.test_security_scan import LOCK, SecurityCase
 
 BASE = "/api/v1/projects/p1/security"
@@ -12,10 +13,8 @@ BASE = "/api/v1/projects/p1/security"
 
 class SecurityApiTest(SecurityCase):
     def role(self, role: str) -> None:
-        from app.core.db.models import Member
-
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": role})
+            seat_everywhere(s, role)
 
     def prepared(self) -> None:
         self.scopes("prod", "dev")

@@ -4,9 +4,10 @@ import secrets
 
 from sqlalchemy import select
 
-from action_platform.core.access import ROLES
+from action_platform.core.access import ROLES, TEAM_ROLES
 from app.core.db.models import Member, Organization, OrganizationSlugAlias, User
-from app.services.auth.base import EMAIL, PASSWORD_MIN, AuthBase, new_id, now
+from app.repositories.organization import OrganizationRepository
+from app.services.auth.base import EMAIL, PASSWORD_MIN, AuthBase, now
 from app.services.auth.errors import AuthError
 
 
@@ -71,8 +72,10 @@ class Operators(AuthBase):
         if not name or not EMAIL.match(email):
             raise AuthError("invalid", "a name and a valid email are required")
 
-        if role not in ROLES:
-            raise AuthError("invalid", f"role must be one of {', '.join(ROLES)}")
+        if role not in ROLES and role not in TEAM_ROLES:
+            raise AuthError(
+                "invalid", f"role must be one of {', '.join(ROLES + TEAM_ROLES)}"
+            )
 
         if password is not None and len(password) < PASSWORD_MIN:
             raise AuthError(
@@ -85,16 +88,7 @@ class Operators(AuthBase):
         user = self.new_user(name, email, password or secrets.token_urlsafe(32))
 
         if organization is not None:
-            self.db.add(
-                Member(
-                    id=new_id(),
-                    organization_id=organization.id,
-                    user_id=user.id,
-                    role=role,
-                    created_at=now(),
-                )
-            )
-            self.db.flush()
+            OrganizationRepository(self.db).seat_member(organization.id, user.id, role)
 
         return user
 

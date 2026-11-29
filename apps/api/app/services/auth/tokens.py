@@ -62,19 +62,24 @@ class Tokens(AuthBase):
             if role is None:
                 raise Forbidden("you are not a member of that organization")
 
-            allowed = grantable_scopes(role)
+            allowed = grantable_scopes(
+                role, *self.team_roles(user_id, grant.organization_id)
+            )
         else:
             organizations = self.organizations_of(user_id)
 
             if not organizations:
                 raise Forbidden("join an organization before issuing a token")
 
-            roles = [self.role_in(user_id, o.id) for o in organizations]
+            roles = [
+                (self.role_in(user_id, o.id), *self.team_roles(user_id, o.id))
+                for o in organizations
+            ]
             allowed = [
-                s for s in grant.scope if all(s in grantable_scopes(r) for r in roles)
+                s for s in grant.scope if all(s in grantable_scopes(*r) for r in roles)
             ]
 
-        grant = self._narrow(grant, allowed)
+        grant = self._narrow(grant, allowed, user_id)
         scope = grant.scope
         lifetime = ADMIN_TOKEN_TTL if "admin" in scope else TOKEN_TTL
 

@@ -16,6 +16,7 @@ from app.core.errors import Invalid, NotFound
 from app.services.ai import AiTasks, ProviderFactory, payload_of, task_spec
 from app.services.jobs.queue import JobQueue
 from app.services.releases import ReleaseNotesService
+from tests.support import seat_everywhere
 from tests.test_access import GateCase
 
 KEY = "xai-0123456789abcdefWXYZ"
@@ -281,13 +282,11 @@ class ReleaseNotesTest(NotesCase):
         self.assertEqual(self.host.updated, [])
 
     def test_apply_needs_app_release(self):
-        from app.core.db.models import Member
-
         self.enable()
         result_id = self.run_task()
 
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "viewer"})
+            seat_everywhere(s, "viewer")
 
         self.assertEqual(
             self.client.post(

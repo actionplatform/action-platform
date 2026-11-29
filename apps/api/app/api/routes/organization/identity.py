@@ -82,7 +82,9 @@ def organizations(
             role=role,
             role_label=ROLE_LABELS.get(role, role) if role else None,
             permissions=grants_of(role),
-            grantable_scopes=grantable_scopes(role),
+            grantable_scopes=grantable_scopes(
+                role, *caller.team_roles_in(o.id).values()
+            ),
         )
         for o, role in caller.organizations
     ]

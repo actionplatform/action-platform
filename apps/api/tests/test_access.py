@@ -104,6 +104,40 @@ class GateCase(TempCase):
                     )
                 )
 
+    def team_role(self, role: str, project_id: str = "p1") -> str:
+        """Ana as a member whose only access is `role` in a team owning `project_id`."""
+        from app.core.db.models import Member, Project, Team, TeamMember
+
+        with self.app.state.db.session() as s:
+            s.query(Member).update({"role": "member"})
+            team = s.get(Team, "t-" + role)
+
+            if team is None:
+                s.add(
+                    Team(
+                        id="t-" + role,
+                        organization_id=self.org["id"],
+                        name=role,
+                        slug=role,
+                    )
+                )
+                s.add(
+                    TeamMember(
+                        id="tm-" + role,
+                        team_id="t-" + role,
+                        user_id=self.user_id,
+                        role=role,
+                    )
+                )
+                s.flush()
+
+            project = s.get(Project, project_id)
+
+            if project is not None:
+                project.team_id = "t-" + role
+
+        return "t-" + role
+
     def token(self, scope: str) -> str:
         res = self.client.post(
             "/api/v1/tokens", json={"scope": scope, "name": "t"}, headers=self.h()
@@ -271,11 +305,8 @@ class AppsTest(GateCase):
             ).status_code,
             404,
         )
-        from app.core.db.models import Member
 
-        with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "viewer"})
-        self.client.get("/api/v1/me", headers=self.h())
+        self.team_role("viewer")
         refused = self.client.post(
             f"/api/v1/apps/{registry_id}/sync", json={}, headers=self.h()
         )
@@ -539,11 +570,13 @@ class MatrixTest(GateCase):
 class CatalogAndPreviewTest(GateCase):
     def test_access_catalog(self):
         rows = self.client.get("/api/v1/access", headers=self.h()).json()
+        self.assertEqual([r["id"] for r in rows["roles"]], ["owner", "admin", "member"])
         self.assertEqual(
-            [r["id"] for r in rows["roles"]],
-            ["owner", "admin", "deployer", "developer", "viewer"],
+            [r["id"] for r in rows["team_roles"]],
+            ["maintainer", "deployer", "developer", "viewer"],
         )
-        self.assertEqual(rows["roles"][3]["grantable_scopes"], ["read", "write"])
+        self.assertEqual(rows["roles"][2]["grantable_scopes"], ["read"])
+        self.assertEqual(rows["team_roles"][2]["grantable_scopes"], ["read", "write"])
         self.assertEqual(rows["default_scopes"], ["read", "write", "release", "admin"])
         self.assertIn("app.release", [p["id"] for p in rows["permissions"]])
 
@@ -635,7 +668,7 @@ class AppUnderProjectTest(GateCase):
         self.assertEqual([r["id"] for r in mine.json()], [registry_id])
         self.assertEqual([r["id"] for r in every.json()], [registry_id])
         self.assertNotIn("deprecation", mine.headers)
-        self.assertEqual(other.json(), [])
+        self.assertEqual(other.status_code, 404)
 
     def test_a_dash_stands_for_the_project_of_the_registry_id(self):
         registry_id = self.register()

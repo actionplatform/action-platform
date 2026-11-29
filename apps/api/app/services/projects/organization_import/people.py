@@ -3,9 +3,7 @@
 from dataclasses import dataclass, field
 
 from action_platform.core import access
-from app.core.db.models import Invitation, Member, User
-from app.core.shared.clock import now
-from app.core.shared.ids import new_id
+from app.core.db.models import Invitation, User
 from app.repositories.base import DirectoryError
 from app.services.projects.organization_import.step import ImportStep
 
@@ -14,7 +12,7 @@ HOST_ROLES = ("org_admin", "team_maintainer", "member")
 
 @dataclass
 class RoleMapping:
-    """The platform role each person arrives with: an override for the login, else the mapping of their host role, else `default`."""
+    """The platform role each person arrives with — admin, or a team role they hold in General and in each imported team they are in: an override for the login, else the mapping of their host role, else `default`."""
 
     default: str = "developer"
     by_host_role: dict[str, str] = field(default_factory=dict)
@@ -29,7 +27,7 @@ class RoleMapping:
             )
 
         self.by_login = {k.lower(): v for k, v in self.by_login.items()}
-        allowed = [r for r in access.ROLES if r != "owner"]
+        allowed = ["admin", *access.TEAM_ROLES]
 
         for role in [
             self.default,
@@ -51,6 +49,7 @@ class People:
 
     users: dict[str, User] = field(default_factory=dict)
     invitations: dict[str, Invitation] = field(default_factory=dict)
+    roles: dict[str, str] = field(default_factory=dict)
 
 
 class PeopleImporter(ImportStep):
@@ -86,6 +85,9 @@ class PeopleImporter(ImportStep):
 
             role = roles.of(person)
 
+            if role in access.TEAM_ROLES:
+                found.roles[key] = role
+
             if user:
                 self._add_member(user, role)
                 members.add(user.id)
@@ -109,23 +111,20 @@ class PeopleImporter(ImportStep):
         return found
 
     def _add_member(self, user: User, role: str) -> None:
-        self.ctx.db.add(
-            Member(
-                id=new_id(),
-                organization_id=self.organization_id,
-                user_id=user.id,
-                role=role,
-                created_at=now(),
-            )
-        )
-        self.ctx.db.flush()
+        self.writes.seat_member(self.organization_id, user.id, role)
+
+    def _seats(self, role: str) -> tuple[str, dict[str, str] | None]:
+        if role not in access.TEAM_ROLES:
+            return role, None
+
+        return "member", {self.writes.general_team(self.organization_id).id: role}
 
     def _invite(
         self, found: People, key: str, inviter_id: str, person: dict, role: str
     ) -> None:
         try:
             invitation = self.writes.create_invitation(
-                self.organization_id, inviter_id, person["email"], role
+                self.organization_id, inviter_id, person["email"], *self._seats(role)
             )
             found.invitations[key] = invitation
             self.summary.invitations.append(person["email"])
@@ -144,7 +143,7 @@ class PeopleImporter(ImportStep):
                 inviter_id,
                 self.host.kind,
                 person["login"],
-                role,
+                *self._seats(role),
                 host_user_id=person.get("user_id"),
             )
             self.summary.login_invitations.append(f"@{person['login']}")

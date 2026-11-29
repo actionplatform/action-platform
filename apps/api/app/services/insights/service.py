@@ -30,9 +30,12 @@ class InsightsService:
         app_id: str | None = None,
         fresh: bool = False,
         tz: str | None = None,
+        project_ids: Sequence[str] | None = None,
     ) -> dict[str, Any]:
+        """The dashboard over the apps of `project_ids` when given — the projects the caller sees."""
         zone = zone_of(tz)
-        key = f"{organization_id}:{project_id or ''}:{app_id or ''}:{zone}"
+        seen = "*" if project_ids is None else ",".join(sorted(project_ids))
+        key = f"{organization_id}:{project_id or ''}:{app_id or ''}:{zone}:{seen}"
 
         with _lock:
             hit = _cache.get(key)
@@ -40,7 +43,9 @@ class InsightsService:
             cached = hit[1] if hit and time.monotonic() - hit[0] < TTL else None
 
         if cached is None or fresh:
-            cached = self.insights.dashboard(organization_id, project_id, app_id, zone)
+            cached = self.insights.dashboard(
+                organization_id, project_id, app_id, zone, project_ids
+            )
 
             with _lock:
                 _cache[key] = (time.monotonic(), cached)
@@ -48,7 +53,7 @@ class InsightsService:
         return {
             **cached,
             "in_progress": self.insights.in_progress(
-                organization_id, project_id, app_id
+                organization_id, project_id, app_id, project_ids
             ),
         }
 

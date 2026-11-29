@@ -9,6 +9,7 @@ from unittest import mock
 from action_platform.core.context import PRRef
 from action_platform.core.flow.local.repository import Repository
 from action_platform.testing.fixtures import git
+from tests.support import seat_everywhere
 from tests.test_access import GateCase
 
 try:
@@ -153,10 +154,8 @@ class PushBranchTest(GateCase):
         )
 
     def test_a_viewer_is_refused(self):
-        from app.core.db.models import Member
-
         with self.app.state.db.session() as s:
-            s.query(Member).filter_by(user_id=self.user_id).update({"role": "viewer"})
+            seat_everywhere(s, "viewer", self.user_id)
 
         res = self.push({"branch": "bugfix/9-lockfile", "bundle": self.bundle()})
 
