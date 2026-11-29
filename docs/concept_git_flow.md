@@ -55,6 +55,27 @@ action-platform pr                          # target and body from the rules and
 action-platform release patch               # rc off main, stable on main
 ```
 
+## Merging a pull request
+
+`merge_pull_request` (remote MCP) and `action-platform merge <number> [--app id|name] [--merge]` merge a pull request through the hosted platform, with its credentials for the code host. Both are dry runs until asked (`dry_run=false`, `--merge`): the dry run lists what blocks the merge and the method it would use. A merge needs `app.release` in the caller's role and the `release` scope on the token, like a release, and runs as a `merge` job on the worker, so it is listed with its author under the app's jobs.
+
+It merges only when every gate passes:
+
+- the pull request is open and not a draft;
+- CI is green on its head commit — a pending, failed or missing check blocks it;
+- the reviews the base branch requires are in, and no reviewer requested changes;
+- git-flow holds: the head is a git-flow branch, the base is a target the table above allows, and every commit the base does not have is a Conventional Commit.
+
+The method comes from the branch kind: `merge` for promotions (`release/…`, `hotfix/…`, `develop`), `squash` for every other kind. `[gitflow.merge]` in the app's configuration overrides it per kind with `merge`, `squash` or `rebase`:
+
+```toml
+[gitflow.merge]
+feature = "rebase"
+bugfix = "rebase"
+```
+
+The merge is pinned to the head commit its gates checked: a push in between makes the code host refuse it. GitHub and GitLab merge (GitLab takes `merge` or `squash`; it rebases with the project's own merge method); on Bitbucket the platform refuses and the pull request is merged on the code host.
+
 ## Kinds
 
 `feature bugfix hotfix release support chore docs refactor test ci perf` — branch names are `<kind>/<code>[-slug]`; `<code>` is the issue or ticket (`42`, `PROJ-7`, `0.3.2` for a release).

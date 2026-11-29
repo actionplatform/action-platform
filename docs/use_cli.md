@@ -43,6 +43,7 @@ action-platform branch feature 42 login           # develop (or main) â†’ pull â
 action-platform branch hotfix PROJ-7              # from main/master
 action-platform gitflow [--install-hooks]         # audit current branch + commits
 action-platform pr [--draft] [--dry-run]          # pull request: target from the rules, body from the commits
+action-platform merge 42 [--app id|name] [--merge] # on the hosted platform: the gates and the method; --merge merges
 ```
 
 See [git-flow](concept_git_flow.md).
