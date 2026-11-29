@@ -37,6 +37,7 @@ PYTHON = (POETRY, UV)
 COMPANIONS = {NPM: "package.json", PNPM: "package.json", YARN: "package.json"}
 COMPANIONS |= {POETRY: "pyproject.toml", UV: "pyproject.toml"}
 NODE_TABLES = ("dependencies", "devDependencies", "optionalDependencies")
+PNPM_WORKSPACE = "pnpm-workspace.yaml"
 TIMEOUT = 900
 SAFE_ENV = (
     "PATH",
@@ -81,6 +82,8 @@ _SECTION = re.compile(r"^\s*\[([^\[\]]+)\]\s*(#.*)?$")
 _POETRY_LINE = re.compile(r"^(\s*)([\"']?)([A-Za-z0-9][A-Za-z0-9._-]*)\2(\s*=\s*)(.*)$")
 _TOML_STRING = re.compile(r"^([\"'])([^\"']*)\1(.*)$")
 _TOML_VERSION = re.compile(r"(\bversion\s*=\s*)([\"'])([^\"']*)\2")
+_YAML_OVERRIDES = re.compile(r"^overrides:\s*(#.*)?$")
+_YAML_KEY = re.compile(r"^\s*([\"']?)([^\"':]+)\1\s*:")
 _PIN = re.compile(
     r"^(\s*)([A-Za-z0-9][A-Za-z0-9._-]*)(\s*\[[^\]]*\])?(\s*===?\s*)([^\s;\\#,]+)"
 )
@@ -304,6 +307,36 @@ def raise_node(
             data[table][bump.package] = spec
 
     return _dump_json(data, package_json), left
+
+
+def pnpm_workspace(text: str | None, bumps: Sequence[Bump]) -> str:
+    """pnpm-workspace.yaml with an `overrides` entry per bump, where pnpm 10 and later read them; other keys and entries are kept."""
+    lines = (text or "").splitlines()
+    entries = {b.package: f"^{b.target}" for b in bumps}
+    start = next(
+        (i for i, line in enumerate(lines) if _YAML_OVERRIDES.match(line)), None
+    )
+
+    if start is None:
+        lines.append("overrides:")
+        start = len(lines) - 1
+
+    end = start + 1
+
+    while end < len(lines) and (
+        lines[end].startswith((" ", "\t")) or not lines[end].strip()
+    ):
+        end += 1
+
+    kept = [
+        line
+        for line in lines[start + 1 : end]
+        if line.strip()
+        and ((key := _YAML_KEY.match(line)) is None or key.group(2) not in entries)
+    ]
+    lines[start + 1 : end] = kept + [f"  '{n}': '{v}'" for n, v in entries.items()]
+
+    return "\n".join(lines) + "\n"
 
 
 def _satisfies(version: str, op: str, bound: str) -> bool:
@@ -539,6 +572,8 @@ def run_tool(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
         cwd=cwd,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         env=env,
         timeout=TIMEOUT,
         check=False,
@@ -594,10 +629,14 @@ class Remedy:
 
         companion = self._companion(lockfile, manager)
         manifest = self._read(companion) if companion else None
-        before = {
+        before: dict[str, str | None] = {
             lockfile: lock,
             **({companion: manifest} if companion and manifest is not None else {}),
         }
+
+        if manager == PNPM:
+            workspace = self._sibling(lockfile, PNPM_WORKSPACE)
+            before[workspace] = self._read(workspace)
         log.info("%s: %s", lockfile, ", ".join(b.label for b in group))
 
         if manager == REQUIREMENTS:
@@ -641,6 +680,11 @@ class Remedy:
             path for path, text in before.items() if self._read(path) != text
         ]
 
+    def _sibling(self, lockfile: str, name: str) -> str:
+        folder = lockfile.rsplit("/", 1)[0] if "/" in lockfile else ""
+
+        return f"{folder}/{name}" if folder else name
+
     def _relock(
         self, lockfile: str, companion: str, manager: str, group: list[Bump]
     ) -> tuple[str | None, list[Left]]:
@@ -662,23 +706,28 @@ class Remedy:
         if failure:
             return failure, unplaced
 
-        first = {
+        workspace = self._sibling(lockfile, PNPM_WORKSPACE)
+        first: dict[str, str | None] = {
             lockfile: self._read(lockfile) or "",
             companion: self._read(companion) or "",
+            **({workspace: self._read(workspace)} if manager == PNPM else {}),
         }
         stuck = [
             b
             for b in still_vulnerable(
-                lockfile, first[lockfile], first[companion], group
+                lockfile, first[lockfile] or "", first[companion], group
             )
             if b.package not in {x.bump.package for x in unplaced}
         ]
 
         if stuck and manager in NODE:
-            manifest, _ = raise_node(first[companion], manager, stuck, True)
+            manifest, _ = raise_node(first[companion] or "", manager, stuck, True)
             self._write(companion, manifest)
+
+            if manager == PNPM:
+                self._write(workspace, pnpm_workspace(first[workspace], stuck))
         elif stuck and manager in PYTHON:
-            manifest, raised = raise_pyproject(first[companion], stuck)
+            manifest, raised = raise_pyproject(first[companion] or "", stuck)
 
             if not raised:
                 return None, unplaced
@@ -726,6 +775,9 @@ class Remedy:
 
         return f"{' '.join(command[:2])} failed: {lines[-1].strip() if lines else f'exit {done.returncode}'}"
 
-    def _restore(self, before: dict[str, str]) -> None:
+    def _restore(self, before: dict[str, str | None]) -> None:
         for path, text in before.items():
-            self._write(path, text)
+            if text is not None:
+                self._write(path, text)
+            elif (self.root / path).is_file():
+                (self.root / path).unlink()

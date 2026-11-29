@@ -14,6 +14,7 @@ from action_platform.core.vulnerabilities.remedy import (
     lock_command,
     manager_of,
     pin_requirements,
+    pnpm_workspace,
     raise_node,
     raise_pyproject,
     still_vulnerable,
@@ -368,7 +369,7 @@ class Runner:
             raise self.error
 
         if self.lock is not None:
-            (cwd / "package-lock.json").write_text(self.lock)
+            (cwd / "package-lock.json").write_text(self.lock, encoding="utf-8")
 
         return subprocess.CompletedProcess(
             args, self.code, "", "npm ERR! ERESOLVE could not resolve"
@@ -385,8 +386,8 @@ class RemedyTest(unittest.TestCase):
             + "\n"
         )
         self.lock = npm_lock({"lodash": "4.17.15"})
-        (self.root / "web/package.json").write_text(self.manifest)
-        (self.root / "web/package-lock.json").write_text(self.lock)
+        (self.root / "web/package.json").write_text(self.manifest, encoding="utf-8")
+        (self.root / "web/package-lock.json").write_text(self.lock, encoding="utf-8")
         self.group = [bump(lockfile="web/package-lock.json")]
 
     def tearDown(self):
@@ -403,9 +404,9 @@ class RemedyTest(unittest.TestCase):
         )
         self.assertEqual(run.calls[0][1], self.root / "web")
         self.assertEqual(
-            json.loads((self.root / "web/package.json").read_text())["dependencies"][
-                "lodash"
-            ],
+            json.loads((self.root / "web/package.json").read_text(encoding="utf-8"))[
+                "dependencies"
+            ]["lodash"],
             "^4.17.21",
         )
 
@@ -415,7 +416,9 @@ class RemedyTest(unittest.TestCase):
 
         self.assertEqual(len(run.calls), 2)
         self.assertEqual(
-            json.loads((self.root / "web/package.json").read_text())["overrides"],
+            json.loads((self.root / "web/package.json").read_text(encoding="utf-8"))[
+                "overrides"
+            ],
             {"lodash": "$lodash"},
         )
         self.assertIn("kept a version below", result.left[0].reason)
@@ -425,7 +428,9 @@ class RemedyTest(unittest.TestCase):
 
         self.assertEqual(result.fixed, [])
         self.assertIn("ERESOLVE", result.left[0].reason)
-        self.assertEqual((self.root / "web/package.json").read_text(), self.manifest)
+        self.assertEqual(
+            (self.root / "web/package.json").read_text(encoding="utf-8"), self.manifest
+        )
         self.assertEqual(result.changed, [])
 
     def test_a_missing_tool_is_named(self):
@@ -436,7 +441,7 @@ class RemedyTest(unittest.TestCase):
         self.assertIn("npm is not installed", result.left[0].reason)
 
     def test_requirements_need_no_tool(self):
-        (self.root / "requirements.txt").write_text("django==4.2.9\n")
+        (self.root / "requirements.txt").write_text("django==4.2.9\n", encoding="utf-8")
         run = Runner(self.root)
         result = Remedy(self.root, run).apply(
             [
@@ -469,11 +474,11 @@ class RemedyTest(unittest.TestCase):
             calls.append(args)
 
             if len(calls) == 1:
-                (cwd / "package-lock.json").write_text(first)
+                (cwd / "package-lock.json").write_text(first, encoding="utf-8")
 
                 return subprocess.CompletedProcess(args, 0, "", "")
 
-            (cwd / "package-lock.json").write_text("broken")
+            (cwd / "package-lock.json").write_text("broken", encoding="utf-8")
 
             return subprocess.CompletedProcess(
                 args, 1, "", "npm ERR! override conflict"
@@ -482,8 +487,30 @@ class RemedyTest(unittest.TestCase):
         result = Remedy(self.root, run).apply(self.group)
 
         self.assertEqual(len(calls), 2)
-        self.assertEqual((self.root / "web/package-lock.json").read_text(), first)
+        self.assertEqual(
+            (self.root / "web/package-lock.json").read_text(encoding="utf-8"), first
+        )
         self.assertNotIn(
-            "overrides", json.loads((self.root / "web/package.json").read_text())
+            "overrides",
+            json.loads((self.root / "web/package.json").read_text(encoding="utf-8")),
         )
         self.assertIn("kept a version below", result.left[0].reason)
+
+
+class PnpmWorkspaceTest(unittest.TestCase):
+    def test_overrides_are_added_next_to_the_other_keys(self):
+        text = pnpm_workspace(
+            "packages:\n  - apps/*\noverrides:\n  left-pad: 1.3.0\n  'tough-cookie': '^2.5.0'\nonlyBuiltDependencies: []\n",
+            [bump("tough-cookie", "4.1.3"), bump("@scope/x", "2.0.1")],
+        )
+
+        self.assertEqual(
+            text,
+            "packages:\n  - apps/*\noverrides:\n  left-pad: 1.3.0\n  'tough-cookie': '^4.1.3'\n  '@scope/x': '^2.0.1'\nonlyBuiltDependencies: []\n",
+        )
+
+    def test_a_missing_file_gets_one(self):
+        self.assertEqual(
+            pnpm_workspace(None, [bump("tough-cookie", "4.1.3")]),
+            "overrides:\n  'tough-cookie': '^4.1.3'\n",
+        )
