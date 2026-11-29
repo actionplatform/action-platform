@@ -861,6 +861,27 @@ class GitflowToolsTest(RemoteToolsCase):
         )
 
 
+class ProjectContextToolTest(RemoteToolsCase):
+    def test_the_context_prompt_is_the_markdown_of_the_screen(self):
+        self.register()
+        server = self.server("read")
+
+        text = self.call(server, "project_context_prompt", project="web")
+
+        self.assertIn("# Project Web: context", text)
+        self.assertIn("### `demo`", text)
+        self.assertIn("## Rules you must follow", text)
+
+    def test_an_unknown_project_is_refused(self):
+        self.register()
+        server = self.server("read")
+
+        self.assertIn(
+            "no project",
+            self.refused(server, "project_context_prompt", project="nope"),
+        )
+
+
 class SecurityToolsTest(RemoteToolsCase):
     def test_read_the_project_then_scan_it(self):
         self.register()

@@ -8,7 +8,12 @@ from pydantic import Field
 
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
-from action_platform.mcp.tools.remote.common import OrgId
+from action_platform.mcp.tools.remote.common import (
+    OrgId,
+    ProjectId,
+    org_of,
+    project_of,
+)
 from action_platform.remote.client import Remote
 
 Role = Literal["owner", "admin", "deployer", "developer", "viewer"]
@@ -47,6 +52,13 @@ def register(mcp: Any, remote: Remote) -> None:
     def list_projects(organization: OrgId = None) -> list[schemas.ProjectRow]:
         """Projects with their team and apps; limited to the token's project or app when it has one. A token that spans every organization lists them all (each with its organization) unless `organization` narrows it."""
         return remote.projects(organization=organization)
+
+    @tool(mcp, annotations=READ_ONLY)
+    def project_context_prompt(project: ProjectId, organization: OrgId = None) -> str:
+        """The Markdown brief to start work on a project: every app in your reach with its type, stack and repository, how they relate (shared deploy targets and scopes), what runs where (scope, app, version), open vulnerabilities per app, recent activity, the platform's git-flow rules and which tools to start with. Same data as the project's Copy prompt; paste it into any agent terminal or follow it yourself."""
+        row = project_of(remote, project, organization)
+
+        return remote.project_context_prompt(row.id, org_of(row))
 
     @tool(mcp, annotations=READ_ONLY)
     def list_teams(organization: OrgId = None) -> list[schemas.TeamRow]:

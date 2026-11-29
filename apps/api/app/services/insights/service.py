@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy.orm import Session as DbSession
 
+from app.core.db.models import App, Project
 from app.core.errors import Invalid, NotFound
 from app.core.shared.clock import zone_of
 from app.repositories.insights import EVENT_KINDS, Insights
@@ -68,6 +70,11 @@ class InsightsService:
             (kind,) if kind else EVENT_KINDS,
             max(1, min(int(limit), 100)),
         )
+
+    def project_events(
+        self, project: Project, apps: Sequence[App], limit: int = 10
+    ) -> list[dict[str, Any]]:
+        return self.insights.events_of(project, apps, max(1, min(int(limit), 100)))
 
     def timeline(self, app_id: str, tag: str) -> dict[str, Any]:
         found = self.insights.timeline(app_id, tag)

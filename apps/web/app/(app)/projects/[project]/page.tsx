@@ -10,7 +10,7 @@ import { appsOf, projectById } from "@/lib/projects";
 
 import { pageQuery, paginate } from "@/lib/page";
 import { requireOrg } from "@/lib/session";
-import { AppsTable, LiveList, ProjectTabs } from "@/features/projects";
+import { AppsTable, LiveList, ProjectContextButton, ProjectTabs } from "@/features/projects";
 import { v1 } from "@/lib/v1";
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ project: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -40,7 +40,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       <PageHeader
         title={project.name}
         description={project.description || `Apps in ${project.name}.`}
-        actions={<><Link href={`/projects/${project.id}/adoption`}><Button variant="outline"><GitPullRequestArrow className="size-4" /> Adoption</Button></Link>{manage && <Link href={`/projects/${project.id}/settings`}><Button variant="outline"><Settings className="size-4" /> Settings</Button></Link>}{manage && <Link href={`/projects/${project.id}/apps/new`}><Button><Plus className="size-4" /> New app</Button></Link>}</>}
+        actions={<><ProjectContextButton projectId={project.id} /><Link href={`/projects/${project.id}/adoption`}><Button variant="outline"><GitPullRequestArrow className="size-4" /> Adoption</Button></Link>{manage && <Link href={`/projects/${project.id}/settings`}><Button variant="outline"><Settings className="size-4" /> Settings</Button></Link>}{manage && <Link href={`/projects/${project.id}/apps/new`}><Button><Plus className="size-4" /> New app</Button></Link>}</>}
       />
 
       <LiveList active={tearing.size > 0} />

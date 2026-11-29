@@ -975,6 +975,7 @@ CONCERNS = {
         "whoami",
         "list_organizations",
         "list_projects",
+        "project_context_prompt",
         "list_teams",
         "list_members",
         "create_project",
