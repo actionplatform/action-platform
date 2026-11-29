@@ -81,6 +81,7 @@ from app.services.security import PushScan, SecurityFix, SecurityScan, SecurityS
 from app.services.security.sweep import SCAN, scan_payload
 from app.services.workspace import git_auth as auth
 from app.services.workspace.app_context import AppContext
+from app.services.workspace.remote_snapshot import from_host
 from app.services.workspace.snapshot import SnapshotService
 
 log = logging.getLogger(__name__)
@@ -232,7 +233,7 @@ class JobHandlers:
             self._record_release(ctx, request, result, payload.get("user_id"))
 
         if not request.dry_run:
-            self._snapshot(ctx.registry_id)
+            self._snapshot(ctx.registry_id, request.credentials)
 
             if ctx.app is not None:
                 SyncSweep(self.database, JobQueue(self.database)).changed(ctx.app.id)
@@ -337,9 +338,13 @@ class JobHandlers:
     def protection_sweep(self, payload: dict[str, Any]) -> Any:
         return ProtectionSweep(self.database, JobQueue(self.database)).run()
 
-    def _snapshot(self, registry_id: str) -> None:
+    def _snapshot(
+        self, registry_id: str, credentials: SourceCredentials | None
+    ) -> None:
+        """What the app pages show after a release, read from the host; from the clone only when the host cannot answer."""
         try:
-            SnapshotService(self.registry, self.configs).take(registry_id)
+            if from_host(self.registry, self.configs, registry_id, credentials) is None:
+                SnapshotService(self.registry, self.configs).take(registry_id)
         except Exception:
             log.warning("snapshot of %s failed", registry_id, exc_info=True)
 
