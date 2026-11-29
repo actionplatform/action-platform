@@ -11,14 +11,9 @@ from action_platform.core.access import PROJECT_PERMISSIONS
 from action_platform.testing.fixtures import TempCase
 from app.services.access.caller import Caller
 
-BEFORE = {
-    "owner": set(PROJECT_PERMISSIONS),
-    "admin": set(PROJECT_PERMISSIONS),
-    "deployer": {"app.release", "app.configure", "app.flow", "app.sync"},
-    "developer": {"app.configure", "app.flow", "app.sync"},
-    "member": {"app.configure", "app.flow", "app.sync"},
-    "viewer": set(),
-}
+ALL = set(PROJECT_PERMISSIONS)
+DEPLOYER = {"app.release", "app.configure", "app.flow", "app.sync"}
+DEVELOPER = {"app.configure", "app.flow", "app.sync"}
 NOW = datetime(2026, 11, 1)
 
 
@@ -61,7 +56,7 @@ class TeamRolesMigrationTest(TempCase):
                 t=NOW,
             )
 
-        for org in ("o1", "o2"):
+        for org in ("o1", "o2", "o3"):
             self.run_sql(
                 "INSERT INTO organization (id, name, slug, created_at) VALUES (:id, :id, :id, :t)",
                 id=org,
@@ -77,20 +72,28 @@ class TeamRolesMigrationTest(TempCase):
                 t=NOW,
             )
 
-        self.run_sql(
-            "INSERT INTO member (id, organization_id, user_id, role, created_at) VALUES ('m2', 'o2', 'dev', 'viewer', :t)",
-            t=NOW,
-        )
-
-        for team in ("t1", "t2"):
+        for row, (org, user, role) in enumerate(
+            [("o2", "dev", "viewer"), ("o3", "dep", "developer")]
+        ):
             self.run_sql(
-                "INSERT INTO team (id, organization_id, name, slug, created_at) VALUES (:id, 'o1', :id, :id, :t)",
+                "INSERT INTO member (id, organization_id, user_id, role, created_at) VALUES (:id, :org, :u, :r, :t)",
+                id=f"mx{row}",
+                org=org,
+                u=user,
+                r=role,
+                t=NOW,
+            )
+
+        for team, org in (("t1", "o1"), ("t2", "o1"), ("t3", "o3")):
+            self.run_sql(
+                "INSERT INTO team (id, organization_id, name, slug, created_at) VALUES (:id, :org, :id, :id, :t)",
                 id=team,
+                org=org,
                 t=NOW,
             )
 
         for row, (team, user) in enumerate(
-            [("t1", "dep"), ("t1", "adm"), ("t2", "dev"), ("t2", "vie")]
+            [("t1", "dep"), ("t1", "adm"), ("t2", "dev"), ("t2", "vie"), ("t3", "dep")]
         ):
             self.run_sql(
                 "INSERT INTO team_member (id, team_id, user_id, created_at) VALUES (:id, :team, :user, :t)",
@@ -105,6 +108,7 @@ class TeamRolesMigrationTest(TempCase):
             ("p2", "o1", "t2"),
             ("p3", "o1", None),
             ("p4", "o2", None),
+            ("p5", "o3", "t3"),
         ]:
             self.run_sql(
                 "INSERT INTO project (id, organization_id, name, slug, team_id, created_at) VALUES (:id, :org, :id, :id, :team, :t)",
@@ -117,7 +121,8 @@ class TeamRolesMigrationTest(TempCase):
         for invitation, role, teams in [
             ("i1", "deployer", ["t1"]),
             ("i2", "viewer", None),
-            ("i3", "admin", None),
+            ("i3", "admin", ["t2"]),
+            ("i4", "developer", ["t1", "t2"]),
         ]:
             self.run_sql(
                 "INSERT INTO invitation (id, organization_id, email, team_ids, role, status, expires_at, created_at, inviter_id) VALUES (:id, 'o1', :email, :teams, :role, 'pending', :exp, :t, 'own')",
@@ -177,37 +182,35 @@ class TeamRolesMigrationTest(TempCase):
 
         return found
 
-    def access_before(self) -> dict[tuple[str, str], set[str] | None]:
-        roles = {
-            (u, o): r
-            for u, o, r in self.run_sql(
-                "SELECT user_id, organization_id, role FROM member"
+    def teams_of(self, user: str) -> dict[str, str]:
+        return dict(
+            self.run_sql(
+                "SELECT team_id, role FROM team_member WHERE user_id = :u", u=user
             )
-        }
-        projects = self.run_sql("SELECT id, organization_id FROM project")
+        )
 
-        return {
-            (user, project): set(BEFORE.get(roles[(user, org)], set()))
-            if (user, org) in roles
-            else None
-            for user in {u for u, _ in roles}
-            for project, org in projects
-        }
-
-    def test_nobody_loses_or_gains_access(self):
-        self.seed()
-        before = self.access_before()
-
-        command.upgrade(self.config, "0049")
-
-        after = self.access_after()
-        self.assertEqual(after, before)
-
-    def test_roles_teams_and_general(self):
+    def test_members_keep_their_role_only_in_their_own_teams(self):
         self.seed()
 
         command.upgrade(self.config, "0049")
 
+        general = self.general_of("o1")
+        self.assertEqual(self.teams_of("dep"), {"t1": "deployer", "t3": "developer"})
+        self.assertEqual(
+            self.teams_of("dev"), {"t2": "developer", self.general_of("o2"): "viewer"}
+        )
+        self.assertEqual(self.teams_of("vie"), {"t2": "viewer"})
+        self.assertEqual(self.teams_of("old"), {general: "developer"})
+        self.assertEqual(self.teams_of("odd"), {general: "viewer"})
+        self.assertEqual(self.teams_of("lone"), {general: "developer"})
+
+    def test_owners_and_admins_stay_and_join_no_team(self):
+        self.seed()
+
+        command.upgrade(self.config, "0049")
+
+        self.assertEqual(self.teams_of("own"), {})
+        self.assertEqual(self.teams_of("adm"), {"t1": "maintainer"})
         self.assertEqual(
             dict(
                 self.run_sql(
@@ -225,42 +228,67 @@ class TeamRolesMigrationTest(TempCase):
                 "lone": "member",
             },
         )
-        general = self.run_sql(
-            "SELECT id FROM team WHERE organization_id = 'o1' AND slug = 'general'"
-        )
-        self.assertEqual(len(general), 1)
-        general_id = general[0][0]
+
+    def test_teamless_projects_go_to_general_created_only_when_needed(self):
+        self.seed()
+
+        command.upgrade(self.config, "0049")
+
         self.assertEqual(
             dict(self.run_sql("SELECT id, team_id FROM project")),
-            {"p1": "t1", "p2": "t2", "p3": general_id, "p4": self.general_of("o2")},
-        )
-        self.assertEqual(
-            dict(
-                self.run_sql(
-                    "SELECT user_id, role FROM team_member WHERE team_id = 't1'"
-                )
-            ),
             {
-                "dep": "deployer",
-                "adm": "maintainer",
-                "dev": "developer",
-                "old": "developer",
-                "vie": "viewer",
-                "odd": "viewer",
-                "lone": "developer",
+                "p1": "t1",
+                "p2": "t2",
+                "p3": self.general_of("o1"),
+                "p4": self.general_of("o2"),
+                "p5": "t3",
             },
         )
+        self.assertEqual(
+            self.run_sql(
+                "SELECT COUNT(*) FROM team WHERE organization_id = 'o1' AND slug = 'general'"
+            ),
+            [(1,)],
+        )
+        self.assertEqual(
+            self.run_sql(
+                "SELECT COUNT(*) FROM team WHERE organization_id = 'o3' AND slug = 'general'"
+            ),
+            [(0,)],
+        )
+
+    def test_a_member_reaches_only_the_projects_of_their_teams(self):
+        self.seed()
+
+        command.upgrade(self.config, "0049")
+
+        after = self.access_after()
+        self.assertEqual(after[("dep", "p1")], DEPLOYER)
+        self.assertIsNone(after[("dep", "p2")])
+        self.assertIsNone(after[("dep", "p3")])
+        self.assertEqual(after[("dep", "p5")], DEVELOPER)
+        self.assertIsNone(after[("old", "p1")])
+        self.assertEqual(after[("old", "p3")], DEVELOPER)
+        self.assertEqual(after[("own", "p2")], ALL)
+        self.assertEqual(after[("adm", "p3")], ALL)
+
+    def test_pending_invitations_keep_their_teams_or_land_in_general(self):
+        self.seed()
+
+        command.upgrade(self.config, "0049")
+
         invitations = {
             i: (r, json.loads(t) if t else None)
             for i, r, t in self.run_sql("SELECT id, role, teams FROM invitation")
         }
-        self.assertEqual(invitations["i1"][0], "member")
+        self.assertEqual(invitations["i1"], ("member", {"t1": "deployer"}))
         self.assertEqual(
-            invitations["i1"][1],
-            {"t1": "deployer", "t2": "deployer", general_id: "deployer"},
+            invitations["i2"], ("member", {self.general_of("o1"): "viewer"})
         )
-        self.assertEqual(set(invitations["i2"][1].values()), {"viewer"})
-        self.assertEqual(invitations["i3"], ("admin", None))
+        self.assertEqual(invitations["i3"], ("admin", ["t2"]))
+        self.assertEqual(
+            invitations["i4"], ("member", {"t1": "developer", "t2": "developer"})
+        )
 
     def general_of(self, org: str) -> str:
         return self.run_sql(
@@ -280,7 +308,8 @@ class TeamRolesMigrationTest(TempCase):
         self.seed()
         command.upgrade(self.config, "0049")
         self.run_sql(
-            "UPDATE team_member SET role = 'viewer' WHERE user_id = 'dep' AND team_id != 't1'"
+            "INSERT INTO team_member (id, team_id, user_id, role, created_at) VALUES ('extra', 't1', 'vie', 'maintainer', :t)",
+            t=NOW,
         )
 
         command.downgrade(self.config, "0048")
@@ -297,12 +326,12 @@ class TeamRolesMigrationTest(TempCase):
                 "dep": "deployer",
                 "dev": "developer",
                 "old": "developer",
-                "vie": "viewer",
+                "vie": "deployer",
                 "odd": "viewer",
                 "lone": "developer",
             },
         )
         self.assertEqual(
             dict(self.run_sql("SELECT id, role FROM invitation")),
-            {"i1": "deployer", "i2": "viewer", "i3": "admin"},
+            {"i1": "deployer", "i2": "viewer", "i3": "admin", "i4": "developer"},
         )
