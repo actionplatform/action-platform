@@ -5,16 +5,21 @@ import { revalidatePath } from "next/cache";
 import { sessionCookie } from "@/lib/auth";
 import { authApi } from "@/lib/auth-api";
 import { type Role, ROLES, setActiveOrg } from "@/lib/orgs";
+import { isTeamRole } from "@/lib/permissions";
 import { requireOrg } from "@/lib/session";
 import { v1 } from "@/lib/v1";
 
 export type InvitationSent = { id: string; emailState: string; emailError: string | null };
 
-export async function inviteMember(email: string, role: Role): Promise<Result<InvitationSent>> {
+export type Seat = { teamId: string; role: string };
+
+export async function inviteMember(email: string, role: Role, seats: Seat[] = []): Promise<Result<InvitationSent>> {
   await requireOrg();
   try {
     if (!ROLES.includes(role)) throw new Error("unknown role");
-    const invitation = await v1.invite(email, role);
+    if (seats.some((s) => !isTeamRole(s.role))) throw new Error("unknown team role");
+    if (role === "member" && seats.length === 0) throw new Error("a member joins at least one team: pick a team and a role");
+    const invitation = await v1.invite(email, role, role === "member" ? seats.map((s) => ({ team_id: s.teamId, role: s.role })) : []);
     revalidatePath("/", "layout");
     return { ok: true, data: { id: invitation.id, emailState: invitation.email_state ?? "off", emailError: invitation.email_error ?? null } };
   } catch (e) {

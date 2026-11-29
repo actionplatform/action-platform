@@ -19,7 +19,7 @@ export default async function SecurityPage({ params, searchParams }: { params: P
   const query = await searchParams;
   const { page, per } = pageQuery(query);
   const filter = filterOf(query.filter);
-  const { session, org } = await requireOrg();
+  const { org } = await requireOrg();
   const project = await projectById(org.id, projectId);
   if (!project) notFound();
 
@@ -37,11 +37,11 @@ export default async function SecurityPage({ params, searchParams }: { params: P
           weeks={trend.weeks}
           accepted={everything.items.filter((f) => f.accepted_risk)}
           filter={filter}
-          canScan={canScan(session.grants)}
-          canAccept={canAcceptRisk(session.grants)}
-          canOpenPr={canOpenFixPr(session.grants)}
-          aiFix={ai.available && canOpenFixPr(session.grants)}
-          aiFixUnavailable={!ai.available && canOpenFixPr(session.grants) ? ai.reason : undefined}
+          canScan={canScan(project.permissions)}
+          canAccept={canAcceptRisk(project.permissions)}
+          canOpenPr={canOpenFixPr(project.permissions)}
+          aiFix={ai.available && canOpenFixPr(project.permissions)}
+          aiFixUnavailable={!ai.available && canOpenFixPr(project.permissions) ? ai.reason : undefined}
         />
       </>
     );

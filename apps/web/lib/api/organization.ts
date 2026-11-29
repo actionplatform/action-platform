@@ -10,7 +10,9 @@ export const organization = {
   createTeam: async (name: string, description = "") => unwrap(await client.POST("/api/v1/teams", { body: { name, description } })),
   updateTeam: async (id: string, name: string, description = "") => unwrap(await client.PUT("/api/v1/teams/{team_id}", { params: { path: { team_id: id } }, body: { name, description } })),
   deleteTeam: async (id: string) => unwrap(await client.DELETE("/api/v1/teams/{team_id}", { params: { path: { team_id: id } } })),
-  addTeamMember: async (teamId: string, userId: string) => unwrap(await client.POST("/api/v1/teams/{team_id}/members", { params: { path: { team_id: teamId } }, body: { user_id: userId } })),
+  addTeamMember: async (teamId: string, userId: string, role: string) => unwrap(await client.POST("/api/v1/teams/{team_id}/members", { params: { path: { team_id: teamId } }, body: { user_id: userId, role } })),
+  setTeamMemberRole: async (teamId: string, userId: string, role: string) =>
+    unwrap(await client.PUT("/api/v1/teams/{team_id}/members/{user_id}", { params: { path: { team_id: teamId, user_id: userId } }, body: { role } })),
   removeTeamMember: async (teamId: string, userId: string) =>
     unwrap(await client.DELETE("/api/v1/teams/{team_id}/members/{user_id}", { params: { path: { team_id: teamId, user_id: userId } } })),
   members: async () => unwrap(await client.GET("/api/v1/members")) as Schemas["MemberRow"][],
@@ -18,7 +20,7 @@ export const organization = {
   setMemberRole: async (userId: string, role: string) => unwrap(await client.PATCH("/api/v1/members/{user_id}", { params: { path: { user_id: userId } }, body: { role } })),
   removeMember: async (userId: string) => unwrap(await client.DELETE("/api/v1/members/{user_id}", { params: { path: { user_id: userId } } })),
   invitations: async () => unwrap(await client.GET("/api/v1/invitations")) as Schemas["InvitationRow"][],
-  invite: async (email: string, role: string, teamIds: string[] = []) => unwrap(await client.POST("/api/v1/invitations", { body: { email, role, team_ids: teamIds } })),
+  invite: async (email: string, role: string, teams: { team_id: string; role: string }[] = []) => unwrap(await client.POST("/api/v1/invitations", { body: { email, role, teams, team_ids: [] } })),
   resendInvitation: async (id: string) => unwrap(await client.POST("/api/v1/invitations/{id}/resend", { params: { path: { id } } })),
   cancelInvitation: async (id: string) => unwrap(await client.DELETE("/api/v1/invitations/{id}", { params: { path: { id } } })),
   updateOrganization: async (body: { name?: string; slug?: string }) => unwrap(await client.PATCH("/api/v1/organization", { body })),

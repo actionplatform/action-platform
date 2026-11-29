@@ -1,7 +1,9 @@
+import { myTeamsOf } from "./orgs";
+import { isAdmin, teamsToCreateIn } from "./permissions";
 import { type TeamRow, v1 } from "./v1";
 
 export type Team = { id: string; organizationId: string; name: string; slug: string; description: string | null; members: number; projects: number };
-export type TeamMember = { id: string; userId: string; name: string; email: string };
+export type TeamMember = { id: string; userId: string; name: string; email: string; role: string; roleLabel: string };
 export type TeamProject = { id: string; name: string };
 
 function team(row: TeamRow, orgId: string): Team {
@@ -19,10 +21,15 @@ export async function teamById(orgId: string, id: string): Promise<Team | null> 
 
 export async function teamMembersOf(teamId: string): Promise<TeamMember[]> {
   const row = (await v1.teams()).find((t) => t.id === teamId);
-  return (row?.members ?? []).map((m) => ({ id: m.userId, userId: m.userId, name: m.name, email: m.email }));
+  return (row?.members ?? []).map((m) => ({ id: m.userId, userId: m.userId, name: m.name, email: m.email, role: m.role, roleLabel: m.role_label }));
 }
 
 export async function projectsOfTeam(_orgId: string, teamId: string): Promise<TeamProject[]> {
   const row = (await v1.teams()).find((t) => t.id === teamId);
   return row?.projects ?? [];
+}
+
+export async function ownableTeams(orgId: string, orgRole: string | null): Promise<{ teams: Team[]; anyTeam: boolean }> {
+  const [teams, mine] = await Promise.all([teamsOf(orgId), myTeamsOf()]);
+  return { teams: teamsToCreateIn(orgRole, teams, mine), anyTeam: isAdmin(orgRole) };
 }

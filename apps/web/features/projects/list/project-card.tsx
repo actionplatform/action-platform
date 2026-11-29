@@ -7,10 +7,10 @@ import { relativeTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { ProjectActionsMenu } from "./project-actions-menu";
 
-export type ProjectItem = { id: string; name: string; slug: string; description: string | null; apps: number; teamId: string | null; teamName: string | null; updatedAt: string; tearingDown?: boolean };
+export type ProjectItem = { id: string; name: string; slug: string; description: string | null; apps: number; teamId: string | null; teamName: string | null; updatedAt: string; tearingDown?: boolean; canManage: boolean };
 export type TeamOption = { id: string; name: string };
 
-export function ProjectCard({ project, teams, canManage }: { project: ProjectItem; teams: TeamOption[]; canManage: boolean }) {
+export function ProjectCard({ project, teams, anyTeam }: { project: ProjectItem; teams: TeamOption[]; anyTeam: boolean }) {
   const router = useRouter();
   const href = `/projects/${project.id}`;
   const status = project.tearingDown ? "Tearing down" : project.apps > 0 ? "Active" : "Empty";
@@ -41,7 +41,7 @@ export function ProjectCard({ project, teams, canManage }: { project: ProjectIte
           >
             <ArrowUpRight className="size-[18px]" strokeWidth={1.75} />
           </Link>
-          {canManage && !project.tearingDown && <ProjectActionsMenu project={project} teams={teams} />}
+          {project.canManage && !project.tearingDown && <ProjectActionsMenu project={project} teams={teams} anyTeam={anyTeam} />}
         </div>
       </div>
 

@@ -7,7 +7,7 @@ import { Menu } from "@/components/ui/menu";
 import { AssignTeamDialog, DeleteProjectDialog } from "./project-dialogs";
 import type { ProjectItem, TeamOption } from "./project-card";
 
-export function ProjectActionsMenu({ project, teams }: { project: ProjectItem; teams: TeamOption[] }) {
+export function ProjectActionsMenu({ project, teams, anyTeam }: { project: ProjectItem; teams: TeamOption[]; anyTeam: boolean }) {
   const router = useRouter();
   const [confirm, setConfirm] = useState(false);
   const [assigning, setAssigning] = useState(false);
@@ -37,7 +37,7 @@ export function ProjectActionsMenu({ project, teams }: { project: ProjectItem; t
           </button>
         )}
       />
-      <AssignTeamDialog key={project.teamId ?? ""} project={project} teams={teams} open={assigning} onClose={() => setAssigning(false)} />
+      <AssignTeamDialog key={project.teamId ?? ""} project={project} teams={teams} allowNone={anyTeam} open={assigning} onClose={() => setAssigning(false)} />
       <DeleteProjectDialog project={project} open={confirm} onClose={() => setConfirm(false)} onDeleted={() => router.refresh()} />
     </>
   );

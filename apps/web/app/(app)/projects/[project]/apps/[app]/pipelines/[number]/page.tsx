@@ -7,7 +7,6 @@ import { pipelineRunOf } from "@/lib/ci";
 import { RunView, type RunTab } from "@/features/ci";
 import { loadApp } from "@/features/projects/load";
 import { aiFixStatus } from "@/features/ai-fix/load";
-import { requireOrg } from "@/lib/session";
 
 const TABS: RunTab[] = ["log", "tests", "artifacts", "details"];
 
@@ -24,14 +23,14 @@ export default async function PipelineRunPage({ params, searchParams }: { params
     if (e instanceof ApiError && e.status === 404) notFound();
     throw e;
   });
-  const [{ session }, ai] = await Promise.all([requireOrg(), aiFixStatus()]);
+  const ai = await aiFixStatus();
   const wanted = (Array.isArray(query.tab) ? query.tab[0] : query.tab) as RunTab | undefined;
   const shown = TABS.filter((t) => t === "details" || detail.supports[t]);
   const tab = wanted && shown.includes(wanted) ? wanted : shown[0];
   return (
     <div className="space-y-4">
       <Link href={appPath(view.projectId, view.appId, "pipelines")} className="inline-flex items-center gap-1.5 text-[13px] text-secondary hover:text-foreground"><ArrowLeft className="size-3.5" strokeWidth={1.75} /> Pipelines</Link>
-      <RunView projectId={view.projectId} appId={view.appId} base={appPath(view.projectId, view.appId, "")} repositoryUrl={view.repositoryUrl ?? null} detail={detail} tab={tab} aiFix={ai.available && !!session.grants["app.flow"]} aiFixUnavailable={!ai.available && session.grants["app.flow"] ? ai.reason : undefined} />
+      <RunView projectId={view.projectId} appId={view.appId} base={appPath(view.projectId, view.appId, "")} repositoryUrl={view.repositoryUrl ?? null} detail={detail} tab={tab} aiFix={ai.available && !!view.can["app.flow"]} aiFixUnavailable={!ai.available && view.can["app.flow"] ? ai.reason : undefined} />
     </div>
   );
 }

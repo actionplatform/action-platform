@@ -12,8 +12,8 @@ import { assignTeam, removeProject } from "./actions";
 export type ProjectRef = { id: string; name: string; teamId: string | null; apps: number };
 export type TeamChoice = { id: string; name: string };
 
-export function AssignTeamDialog({ project, teams, open, onClose, onSaved }: { project: ProjectRef; teams: TeamChoice[]; open: boolean; onClose: () => void; onSaved?: () => void }) {
-  const [teamId, setTeamId] = useState(project.teamId ?? "");
+export function AssignTeamDialog({ project, teams, allowNone, open, onClose, onSaved }: { project: ProjectRef; teams: TeamChoice[]; allowNone: boolean; open: boolean; onClose: () => void; onSaved?: () => void }) {
+  const [teamId, setTeamId] = useState(project.teamId ?? (allowNone ? "" : (teams[0]?.id ?? "")));
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -23,13 +23,13 @@ export function AssignTeamDialog({ project, teams, open, onClose, onSaved }: { p
       onClose={() => !pending && onClose()}
       title={`Assign ${project.name} to a team`}
       description="Teams group the projects their members look after. Manage teams under Teams."
-      footer={<><Button variant="ghost" onClick={onClose} disabled={pending}>Cancel</Button><Button disabled={pending} onClick={() => start(async () => { setError(null); const r = await assignTeam(project.id, teamId || null); if (r.ok) { onClose(); onSaved?.(); } else setError(r.error); })}>{pending ? "Saving…" : "Save"}</Button></>}
+      footer={<><Button variant="ghost" onClick={onClose} disabled={pending}>Cancel</Button><Button disabled={pending || (!allowNone && !teamId)} onClick={() => start(async () => { setError(null); const r = await assignTeam(project.id, teamId || null); if (r.ok) { onClose(); onSaved?.(); } else setError(r.error); })}>{pending ? "Saving…" : "Save"}</Button></>}
     >
       <div className="space-y-3">
         <label className="block text-sm"><span className="mb-1 block text-xs text-secondary">Team</span>
-          <Select autoFocus value={teamId} onChange={setTeamId} options={[{ value: "", label: "No team" }, ...teams.map((t) => ({ value: t.id, label: t.name }))]} />
+          <Select autoFocus value={teamId} onChange={setTeamId} options={[...(allowNone ? [{ value: "", label: "No team" }] : []), ...teams.map((t) => ({ value: t.id, label: t.name }))]} />
         </label>
-        {teams.length === 0 && <p className="text-xs text-muted-foreground">No teams yet. Create one under Teams.</p>}
+        {teams.length === 0 && <p className="text-xs text-muted-foreground">{allowNone ? "No teams yet. Create one under Teams." : "Only a maintainer of a team can give it a project."}</p>}
         {error && <div className="rounded-md border border-foreground px-3 py-2 text-sm">{error}</div>}
       </div>
     </Dialog>

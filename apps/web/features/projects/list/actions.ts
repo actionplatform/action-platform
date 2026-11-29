@@ -9,10 +9,11 @@ export async function newProject(_prev: { error?: string } | null, formData: For
   await requireOrg();
   const name = String(formData.get("name") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
+  const teamId = String(formData.get("team_id") ?? "") || null;
   if (!name) return { error: "name is required" };
 
   try {
-    await v1.createProject(name, description);
+    await v1.createProject(name, description, teamId);
   } catch (e) {
     return { error: (e as Error).message };
   }

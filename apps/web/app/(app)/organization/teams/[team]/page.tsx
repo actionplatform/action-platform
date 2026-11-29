@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { membersOf } from "@/lib/orgs";
+import { membersOf, myTeamsOf } from "@/lib/orgs";
+import { managesTeam } from "@/lib/permissions";
+import { v1 } from "@/lib/v1";
 import { projectsOf } from "@/lib/projects";
 
 import { pageQuery, paginate } from "@/lib/page";
@@ -18,8 +20,9 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   const team = await teamById(org.id, teamId);
   if (!team) notFound();
 
-  const [members, orgMembers, projects, allProjects] = await Promise.all([teamMembersOf(team.id), membersOf(), projectsOfTeam(org.id, team.id), projectsOf(org.id)]);
+  const [members, orgMembers, projects, allProjects, mine, catalog] = await Promise.all([teamMembersOf(team.id), membersOf(), projectsOfTeam(org.id, team.id), projectsOf(org.id), myTeamsOf(), v1.access()]);
   const canManage = !!session.grants["org.manage"];
+  const canManageMembers = managesTeam(session.role, team.id, mine);
   const inTeam = new Set(members.map((m) => m.userId));
 
   return (
@@ -31,12 +34,14 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
       </div>
       <TeamDetail
         team={{ id: team.id, name: team.name, description: team.description ?? "" }}
-        members={paginate(members, query).items.map((m) => ({ id: m.id, userId: m.userId, name: m.name, email: m.email }))}
+        members={paginate(members, query).items.map((m) => ({ id: m.id, userId: m.userId, name: m.name, email: m.email, role: m.role }))}
         membersPaging={{ total: members.length, page: query.page, per: query.per }}
         candidates={orgMembers.filter((m) => !inTeam.has(m.userId)).map((m) => ({ userId: m.userId, name: m.name, email: m.email }))}
         projects={projects.map((p) => ({ id: p.id, name: p.name, slug: "", description: null }))}
-        candidatesProjects={allProjects.filter((p) => p.teamId !== team.id).map((p) => ({ id: p.id, name: p.name, teamName: p.teamName }))}
+        candidatesProjects={allProjects.filter((p) => p.teamId !== team.id && p.permissions["project.manage"]).map((p) => ({ id: p.id, name: p.name, teamName: p.teamName }))}
+        roles={catalog.team_roles.map((r) => ({ id: r.id, label: r.label, description: r.description }))}
         canManage={canManage}
+        canManageMembers={canManageMembers}
       />
     </>
   );

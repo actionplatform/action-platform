@@ -16,7 +16,7 @@ export default async function ImportPage() {
       <PageHeader title="Import" description={`Bring a GitHub organization, GitLab group or Bitbucket workspace into ${org.name}: repositories become projects, teams become teams, people become members or invitations.`} />
       <ImportWizard
         hosts={hosts.map((h) => ({ id: h.id, kind: h.kind, name: h.name, login: h.login }))}
-        roles={catalog.roles.filter((r) => r.id !== "owner").map((r) => ({ id: r.id, label: r.label }))}
+        roles={[...catalog.roles.filter((r) => r.id !== "owner"), ...catalog.team_roles].map((r) => ({ id: r.id, label: r.label }))}
         projects={projects.map((p) => ({ id: p.id, name: p.name }))}
         canManage={canManage}
       />

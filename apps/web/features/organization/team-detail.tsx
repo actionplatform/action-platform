@@ -11,25 +11,27 @@ import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { Cell, DataTable, Inline, type PageState } from "@/components/ui/data-table";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
-import { addMemberToTeam, editTeam, removeMemberFromTeam, removeTeam, setProjectTeam } from "./teams-actions";
+import { addMemberToTeam, changeTeamRole, editTeam, removeMemberFromTeam, removeTeam, setProjectTeam } from "./teams-actions";
+import { type RoleOption, TeamRoleSelect } from "./team-role-select";
 
-type Member = { id: string; userId: string; name: string; email: string };
+type Member = { id: string; userId: string; name: string; email: string; role: string };
 type Candidate = { userId: string; name: string; email: string };
 type Project = { id: string; name: string; slug: string; description: string | null };
 type CandidateProject = { id: string; name: string; teamName: string | null };
 
-export function TeamDetail({ team, members, membersPaging, candidates, projects, candidatesProjects, canManage }: { team: { id: string; name: string; description: string }; members: Member[]; membersPaging: PageState; candidates: Candidate[]; projects: Project[]; candidatesProjects: CandidateProject[]; canManage: boolean }) {
+export function TeamDetail({ team, members, membersPaging, candidates, projects, candidatesProjects, roles, canManage, canManageMembers }: { team: { id: string; name: string; description: string }; members: Member[]; membersPaging: PageState; candidates: Candidate[]; projects: Project[]; candidatesProjects: CandidateProject[]; roles: RoleOption[]; canManage: boolean; canManageMembers: boolean }) {
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <MembersPanel team={team} members={members} paging={membersPaging} candidates={candidates} canManage={canManage} />
-      <ProjectsPanel team={team} projects={projects} candidates={candidatesProjects} canManage={canManage} />
+      <MembersPanel team={team} members={members} paging={membersPaging} candidates={candidates} roles={roles} canManage={canManageMembers} />
+      <ProjectsPanel team={team} projects={projects} candidates={candidatesProjects} canAssign={canManageMembers} canUnassign={canManage} />
       {canManage && <SettingsPanel team={team} />}
     </div>
   );
 }
 
-function MembersPanel({ team, members, paging, candidates, canManage }: { team: { id: string }; members: Member[]; paging: PageState; candidates: Candidate[]; canManage: boolean }) {
+function MembersPanel({ team, members, paging, candidates, roles, canManage }: { team: { id: string }; members: Member[]; paging: PageState; candidates: Candidate[]; roles: RoleOption[]; canManage: boolean }) {
   const [adding, setAdding] = useState(false);
+  const [role, setRole] = useState("developer");
   const [userId, setUserId] = useState(candidates[0]?.userId ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -44,12 +46,13 @@ function MembersPanel({ team, members, paging, candidates, canManage }: { team: 
         pageKey="members"
         rowKey={(m) => m.id}
         noun={["member", "members"]}
-        action={canManage ? <Button size="sm" variant="outline" disabled={candidates.length === 0} onClick={() => { setUserId(candidates[0]?.userId ?? ""); setAdding(true); }}><Plus className="size-3.5" strokeWidth={2} /> Add member</Button> : undefined}
+        action={canManage ? <Button size="sm" variant="outline" disabled={candidates.length === 0} onClick={() => { setUserId(candidates[0]?.userId ?? ""); setRole("developer"); setAdding(true); }}><Plus className="size-3.5" strokeWidth={2} /> Add member</Button> : undefined}
         empty={{ icon: Users, title: "Nobody here yet", text: "Members must belong to the organization first." }}
         columns={[
-          { key: "name", label: "Member", width: 45, render: (m) => <Inline><span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border text-[11px] font-semibold uppercase">{m.name.slice(0, 2)}</span><Cell className="font-medium">{m.name}</Cell></Inline> },
-          { key: "email", label: "Email", width: 45, hideBelow: "md", render: (m) => <Cell muted title={m.email}>{m.email}</Cell> },
-          { key: "actions", label: "Actions", width: 10, actions: true, render: (m) => canManage ? <button type="button" title="Remove from team" aria-label={`Remove ${m.name} from team`} disabled={pending} onClick={() => start(async () => { setError(null); const r = await removeMemberFromTeam(team.id, m.id); if (!r.ok) setError(r.error); })} className={buttonVariants({ variant: "ghost", size: "icon" })}><UserMinus className="size-4" strokeWidth={1.75} /></button> : null },
+          { key: "name", label: "Member", width: 30, render: (m) => <Inline><span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border text-[11px] font-semibold uppercase">{m.name.slice(0, 2)}</span><Cell className="font-medium">{m.name}</Cell></Inline> },
+          { key: "email", label: "Email", width: 30, hideBelow: "md", render: (m) => <Cell muted title={m.email}>{m.email}</Cell> },
+          { key: "role", label: "Team role", width: 25, render: (m) => <TeamRoleSelect subject={m.name} value={m.role} roles={roles} disabled={!canManage || pending} onChange={(v) => start(async () => { setError(null); const r = await changeTeamRole(team.id, m.id, v); if (!r.ok) setError(r.error); })} /> },
+          { key: "actions", label: "Actions", width: 15, actions: true, render: (m) => canManage ? <button type="button" title="Remove from team" aria-label={`Remove ${m.name} from team`} disabled={pending} onClick={() => start(async () => { setError(null); const r = await removeMemberFromTeam(team.id, m.id); if (!r.ok) setError(r.error); })} className={buttonVariants({ variant: "ghost", size: "icon" })}><UserMinus className="size-4" strokeWidth={1.75} /></button> : null },
         ]}
       />
       <Dialog
@@ -57,17 +60,20 @@ function MembersPanel({ team, members, paging, candidates, canManage }: { team: 
         onClose={() => !pending && setAdding(false)}
         title="Add member"
         description="Only organization members can join a team. Invite people under Team → Members."
-        footer={<><Button variant="ghost" onClick={() => setAdding(false)} disabled={pending}>Cancel</Button><Button disabled={pending || !userId} onClick={() => start(async () => { setError(null); const r = await addMemberToTeam(team.id, userId); if (r.ok) setAdding(false); else setError(r.error); })}>{pending ? "Adding…" : "Add"}</Button></>}
+        footer={<><Button variant="ghost" onClick={() => setAdding(false)} disabled={pending}>Cancel</Button><Button disabled={pending || !userId} onClick={() => start(async () => { setError(null); const r = await addMemberToTeam(team.id, userId, role); if (r.ok) setAdding(false); else setError(r.error); })}>{pending ? "Adding…" : "Add"}</Button></>}
       >
         <label className="block text-sm"><span className="mb-1 block text-xs text-secondary">Member</span>
           <Select autoFocus value={userId} onChange={setUserId} options={candidates.map((c) => ({ value: c.userId, label: c.name, hint: c.email }))} />
+        </label>
+        <label className="mt-3 block text-sm"><span className="mb-1 block text-xs text-secondary">Team role</span>
+          <Select value={role} onChange={setRole} aria-label="Team role" options={roles.map((r) => ({ value: r.id, label: r.label, hint: r.description }))} />
         </label>
       </Dialog>
     </div>
   );
 }
 
-function ProjectsPanel({ team, projects, candidates, canManage }: { team: { id: string }; projects: Project[]; candidates: CandidateProject[]; canManage: boolean }) {
+function ProjectsPanel({ team, projects, candidates, canAssign, canUnassign }: { team: { id: string }; projects: Project[]; candidates: CandidateProject[]; canAssign: boolean; canUnassign: boolean }) {
   const [adding, setAdding] = useState(false);
   const [projectId, setProjectId] = useState(candidates[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -82,12 +88,12 @@ function ProjectsPanel({ team, projects, candidates, canManage }: { team: { id: 
         rows={projects}
         rowKey={(p) => p.id}
         noun={["project", "projects"]}
-        action={canManage ? <Button size="sm" variant="outline" disabled={candidates.length === 0} onClick={() => { setProjectId(candidates[0]?.id ?? ""); setAdding(true); }}><Plus className="size-3.5" strokeWidth={2} /> Assign project</Button> : undefined}
-        empty={{ icon: FolderGit2, title: "No projects assigned", text: "A project belongs to one team at a time." }}
+        action={canAssign ? <Button size="sm" variant="outline" disabled={candidates.length === 0} onClick={() => { setProjectId(candidates[0]?.id ?? ""); setAdding(true); }}><Plus className="size-3.5" strokeWidth={2} /> Assign project</Button> : undefined}
+        empty={{ icon: FolderGit2, title: "No projects assigned", text: "A project belongs to one team at a time. Its members see it and act on it with their team role." }}
         columns={[
           { key: "name", label: "Project", width: 45, render: (p) => <Inline><FolderGit2 className="size-4 shrink-0 text-secondary" strokeWidth={1.75} /><Link href={`/projects/${p.id}`} className="truncate font-medium hover:underline underline-offset-4" title={p.name}>{p.name}</Link></Inline> },
           { key: "slug", label: "Slug", width: 40, hideBelow: "md", render: (p) => <Cell mono muted>{p.slug}</Cell> },
-          { key: "actions", label: "Actions", width: 15, actions: true, render: (p) => <span className="inline-flex items-center gap-1"><Link href={`/projects/${p.id}`} title="Open project" aria-label={`Open ${p.name}`} className={buttonVariants({ variant: "ghost", size: "icon" })}><ArrowUpRight className="size-4" strokeWidth={1.75} /></Link>{canManage && <button type="button" title="Unassign" aria-label={`Unassign ${p.name}`} disabled={pending} onClick={() => start(async () => { setError(null); const r = await setProjectTeam(team.id, p.id, false); if (!r.ok) setError(r.error); })} className={buttonVariants({ variant: "ghost", size: "icon" })}><X className="size-4" strokeWidth={1.75} /></button>}</span> },
+          { key: "actions", label: "Actions", width: 15, actions: true, render: (p) => <span className="inline-flex items-center gap-1"><Link href={`/projects/${p.id}`} title="Open project" aria-label={`Open ${p.name}`} className={buttonVariants({ variant: "ghost", size: "icon" })}><ArrowUpRight className="size-4" strokeWidth={1.75} /></Link>{canUnassign && <button type="button" title="Unassign" aria-label={`Unassign ${p.name}`} disabled={pending} onClick={() => start(async () => { setError(null); const r = await setProjectTeam(team.id, p.id, false); if (!r.ok) setError(r.error); })} className={buttonVariants({ variant: "ghost", size: "icon" })}><X className="size-4" strokeWidth={1.75} /></button>}</span> },
         ]}
       />
       <Dialog

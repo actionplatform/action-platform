@@ -1,10 +1,11 @@
+import type { Grants } from "./permissions";
 import { type ProjectRow, v1 } from "./v1";
 
-export type Project = { id: string; organizationId: string; name: string; slug: string; description: string | null; teamId: string | null; teamName: string | null; apps: number; updatedAt: string; tearingDown: boolean };
+export type Project = { id: string; organizationId: string; name: string; slug: string; description: string | null; teamId: string | null; teamName: string | null; apps: number; updatedAt: string; tearingDown: boolean; role: string | null; permissions: Partial<Grants> };
 export type App = { id: string; projectId: string; registryId: string; name: string; sourceHostId: string | null; lastSyncedAt: Date | null };
 
 function project(row: ProjectRow, orgId: string): Project {
-  return { id: row.id, organizationId: row.organization?.id ?? orgId, name: row.name, slug: row.slug, description: row.description ?? null, teamId: row.team?.id ?? null, teamName: row.team?.name ?? null, apps: row.apps.length, updatedAt: row.updated_at ?? row.created_at ?? "", tearingDown: row.tearing_down ?? false };
+  return { id: row.id, organizationId: row.organization?.id ?? orgId, name: row.name, slug: row.slug, description: row.description ?? null, teamId: row.team?.id ?? null, teamName: row.team?.name ?? null, apps: row.apps.length, updatedAt: row.updated_at ?? row.created_at ?? "", tearingDown: row.tearing_down ?? false, role: row.role ?? null, permissions: row.permissions ?? {} };
 }
 
 function app(row: ProjectRow["apps"][number], projectId: string): App {
@@ -27,4 +28,9 @@ export async function appsOf(projectId: string): Promise<App[]> {
 
 export async function appById(projectId: string, id: string): Promise<App | null> {
   return (await appsOf(projectId)).find((a) => a.id === id) ?? null;
+}
+
+export async function projectGrants(projectId: string): Promise<Partial<Grants>> {
+  const row = (await v1.projects()).find((p) => p.id === projectId);
+  return row?.permissions ?? {};
 }
