@@ -1,3 +1,11 @@
+## v0.52.0 — 2026-11-28
+
+### Features
+- **web:** a deploy targets card in app settings lists every target with kind, scopes, runner and overlay state; a dialog adds or edits one and a removal asks first (#928, #946)
+- **web:** Connect cards show the stored connection check (Connected, Not authorized for this organization, Error, Not configured) with a Test button, and the trust-policy condition to copy for an AWS role that does not allow the organization (#921)
+- **web:** a url option next to a secret warns on plain http or an IP with a port, and an option action can link to a page built from another option's value, which gives Dokploy its Generate key button (#909)
+- **web:** a card says Update available when the plugins index has a newer version than the installed one (#922)
+
 ## v0.51.0 — 2026-11-28
 
 ### Features
