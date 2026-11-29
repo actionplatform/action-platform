@@ -27,8 +27,12 @@ from app.core.db.database import Database
 from app.core.db.models import Deployment, DeploymentStep
 from app.core.errors import Conflict, Invalid, NotFound
 from app.core.shared.clock import now
-from app.repositories.deployments import RolloutStore, dumps, loads
-from app.services.deployments.traffic import previous_release
+from app.repositories.deployments import (
+    DeploymentHistory,
+    RolloutStore,
+    dumps,
+    loads,
+)
 from app.services.jobs.kinds import Kind
 
 log = logging.getLogger("action_platform.rollout")
@@ -440,7 +444,7 @@ class Rollout:
             return None
 
         first = bool(outcome.data.get("first_deploy")) or (
-            previous_release(db, row) is None
+            DeploymentHistory(db).previous_releases([row]).get(row.id) is None
         )
         outcome.data["alone"] = True
         outcome.data["first_deploy"] = first
