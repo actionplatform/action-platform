@@ -44,6 +44,8 @@ from app.services.protection import ProtectionSweep
 from app.services.protection.sweep import SWEEP
 from app.services.security import SWEEP as SECURITY_SWEEP, SecuritySweep
 from app.services.workspace.cleanup import remove_old_clones
+from app.services.workspace.credentials import EntryCredentials
+from app.services.workspace.git_auth import use_resolver
 
 log = logging.getLogger("action_platform.worker")
 
@@ -100,6 +102,7 @@ class Worker:
             registry = get_registry()
 
         self.registry = registry
+        use_resolver(EntryCredentials(database, self.sealer))
         self.listener = self.queue.listener()
         self.handlers = handlers(
             JobServices(

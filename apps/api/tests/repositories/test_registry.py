@@ -34,6 +34,54 @@ class RegistryTest(ApiCase):
 
         self.assertEqual(self.registry.list(), [])
 
+
+    def test_scratch_clones_with_the_entry_credentials(self):
+        from unittest.mock import patch
+
+        from action_platform.core.flow.local import git as git_module
+        from action_platform.core.flow.local.repository import Repository
+        from app.schemas.common import SourceCredentials
+        from app.services.workspace import git_auth
+
+        entry = self.adopter.adopt(self.url)
+        seen = []
+        clone = Repository.clone
+
+        def spy(url, path, **kwargs):
+            seen.append(dict(git_module.AUTH_ENV.get() or {}))
+            return clone(url, path, **kwargs)
+
+        asked = []
+
+        def resolver(registry_id):
+            asked.append(registry_id)
+            return SourceCredentials(kind="github", token="t0k3n")
+
+        git_auth.use_resolver(resolver)
+        self.addCleanup(git_auth.use_resolver, None)
+
+        with patch.object(Repository, "clone", side_effect=spy):
+            with self.adopter.scratch(entry.id):
+                pass
+
+        self.assertEqual(asked, [entry.id])
+        self.assertEqual(seen[0].get("AP_GIT_TOKEN"), "t0k3n")
+
+    def test_scratch_keeps_the_request_credentials(self):
+        from app.schemas.common import SourceCredentials
+        from app.services.workspace import git_auth
+
+        entry = self.adopter.adopt(self.url)
+        asked = []
+        git_auth.use_resolver(lambda registry_id: asked.append(registry_id))
+        self.addCleanup(git_auth.use_resolver, None)
+
+        with git_auth.git_auth(SourceCredentials(kind="github", token="req")):
+            with self.adopter.scratch(entry.id):
+                pass
+
+        self.assertEqual(asked, [])
+
     def test_refuses_repo_without_platform(self):
         bare = self.tmp_path / "plain"
         bare.mkdir()

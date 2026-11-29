@@ -29,6 +29,7 @@ from app.repositories.workspace.registry import (
     check_workspace,
     name_from_url,
 )
+from app.services.workspace.git_auth import for_entry
 
 
 def clone_problem(url: str, stderr: str) -> str:
@@ -120,7 +121,10 @@ class Workspaces:
         if not entry.url:
             raise Gone(f"{entry.name} has no remote to clone from")
 
-        with _cloned(entry.url, upstream=f"clone of {entry.name} failed") as repo:
+        with (
+            for_entry(entry.id),
+            _cloned(entry.url, upstream=f"clone of {entry.name} failed") as repo,
+        ):
             self._on_branch(repo, entry)
             check_workspace(repo.path)
             installed = self.ensure_platform(entry, repo.path) if ensure else []
