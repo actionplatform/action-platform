@@ -1,3 +1,25 @@
+## v0.66.0 — 2026-11-29
+
+### Features
+- **ai:** generic AI task job with reusable results (#1145, #1151)
+- **ai:** organization AI settings: opt-in, Grok model, sealed key, token limit (#1119, #1148)
+- **ai:** Fix with AI: an agent fixes the code in a sandbox and the platform opens the PR, offered only when a worker's sandbox is ready (#1128, #1163, #1169, #1171, #1170, #1172)
+- **ai:** AI release notes for an existing tag and in the release flow (#1159, #1162)
+- **adoption:** suggest each app's settings and CI mapping with AI (#1152, #1164)
+- **mcp:** project install dry run and its plan (#1105, #1115)
+- **mcp:** `test_connection` tool and connection test command (#1103, #1108)
+- **deploy:** rollback one deploy target through the deploy path (#1104, #1111)
+
+### Bug Fixes
+- **security:** report the package manager's error lines (#1141, #1157)
+- **security:** bump the parent that pins a vulnerable child (#1140, #1155)
+- **security:** read verified and unverified deploys as running (#1146, #1147)
+- **mcp:** briefs name only tools the client has (#1143, #1160)
+- **github:** ask for issues and checks permissions and report missing ones (#1149)
+- **deploy:** verify just-published versions again instead of failing (#1125)
+- **api:** a dry run asked twice joins the live job (#1132, #1133)
+- **api:** briefs push through the platform (#1112, #1114)
+
 ## v0.65.1 — 2026-11-29
 
 ### Features
