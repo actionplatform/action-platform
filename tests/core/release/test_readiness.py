@@ -237,7 +237,9 @@ class ObservedReadinessTest(TempCase):
         ]
 
         self.assertFalse(check.ok)
-        self.assertIn("no provider installed for deploy target 'aws/amplify'", check.detail)
+        self.assertIn(
+            "no provider installed for deploy target 'aws/amplify'", check.detail
+        )
         self.assertEqual(
             check.fix,
             "no plugin deploys aws/amplify on this platform; "
