@@ -1,4 +1,6 @@
-"""AI settings of an organization: opt-in, provider, model, the key (write-only) and the monthly token limit."""
+"""AI: the organization's settings (the key write-only) and the AI tasks an app runs: start one, read its job and its proposal."""
+
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -40,3 +42,47 @@ class AiSettingsUpdate(BaseModel):
     model: str = Field(default="", max_length=100)
     monthly_token_limit: int = Field(default=0, ge=0)
     api_key: str | None = Field(default=None, max_length=500)
+
+
+class AiTaskRequest(BaseModel):
+    params: dict[str, Any] = {}
+
+
+class AiTaskStarted(BaseModel):
+    job_id: str
+    task: str
+
+
+class AiDropped(BaseModel):
+    field: str
+    reason: str
+
+
+class AiTaskUsage(BaseModel):
+    input_tokens: int = 0
+    output_tokens: int = 0
+
+
+class AiTaskOutcome(BaseModel):
+    task: str
+    value: dict[str, Any]
+    dropped: list[AiDropped] = []
+    evidence: list[str] = []
+    usage: AiTaskUsage = AiTaskUsage()
+    provider: str
+    model: str
+    prompt_version: str
+    digest: str
+    attempts: int = 1
+    skipped: list[str] = []
+    notices: list[str] = []
+    reused: bool = False
+    result_id: str | None = None
+
+
+class AiTaskJob(BaseModel):
+    job_id: str
+    task: str
+    status: str
+    error: str | None = None
+    result: AiTaskOutcome | None = None

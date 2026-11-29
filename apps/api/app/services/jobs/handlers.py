@@ -38,6 +38,7 @@ from app.schemas import (
     SyncRequest,
 )
 from app.services.activity import ActivityService, MergeService, PushService
+from app.services.ai import AiTasks
 from app.services.ci import CiService
 from app.services.deployments import (
     AppCiRunners,
@@ -843,6 +844,10 @@ class JobHandlers:
             dict(body.get("overrides") or {}),
         )
 
+    def ai_task(self, payload: dict[str, Any]) -> Any:
+        """One AI task on one app: a proposal stored for review, never a change to the repository."""
+        return AiTasks(self.database, self.sealer, self.registry).run(payload)
+
 
 def retried(error: Exception, payload: dict[str, Any]) -> bool:
     """The worker runs the job again: an unexpected error with attempts left, not a refusal."""
@@ -874,3 +879,4 @@ register("security_fix", lambda s: JobHandlers.of(s).security_fix, locks=(SECURI
 register("security_sweep", lambda s: JobHandlers.of(s).security_sweep)
 register("connection_check", lambda s: JobHandlers.of(s).connection_check)
 register("connection_sweep", lambda s: JobHandlers.of(s).connection_sweep)
+register("ai_task", lambda s: JobHandlers.of(s).ai_task)
