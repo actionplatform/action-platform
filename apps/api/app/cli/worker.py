@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import signal
+
 import typer
 
 from action_platform.core.exception import ActionPlatformError
@@ -70,6 +72,7 @@ def run(
         Secrets(settings.api.auth_secret) if settings.api.auth_secret else None,
         name or None,
     )
+    signal.signal(signal.SIGTERM, lambda *_: worker.stop())
     only = _names(kinds) or None
     skip = _names(exclude_kinds) or None
     unknown = worker.unknown(only, skip)
