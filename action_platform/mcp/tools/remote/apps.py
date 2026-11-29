@@ -98,6 +98,13 @@ def register(mcp: Any, remote: Remote) -> None:
         """platform.toml, current branch, latest tag and whether the clone is clean."""
         return remote.app(id)
 
+    @tool(mcp, annotations=READ_ONLY)
+    def app_context_prompt(id: AppId) -> str:
+        """The Markdown brief that readies any coding agent to work on the app: repository, default and integration branches, language, type and template, scopes with the version running in each, deploy targets, CI link, the platform's git-flow rules, open vulnerabilities (counts), the latest releases and deployments, and which tools to start with. Same data as the app overview; paste it into any agent terminal or follow it yourself."""
+        project, app = app_in_project(remote, id)
+
+        return remote.app_context_prompt(project.id, app.id, org_of(project))
+
     @tool(mcp, annotations=REACHES_OUT)
     def init_app(
         project: ProjectId,
