@@ -12,6 +12,7 @@ from typing import Any
 from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.flow import gitflow
+from action_platform.core.vulnerabilities.engines import dropped
 from action_platform.core.vulnerabilities.packages import compare
 from action_platform.core.vulnerabilities.toolchain import Toolchain
 from app.core.db.models import App, Project
@@ -539,6 +540,7 @@ class FixPrompt:
         out.append(self._scope([item]))
         out.append("- Where:")
         out += self._where(item, facts)
+        out += self._engines([item], facts)
 
         if item["in_production"]:
             out.append("- Runs in production: yes")
@@ -551,6 +553,57 @@ class FixPrompt:
         out += [f"- Reference: {r}" for r in links]
         out.append(f"- Action: {self._action(item)}")
         out.append("")
+
+        return out
+
+    def _engines(
+        self, items: Sequence[dict[str, Any]], facts: dict[str, AppFacts]
+    ) -> list[str]:
+        fixes: dict[str, dict[str, str]] = {}
+
+        for item in items:
+            fixes |= item.get("fix_engines") or {}
+
+        chains = [
+            chain
+            for item in items
+            for a in item["apps"]
+            if (f := facts.get(a["app_id"])) is not None
+            for chain in f.toolchains
+        ]
+        declared = sorted({c.engines["node"] for c in chains if c.engines.get("node")})
+        lines = list(
+            dict.fromkeys(
+                (v, t.source)
+                for c in chains
+                if (t := c.tool("node")) is not None
+                for v in t.versions
+            )
+        )
+        package = items[0]["package"]
+        out = []
+
+        for fix in sorted(fixes, key=cmp_to_key(compare)):
+            needs = fixes[fix].get("node")
+
+            if not needs:
+                continue
+
+            drops = [d for e in declared for d in dropped(needs, e)]
+            drops += dropped(needs, None, lines)
+
+            if drops:
+                out.append(
+                    f"- Engines: {package} {fix} needs node `{needs}`, but the app runs on {', '.join(drops)}. Moving to {fix} drops them: a breaking change for the app. Prefer a fix that keeps them; otherwise raise the app's `engines` and CI Node versions in the same PR and say so in its description."
+                )
+            elif declared or lines:
+                out.append(
+                    f"- Engines: {package} {fix} needs node `{needs}`, which every Node version the app declares or CI runs meets."
+                )
+            else:
+                out.append(
+                    f"- Engines: {package} {fix} needs node `{needs}`; check it against the Node versions the app supports."
+                )
 
         return out
 
@@ -575,6 +628,7 @@ class FixPrompt:
             "- Where:",
         ]
         out += self._where(lead, facts)
+        out += self._engines(bump.items, facts)
 
         if any(i["in_production"] for i in bump.items):
             out.append("- Runs in production: yes")

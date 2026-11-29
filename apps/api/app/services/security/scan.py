@@ -21,6 +21,8 @@ from action_platform.core.vulnerabilities import (
     Scanner,
     findings,
 )
+from action_platform.core.vulnerabilities.engines import NpmRegistry
+from action_platform.core.vulnerabilities.packages import NPM
 from action_platform.core.vulnerabilities.toolchain import Toolchain
 from app.core.db.database import Database
 from app.core.db.models import App, Deployment, Organization, Project, Release
@@ -39,6 +41,7 @@ from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.workspace.host import host_reader, host_refs
 
 NO_LOCKFILE = "no lockfile found"
+ENGINE_READS = 200
 log = logging.getLogger(__name__)
 
 
@@ -130,12 +133,14 @@ class SecurityScan:
         registry: Registry,
         configs: ConfigStore | None = None,
         osv: OsvClient | None = None,
+        npm: NpmRegistry | None = None,
     ) -> None:
         self.database = database
         self.sealer = sealer
         self.registry = registry
         self.configs = configs or ConfigStore(database)
         self.osv = osv or OsvClient()
+        self.npm = npm or NpmRegistry()
 
     def run(self, app_id: str) -> Outcome:
         with self.database.session() as db:
@@ -207,6 +212,7 @@ class SecurityScan:
             )
 
         self._keep(found, at)
+        engines = self._engines(app.id, found)
         by_key: dict[tuple[str, str, str], list[Finding]] = {}
 
         for item in found:
@@ -219,7 +225,11 @@ class SecurityScan:
 
             for place, inventory in read:
                 seen = [
-                    _seen(pkg, item)
+                    _seen(
+                        pkg,
+                        item,
+                        engines.get((pkg.name, item.advisory.fix or "")),
+                    )
                     for pkg in inventory.packages
                     for item in by_key.get(pkg.key, ())
                 ]
@@ -306,6 +316,32 @@ class SecurityScan:
 
         return read, known
 
+    def _engines(
+        self, app_id: str, found: list[Finding]
+    ) -> dict[tuple[str, str], dict[str, str]]:
+        """The `engines` of each npm fixed version: kept from an earlier scan, else read from the registry, at most ENGINE_READS a scan."""
+        wanted = {
+            (f.package.name, f.advisory.fix)
+            for f in found
+            if f.package.ecosystem == NPM and f.advisory.fix
+        }
+
+        if not wanted:
+            return {}
+
+        with self.database.session() as db:
+            known = SecurityStore(db).fix_engines(app_id)
+
+        out = {k: known[k] for k in wanted if k in known}
+
+        for name, fix in sorted(wanted - set(out))[:ENGINE_READS]:
+            engines = self.npm.engines(name, fix)
+
+            if engines is not None:
+                out[(name, fix)] = engines
+
+        return out
+
     def _cached(self, hit: Hit) -> dict[str, Any] | None:
         with self.database.session() as db:
             row = SecurityStore(db).record(hit.id)
@@ -349,7 +385,7 @@ class SecurityScan:
         return Outcome(places or [], [], 0, error, until)
 
 
-def _seen(pkg: Any, item: Finding) -> Seen:
+def _seen(pkg: Any, item: Finding, engines: dict[str, str] | None = None) -> Seen:
     a = item.advisory
 
     return Seen(
@@ -368,4 +404,5 @@ def _seen(pkg: Any, item: Finding) -> Seen:
         fix=a.fix,
         references=a.references,
         dev=pkg.dev,
+        fix_engines=engines,
     )

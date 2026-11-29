@@ -56,6 +56,17 @@ REDIRECTS = {
 }
 
 
+class Npm:
+    def __init__(self) -> None:
+        self.docs: dict[tuple[str, str], dict[str, str]] = {}
+        self.asked: list[tuple[str, str]] = []
+
+    def engines(self, name, version):
+        self.asked.append((name, version))
+
+        return self.docs.get((name, version), {})
+
+
 class Host:
     def __init__(self) -> None:
         self.refs: dict[str, dict[str, str]] = {}
@@ -137,10 +148,12 @@ class SecurityCase(GateCase):
         self.host = Host()
         self.host.refs["main"] = {"package-lock.json": json.dumps(LOCK)}
         self.osv = Osv()
+        self.npm_registry = Npm()
 
         for target, value in (
             ("app.services.security.scan.host_reader", self.host.reader),
             ("app.services.security.scan.OsvClient", lambda: self.osv),
+            ("app.services.security.scan.NpmRegistry", lambda: self.npm_registry),
         ):
             patcher = mock.patch(target, side_effect=value)
             patcher.start()
