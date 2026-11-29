@@ -2143,6 +2143,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apps/{id}/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["push_branch_api_apps__id__push_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/apps/{id}/manifest": {
         parameters: {
             query?: never;
@@ -3151,6 +3167,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/push": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["push_branch_api_apps__id__push_post_in_project"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/apps/{app_id}/manifest": {
         parameters: {
             query?: never;
@@ -3523,6 +3555,12 @@ export interface components {
         BranchProtection: {
             org: string;
             repos: components["schemas"]["RepoProtection"][];
+        };
+        BranchPushed: {
+            branch: string;
+            created: boolean;
+            commits: string[];
+            pull_request?: components["schemas"]["PushedPullRequest"] | null;
         };
         BranchResult: {
             branch: string;
@@ -4852,6 +4890,21 @@ export interface components {
             merged_at?: string | null;
             source: string;
         };
+        PushBranchRequest: {
+            branch: string;
+            bundle: string;
+            pull_request: boolean;
+            title?: string | null;
+            body?: string | null;
+            draft: boolean;
+            credentials?: components["schemas"]["SourceCredentials"] | null;
+        };
+        PushedPullRequest: {
+            number: number;
+            url: string;
+            existing: boolean;
+            updated: boolean;
+        };
         QueueRow: {
             kind: string;
             group: string;
@@ -4917,6 +4970,7 @@ export interface components {
             branch: string;
             prerelease: boolean;
             dry_run: boolean;
+            steps: string[];
             pull_request?: string | null;
         };
         ReleaseRequest: {
@@ -10570,6 +10624,39 @@ export interface operations {
             };
         };
     };
+    push_branch_api_apps__id__push_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushBranchRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchPushed"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_manifest_api_apps__id__manifest_get: {
         parameters: {
             query?: never;
@@ -12778,6 +12865,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NewIssueResult"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    push_branch_api_apps__id__push_post_in_project: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushBranchRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchPushed"];
                 };
             };
             422: {
