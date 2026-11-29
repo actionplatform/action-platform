@@ -243,7 +243,9 @@ class CiFollowsTheRemoteTest(TempCase):
         )
         repo = self.tmp_path / "svc"
         repo.mkdir()
-        (repo / "build.gradle.kts").write_text("", encoding="utf-8")
+        (repo / "build.gradle.kts").write_text(
+            'plugins { kotlin("jvm") }', encoding="utf-8"
+        )
         (repo / "Jenkinsfile").write_text("pipeline {}\n", encoding="utf-8")
         git(repo, "init", "-q", "-b", "main")
 

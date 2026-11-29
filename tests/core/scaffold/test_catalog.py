@@ -218,42 +218,47 @@ class PlainRepositoryTest(TempCase):
                 self.assertEqual(detect_language(self.tmp_path), language)
                 (self.tmp_path / source).unlink()
 
-    def test_kotlin_is_detected_from_gradle_scripts_and_sources(self):
+    def test_kotlin_is_detected_from_sources_and_plugins(self):
         cases = {
-            "build.gradle.kts": "kotlin",
-            "settings.gradle.kts": "kotlin",
-            "src/main/kotlin": "kotlin",
-            "svc/src/main/kotlin": "kotlin",
+            "main dir": ("src/main/kotlin/", ""),
+            "test dir": ("src/test/kotlin/", ""),
+            "nested module": ("svc/src/main/kotlin/", ""),
+            "kt file": ("src/App.kt", ""),
+            "gradle plugin": (
+                "build.gradle.kts",
+                'plugins { kotlin("jvm") version "2.0.21" }',
+            ),
+            "gradle id": ("build.gradle", "id 'org.jetbrains.kotlin.jvm'"),
+            "maven plugin": ("pom.xml", "<artifactId>kotlin-maven-plugin</artifactId>"),
         }
 
-        for marker, language in cases.items():
-            with self.subTest(marker=marker):
-                path = self.tmp_path / marker
-                path.parent.mkdir(parents=True, exist_ok=True)
+        for name, (rel, text) in cases.items():
+            with self.subTest(case=name):
+                root = self.tmp_path / name.replace(" ", "_")
+                path = root / rel
 
-                if marker.endswith("kotlin"):
-                    path.mkdir()
+                if rel.endswith("/"):
+                    path.mkdir(parents=True)
                 else:
-                    path.write_text("", encoding="utf-8")
+                    path.parent.mkdir(parents=True)
+                    path.write_text(text, encoding="utf-8")
 
-                self.assertEqual(detect_language(self.tmp_path), language)
+                if rel != "pom.xml" and not rel.startswith("build.gradle"):
+                    (root / "pom.xml").write_text("", encoding="utf-8")
 
-                if path.is_dir():
-                    path.rmdir()
-                else:
-                    path.unlink()
+                self.assertEqual(detect_language(root), "kotlin")
 
-    def test_kotlin_on_maven_and_kt_sources(self):
-        (self.tmp_path / "pom.xml").write_text("", encoding="utf-8")
-        self.assertEqual(detect_language(self.tmp_path), "java")
+    def test_java_with_the_kotlin_dsl_stays_java(self):
+        for name in ("build.gradle.kts", "settings.gradle.kts"):
+            with self.subTest(name=name):
+                root = self.tmp_path / name
+                root.mkdir()
+                (root / name).write_text(
+                    'plugins { java }\nrootProject.name = "x"\n', encoding="utf-8"
+                )
+                (root / "A.java").write_text("", encoding="utf-8")
 
-        (self.tmp_path / "src/main/kotlin").mkdir(parents=True)
-        self.assertEqual(detect_language(self.tmp_path), "kotlin")
-
-        (self.tmp_path / "src/main/kotlin").rmdir()
-        (self.tmp_path / "pom.xml").unlink()
-        (self.tmp_path / "App.kt").write_text("", encoding="utf-8")
-        self.assertEqual(detect_language(self.tmp_path), "kotlin")
+                self.assertEqual(detect_language(root), "java")
 
     def test_groovy_gradle_and_java_sources_stay_java(self):
         (self.tmp_path / "build.gradle").write_text("", encoding="utf-8")
