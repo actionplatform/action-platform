@@ -1,17 +1,21 @@
 """Adoption of a project's apps: where each one stands, and the job that opens their install pull requests."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query, Request
 
 from app.api.dependencies import (
     CallerDep,
+    DbDep,
     OrgDep,
     ProjectsRepoDep,
     QueueDep,
     allowed,
+    app_of,
     project_of,
 )
+from app.api.dependencies.briefs import brief_answer
 from app.schemas import projects as schemas
-from app.services.projects.adoption import Adoption
+from app.schemas.briefs import BriefView
+from app.services.projects.adoption import Adoption, AdoptionPrompt, plan_of
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -51,3 +55,28 @@ def install(
     job = service.enqueue(org, project, apps, caller.user.id, request)
 
     return schemas.InstallQueued(job=job.id, poll=f"/api/v1/jobs/{job.id}")
+
+
+@router.get(
+    "/projects/{project_id}/adoption/{app_id}/prompt",
+    response_model=BriefView,
+    responses={200: {"content": {"text/markdown": {}}}},
+)
+def adoption_prompt(
+    project_id: str,
+    app_id: str,
+    request: Request,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectsRepoDep,
+    db: DbDep,
+    job: str | None = Query(None, max_length=255),
+):
+    """A self-contained Markdown brief a coding agent follows to review one app's install plan and install it locally: text/markdown, or `{markdown}` when the caller accepts JSON. The plan is the app's entry in the finished install dry run named by `job`, else the newest one; needs `project.manage`, like the install."""
+    allowed(caller, org, "project.manage")
+    project = project_of(writes, org, project_id)
+    app = app_of(writes, caller, project, app_id)
+    result = plan_of(db, org, project, app, job)
+    markdown = AdoptionPrompt(db).build(project, app, result)
+
+    return brief_answer(request, markdown, BriefView)

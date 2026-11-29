@@ -10,6 +10,7 @@ from action_platform.core.flow.workflow import GitFlow
 from action_platform.testing.fixtures import git, template_repo
 from app.core.db.models import RegistryEntry
 from tests.test_access import GateCase
+from tests.test_briefs import ToolsExist
 
 ARCHIVED = """#!/bin/sh
 echo "This repository was archived so it is read-only." >&2
@@ -39,7 +40,7 @@ def remote(root: Path, name: str, files: dict[str, str], tag: str = "") -> Path:
     return bare
 
 
-class AdoptionTest(GateCase):
+class AdoptionTest(ToolsExist, GateCase):
     def setUp(self):
         super().setUp()
         from app.core.db.models import App, RegistryEntry
@@ -337,6 +338,92 @@ class AdoptionTest(GateCase):
             ).status_code,
             200,
         )
+
+    def prompt(self, app: str, **query):
+        return self.client.get(
+            f"/api/v1/projects/{self.project}/adoption/a-{app}/prompt",
+            params=query,
+            headers=self.h(),
+        )
+
+    def test_the_prompt_is_the_plan_of_the_dry_run_with_the_local_install(self):
+        from app.services.projects.adoption import AdoptionPrompt, plan_of
+
+        self.install(code="platform")
+
+        res = self.prompt("shop")
+
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertTrue(res.headers["content-type"].startswith("text/markdown"))
+        text = res.text
+        self.assertIn("# Install the platform on shop", text)
+        self.assertIn("- `platform.toml`", text)
+        self.assertIn("(from tag v1.4.0)", text)
+        self.assertIn(
+            "action-platform install --type web --language python --ci github --version 1.4.0 --dry-run",
+            text,
+        )
+        self.assertIn("`chore/platform`", text)
+        self.assertIn("`open_pull_request`", text)
+
+        with self.app.state.db.session() as s:
+            from app.core.db.models import App, Organization, Project
+
+            app = s.get(App, "a-shop")
+            plan = plan_of(
+                s, s.query(Organization).one(), s.get(Project, self.project), app
+            )
+            builder = AdoptionPrompt(s)
+            builder.build(s.get(Project, self.project), app, plan)
+
+        self.assertToolsExist(builder.tools)
+
+    def test_the_prompt_answers_json_and_names_a_job(self):
+        queued = self.client.post(
+            f"/api/v1/projects/{self.project}/install",
+            json={},
+            headers=self.h(),
+        ).json()["job"]
+        from app.services.jobs.worker import Worker
+
+        Worker(self.app.state.db, self.app.state.secrets, "test").run(once=True)
+
+        res = self.client.get(
+            f"/api/v1/projects/{self.project}/adoption/a-shop/prompt",
+            params={"job": queued},
+            headers={**self.h(), "Accept": "application/json"},
+        )
+
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertIn("## The platform's plan", res.json()["markdown"])
+
+    def test_an_app_without_a_plan_reads_its_reason(self):
+        self.install()
+
+        text = self.prompt("docs").text
+
+        self.assertIn("Nothing to install on `docs`", text)
+        self.assertIn("unknown language", text)
+        self.assertNotIn("action-platform install", text)
+
+    def test_the_prompt_needs_a_finished_dry_run_and_the_install_permission(self):
+        from app.core.db.models import Member
+
+        self.assertEqual(self.prompt("shop").status_code, 404)
+        self.install()
+        self.assertEqual(self.prompt("nope").status_code, 404)
+        self.assertEqual(self.prompt("shop", job="nope").status_code, 404)
+        self.assertEqual(
+            self.client.get(
+                "/api/v1/projects/nope/adoption/a-shop/prompt", headers=self.h()
+            ).status_code,
+            404,
+        )
+
+        with self.app.state.db.session() as s:
+            s.query(Member).update({"role": "developer"})
+
+        self.assertEqual(self.prompt("shop").status_code, 403)
 
 
 class ReasonTest(GateCase):
