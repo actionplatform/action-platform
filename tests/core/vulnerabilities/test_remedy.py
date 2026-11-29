@@ -94,7 +94,7 @@ class BumpSelectionTest(unittest.TestCase):
                 [
                     Vulnerable("package-lock.json", "npm", "a", "1.0.0", None),
                     Vulnerable("package-lock.json", "npm", "b", "2.0.0", "1.9.0"),
-                    Vulnerable("Cargo.lock", "crates.io", "c", "1.0.0", "1.0.1"),
+                    Vulnerable("Cargo.toml", "crates.io", "c", "1.0.0", "1.0.1"),
                 ]
             ),
             [],
@@ -124,9 +124,33 @@ class LockCommandTest(unittest.TestCase):
                     "uv.lock",
                     "requirements-dev.txt",
                     "Cargo.lock",
+                    "go.mod",
+                    "composer.lock",
+                    "Gemfile.lock",
+                    "pom.xml",
+                    "packages.lock.json",
+                    "mix.lock",
+                    "Package.resolved",
+                    "Cargo.toml",
                 )
             ],
-            ["npm", "pnpm", "yarn", "poetry", "uv", "requirements", None],
+            [
+                "npm",
+                "pnpm",
+                "yarn",
+                "poetry",
+                "uv",
+                "requirements",
+                "cargo",
+                "go",
+                "composer",
+                "bundler",
+                "maven",
+                "nuget",
+                "mix",
+                "swiftpm",
+                None,
+            ],
         )
 
     def test_node_managers_only_rewrite_the_lockfile_and_skip_scripts(self):
@@ -439,6 +463,21 @@ class RemedyTest(unittest.TestCase):
         ).apply(self.group)
 
         self.assertIn("npm is not installed", result.left[0].reason)
+
+    def test_the_new_ecosystems_are_reported_as_not_auto_fixable_yet(self):
+        (self.root / "Cargo.lock").write_text("version = 3\n", encoding="utf-8")
+        run = Runner(self.root)
+        result = Remedy(self.root, run).apply(
+            [bump("serde", "1.0.200", "Cargo.lock", ecosystem="crates.io")]
+        )
+
+        self.assertEqual(run.calls, [])
+        self.assertEqual(result.fixed, [])
+        self.assertEqual(result.changed, [])
+        self.assertEqual(
+            [x.reason for x in result.left],
+            ["cargo lockfiles are not auto-fixable yet"],
+        )
 
     def test_requirements_need_no_tool(self):
         (self.root / "requirements.txt").write_text("django==4.2.9\n", encoding="utf-8")

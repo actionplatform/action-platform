@@ -8,7 +8,18 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from action_platform.core.vulnerabilities.lockfiles import node, python
+from action_platform.core.vulnerabilities.lockfiles import (
+    dotnet,
+    elixir,
+    golang,
+    java,
+    node,
+    php,
+    python,
+    ruby,
+    rust,
+    swift,
+)
 from action_platform.core.vulnerabilities.packages import Package
 
 Parser = Callable[[str, str, "str | None"], list[Package]]
@@ -35,6 +46,15 @@ LOCKFILES: tuple[Lockfile, ...] = (
     Lockfile(_exact("package-lock.json"), node.package_lock, "package.json"),
     Lockfile(_exact("pnpm-lock.yaml"), node.pnpm_lock, "package.json"),
     Lockfile(_exact("yarn.lock"), node.yarn_lock, "package.json"),
+    Lockfile(_exact("go.mod"), golang.go_mod),
+    Lockfile(_exact("go.sum"), golang.go_sum, "go.mod"),
+    Lockfile(_exact("Cargo.lock"), rust.cargo_lock),
+    Lockfile(_exact("composer.lock"), php.composer_lock, "composer.json"),
+    Lockfile(_exact("Gemfile.lock"), ruby.gemfile_lock),
+    Lockfile(_exact("pom.xml"), java.pom_xml),
+    Lockfile(_exact("packages.lock.json"), dotnet.packages_lock),
+    Lockfile(_exact("mix.lock"), elixir.mix_lock, "mix.exs"),
+    Lockfile(_exact("Package.resolved"), swift.package_resolved, "Package.swift"),
 )
 
 

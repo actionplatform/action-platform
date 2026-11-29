@@ -32,6 +32,17 @@ MANAGERS = {
     "poetry.lock": POETRY,
     "uv.lock": UV,
 }
+UNSUPPORTED = {
+    "go.mod": "go",
+    "go.sum": "go",
+    "Cargo.lock": "cargo",
+    "composer.lock": "composer",
+    "Gemfile.lock": "bundler",
+    "pom.xml": "maven",
+    "packages.lock.json": "nuget",
+    "mix.lock": "mix",
+    "Package.resolved": "swiftpm",
+}
 NODE = (NPM, PNPM, YARN)
 PYTHON = (POETRY, UV)
 COMPANIONS = {NPM: "package.json", PNPM: "package.json", YARN: "package.json"}
@@ -146,11 +157,14 @@ def _python_name(name: str) -> str:
 
 
 def manager_of(lockfile: str) -> str | None:
-    """The tool that owns `lockfile`: npm, pnpm, yarn, poetry, uv or requirements; None for a file no bump can rewrite."""
+    """The tool that owns `lockfile`: npm, pnpm, yarn, poetry, uv, requirements, or one of UNSUPPORTED that no remedy rewrites yet; None for a file no bump can rewrite."""
     name = lockfile.rsplit("/", 1)[-1]
 
     if name in MANAGERS:
         return MANAGERS[name]
+
+    if name in UNSUPPORTED:
+        return UNSUPPORTED[name]
 
     return REQUIREMENTS if lockfile_of(name) is not None else None
 
@@ -624,6 +638,12 @@ class Remedy:
         if manager is None or lock is None:
             result.left += [
                 Left(b, f"{lockfile} is not in the repository") for b in group
+            ]
+            return
+
+        if lockfile.rsplit("/", 1)[-1] in UNSUPPORTED:
+            result.left += [
+                Left(b, f"{manager} lockfiles are not auto-fixable yet") for b in group
             ]
             return
 

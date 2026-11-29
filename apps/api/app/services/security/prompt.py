@@ -31,6 +31,72 @@ MANAGERS = {
     "poetry.lock": "poetry",
     "uv.lock": "uv",
 }
+SECTIONS = (
+    (
+        "Go",
+        "Go",
+        (
+            "- Direct or transitive: `go get <module>@v<fixed>` then `go mod tidy`; check with `go list -m all` or `go mod why -m <module>`.",
+            "- `go.mod` and `go.sum` must both change; a `replace` directive can pin a module the parents do not allow.",
+        ),
+    ),
+    (
+        "crates.io",
+        "Rust",
+        (
+            "- Transitive or compatible bump: `cargo update -p <crate> --precise <fixed>`; check with `cargo tree -i <crate>`.",
+            "- Direct dependency: raise its requirement in `Cargo.toml`, then `cargo update -p <crate>`. `Cargo.lock` must change.",
+        ),
+    ),
+    (
+        "Packagist",
+        "PHP",
+        (
+            '- Direct dependency: `composer require <vendor/pkg>:"^<fixed>"`.',
+            "- Transitive dependency: `composer update <vendor/pkg> --with-dependencies`; check with `composer why <vendor/pkg>`. `composer.lock` must change.",
+        ),
+    ),
+    (
+        "RubyGems",
+        "Ruby",
+        (
+            "- `bundle update <gem> --conservative` keeps the other gems where they are; check with `bundle info <gem>` and `bundle exec bundle-audit`.",
+            "- A direct gem with a tight constraint: relax it in the `Gemfile` first. `Gemfile.lock` must change.",
+        ),
+    ),
+    (
+        "Maven",
+        "Java (Maven)",
+        (
+            "- Raise the `<version>` (or the `<properties>` entry it uses) in `pom.xml`; for a transitive dependency, pin it in `<dependencyManagement>`.",
+            "- Check with `mvn dependency:tree -Dincludes=<groupId>:<artifactId>`.",
+        ),
+    ),
+    (
+        "NuGet",
+        ".NET",
+        (
+            "- Direct dependency: `dotnet add package <Id> --version <fixed>`; transitive: add it as a direct `PackageReference` at the fixed version.",
+            "- Regenerate the lock with `dotnet restore --force-evaluate` and check with `dotnet list package --include-transitive`. `packages.lock.json` must change.",
+        ),
+    ),
+    (
+        "Hex",
+        "Elixir",
+        (
+            "- `mix deps.update <dep>` (add `--all` only if a parent blocks it); raise the requirement in `mix.exs` first for a direct one.",
+            "- Check with `mix deps.tree` and `mix hex.audit`. `mix.lock` must change.",
+        ),
+    ),
+    (
+        "SwiftURL",
+        "Swift",
+        (
+            "- Raise the requirement in `Package.swift`, then `swift package update <package>`; check with `swift package show-dependencies`.",
+            "- In Xcode: File > Packages > Update to Latest Package Versions. `Package.resolved` must change.",
+        ),
+    ),
+)
 
 
 @dataclass
@@ -571,6 +637,10 @@ class FixPrompt:
                 "- requirements files: edit the pinned version, then `pip install -r <file>` in a clean environment to check it resolves."
             )
             out.append("")
+
+        for ecosystem, title, lines in SECTIONS:
+            if ecosystem in ecosystems:
+                out += [f"### {title}", "", *lines, ""]
 
         return out
 
