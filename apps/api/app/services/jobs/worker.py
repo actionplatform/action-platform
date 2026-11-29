@@ -14,6 +14,7 @@ from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.plugins import registry as plugin_registry
+from action_platform.runtime import dispatch
 from action_platform.runtime.settings import settings
 from app.core.auth.crypto import Sealer
 from app.core.auth.secrets import Secrets
@@ -28,6 +29,7 @@ from app.services.jobs import (  # noqa: F401 — registers the job kinds
     JobQueue,
     handlers as _handlers,
 )
+from app.services.jobs.journal import JobJournal
 from app.services.jobs.locks import DEPLOY, Busy, JobLocks, keys_of
 from app.services.jobs.logs import JobLogs
 from app.services.jobs.queue import ORG_CAP, ROLLOUT_AGAIN, loads
@@ -78,6 +80,7 @@ class Worker:
         self.workers = Workers(database)
         self.started_at = now()
         self.org_cap: int | None = ORG_CAP
+        self.stopping = threading.Event()
 
         if registry is None:
             configure_registry(database)
@@ -130,6 +133,11 @@ class Worker:
                 return self._run_serial(interval, once, wanted)
 
             return self._run_pool(interval, once, concurrency, wanted)
+
+    def stop(self) -> None:
+        """Shut down: claim nothing more, and hand back resumable a deploy that follows a run."""
+        log.info("worker %s stops", self.name)
+        self.stopping.set()
 
     def taken(
         self, kinds: list[str] | None = None, exclude: list[str] | None = None
@@ -212,7 +220,7 @@ class Worker:
     def _run_serial(self, interval: float, once: bool, kinds: list[str]) -> int:
         done = 0
 
-        while True:
+        while not self.stopping.is_set():
             self.queue.reap()
             job = self.queue.claim(self.name, kinds, self.org_cap)
 
@@ -226,6 +234,8 @@ class Worker:
             self.handle(job)
             done += 1
 
+        return done
+
     def _run_pool(
         self, interval: float, once: bool, concurrency: int, kinds: list[str]
     ) -> int:
@@ -237,6 +247,12 @@ class Worker:
         ) as pool:
             while True:
                 live = {f for f in live if not f.done()}
+
+                if self.stopping.is_set():
+                    wait(live)
+
+                    return done
+
                 self.queue.reap()
                 job = (
                     self.queue.claim(self.name, kinds, self.org_cap)
@@ -337,11 +353,18 @@ class Worker:
     def _run(self, job: Job, handler: Any, payload: dict[str, Any]) -> None:
         payload = {**payload, "job_id": job.id, "attempt": job.attempts}
 
-        with self.logs.record(job.id), self.holding(job.id):
+        journal = JobJournal(self.database, job.id, self.stopping)
+
+        with self.logs.record(job.id), self.holding(job.id), dispatch.journal(journal):
             log.info("job %s %s starts (attempt %s)", job.kind, job.id, job.attempts)
 
             try:
                 result = handler(payload)
+            except dispatch.Suspended:
+                log.info("job %s %s handed back: the worker stops", job.kind, job.id)
+                self.queue.defer(job.id, self.name, timedelta(0))
+
+                return
             except Busy as e:
                 log.info("job %s %s waits: %s is held", job.kind, job.id, e)
                 self.queue.defer(job.id, self.name)

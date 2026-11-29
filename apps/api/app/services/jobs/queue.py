@@ -9,7 +9,7 @@ from sqlalchemy import func, or_, select, text, update
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.db.database import Database
-from app.core.db.models import Job
+from app.core.db.models import Deployment, Job, Worker
 from app.core.shared.clock import now
 from app.repositories.deployments import RolloutStore
 from app.services.jobs.workers import Workers, lacks_worker
@@ -75,7 +75,10 @@ class Listener:
             self.connection = None
 
 
-STALE_AFTER = timedelta(minutes=30)
+STALE_AFTER = timedelta(minutes=5)
+DEAD_AFTER = timedelta(minutes=2)
+REDEPLOY = "the worker restarted before the run was known; redeploy"
+SETTLE_EVERY = timedelta(minutes=1)
 BACKOFF = timedelta(seconds=30)
 BUSY_AGAIN = timedelta(seconds=5)
 ROLLOUT_AGAIN = timedelta(seconds=30)
@@ -90,6 +93,7 @@ class JobQueue:
 
     def __init__(self, database: Database) -> None:
         self.database = database
+        self.settled: datetime | None = None
 
     def enqueue(
         self,
@@ -423,22 +427,101 @@ class JobQueue:
                 job.run_after = moment + BACKOFF * (2 ** (job.attempts - 1))
             else:
                 job.finished_at = moment
+                self._close_deployments(s, id, job.error, moment)
 
     def reap(self) -> int:
-        cutoff = now() - STALE_AFTER
+        """Hand back the running jobs whose worker is gone — its lock not refreshed for `STALE_AFTER`, or the worker not beating for `DEAD_AFTER`: a deploy that stored its run is queued to follow that run again, one that did not fails, any other job is queued again while it has attempts left."""
+        moment = now()
+        dead = select(Worker.name).where(Worker.last_seen < moment - DEAD_AFTER)
+        query = select(Job).where(
+            Job.status == "running",
+            or_(Job.locked_at < moment - STALE_AFTER, Job.locked_by.in_(dead)),
+        )
+
+        if self.database.dialect == "postgresql":
+            query = query.with_for_update(skip_locked=True)
 
         with self.database.session() as s:
-            return s.execute(
-                update(Job)
-                .where(Job.status == "running", Job.locked_at < cutoff)
-                .values(
-                    status="queued",
-                    locked_at=None,
-                    locked_by=None,
-                    error="worker lost",
-                    updated_at=now(),
+            lost = list(s.scalars(query))
+
+            for job in lost:
+                self._lost(s, job, moment)
+
+        if self.settled is None or moment - self.settled >= SETTLE_EVERY:
+            self.settle()
+
+        return len(lost)
+
+    def settle(self) -> int:
+        """Fail the deployments still queued or running whose job already failed, with the job's error."""
+        moment = now()
+        self.settled = moment
+
+        with self.database.session() as s:
+            rows = s.execute(
+                select(Deployment, Job.error)
+                .join(Job, Job.id == Deployment.job_id)
+                .where(
+                    Deployment.status.in_(("queued", "running")),
+                    Job.status == "failed",
                 )
-            ).rowcount
+            ).all()
+
+            for row, error in rows:
+                row.status = "failure"
+                row.error = (error or "the job failed")[:4000]
+                row.finished_at = moment
+
+            return len(rows)
+
+    def _lost(self, s: DbSession, job: Job, moment: datetime) -> None:
+        payload = loads(job.payload)
+        body = payload.get("body") if isinstance(payload.get("body"), dict) else {}
+        job.locked_at = None
+        job.locked_by = None
+        job.updated_at = moment
+
+        if job.kind == "deploy" and not body.get("dry_run"):
+            if payload.get("dispatched"):
+                job.status = "queued"
+                job.attempts = max(job.attempts - 1, 0)
+                job.run_after = moment
+                job.error = "worker lost; following its run again"
+                self._notify(s)
+
+                return
+
+            job.status = "failed"
+            job.error = REDEPLOY
+            job.finished_at = moment
+            self._close_deployments(s, job.id, REDEPLOY, moment)
+
+            return
+
+        if job.attempts >= MAX_ATTEMPTS:
+            job.status = "failed"
+            job.error = "worker lost"
+            job.finished_at = moment
+            self._close_deployments(s, job.id, job.error, moment)
+
+            return
+
+        job.status = "queued"
+        job.error = "worker lost"
+
+    @staticmethod
+    def _close_deployments(
+        s: DbSession, job_id: str, error: str, moment: datetime
+    ) -> None:
+        """The job failed for good: its deployments still queued or running fail with its error."""
+        s.execute(
+            update(Deployment)
+            .where(
+                Deployment.job_id == job_id,
+                Deployment.status.in_(("queued", "running")),
+            )
+            .values(status="failure", error=error[:4000], finished_at=moment)
+        )
 
     def live_kinds(self) -> set[str]:
         return Workers(self.database).live_kinds()

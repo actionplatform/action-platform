@@ -12,6 +12,7 @@ from action_platform.core.context import DeployResult
 from action_platform.core.exception import ActionPlatformError, ProviderError
 from action_platform.core.rollout import strategy as strategy_of, validate_safety
 from action_platform.core.scopes import shape_of
+from action_platform.runtime import dispatch
 from action_platform.runtime.settings import settings
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
@@ -495,7 +496,7 @@ class JobHandlers:
             with auth.git_auth(credentials):
                 results = service.deploy(ctx.registry_id, request)
         except Exception as e:
-            if not request.dry_run:
+            if not request.dry_run and not isinstance(e, dispatch.Suspended):
                 self._record_deploy_failure(ctx, payload, recorded, started, str(e))
 
             raise
