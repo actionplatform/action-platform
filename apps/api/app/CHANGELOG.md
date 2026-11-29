@@ -1,3 +1,8 @@
+## v0.58.1 — 2026-11-28
+
+### Bug Fixes
+- **deps:** the image ships apx-aws-lambda 1.5.1 (it was pinned at 1.3.1 by the lock), whose resource names follow the session prefix the issuer tags (#924, #937)
+
 ## v0.58.0 — 2026-11-28
 
 ### Features
