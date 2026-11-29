@@ -41,6 +41,8 @@ The owner names `[source_host] repo` and, in the templates, the repository URLs,
 ```bash
 action-platform branch feature 42 login           # develop (or main) → pull → feature/42-login → push
 action-platform branch hotfix PROJ-7              # from main/master
+action-platform branch feature 42 login --from origin/develop   # create it from <base> or origin/<base>, without checking the base out
+action-platform branch feature 42 login --worktree ../wt-42     # create it in a new git worktree; the current checkout stays as it is
 action-platform gitflow [--install-hooks]         # audit current branch + commits
 action-platform pr [--draft] [--dry-run]          # pull request: target from the rules, body from the commits
 ```
