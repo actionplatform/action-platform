@@ -27,7 +27,7 @@ from app.core.db.models import (
 )
 from app.core.errors import Invalid, NotFound
 from app.core.shared.clock import now
-from app.repositories.security import SecurityStore
+from app.repositories.security import BRANCH, SCOPE, SecurityStore
 from app.services.security.scan import deployed
 from app.services.security.sweep import SCAN
 
@@ -35,7 +35,9 @@ PRODUCTION = ("high", "critical")
 PRODUCTION_NAMES = ("prod", "production")
 BOTS = ("dependabot", "renovate")
 FIX_BRANCH = re.compile(r"^bugfix/\d{8}-security-[A-Za-z0-9._-]+$")
-FILTERS = ("all", "prod", "fixable")
+FILTERS = ("all", "prod", "fixable", "fixed")
+STATUSES = ("open", "fix_merged", "released", "fixed")
+HISTORY = timedelta(days=90)
 
 
 @dataclass
@@ -148,7 +150,7 @@ class SecurityView:
     def collect(
         self, project: Project, apps: Sequence[App]
     ) -> tuple[list[dict[str, Any]], list[str]]:
-        """Every open vulnerability in fix-first order, with the ids of the apps it was read from."""
+        """Every vulnerability not fixed yet, in fix-first order, with the ids of the apps it was read from. It stays until every scope that ran a vulnerable version runs a fixed one, whatever the default branch says."""
         at = now()
         ids = [a.id for a in apps]
         names = {a.id: a.name for a in apps}
@@ -160,7 +162,11 @@ class SecurityView:
 
         risks = self._risks(project, at)
         prs = self._fix_prs(apps)
-        items = [self._item(g, names, production, risks, prs) for g in groups.values()]
+        released = self.store.released(ids)
+        items = [
+            self._item(g, names, production, risks, prs, released)
+            for g in groups.values()
+        ]
         items.sort(
             key=lambda i: (
                 not i["in_production"],
@@ -172,6 +178,27 @@ class SecurityView:
         )
 
         return items, ids
+
+    def history(self, project: Project, apps: Sequence[App]) -> list[dict[str, Any]]:
+        """The vulnerabilities fixed everywhere in the last 90 days, the latest fixed first."""
+        at = now()
+        ids = [a.id for a in apps]
+        names = {a.id: a.name for a in apps}
+        production = self.production_scopes(apps)
+        groups: dict[str, Group] = {}
+
+        for row in self.store.findings(ids, since=at - HISTORY):
+            groups.setdefault(row.vuln_id, Group(row.vuln_id)).rows.append(row)
+
+        risks = self._risks(project, at)
+        items = [
+            self._item(g, names, production, risks, {}, {})
+            for g in groups.values()
+            if g.rows and all(r.fixed_at is not None for r in g.rows)
+        ]
+        items.sort(key=lambda i: (i["fixed_at"], i["id"]), reverse=True)
+
+        return items
 
     def overview(
         self,
@@ -193,13 +220,14 @@ class SecurityView:
 
         prod = [i for i in items if i["in_production"]]
         fixable = [i for i in items if i["fixed_in"] is not None]
+        fixed = self.history(project, apps)
         summary.update(
             total=len(items),
             in_production=len(prod),
             fixable=len(fixable),
             median_days_to_fix=self._median_days(ids),
         )
-        shown = {"all": items, "prod": prod, "fixable": fixable}[filter]
+        shown = {"all": items, "prod": prod, "fixable": fixable, "fixed": fixed}[filter]
         page = max(1, page)
         per_page = max(1, min(per_page, 100))
         start = (page - 1) * per_page
@@ -209,7 +237,12 @@ class SecurityView:
             "scanned_at": max((s.scanned_at for s in scans.values()), default=None),
             "scanning": self.scanning(ids),
             "summary": summary,
-            "filters": {"all": len(items), "prod": len(prod), "fixable": len(fixable)},
+            "filters": {
+                "all": len(items),
+                "prod": len(prod),
+                "fixable": len(fixable),
+                "fixed": len(fixed),
+            },
             "items": shown[start : start + per_page],
             "total": len(shown),
             "page": page,
@@ -238,6 +271,7 @@ class SecurityView:
         production: dict[str, set[str]],
         risks: list[AcceptedRisk],
         prs: dict[str, list[PullRequest]],
+        released: dict[str, tuple[str, set[str]]],
     ) -> dict[str, Any]:
         rows = group.rows
         packages = sorted({r.package for r in rows})
@@ -249,7 +283,15 @@ class SecurityView:
             by_app.setdefault(row.app_id, []).append(row)
 
         apps = [
-            self._app(app_id, names.get(app_id, app_id), app_rows, prs)
+            self._app(
+                group.id,
+                app_id,
+                names.get(app_id, app_id),
+                app_rows,
+                prs,
+                released,
+                production,
+            )
             for app_id, app_rows in sorted(
                 by_app.items(), key=lambda kv: names.get(kv[0], kv[0])
             )
@@ -278,16 +320,25 @@ class SecurityView:
             "in_production": any(self._in_production(r, production) for r in rows),
             "first_seen": group.first_seen,
             "accepted_risk": _accepted(group.id, set(by_app), risks),
+            "status": min(
+                (a["status"] for a in apps), key=STATUSES.index, default="fixed"
+            ),
+            "fixed_at": max(r.fixed_at for r in rows)
+            if all(r.fixed_at is not None for r in rows)
+            else None,
             "apps": apps,
             "references": references,
         }
 
     def _app(
         self,
+        vuln_id: str,
         app_id: str,
         name: str,
         rows: list[VulnerabilityFinding],
         prs: dict[str, list[PullRequest]],
+        released: dict[str, tuple[str, set[str]]],
+        production: dict[str, set[str]],
     ) -> dict[str, Any]:
         refs: dict[tuple[str, str], dict[str, Any]] = {}
 
@@ -311,9 +362,30 @@ class SecurityView:
             None,
         )
 
+        live = [r for r in rows if r.fixed_at is None]
+        prod = production.get(app_id, set())
+        scopes = sorted(
+            {r.ref_name for r in live if r.ref_kind == SCOPE},
+            key=lambda s: (s not in prod, s),
+        )
+        newest = released.get(app_id)
+        release = None
+
+        if not live:
+            status = "fixed"
+        elif any(r.ref_kind == BRANCH for r in live):
+            status = "open"
+        elif newest is not None and vuln_id not in newest[1]:
+            status, release = "released", newest[0]
+        else:
+            status = "fix_merged"
+
         return {
             "app_id": app_id,
             "name": name,
+            "status": status,
+            "release": release,
+            "deploy_to": scopes if status in ("fix_merged", "released") else [],
             "refs": list(refs.values()),
             "path": min(paths, key=len) if paths else [],
             "fix_pr": {"number": pr.number, "url": pr.url} if pr else None,

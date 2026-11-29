@@ -28,6 +28,7 @@ from app.services.auth.errors import AuthError
 from app.services.auth.google import GoogleConfig
 from app.services.auth.service import AuthService
 from app.services.integrations.plugins import DbOptions, reseal
+from app.services.security import watch_deployments
 
 log = logging.getLogger("action_platform.api")
 
@@ -73,6 +74,7 @@ def build(
             "database behind head: run `action-platform-api db migrate` — /api/version reports ready=false until then"
         )
     configure_registry(app.state.db)
+    watch_deployments(app.state.db)
 
     secret = settings.api.auth_secret if auth_secret is None else auth_secret
     app.state.secrets = Secrets(secret) if secret else None

@@ -86,6 +86,9 @@ class SecurityApiTest(SecurityCase):
                 {
                     "app_id": "a1",
                     "name": "demo",
+                    "status": "open",
+                    "release": None,
+                    "deploy_to": [],
                     "refs": [
                         {"kind": "branch", "name": "main", "version": None},
                         {"kind": "scope", "name": "prod", "version": "1.0.0"},
@@ -118,7 +121,9 @@ class SecurityApiTest(SecurityCase):
                 "median_days_to_fix": None,
             },
         )
-        self.assertEqual(body["filters"], {"all": 2, "prod": 1, "fixable": 1})
+        self.assertEqual(
+            body["filters"], {"all": 2, "prod": 1, "fixable": 1, "fixed": 0}
+        )
 
     def test_filters_and_pages(self):
         self.prepared()

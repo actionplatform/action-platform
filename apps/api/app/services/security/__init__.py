@@ -1,5 +1,6 @@
-"""Security: known vulnerabilities in the dependencies of every app — the scan of one app, the daily sweep, the project's view, the platform's fix pull request."""
+"""Security: known vulnerabilities in the dependencies of every app — the scan of one app, the daily sweep, the project's view, the platform's fix pull request, the scan after a deploy."""
 
+from app.services.security.deployed import watch_deployments
 from app.services.security.fix import FIX, SecurityFix, queue_fix
 from app.services.security.prompt import FixPrompt
 from app.services.security.push import PushScan
@@ -27,5 +28,6 @@ __all__ = [
     "SecurityView",
     "queue_fix",
     "queue_scans",
+    "watch_deployments",
     "risk_view",
 ]

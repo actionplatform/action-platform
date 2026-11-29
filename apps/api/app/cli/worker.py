@@ -11,6 +11,7 @@ from app.core.db import Database
 from app.services.jobs.queue import ORG_CAP
 from app.services.jobs.worker import Worker
 from app.services.jobs.workers import Workers
+from app.services.security import watch_deployments
 
 
 def run(
@@ -53,6 +54,7 @@ def run(
         raise ActionPlatformError("no database: set AP_DATABASE_URL")
 
     database = Database(settings.database.url, settings.database.pool_size)
+    watch_deployments(database)
 
     if check:
         raise typer.Exit(_check(database, name))

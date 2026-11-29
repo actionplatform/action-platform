@@ -270,6 +270,7 @@ class FixJobTest(FixCase):
         self.assertEqual(self.code_host.opened, [])
 
     def test_runs_as_a_job_kind_holding_the_security_lock(self):
+        from app.services.jobs import handlers  # noqa: F401
         from app.services.jobs.registry import kinds, locks_of
 
         self.assertIn("security_fix", kinds())

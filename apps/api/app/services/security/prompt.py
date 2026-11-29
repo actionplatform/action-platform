@@ -16,9 +16,10 @@ from action_platform.core.vulnerabilities.packages import compare
 from app.core.db.models import App, AppSnapshot, Project, RegistryEntry
 from app.core.errors import Invalid, NotFound
 from app.services.security.scan import deployed
-from app.services.security.view import FILTERS, SecurityView
+from app.services.security.view import SecurityView
 
 FULL = 40
+FILTERS = ("all", "prod", "fixable")
 SEVERITIES = ("critical", "high", "medium", "low", "unknown")
 OSV = "https://osv.dev/vulnerability/"
 NODE = "npm"
@@ -73,6 +74,18 @@ def _plural(n: int, one: str, many: str | None = None) -> str:
     return f"{n} {one if n == 1 else many or one + 's'}"
 
 
+def _next_step(app: dict[str, Any]) -> str:
+    scopes = ", ".join(app["deploy_to"]) or "every scope"
+
+    if app["status"] == "released":
+        return f"released in {app['release']}: deploy it to {scopes}"
+
+    if app["status"] == "fix_merged":
+        return f"fixed on the default branch: cut a release, then deploy it to {scopes}"
+
+    return "fix it on the default branch"
+
+
 def _compact(text: str, limit: int = 240) -> str:
     one = " ".join(text.split())
 
@@ -114,7 +127,12 @@ class FixPrompt:
         elif filter == "fixable":
             items = [i for i in items if i["fixed_in"] is not None]
 
-        todo = [i for i in items if i["accepted_risk"] is None]
+        todo = [
+            i for i in items if i["accepted_risk"] is None and i["status"] == "open"
+        ]
+        waiting = [
+            i for i in items if i["accepted_risk"] is None and i["status"] != "open"
+        ]
         accepted = [i for i in items if i["accepted_risk"] is not None]
         scans = self.view.store.scans(ids)
         scanned_at = max((s.scanned_at for s in scans.values()), default=None)
@@ -126,6 +144,7 @@ class FixPrompt:
         lines += self._context(scanned_at)
         lines += self._apps(facts)
         lines += self._vulnerabilities(todo, facts)
+        lines += self._waiting(waiting)
         lines += self._accepted(accepted)
         lines += self._how(todo, facts)
         lines += self._rules(facts)
@@ -368,7 +387,8 @@ class FixPrompt:
                 if a["fix_pr"]
                 else ""
             )
-            out.append(f"  - {a['name']}: {how}; found in {', '.join(runs)}{pr}")
+            step = "" if a["status"] == "open" else f"; already {_next_step(a)}"
+            out.append(f"  - {a['name']}: {how}; found in {', '.join(runs)}{pr}{step}")
 
         return out
 
@@ -439,6 +459,31 @@ class FixPrompt:
             )
 
         out.append(f"- Action: {self._action(lead)}")
+        out.append("")
+
+        return out
+
+    def _waiting(self, waiting: list[dict[str, Any]]) -> list[str]:
+        if not waiting:
+            return []
+
+        out = [
+            "## Fixed in code, not deployed yet (do not change code)",
+            "",
+            "The default branch no longer has these, but a scope still runs a vulnerable release. They count as fixed only once a release with the fix runs in every scope listed. Do not bump anything for them: release and deploy, through the platform.",
+            "",
+        ]
+
+        for item in waiting:
+            steps = "; ".join(
+                f"{a['name']}: {_next_step(a)}"
+                for a in item["apps"]
+                if a["status"] != "fixed"
+            )
+            out.append(
+                f"- {item['id']} ({item['package']}, {item['severity']}): {steps}"
+            )
+
         out.append("")
 
         return out
@@ -560,7 +605,7 @@ class FixPrompt:
             "## Verification",
             "",
             "- After the PR is merged, re-scan: press Scan now in the project's Security tab, or call the `scan_project_security` tool of the `action-platform` MCP server.",
-            "- A vulnerability disappears from the list when the fixed version is on the default branch and in what a scope runs. Merging fixes the branch; deploying the release to each scope removes `in production`.",
+            "- A vulnerability leaves the list only when a release that contains the fix runs in every scope that ran a vulnerable version. After the merge it shows as fix merged (cut a release), then released (deploy that release to each scope listed); the scan after each deploy marks it fixed.",
             "- If the vulnerability stays after a scan, the lockfile still resolves an affected version: look for a second copy of the package or a parent that pins it.",
             "",
         ]
