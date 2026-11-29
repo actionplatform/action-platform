@@ -143,8 +143,8 @@ class CatalogTest(RolloutCase):
             {
                 "bake_seconds": 300,
                 "keep_old_seconds": 0,
-                "block_size": 100,
-                "swap_interval_seconds": 0,
+                "block_size": 10,
+                "swap_interval_seconds": 60,
                 "monitored": True,
                 "max_failures": 0,
             },
@@ -355,7 +355,7 @@ class ApprovalTest(RolloutCase):
     def test_manual_approval_waits_and_promote_continues(self):
         self.deploy(
             strategy="blue_green",
-            strategy_config={"bake_seconds": 0},
+            strategy_config={"bake_seconds": 0, "block_size": 100},
             safety={"manual_approval": True},
         )
         self.work()
@@ -381,7 +381,10 @@ class ApprovalTest(RolloutCase):
         self.assertIn(("approved", "Ana"), [(e["kind"], e["actor"]) for e in events])
 
     def test_promote_with_nothing_waiting_is_refused(self):
-        self.deploy(strategy="blue_green", strategy_config={"bake_seconds": 0})
+        self.deploy(
+            strategy="blue_green",
+            strategy_config={"bake_seconds": 0, "block_size": 100},
+        )
         self.work()
         row = self.deployment()
 
@@ -431,7 +434,12 @@ class RollbackTest(RolloutCase):
 
 
 class MaxFailuresTest(RolloutCase):
-    CONFIG = {"bake_seconds": 0, "block_size": 50, "max_failures": 1}
+    CONFIG = {
+        "bake_seconds": 0,
+        "block_size": 50,
+        "swap_interval_seconds": 0,
+        "max_failures": 1,
+    }
 
     def test_a_failed_health_check_within_the_budget_is_recorded_and_the_plan_goes_on(
         self,
@@ -477,7 +485,10 @@ class MaxFailuresTest(RolloutCase):
     def test_without_a_budget_the_first_failure_rolls_back(self):
         self.ops.answer("health", OperationResult(False, "5xx"))
 
-        self.deploy(strategy="blue_green", strategy_config={"bake_seconds": 0})
+        self.deploy(
+            strategy="blue_green",
+            strategy_config={"bake_seconds": 0, "block_size": 100},
+        )
         self.work()
 
         self.assertEqual(self.deployment()["status"], "rolled_back")
@@ -488,7 +499,7 @@ class AbortTest(RolloutCase):
     def awaiting(self) -> str:
         self.deploy(
             strategy="blue_green",
-            strategy_config={"bake_seconds": 0},
+            strategy_config={"bake_seconds": 0, "block_size": 100},
             safety={"manual_approval": True},
         )
         self.work()
@@ -526,7 +537,10 @@ class RestartTest(RolloutCase):
         self.ops = Flaky()
         self.ops.answer("status", OperationResult(True, data={"state": "succeeded"}))
 
-        self.deploy(strategy="blue_green", strategy_config={"bake_seconds": 0})
+        self.deploy(
+            strategy="blue_green",
+            strategy_config={"bake_seconds": 0, "block_size": 100},
+        )
         self.work()
         row = self.deployment()
 
@@ -547,7 +561,10 @@ class RestartTest(RolloutCase):
         self.ops = Flaky()
         self.ops.answer("status", OperationResult(False, "unknown"))
 
-        self.deploy(strategy="blue_green", strategy_config={"bake_seconds": 0})
+        self.deploy(
+            strategy="blue_green",
+            strategy_config={"bake_seconds": 0, "block_size": 100},
+        )
         self.work()
         self.due()
         self.work()
