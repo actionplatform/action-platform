@@ -47,6 +47,8 @@ class Deployment(Base):
         UniqueConstraint("app_id", "target", "executor", "external_ref"),
         Index("ix_deployment_app_started", "app_id", "started_at"),
         Index("ix_deployment_release", "release_id"),
+        Index("ix_deployment_job", "job_id"),
+        Index("ix_deployment_status_app", "status", "app_id"),
     )
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)
@@ -119,7 +121,10 @@ class DeploymentEvent(Base):
     """What happened to a deployment and who did it: a step that failed, an approval, a pause, an abort."""
 
     __tablename__ = "deployment_event"
-    __table_args__ = (Index("ix_deployment_event_app_at", "app_id", "at"),)
+    __table_args__ = (
+        Index("ix_deployment_event_app_at", "app_id", "at"),
+        Index("ix_deployment_event_deployment", "deployment_id"),
+    )
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)
     deployment_id: Mapped[str] = mapped_column(
