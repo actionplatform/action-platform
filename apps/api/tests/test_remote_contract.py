@@ -22,6 +22,11 @@ PARAM = re.compile(r"\{[^}]+\}")
 ANY_PROJECT = re.compile(r"/projects/-(/|$)")
 
 SHARED = {
+    "AiDropped": "AiDropped",
+    "AiTaskJob": "AiTaskJob",
+    "AiTaskOutcome": "AiTaskOutcome",
+    "AiTaskStarted": "AiTaskStarted",
+    "AiTaskUsage": "AiTaskUsage",
     "AppDetail": "AppDetail",
     "AppEntry": "AppEntry",
     "AppHost": "AppHostRequest",

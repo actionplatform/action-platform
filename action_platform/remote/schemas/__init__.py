@@ -13,6 +13,13 @@ from action_platform.remote.schemas.adoption import (
     ProjectInstallPlan,
     ProjectInstallPlanApp,
 )
+from action_platform.remote.schemas.ai import (
+    AiDropped,
+    AiTaskJob,
+    AiTaskOutcome,
+    AiTaskStarted,
+    AiTaskUsage,
+)
 from action_platform.remote.schemas.apps import (
     AppAdded,
     AppDetail,
@@ -146,6 +153,11 @@ from action_platform.remote.schemas.security import (
 
 __all__ = [
     "Open",
+    "AiDropped",
+    "AiTaskJob",
+    "AiTaskOutcome",
+    "AiTaskStarted",
+    "AiTaskUsage",
     "AcceptedRiskView",
     "AppProduction",
     "AppSecurity",

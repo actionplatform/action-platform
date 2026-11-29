@@ -1,0 +1,76 @@
+{
+  "value": {
+    "summary": "A TypeScript component library published to npm from GitLab CI on tags.",
+    "type": {
+      "value": "library",
+      "why": "Published package with a version.",
+      "confidence": 0.85,
+      "evidence": [
+        "package.json",
+        ".gitlab-ci.yml"
+      ]
+    },
+    "language": null,
+    "ci": {
+      "value": "gitlab",
+      "why": "GitLab CI file.",
+      "confidence": 0.95,
+      "evidence": [
+        ".gitlab-ci.yml"
+      ]
+    },
+    "deploy_targets": [
+      {
+        "kind": "npm",
+        "why": "npm publish on tags.",
+        "confidence": 0.9,
+        "evidence": [
+          ".gitlab-ci.yml"
+        ]
+      }
+    ],
+    "build": [
+      {
+        "step": "install",
+        "command": "npm ci",
+        "why": "Every job installs with npm ci.",
+        "evidence": [
+          ".gitlab-ci.yml"
+        ]
+      }
+    ],
+    "ci_jobs": [
+      {
+        "file": ".gitlab-ci.yml",
+        "job": "lint",
+        "platform_check": "code-quality",
+        "keep": false,
+        "why": "ESLint is covered by code quality.",
+        "evidence": [
+          ".gitlab-ci.yml",
+          "package.json"
+        ]
+      },
+      {
+        "file": ".gitlab-ci.yml",
+        "job": "publish",
+        "platform_check": "none",
+        "keep": true,
+        "why": "Publishing stays.",
+        "evidence": [
+          ".gitlab-ci.yml"
+        ]
+      }
+    ]
+  },
+  "dropped": [
+    {
+      "field": "language",
+      "reason": "unknown language 'javascript' (known: go, java, node, python, none)"
+    },
+    {
+      "field": "build[1]",
+      "reason": "cites nothing that was sent: src/index.ts"
+    }
+  ]
+}

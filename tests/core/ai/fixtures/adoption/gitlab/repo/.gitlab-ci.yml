@@ -1,0 +1,16 @@
+variables:
+  NPM_TOKEN: "fake-publish-token-0000"
+stages: [lint, test, build, publish]
+lint:
+  stage: lint
+  script: [npm ci, npm run lint]
+test:
+  stage: test
+  script: [npm ci, npm test]
+build:
+  stage: build
+  script: [npm run build]
+publish:
+  stage: publish
+  script: [npm publish]
+  only: [tags]

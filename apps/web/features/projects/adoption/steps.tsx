@@ -4,8 +4,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
+import { AiSuggestion } from "@/features/ai";
 import { AdoptionPromptButton } from "./adoption-prompt";
 import { type AdoptionRow, checkedAgo, fixable, type InstallResult, type InstallRun, plural, type Setting, stateLabel } from "./model";
+import { type Proposal, ProposalView, proposalOf, type Rationale, Why } from "./suggestion";
 
 export const CI = [
   { value: "", label: "Detect CI" },
@@ -86,23 +88,30 @@ export function ChooseStep({ projectId, rows, installed, picked, canManage, chec
   );
 }
 
-export function SettingsStep({ apps, settings, types, onChange }: { apps: AdoptionRow[]; settings: Record<string, Setting>; types: { id: string; label: string }[]; onChange: (id: string, patch: Partial<Setting>) => void }) {
+export function SettingsStep({ projectId, apps, settings, types, ai, rationale, onChange, onSuggest }: { projectId: string; apps: AdoptionRow[]; settings: Record<string, Setting>; types: { id: string; label: string }[]; ai: boolean; rationale: Record<string, Rationale>; onChange: (id: string, patch: Partial<Setting>) => void; onSuggest: (id: string, proposal: Proposal) => void }) {
   return (
     <div className="space-y-3">
       <Panel>
-        <PanelHeader title="Settings per app" description="Values start from what the last check detected in each repository. Change only what is wrong." />
+        <PanelHeader title="Settings per app" description={ai ? "Values start from what the last check detected in each repository. Suggest with AI reads its existing CI and build files and proposes them, with the reason for each; change only what is wrong." : "Values start from what the last check detected in each repository. Change only what is wrong."} />
         <ul className="divide-y divide-border">
           {apps.map((r) => {
             const s = settings[r.app_id];
+            const why = rationale[r.app_id] ?? {};
             return (
-              <li key={r.app_id} className="grid gap-3 px-4 py-3 md:grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,11rem))] md:items-center">
-                <span className="truncate text-sm font-medium">{r.name}</span>
-                <Select value={s.type} onChange={(type) => onChange(r.app_id, { type })} aria-label={`Type for ${r.name}`} options={types.map((t) => ({ value: t.id, label: t.label }))} />
-                <div className="space-y-1">
-                  <Select value={s.language} onChange={(language) => onChange(r.app_id, { language })} aria-label={`Language for ${r.name}`} options={LANGUAGES} className={fixable(r) && !s.language ? "ring-1 ring-status-warn" : undefined} />
-                  {fixable(r) && !s.language && <p role="note" className="text-xs text-status-warn">The check could not detect the language. Pick one, or none.</p>}
+              <li key={r.app_id} className="space-y-2 px-4 py-3">
+                <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,11rem))] md:items-start">
+                  <span className="truncate text-sm font-medium md:pt-2">{r.name}</span>
+                  <div><Select value={s.type} onChange={(type) => onChange(r.app_id, { type })} aria-label={`Type for ${r.name}`} options={types.map((t) => ({ value: t.id, label: t.label }))} /><Why s={why.type} /></div>
+                  <div className="space-y-1">
+                    <Select value={s.language} onChange={(language) => onChange(r.app_id, { language })} aria-label={`Language for ${r.name}`} options={LANGUAGES} className={fixable(r) && !s.language ? "ring-1 ring-status-warn" : undefined} />
+                    {fixable(r) && !s.language && <p role="note" className="text-xs text-status-warn">The check could not detect the language. Pick one, or none.</p>}
+                    <Why s={why.language} />
+                  </div>
+                  <div><Select value={s.ci} onChange={(ci) => onChange(r.app_id, { ci })} aria-label={`CI for ${r.name}`} options={CI} /><Why s={why.ci} /></div>
                 </div>
-                <Select value={s.ci} onChange={(ci) => onChange(r.app_id, { ci })} aria-label={`CI for ${r.name}`} options={CI} />
+                <AiSuggestion projectId={projectId} appId={r.app_id} task="adoption" available={ai} onResult={(res) => onSuggest(r.app_id, proposalOf(res.value))}>
+                  {(res) => <ProposalView proposal={proposalOf(res.value)} />}
+                </AiSuggestion>
               </li>
             );
           })}

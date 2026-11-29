@@ -28,6 +28,8 @@ An imported app is registered as it is: its files are not touched. The releases 
 
 Either way, install the files next: per repository below, or for many apps of a project at once from the project's **Adoption** page (`POST /api/v1/projects/{id}/install`), which previews each plan and then opens one pull request per repository — see [web](use_web.md#adoption) and [API](use_api.md#adoption).
 
+**Suggest with AI.** For a repository off the standard path, an organization that turned AI on (**Settings → AI**: an owner or admin pastes the organization's xAI API key and switches it on; the model defaults to `grok-4.7`, `AP_AI_MODEL` or the setting picks another, and a monthly token limit is optional) gets **Suggest with AI** on each app of the Adoption **Settings** step (the `suggest_adoption` tool on the remote MCP server). It reads the app's existing CI (`Jenkinsfile`, `.gitlab-ci.yml`, `.github/workflows`, `bitbucket-pipelines.yml`), its build manifests and any `platform.toml` through the code host, with known secret shapes masked and secret files never sent, and proposes the type, language and CI for the install, each with its reason, a confidence and the files it cites, plus the deploy targets and build commands it found and how each existing CI job maps to the platform's checks or stays as it is. The platform checks the answer against its own catalog and drops what it cannot accept, saying why. Nothing is applied: the values fill the settings for you to edit, and the dry-run plan and the pull request run as without it. The same input answered by the same model and prompt is reused without a new call.
+
 ## Install on an existing repository
 
 ```bash

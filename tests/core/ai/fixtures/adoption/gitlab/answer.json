@@ -1,0 +1,79 @@
+{
+  "summary": "A TypeScript component library published to npm from GitLab CI on tags.",
+  "type": {
+    "value": "library",
+    "why": "Published package with a version.",
+    "confidence": 0.85,
+    "evidence": [
+      "package.json",
+      ".gitlab-ci.yml"
+    ]
+  },
+  "language": {
+    "value": "javascript",
+    "why": "npm package.",
+    "confidence": 0.8,
+    "evidence": [
+      "package.json"
+    ]
+  },
+  "ci": {
+    "value": "gitlab",
+    "why": "GitLab CI file.",
+    "confidence": 0.95,
+    "evidence": [
+      ".gitlab-ci.yml"
+    ]
+  },
+  "deploy_targets": [
+    {
+      "kind": "npm",
+      "why": "npm publish on tags.",
+      "confidence": 0.9,
+      "evidence": [
+        ".gitlab-ci.yml"
+      ]
+    }
+  ],
+  "build": [
+    {
+      "step": "install",
+      "command": "npm ci",
+      "why": "Every job installs with npm ci.",
+      "evidence": [
+        ".gitlab-ci.yml"
+      ]
+    },
+    {
+      "step": "lint",
+      "command": "npm run lint",
+      "why": "lint job.",
+      "evidence": [
+        "src/index.ts"
+      ]
+    }
+  ],
+  "ci_jobs": [
+    {
+      "file": ".gitlab-ci.yml",
+      "job": "lint",
+      "platform_check": "code-quality",
+      "keep": false,
+      "why": "ESLint is covered by code quality.",
+      "evidence": [
+        ".gitlab-ci.yml",
+        "package.json"
+      ]
+    },
+    {
+      "file": ".gitlab-ci.yml",
+      "job": "publish",
+      "platform_check": "none",
+      "keep": true,
+      "why": "Publishing stays.",
+      "evidence": [
+        ".gitlab-ci.yml"
+      ]
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 import { GitPullRequest } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelBody } from "@/components/ui/panel";
 import { call } from "@/lib/call";
@@ -10,11 +10,12 @@ import { installJob, startInstall } from "./actions";
 import { type AdoptionRow, checkBody, fixable, initialSetting, installBody, type InstallRun, plural, type Setting, selectable, type Step, toOpen } from "./model";
 import { ChooseStep, OpenStep, Results, ReviewStep, Running, SettingsStep } from "./steps";
 import { Stepper } from "./stepper";
+import { type Proposal, type Rationale, settingOf } from "./suggestion";
 
 type Options = { types: { id: string; label: string }[] };
 type Job = { id: string; dryRun: boolean; status: string; result: InstallRun | null; error: string | null };
 
-export function AdoptionView({ projectId, rows, canManage, options, only }: { projectId: string; rows: AdoptionRow[]; canManage: boolean; options: Options; only?: string }) {
+export function AdoptionView({ projectId, rows, canManage, options, only, ai = false }: { projectId: string; rows: AdoptionRow[]; canManage: boolean; options: Options; only?: string; ai?: boolean }) {
   const router = useRouter();
   const candidates = useMemo(() => rows.filter(selectable), [rows]);
   const installed = useMemo(() => rows.filter((r) => !selectable(r)), [rows]);
@@ -22,6 +23,7 @@ export function AdoptionView({ projectId, rows, canManage, options, only }: { pr
   const [step, setStep] = useState<Step>(1);
   const [picked, setPicked] = useState<Set<string>>(() => new Set(candidates.filter((r) => r.state !== "failed" && (!only || r.app_id === only)).map((r) => r.app_id)));
   const [edits, setEdits] = useState<Record<string, Partial<Setting>>>({});
+  const [rationale, setRationale] = useState<Record<string, Rationale>>({});
   const settings = useMemo(() => Object.fromEntries(candidates.map((r) => [r.app_id, { ...initialSetting(r, defaultType), ...edits[r.app_id] }])), [candidates, defaultType, edits]);
   const [check, setCheck] = useState<Job | null>(null);
   const [job, setJob] = useState<Job | null>(null);
@@ -88,6 +90,13 @@ export function AdoptionView({ projectId, rows, canManage, options, only }: { pr
     setPicked(choosable.every((r) => picked.has(r.app_id)) ? new Set() : new Set(choosable.map((r) => r.app_id)));
   };
   const change = (id: string, patch: Partial<Setting>) => { invalidate(); setEdits((s) => ({ ...s, [id]: { ...s[id], ...patch } })); };
+  const suggest = useCallback((id: string, proposal: Proposal) => {
+    const { patch, rationale: why } = settingOf(proposal);
+    setPreview(null);
+    setJob(null);
+    setEdits((s) => ({ ...s, [id]: { ...s[id], ...patch } }));
+    setRationale((s) => ({ ...s, [id]: why }));
+  }, []);
 
   const reachable = (to: Step) => !opened && !running && (to < step || (to === 2 && chosen.length > 0) || (to === 3 && planned) || (to === 4 && planned && opening.length > 0));
 
@@ -120,7 +129,7 @@ export function AdoptionView({ projectId, rows, canManage, options, only }: { pr
       {step === 1 && checking && <Running>Checking: cloning each repository and reading where it stands… This page updates by itself.</Running>}
       {step === 1 && check?.status === "done" && <p role="status" className="text-sm text-secondary">Check finished. The list shows what it found.</p>}
       {step === 1 && check?.status === "failed" && <div role="alert" className="rounded-md border border-foreground px-3 py-2 text-sm">The check failed{check.error ? `: ${check.error}` : "."}</div>}
-      {step === 2 && <SettingsStep apps={chosen} settings={settings} types={options.types} onChange={change} />}
+      {step === 2 && <SettingsStep projectId={projectId} apps={chosen} settings={settings} types={options.types} ai={ai} rationale={rationale} onChange={change} onSuggest={suggest} />}
       {step === 3 && (
         <>
           {running && job?.dryRun && <Running>Cloning each repository and planning the install… This page updates by itself.</Running>}

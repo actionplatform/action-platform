@@ -1,0 +1,67 @@
+{
+  "summary": "A Go worker tested on Bitbucket Pipelines and deployed to Dokploy from main.",
+  "type": {
+    "value": "worker",
+    "why": "cmd/worker in the Dockerfile.",
+    "confidence": 0.7,
+    "evidence": [
+      "Dockerfile"
+    ]
+  },
+  "language": {
+    "value": "go",
+    "why": "go.mod.",
+    "confidence": 0.98,
+    "evidence": [
+      "go.mod"
+    ]
+  },
+  "ci": {
+    "value": "bitbucket",
+    "why": "bitbucket-pipelines.yml.",
+    "confidence": 0.95,
+    "evidence": [
+      "bitbucket-pipelines.yml"
+    ]
+  },
+  "deploy_targets": [
+    {
+      "kind": "dokploy",
+      "why": "The Deploy step calls the Dokploy API.",
+      "confidence": 0.75,
+      "evidence": [
+        "bitbucket-pipelines.yml"
+      ]
+    }
+  ],
+  "build": [
+    {
+      "step": "test",
+      "command": "go test ./...",
+      "why": "Test step.",
+      "evidence": [
+        "bitbucket-pipelines.yml"
+      ]
+    }
+  ],
+  "ci_jobs": [
+    {
+      "file": "bitbucket-pipelines.yml",
+      "job": "Test",
+      "platform_check": "lint",
+      "keep": true,
+      "why": "go vet.",
+      "evidence": [
+        "bitbucket-pipelines.yml"
+      ]
+    },
+    {
+      "file": "bitbucket-pipelines.yml",
+      "job": "Deploy",
+      "platform_check": "none",
+      "keep": true,
+      "why": "Deploy stays.",
+      "evidence": []
+    }
+  ]
+}

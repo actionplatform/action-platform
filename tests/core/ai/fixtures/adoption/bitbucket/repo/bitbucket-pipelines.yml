@@ -1,0 +1,14 @@
+image: golang:1.23
+pipelines:
+  default:
+    - step:
+        name: Test
+        script:
+          - go vet ./...
+          - go test ./...
+  branches:
+    main:
+      - step:
+          name: Deploy
+          script:
+            - curl -X POST $DOKPLOY_URL/api/deploy

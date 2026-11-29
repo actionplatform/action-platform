@@ -17,8 +17,10 @@ export default async function AdoptionPage({ params, searchParams }: { params: P
 
   let rows: Awaited<ReturnType<typeof v1.adoption>>;
   let types: { id: string; label: string }[];
+  let ai = false;
   try {
-    const [adoption, matrix] = await Promise.all([v1.adoption(project.id), api.matrix()]);
+    const [adoption, matrix, aiSettings] = await Promise.all([v1.adoption(project.id), api.matrix(), v1.aiSettings().catch(() => null)]);
+    ai = !!aiSettings?.available;
     rows = adoption;
     types = matrix.types.filter((t) => t.id !== "empty").map((t) => ({ id: t.id, label: t.label }));
   } catch (e) {
@@ -28,7 +30,7 @@ export default async function AdoptionPage({ params, searchParams }: { params: P
   return (
     <>
       <PageHeader title={`Adoption · ${project.name}`} description="Bring this project's repositories onto the platform: preview each install plan, then open one pull request per repository." />
-      <AdoptionView projectId={project.id} rows={rows} canManage={!!session.grants["project.manage"]} options={{ types }} only={only} />
+      <AdoptionView projectId={project.id} rows={rows} canManage={!!session.grants["project.manage"]} options={{ types }} only={only} ai={ai} />
     </>
   );
 }

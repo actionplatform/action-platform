@@ -1,0 +1,9 @@
+pipeline {
+  agent any
+  stages {
+    stage('Build') { steps { sh 'mvn -B package -DskipTests' } }
+    stage('Test') { steps { sh 'mvn -B test' } }
+    stage('Lint') { steps { sh 'mvn -B checkstyle:check' } }
+    stage('Image') { steps { sh 'docker build -t registry.acme.io/orders:${BUILD_NUMBER} . && docker push registry.acme.io/orders:${BUILD_NUMBER}' } }
+  }
+}

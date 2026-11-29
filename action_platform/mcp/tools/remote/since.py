@@ -101,6 +101,7 @@ SINCE: dict[str, str] = {
     "set_cloud": "0.5.0",
     "set_member_role": "0.6.8",
     "start_branch": "0.5.0",
+    "suggest_adoption": "0.50.0",
     "sync_app": "0.3.0",
     "template_prompt": "0.49.0",
     "test_ci_host": "0.34.0",
