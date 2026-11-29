@@ -39,6 +39,7 @@ from app.schemas import (
 )
 from app.services.activity import ActivityService, MergeService, PushService
 from app.services.ai import AiTasks
+from app.services.ai_fix import AiFix
 from app.services.ci import CiService
 from app.services.deployments import (
     AppCiRunners,
@@ -307,6 +308,15 @@ class JobHandlers:
         return SecurityFix(self.database, self.sealer, self.registry, self.configs).run(
             payload["app_id"]
         )
+
+    def ai_fix(self, payload: dict[str, Any]) -> Any:
+        return AiFix(
+            self.database,
+            self.sealer,
+            self.registry,
+            self.configs,
+            public_url=settings.api.public_url,
+        ).run(payload["job_id"], payload)
 
     def security_sweep(self, payload: dict[str, Any]) -> Any:
         return SecuritySweep(self.database, JobQueue(self.database)).run()
@@ -877,6 +887,7 @@ register("sync_sweep", lambda s: JobHandlers.of(s).sync_sweep)
 register("security_scan", lambda s: JobHandlers.of(s).security_scan, locks=(SECURITY,))
 register("security_fix", lambda s: JobHandlers.of(s).security_fix, locks=(SECURITY,))
 register("security_sweep", lambda s: JobHandlers.of(s).security_sweep)
+register("ai_fix", lambda s: JobHandlers.of(s).ai_fix)
 register("connection_check", lambda s: JobHandlers.of(s).connection_check)
 register("connection_sweep", lambda s: JobHandlers.of(s).connection_sweep)
 register("ai_task", lambda s: JobHandlers.of(s).ai_task)
