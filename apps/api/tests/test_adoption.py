@@ -5,6 +5,7 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 from typing import Any
+from unittest import mock
 
 from action_platform.core.context import PRRef
 from action_platform.core.flow.workflow import GitFlow
@@ -290,6 +291,43 @@ class AdoptionTest(AdoptionCase):
         docs = result["docs"]["plan"]
         self.assertEqual((docs["type"], docs["language"]), ("worker", ""))
         self.assertEqual(result["vault"]["plan"]["type"], "worker")
+
+    def test_shell_and_none_install_without_a_language_template(self):
+        result = self.install(
+            apps=[
+                {"app_id": "a-docs", "language": "shell"},
+                {"app_id": "a-vault", "language": "none"},
+            ],
+        )
+
+        docs = result["docs"]["plan"]
+        self.assertEqual(
+            (result["docs"]["state"], docs["language"]), ("missing", "shell")
+        )
+        self.assertNotIn(".code_quality/", docs["created"])
+        self.assertIn("platform.toml", docs["created"])
+        self.assertEqual(result["vault"]["plan"]["language"], "")
+
+    def test_automation_and_empty_need_no_language(self):
+        for type in ("automation", "empty"):
+            with self.subTest(type=type):
+                result = self.install(apps=["a-docs"], type=type)
+
+                plan = result["docs"]["plan"]
+                self.assertEqual(result["docs"]["state"], "missing")
+                self.assertEqual((plan["type"], plan["language"]), (type, ""))
+                self.assertNotIn(".code_quality/", plan["created"])
+
+    def test_empty_never_detects_a_language(self):
+        from app.services.projects.adoption import install as adoption
+
+        with mock.patch.object(adoption, "detect_language") as detected:
+            result = self.install(apps=["a-shop"], type="empty")
+
+        detected.assert_not_called()
+        plan = result["shop"]["plan"]
+        self.assertEqual((plan["type"], plan["language"]), ("empty", ""))
+        self.assertNotIn(".code_quality/", plan["created"])
 
     def test_a_list_of_ids_keeps_working(self):
         result = self.install(apps=["a-shop"], type="worker")

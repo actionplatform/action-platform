@@ -17,7 +17,7 @@ from action_platform.core.files import CONFIG_FILE, LAST_VERSION_FILE
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.flow.workflow import branch_name
 from action_platform.core.manifest import Manifest
-from action_platform.core.scaffold.installer import Plan
+from action_platform.core.scaffold.installer import EMPTY, Plan
 from action_platform.core.scaffold.language import detect_language
 from action_platform.core.wiring import wired
 from app.core.db.database import Database
@@ -33,6 +33,8 @@ log = logging.getLogger("action_platform.adoption")
 MESSAGE = "chore(platform): install the platform"
 UPDATE_MESSAGE = "chore(platform): update the platform settings"
 SETTINGS = ("type", "language", "ci")
+
+WITHOUT_LANGUAGE = (EMPTY, "automation")
 PERMISSION = ("permission", "denied", "403", "forbidden", "not granted")
 
 
@@ -300,9 +302,11 @@ class BulkInstall:
             if current is not None:
                 return self._update(target, options, repo, flow, base, current, changes)
 
-            language = options.language or detect_language(root)
+            language = options.language or (
+                "" if options.type == EMPTY else detect_language(root)
+            )
 
-            if not language:
+            if not language and options.type not in WITHOUT_LANGUAGE:
                 raise NotAdoptable(
                     "unknown language: pick one, or none to install without the quality config"
                 )
@@ -310,7 +314,7 @@ class BulkInstall:
             installer = wired.installer(
                 root,
                 type_=options.type,
-                language=language,
+                language=language or "none",
                 ci=options.ci,
                 name=target.name,
             )

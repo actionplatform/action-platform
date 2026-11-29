@@ -209,6 +209,41 @@ class InstallPlatformTest(ApiCase):
             ".gitlab-ci.yml", self.client.get(f"/api/apps/{id}/changes").json()["files"]
         )
 
+    def test_a_scripts_repository_installs_as_automation_without_a_language_template(
+        self,
+    ):
+        from action_platform.testing.fixtures import template_repo
+
+        self.setenv(
+            "ACTION_PLATFORM_TEMPLATES", str(template_repo(self.tmp_path / "official"))
+        )
+        bare = self.tmp_path / "scripts"
+        fixtures = bare / "tests" / "fixtures" / "elixir"
+        fixtures.mkdir(parents=True)
+        (fixtures / "mix.exs").write_text("", encoding="utf-8")
+        (fixtures / "app.ex").write_text("", encoding="utf-8")
+        (bare / "check.sh").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+        git(bare, "init", "-q", "-b", "main")
+        git(bare, "add", "-A")
+        git(bare, "commit", "-q", "-m", "chore: scripts")
+
+        res = self.client.post(
+            "/api/apps",
+            json={
+                "url": bare.as_uri(),
+                "install": {"type": "automation", "ci": "github"},
+            },
+        )
+
+        self.assertEqual(res.status_code, 201, res.text)
+        installed = res.json()["installed"]
+        self.assertIn("platform.toml", installed)
+        self.assertNotIn(".code_quality/", installed)
+        self.assertNotIn(".github/workflows/code-quality.yml", installed)
+        manifest = self.client.get(f"/api/apps/{res.json()['id']}/manifest").json()
+        self.assertIn('type = "automation"', manifest["content"])
+        self.assertIn('language = "shell"', manifest["content"])
+
 
 class IdentityWithoutTokenTest(ApiCase):
     def test_a_local_commit_carries_the_organization_identity(self):
