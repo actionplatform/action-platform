@@ -27,6 +27,7 @@ vi.mock("@/features/ai", () => ({
         {children({ value })}
       </div>
     ) : null,
+  AiUnavailable: ({ reason }: { reason: string }) => <p role="note">{reason}</p>,
 }));
 
 const rows: AdoptionRow[] = [{ app_id: "a-orders", name: "orders", registry_id: "r-orders", state: "missing", language: null, ci: null }];
@@ -56,6 +57,13 @@ describe("Suggest with AI in adoption settings", () => {
     fireEvent.click(screen.getByRole("button", { name: /continue to settings/i }));
 
     expect(screen.queryByRole("button", { name: "Suggest with AI" })).toBeNull();
+  });
+
+  it("names why it is not offered", () => {
+    render(<AdoptionView projectId="p1" rows={rows} canManage options={{ types }} aiReason="No API key saved." />);
+    fireEvent.click(screen.getByRole("button", { name: /continue to settings/i }));
+
+    expect(screen.getByRole("note")).toHaveTextContent("No API key saved.");
   });
 
   it("prefills the settings with the reason for each, and the dry run sends the edited values", async () => {

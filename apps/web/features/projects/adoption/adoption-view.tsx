@@ -15,7 +15,7 @@ import { type Proposal, type Rationale, settingOf } from "./suggestion";
 type Options = { types: { id: string; label: string }[] };
 type Job = { id: string; dryRun: boolean; status: string; result: InstallRun | null; error: string | null };
 
-export function AdoptionView({ projectId, rows, canManage, options, only, ai = false }: { projectId: string; rows: AdoptionRow[]; canManage: boolean; options: Options; only?: string; ai?: boolean }) {
+export function AdoptionView({ projectId, rows, canManage, options, only, ai = false, aiReason = null }: { projectId: string; rows: AdoptionRow[]; canManage: boolean; options: Options; only?: string; ai?: boolean; aiReason?: string | null }) {
   const router = useRouter();
   const candidates = useMemo(() => rows.filter(selectable), [rows]);
   const installed = useMemo(() => rows.filter((r) => !selectable(r)), [rows]);
@@ -129,7 +129,7 @@ export function AdoptionView({ projectId, rows, canManage, options, only, ai = f
       {step === 1 && checking && <Running>Checking: cloning each repository and reading where it stands… This page updates by itself.</Running>}
       {step === 1 && check?.status === "done" && <p role="status" className="text-sm text-secondary">Check finished. The list shows what it found.</p>}
       {step === 1 && check?.status === "failed" && <div role="alert" className="rounded-md border border-foreground px-3 py-2 text-sm">The check failed{check.error ? `: ${check.error}` : "."}</div>}
-      {step === 2 && <SettingsStep projectId={projectId} apps={chosen} settings={settings} types={options.types} ai={ai} rationale={rationale} onChange={change} onSuggest={suggest} />}
+      {step === 2 && <SettingsStep projectId={projectId} apps={chosen} settings={settings} types={options.types} ai={ai} aiReason={aiReason} rationale={rationale} onChange={change} onSuggest={suggest} />}
       {step === 3 && (
         <>
           {running && job?.dryRun && <Running>Cloning each repository and planning the install… This page updates by itself.</Running>}
