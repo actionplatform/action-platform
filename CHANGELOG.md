@@ -1,3 +1,8 @@
+## v0.53.0 — 2026-11-29
+
+### Features
+- **mcp:** `fix_with_ai` takes `pull_request` to work on an existing open fix pull request (#1217, #1219)
+
 ## v0.52.0 — 2026-11-29
 
 ### Features
