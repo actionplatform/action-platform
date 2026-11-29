@@ -1,3 +1,18 @@
+## v0.58.0 — 2026-11-29
+
+### Features
+- **web:** Fix with AI on Security and failed Pipelines runs, and Settings → AI states the network its install and relock reach (#1129, #1167, #1170, #1172)
+- **web:** Generate notes on the Releases screen (#1123, #1166)
+- **web:** organization AI settings and the hook to run an AI task (#1119, #1148, #1145, #1151)
+- **web:** AI suggestions for each app's settings and CI mapping in adoption (#1152, #1164)
+- **web:** check adoption again, per app and for all apps (#1118, #1124)
+- **web:** list installed and PR-open apps in a collapsed section (#1134, #1137)
+- **web:** a failed app whose failure settings can fix is selectable (#1135, #1142)
+- **web:** show when each app was last checked (#1136, #1153)
+
+### Bug Fixes
+- **web:** the review card shows a failed app's reason once (#1158, #1161)
+
 ## v0.57.0 — 2026-11-29
 
 ### Features
