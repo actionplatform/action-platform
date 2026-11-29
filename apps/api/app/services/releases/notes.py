@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from collections.abc import Callable
 from typing import Any
@@ -23,7 +22,7 @@ from action_platform.core.release.notes import (
 from action_platform.core.release.release import ReleasePlan
 from action_platform.core.remote_view import HostView
 from app.core.db.database import Database
-from app.core.db.models import App, Organization
+from app.core.db.models import AiResult, App, Organization
 from app.core.errors import Gone, Invalid, NotFound
 from app.core.shared.urls import GitUrl
 from app.repositories.ai import AiResultStore, AiStore
@@ -31,7 +30,6 @@ from app.schemas import SourceCredentials
 from app.services.access.caller import Caller
 from app.services.access.job_dispatcher import JobDispatcher
 from app.services.ai import (
-    JOB_KIND,
     AiSource,
     AiTasks,
     ProviderFactory,
@@ -101,30 +99,24 @@ class ReleaseNotesService:
         app: App,
         caller: Caller,
         tag: str,
-        job_id: str,
+        result_id: str,
         dry_run: bool = True,
     ) -> dict[str, Any]:
-        """The body the notes a finished `release_notes` run proposed for `tag` give its host release, the conventional changelog kept below; written, and audited in the app's jobs, only when not `dry_run`."""
-        queue = JobQueue(self.database)
-        job = queue.get(job_id)
-        payload = json.loads(job.payload or "{}") if job else {}
+        """The body the notes of the `release_notes` result `result_id` give the host release of `tag`, grounded again against that release and the conventional changelog kept below; written, and audited in the app's jobs, only when not `dry_run`."""
+        with self.database.session() as db:
+            row = db.get(AiResult, result_id)
+            output = (
+                AiResultStore.outcome_of(row)
+                if row is not None
+                and row.organization_id == organization.id
+                and row.task == TASK
+                else None
+            )
 
-        if (
-            job is None
-            or job.kind != JOB_KIND
-            or job.app_id != app.id
-            or job.organization_id != organization.id
-            or payload.get("task") != TASK
-        ):
-            raise NotFound("no release notes job on this app")
+        if output is None:
+            raise NotFound(f"no release notes result {result_id} in this organization")
 
-        if (payload.get("params") or {}).get("tag") != tag:
-            raise Invalid(f"job {job_id} wrote the notes of another tag")
-
-        if job.status != "done" or not job.result:
-            raise Invalid(f"job {job_id} has no notes yet ({job.status})")
-
-        proposed = ReleaseNotes.model_validate(json.loads(job.result)["value"])
+        proposed = ReleaseNotes.model_validate(output.get("value") or {})
 
         with AiTasks(self.database, self.sealer, self.registry).files(
             organization, app
@@ -158,14 +150,14 @@ class ReleaseNotesService:
         if dry_run:
             return answer
 
-        JobDispatcher(queue).audit(
+        JobDispatcher(JobQueue(self.database)).audit(
             organization,
             app,
             caller,
             "release_notes",
             f"projects/{app.project_id}/apps/{app.id}/releases/{tag}/notes",
             "POST",
-            {"tag": tag, "job_id": job_id},
+            {"tag": tag, "result_id": result_id},
             {"tag": tag, "url": release.url},
         )
 

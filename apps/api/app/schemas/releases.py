@@ -35,10 +35,10 @@ class ReleasePreview(BaseModel):
 
 
 class ReleaseNotesApply(BaseModel):
-    job_id: str = Field(
+    result_id: str = Field(
         min_length=1,
         max_length=64,
-        description="The finished release_notes AI job whose notes are written",
+        description="The result_id of a finished release_notes AI job, whose notes are written",
     )
     dry_run: bool = Field(
         True, description="Answer the body without writing it; false writes it"

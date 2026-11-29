@@ -56,7 +56,7 @@ class Host:
         return self.rows
 
     def commits(self, repo, ref, limit=50, path=None):
-        return self.rows
+        return []
 
     def file(self, repo, ref, path):
         return None
@@ -172,9 +172,10 @@ class NotesCase(GateCase):
         tasks = AiTasks(
             self.app.state.db, self.app.state.sealer, None, factory=self.factory
         )
-        queue.finish(job.id, tasks.run({**payload, "job_id": job.id}))
+        outcome = tasks.run({**payload, "job_id": job.id})
+        queue.finish(job.id, outcome)
 
-        return job.id
+        return outcome["result_id"]
 
     def notes_url(self, tag="v2.0.0") -> str:
         return f"/api/v1/projects/{self.project['id']}/apps/{self.app_row['id']}/releases/{tag}/notes"
@@ -188,8 +189,10 @@ class ReleaseNotesTest(NotesCase):
         self,
     ):
         self.enable()
-        job = JobQueue(self.app.state.db).get(self.run_task())
-        value = json.loads(job.result)["value"]
+        from app.core.db.models import AiResult
+
+        with self.app.state.db.session() as s:
+            value = json.loads(s.get(AiResult, self.run_task()).output)["value"]
 
         self.assertEqual(self.host.compared, [("v1.0.0", "v2.0.0")])
         self.assertEqual(
@@ -203,10 +206,10 @@ class ReleaseNotesTest(NotesCase):
 
     def test_apply_writes_the_notes_above_the_release_changelog_and_is_audited(self):
         self.enable()
-        job_id = self.run_task()
+        result_id = self.run_task()
         applied = self.client.post(
             self.notes_url(),
-            json={"job_id": job_id, "dry_run": False},
+            json={"result_id": result_id, "dry_run": False},
             headers=self.h(),
         )
 
@@ -223,13 +226,13 @@ class ReleaseNotesTest(NotesCase):
 
         with self.app.state.db.session() as s:
             audit = s.query(Job).filter(Job.kind == "release_notes").one()
-            self.assertEqual(json.loads(audit.payload)["body"]["job_id"], job_id)
+            self.assertEqual(json.loads(audit.payload)["body"]["result_id"], result_id)
 
     def test_a_dry_run_answers_the_body_and_writes_nothing(self):
         self.enable()
-        job_id = self.run_task()
+        result_id = self.run_task()
         preview = self.client.post(
-            self.notes_url(), json={"job_id": job_id}, headers=self.h()
+            self.notes_url(), json={"result_id": result_id}, headers=self.h()
         ).json()
 
         self.assertTrue(preview["dry_run"])
@@ -245,32 +248,32 @@ class ReleaseNotesTest(NotesCase):
 
     def test_applying_again_keeps_one_changelog(self):
         self.enable()
-        job_id = self.run_task()
+        result_id = self.run_task()
         self.client.post(
             self.notes_url(),
-            json={"job_id": job_id, "dry_run": False},
+            json={"result_id": result_id, "dry_run": False},
             headers=self.h(),
         )
         self.host.body = self.host.updated[0][1]
         self.client.post(
             self.notes_url(),
-            json={"job_id": job_id, "dry_run": False},
+            json={"result_id": result_id, "dry_run": False},
             headers=self.h(),
         )
 
         self.assertEqual(self.host.updated[1][1].count(changelog.MARK), 1)
 
-    def test_apply_refuses_a_job_of_another_tag_or_one_not_found(self):
+    def test_apply_refuses_notes_citing_nothing_of_the_tag_or_an_unknown_result(self):
         self.enable()
-        job_id = self.run_task()
+        result_id = self.run_task()
 
         other = self.client.post(
             self.notes_url("v1.0.0"),
-            json={"job_id": job_id, "dry_run": False},
+            json={"result_id": result_id, "dry_run": False},
             headers=self.h(),
         )
         missing = self.client.post(
-            self.notes_url(), json={"job_id": "nope"}, headers=self.h()
+            self.notes_url(), json={"result_id": "nope"}, headers=self.h()
         )
 
         self.assertEqual(other.status_code, 400)
@@ -281,7 +284,7 @@ class ReleaseNotesTest(NotesCase):
         from app.core.db.models import Member
 
         self.enable()
-        job_id = self.run_task()
+        result_id = self.run_task()
 
         with self.app.state.db.session() as s:
             s.query(Member).update({"role": "viewer"})
@@ -289,7 +292,7 @@ class ReleaseNotesTest(NotesCase):
         self.assertEqual(
             self.client.post(
                 self.notes_url(),
-                json={"job_id": job_id, "dry_run": False},
+                json={"result_id": result_id, "dry_run": False},
                 headers=self.h(),
             ).status_code,
             403,

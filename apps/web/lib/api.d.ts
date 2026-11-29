@@ -5256,7 +5256,7 @@ export interface components {
             dry_run: boolean;
         };
         ReleaseNotesApply: {
-            job_id: string;
+            result_id: string;
             dry_run: boolean;
         };
         ReleasePage: {

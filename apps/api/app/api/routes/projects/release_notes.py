@@ -30,7 +30,7 @@ def apply_release_notes(
     writes: ProjectsRepoDep,
     registry: Registry = Depends(get_registry),
 ) -> schemas.ReleaseNotesApplied:
-    """The body the notes a finished `release_notes` AI job proposed for `tag` give the tag's release on the code host, the conventional changelog kept below them; `dry_run: false` writes it (needs app.release; audited in the app's jobs). Start that job with `POST .../ai/release_notes` and `params.tag`; every bullet is checked again against the release's commits, pull requests and issues before it is written."""
+    """The body the notes of a finished `release_notes` AI job (its `result_id`) give the tag's release on the code host, the conventional changelog kept below them; `dry_run: false` writes it (needs app.release; audited in the app's jobs). Start that job with `POST .../ai/release_notes` and `params.tag`, and read its `result_id` from `GET .../ai/jobs/{job_id}`; every bullet is checked again against the release's commits, pull requests and issues before it is written."""
     allowed(caller, org, "app.release", whole_org=False)
     project = project_of(writes, org, project_id)
     app = app_of(writes, caller, project, app_id)
@@ -38,6 +38,6 @@ def apply_release_notes(
 
     return schemas.ReleaseNotesApplied(
         **ReleaseNotesService(state.db, state.sealer, registry).apply(
-            org, app, caller, tag, body.job_id, body.dry_run
+            org, app, caller, tag, body.result_id, body.dry_run
         )
     )
