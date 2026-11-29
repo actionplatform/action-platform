@@ -47,6 +47,7 @@ from app.api.routes.organization import (
 )
 from app.api.routes.projects import (
     adoption as project_adoption,
+    ai_fix as project_ai_fix,
     apps as project_apps,
     ci as project_ci,
     deploy_targets as project_deploy_targets,
@@ -90,6 +91,7 @@ routers = [
     project_scopes,
     project_deploy_targets,
     project_adoption,
+    project_ai_fix,
     organization_import,
     apps,
     releases,
