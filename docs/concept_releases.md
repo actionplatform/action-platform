@@ -56,11 +56,11 @@ path = "apps/api/app"
    - **On a branch git-flow protects** (`main`, `master`, `develop`), nothing is pushed to that branch:
      1. The release first reads the branch's rules on the host and refuses with the reason when they ask for something the platform cannot give alone: approving reviews, a code owner review, the merge queue.
      2. It commits on `release/X.Y.Z` (`release/<name>-X.Y.Z` for a component) and pushes that branch.
-     3. It opens a pull request into the base and waits for its checks to pass, for up to an hour. A pull request on which no check reports is merged after about two minutes.
-     4. The host merges the pull request with the method git-flow gives a `release/*` branch: `merge` by default, or what `[gitflow.merge] release` names. The method goes through the same merge service as `merge_pull_request`.
+     3. It opens a pull request into the base and checks it against the gates `merge_pull_request` uses: open, not a draft, CI green on its head, no missing or requested-changes reviews, git-flow on its branches and commits. While CI runs it waits, for up to an hour. A pull request on which no check reports is merged after about two minutes.
+     4. The host merges the pull request with the method git-flow gives a `release/*` branch: `merge` by default, or what `[gitflow.merge] release` names.
      5. The release tags the merge commit, pushes the tag, publishes the release on the source host and deletes `release/X.Y.Z`.
 
-     A failed check, missing or requested-changes reviews, or a pull request closed or turned into a draft meanwhile stops the release before anything is tagged. A merge the host refuses (a conflict) also stops it. A host that cannot merge through its API (Bitbucket) is refused on these branches.
+     Any other failed gate stops the release before anything is tagged. A merge the host refuses (a conflict) also stops it. A host that cannot merge through its API (Bitbucket) is refused on these branches.
    - **On any other branch**, the release commits on the branch, tags, pushes both and publishes the release (pre-release when rc). A refused push (the branch moved on the remote meanwhile) deletes the tag and the commit again, so nothing half-published stays in the workspace.
 
    Neither path needs a bypass of the branch's rules.
