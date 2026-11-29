@@ -3,8 +3,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, field_validator, model_validator
 
+from app.core.shared.traffic import target_percent
 from app.schemas.briefs import BriefView
 from app.schemas.common import UtcDateTime
 
@@ -57,6 +58,18 @@ class TargetRow(BaseModel):
     job: str | None = None
 
 
+class Traffic(BaseModel):
+    current_version: str | None = None
+    new_version: str | None = None
+    current_percent: int
+    new_percent: int
+    current_release: str | None = None
+    new_release: str | None = None
+    observed: bool = False
+    at: UtcDateTime | None = None
+    step: int | None = None
+
+
 class DeploymentRow(BaseModel):
     id: str
     target: str
@@ -80,6 +93,7 @@ class DeploymentRow(BaseModel):
     strategy_config: dict[str, Any] | None = None
     safety: dict[str, Any] | None = None
     operations: list[str] | None = None
+    traffic: Traffic | None = None
 
     @field_validator("strategy_config", "safety", "operations", mode="before")
     @classmethod
@@ -146,11 +160,19 @@ class StepRow(BaseModel):
     started_at: UtcDateTime | None = None
     finished_at: UtcDateTime | None = None
     result: dict[str, Any] | None = None
+    target_percent: int | None = None
 
     @field_validator("params", "result", mode="before")
     @classmethod
     def _decoded(cls, value: Any) -> Any:
         return _json(value)
+
+    @model_validator(mode="after")
+    def _target(self) -> StepRow:
+        if self.target_percent is None:
+            self.target_percent = target_percent(self.kind, self.params)
+
+        return self
 
 
 class DeploymentEventRow(BaseModel):

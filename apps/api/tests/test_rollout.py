@@ -581,3 +581,108 @@ class NativeTest(RolloutCase):
         self.assertEqual(self.deployment()["status"], "success")
         self.assertEqual(self.ops.called(), ["native", "status", "status"])
         self.assertEqual(self.ops.calls[0][1]["strategy"], "canary")
+
+
+class TrafficTest(RolloutCase):
+    CONFIG = {
+        "steps": [
+            {"weight": 10, "pause_seconds": 60},
+            {"weight": 100, "pause_seconds": 0},
+        ]
+    }
+
+    def test_each_step_says_the_share_it_aims_at(self):
+        self.deploy(strategy="canary", strategy_config=self.CONFIG)
+        self.work()
+        row = self.deployment()
+        res = self.client.get(
+            f"{BASE}/deployments/{row['id']}/steps", headers=self.h()
+        ).json()
+
+        self.assertEqual(
+            [(s["kind"], s["target_percent"]) for s in res],
+            [
+                ("deploy_new", 0),
+                ("shift", 10),
+                ("pause", None),
+                ("health", None),
+                ("shift", 100),
+                ("health", None),
+                ("retire_old", 100),
+            ],
+        )
+
+    def test_the_split_follows_the_last_traffic_step_while_a_pause_waits(self):
+        self.deploy(strategy="canary", strategy_config=self.CONFIG)
+        self.work()
+        traffic = self.deployment()["traffic"]
+
+        self.assertEqual(
+            (traffic["current_percent"], traffic["new_percent"], traffic["observed"]),
+            (90, 10, False),
+        )
+        self.assertEqual(traffic["new_release"], "1.2.3")
+        self.assertEqual(traffic["step"], 1)
+
+    def test_what_the_provider_reports_wins(self):
+        self.ops.answer(
+            "shift",
+            OperationResult(
+                True,
+                "2 serves 10%, 1 90%",
+                "2",
+                {
+                    "traffic": {
+                        "current_version": "1",
+                        "new_version": "2",
+                        "current_percent": 88,
+                        "new_percent": 12,
+                    }
+                },
+            ),
+        )
+        self.deploy(strategy="canary", strategy_config=self.CONFIG)
+        self.work()
+        traffic = self.deployment()["traffic"]
+
+        self.assertEqual(
+            {
+                k: traffic[k]
+                for k in (
+                    "current_version",
+                    "new_version",
+                    "current_percent",
+                    "new_percent",
+                    "observed",
+                )
+            },
+            {
+                "current_version": "1",
+                "new_version": "2",
+                "current_percent": 88,
+                "new_percent": 12,
+                "observed": True,
+            },
+        )
+
+    def test_a_rollback_puts_the_split_back_on_the_current_version(self):
+        self.ops.answer("health", OperationResult(False, "5xx"))
+        self.deploy(
+            strategy="canary",
+            strategy_config={"steps": [{"weight": 100, "pause_seconds": 0}]},
+        )
+        self.work()
+        row = self.deployment()
+
+        self.assertEqual(row["status"], "rolled_back")
+        self.assertEqual(
+            (row["traffic"]["current_percent"], row["traffic"]["new_percent"]),
+            (100, 0),
+        )
+
+    def test_a_deploy_in_one_go_has_no_split(self):
+        self.ops = None
+        self.deploy()
+        self.work()
+
+        self.assertIsNone(self.deployment()["traffic"])
