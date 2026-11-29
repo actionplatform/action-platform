@@ -108,8 +108,25 @@ function usePageNav(key = "") {
   };
 }
 
-export function DataTable<T>({ title, rows, paging: paged, rowKey, columns, noun, meta, action, newHref, newLabel = "New", empty, pageKey, rowClassName, rowHref, onRowSelect, description }: Props<T>) {
+export function PageFooter({ paging, noun, pageKey, shown }: { paging: PageState; noun: [string, string]; pageKey?: string; shown: number }) {
   const nav = usePageNav(pageKey);
+  const pages = Math.max(1, Math.ceil(paging.total / Math.max(1, paging.per)));
+  const from = paging.total === 0 ? 0 : (paging.page - 1) * paging.per + 1;
+  const to = Math.min(paging.total, (paging.page - 1) * paging.per + shown);
+  return (
+    <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-[13px] text-secondary sm:flex-nowrap sm:gap-4 sm:py-0" style={{ minHeight: TABLE.footer }}>
+      <span className="truncate">{from}–{to} of {paging.total} {paging.total === 1 ? noun[0] : noun[1]}</span>
+      <div className="flex shrink-0 items-center gap-2">
+        <Select size="sm" value={String(paging.per)} onChange={(v) => nav({ per: Number(v) })} aria-label="Items per page" options={PER_PAGE.map((n) => ({ value: String(n), label: `${n} per page` }))} className="w-32" />
+        <Button size="icon" variant="ghost" aria-label="Previous page" disabled={paging.page <= 1} onClick={() => nav({ page: paging.page - 1 })}><ChevronLeft className="size-4" strokeWidth={1.75} /></Button>
+        <span className="tabular-nums">{paging.page} / {pages}</span>
+        <Button size="icon" variant="ghost" aria-label="Next page" disabled={paging.page >= pages} onClick={() => nav({ page: paging.page + 1 })}><ChevronRight className="size-4" strokeWidth={1.75} /></Button>
+      </div>
+    </footer>
+  );
+}
+
+export function DataTable<T>({ title, rows, paging: paged, rowKey, columns, noun, meta, action, newHref, newLabel = "New", empty, pageKey, rowClassName, rowHref, onRowSelect, description }: Props<T>) {
   const router = useRouter();
   const open = (row: T) => (e: MouseEvent) => {
     if ((e.target as HTMLElement).closest(INTERACTIVE)) return;
@@ -117,11 +134,8 @@ export function DataTable<T>({ title, rows, paging: paged, rowKey, columns, noun
     else onRowSelect?.(row);
   };
   const paging = paged ?? { total: rows.length, page: 1, per: rows.length };
-  const pages = Math.max(1, Math.ceil(paging.total / Math.max(1, paging.per)));
   const offset = (paging.page - 1) * paging.per;
   const slots = paged ? Math.max(0, paging.per - rows.length) : 0;
-  const from = paging.total === 0 ? 0 : offset + 1;
-  const to = Math.min(paging.total, offset + rows.length);
   const Icon = empty.icon;
 
   return (
@@ -205,15 +219,7 @@ export function DataTable<T>({ title, rows, paging: paged, rowKey, columns, noun
         </table>
       </div>
 
-      {paged && <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-[13px] text-secondary sm:flex-nowrap sm:gap-4 sm:py-0" style={{ minHeight: TABLE.footer }}>
-        <span className="truncate">{from}–{to} of {paging.total} {paging.total === 1 ? noun[0] : noun[1]}</span>
-        <div className="flex shrink-0 items-center gap-2">
-          <Select size="sm" value={String(paging.per)} onChange={(v) => nav({ per: Number(v) })} aria-label="Items per page" options={PER_PAGE.map((n) => ({ value: String(n), label: `${n} per page` }))} className="w-32" />
-          <Button size="icon" variant="ghost" aria-label="Previous page" disabled={paging.page <= 1} onClick={() => nav({ page: paging.page - 1 })}><ChevronLeft className="size-4" strokeWidth={1.75} /></Button>
-          <span className="tabular-nums">{paging.page} / {pages}</span>
-          <Button size="icon" variant="ghost" aria-label="Next page" disabled={paging.page >= pages} onClick={() => nav({ page: paging.page + 1 })}><ChevronRight className="size-4" strokeWidth={1.75} /></Button>
-        </div>
-      </footer>}
+      {paged && <PageFooter paging={paging} noun={noun} pageKey={pageKey} shown={rows.length} />}
     </section>
   );
 }
