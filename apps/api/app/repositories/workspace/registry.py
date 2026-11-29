@@ -26,6 +26,7 @@ from ulid import ULID
 from action_platform.core.exception import ActionPlatformError
 from action_platform.runtime.settings import settings
 from app.core.db.models import RegistryEntry
+from app.core.shared.urls import GitUrl
 
 
 class MissingManifest(ActionPlatformError):
@@ -197,7 +198,16 @@ class Registry:
         return self._entry(row)
 
     def by_url(self, url: str) -> Entry | None:
-        return next((row for row in self._load() if row.url == url), None)
+        key = GitUrl(url).key
+
+        return next(
+            (
+                row
+                for row in self._load()
+                if row.url == url or (key and GitUrl(row.url).key == key)
+            ),
+            None,
+        )
 
     def new_id(self) -> str:
         return str(ULID()).lower()
