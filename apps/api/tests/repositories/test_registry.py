@@ -60,9 +60,11 @@ class RegistryTest(ApiCase):
         git_auth.use_resolver(resolver)
         self.addCleanup(git_auth.use_resolver, None)
 
-        with patch.object(Repository, "clone", side_effect=spy):
-            with self.adopter.scratch(entry.id):
-                pass
+        with (
+            patch.object(Repository, "clone", side_effect=spy),
+            self.adopter.scratch(entry.id),
+        ):
+            pass
 
         self.assertEqual(asked, [entry.id])
         self.assertEqual(seen[0].get("AP_GIT_TOKEN"), "t0k3n")
@@ -76,9 +78,11 @@ class RegistryTest(ApiCase):
         git_auth.use_resolver(lambda registry_id: asked.append(registry_id))
         self.addCleanup(git_auth.use_resolver, None)
 
-        with git_auth.git_auth(SourceCredentials(kind="github", token="req")):
-            with self.adopter.scratch(entry.id):
-                pass
+        with (
+            git_auth.git_auth(SourceCredentials(kind="github", token="req")),
+            self.adopter.scratch(entry.id),
+        ):
+            pass
 
         self.assertEqual(asked, [])
 
