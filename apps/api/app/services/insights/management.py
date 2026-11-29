@@ -2,21 +2,21 @@
 
 from __future__ import annotations
 
-import threading
-import time
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Protocol, TypeVar
 
 from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.flow import gitflow
 from app.core.db.models import App, Project
 from app.core.errors import Invalid
+from app.core.shared.cache import TtlCache
 from app.core.shared.clock import now
 from app.repositories.management import ManagementReads
 from app.services.insights import metrics as m
+from app.services.insights.timeline import Timeline
 from app.services.security import SecurityView
 from app.services.security.view import BOTS, FIX_BRANCH
 
@@ -25,9 +25,57 @@ SCOPES = ("org", "project")
 REVIEW_STATS = ("lead_time", "stages", "reviewed")
 ATTENTION = 10
 PULL_HISTORY = timedelta(days=180)
-TTL = 30.0
-_cache: dict[str, tuple[float, dict]] = {}
-_lock = threading.Lock()
+R = TypeVar("R")
+
+
+class _OfApp(Protocol):
+    @property
+    def app_id(self) -> str: ...
+
+
+A = TypeVar("A", bound=_OfApp)
+
+
+def _by_key(rows: Iterable[R], key: Callable[[R], str]) -> dict[str, list[R]]:
+    out: dict[str, list[R]] = {}
+
+    for row in rows:
+        out.setdefault(key(row), []).append(row)
+
+    return out
+
+
+def _app_of(row: _OfApp) -> str:
+    return row.app_id
+
+
+def _by_app(rows: Iterable[A]) -> dict[str, list[A]]:
+    return _by_key(rows, _app_of)
+
+
+def _among(groups: dict[str, list[R]], ids: Iterable[str]) -> list[R]:
+    return [row for app_id in ids for row in groups.get(app_id, ())]
+
+
+def _fix_pull(pull: Any) -> bool:
+    author = (pull.author or "").lower()
+
+    return pull.state == "open" and (
+        bool(FIX_BRANCH.match(pull.head)) or any(b in author for b in BOTS)
+    )
+
+
+def _fixes(pull: Any, pair: m.VulnPair) -> bool:
+    return pair.package.lower() in pull.title.lower() or bool(
+        FIX_BRANCH.match(pull.head) and pair.fix
+    )
+
+
+def _has_develop(snapshot: dict[str, Any], pulls: Iterable[Any]) -> bool:
+    return any(
+        isinstance(b, dict) and b.get("name") == "develop"
+        for b in snapshot.get("branches") or []
+    ) or any(p.base == "develop" for p in pulls)
 
 
 @dataclass(frozen=True)
@@ -76,11 +124,55 @@ class Facts:
     snapshots: dict[str, dict[str, Any]]
     collecting_since: datetime | None
     teams: dict[str, str] = field(default_factory=dict)
+    apps_by_project: dict[str, list[App]] = field(init=False)
+    deployed: Timeline[Any] = field(init=False)
+    releases_by_app: dict[str, list[Any]] = field(init=False)
+    pulls_by_app: dict[str, list[Any]] = field(init=False)
+    runs_by_app: dict[str, list[Any]] = field(init=False)
+    pairs_by_app: dict[str, list[m.VulnPair]] = field(init=False)
+    shipped: Timeline[tuple[str, str, datetime]] = field(init=False)
+    restored: Timeline[tuple[str, datetime, float]] = field(init=False)
+    merged: Timeline[Any] = field(init=False)
+    fix_pulls: dict[str, list[Any]] = field(init=False)
+    develop: set[str] = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.apps_by_project = _by_key(self.apps, lambda a: a.project_id)
+        self.deployed = Timeline(self.prod_deploys, _app_of, m.moment_of)
+        self.releases_by_app = _by_app(self.releases)
+        self.pulls_by_app = _by_app(self.pulls)
+        self.runs_by_app = _by_app(self.runs)
+        self.pairs_by_app = _by_app(self.pairs)
+        self.shipped = Timeline(
+            ((r, a, at) for r, (a, at) in self.first.items()),
+            lambda row: row[1],
+            lambda row: row[2],
+        )
+        self.restored = Timeline(
+            (
+                (app_id, at, seconds)
+                for app_id, rows in _by_app(self.prod_deploys).items()
+                for at, seconds in m.restores(rows)
+            ),
+            lambda row: row[0],
+            lambda row: row[1],
+        )
+        self.merged = Timeline(self.pulls, _app_of, lambda p: p.merged_at)
+        self.fix_pulls = _by_app(p for p in self.pulls if _fix_pull(p))
+        self.develop = {
+            a.id
+            for a in self.apps
+            if _has_develop(
+                self.snapshots.get(a.registry_id) or {},
+                self.pulls_by_app.get(a.id, ()),
+            )
+        }
 
     def ids(self, project_ids: Iterable[str] | None = None) -> set[str]:
-        wanted = None if project_ids is None else set(project_ids)
+        if project_ids is None:
+            return {a.id for a in self.apps}
 
-        return {a.id for a in self.apps if wanted is None or a.project_id in wanted}
+        return {a.id for p in set(project_ids) for a in self.apps_by_project.get(p, ())}
 
     def default_branch(self, app: App) -> str:
         return self.branches.get(app.registry_id) or "main"
@@ -105,6 +197,9 @@ def _stat(current: float | None, previous: float | None) -> dict[str, Any]:
         "previous": previous,
         "delta": m.delta(current, previous),
     }
+
+
+_facts: TtlCache[Facts] = TtlCache(ttl=30.0, size=64)
 
 
 class Management:
@@ -132,26 +227,7 @@ class Management:
         if period not in m.PERIODS:
             raise Invalid(f"period is one of {', '.join(map(str, m.PERIODS))}")
 
-        key = ":".join(
-            [
-                organization_id,
-                scope,
-                project_id or "",
-                str(period),
-                section,
-                str(page),
-                str(per_page),
-                audience.key(),
-            ]
-        )
-
-        with _lock:
-            hit = _cache.get(key)
-
-        if hit and time.monotonic() - hit[0] < TTL:
-            return hit[1]
-
-        facts = self.facts(organization_id, audience, period)
+        facts = self.cached_facts(organization_id, audience, period)
         body: dict[str, Any] = {
             "scope": scope,
             "project_id": project_id,
@@ -176,10 +252,19 @@ class Management:
 
         body["collecting"] = self._collecting(facts, body)
 
-        with _lock:
-            _cache[key] = (time.monotonic(), body)
-
         return body
+
+    def cached_facts(
+        self, organization_id: str, audience: Audience, period: int
+    ) -> Facts:
+        key = f"{organization_id}:{period}:{audience.key()}"
+        facts = _facts.get(key)
+
+        if facts is None:
+            facts = self.facts(organization_id, audience, period)
+            _facts.put(key, facts)
+
+        return facts
 
     def facts(self, organization_id: str, audience: Audience, period: int) -> Facts:
         at = now()
@@ -244,12 +329,12 @@ class Management:
         )
 
     def _deploys(self, facts: Facts, ids: set[str], window: m.Window) -> list[Any]:
-        return m.counted((d for d in facts.prod_deploys if d.app_id in ids), window)
+        return m.counted(facts.deployed.within(ids, window), window)
 
     def _shipped(
         self, facts: Facts, ids: set[str], window: m.Window
     ) -> list[m.Shipped]:
-        first = {r: v for r, v in facts.first.items() if v[0] in ids}
+        first = {r: (a, at) for r, a, at in facts.shipped.within(ids, window)}
 
         return m.shipped_in(first, facts.carried, window)
 
@@ -257,16 +342,12 @@ class Management:
         return m.median(m.lead_seconds(self._shipped(facts, ids, window)))
 
     def _restore(self, facts: Facts, ids: set[str], window: m.Window) -> float | None:
-        return m.median(
-            m.restore_seconds(
-                (d for d in facts.prod_deploys if d.app_id in ids), window
-            )
-        )
+        return m.median(seconds for _, _, seconds in facts.restored.within(ids, window))
 
     def _open_pairs(
         self, facts: Facts, ids: set[str], at: datetime
     ) -> list[m.VulnPair]:
-        return [p for p in facts.pairs if p.app_id in ids and p.open_at(at)]
+        return [p for p in _among(facts.pairs_by_app, ids) if p.open_at(at)]
 
     def _critical_high(self, facts: Facts, ids: set[str], at: datetime) -> int:
         return sum(p.severity in m.SLA_DAYS for p in self._open_pairs(facts, ids, at))
@@ -341,30 +422,19 @@ class Management:
             not branches or facts.default_branch(app) in branches
         )
 
-    def _merged(self, facts: Facts, ids: set[str], window: m.Window) -> list[Any]:
-        return [p for p in facts.pulls if p.app_id in ids and window.holds(p.merged_at)]
-
-    def _has_develop(self, facts: Facts, app: App) -> bool:
-        snapshot = facts.snapshots.get(app.registry_id) or {}
-
-        return any(
-            isinstance(b, dict) and b.get("name") == "develop"
-            for b in snapshot.get("branches") or []
-        ) or any(p.app_id == app.id and p.base == "develop" for p in facts.pulls)
+    def _merged(self, facts: Facts, ids: Iterable[str], window: m.Window) -> list[Any]:
+        return facts.merged.within(ids, window)
 
     def _gitflow(
-        self, facts: Facts, ids: set[str], window: m.Window
+        self, facts: Facts, apps: Iterable[App], window: m.Window
     ) -> tuple[int, int]:
         ok = total = 0
 
-        for app in facts.apps:
-            if app.id not in ids:
-                continue
-
+        for app in apps:
             a, b = m.gitflow_share(
-                [p for p in self._merged(facts, {app.id}, window)],
+                self._merged(facts, [app.id], window),
                 facts.default_branch(app),
-                self._has_develop(facts, app),
+                app.id in facts.develop,
             )
             ok += a
             total += b
@@ -443,9 +513,13 @@ class Management:
             return {"items": items[:ATTENTION], "total": len(items)}
 
         return {
-            "overdue_critical": listed(
-                [self._vuln(facts, audience, by_id[p.app_id], p) for p in overdue]
-            ),
+            "overdue_critical": {
+                "items": [
+                    self._vuln(facts, audience, by_id[p.app_id], p)
+                    for p in overdue[:ATTENTION]
+                ],
+                "total": len(overdue),
+            },
             "stalled_releases": {**listed(stalled), "days": m.STALL_DAYS},
             "without_ci": listed(without_ci),
             "off_platform": listed(off),
@@ -454,8 +528,8 @@ class Management:
     def _scorecard(self, facts: Facts) -> list[dict[str, Any]]:
         rows = []
         for project in facts.projects:
-            ids = facts.ids([project.id])
-            apps = [a for a in facts.apps if a.id in ids]
+            apps = facts.apps_by_project.get(project.id, [])
+            ids = {a.id for a in apps}
             deploys = self._deploys(facts, ids, facts.current)
             cfr = m.change_failure_rate(deploys)
             open_pairs = self._open_pairs(facts, ids, facts.at)
@@ -470,7 +544,7 @@ class Management:
                 or a.id not in facts.on_platform
                 for a in apps
             )
-            ok, total = self._gitflow(facts, ids, facts.current)
+            ok, total = self._gitflow(facts, apps, facts.current)
             rows.append(
                 {
                     "project_id": project.id,
@@ -558,11 +632,8 @@ class Management:
             releases = sorted(
                 (
                     r
-                    for r in facts.releases
-                    if r.app_id in ids
-                    and not r.prerelease
-                    and not r.draft
-                    and window.holds(r.published_at)
+                    for r in _among(facts.releases_by_app, ids)
+                    if not r.prerelease and not r.draft and window.holds(r.published_at)
                 ),
                 key=lambda r: r.published_at,
             )
@@ -588,8 +659,8 @@ class Management:
         for app in facts.apps:
             runs = [
                 r
-                for r in facts.runs
-                if r.app_id == app.id and facts.current.holds(r.started_at)
+                for r in facts.runs_by_app.get(app.id, ())
+                if facts.current.holds(r.started_at)
             ]
             rows.append(
                 {
@@ -597,7 +668,7 @@ class Management:
                     "ci": facts.ci.get(app.id),
                     **m.ci_health(runs, facts.default_branch(app)),
                     "open_pull_requests": sum(
-                        p.app_id == app.id and p.state == "open" for p in facts.pulls
+                        p.state == "open" for p in facts.pulls_by_app.get(app.id, ())
                     ),
                 }
             )
@@ -628,15 +699,17 @@ class Management:
             (p for p in open_pairs if p.severity in m.SLA_DAYS),
             key=lambda p: (m.rank(p.severity), p.opened),
         )
-        items = [self._vuln(facts, audience, by_id[p.app_id], p) for p in table]
-        listed = _page(items, page, per_page)
-        listed["redacted"] = any(i["package"] is None for i in items)
+        listed = _page(table, page, per_page)
+        listed["items"] = [
+            self._vuln(facts, audience, by_id[p.app_id], p) for p in listed["items"]
+        ]
+        listed["redacted"] = any(
+            by_id[p.app_id].project_id not in audience.reveal for p in table
+        )
 
         return {
             "severity": severity,
-            "sla": m.sla(
-                [p for p in facts.pairs if p.app_id in ids], facts.current, facts.at
-            ),
+            "sla": m.sla(_among(facts.pairs_by_app, ids), facts.current, facts.at),
             "aging": m.aging(open_pairs, facts.at),
             "vulnerabilities": listed,
             "governance": self._governance(facts, ids),
@@ -647,18 +720,7 @@ class Management:
         if app.id in facts.fixing:
             return "fix_with_ai_running"
 
-        package = pair.package.lower()
-
-        if any(
-            p.app_id == app.id
-            and p.state == "open"
-            and (
-                FIX_BRANCH.match(p.head)
-                or any(b in (p.author or "").lower() for b in BOTS)
-            )
-            and (package in p.title.lower() or (FIX_BRANCH.match(p.head) and pair.fix))
-            for p in facts.pulls
-        ):
+        if any(_fixes(p, pair) for p in facts.fix_pulls.get(app.id, ())):
             return "pr_open"
 
         if not pair.branch_open:
@@ -750,8 +812,7 @@ class Management:
 
 
 def clear_cache() -> None:
-    with _lock:
-        _cache.clear()
+    _facts.clear()
 
 
 def audience_of(

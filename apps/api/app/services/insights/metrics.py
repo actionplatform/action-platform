@@ -90,8 +90,8 @@ def change_failure_rate(deploys: Sequence[Any]) -> float | None:
     return sum(d.status in FAILED for d in deploys) / len(deploys)
 
 
-def restore_seconds(deploys: Iterable[Any], window: Window) -> list[float]:
-    """For each run of failures of one app on one scope that starts in `window`: from its first failure to the next shipped deployment there."""
+def restores(deploys: Iterable[Any]) -> list[tuple[datetime, float]]:
+    """Each run of failures of one app on one scope that a shipped deployment ended: when it started and how many seconds it lasted."""
     lanes: dict[tuple[str, str], list[Any]] = {}
 
     for d in deploys:
@@ -110,9 +110,7 @@ def restore_seconds(deploys: Iterable[Any], window: Window) -> list[float]:
             if d.status in FAILED:
                 failed_at = failed_at or at
             elif failed_at is not None:
-                if window.holds(failed_at):
-                    out.append((at - failed_at).total_seconds())
-
+                out.append((failed_at, (at - failed_at).total_seconds()))
                 failed_at = None
 
     return out

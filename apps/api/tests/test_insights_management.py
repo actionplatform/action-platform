@@ -121,7 +121,9 @@ class DeliveryFormulaTest(unittest.TestCase):
             deploy("failure", 1),
         ]
 
-        self.assertEqual(m.restore_seconds(rows, window), [DAY])
+        self.assertEqual(
+            [seconds for at, seconds in m.restores(rows) if window.holds(at)], [DAY]
+        )
 
     def test_lead_time_runs_from_the_first_commit_of_the_release_to_its_first_prod_deploy(
         self,

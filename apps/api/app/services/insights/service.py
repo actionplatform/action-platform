@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import threading
-import time
 from collections.abc import Sequence
 from typing import Any
 
@@ -11,12 +9,11 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.core.db.models import App, Project
 from app.core.errors import Invalid, NotFound
+from app.core.shared.cache import TtlCache
 from app.core.shared.clock import zone_of
 from app.repositories.insights import APP_EVENT_KINDS, Insights
 
-TTL = 30.0
-_cache: dict[str, tuple[float, dict]] = {}
-_lock = threading.Lock()
+_dashboards: TtlCache[dict[str, Any]] = TtlCache(ttl=30.0, size=256)
 
 
 class InsightsService:
@@ -37,18 +34,13 @@ class InsightsService:
         seen = "*" if project_ids is None else ",".join(sorted(project_ids))
         key = f"{organization_id}:{project_id or ''}:{app_id or ''}:{zone}:{seen}"
 
-        with _lock:
-            hit = _cache.get(key)
+        cached = None if fresh else _dashboards.get(key)
 
-            cached = hit[1] if hit and time.monotonic() - hit[0] < TTL else None
-
-        if cached is None or fresh:
+        if cached is None:
             cached = self.insights.dashboard(
                 organization_id, project_id, app_id, zone, project_ids
             )
-
-            with _lock:
-                _cache[key] = (time.monotonic(), cached)
+            _dashboards.put(key, cached)
 
         return {
             **cached,
