@@ -4,6 +4,7 @@ import { AlertCircle, AlertTriangle, Check, Settings2, Zap } from "lucide-react"
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { savePluginOptions, testPluginConnection } from "./actions";
+import { ConnectionFixPromptButton } from "./fix-prompt";
 import { checkState, filled, insecureUrl, trustCondition, type ConnectionCheck, type Tone } from "./connection-status";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -192,6 +193,9 @@ export function PluginCards({
                       </Button>
                     )}
                   </div>
+                )}
+                {verified && check && (check.status === "unauthorized" || check.status === "error") && (
+                  <ConnectionFixPromptButton slug={p.slug} name={p.name} />
                 )}
                 <div className="flex h-6 items-center gap-2 text-[13px] text-muted-foreground">
                   {p.version ? `v${p.version}` : ""}

@@ -4,9 +4,11 @@ import { PluginCards, type PluginCardData } from "./plugin-cards";
 
 const savePluginOptions = vi.fn(async () => ({ ok: true as const, data: null }));
 const testPluginConnection = vi.fn();
+const connectionFixPrompt = vi.fn(async (slug: string) => ({ ok: true as const, data: `# Fix the ${slug} connection of acme\n` }));
 vi.mock("./actions", () => ({
   savePluginOptions: (...args: unknown[]) => savePluginOptions(...(args as [])),
   testPluginConnection: (...args: unknown[]) => testPluginConnection(...args),
+  connectionFixPrompt: (slug: string) => connectionFixPrompt(slug),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -122,6 +124,28 @@ describe("PluginCards", () => {
     render(<PluginCards plugins={[{ ...lambda, values: { role_arn: "1" } }]} canManage />);
     expect(screen.getByText("Configured")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Test" })).toBeNull();
+  });
+
+  it("a card not authorized or in error offers the fix prompt of its connection", async () => {
+    const check = { status: "unauthorized", detail: "AccessDenied", facts: {}, checked_at: fresh };
+    render(<PluginCards plugins={[{ ...configuredLambda, check }]} canManage organization="acme" />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy prompt" }));
+
+    await waitFor(() => expect(connectionFixPrompt).toHaveBeenCalledWith("aws-lambda"));
+    expect(await screen.findByLabelText("Prompt preview")).toHaveTextContent("# Fix the aws-lambda connection of acme");
+    cleanup();
+
+    render(<PluginCards plugins={[{ ...configuredLambda, check: { ...check, status: "error" } }]} canManage />);
+    expect(screen.getByRole("button", { name: "Copy prompt" })).toBeInTheDocument();
+  });
+
+  it("a connected or untested card has no fix prompt", () => {
+    render(<PluginCards plugins={[{ ...configuredLambda, check: { status: "connected", detail: "", facts: {}, checked_at: fresh } }]} canManage />);
+    expect(screen.queryByRole("button", { name: "Copy prompt" })).toBeNull();
+    cleanup();
+
+    render(<PluginCards plugins={[configuredLambda]} canManage />);
+    expect(screen.queryByRole("button", { name: "Copy prompt" })).toBeNull();
   });
 
   it("Test asks for a new check and shows its answer", async () => {

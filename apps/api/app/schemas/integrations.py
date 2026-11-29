@@ -148,6 +148,10 @@ class ConnectionResult(BaseModel):
     checked_at: UtcDateTime | None = None
 
 
+class ConnectionFixPromptView(BaseModel):
+    markdown: str
+
+
 class PluginOptions(BaseModel):
     options: dict[str, Any]
     secrets: list[str] = []

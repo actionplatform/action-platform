@@ -2671,6 +2671,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connections/deploy/{plugin}/prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["fix_prompt_api_v1_connections_deploy__plugin__prompt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/.well-known/openid-configuration": {
         parameters: {
             query?: never;
@@ -3862,6 +3878,9 @@ export interface components {
             branch: string;
             pushed: boolean;
             pull_request?: components["schemas"]["CommitPullRequest"] | null;
+        };
+        ConnectionFixPromptView: {
+            markdown: string;
         };
         ConnectionResult: {
             plugin: string;
@@ -11864,6 +11883,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectionResult"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fix_prompt_api_v1_connections_deploy__plugin__prompt_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                plugin: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionFixPromptView"];
+                    "text/markdown": unknown;
                 };
             };
             422: {
