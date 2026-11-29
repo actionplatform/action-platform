@@ -29,6 +29,7 @@ DEPLOYMENT_STATUSES = (
     "rolled_back",
     "aborted",
 )
+SHIPPED_STATUSES = ("success", "verified", "unverified")
 STEP_STATUSES = (
     "pending",
     "running",
