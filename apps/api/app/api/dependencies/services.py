@@ -158,7 +158,7 @@ def get_releases(
     return ReleasesService(
         registry,
         configs=configs,
-        identities=AppIdentity(state.db, state.sealer, state.public_url),
+        identities=AppIdentity(state.db, state.sealer, state.public_url).of_registry,
     )
 
 

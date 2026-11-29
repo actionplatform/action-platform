@@ -12,7 +12,6 @@ from app.core.errors import Conflict, Invalid
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
 from app.schemas import ReleaseRequest
-from app.services.deployments.identity import AppIdentity
 from app.services.workspace import Workspaces, git_auth as auth
 
 
@@ -23,7 +22,7 @@ class ReleasesService:
         identity: Callable[[str], str] | None = None,
         env: dict[str, str] | None = None,
         configs: ConfigStore | None = None,
-        identities: AppIdentity | None = None,
+        identities: Callable[[str], Callable[[str], str] | None] | None = None,
     ) -> None:
         self.registry = registry
         self.identity = identity
@@ -38,7 +37,7 @@ class ReleasesService:
             config=self.configs.config(id, root),
             repo_root=root,
             identity=self.identity
-            or (self.identities.of_registry(id) if self.identities else None),
+            or (self.identities(id) if self.identities else None),
             env=self.env,
         )
 
