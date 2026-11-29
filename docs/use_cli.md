@@ -161,7 +161,7 @@ Names take letters, digits, `-` and `_`; `plugins`, `workspaces` and `hooks` are
 
 | Variable | Used by |
 |---|---|
-| `ACTION_PLATFORM_GITHUB_TOKEN` / `GH_TOKEN` | GitHub without the `gh` CLI |
+| `ACTION_PLATFORM_GITHUB_TOKEN` / `GH_TOKEN` | GitHub; when neither is set, the `gh` CLI's login: commands `gh` has run through it, and the API calls it lacks (merging the release pull request, commits and tags) take its token from `gh auth token` |
 | `ACTION_PLATFORM_GITLAB_TOKEN` / `GITLAB_TOKEN` | GitLab |
 | `ACTION_PLATFORM_BITBUCKET_TOKEN`, `ACTION_PLATFORM_BITBUCKET_USERNAME` | Bitbucket |
 | `ACTION_PLATFORM_TEMPLATES`, `ACTION_PLATFORM_TEMPLATES_REPO` | local checkout / repository of the templates matrix |
