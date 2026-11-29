@@ -2,7 +2,9 @@ from fastapi import APIRouter, Depends, Request
 
 from app.api.dependencies import (
     AppsDep,
+    DbDep,
     SnapshotDep,
+    brief_answer,
     legacy_surface,
 )
 from app.schemas.apps import (
@@ -14,12 +16,14 @@ from app.schemas.apps import (
     GitflowReport,
     Release,
 )
+from app.schemas.briefs import BriefView
 from app.schemas.projects import (
     AddAppRequest,
     InitRequest,
     InitResult,
     SyncRequest,
 )
+from app.services.workspace.gitflow_prompt import GitflowPrompt
 
 router = APIRouter(
     prefix="/api/apps",
@@ -87,6 +91,23 @@ def app_gitflow(
     snapshot: SnapshotDep,
 ) -> GitflowReport:
     return snapshot.gitflow(id)
+
+
+@router.get(
+    "/{id}/gitflow/prompt",
+    response_model=BriefView,
+    responses={200: {"content": {"text/markdown": {}}}},
+)
+def app_gitflow_prompt(
+    id: str,
+    request: Request,
+    snapshot: SnapshotDep,
+    db: DbDep,
+):
+    """A self-contained Markdown brief a coding agent follows to make the branch pass the git-flow audit: text/markdown, or `{markdown}` when the caller accepts JSON."""
+    markdown = GitflowPrompt(db, snapshot).build(id)
+
+    return brief_answer(request, markdown, BriefView)
 
 
 @router.get("/{id}/commits")
