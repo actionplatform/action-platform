@@ -1,8 +1,9 @@
-"""Remotes: their urls and branches, the upstream of HEAD, fetching and pushing."""
+"""Remotes: their urls and branches, the upstream of HEAD, fetching and pushing, and git bundles that carry commits between clones."""
 
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
 
 from action_platform.core.flow.local.git import check_ref
 from action_platform.core.flow.local.repo.branches import Branches
@@ -101,3 +102,29 @@ class Remotes(Branches):
 
     def push_upstream(self, branch: str, remote: str = "origin") -> None:
         self.run(["push", "-u", "--end-of-options", remote, check_ref(branch)])
+
+    def bundle(self, branch: str, path: Path, remote: str = "origin") -> None:
+        """Write `branch` with only the commits `remote` does not have to the bundle at `path`."""
+        self.run(
+            [
+                "bundle",
+                "create",
+                str(path),
+                f"refs/heads/{check_ref(branch)}",
+                "--not",
+                f"--remotes={remote}",
+            ]
+        )
+
+    def bundle_heads(self, path: Path) -> list[str]:
+        self.run(["bundle", "verify", "--quiet", str(path)])
+
+        return [
+            line.split()[1]
+            for line in self.run(["bundle", "list-heads", str(path)]).splitlines()
+            if len(line.split()) == 2
+        ]
+
+    def fetch_bundle(self, path: Path, branch: str) -> None:
+        ref = f"refs/heads/{check_ref(branch)}"
+        self.run(["fetch", "--quiet", str(path), f"{ref}:{ref}"])

@@ -46,11 +46,15 @@ class Repository(Sync, Tags, History, WorkingCopy):
         depth: int | None = None,
         branch: str | None = None,
         runner: GitRunner = subprocess_git,
+        blobless: bool = False,
     ) -> Repository:
         args = ["clone", "--quiet"]
 
         if depth:
             args += ["--depth", str(depth)]
+
+        if blobless:
+            args.append("--filter=blob:none")
 
         if branch:
             args += ["--branch", check_ref(branch)]
