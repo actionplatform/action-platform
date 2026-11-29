@@ -1,3 +1,8 @@
+## v0.59.0 — 2026-11-28
+
+### Features
+- **api:** `GET /api/v1/projects/{project_id}/security/prompt` answers a self-contained Markdown brief for any coding agent to fix the project's vulnerabilities, as `text/markdown` or `{markdown}` (#955)
+
 ## v0.58.2 — 2026-11-28
 
 ### Features
