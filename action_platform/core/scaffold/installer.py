@@ -250,13 +250,17 @@ def _any_leaf(repo: Path, matrix: Matrix) -> Path:
     raise InstallError("no template to borrow CI files from")
 
 
-def _source_leaf(repo: Path, matrix: Matrix, language: str) -> Path:
-    for leaf in matrix.leaves:
-        candidate = repo / leaf.directory / "{{cookiecutter.project_slug}}"
-        cq = candidate / ".code_quality"
+SAME_TOOLCHAIN = {"kotlin": "java"}
 
-        if cq.is_dir() and _language_of(repo / leaf.directory) == language:
-            return candidate
+
+def _source_leaf(repo: Path, matrix: Matrix, language: str) -> Path:
+    for wanted in dict.fromkeys([language, SAME_TOOLCHAIN.get(language, language)]):
+        for leaf in matrix.leaves:
+            candidate = repo / leaf.directory / "{{cookiecutter.project_slug}}"
+            cq = candidate / ".code_quality"
+
+            if cq.is_dir() and _language_of(repo / leaf.directory) == wanted:
+                return candidate
 
     raise InstallError(f"no template with language {language!r} to borrow config from")
 

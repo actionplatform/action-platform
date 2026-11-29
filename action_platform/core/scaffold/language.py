@@ -15,6 +15,8 @@ MARKERS = [
     ("*.slnx", "csharp"),
     ("*.csproj", "csharp"),
     ("package.json", "node"),
+    ("src/main/kotlin", "kotlin"),
+    ("*/src/main/kotlin", "kotlin"),
     ("pom.xml", "java"),
     ("Cargo.toml", "rust"),
     ("Gemfile", "ruby"),
@@ -22,7 +24,8 @@ MARKERS = [
     ("setup.py", "python"),
     ("Pipfile", "python"),
     ("build.gradle", "java"),
-    ("build.gradle.kts", "java"),
+    ("build.gradle.kts", "kotlin"),
+    ("settings.gradle.kts", "kotlin"),
     ("tsconfig.json", "node"),
 ]
 
@@ -35,7 +38,7 @@ EXTENSIONS = {
     ".jsx": "node",
     ".php": "php",
     ".java": "java",
-    ".kt": "java",
+    ".kt": "kotlin",
     ".rs": "rust",
     ".rb": "ruby",
     ".cs": "csharp",

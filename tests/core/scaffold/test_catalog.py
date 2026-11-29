@@ -218,6 +218,47 @@ class PlainRepositoryTest(TempCase):
                 self.assertEqual(detect_language(self.tmp_path), language)
                 (self.tmp_path / source).unlink()
 
+    def test_kotlin_is_detected_from_gradle_scripts_and_sources(self):
+        cases = {
+            "build.gradle.kts": "kotlin",
+            "settings.gradle.kts": "kotlin",
+            "src/main/kotlin": "kotlin",
+            "svc/src/main/kotlin": "kotlin",
+        }
+
+        for marker, language in cases.items():
+            with self.subTest(marker=marker):
+                path = self.tmp_path / marker
+                path.parent.mkdir(parents=True, exist_ok=True)
+
+                if marker.endswith("kotlin"):
+                    path.mkdir()
+                else:
+                    path.write_text("", encoding="utf-8")
+
+                self.assertEqual(detect_language(self.tmp_path), language)
+
+                if path.is_dir():
+                    path.rmdir()
+                else:
+                    path.unlink()
+
+    def test_kotlin_on_maven_and_kt_sources(self):
+        (self.tmp_path / "pom.xml").write_text("", encoding="utf-8")
+        self.assertEqual(detect_language(self.tmp_path), "java")
+
+        (self.tmp_path / "src/main/kotlin").mkdir(parents=True)
+        self.assertEqual(detect_language(self.tmp_path), "kotlin")
+
+        (self.tmp_path / "src/main/kotlin").rmdir()
+        (self.tmp_path / "pom.xml").unlink()
+        (self.tmp_path / "App.kt").write_text("", encoding="utf-8")
+        self.assertEqual(detect_language(self.tmp_path), "kotlin")
+
+    def test_groovy_gradle_and_java_sources_stay_java(self):
+        (self.tmp_path / "build.gradle").write_text("", encoding="utf-8")
+        self.assertEqual(detect_language(self.tmp_path), "java")
+
     def test_package_json_does_not_outweigh_another_languages_sources(self):
         (self.tmp_path / "package.json").write_text(
             '{"scripts": {"build": "gulp"}}', encoding="utf-8"

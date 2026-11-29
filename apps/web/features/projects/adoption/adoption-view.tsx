@@ -33,6 +33,7 @@ const LANGUAGES = [
     "go",
     "php",
     "java",
+    "kotlin",
     "rust",
     "ruby",
     "csharp",
