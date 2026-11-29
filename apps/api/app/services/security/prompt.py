@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.flow import gitflow
 from action_platform.core.vulnerabilities.packages import compare
+from action_platform.core.vulnerabilities.toolchain import Toolchain
 from app.core.db.models import App, Project
 from app.core.errors import Invalid, NotFound
 from app.services.briefs import Brief, compact, day, plural, repo_of
@@ -31,6 +32,11 @@ MANAGERS = {
     "yarn.lock": "yarn",
     "poetry.lock": "poetry",
     "uv.lock": "uv",
+}
+TOOL_NAMES = {"node": "Node", "python": "Python"}
+LOCK_COMMANDS = {
+    "npm": "npx --yes npm@{version} install --package-lock-only",
+    "pnpm": "npx --yes pnpm@{version} install --lockfile-only",
 }
 SCOPES = {
     "runtime": "runtime dependency",
@@ -112,6 +118,7 @@ class AppFacts:
     base: str = ""
     default: str = ""
     lockfiles: list[str] = field(default_factory=list)
+    toolchains: list[Toolchain] = field(default_factory=list)
     running: dict[str, tuple[str, str | None]] = field(default_factory=dict)
     production: set[str] = field(default_factory=set)
     ecosystems: set[str] = field(default_factory=set)
@@ -159,6 +166,67 @@ def _scope_of(items: Sequence[dict[str, Any]]) -> str:
     return "dev" if scopes == {"dev"} else "unknown"
 
 
+def _managers_at(root: str, lockfiles: Sequence[str]) -> list[str]:
+    folder = root.strip("/")
+    found = []
+
+    for path in lockfiles:
+        where, _, name = path.rpartition("/")
+
+        if where == folder and name in MANAGERS and MANAGERS[name] not in found:
+            found.append(MANAGERS[name])
+
+    return found
+
+
+def _toolchain_lines(f: AppFacts) -> list[str]:
+    out: list[str] = []
+
+    for chain in f.toolchains:
+        managers = _managers_at(chain.root, f.lockfiles)
+        label = f" (`{chain.root}`)" if chain.root else ""
+        parts = []
+
+        for name in ("node", "python"):
+            tool = chain.tool(name)
+
+            if tool is not None:
+                parts.append(
+                    f"{TOOL_NAMES[name]} {', '.join(tool.versions)} (from `{tool.source}`)"
+                )
+
+        pinned = [
+            (name, tool)
+            for name in managers
+            if (tool := chain.manager(name)) is not None
+        ]
+        parts += [
+            f"{name} {', '.join(tool.versions)} ({tool.source if tool.source.startswith('the ') else f'from `{tool.source}`'})"
+            for name, tool in pinned
+        ]
+
+        if chain.engines:
+            parts.append(
+                "engines "
+                + ", ".join(f"{k} `{v}`" for k, v in sorted(chain.engines.items()))
+            )
+
+        if not parts:
+            continue
+
+        out.append(f"- Toolchain{label}: {'; '.join(parts)}.")
+
+        for name, tool in pinned:
+            version = tool.versions[0]
+            command = LOCK_COMMANDS.get(name)
+            how = f": `{command.format(version=version)}`" if command else ""
+            out.append(
+                f"- Regenerate `{name}` lockfiles{label} with {name} {version}, the version CI runs, never a newer one{how}. A lockfile a newer {name} writes can fail CI's install (npm 10.8.2 rejected one written by npm 11: `npm ci` EUSAGE)."
+            )
+
+    return out
+
+
 class FixPrompt:
     def __init__(self, db: DbSession) -> None:
         self.db = db
@@ -204,7 +272,10 @@ class FixPrompt:
         scans = self.view.store.scans(ids)
         scanned_at = max((s.scanned_at for s in scans.values()), default=None)
         facts = self._facts(
-            apps, todo, {a: _list(s.lockfiles) for a, s in scans.items()}
+            apps,
+            todo,
+            {a: _list(s.lockfiles) for a, s in scans.items()},
+            {a: self.view.store.toolchains(s) for a, s in scans.items()},
         )
         brief = Brief(f"Fix the security vulnerabilities of {project.name}", self.rules)
         brief.goal(*self._goal(project, todo, facts, filter, vuln, app_id))
@@ -231,6 +302,7 @@ class FixPrompt:
         apps: Sequence[App],
         todo: list[dict[str, Any]],
         lockfiles: dict[str, list[str]],
+        toolchains: dict[str, list[Toolchain]] | None = None,
     ) -> dict[str, AppFacts]:
         affected = {a["app_id"] for i in todo for a in i["apps"]}
         production = self.view.production_scopes(apps)
@@ -247,6 +319,7 @@ class FixPrompt:
                 base=repo.base,
                 default=repo.default,
                 lockfiles=lockfiles.get(app.id, []),
+                toolchains=(toolchains or {}).get(app.id, []),
                 running=deployed(self.db, app.id),
                 production=production.get(app.id, set()),
                 ecosystems={
@@ -322,6 +395,8 @@ class FixPrompt:
                 + (", ".join(f"`{p}`" for p in f.lockfiles) or "see the repository")
                 + "."
             )
+
+            out += _toolchain_lines(f)
 
             if f.running:
                 runs = ", ".join(
@@ -578,7 +653,13 @@ class FixPrompt:
             out += [
                 "- Direct dependency: raise its range in `package.json` to the fixed version, then reinstall.",
                 "- Transitive dependency: first bump the direct dependency that pulls it in. If no release of that parent fixes it, pin the child: `overrides` in `package.json` (npm), `pnpm.overrides` (pnpm) or `resolutions` (yarn).",
+                '- Key an override by its parent (`"overrides": {"glob": {"minimatch": "^3.1.3"}}`), not by a version range (`"minimatch@<3.1.3"`): npm versions read range keys differently, so a lockfile one npm writes from them may not be the one CI\'s npm accepts.',
             ]
+
+            if any(_toolchain_lines(f) for f in facts.values()):
+                out.append(
+                    "- Regenerate the lockfile with the package manager version CI runs (see Toolchain under Apps), never a newer one."
+                )
 
             for manager, cmd in (
                 (

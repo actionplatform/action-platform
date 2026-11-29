@@ -89,6 +89,7 @@ class SecurityScan(Base):
     scanned_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     refs: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     lockfiles: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    toolchain: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     error: Mapped[str | None] = mapped_column(Text)
     app: Mapped[App] = relationship(foreign_keys=[app_id])
 

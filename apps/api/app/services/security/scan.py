@@ -21,6 +21,7 @@ from action_platform.core.vulnerabilities import (
     Scanner,
     findings,
 )
+from action_platform.core.vulnerabilities.toolchain import Toolchain
 from app.core.db.database import Database
 from app.core.db.models import App, Deployment, Organization, Project, Release
 from app.core.shared.clock import now
@@ -176,6 +177,7 @@ class SecurityScan:
                     branch = host_refs(url, credentials).default_branch or "main"
 
                 read, known = self._read(reader, repo, app, branch, scopes, latest)
+                chains = self._toolchains(reader, repo, app, branch)
         except rest.RateLimited as e:
             until = e.reset_at
             return self._failed(
@@ -225,7 +227,7 @@ class SecurityScan:
                 store.apply(app.id, place, seen, at)
 
             store.forget_places(app.id, known, at)
-            store.scanned(app.id, at, known, lockfiles, None)
+            store.scanned(app.id, at, known, lockfiles, None, chains)
             db.commit()
 
         return Outcome(known, lockfiles, total)
@@ -246,6 +248,16 @@ class SecurityScan:
             for c in components.values()
             if c.path and c.path.strip("/") not in ("", ".")
         ]
+
+    def _toolchains(
+        self, reader: ReadsRepository, repo: str, app: App, branch: str
+    ) -> list[Toolchain]:
+        try:
+            return Scanner(reader, repo).toolchains(branch, self._roots(app))
+        except ActionPlatformError as e:
+            log.info("toolchain of %s not read: %s", app.id, e)
+
+            return []
 
     def _read(
         self,

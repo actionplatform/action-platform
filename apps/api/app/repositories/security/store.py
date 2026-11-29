@@ -12,6 +12,7 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session as DbSession
 
+from action_platform.core.vulnerabilities.toolchain import Toolchain
 from app.core.db.models import (
     AcceptedRisk,
     SecurityScan,
@@ -160,6 +161,7 @@ class SecurityStore:
         places: Sequence[Place],
         lockfiles: Sequence[str],
         error: str | None,
+        toolchains: Sequence[Toolchain] | None = None,
     ) -> None:
         row = self.db.get(SecurityScan, app_id)
 
@@ -170,7 +172,18 @@ class SecurityStore:
         row.scanned_at = at
         row.refs = json.dumps([p.as_dict() for p in places])
         row.lockfiles = json.dumps(list(lockfiles))
+
+        if toolchains is not None:
+            row.toolchain = json.dumps([t.as_dict() for t in toolchains])
         row.error = error
+
+    def toolchains(self, scan: SecurityScan | None) -> list[Toolchain]:
+        try:
+            rows = json.loads(scan.toolchain or "[]") if scan else []
+        except ValueError:
+            return []
+
+        return [Toolchain.from_dict(r) for r in rows if isinstance(r, dict)]
 
     def scans(self, app_ids: Sequence[str]) -> dict[str, SecurityScan]:
         if not app_ids:
