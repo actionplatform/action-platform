@@ -3,7 +3,7 @@
 import { failed, type Result } from "@/lib/result";
 import { refreshProject } from "@/lib/revalidate";
 import { api } from "@/lib/api";
-import { type DeployTargetList, type DeployTargetRequest, v1 } from "@/lib/v1";
+import { type ChangeMergeRow, type ChangeMode, type ChangeRunRow, type DeployTargetList, type DeployTargetRequest, v1 } from "@/lib/v1";
 import { requireOrg } from "@/lib/session";
 
 export async function saveManifest(projectId: string, registryId: string, content: string): Promise<Result<{ content: string; mirrored?: boolean | null }>> {
@@ -123,12 +123,38 @@ export async function removeDeployTarget(projectId: string, appId: string, name:
 }
 
 
-export async function applyTargetOverlay(projectId: string, appId: string, name: string): Promise<Result<DeployTargetList>> {
+export type ChangeRunInput = { mode: ChangeMode; overlay: string | null; release: boolean; scope: string | null };
+
+
+export async function startChangeRun(projectId: string, appId: string, input: ChangeRunInput): Promise<Result<ChangeRunRow>> {
   await requireOrg();
   try {
-    const data = await v1.applyTargetOverlay(projectId, appId, name);
+    const data = await v1.startChangeRun(projectId, appId, { mode: input.mode, overlay: input.overlay, release: input.release, scope: input.release ? input.scope : null });
     refreshProject(projectId);
     return { ok: true, data };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+
+export async function mergeChangeRun(projectId: string, appId: string, runId: string, dryRun: boolean): Promise<Result<ChangeMergeRow>> {
+  await requireOrg();
+  try {
+    const data = await v1.mergeChangeRun(projectId, appId, runId, dryRun);
+    if (!dryRun) refreshProject(projectId);
+    return { ok: true, data };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+
+export async function setChangeFlow(mode: ChangeMode): Promise<Result<ChangeMode>> {
+  await requireOrg();
+  try {
+    const data = await v1.setChangeFlow(mode);
+    return { ok: true, data: data.mode };
   } catch (e) {
     return failed(e);
   }

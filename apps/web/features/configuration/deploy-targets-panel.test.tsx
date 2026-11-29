@@ -2,10 +2,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DeployTargetList, DeployTargetRow } from "@/lib/v1";
 
-const actions = vi.hoisted(() => ({ addDeployTarget: vi.fn(), updateDeployTarget: vi.fn(), removeDeployTarget: vi.fn(), applyTargetOverlay: vi.fn() }));
+const actions = vi.hoisted(() => ({ addDeployTarget: vi.fn(), updateDeployTarget: vi.fn(), removeDeployTarget: vi.fn(), startChangeRun: vi.fn() }));
 const refresh = vi.hoisted(() => vi.fn());
+const push = vi.hoisted(() => vi.fn());
 vi.mock("./actions", () => actions);
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh }), usePathname: () => "/" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }), usePathname: () => "/" }));
 
 import { DeployTargetsPanel } from "./deploy-targets-panel";
 
@@ -32,7 +33,7 @@ function data(targets: DeployTargetRow[], overlaps: Record<string, string[]> = {
 const PYPI = row({ name: "pypi", kind: "pypi", run_by: "github_actions", workflow: "publish.yml", stages: ["prod"], options: {}, legacy: false, overlay: "not_needed", overlay_name: null });
 
 function mount(list: DeployTargetList, can = true) {
-  return render(<DeployTargetsPanel projectId="p1" appId="a1" data={list} can={can} />);
+  return render(<DeployTargetsPanel projectId="p1" appId="a1" data={list} can={can} grants={{ "app.configure": can, "app.flow": can, "app.release": can, "app.sync": can, "org.manage": false, "project.manage": false, "team.manage": false }} flow={{ defaultMode: "manual", scopes: ["dev", "prod"] }} />);
 }
 
 async function choose(label: string, option: string) {
@@ -187,14 +188,31 @@ describe("DeployTargetsPanel", () => {
     await waitFor(() => expect(refresh).toHaveBeenCalled());
   });
 
-  it("applies the overlay of a target that lacks it", async () => {
-    actions.applyTargetOverlay.mockResolvedValue({ ok: true, data: data([row()]) });
+  it("applies the overlay of a target that lacks it through a manual run by default", async () => {
+    actions.startChangeRun.mockResolvedValue({ ok: true, data: { id: "run1" } });
     mount(data([row({ overlay: "missing" })]));
 
     expect(screen.getByText("Overlay not applied")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Actions for aws/lambda" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Apply overlay" }));
+    expect(screen.getByRole("radio", { name: "Manual" })).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Commit and open PR" }));
 
-    await waitFor(() => expect(actions.applyTargetOverlay).toHaveBeenCalledWith("p1", "a1", "aws/lambda"));
+    await waitFor(() => expect(actions.startChangeRun).toHaveBeenCalledWith("p1", "a1", { mode: "manual", overlay: "aws/lambda", release: false, scope: null }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/projects/p1/apps/a1?run=run1"));
+  });
+
+  it("an automatic run can release and deploy to a scope", async () => {
+    actions.startChangeRun.mockResolvedValue({ ok: true, data: { id: "run2" } });
+    mount(data([row({ overlay: "missing" })]));
+
+    fireEvent.click(screen.getByRole("button", { name: "Actions for aws/lambda" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Apply overlay" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Automatic" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Then release (patch)" }));
+    await choose("Deploy scope", "prod");
+    fireEvent.click(screen.getByRole("button", { name: "Apply and merge" }));
+
+    await waitFor(() => expect(actions.startChangeRun).toHaveBeenCalledWith("p1", "a1", { mode: "automatic", overlay: "aws/lambda", release: true, scope: "prod" }));
   });
 });

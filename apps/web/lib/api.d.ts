@@ -1855,6 +1855,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/change-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["change_runs_api_v1_projects__project_id__apps__app_id__change_runs_get"];
+        put?: never;
+        post: operations["start_change_run_api_v1_projects__project_id__apps__app_id__change_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/change-runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["change_run_api_v1_projects__project_id__apps__app_id__change_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/change-runs/{run_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["merge_change_run_api_v1_projects__project_id__apps__app_id__change_runs__run_id__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/change-flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["change_flow_api_v1_settings_change_flow_get"];
+        put: operations["set_change_flow_api_v1_settings_change_flow_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/adoption": {
         parameters: {
             query?: never;
@@ -3991,9 +4055,62 @@ export interface components {
             status: "planned" | "applied" | "refused" | "failed";
             detail?: string | null;
         };
+        ChangeEvent: {
+            at: string;
+            step: string;
+            detail: string;
+        };
+        ChangeFlowSetting: {
+            mode: "automatic" | "manual";
+        };
+        ChangeMerge: {
+            plan: components["schemas"]["MergeResult"];
+            run: components["schemas"]["ChangeRunView"];
+        };
+        ChangeMergeRequest: {
+            dry_run: boolean;
+        };
         ChangePasswordRequest: {
             current_password: string;
             new_password: string;
+        };
+        ChangeRef: {
+            number: number;
+            url: string;
+        };
+        ChangeRunList: {
+            default_mode: "automatic" | "manual";
+            items: components["schemas"]["ChangeRunView"][];
+        };
+        ChangeRunRequest: {
+            mode?: ("automatic" | "manual") | null;
+            overlay?: string | null;
+            release: boolean;
+            scope?: string | null;
+        };
+        ChangeRunView: {
+            id: string;
+            mode: "automatic" | "manual";
+            status: "queued" | "running" | "waiting_ci" | "releasing" | "deploying" | "open" | "blocked" | "failed" | "done";
+            reason?: string | null;
+            title: string;
+            overlay?: string | null;
+            files: string[];
+            base: string;
+            branch: string;
+            head_sha: string;
+            merge_sha: string;
+            issue?: components["schemas"]["ChangeRef"] | null;
+            pull_request?: components["schemas"]["ChangeRef"] | null;
+            release: boolean;
+            scope?: string | null;
+            release_tag?: string | null;
+            release_job?: string | null;
+            deploy_job?: string | null;
+            mergeable: boolean;
+            events: components["schemas"]["ChangeEvent"][];
+            created_at: string;
+            finished_at?: string | null;
         };
         Changes: {
             files: string[];
@@ -10505,6 +10622,208 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_runs_api_v1_projects__project_id__apps__app_id__change_runs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRunList"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_change_run_api_v1_projects__project_id__apps__app_id__change_runs_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeRunRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRunView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_run_api_v1_projects__project_id__apps__app_id__change_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRunView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    merge_change_run_api_v1_projects__project_id__apps__app_id__change_runs__run_id__merge_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeMergeRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeMerge"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_flow_api_v1_settings_change_flow_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeFlowSetting"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_change_flow_api_v1_settings_change_flow_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeFlowSetting"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeFlowSetting"];
+                };
             };
             422: {
                 headers: {

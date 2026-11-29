@@ -2,6 +2,7 @@ import type { Schemas } from "./api";
 import { serviceAccess } from "./api/access";
 import { ai } from "./api/ai";
 import { aiFix } from "./api/ai-fix";
+import { changeRuns } from "./api/change-runs";
 import { instance } from "./api/instance";
 import { integrations } from "./api/integrations";
 import { jobs } from "./api/jobs";
@@ -40,6 +41,10 @@ export type DeployTargetList = Schemas["DeployTargetList"];
 export type DeployTargetRow = Schemas["DeployTargetRow"];
 export type DeployKindRow = Schemas["DeployKindRow"];
 export type DeployTargetRequest = Schemas["DeployTargetRequest"];
+export type ChangeRunRow = Schemas["ChangeRunView"];
+export type ChangeRunList = Schemas["ChangeRunList"];
+export type ChangeMergeRow = Schemas["ChangeMerge"];
+export type ChangeMode = Schemas["ChangeFlowSetting"]["mode"];
 
 export type AccessAudit = Schemas["Audit"];
 export type ServiceAuditRow = Schemas["ServiceAudit"];
@@ -47,4 +52,4 @@ export type AccessWho = Schemas["Who"];
 export type AccessPlan = Schemas["Plan"];
 export type AccessChange = Schemas["Change"];
 
-export const v1 = { ...ai, ...aiFix, ...organization, ...projects, ...integrations, ...instance, ...jobs, ...serviceAccess, ...rollout };
+export const v1 = { ...ai, ...aiFix, ...changeRuns, ...organization, ...projects, ...integrations, ...instance, ...jobs, ...serviceAccess, ...rollout };
