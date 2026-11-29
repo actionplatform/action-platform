@@ -63,6 +63,7 @@ class Vulnerability(Open):
     cvss: float | None = None
     summary: str = ""
     direct: bool = False
+    scope: str = "unknown"
     fixed_in: str | None = None
     in_production: bool = False
     first_seen: UtcDateTime

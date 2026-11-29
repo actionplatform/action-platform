@@ -440,7 +440,8 @@ class FixPromptTest(SecurityCase):
         self.assertIn("The first 20 packages (39 vulnerabilities) are in full", text)
         self.assertIn("### Remaining packages", text)
         self.assertIn(
-            "| lib29 | npm | 2.0.0 | medium | CVE-2026-0058, CVE-2026-0059 |", text
+            "| lib29 | npm | unknown | 2.0.0 | medium | CVE-2026-0058, CVE-2026-0059 |",
+            text,
         )
         self.assertIn("### 1. axios (npm)", text)
         full = text.split("### Remaining packages")[0]

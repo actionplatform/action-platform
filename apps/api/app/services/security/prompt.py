@@ -31,6 +31,11 @@ MANAGERS = {
     "poetry.lock": "poetry",
     "uv.lock": "uv",
 }
+SCOPES = {
+    "runtime": "runtime dependency",
+    "dev": "dev dependency only; it does not run in production",
+    "unknown": "unknown; the lockfile does not say runtime or dev",
+}
 SECTIONS = (
     (
         "Go",
@@ -150,6 +155,15 @@ def _next_step(app: dict[str, Any]) -> str:
         return f"fixed on the default branch: cut a release, then deploy it to {scopes}"
 
     return "fix it on the default branch"
+
+
+def _scope_of(items: Sequence[dict[str, Any]]) -> str:
+    scopes = {i["scope"] for i in items}
+
+    if "runtime" in scopes:
+        return "runtime"
+
+    return "dev" if scopes == {"dev"} else "unknown"
 
 
 def _compact(text: str, limit: int = 240) -> str:
@@ -319,7 +333,8 @@ class FixPrompt:
             "Action Platform manages a project made of apps (repositories), each with git-flow rules, releases and deployments to scopes (environments such as dev, staging, prod). Its Security tab scans the lockfiles of every app, on the default branch and in the release each scope runs, against OSV.dev, and lists open vulnerabilities. This brief is generated from that list.",
             "",
             f"- Data source: OSV.dev. Last scan: {_day(scanned_at)}.",
-            "- In production: the vulnerable package version is in the release a production scope currently runs. Fix first.",
+            "- In production: the vulnerable package version is a runtime dependency in the release a production scope currently runs. Fix first.",
+            "- Scope: runtime (the app ships it), dev (only devDependencies or a development group pulls it in: it never runs in production, fix it after the runtime ones) or unknown (the lockfile does not say).",
             "- Fix available: OSV publishes a version that is not affected. Without one, nothing can be bumped.",
             "- Direct: the app declares the package itself; bump it in the manifest. Transitive: another dependency pulls it in; the dependency path shows who.",
             "- Severity comes from the advisory (critical, high, medium, low); CVSS is the 0-10 score when published. Fix in that order, production first.",
@@ -393,14 +408,14 @@ class FixPrompt:
             out += [
                 "### Remaining packages",
                 "",
-                "| Package | Ecosystem | Fix | Severity | Vulnerabilities |",
-                "|---|---|---|---|---|",
+                "| Package | Ecosystem | Scope | Fix | Severity | Vulnerabilities |",
+                "|---|---|---|---|---|---|",
             ]
 
             for bump in rest:
                 ids = ", ".join(i["id"] for i in bump.items)
                 out.append(
-                    f"| {bump.package} | {bump.ecosystem} | {bump.fixed_in or 'none'} | {bump.lead['severity']} | {ids} |"
+                    f"| {bump.package} | {bump.ecosystem} | {_scope_of(bump.items)} | {bump.fixed_in or 'none'} | {bump.lead['severity']} | {ids} |"
                 )
 
             out.append("")
@@ -458,6 +473,10 @@ class FixPrompt:
 
         return out
 
+    @staticmethod
+    def _scope(items: Sequence[dict[str, Any]]) -> str:
+        return f"- Scope: {SCOPES[_scope_of(items)]}"
+
     def _one(
         self, n: int, item: dict[str, Any], facts: dict[str, AppFacts]
     ) -> list[str]:
@@ -475,6 +494,7 @@ class FixPrompt:
             if item["fixed_in"]
             else "- Fixed in: no fixed version published"
         )
+        out.append(self._scope([item]))
         out.append("- Where:")
         out += self._where(item, facts)
 
@@ -509,6 +529,7 @@ class FixPrompt:
             f"- Fixed in: {bump.fixed_in}"
             if bump.fixed_in
             else "- Fixed in: no fixed version published for some or all of them",
+            self._scope(bump.items),
             "- Where:",
         ]
         out += self._where(lead, facts)

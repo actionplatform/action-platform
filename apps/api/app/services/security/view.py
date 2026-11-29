@@ -37,6 +37,7 @@ BOTS = ("dependabot", "renovate")
 FIX_BRANCH = re.compile(r"^bugfix/\d{8}-security-[A-Za-z0-9._-]+$")
 FILTERS = ("all", "prod", "fixable", "fixed")
 STATUSES = ("open", "fix_merged", "released", "fixed")
+RUNTIME, DEV, UNKNOWN = "runtime", "dev", "unknown"
 HISTORY = timedelta(days=90)
 
 
@@ -100,8 +101,10 @@ class SecurityView:
     def _in_production(
         self, row: VulnerabilityFinding, production: dict[str, set[str]]
     ) -> bool:
-        return row.ref_kind == "scope" and row.ref_name in production.get(
-            row.app_id, set()
+        return (
+            row.ref_kind == "scope"
+            and row.dev is not True
+            and row.ref_name in production.get(row.app_id, set())
         )
 
     def _risks(self, project: Project, at: datetime) -> list[AcceptedRisk]:
@@ -170,6 +173,7 @@ class SecurityView:
         items.sort(
             key=lambda i: (
                 not i["in_production"],
+                i["scope"] == DEV,
                 i["fixed_in"] is None,
                 _rank(i["severity"]),
                 i["first_seen"],
@@ -316,6 +320,7 @@ class SecurityView:
             "cvss": max((r.score for r in rows if r.score is not None), default=None),
             "summary": sample.summary,
             "direct": any(r.direct for r in rows),
+            "scope": scope_of(rows),
             "fixed_in": group.fixed_in,
             "in_production": any(self._in_production(r, production) for r in rows),
             "first_seen": group.first_seen,
@@ -513,6 +518,17 @@ class SecurityView:
     def revoke(self, project: Project, vuln_id: str, app_id: str | None) -> None:
         if not self.store.revoke(project.id, vuln_id, app_id):
             raise NotFound("no accepted risk for this vulnerability")
+
+
+def scope_of(rows: Sequence[VulnerabilityFinding]) -> str:
+    """`runtime` when any copy is a runtime dependency, `dev` when every copy is a development one, else `unknown`."""
+    if any(r.dev is False for r in rows):
+        return RUNTIME
+
+    if rows and all(r.dev is True for r in rows):
+        return DEV
+
+    return UNKNOWN
 
 
 def _accepted(

@@ -6,7 +6,12 @@ import json
 import re
 from typing import Any
 
-from action_platform.core.vulnerabilities.packages import NPM, Package, from_graph
+from action_platform.core.vulnerabilities.packages import (
+    NPM,
+    Package,
+    dev_by_reach,
+    from_graph,
+)
 
 DEPENDENCY_TABLES = (
     "dependencies",
@@ -14,6 +19,8 @@ DEPENDENCY_TABLES = (
     "optionalDependencies",
     "peerDependencies",
 )
+RUNTIME_TABLES = ("dependencies", "optionalDependencies", "peerDependencies")
+DEV_TABLE = "devDependencies"
 _MODULES = "node_modules/"
 
 
@@ -41,6 +48,14 @@ def manifest_ranges(package_json: str | None) -> dict[str, str] | None:
             out.setdefault(name, str(spec))
 
     return out
+
+
+def dev_names(package_json: str | None) -> set[str]:
+    """The names package.json lists only under devDependencies."""
+    data = _json(package_json)
+    runtime = {n for t in RUNTIME_TABLES for n in data.get(t) or {}}
+
+    return {n for n in data.get(DEV_TABLE) or {} if n not in runtime}
 
 
 def _name_at(location: str) -> str:
@@ -72,6 +87,7 @@ def _flatten_v1(tree: dict[str, Any], base: str, out: dict[str, Any]) -> None:
         out[location] = {
             "version": entry.get("version"),
             "dependencies": entry.get("requires") or {},
+            "dev": bool(entry.get("dev")),
         }
         _flatten_v1(entry.get("dependencies") or {}, location, out)
 
@@ -90,6 +106,7 @@ def package_lock(
 
     nodes: dict[str, tuple[str, str]] = {}
     edges: dict[str, list[str]] = {}
+    dev: dict[str, bool] = {}
     workspaces = [k for k in packages if not k.startswith(_MODULES)]
     roots: list[str] = []
 
@@ -114,10 +131,11 @@ def package_lock(
                 str(entry["version"]),
             )
             edges[location] = children
+            dev[location] = bool(entry.get("dev"))
 
     known = bool(packages.get("")) or len(workspaces) > 1
 
-    return from_graph(NPM, path, nodes, edges, roots if known else None)
+    return from_graph(NPM, path, nodes, edges, roots if known else None, dev)
 
 
 _PEER = re.compile(r"\(.*$")
@@ -234,16 +252,22 @@ def pnpm_lock(path: str, text: str, package_json: str | None = None) -> list[Pac
         )
 
     importers = tree.get("importers") or {".": tree}
-    roots = [
-        f"{name}@{version}"
-        for importer in importers.values()
-        if isinstance(importer, dict)
-        for table in DEPENDENCY_TABLES
-        for name, value in (importer.get(table) or {}).items()
-        if (version := _pnpm_version(value)) is not None
-    ]
 
-    return from_graph(NPM, path, nodes, edges, roots)
+    def roots_of(tables: tuple[str, ...]) -> list[str]:
+        return [
+            f"{name}@{version}"
+            for importer in importers.values()
+            if isinstance(importer, dict)
+            for table in tables
+            for name, value in (importer.get(table) or {}).items()
+            if (version := _pnpm_version(value)) is not None
+        ]
+
+    runtime, dev = roots_of(RUNTIME_TABLES), roots_of((DEV_TABLE,))
+
+    return from_graph(
+        NPM, path, nodes, edges, runtime + dev, dev_by_reach(edges, runtime, dev)
+    )
 
 
 def _descriptor_name(descriptor: str) -> str:
@@ -314,6 +338,8 @@ def yarn_lock(path: str, text: str, package_json: str | None = None) -> list[Pac
     edges: dict[int, list[int]] = {}
     roots: list[int] = []
     workspace = False
+    only_dev = dev_names(package_json) if package_json is not None else set()
+    dev_roots: set[int] = set()
 
     for index, (descriptors, entry) in enumerate(entries):
         children = [
@@ -325,6 +351,14 @@ def yarn_lock(path: str, text: str, package_json: str | None = None) -> list[Pac
         if any("@workspace:" in d for d in descriptors):
             workspace = True
             roots += children
+
+            if any(d.endswith("@workspace:.") for d in descriptors):
+                dev_roots |= {
+                    found
+                    for name, spec in entry["dependencies"].items()
+                    if name in only_dev and (found := find(name, spec)) is not None
+                }
+
             continue
 
         if entry["version"] and descriptors:
@@ -339,7 +373,19 @@ def yarn_lock(path: str, text: str, package_json: str | None = None) -> list[Pac
             for name, spec in ranges.items()
             if (found := find(name, spec)) is not None
         ]
+        dev_roots = {
+            found
+            for name, spec in ranges.items()
+            if name in only_dev and (found := find(name, spec)) is not None
+        }
 
     known = workspace or ranges is not None
 
-    return from_graph(NPM, path, nodes, edges, roots if known else None)
+    if not known:
+        return from_graph(NPM, path, nodes, edges, None)
+
+    runtime = [r for r in roots if r not in dev_roots]
+
+    return from_graph(
+        NPM, path, nodes, edges, roots, dev_by_reach(edges, runtime, dev_roots)
+    )

@@ -62,6 +62,7 @@ class VulnerabilityFinding(Base):
     package_version: Mapped[str] = mapped_column(SHORT, nullable=False)
     manifest: Mapped[str] = mapped_column(Text, nullable=False, default="")
     direct: Mapped[bool | None] = mapped_column(Boolean)
+    dev: Mapped[bool | None] = mapped_column(Boolean)
     dep_path: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     vuln_id: Mapped[str] = mapped_column(SHORT, nullable=False)
     osv_id: Mapped[str] = mapped_column(SHORT, nullable=False)
