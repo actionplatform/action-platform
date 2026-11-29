@@ -158,6 +158,8 @@ SHAPES.update(
         },
         "import_organization": QUEUED,
         "preview_install": QUEUED,
+        "start_ai_task": {"job_id": "j9", "task": "adoption"},
+        "ai_task_job": {"job_id": "j9", "task": "adoption", "status": "queued"},
         "install_plan": {"job": "j1", "apps": []},
     }
 )
@@ -543,6 +545,20 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         {},
     ),
     ("install_plan", {"project": "shop"}, "install_plan", ("p1", None, None), {}),
+    (
+        "suggest_adoption",
+        {"id": "a1"},
+        "start_ai_task",
+        ("p1", "d1", "adoption", {}, None),
+        {},
+    ),
+    (
+        "suggest_adoption",
+        {"id": "a1", "job": "j9"},
+        "ai_task_job",
+        ("p1", "d1", "j9", None),
+        {},
+    ),
     (
         "install_plan",
         {"project": "shop", "job": "j1", "organization": "acme"},
@@ -1231,6 +1247,7 @@ CONCERNS = {
         "adoption_prompt",
         "preview_install",
         "install_plan",
+        "suggest_adoption",
     },
     "matrix": {"list_matrix", "template_prompt"},
     "access": {

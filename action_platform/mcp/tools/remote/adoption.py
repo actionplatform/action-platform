@@ -167,6 +167,24 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.install_plan(row.id, job, organization or org_of(row))
 
+    @tool(mcp, annotations=REACHES_OUT)
+    def suggest_adoption(
+        id: AppId,
+        job: Annotated[
+            str | None,
+            Field(
+                description="Id of a suggestion job this tool started; without it a new one starts"
+            ),
+        ] = None,
+    ) -> schemas.AiTaskStarted | schemas.AiTaskJob:
+        """Ask the organization's AI provider (Settings, AI; refused while it is off) to read the app's existing CI (Jenkinsfile, .gitlab-ci.yml, .github/workflows, bitbucket-pipelines.yml), build manifests and platform.toml through the code host and propose its install settings (needs project.manage). Without `job` it starts the suggestion and answers its job id; follow it with job_status, then call again with `job`. The proposal has type, language and ci (each with why, confidence and the files it cites), deploy targets, build commands and how each existing CI job maps to the platform's checks or stays as it is; `dropped` lists what the platform's check refused and why. Nothing is applied: show it to the user, and pass the type, language and ci they accept to preview_install as `overrides`."""
+        project, app = app_in_project(remote, id)
+
+        if job:
+            return remote.ai_task_job(project.id, app.id, job, org_of(project))
+
+        return remote.start_ai_task(project.id, app.id, "adoption", {}, org_of(project))
+
     @tool(mcp, annotations=READ_ONLY)
     def list_import_organizations(
         host: HostId, organization: OrgId = None

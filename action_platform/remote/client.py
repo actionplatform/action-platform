@@ -28,6 +28,7 @@ from action_platform.remote.credentials import Credentials, load, save
 from action_platform.remote.resources import (
     AccessAPI,
     AdoptionAPI,
+    AiAPI,
     AppsAPI,
     CiAPI,
     ConfigurationAPI,
@@ -145,6 +146,7 @@ class Remote(
     SecurityAPI,
     ConnectionsAPI,
     AdoptionAPI,
+    AiAPI,
     MatrixAPI,
     DirectoryAPI,
     AccessAPI,
