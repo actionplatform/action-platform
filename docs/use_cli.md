@@ -45,6 +45,7 @@ action-platform branch feature 42 login --from origin/develop   # create it from
 action-platform branch feature 42 login --worktree ../wt-42     # create it in a new git worktree; the current checkout stays as it is
 action-platform gitflow [--install-hooks]         # audit current branch + commits
 action-platform pr [--draft] [--dry-run]          # pull request: target from the rules, body from the commits
+action-platform pr [--body text]                  # again on a branch with an open pull request: pushes the new commits (never forced), reports it; --body replaces its description
 action-platform merge 42 [--app id|name] [--merge] # on the hosted platform: the gates and the method; --merge merges
 ```
 
