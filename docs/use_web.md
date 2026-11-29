@@ -138,6 +138,14 @@ Every pipeline of the app, read live from its CI with the platform's own credent
 
 A part the CI cannot answer is not shown. Logs, tests and artifacts are passed through, never stored; known secret shapes (tokens, keys, `Authorization` headers) are masked on the way, on top of what the CI masks.
 
+A failed run carries **Copy prompt** and, when the organization enabled AI (Settings → AI) and you have `app.flow`, **Fix with AI**: see [Fix with AI](#fix-with-ai).
+
+### Fix with AI
+
+The organization's AI agent works on what the platform cannot fix by itself: a failed pipeline run, and on the project's Security tab a vulnerability without a fixed version or in an ecosystem the dependency bump does not handle (shown on the finding), or what **Open fix PR** left unfixed (shown in its dialog). The button needs `app.flow` and AI enabled for the organization.
+
+The agent starts from the same brief **Copy prompt** gives, in a sandbox on the platform's worker: it reads and edits the app's files and runs only the app's own install, build, test and lint commands and its package manager's relock. The dialog follows its log live and has **Stop**. When it finishes, the platform runs the app's tests itself and opens a pull request only when they pass, on a `bugfix/<date>-ai-…` branch through its git-flow checks; the pull request goes through CI and review like any other, and the platform never merges or deploys it. Otherwise the dialog says why no pull request was opened, with the test output. **Transcript** opens `…/apps/<app>/ai-fix/<job>`: the model, branch, sandbox, turns and tokens, and every model turn and tool call with secrets masked. The tokens count against the organization's monthly AI limit.
+
 ### Activity
 
 What happened to the app, newest first, the same events as the organization's [activity](#dashboard) for this app alone. Nothing is opened or started from here. Filters: **All**, **Releases** and **Deployments** (the latest fifty events of the kind), and **Branch protection**: the rules applied on the code host, a drift put back by the hourly check (what differed and, when the host says, who changed it) or a refusal with its reason. CI runs are on [Pipelines](#pipelines); the page links there.
