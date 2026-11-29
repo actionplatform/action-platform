@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.flow import gitflow
 from action_platform.core.vulnerabilities.engines import dropped
-from action_platform.core.vulnerabilities.packages import compare
+from action_platform.core.vulnerabilities.packages import compare, major_line
 from action_platform.core.vulnerabilities.toolchain import Toolchain
 from app.core.db.models import App, Project
 from app.core.errors import Invalid, NotFound
@@ -226,6 +226,55 @@ def _toolchain_lines(f: AppFacts) -> list[str]:
             )
 
     return out
+
+
+def _line(version: str) -> str:
+    line = major_line(version)
+
+    return ".".join(map(str, line)) + ".x"
+
+
+def per_version(items: Sequence[dict[str, Any]]) -> list[tuple[str, str | None]]:
+    """Each installed version and the version that fixes every listed vulnerability of it."""
+    found: dict[str, str | None] = {}
+    missing: set[str] = set()
+
+    for item in items:
+        for installed, fix in (item.get("fixes") or {}).items():
+            if fix is None:
+                missing.add(installed)
+                continue
+
+            known = found.get(installed)
+            found[installed] = (
+                fix if known is None or compare(fix, known) > 0 else known
+            )
+
+    for installed in missing:
+        found.setdefault(installed, None)
+
+    return sorted(found.items(), key=cmp_to_key(lambda a, b: compare(a[0], b[0])))
+
+
+def _split(pairs: list[tuple[str, str | None]]) -> bool:
+    """Whether one fixed version for every copy would hide a fix inside an installed major line."""
+    targets = {fix for _, fix in pairs if fix}
+
+    return len(targets) > 1 or any(
+        fix and major_line(fix) != major_line(installed) for installed, fix in pairs
+    )
+
+
+def _pair(installed: str, fix: str | None) -> str:
+    if fix is None:
+        return f"{installed} → no fixed version"
+
+    if major_line(fix) == major_line(installed):
+        return f"{installed} → {fix} (same major line)"
+
+    return (
+        f"{installed} → {fix} (new major: OSV lists no fix inside {_line(installed)})"
+    )
 
 
 class FixPrompt:
@@ -532,11 +581,7 @@ class FixPrompt:
             out.append(f"- Also known as: {', '.join(item['aliases'])}")
 
         out.append(f"- Installed: {', '.join(item['versions'])}")
-        out.append(
-            f"- Fixed in: {item['fixed_in']}"
-            if item["fixed_in"]
-            else "- Fixed in: no fixed version published"
-        )
+        out.append(self._fixed_in([item], item["fixed_in"]))
         out.append(self._scope([item]))
         out.append("- Where:")
         out += self._where(item, facts)
@@ -551,7 +596,7 @@ class FixPrompt:
         links = [f"{OSV}{item['id']}"]
         links += [r for r in item["references"] if r not in links][:3]
         out += [f"- Reference: {r}" for r in links]
-        out.append(f"- Action: {self._action(item)}")
+        out.append(f"- Action: {self._action(item, [item])}")
         out.append("")
 
         return out
@@ -607,7 +652,39 @@ class FixPrompt:
 
         return out
 
-    def _action(self, item: dict[str, Any]) -> str:
+    @staticmethod
+    def _fixed_in(items: Sequence[dict[str, Any]], highest: str | None) -> str:
+        pairs = per_version(items)
+
+        if pairs and _split(pairs):
+            return f"- Fixed in, per installed version: {'; '.join(_pair(*p) for p in pairs)}"
+
+        if highest:
+            return f"- Fixed in: {highest}"
+
+        if len(items) > 1:
+            return "- Fixed in: no fixed version published for some or all of them"
+
+        return "- Fixed in: no fixed version published"
+
+    def _action(
+        self, item: dict[str, Any], items: Sequence[dict[str, Any]] = ()
+    ) -> str:
+        pairs = per_version(items or [item])
+
+        if item["fixed_in"] is not None and pairs and _split(pairs):
+            moves = ", ".join(f"{a} → {b}" for a, b in pairs if b)
+            cross = [a for a, b in pairs if b and major_line(a) != major_line(b)]
+            text = f"bump each installed copy of `{item['package']}` inside its own major line: {moves}."
+
+            if len({b for _, b in pairs if b}) > 1:
+                text += " Pin each copy through the parent that pulls it in, not one override that forces every copy to the highest fix."
+
+            if cross:
+                text += f" No fix exists inside the major line of {', '.join(cross)}: that move is a major bump, check the changelog and say so in the PR."
+
+            return text
+
         if item["fixed_in"] is None:
             return f"no fixed version exists. Do not guess: recommend accepting the risk in the platform or replacing `{item['package']}`, and say so in the PR or issue."
 
@@ -621,9 +698,7 @@ class FixPrompt:
         out = [
             f"### {n}. {bump.package} ({bump.ecosystem}), {lead['severity']}, {len(bump.items)} vulnerabilities",
             f"- Installed: {', '.join(versions)}",
-            f"- Fixed in: {bump.fixed_in}"
-            if bump.fixed_in
-            else "- Fixed in: no fixed version published for some or all of them",
+            self._fixed_in(bump.items, bump.fixed_in),
             self._scope(bump.items),
             "- Where:",
         ]
@@ -641,7 +716,7 @@ class FixPrompt:
                 f"- {item['id']}{aka}, {item['severity']}{cvss}, {fix}: {compact(item['summary'], 140)} {OSV}{item['id']}"
             )
 
-        out.append(f"- Action: {self._action(lead)}")
+        out.append(f"- Action: {self._action(lead, bump.items)}")
         out.append("")
 
         return out
@@ -698,7 +773,7 @@ class FixPrompt:
             if (name := p.rsplit("/", 1)[-1]) in MANAGERS
         }
         out = [
-            "General: change the smallest thing that removes the vulnerability. Stay inside the semver-compatible range when you can. Never bump a major version silently: if the fix needs one, say so in the PR description and check the changelog for breaking changes. Regenerate the lockfile with the package manager, never edit it by hand. Re-read the lockfile afterwards: every installed copy of the package must be at the fixed version or later.",
+            "General: change the smallest thing that removes the vulnerability. Stay inside the semver-compatible range when you can: when the installed major line has a fixed release, use it before a newer major. Never bump a major version silently: if the fix needs one, say so in the PR description and check the changelog for breaking changes. Regenerate the lockfile with the package manager, never edit it by hand. Re-read the lockfile afterwards: every installed copy of the package must be at the fixed version or later.",
             "",
         ]
 

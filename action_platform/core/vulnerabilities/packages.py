@@ -99,6 +99,16 @@ def version_key(version: str) -> tuple[tuple[int, int, str], ...]:
     )
 
 
+def major_line(version: str) -> tuple[int, ...]:
+    """The release line semver keeps compatible: the major, or `0.minor` below 1.0."""
+    numbers = [
+        int(t) for t in _TOKEN.findall(version.strip().removeprefix("v")) if t.isdigit()
+    ]
+    numbers += [0] * (2 - len(numbers))
+
+    return (numbers[0],) if numbers[0] else (0, numbers[1])
+
+
 def compare(a: str, b: str) -> int:
     left, right = list(version_key(a)), list(version_key(b))
     size = max(len(left), len(right))
