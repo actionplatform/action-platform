@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from action_platform.core.flow.local.git import check_ref
 from action_platform.core.flow.local.repo.runner import GitCommands
 
@@ -61,3 +63,28 @@ class Branches(GitCommands):
     def checkout_tracking(self, branch: str, remote: str = "origin") -> None:
         name = check_ref(branch)
         self.attempt(["checkout", "--quiet", "-B", name, f"{remote}/{name}"])
+
+    def create_branch(self, name: str, start: str) -> None:
+        """A new branch at `start`, checked out, tracking nothing."""
+        self.run(["checkout", "--no-track", "-b", check_ref(name), check_ref(start)])
+
+    def add_worktree(self, path: Path, name: str, start: str) -> None:
+        """A new branch at `start`, checked out in a new worktree at `path`, tracking nothing."""
+        self.run(
+            [
+                "worktree",
+                "add",
+                "--no-track",
+                "-b",
+                check_ref(name),
+                "--",
+                str(path),
+                check_ref(start),
+            ]
+        )
+
+    def common_dir(self) -> Path:
+        """The git directory shared by every worktree of this repository."""
+        found = Path(self.run(["rev-parse", "--git-common-dir"]))
+
+        return found if found.is_absolute() else self.path / found
