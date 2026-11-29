@@ -1,7 +1,10 @@
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 
+from app.api.dependencies.briefs import brief_answer
+from app.schemas.briefs import BriefView
 from app.schemas.templates import GitflowRules, Matrix, SourcesRequest, Version
 from app.services.templates import CatalogService
+from app.services.templates.prompt import TemplatePrompt
 
 router = APIRouter(prefix="/api", tags=["catalog"])
 service = CatalogService()
@@ -35,3 +38,20 @@ def matrix_with_sources(
 @router.get("/gitflow/rules")
 def gitflow_rules() -> GitflowRules:
     return service.gitflow_rules()
+
+
+@router.get(
+    "/templates/prompt",
+    response_model=BriefView,
+    responses={200: {"content": {"text/markdown": {}}}},
+)
+def template_prompt(
+    request: Request,
+    type: str = Query(max_length=255),
+    template: str = Query(max_length=255),
+    stack: str = Query("", max_length=255),
+):
+    """A self-contained Markdown brief that makes a coding agent create an app from one template and take its first release to a scope: text/markdown, or `{markdown}` when the caller accepts JSON."""
+    markdown = TemplatePrompt(service).build(type, template, stack)
+
+    return brief_answer(request, markdown, BriefView)

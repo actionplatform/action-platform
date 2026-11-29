@@ -3,7 +3,7 @@
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { type ReactNode, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Dialog } from "@/components/ui/dialog";
@@ -13,6 +13,7 @@ import { BrandIcon } from "@/components/ui/brand-icon";
 import { typeIcon } from "@/lib/catalog";
 import { cn } from "@/lib/utils";
 import type { TemplateItem } from "./template-item";
+import { canPrompt, TemplatePromptButton } from "./template-prompt";
 
 export function TemplateLogo({ item, className }: { item: TemplateItem; className?: string }) {
   const Fallback = typeIcon(item.plain ? "repos" : item.type);
@@ -81,7 +82,7 @@ export function TemplateCard({ item, targets }: { item: TemplateItem; targets: O
     <>
       <div className="flex items-start gap-3">
         <TemplateLogo item={item} />
-        <div className="min-w-0 flex-1">
+        <div className={cn("min-w-0 flex-1", canPrompt(item) && "pr-24")}>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <h3 className="truncate font-mono text-base font-semibold leading-6">{item.name}</h3>
             {item.isDefault && <Badge tone="inverse" className="h-5 px-2 md:h-6 md:px-[9px]">Default</Badge>}
@@ -104,8 +105,11 @@ export function TemplateCard({ item, targets }: { item: TemplateItem; targets: O
 
   const className = "group flex flex-col rounded-lg border border-border bg-surface p-4 md:min-h-[164px] transition-[background-color,border-color,transform] duration-150 ease-out hover:-translate-y-px hover:border-border-hover hover:bg-[#141414] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/[0.18]";
 
-  if (item.href) return <Link href={item.href} aria-label={`Use the ${item.name} template`} className={className}>{body}</Link>;
-  if (item.type !== "cloud" || targets.length === 0) return <article aria-label={item.name} className={className}>{body}</article>;
+  const prompt = canPrompt(item);
+  const withPrompt = (card: ReactNode) => (prompt ? <div className="relative flex flex-col">{card}<div className="absolute right-11 top-3.5"><TemplatePromptButton item={item} /></div></div> : card);
+
+  if (item.href) return withPrompt(<Link href={item.href} aria-label={`Use the ${item.name} template`} className={cn(className, prompt && "flex-1")}>{body}</Link>);
+  if (item.type !== "cloud" || targets.length === 0) return withPrompt(<article aria-label={item.name} className={cn(className, prompt && "flex-1")}>{body}</article>);
   return (
     <>
       <button type="button" aria-label={`Apply the ${item.name} overlay`} onClick={() => setOpen(true)} className={cn(className, "text-left")}>{body}</button>
@@ -133,12 +137,16 @@ export function TemplateListItem({ item, targets }: { item: TemplateItem; target
         {item.language ?? "—"}
       </div>
       <div className="hidden w-20 shrink-0 md:block">{item.isDefault && <Badge tone="inverse" className="h-5 px-2">Default</Badge>}</div>
+      {canPrompt(item) && <div aria-hidden className="hidden w-28 shrink-0 md:block" />}
       <ArrowUpRight className="size-[17px] shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" strokeWidth={1.75} />
     </>
   );
   const className = "group flex h-[72px] items-center gap-4 px-4 transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:bg-surface-hover";
-  if (item.href) return <Link href={item.href} aria-label={`Use the ${item.name} template`} className={className}>{body}</Link>;
-  if (item.type !== "cloud" || targets.length === 0) return <div className={className}>{body}</div>;
+  const prompt = canPrompt(item);
+  const withPrompt = (row: ReactNode) => (prompt ? <div className="relative">{row}<div className="absolute right-12 top-1/2 hidden -translate-y-1/2 md:block"><TemplatePromptButton item={item} /></div></div> : row);
+
+  if (item.href) return withPrompt(<Link href={item.href} aria-label={`Use the ${item.name} template`} className={className}>{body}</Link>);
+  if (item.type !== "cloud" || targets.length === 0) return withPrompt(<div className={className}>{body}</div>);
   return (
     <>
       <button type="button" aria-label={`Apply the ${item.name} overlay`} onClick={() => setOpen(true)} className={cn(className, "w-full text-left")}>{body}</button>

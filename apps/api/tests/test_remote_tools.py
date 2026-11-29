@@ -823,6 +823,28 @@ class SecurityToolsTest(RemoteToolsCase):
         self.assertIn("## Rules you must follow", text)
         self.assertIn("Nothing to fix", text)
 
+    def test_the_template_prompt_is_the_markdown_of_the_catalog(self):
+        from app.services.templates import published, service as catalog
+        from tests.test_template_prompt import INDEX
+
+        self.delenv("ACTION_PLATFORM_TEMPLATES")
+        fake = published.TemplatesIndex("https://example.com/index.json", ttl=600)
+        fake.cached = INDEX
+        fake.fetched_at = 10**12
+        self.patch(catalog, "index", fake)
+        server = self.server("read")
+
+        text = self.call(
+            server, "template_prompt", type="web", template="fastapi", stack="python"
+        )
+
+        self.assertIn("# Create an app from the fastapi template", text)
+        self.assertIn("## First release and deploy", text)
+        self.assertIn(
+            "not found",
+            self.refused(server, "template_prompt", type="web", template="nope"),
+        )
+
     def test_open_the_fix_pull_request_queues_the_job(self):
         self.register()
         server = self.server()

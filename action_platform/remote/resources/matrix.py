@@ -18,3 +18,10 @@ class MatrixAPI(Resource):
 
     def version(self) -> Version:
         return _as(Version, self._call("GET", "version"))
+
+    def template_prompt(self, type_: str, template: str, stack: str = "") -> str:
+        body = self._call(
+            "GET", "templates/prompt", type=type_, template=template, stack=stack
+        )
+
+        return str((body or {}).get("markdown", ""))

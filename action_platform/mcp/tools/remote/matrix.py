@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
+
+from pydantic import Field
 
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import READ_ONLY, tool
@@ -20,3 +22,14 @@ def register(mcp: Any, remote: Remote) -> None:
         init_app, set_cloud and add_service.
         """
         return remote.matrix()
+
+    @tool(mcp, annotations=READ_ONLY)
+    def template_prompt(
+        type: Annotated[str, Field(description="Project type from list_matrix")],
+        template: Annotated[str, Field(description="Template name from list_matrix")],
+        stack: Annotated[
+            str, Field(description="Stack of the template; empty when it has none")
+        ] = "",
+    ) -> str:
+        """The Markdown brief that makes any coding agent create an app from one template and take its first release to a scope: what the template is and generates (from the catalog's metadata), the options of init_app with defaults and choices, the CI it ships, and the first release and deploy steps through the platform's tools. Same data as the Templates screen; paste it into any agent terminal or follow it yourself."""
+        return remote.template_prompt(type, template, stack)
