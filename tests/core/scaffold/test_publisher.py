@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import sys
+import unittest
+
 from action_platform.core.exception import TemplateError
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.scaffold import publisher
@@ -82,7 +85,6 @@ class InitializeExecutableTest(TempCase):
 
     def test_scripts_are_committed_executable(self):
         self.write("manage.py", b"#!/usr/bin/env python\nprint(1)\n")
-        self.write("bin/run", b"echo hi\n", 0o755)
         self.write("README.md", b"# demo\n")
         self.write("src/main.rs", b"#![allow(dead_code)]\nfn main() {}\n")
         self.write("empty", b"")
@@ -91,10 +93,17 @@ class InitializeExecutableTest(TempCase):
 
         modes = self.modes()
         self.assertEqual(modes["manage.py"], "100755")
-        self.assertEqual(modes["bin/run"], "100755")
         self.assertEqual(modes["README.md"], "100644")
         self.assertEqual(modes["src/main.rs"], "100644")
         self.assertEqual(modes["empty"], "100644")
+
+    @unittest.skipIf(sys.platform == "win32", "no mode bits on Windows")
+    def test_an_executable_bit_on_disk_is_kept(self):
+        self.write("bin/run", b"echo hi\n", 0o755)
+
+        publisher.Publisher(self.tmp_path).initialize()
+
+        self.assertEqual(self.modes()["bin/run"], "100755")
 
     def test_executable_files_skips_symlinks_and_tracked_executables(self):
         self.write("a.sh", b"#!/bin/sh\n", 0o644)
