@@ -250,7 +250,9 @@ class CiFollowsTheRemoteTest(TempCase):
         plan = installer.install(repo, ci="jenkins")
 
         self.assertEqual(plan.language, "kotlin")
-        self.assertIn('language = "kotlin"', (repo / "platform.toml").read_text())
+        self.assertIn(
+            'language = "kotlin"', (repo / "platform.toml").read_text(encoding="utf-8")
+        )
         self.assertIn(".code_quality/", plan.created)
         self.assertIn("apCheck(language: 'kotlin')", plan.ci_snippet)
 
@@ -275,7 +277,9 @@ class CiFollowsTheRemoteTest(TempCase):
 
         installer.install(repo)
 
-        self.assertIn('language = "java"', (repo / "platform.toml").read_text())
+        self.assertIn(
+            'language = "java"', (repo / "platform.toml").read_text(encoding="utf-8")
+        )
 
     def test_a_bitbucket_remote_gets_bitbucket_pipelines(self):
         from tests.support import git, template_repo
