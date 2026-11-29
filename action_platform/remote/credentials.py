@@ -1,4 +1,4 @@
-"""Where `action-platform login` keeps the token: ~/.action-platform/credentials.json, mode 600."""
+"""Where `action-platform login` keeps the token: ~/.action-platform/credentials.json, mode 600 on POSIX; on Windows the mode only toggles the read-only flag and the file keeps the ACL of its folder."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def load() -> Credentials | None:
 
 
 def save(creds: Credentials) -> None:
-    """Created with mode 600 from the first byte, so no umask window ever exposes the token."""
+    """On POSIX, created with mode 600 from the first byte, so no umask window ever exposes the token; on Windows the file inherits the ACL of its folder."""
     file = path()
     file.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)

@@ -46,6 +46,8 @@ action-platform init web python fastapi --name "orders" --cloud aws/lambda
 
 Thirty seconds later you have a FastAPI service with tests, lint, CI wired, a SAM template, a least-privilege IAM policy, and a GitHub repo already pushed (`--no-push` to keep it local).
 
+On Windows the git hooks are bash scripts and run with the bash that ships in [Git for Windows](https://gitforwindows.org/); other git builds are not supported for the hooks.
+
 ## Why teams pick it
 
 | | |
