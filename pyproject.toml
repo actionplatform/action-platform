@@ -1,6 +1,6 @@
 [project]
 name = "action-platform"
-version = "0.56.0"
+version = "0.57.0"
 authors = [
   { name="Fernando Celmer", email="email@fernandocelmer.com" },
 ]
@@ -75,7 +75,7 @@ ai = ["xai-sdk>=1.21.0"]
 
 [tool.poetry]
 name = "action-platform"
-version = "0.56.0"
+version = "0.57.0"
 description = "Your platform team, as a CLI."
 authors = ["Fernando Celmer <email@fernandocelmer.com>"]
 readme = "README.md"
