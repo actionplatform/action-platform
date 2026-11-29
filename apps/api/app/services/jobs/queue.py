@@ -13,6 +13,7 @@ from app.core.db.database import Database
 from app.core.db.models import Deployment, Job, Worker
 from app.core.shared.clock import now
 from app.repositories.deployments import RolloutStore
+from app.services.jobs.kinds import Kind
 from app.services.jobs.locks import keys_of
 from app.services.jobs.registry import locks_of
 from app.services.jobs.workers import Workers, lacks_worker
