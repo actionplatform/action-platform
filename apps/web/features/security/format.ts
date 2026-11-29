@@ -47,3 +47,17 @@ export function runningIn(f: Finding): string {
   for (const a of f.apps) for (const r of a.refs) if (r.kind === "scope") scopes.add(`${r.name}${r.version ? ` v${r.version.replace(/^v/, "")}` : ""}`);
   return scopes.size ? [...scopes].join(", ") : "main only";
 }
+
+export function nextStep(app: AppFinding): string {
+  const scopes = app.deploy_to?.length ? app.deploy_to.join(", ") : "every scope";
+  if (app.status === "released") return `Released in ${app.release}. Deploy it to ${scopes}.`;
+  if (app.status === "fix_merged") return `Fixed on the default branch. Cut a release, then deploy it to ${scopes}.`;
+  return "";
+}
+
+export function statusLabel(finding: Finding): string {
+  if (finding.status === "fixed") return finding.fixed_at ? `Fixed ${longDate(finding.fixed_at)}` : "Fixed";
+  if (finding.status === "released") return "Released · not deployed everywhere";
+  if (finding.status === "fix_merged") return "Fix merged · not released";
+  return "";
+}

@@ -8,11 +8,11 @@ import { DataTable, type PageState } from "@/components/ui/data-table";
 import { relativeTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { RiskAcceptedTag } from "./detail-panel";
-import { appsLabel, key, runningIn, versionLabel } from "./format";
+import { appsLabel, key, runningIn, statusLabel, versionLabel } from "./format";
 import { SeverityBadge } from "./severity-badge";
 import type { Filter, Finding } from "./types";
 
-const FILTER_LABEL: Record<Filter, string> = { all: "All", prod: "In production", fixable: "Fix available" };
+const FILTER_LABEL: Record<Filter, string> = { all: "All", prod: "In production", fixable: "Fix available", fixed: "Fixed" };
 
 function FilterTabs({ active, counts }: { active: Filter; counts: Record<Filter, number> }) {
   const pathname = usePathname();
@@ -63,6 +63,7 @@ export function FindingsTable({ items, paging, filter, counts, selected, onSelec
             <button type="button" onClick={() => onSelect(f)} aria-current={key(f) === selected ? "true" : undefined} className="flex w-full min-w-0 flex-col gap-0.5 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground">
               <span className="truncate font-medium"><span className="mr-2 font-mono text-xs text-muted-foreground">{String(offset + i + 1).padStart(2, "0")}</span>{f.package} <span className="font-normal text-secondary">{versionLabel(f)}</span></span>
               <span className="truncate font-mono text-xs text-secondary">{f.id} · {f.direct ? "direct" : "transitive"}</span>
+              {f.status && f.status !== "open" && <span className="text-xs text-secondary">{statusLabel(f)}</span>}
               {f.accepted_risk && <RiskAcceptedTag until={f.accepted_risk.until} />}
             </button>
           ),
