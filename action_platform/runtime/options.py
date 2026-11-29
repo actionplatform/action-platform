@@ -40,6 +40,19 @@ def secret(*names: str, env: Env | None = None) -> str:
     return ""
 
 
+def switch(value: str) -> bool | None:
+    """An on/off variable: True, False, or None when it is unset or says neither."""
+    lowered = value.strip().lower()
+
+    if lowered in ("1", "true", "yes", "on"):
+        return True
+
+    if lowered in ("0", "false", "no", "off"):
+        return False
+
+    return None
+
+
 def database_url_from_parts(env: Env | None = None) -> str:
     """`AP_DB_HOST`, `AP_DB_PORT`, `AP_DB_NAME`, `AP_DB_USER` and `AP_DB_PASSWORD` (or `_FILE`) assembled into a URL, for a deployment that keeps the password out of the environment."""
     env = os.environ if env is None else env
@@ -198,8 +211,10 @@ class DatabaseConfig:
     """The database the hosted API owns."""
 
     url: str = ""
-    pool_size: int = 10
-    max_overflow: int = 20
+    pool_size: int = 5
+    max_overflow: int = 5
+    pool_recycle: int = 1800
+    pgbouncer: bool | None = None
     auto_migrate: bool = True
 
     @classmethod
@@ -207,10 +222,11 @@ class DatabaseConfig:
         return cls(
             url=secret("AP_DATABASE_URL", "DATABASE_URL", env=env)
             or database_url_from_parts(env),
-            pool_size=int(env.get("AP_DATABASE_POOL_SIZE", "10")),
-            max_overflow=int(env.get("AP_DATABASE_MAX_OVERFLOW", "20")),
-            auto_migrate=env.get("AP_DATABASE_AUTO_MIGRATE", "1")
-            not in ("0", "false", "no"),
+            pool_size=int(env.get("AP_DATABASE_POOL_SIZE", "5")),
+            max_overflow=int(env.get("AP_DATABASE_MAX_OVERFLOW", "5")),
+            pool_recycle=int(env.get("AP_DATABASE_POOL_RECYCLE", "1800")),
+            pgbouncer=switch(env.get("AP_DATABASE_PGBOUNCER", "")),
+            auto_migrate=switch(env.get("AP_DATABASE_AUTO_MIGRATE", "")) is not False,
         )
 
 

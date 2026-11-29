@@ -55,7 +55,7 @@ def run(
     if not settings.database.url:
         raise ActionPlatformError("no database: set AP_DATABASE_URL")
 
-    database = Database(settings.database.url, settings.database.pool_size)
+    database = Database.of(settings.database)
     watch_deployments(database)
 
     if check:

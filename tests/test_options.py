@@ -94,6 +94,35 @@ class SlicesFromEnvTest(unittest.TestCase):
             ("https://k@o1.ingest.sentry.io/1", 0.5),
         )
 
+    def test_the_database_pool_and_pooler_come_from_the_environment(self):
+        default = DatabaseConfig.from_env({})
+        tuned = DatabaseConfig.from_env(
+            {
+                "AP_DATABASE_POOL_SIZE": "8",
+                "AP_DATABASE_MAX_OVERFLOW": "2",
+                "AP_DATABASE_POOL_RECYCLE": "300",
+                "AP_DATABASE_PGBOUNCER": "true",
+            }
+        )
+
+        self.assertEqual(
+            (
+                default.pool_size,
+                default.max_overflow,
+                default.pool_recycle,
+                default.pgbouncer,
+                default.auto_migrate,
+            ),
+            (5, 5, 1800, None, True),
+        )
+        self.assertEqual(
+            (tuned.pool_size, tuned.max_overflow, tuned.pool_recycle, tuned.pgbouncer),
+            (8, 2, 300, True),
+        )
+        self.assertFalse(
+            DatabaseConfig.from_env({"AP_DATABASE_PGBOUNCER": "0"}).pgbouncer
+        )
+
     def test_platform_connections_are_a_list_of_slugs(self):
         self.assertEqual(
             ApiConfig.from_env(
