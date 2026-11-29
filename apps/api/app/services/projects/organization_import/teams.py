@@ -21,6 +21,8 @@ class TeamImporter(ImportStep):
         members = self.ctx.member_ids()
         shared = len({p.id for p in projects_by_repo.values()}) < len(projects_by_repo)
 
+        self.ctx.checkpoint()
+
         for remote in self.host.teams(login):
             if remote["slug"].lower() not in wanted:
                 continue

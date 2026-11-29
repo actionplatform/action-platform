@@ -290,16 +290,14 @@ class SecurityFix:
         return Target(app, repo, url, branch, credentials, rows)
 
     def _existing(self, target: Target) -> dict[str, Any] | None:
-        with self.database.session() as db:
-            try:
-                ActivityService(db).sync_pull_requests(
-                    target.app.id, target.credentials, target.repo
-                )
-                db.commit()
-            except ProviderError as e:
-                db.rollback()
-                log.info("pull requests not refreshed: %s", e)
+        try:
+            ActivityService(self.database.session).sync_pull_requests(
+                target.app.id, target.credentials, target.repo
+            )
+        except ProviderError as e:
+            log.info("pull requests not refreshed: %s", e)
 
+        with self.database.session() as db:
             pr = SecurityView(db).platform_fix_pr(target.app.id)
 
             return {"number": pr.number, "url": pr.url} if pr else None

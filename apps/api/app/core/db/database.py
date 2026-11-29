@@ -2,8 +2,8 @@ import logging
 
 logging.getLogger("alembic").setLevel(logging.WARNING)
 
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from pathlib import Path
 
 from alembic import command
@@ -21,6 +21,13 @@ FIRST_REVISION = "0001"
 LOCK_KEY = 7_788_001
 WEB_MANAGED_TABLE = "user"
 log = logging.getLogger("action_platform.db")
+
+Sessions = Callable[[], AbstractContextManager[Session]]
+
+
+def within(session: Session) -> Sessions:
+    """Every step on the one session a request already holds."""
+    return lambda: nullcontext(session)
 
 
 def normalize_url(url: str) -> str:

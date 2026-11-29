@@ -5,10 +5,12 @@ from __future__ import annotations
 from action_platform.abc.source_host import SupportsRepoDeletion
 from action_platform.core.exception import ProviderError
 from action_platform.providers.source import build_source_host
+from app.core.db.models import App
 from app.core.errors import Conflict, Upstream
 from app.core.shared.urls import GitUrl
 from app.schemas import SourceCredentials
 from app.services.integrations.hosts import HostCredentials
+from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.projects.apps.base import AppsBase
 
 
@@ -62,8 +64,10 @@ class AppRemote(AppsBase):
 
         return repo
 
-    def delete_through_host(self, writes, organization_id: str, app) -> str | None:
-        """Delete the repository behind `app` with the host attached to it; None when the app has no remote."""
+    def deletion_credentials(
+        self, writes: IntegrationsDirectory, organization_id: str, app: App
+    ) -> SourceCredentials | None:
+        """The credentials that delete the repository behind `app` with the host attached to it; None when the app has no remote."""
         remote = self.repository_of(app.registry_id)
 
         if remote is None:
@@ -77,4 +81,4 @@ class AppRemote(AppsBase):
                 "attach one in the app's settings or keep the repository",
             )
 
-        return self.delete_repository(app.registry_id, creds)
+        return creds

@@ -62,6 +62,7 @@ class PeopleImporter(ImportStep):
         with_teams: bool = False,
     ) -> People:
         """Every person with an account or a pending invitation, wanted or not, so teams can be filled."""
+        self.ctx.checkpoint()
         people = self.host.people(login) if wanted or with_teams else []
         users = self.ctx.users_by_email([p["email"] for p in people if p["email"]])
         pending = self.ctx.pending_invitations(self.host.kind)
@@ -130,6 +131,7 @@ class PeopleImporter(ImportStep):
             self.summary.invitations.append(person["email"])
 
             if self.ctx.invites is not None and invitation.emailed_at is None:
+                self.ctx.checkpoint()
                 self.ctx.invites.send(self.writes, invitation.id)
         except DirectoryError as e:
             self.summary.skip(person["login"], str(e))

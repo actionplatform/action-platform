@@ -20,6 +20,7 @@ class ReviewCollectionTest(GateCase):
     def test_a_sync_reads_the_reviews_of_new_or_changed_pull_requests(self):
         from action_platform.core.context import PullRequestReview
         from action_platform.core.rest import RateLimited
+        from app.core.db.database import within
         from app.core.db.models import PullRequest
         from app.services.activity.imports import service
 
@@ -85,7 +86,9 @@ class ReviewCollectionTest(GateCase):
             s.add(row(3, "open", AT - timedelta(days=4)))
 
         with self.app.state.db.session() as s:
-            done = service.ActivityService(s).sync_reviews("a1", object(), "acme/x")
+            done = service.ActivityService(within(s)).sync_reviews(
+                "a1", object(), "acme/x"
+            )
             s.commit()
 
         with self.app.state.db.session() as s:

@@ -27,18 +27,18 @@ def creds(kind: str) -> Credentials:
 
 class ActivityCapabilityTest(unittest.TestCase):
     def test_a_plain_git_server_has_no_releases_or_pull_requests(self):
-        service = ActivityService(db=None)
+        service = ActivityService(sessions=None)
 
         self.assertEqual(service.remote_releases(creds("generic"), "acme/x"), [])
         self.assertEqual(service.remote_pull_requests(creds("generic"), "acme/x"), [])
 
     def test_an_unknown_kind_has_nothing_to_import(self):
-        service = ActivityService(db=None)
+        service = ActivityService(sessions=None)
 
         self.assertEqual(service.remote_releases(creds("svn"), "acme/x"), [])
 
     def test_a_host_that_lists_them_is_asked(self):
-        service = ActivityService(db=None)
+        service = ActivityService(sessions=None)
 
         with (
             mock.patch.object(SourceGithub, "releases", return_value=["r"]),
@@ -97,7 +97,7 @@ class RepositoryOfTest(unittest.TestCase):
             ),
             self.assertRaises(ActionPlatformError),
         ):
-            remote.delete_through_host(
+            remote.deletion_credentials(
                 mock.Mock(), "org", SimpleNamespace(registry_id="app")
             )
 
@@ -106,7 +106,7 @@ class RepositoryOfTest(unittest.TestCase):
 
         with mock.patch.object(AppRemote, "repository_of", return_value=None):
             self.assertIsNone(
-                remote.delete_through_host(
+                remote.deletion_credentials(
                     mock.Mock(), "org", SimpleNamespace(registry_id="app")
                 )
             )

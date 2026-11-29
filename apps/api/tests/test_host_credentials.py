@@ -138,25 +138,17 @@ class ReconnectedHostCase(GateCase):
         from app.services.integrations.hosts.directory import IntegrationsDirectory
         from app.services.projects.apps.remote import AppRemote
 
-        seen = []
-
-        def delete(_self, registry_id, credentials):
-            seen.append(credentials.token)
-
-            return "acme/app"
-
         with (
             mock.patch.object(
                 AppRemote, "repository_of", return_value=("github", "acme/app")
             ),
-            mock.patch.object(AppRemote, "delete_repository", delete),
             self.app.state.db.session() as s,
         ):
-            self.apps().delete_through_host(
+            creds = self.apps().deletion_credentials(
                 IntegrationsDirectory(s, self.sealer), self.org["id"], s.get(App, "a1")
             )
 
-        self.assertEqual(seen, ["gho_new"])
+        self.assertEqual(creds.token, "gho_new")
 
     def test_sync_relinks_and_reads_the_manifest_with_the_token(self):
         from app.core.db.models import App, Organization

@@ -2,6 +2,6 @@
 
 from app.services.ci.activity import CiActivity
 from app.services.ci.pipelines import Pipelines
-from app.services.ci.service import CiService
+from app.services.ci.service import CiService, sync_runs
 
-__all__ = ["CiActivity", "CiService", "Pipelines"]
+__all__ = ["CiActivity", "CiService", "Pipelines", "sync_runs"]

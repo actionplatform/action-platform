@@ -6,18 +6,21 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session as DbSession
 
+from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.config import Config
 from action_platform.core.context import DeployResult, Run
 from action_platform.core.exception import ActionPlatformError, ProviderError
 from action_platform.core.targets import TargetSpec, version_from_ref
 from action_platform.providers.ci import build_ci_runner
 from app.core.auth.crypto import Sealer
+from app.core.db.database import Sessions, within
 from app.core.db.models import App, CiRun, Deployment, User
 from app.core.shared import people
 from app.core.shared.clock import now
+from app.repositories.deployments import VerificationStore
 from app.repositories.releases.store import ReleaseStore
 from app.schemas.deployments import (
     DeploymentRow,
@@ -42,8 +45,6 @@ RUN_STATUS = {
     "unknown": "failure",
 }
 
-LEGACY_UNVERIFIED = "the run succeeded but % is not at %"
-
 
 def _status_of(result: DeployResult) -> str:
     if not result.ok:
@@ -60,6 +61,7 @@ class DeploymentRecords:
         context: AppContext | None = None,
     ) -> None:
         self.db = db
+        self.sealer = sealer
         self.directory = IntegrationsDirectory(db, sealer)
         self.releases = ReleaseStore(db)
         self.context = context
@@ -327,7 +329,9 @@ class DeploymentRecords:
             finished_at=moment,
         )
 
-    def _runner(self, organization_id: str, app: App, spec: TargetSpec, repo: str):
+    def runner(
+        self, organization_id: str, app: App, spec: TargetSpec, repo: str
+    ) -> tuple[CIRunner, str]:
         if spec.run_by == "github_actions":
             creds = self.directory.for_app(organization_id, app)
 
@@ -386,29 +390,17 @@ class DeploymentRecords:
     def sync_observed(
         self, organization_id: str, app: App, config: Config, repo: str
     ) -> dict[str, str | None]:
-        """Each observed target's runs that shipped a release become deployments — except the runs a platform deploy started, which that deploy recorded; then every success not yet verified is asked at the destination."""
-        errors: dict[str, str | None] = {}
+        return sync_observed(
+            within(self.db), self.sealer, organization_id, app, config, repo
+        )
 
-        for spec in config.targets:
-            if spec.platform or spec.run_by == "manual":
-                continue
+    def store_observed(
+        self, app: App, spec: TargetSpec, source: str, runs: list[Run]
+    ) -> None:
+        for run in runs:
+            self._from_run(app, spec, source, run)
 
-            try:
-                runner, job = self._runner(organization_id, app, spec, repo)
-                runs = runner.runs(job, LIMIT)
-            except ActionPlatformError as e:
-                errors[spec.name] = str(e)
-                continue
-
-            for run in runs:
-                self._from_run(app, spec, runner.name, run)
-
-            self._drop_unserved(app, spec)
-            errors[spec.name] = None
-
-        self.verify(app, config)
-
-        return errors
+        self._drop_unserved(app, spec)
 
     def _from_run(
         self, app: App, spec: TargetSpec, source: str, run: Run
@@ -488,49 +480,85 @@ class DeploymentRecords:
         )
 
     def verify(self, app: App, config: Config) -> None:
-        """Successes never verified, deployments left `unverified` and runs that failed only because the destination did not list the version yet are asked at the destination; a yes becomes `verified`."""
-        pending = list(
-            self.db.scalars(
-                select(Deployment).where(
-                    Deployment.app_id == app.id,
-                    Deployment.verified_at.is_(None),
-                    or_(
-                        Deployment.status.in_(("success", "unverified")),
-                        (Deployment.status == "failure")
-                        & Deployment.error.like(LEGACY_UNVERIFIED),
-                    ),
-                )
-            )
-        )
-        targets: dict[str, Any] = {}
-
-        for row in pending:
-            if row.target not in targets:
-                try:
-                    targets[row.target] = config.target(row.target)
-                except ActionPlatformError:
-                    targets[row.target] = None
-
-            target = targets[row.target]
-
-            if target is None:
-                continue
-
-            try:
-                there = target.verify(row.version, row.stage)
-            except (NotImplementedError, ActionPlatformError):
-                continue
-
-            if there:
-                row.status = "verified"
-                row.verified_at = now()
-                row.error = None
-                row.url = row.url or target.url(row.version, row.stage)
-
-        self.db.flush()
+        verify(within(self.db), self.sealer, app, config)
 
     def actor_name(self, user_id: str | None) -> str | None:
         if not user_id:
             return None
 
         return people.label(self.db.get(User, user_id))
+
+
+def sync_observed(
+    sessions: Sessions,
+    sealer: Sealer | None,
+    organization_id: str,
+    app: App,
+    config: Config,
+    repo: str,
+) -> dict[str, str | None]:
+    """Each observed target's runs that shipped a release become deployments — except the runs a platform deploy started, which that deploy recorded; then every success not yet verified is asked at the destination. No session is open while a runner answers."""
+    errors: dict[str, str | None] = {}
+
+    for spec in config.targets:
+        if spec.platform or spec.run_by == "manual":
+            continue
+
+        try:
+            with sessions() as db:
+                runner, job = DeploymentRecords(db, sealer).runner(
+                    organization_id, app, spec, repo
+                )
+
+            runs = runner.runs(job, LIMIT)
+        except ActionPlatformError as e:
+            errors[spec.name] = str(e)
+            continue
+
+        with sessions() as db:
+            DeploymentRecords(db, sealer).store_observed(app, spec, runner.name, runs)
+
+        errors[spec.name] = None
+
+    verify(sessions, sealer, app, config)
+
+    return errors
+
+
+def verify(sessions: Sessions, sealer: Sealer | None, app: App, config: Config) -> None:
+    """The deployments not verified yet are asked at their destination; a yes becomes `verified`. No session is open while a destination answers."""
+    with sessions() as db:
+        pending = VerificationStore(db).pending(app.id)
+
+    found = at_destination(pending, config)
+
+    with sessions() as db:
+        VerificationStore(db).confirm(found)
+
+
+def at_destination(pending: list[Deployment], config: Config) -> dict[str, str | None]:
+    """deployment id → the url it answers at, for each of `pending` its target finds."""
+    targets: dict[str, Any] = {}
+    found: dict[str, str | None] = {}
+
+    for row in pending:
+        if row.target not in targets:
+            try:
+                targets[row.target] = config.target(row.target)
+            except ActionPlatformError:
+                targets[row.target] = None
+
+        target = targets[row.target]
+
+        if target is None:
+            continue
+
+        try:
+            there = target.verify(row.version, row.stage)
+        except (NotImplementedError, ActionPlatformError):
+            continue
+
+        if there:
+            found[row.id] = target.url(row.version, row.stage)
+
+    return found
