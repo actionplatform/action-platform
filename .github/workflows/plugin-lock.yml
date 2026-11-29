@@ -1,0 +1,24 @@
+name: Plugin lock
+
+on:
+  schedule:
+    - cron: "0 9 * * *"
+  pull_request:
+    paths:
+      - "apps/api/poetry.lock"
+      - ".github/scripts/plugin_lock.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lock:
+    name: Locked plugins are the latest in the index
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python .github/scripts/plugin_lock.py
