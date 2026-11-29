@@ -68,6 +68,7 @@ class AiFixCase(FixCase):
         git(self.repo, "add", "platform.toml", "src.js")
         git(self.repo, "commit", "-q", "-m", "chore: app")
         self.boxes: list[Box] = []
+        self.mode = "sandbox"
         self.tests_pass = True
         self.opened: list[tuple] = []
         refs = mock.patch(
@@ -115,7 +116,14 @@ class AiFixCase(FixCase):
 
         with self.app.state.db.session() as s:
             AiStore(s, self.app.state.sealer).save(
-                self.org["id"], "t", True, "xai", "", limit, key="xai-test-key"
+                self.org["id"],
+                "t",
+                True,
+                "xai",
+                "",
+                limit,
+                key="xai-test-key",
+                mode=self.mode,
             )
             s.commit()
 

@@ -2,7 +2,13 @@
 
 from app.services.ai.factory import ProviderFactory
 from app.services.ai.run import JOB_KIND, AiTasks, payload_of
-from app.services.ai.settings import AiSettingsService, effective_model
+from app.services.ai.settings import (
+    CI,
+    SANDBOX,
+    AiSettingsService,
+    effective_model,
+    mode_of,
+)
 from app.services.ai.tasks import (
     AiSource,
     TaskSpec,
@@ -13,13 +19,16 @@ from app.services.ai.tasks import (
 )
 
 __all__ = [
+    "CI",
     "JOB_KIND",
+    "SANDBOX",
     "AiSettingsService",
     "AiSource",
     "AiTasks",
     "ProviderFactory",
     "TaskSpec",
     "effective_model",
+    "mode_of",
     "payload_of",
     "register_task",
     "task_names",

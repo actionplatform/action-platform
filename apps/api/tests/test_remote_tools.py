@@ -997,7 +997,26 @@ class SecurityToolsTest(RemoteToolsCase):
             self.refused(server, "open_security_fix_pr", project="web", app="nope"),
         )
 
-    def test_fix_with_ai_needs_ai_enabled_and_a_ready_sandbox(self):
+    def test_fix_with_ai_queues_in_ci_mode_without_a_sandbox(self):
+        from app.repositories.ai import AiStore
+
+        self.register()
+        server = self.server()
+
+        with self.app.state.db.session() as s:
+            AiStore(s, self.app.state.sealer).save(
+                self.org["id"], "t", True, "xai", "", 0, key="xai-test-key"
+            )
+            s.commit()
+
+        queued = self.call(
+            server, "fix_with_ai", project="web", app="demo", kind="security"
+        )
+
+        self.assertEqual(queued["mode"], "ci")
+        self.assertIsNotNone(queued["job_id"])
+
+    def test_fix_with_ai_in_sandbox_mode_needs_a_ready_sandbox(self):
         from app.repositories.ai import AiStore
         from app.services.jobs.workers import Workers
 
@@ -1013,12 +1032,19 @@ class SecurityToolsTest(RemoteToolsCase):
 
         with self.app.state.db.session() as s:
             AiStore(s, self.app.state.sealer).save(
-                self.org["id"], "t", True, "xai", "", 0, key="xai-test-key"
+                self.org["id"],
+                "t",
+                True,
+                "xai",
+                "",
+                0,
+                key="xai-test-key",
+                mode="sandbox",
             )
             s.commit()
 
         self.assertIn(
-            "Fix with AI cannot run now: no live worker takes ai_fix jobs",
+            "Fix with AI cannot run now in sandbox mode: no live worker takes ai_fix jobs",
             self.refused(
                 server, "fix_with_ai", project="web", app="demo", kind="security"
             ),

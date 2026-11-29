@@ -18,6 +18,9 @@ class AiSettings(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     provider: Mapped[str] = mapped_column(SHORT, nullable=False, default="xai")
     model: Mapped[str] = mapped_column(SHORT, nullable=False, default="")
+    mode: Mapped[str] = mapped_column(
+        SHORT, nullable=False, default="ci", server_default="ci"
+    )
     key_encrypted: Mapped[str | None] = mapped_column(Text)
     key_hint: Mapped[str | None] = mapped_column(SHORT)
     monthly_token_limit: Mapped[int] = mapped_column(

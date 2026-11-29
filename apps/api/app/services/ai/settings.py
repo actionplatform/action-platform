@@ -17,6 +17,8 @@ from app.repositories.ai import AiStore
 from app.repositories.ai.store import month_of
 
 MODEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$")
+CI, SANDBOX = "ci", "sandbox"
+MODES = (CI, SANDBOX)
 
 
 def env_model(env: Mapping[str, str] | None = None) -> str:
@@ -37,6 +39,11 @@ def effective_model(
     )
 
 
+def mode_of(row: AiSettings | None) -> str:
+    """How Fix with AI runs for the organization: `ci` unless it chose `sandbox`."""
+    return SANDBOX if row is not None and row.mode == SANDBOX else CI
+
+
 class AiSettingsService:
     def __init__(self, store: AiStore, env: Mapping[str, str] | None = None) -> None:
         self.store = store
@@ -52,6 +59,7 @@ class AiSettingsService:
             "available": bool(row and row.enabled and has_key),
             "provider": (row.provider if row else "") or DEFAULT_AI_PROVIDER,
             "model": row.model if row else "",
+            "mode": mode_of(row),
             "effective_model": effective_model(row, self.env),
             "has_key": has_key,
             "key_hint": row.key_hint if row and has_key else None,
@@ -75,7 +83,28 @@ class AiSettingsService:
             "updated_at": row.updated_at if row else None,
         }
 
-    def update(self, organization_id: str, actor: str, body: Any) -> dict[str, Any]:
+    def update(
+        self,
+        organization_id: str,
+        actor: str,
+        body: Any,
+        sandbox_unready: str | None = None,
+    ) -> dict[str, Any]:
+        """`sandbox_unready` is why no worker's sandbox is ready, None when one is: sandbox mode is chosen only then."""
+        mode = getattr(body, "mode", None)
+
+        if mode is not None and mode not in MODES:
+            raise Invalid(f"unknown mode: {mode} (available: {', '.join(MODES)})")
+
+        current = self.store.of(organization_id)
+
+        if (
+            mode == SANDBOX
+            and mode_of(current) != SANDBOX
+            and sandbox_unready is not None
+        ):
+            raise Invalid(f"sandbox mode needs a ready sandbox: {sandbox_unready}")
+
         provider = (body.provider or DEFAULT_AI_PROVIDER).strip()
         model = (body.model or "").strip()
         key = body.api_key.strip() if body.api_key is not None else None
@@ -109,6 +138,7 @@ class AiSettingsService:
             model=model,
             monthly_token_limit=int(body.monthly_token_limit or 0),
             key=key,
+            mode=mode,
         )
 
         return self.view(organization_id)
