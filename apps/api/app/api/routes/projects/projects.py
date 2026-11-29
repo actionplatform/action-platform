@@ -1,9 +1,10 @@
 """Projects: listing, creation, team assignment, deletion."""
 
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Depends, Request, Response
 
 from app.api.dependencies import (
     CallerDep,
+    DbDep,
     LegacyOrganizationQuery,
     OrganizationHeader,
     OrgDep,
@@ -12,14 +13,19 @@ from app.api.dependencies import (
     ProjectViewDep,
     QueueDep,
     allowed,
+    brief_answer,
     manageable,
     project_of,
     requested_org,
     required_org,
 )
+from app.api.dependencies.services import get_config_store
+from app.repositories.configuration.config_store import ConfigStore
 from app.schemas import common, projects as schemas
+from app.schemas.briefs import BriefView
 from app.schemas.common import Page, paged
 from app.services.access.job_dispatcher import JobDispatcher
+from app.services.projects.context_prompt import ProjectContext
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -39,6 +45,30 @@ def projects(
         return paged(view.across(caller), page, per)
 
     return paged(view.rows(caller, org), page, per)
+
+
+@router.get(
+    "/projects/{project_id}/context/prompt",
+    response_model=BriefView,
+    responses={200: {"content": {"text/markdown": {}}}},
+)
+def project_context_prompt(
+    project_id: str,
+    request: Request,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectsRepoDep,
+    db: DbDep,
+    configs: ConfigStore = Depends(get_config_store),
+):
+    """A self-contained Markdown brief to start work on the project: its apps with type, stack and repository, how they relate, what runs where, open vulnerabilities per app, recent activity and the git-flow rules; only the apps within the caller's reach. text/markdown, or `{markdown}` when the caller accepts JSON."""
+    project = project_of(writes, org, project_id)
+    apps = [
+        a for a in writes.apps_of(project.id) if caller.within_reach(a.id, project.id)
+    ]
+    markdown = ProjectContext(db, configs).build(project, apps)
+
+    return brief_answer(request, markdown, BriefView)
 
 
 @router.post("/projects", status_code=201)

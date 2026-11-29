@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any
 
@@ -190,6 +191,22 @@ class Insights:
             return []
 
         return self._events(list(names), names, limit, kinds)
+
+    def events_of(
+        self, project: Project, apps: Sequence[App], limit: int = 12
+    ) -> list[dict[str, Any]]:
+        """The latest events across `apps` of one project, newest first."""
+        names = {
+            a.id: {
+                "app_id": a.id,
+                "app": a.name,
+                "project_id": project.id,
+                "project": project.name,
+            }
+            for a in apps
+        }
+
+        return self._events(list(names), names, limit) if names else []
 
     def _events(
         self,
