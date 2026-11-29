@@ -25,3 +25,13 @@ export async function readiness(projectId: string, appId: string, tag: string): 
     return failed(e);
   }
 }
+
+export async function readinessPrompt(projectId: string, appId: string, tag: string, stage: string): Promise<Result<string>> {
+  await requireOrg();
+  try {
+    const { markdown } = await v1.readinessPrompt(projectId, appId, tag, stage);
+    return { ok: true, data: markdown };
+  } catch (e) {
+    return failed(e);
+  }
+}

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReadinessRow } from "@/lib/releases";
 
-const actions = vi.hoisted(() => ({ checkReadiness: vi.fn(), readiness: vi.fn() }));
+const actions = vi.hoisted(() => ({ checkReadiness: vi.fn(), readiness: vi.fn(), readinessPrompt: vi.fn() }));
 
 vi.mock("./actions", () => actions);
 
@@ -100,5 +100,23 @@ describe("ReadinessPanel", () => {
     expect(screen.getByText("Deployable")).toBeInTheDocument();
     await act(async () => { await vi.advanceTimersByTimeAsync(9000); });
     expect(actions.readiness).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers Copy prompt on a blocked stage only", () => {
+    panel([blocked, { stage: "dev", status: "done", verdict: "ok", checks: [] }, pending]);
+    expect(screen.getAllByRole("button", { name: "Copy prompt" })).toHaveLength(1);
+  });
+
+  it("previews and copies the prompt of that stage", async () => {
+    const write = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: write }, configurable: true });
+    actions.readinessPrompt.mockResolvedValue({ ok: true, data: "# Unblock release v1.0.0 of demo for prod\n\n## Goal\n" });
+    panel([blocked]);
+    fireEvent.click(screen.getByRole("button", { name: "Copy prompt" }));
+    const preview = await screen.findByLabelText("Prompt preview");
+    expect(preview).toHaveTextContent("## Goal");
+    expect(actions.readinessPrompt).toHaveBeenCalledWith("p1", "a1", "v1.0.0", "prod");
+    await act(async () => { fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Copy" })); });
+    expect(write).toHaveBeenCalledWith("# Unblock release v1.0.0 of demo for prod\n\n## Goal\n");
   });
 });
