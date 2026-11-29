@@ -11,6 +11,7 @@ from action_platform.abc.source_host import (
     ReadsRepository,
 )
 from action_platform.core.exception import ReleaseError
+from action_platform.core.files import CHANGELOG_FILE
 from action_platform.core.flow import gitflow
 from action_platform.core.flow.hosted import merge
 from action_platform.core.flow.hosted.remote import RemoteRefs
@@ -30,6 +31,30 @@ def release_branch(component: str, version: str) -> str:
     return f"release/{component}-{version}" if component else f"release/{version}"
 
 
+def differs(
+    read: Callable[[str], str | None], bumped: dict[str, str], version: str
+) -> list[str]:
+    """The paths where a `release/<version>` branch left by an earlier run does not hold the bump planned now: each version file must be the same, and the changelog must name the version."""
+    found = []
+
+    for path, text in bumped.items():
+        there = read(path)
+
+        if path.rsplit("/", 1)[-1] == CHANGELOG_FILE:
+            if there is None or version not in there:
+                found.append(path)
+        elif there != text:
+            found.append(path)
+
+    return found
+
+
+def resumed(branch: str, paths: list[str]) -> ReleaseError:
+    return ReleaseError(
+        f"{branch} already exists and does not hold this release's bump ({', '.join(paths)}): delete it or release another version"
+    )
+
+
 def steps(base: str, through: str | None, tag: str) -> list[str]:
     """What a release does, in order, for a dry run to show."""
     if through is None:
@@ -40,7 +65,7 @@ def steps(base: str, through: str | None, tag: str) -> list[str]:
 
     return [
         f"check that the rules of {base} let the platform merge a pull request",
-        f"create {through} from {base} with the version bump and changelog",
+        f"create {through} from {base} with the version bump and changelog, or continue from it when an earlier run left it with the same bump",
         f"open a pull request {through} → {base}",
         "wait for its checks to pass",
         f"merge it into {base} with the method git-flow gives {through}",

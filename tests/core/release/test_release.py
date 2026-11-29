@@ -209,6 +209,46 @@ class SingleProjectTest(ReleaseCase):
         self.assertNotIn("v0.3.2", run(self.origin, "tag"))
         self.assertEqual(self.host.releases, [])
 
+    def test_a_rerun_continues_from_the_release_branch_an_earlier_run_left(self):
+        self.host.checks = "failure"
+
+        with self.assertRaisesRegex(ReleaseError, "CI failed"):
+            self.release("patch")
+
+        left = run(self.origin, "rev-parse", "release/0.3.2")
+        run(self.repo, "checkout", "-q", "main")
+        run(self.repo, "branch", "-D", "release/0.3.2")
+        self.host.checks = "success"
+
+        ctx = self.release("patch")
+
+        self.assertEqual(ctx.next_version, "0.3.2")
+        self.assertEqual(run(self.origin, "rev-parse", "main^2"), left)
+        self.assertEqual(
+            run(self.origin, "rev-parse", "v0.3.2^{commit}"),
+            run(self.origin, "rev-parse", "main"),
+        )
+        self.assertEqual(self.host.releases, ["v0.3.2"])
+
+    def test_a_release_branch_holding_another_bump_is_refused(self):
+        run(self.repo, "checkout", "-qb", "release/0.3.2")
+        (self.repo / "LAST_VERSION").write_text("9.9.9\n", encoding="utf-8")
+        run(self.repo, "commit", "-qam", "chore(release): 9.9.9")
+        run(self.repo, "push", "-q", "origin", "release/0.3.2")
+        run(self.repo, "checkout", "-q", "main")
+        run(self.repo, "branch", "-D", "release/0.3.2")
+        before = run(self.origin, "rev-parse", "main")
+
+        with self.assertRaisesRegex(
+            ReleaseError, "does not hold this release.*LAST_VERSION"
+        ):
+            self.release("patch")
+
+        self.assertEqual(run(self.origin, "rev-parse", "main"), before)
+        self.assertEqual(Repository(self.repo).branch, "main")
+        self.assertEqual(run(self.repo, "status", "--porcelain"), "")
+        self.assertEqual(self.host.prs, [])
+
     def test_main_without_a_host_is_refused(self):
         with self.assertRaisesRegex(ReleaseError, "source_host"):
             releasing.release(Config(), "patch", self.repo)
@@ -219,7 +259,7 @@ class SingleProjectTest(ReleaseCase):
         ctx = releasing.release(self.hosted(), "patch", self.repo, dry_run=True)
 
         self.assertIn(
-            "create release/0.3.2 from main with the version bump and changelog",
+            "create release/0.3.2 from main with the version bump and changelog, or continue from it when an earlier run left it with the same bump",
             ctx.steps,
         )
         self.assertIn(

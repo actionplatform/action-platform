@@ -17,8 +17,10 @@ from action_platform.core.release import changelog
 from action_platform.core.release.components import Component, resolve
 from action_platform.core.release.landing import (
     Landing,
+    differs,
     protected,
     release_branch,
+    resumed,
     steps,
 )
 from action_platform.core.release.versioning import VersionFiles
@@ -185,6 +187,27 @@ class Releaser:
         except SyncError:
             return None
 
+    def _continue(self, plan: ReleasePlan, branch: str, touched: list[str]) -> None:
+        """Take up `branch` as an earlier run left it on the remote, when it holds the bump just written; refused otherwise."""
+        remote = f"refs/remotes/origin/{branch}"
+        self.repo.run(["fetch", "--quiet", "origin", f"+refs/heads/{branch}:{remote}"])
+        bumped = {
+            path: (self.repo.path / path).read_text(encoding="utf-8")
+            for path in touched
+        }
+        wrong = differs(
+            lambda path: _shown(self.repo.attempt(["show", f"{remote}:{path}"])),
+            bumped,
+            plan.next,
+        )
+
+        if wrong:
+            raise resumed(branch, wrong)
+
+        logger.info("continuing from %s, left by an earlier run", branch)
+        self.repo.run(["reset", "--quiet", "--hard", remote])
+        self.repo.run(["branch", "--quiet", f"--set-upstream-to=origin/{branch}"])
+
     def _land(self, plan: ReleasePlan) -> Context:
         """`plan` on `release/<version>`, pushed, merged into the base through a pull request once its required checks pass, the merge commit tagged; the base branch is never pushed."""
         source = self.config.source_host
@@ -204,25 +227,38 @@ class Releaser:
         where = comp.dir(self.repo.path)
         files = VersionFiles(where, LAST_VERSION_FILE)
         message = f"chore(release): {comp.label(plan.next)}"
-        self.repo.checkout(branch, create=True)
+        left = self.repo.remote_branch_exists(branch)
+        had_changelog = (where / CHANGELOG_FILE).exists()
+        self.repo.run(["checkout", "-q", "-B", branch])
 
         try:
             files.write(plan.next)
             changelog.prepend(where / CHANGELOG_FILE, plan.changelog)
             synced = files.sync(plan.next)
             rel = where.relative_to(self.repo.path)
-            self.repo.add(
-                [
-                    str(rel / f) if str(rel) != "." else f
-                    for f in (LAST_VERSION_FILE, CHANGELOG_FILE, *synced)
-                ]
-            )
-            self.repo.commit(message)
-            self.repo.push_upstream(branch)
-        except (subprocess.CalledProcessError, OSError) as e:
+            touched = [
+                str(rel / f) if str(rel) != "." else f
+                for f in (LAST_VERSION_FILE, CHANGELOG_FILE, *synced)
+            ]
+
+            if left:
+                self._continue(plan, branch, touched)
+            else:
+                self.repo.add(touched)
+                self.repo.commit(message)
+                self.repo.push_upstream(branch)
+        except (subprocess.CalledProcessError, OSError, ReleaseError) as e:
             self.repo.reset_hard()
+
+            if not had_changelog:
+                (where / CHANGELOG_FILE).unlink(missing_ok=True)
+
             self.repo.checkout(plan.base)
             self.repo.attempt(["branch", "-D", branch])
+
+            if isinstance(e, ReleaseError):
+                raise
+
             raise ReleaseError(
                 f"could not push {branch}, nothing was published: {_stderr(e) or e}"
             ) from e
@@ -363,6 +399,10 @@ def release(
     return wired.releaser(config, repo_root).release(
         level, dry_run=dry_run, prerelease=prerelease, component=component
     )
+
+
+def _shown(result: subprocess.CompletedProcess) -> str | None:
+    return result.stdout if result.returncode == 0 else None
 
 
 def _stderr(e: Exception) -> str:

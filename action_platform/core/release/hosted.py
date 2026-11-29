@@ -15,7 +15,13 @@ from action_platform.core.files import CHANGELOG_FILE, LAST_VERSION_FILE
 from action_platform.core.flow.hosted.remote import RemoteRefs
 from action_platform.core.release import changelog
 from action_platform.core.release.components import Component, resolve
-from action_platform.core.release.landing import Landing, protected, release_branch
+from action_platform.core.release.landing import (
+    Landing,
+    differs,
+    protected,
+    release_branch,
+    resumed,
+)
 from action_platform.core.release.release import (
     STABLE_BRANCHES,
     ReleasePlan,
@@ -23,6 +29,7 @@ from action_platform.core.release.release import (
 )
 from action_platform.core.release.versioning import Version, VersionFiles
 from action_platform.core.repo_view import RepoView
+from action_platform.runtime.logging import logger
 
 
 @dataclass
@@ -192,9 +199,23 @@ class HostReleaser(Releaser):
         landing.check(plan.base)
         branch = plan.through or ""
         changed, added = self._bumped(plan)
-        self.host.commit_files(
-            branch, self.head.sha, message, changed, added, create=True
-        )
+        left = (self.head.refs.branches if self.head.refs else {}).get(branch)
+
+        if left is None:
+            self.host.commit_files(
+                branch, self.head.sha, message, changed, added, create=True
+            )
+        else:
+            wrong = differs(
+                lambda path: self.reader.file(self.name, left, path),
+                changed,
+                plan.next,
+            )
+
+            if wrong:
+                raise resumed(branch, wrong)
+
+            logger.info("continuing from %s, left by an earlier run", branch)
         opened = self.source.open_pr(
             ctx, base=plan.base, head=branch, title=message, body=plan.changelog
         )
