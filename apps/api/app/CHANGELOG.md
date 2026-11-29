@@ -1,3 +1,16 @@
+## v0.70.0 — 2026-11-29
+
+### Features
+- **access:** organization roles are owner, admin and member; team roles are viewer, developer, deployer and maintainer. A project belongs to one team, members see only their teams' projects (404 otherwise) and a project without a team is visible only to owners and admins (#1215)
+- **access:** invitations and team membership carry team roles (#1216)
+
+### Fixes
+- **migration:** migration 0049 moves an existing organization to this model: owners and admins stay unchanged; each other member keeps their current role only in the teams they already belong to; members in no team and projects with no team go to a General team; pending invitations keep their teams, or go to General when they name none (#1245, #1249)
+- **core:** explain the AWS denial in Test connection and hand deploys the public url (#1234)
+
+### Dependencies
+- **deps:** apx-aws-lambda 1.7.1 (rolling publishes the release; template without alias is explained) (#1248)
+
 ## v0.69.0 — 2026-11-29
 
 ### Features
