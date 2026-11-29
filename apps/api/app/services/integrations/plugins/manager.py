@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+import time
 from typing import Any
 
 from action_platform.plugins import registry
@@ -9,6 +11,18 @@ from app.core.auth.crypto import Sealer
 from app.core.errors import NotFound
 from app.services.integrations.plugins.checks import checkable
 from app.services.integrations.plugins.options import DbOptions
+from app.services.templates import plugins_index
+
+UNREADABLE_FOR = 60.0
+unreadable_until = 0.0
+
+
+def parts(version: str) -> tuple[int, ...]:
+    return tuple(int(n) for n in re.findall(r"\d+", version.split("-")[0]))
+
+
+def newer(latest: str, installed: str) -> bool:
+    return bool(latest and installed) and parts(latest) > parts(installed)
 
 
 class PluginManager:
@@ -30,9 +44,30 @@ class PluginManager:
             for r in registry.installed().enabled()
         )
 
+    def latest(self) -> dict[str, str]:
+        """The newest version of each plugin the index publishes, by slug; empty while the index cannot be read."""
+        global unreadable_until
+
+        if time.monotonic() < unreadable_until:
+            return {}
+
+        published = plugins_index.get()
+
+        if published is None:
+            unreadable_until = time.monotonic() + UNREADABLE_FOR
+
+            return {}
+
+        return {
+            str(p.get("name")): str(p.get("latest") or "")
+            for p in published.get("plugins", [])
+            if isinstance(p, dict)
+        }
+
     def catalog(self) -> dict:
         plugins = registry.installed()
         capable = {r.slug for r in plugins.enabled() if checkable(r.plugin)}
+        latest = self.latest()
 
         return {
             "plugins": [
@@ -47,6 +82,10 @@ class PluginManager:
                     "options": row["options"],
                     "error": None,
                     "checks": row["slug"] in capable,
+                    "latest": latest.get(row["slug"], ""),
+                    "update_available": newer(
+                        latest.get(row["slug"], ""), row["version"]
+                    ),
                 }
                 for row in plugins.rows()
             ]

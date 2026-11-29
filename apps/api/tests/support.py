@@ -95,6 +95,17 @@ def plug_ci_server(case: unittest.TestCase) -> None:
     case.addCleanup(patch.stop)
 
 
+def plug_plugins_index(case: unittest.TestCase, found: dict | None = None) -> None:
+    """The plugins index the catalog reads, answered from memory: `found` is the published `index.json`, None an index nobody can reach."""
+    from app.services.integrations.plugins import manager
+
+    manager.unreadable_until = 0.0
+    patch = mock.patch.object(manager.plugins_index, "get", lambda: found)
+    patch.start()
+    case.addCleanup(patch.stop)
+    case.addCleanup(setattr, manager, "unreadable_until", 0.0)
+
+
 @unittest.skipUnless(TestClient, "fastapi is not installed")
 class ApiCase(TempCase):
     """`self.client` talks to a fresh API; `self.repo` / `self.url` are a platform project reachable as file://."""
