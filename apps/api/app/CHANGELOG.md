@@ -1,3 +1,19 @@
+## v0.74.0 — 2026-11-29
+
+### Features
+- **rollout:** a first deploy skips its approval when the `skip_approval_on_first_deploy` safety option asks for it (#1336)
+
+### Fixes
+- **api:** an app's host credentials resolve one way on every path, so private repositories keep working after a host reconnect (#1359)
+- **adoption:** empty and automation installs go through with no language
+
+### Refactoring
+- **install:** one skip list for detection and one `resolve_language` shared by every path
+- **web:** dead helpers and the unused GET imports route are dropped
+
+### Dependencies
+- **deps:** action-platform 0.59.0
+
 ## v0.73.0 — 2026-11-29
 
 ### Fixes
