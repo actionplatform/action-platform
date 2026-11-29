@@ -84,6 +84,8 @@ export const projects = {
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/releases/{tag}/readiness/prompt", { params: { path: { project_id: projectId, app_id: appId, tag }, query: { stage } }, headers: { Accept: "application/json" } })) as Schemas["ReadinessPromptView"],
   checkReadiness: async (projectId: string, appId: string, tag: string, stage: string | null = null) =>
     unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/releases/{tag}/readiness", { params: { path: { project_id: projectId, app_id: appId, tag } }, body: { stage } })),
+  releaseNotes: async (projectId: string, appId: string, tag: string, resultId: string, dryRun: boolean) =>
+    unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/releases/{tag}/notes", { params: { path: { project_id: projectId, app_id: appId, tag } }, body: { result_id: resultId, dry_run: dryRun } })),
   timeline: async (projectId: string, appId: string, tag: string) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/releases/{tag}/timeline", { params: { path: { project_id: projectId, app_id: appId, tag } } })),
   adoption: async (projectId: string) =>

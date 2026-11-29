@@ -24,6 +24,7 @@ export type JobRow = Schemas["JobOut"];
 export type AiSettingsRow = Schemas["AiSettingsView"];
 export type AiTaskJobRow = Schemas["AiTaskJob"];
 export type AiTaskOutcomeRow = Schemas["AiTaskOutcome"];
+export type ReleaseNotesRow = Schemas["ReleaseNotesApplied"];
 export type CiHostRow = Schemas["CiHostRow"];
 export type CiRunRow = Schemas["CiRunRow"];
 export type CiRunsRow = Schemas["CiRuns"];

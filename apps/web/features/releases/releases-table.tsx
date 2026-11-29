@@ -13,6 +13,7 @@ import type { CiRun } from "@/lib/ci-kinds";
 import type { Paged } from "@/lib/page";
 import type { StoredRelease } from "@/lib/releases";
 import { RunBadge } from "@/features/ci";
+import { ReleaseNotesDialog } from "./release-notes-dialog";
 
 type Row = { tag: string; component: string | null; version: string; name: string | null; body: string | null; url: string | null; author: string | null; sha: string | null; prerelease: boolean; draft: boolean; date: string | null; source: string };
 
@@ -28,12 +29,13 @@ export function toRows(stored: StoredRelease[], repositoryUrl: string | null): R
   return stored.map((r) => ({ tag: r.tag, component: r.tag.includes("/") ? r.tag.slice(0, r.tag.lastIndexOf("/")) : null, version: r.version || r.tag.split("/").pop()!.replace(/^v/, ""), name: r.name, body: r.body, url: r.url ?? (repositoryUrl ? `${repositoryUrl}/releases/tag/${r.tag}` : null), author: r.author, sha: r.sha, prerelease: r.prerelease, draft: r.draft, date: r.publishedAt ? r.publishedAt.toISOString() : null, source: r.source }));
 }
 
-export function ReleasesTable({ page, repositoryUrl, newHref, base, ci }: { page: Paged<StoredRelease>; repositoryUrl: string | null; newHref?: string | null; base?: string; ci?: Record<string, CiRun | null> }) {
+export function ReleasesTable({ page, repositoryUrl, newHref, base, ci, notes }: { page: Paged<StoredRelease>; repositoryUrl: string | null; newHref?: string | null; base?: string; ci?: Record<string, CiRun | null>; notes?: { projectId: string; appId: string } | null }) {
   const router = useRouter();
   const rows = toRows(page.items, repositoryUrl);
   const latest = new Set(rows.filter((r, i) => !r.draft && rows.findIndex((o) => !o.draft && o.component === r.component) === i).map((r) => r.tag));
   const source = rows[0]?.source ?? "git";
   const [changelog, setChangelog] = useState<Row | null>(null);
+  const [notesFor, setNotesFor] = useState<string | null>(null);
   const copy = (text: string) => { navigator.clipboard.writeText(text).catch(() => undefined); };
   const actions = (r: Row) => [
     ...(base ? [{ label: "Timeline & readiness", onSelect: () => router.push(`${base}/releases/${encodeURIComponent(r.tag)}`) }] : []),
@@ -41,6 +43,7 @@ export function ReleasesTable({ page, repositoryUrl, newHref, base, ci }: { page
     { label: "Copy tag", onSelect: () => copy(r.tag) },
     ...(r.sha ? [{ label: "Copy commit SHA", onSelect: () => copy(r.sha!) }] : []),
     ...(r.body ? [{ label: "View changelog", onSelect: () => setChangelog(r) }] : []),
+    ...(notes && !r.draft && r.source !== "git" ? [{ label: "Generate notes", onSelect: () => setNotesFor(r.tag) }] : []),
   ];
   const tagChip = (r: Row) => {
     const inner = <><Tag className="size-3 shrink-0" strokeWidth={1.75} /><span className="truncate">{r.tag}</span></>;
@@ -73,6 +76,7 @@ export function ReleasesTable({ page, repositoryUrl, newHref, base, ci }: { page
       <Dialog open={changelog !== null} onClose={() => setChangelog(null)} title={changelog ? `${changelog.name ?? changelog.tag}` : ""} description={changelog ? `${changelog.tag}${changelog.sha ? ` · ${changelog.sha}` : ""}${changelog.date ? ` · ${formatDate(changelog.date)}` : ""}` : undefined} className="max-w-2xl">
         {changelog && <pre className="max-h-96 overflow-auto rounded-md border border-border bg-background p-3 font-mono text-xs whitespace-pre-wrap">{changelog.body}</pre>}
       </Dialog>
+      {notes && <ReleaseNotesDialog projectId={notes.projectId} appId={notes.appId} tag={notesFor} onClose={() => setNotesFor(null)} />}
     </>
   );
 }
