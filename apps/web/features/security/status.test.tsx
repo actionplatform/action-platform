@@ -59,4 +59,12 @@ describe("fix status", () => {
     expect(detail()).toHaveTextContent("Fixed in every scope that ran a vulnerable version.");
     expect(screen.queryByRole("button", { name: /Open fix PR/ })).not.toBeInTheDocument();
   });
+
+  it("says a dev-only fix needed no deploy", () => {
+    const summary = { ...report().summary, total: 0 };
+    const fixed = finding({ status: "fixed", scope: "dev", in_production: false, fixed_at: "2026-11-27T10:00:00Z", apps: [{ ...base, status: "fixed" }] });
+    view({ filter: "fixed", report: report({ items: [fixed], summary, filters: { all: 0, prod: 0, fixable: 0, fixed: 1 } }) });
+
+    expect(detail()).toHaveTextContent("Fixed on the default branch. A dev dependency ships in no release, so no deploy was needed.");
+  });
 });

@@ -73,7 +73,7 @@ export function DetailPanel({ projectId, finding, canAccept, canOpenPr = false }
       <section className="flex flex-col gap-1.5">
         <Label>Fix</Label>
         {finding.status === "fixed" ? (
-          <p className="text-sm text-foreground/90">Fixed in every scope that ran a vulnerable version.</p>
+          <p className="text-sm text-foreground/90">{finding.scope === "dev" ? "Fixed on the default branch. A dev dependency ships in no release, so no deploy was needed." : "Fixed in every scope that ran a vulnerable version."}</p>
         ) : steps.length > 0 && live.length === 0 ? (
           steps.map((a) => <p key={a.app_id} className="text-sm text-foreground/90">{named && <span className="font-medium">{a.name}: </span>}{nextStep(a)}</p>)
         ) : (
