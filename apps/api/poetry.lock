@@ -2,7 +2,7 @@
 
 [[package]]
 name = "action-platform"
-version = "0.47.0"
+version = "0.50.0"
 description = "Your platform team, as a CLI."
 optional = false
 python-versions = ">=3.10.0"
@@ -20,6 +20,7 @@ typer = "*"
 typing-extensions = "*"
 
 [package.extras]
+ai = ["xai-sdk (>=1.21.0)"]
 github = ["PyGithub"]
 gitlab = ["python-gitlab"]
 mcp = ["mcp (>=2.0)"]
@@ -4571,4 +4572,4 @@ propcache = ">=0.2.1"
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "e8df52a33740daac01859ecd4922b939156523751f74559bfb424eb4ef0f2fa2"
+content-hash = "6d18c093296cc0936907eddc87de4acb50a1fbac88dde199a2359853df628861"
