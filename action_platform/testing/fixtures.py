@@ -11,6 +11,10 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+import keyring
+from keyring.backend import KeyringBackend
+from keyring.backends import fail
+
 from action_platform.core.process import resolve
 
 GIT_IDENTITY = ["-c", "user.name=t", "-c", "user.email=t@t"]
@@ -29,6 +33,28 @@ def git(cwd: Path, *args: str) -> str:
     return result.stdout.strip()
 
 
+class MemoryKeyring(KeyringBackend):
+    """An in-memory keyring so tests never reach the machine's own."""
+
+    priority = 1  # type: ignore[assignment]
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.items: dict[tuple[str, str], str] = {}
+
+    def get_password(self, service: str, username: str) -> str | None:
+        return self.items.get((service, username))
+
+    def set_password(self, service: str, username: str, password: str) -> None:
+        self.items[(service, username)] = password
+
+    def delete_password(self, service: str, username: str) -> None:
+        if (service, username) not in self.items:
+            raise keyring.errors.PasswordDeleteError(username)
+
+        del self.items[(service, username)]
+
+
 class TempCase(unittest.TestCase):
     """A fresh temporary directory in `self.tmp_path` and an isolated copy of the environment per test."""
 
@@ -40,10 +66,18 @@ class TempCase(unittest.TestCase):
         env = mock.patch.dict(os.environ)
         env.start()
         self.addCleanup(env.stop)
+        self.keyring = MemoryKeyring()
+        self.use_keyring(self.keyring)
         self.setenv("GIT_AUTHOR_NAME", "t")
         self.setenv("GIT_AUTHOR_EMAIL", "t@t")
         self.setenv("GIT_COMMITTER_NAME", "t")
         self.setenv("GIT_COMMITTER_EMAIL", "t@t")
+
+    def use_keyring(self, backend: KeyringBackend | None = None) -> None:
+        """Swap the keyring for `backend` (the failing one by default); undone after the test."""
+        previous = keyring.get_keyring()
+        keyring.set_keyring(backend or fail.Keyring())
+        self.addCleanup(keyring.set_keyring, previous)
 
     def setenv(self, name: str, value: str) -> None:
         os.environ[name] = value
