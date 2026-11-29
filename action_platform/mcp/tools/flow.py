@@ -161,15 +161,33 @@ def register(mcp: Any) -> None:
             str | None, Field(description="Target branch; default from git-flow")
         ] = None,
         title: str | None = None,
-        body: str | None = None,
+        body: Annotated[
+            str | None,
+            Field(
+                description="Description; on a pull request already open for the branch it replaces the current one, left out it keeps it"
+            ),
+        ] = None,
         draft: bool = False,
-    ) -> schemas.PullRequestOpened:
-        """Open the pull request on the source host, pushing the branch first if needed. Confirm with the user before calling."""
+    ) -> schemas.LocalPullRequestOpened:
+        """Open the pull request on the source host after the git-flow audit, pushing the branch's new commits first (never forced).
+
+        When the branch already has an open pull request into the target,
+        the new commits are pushed and that pull request is answered with
+        existing=true and `pushed` counts the commits sent; `body` then
+        replaces its description (updated=true).
+        Confirm with the user before calling.
+        """
         ref = wired.gitflow(_root(project)).open_pr(
             base=base, title=title, body=body, draft=draft
         )
 
-        return {"number": ref.number, "url": ref.url}
+        return {
+            "number": ref.number,
+            "url": ref.url,
+            "existing": ref.existing,
+            "updated": ref.updated,
+            "pushed": ref.pushed,
+        }
 
     @tool(mcp, annotations=WRITES_LOCAL)
     def install_hooks(project: ProjectDir = None) -> schemas.HooksInstalled:

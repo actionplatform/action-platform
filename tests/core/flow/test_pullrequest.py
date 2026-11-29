@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from action_platform.core.context import PRRef
 from action_platform.core.flow import workflow
-from action_platform.core.flow.workflow import GitFlow, PullRequestError
+from action_platform.core.flow.workflow import (
+    GitFlow,
+    PullRequestError,
+    PushError,
+)
 from tests.support import TempCase, git, repo_with_origin
 
 
@@ -91,4 +95,143 @@ class PullRequestTest(TempCase):
         )
         self.assertIn(
             "feature/7-login", git(self.repo, "ls-remote", "--heads", "origin")
+        )
+
+
+class OpenPullRequestTest(TempCase):
+    def setUp(self):
+        super().setUp()
+        self.repo = repo_with_origin(
+            self.tmp_path, files={}, message="chore: bootstrap"
+        )
+        git(self.repo, "checkout", "-qb", "develop")
+        git(self.repo, "push", "-q", "-u", "origin", "develop")
+        git(self.repo, "checkout", "-qb", "feature/7-login")
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "feat(login): form")
+        self.calls: list[tuple] = []
+        self.found: PRRef | None = None
+        calls = self.calls
+        test = self
+
+        class Host:
+            name = "fake"
+            repo = "acme/x"
+
+            def open_pr(self, ctx, base, head, title, body, draft=False):
+                calls.append(("open", head, base))
+                return PRRef(number=1, url="https://example.com/pr/1")
+
+            def open_pull_request_for(self, repo, head, base):
+                calls.append(("find", repo, head, base))
+                return test.found
+
+            def update_pull_request(self, repo, number, body):
+                calls.append(("update", repo, number, body))
+
+        host = Host()
+        self.patch(
+            workflow.Config,
+            "from_toml",
+            classmethod(lambda cls, p: type("C", (), {"source_host": host})()),
+        )
+
+    def remote_head(self) -> str:
+        return git(
+            self.repo, "ls-remote", "origin", "refs/heads/feature/7-login"
+        ).split()[0]
+
+    def test_opens_when_the_branch_has_no_pull_request(self):
+        ref = GitFlow(self.repo).open_pr()
+
+        self.assertEqual((ref.number, ref.existing, ref.pushed), (1, False, 1))
+        self.assertEqual(
+            self.calls,
+            [
+                ("find", "acme/x", "feature/7-login", "develop"),
+                ("open", "feature/7-login", "develop"),
+            ],
+        )
+
+    def test_an_open_pull_request_gets_the_new_commits_and_is_reported(self):
+        GitFlow(self.repo).open_pr()
+        self.found = PRRef(number=1, url="https://example.com/pr/1", existing=True)
+        self.calls.clear()
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "fix(login): trim")
+
+        ref = GitFlow(self.repo).open_pr()
+
+        self.assertEqual(
+            (ref.number, ref.existing, ref.updated, ref.pushed), (1, True, False, 1)
+        )
+        self.assertEqual(self.calls, [("find", "acme/x", "feature/7-login", "develop")])
+        self.assertEqual(self.remote_head(), git(self.repo, "rev-parse", "HEAD"))
+
+    def test_body_replaces_the_description_of_the_open_pull_request(self):
+        GitFlow(self.repo).open_pr()
+        self.found = PRRef(number=1, url="https://example.com/pr/1", existing=True)
+        self.calls.clear()
+
+        ref = GitFlow(self.repo).open_pr(body="new body")
+
+        self.assertEqual((ref.existing, ref.updated, ref.pushed), (True, True, 0))
+        self.assertIn(("update", "acme/x", 1, "new body"), self.calls)
+
+    def test_a_branch_that_diverged_from_origin_is_refused_not_forced(self):
+        GitFlow(self.repo).open_pr()
+        before = self.remote_head()
+        git(
+            self.repo,
+            "commit",
+            "-q",
+            "--amend",
+            "--allow-empty",
+            "-m",
+            "feat(login): page",
+        )
+
+        with self.assertRaisesRegex(PushError, "never force-pushes"):
+            GitFlow(self.repo).open_pr()
+
+        self.assertEqual(self.remote_head(), before)
+
+
+class PushTest(TempCase):
+    def setUp(self):
+        super().setUp()
+        self.repo = repo_with_origin(
+            self.tmp_path, files={}, message="chore: bootstrap"
+        )
+        git(self.repo, "checkout", "-qb", "develop")
+        git(self.repo, "push", "-q", "-u", "origin", "develop")
+        git(self.repo, "checkout", "-qb", "bugfix/9-lockfile")
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "fix(deps): bump lodash")
+
+    def test_creates_the_branch_upstream_then_sends_only_new_commits(self):
+        first = GitFlow(self.repo).push()
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "fix(deps): relock")
+        second = GitFlow(self.repo).push()
+        third = GitFlow(self.repo).push()
+
+        self.assertEqual(
+            (first.created, first.commits), (True, ["fix(deps): bump lodash"])
+        )
+        self.assertEqual(
+            (second.created, second.commits), (False, ["fix(deps): relock"])
+        )
+        self.assertEqual(third.commits, [])
+
+    def test_refuses_a_protected_branch(self):
+        git(self.repo, "checkout", "-q", "develop")
+
+        with self.assertRaisesRegex(PushError, "protected"):
+            GitFlow(self.repo).push()
+
+    def test_refuses_a_branch_that_fails_the_audit(self):
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "wip")
+
+        with self.assertRaisesRegex(PushError, "git-flow"):
+            GitFlow(self.repo).push()
+
+        self.assertNotIn(
+            "bugfix/9-lockfile", git(self.repo, "ls-remote", "--heads", "origin")
         )

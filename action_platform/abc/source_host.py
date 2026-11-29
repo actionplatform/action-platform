@@ -106,6 +106,17 @@ class ListsPullRequests(Protocol):
 
 
 @runtime_checkable
+class UpdatesPullRequests(Protocol):
+    """A host that finds the open pull (merge) request of a branch and replaces its description."""
+
+    def open_pull_request_for(self, repo: str, head: str, base: str) -> "PRRef | None":
+        """The open pull request from `head` into `base`; None when there is none."""
+
+    def update_pull_request(self, repo: str, number: int, body: str) -> None:
+        """Replace the description of pull request `number`."""
+
+
+@runtime_checkable
 class MergesPullRequests(Protocol):
     """A host that reports a pull (merge) request's CI and reviews and merges it."""
 

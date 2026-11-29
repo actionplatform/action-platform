@@ -7,6 +7,7 @@ import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from action_platform.abc.source_host import UpdatesPullRequests
 from action_platform.core import extensions
 from action_platform.core.config import Config
 from action_platform.core.context import PRRef
@@ -29,12 +30,23 @@ class PullRequestError(ActionPlatformError):
     """Cannot open the pull request."""
 
 
+class PushError(ActionPlatformError):
+    """Cannot push the branch."""
+
+
 @dataclass
 class Branch:
     name: str
     base: str
     pushed: bool = False
     path: Path | None = None
+
+
+@dataclass
+class Pushed:
+    branch: str
+    commits: list[str]
+    created: bool
 
 
 @dataclass
@@ -275,13 +287,29 @@ class GitFlow:
             )
 
         proposal = self.propose(base=base, title=title)
+        pushed = self._push(proposal.head)
+        host = config.source_host
 
-        if not self.repo.remote_branch_exists(proposal.head):
-            self.repo.push_upstream(proposal.head)
+        if isinstance(host, UpdatesPullRequests):
+            existing = host.open_pull_request_for(
+                host.repo, proposal.head, proposal.base
+            )
+
+            if existing is not None:
+                if body is not None:
+                    host.update_pull_request(host.repo, existing.number, body)
+
+                return PRRef(
+                    number=existing.number,
+                    url=existing.url,
+                    existing=True,
+                    updated=body is not None,
+                    pushed=len(pushed.commits),
+                )
 
         ctx = (self.wiring or wired).releaser(config, self.repo).context()
 
-        ref = config.source_host.open_pr(
+        ref = host.open_pr(
             ctx,
             base=proposal.base,
             head=proposal.head,
@@ -289,9 +317,52 @@ class GitFlow:
             body=body or proposal.body,
             draft=draft,
         )
+        ref.pushed = len(pushed.commits)
         extensions.current().after_pull_request(ref)
 
         return ref
+
+    def push(self) -> Pushed:
+        """Push the current branch after the git-flow audit passes: created upstream when origin lacks it, otherwise fast-forwarded with the commits origin does not have yet."""
+        head = self.repo.branch
+
+        if head in rules.current().protected:
+            raise PushError(
+                f"'{head}' is a protected branch — start a branch first: action-platform branch feature <code>"
+            )
+
+        report = self.audit()
+
+        if not report.ok:
+            raise PushError(
+                "branch does not follow git-flow:\n  - "
+                + "\n  - ".join(report.problems)
+            )
+
+        return self._push(head)
+
+    def _push(self, head: str) -> Pushed:
+        if not self.repo.remote_branch_exists(head):
+            base = self._merge_base(head)
+            commits = self.repo.commits_since(base) if base else []
+            self.repo.push_upstream(head)
+
+            return Pushed(branch=head, commits=commits, created=True)
+
+        self.repo.fetch(tags=False)
+        tracking = f"origin/{head}"
+
+        if not self.repo.is_ancestor(tracking, "HEAD"):
+            raise PushError(
+                f"{tracking} has commits this checkout does not: pull or rebase onto it first; the platform never force-pushes"
+            )
+
+        commits = self.repo.commits_since(tracking)
+
+        if commits:
+            self.repo.push(f"HEAD:refs/heads/{head}")
+
+        return Pushed(branch=head, commits=commits, created=False)
 
     def install_hooks(self) -> HooksReport:
         """Install the bundled hooks where git looks for them, keeping any hook the user already had: it is renamed to <name>.pre-action-platform and still runs after ours."""

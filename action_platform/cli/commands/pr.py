@@ -20,14 +20,16 @@ def run(
         None, "--title", help="Default: first commit on the branch"
     ),
     body: str | None = typer.Option(
-        None, "--body", help="Default: commits grouped by type"
+        None,
+        "--body",
+        help="Default: commits grouped by type; on an open pull request, replaces its description",
     ),
     draft: bool = typer.Option(False, "--draft"),
     dry_run: bool = typer.Option(
         False, "--dry-run", help="Show target, title and body; open nothing"
     ),
 ) -> None:
-    """Open a pull request for the current branch: audits git-flow, picks the target, describes the commits."""
+    """Open a pull request for the current branch: audits git-flow, pushes new commits, picks the target, describes the commits. Run again to push more commits to the pull request already open."""
     cwd = Path.cwd()
 
     if dry_run:
@@ -38,4 +40,12 @@ def run(
         return
 
     ref = wired.gitflow(cwd).open_pr(base=base, title=title, body=body, draft=draft)
-    console.print(f"[green]opened[/green] #{ref.number} {ref.url}")
+
+    if not ref.existing:
+        console.print(f"[green]opened[/green] #{ref.number} {ref.url}")
+        return
+
+    state = "updated" if ref.updated else "already open"
+    console.print(
+        f"[green]{state}[/green] #{ref.number} {ref.url} — pushed {ref.pushed} commit(s)"
+    )

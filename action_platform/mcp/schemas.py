@@ -3,6 +3,7 @@
 from action_platform.remote.schemas import *  # noqa: F401,F403
 from action_platform.remote.schemas import (
     BranchStarted,
+    PullRequestOpened,
     __all__ as _all,  # noqa: F401
 )
 
@@ -11,4 +12,10 @@ class LocalBranchStarted(BranchStarted):
     worktree: str | None = None
 
 
-__all__ = [*_all, "LocalBranchStarted"]
+class LocalPullRequestOpened(PullRequestOpened):
+    existing: bool = False
+    updated: bool = False
+    pushed: int = 0
+
+
+__all__ = [*_all, "LocalBranchStarted", "LocalPullRequestOpened"]

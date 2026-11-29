@@ -20,8 +20,13 @@ class ReleaseRef:
 
 @dataclass
 class PRRef:
+    """A pull request on the host; `existing` when it was already open for the branch, `updated` when its description was replaced, `pushed` the commits sent with the call."""
+
     number: int
     url: str
+    existing: bool = False
+    updated: bool = False
+    pushed: int = 0
 
 
 @dataclass

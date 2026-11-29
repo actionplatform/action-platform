@@ -52,6 +52,7 @@ What the audit (`action-platform gitflow`, the app's *Branch policy* card) looks
 action-platform branch feature 42 login     # develop → pull → feature/42-login → push
 action-platform gitflow                     # audit branch + commits
 action-platform pr                          # target and body from the rules and the commits
+action-platform pr                          # run again: the audit, then the new commits pushed to the pull request already open
 action-platform release patch               # rc off main, stable on main
 ```
 
