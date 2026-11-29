@@ -111,6 +111,8 @@ The current branch card shows the latest imported CI run on the branch the app i
 
 When the app has a change run (an overlay or pending changes applied from Settings → Deploy), Overview shows the latest one: its title, Automatic or Manual, the branch and base, its status, and the timeline Issue → Branch → Commit → Pull request → CI → Merged, then Release and Deploy when the run asked for them, each step done, current, skipped or where it stopped with the reason; links to the issue and the pull request. The card refreshes every ten seconds while the run goes on. A run whose pull request is open (Manual) or was left open by a gate (Automatic) shows **Merge**: it reads the merge plan first, lists its problems and stays disabled until the plan is ok, and needs `app.release` (otherwise it says so). Once a run without a release is merged, **Release** and **Deploy** link to those pages.
 
+With a `develop` branch, the git-flow health card also says **develop behind main: N commits** with their subjects (or that `develop` holds every commit of the stable branch), and, for a role with `app.release`, **Sync develop**: it lists what the code host's compare shows on the stable branch and not on `develop`, then queues the job that opens the `chore/sync-…` pull request into `develop`; it cannot be confirmed while nothing is missing or a back-merge is already open. While a back-merge is open, Overview shows a banner — **back-merge waiting on CI · PR #N** or **back-merge pending: <reason> · PR #N** — with a link to the pull request. See [Keeping develop in sync](concept_git_flow.md#keeping-develop-in-sync).
+
 ### Sync
 
 Reads the app again from its code host, without a clone. Without host access it reads only the branches and tags (`git ls-remote`). A branch deleted on the remote (its pull request merged) sends the app back to the default branch. Releases and pull requests are then copied from the code host in the background, so they may take a moment to appear.
@@ -286,6 +288,8 @@ At the bottom of Settings → General, an **owner** can delete the organization:
 ### Git rules
 
 The git-flow rules the platform enforces, the **branch protection default** (On or Off for apps whose own setting is Default; `org.manage` changes it): [git-flow](concept_git_flow.md), and **Applying changes** — the flow the Apply dialog of Settings → Deploy starts with, **Automatic** or **Manual** (Manual until changed; `org.manage` changes it, and each run can still pick the other).
+
+**Back-merge into develop**: **Auto** (the default) merges each sync pull request into `develop` once CI, reviews and git-flow pass; **Manual** only opens it and flags it pending. `org.manage` changes it: [automatic back-merge](concept_git_flow.md#automatic-back-merge).
 
 ## Admin
 
