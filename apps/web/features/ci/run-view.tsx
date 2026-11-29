@@ -10,6 +10,7 @@ import { relativeTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { ArtifactsPanel } from "./artifacts-panel";
 import { Console } from "./console";
+import { AiUnavailable } from "@/features/ai";
 import { FixWithAiButton } from "@/features/ai-fix";
 import { CiFixPromptButton } from "./fix-prompt";
 import { RunBadge } from "./run-badge";
@@ -26,7 +27,7 @@ type Tab = "log" | "tests" | "artifacts" | "details";
 
 export type RunTab = Tab;
 
-type Props = { projectId: string; appId: string; base: string; repositoryUrl: string | null; detail: PipelineRunDetail; tab: Tab; embedded?: boolean; aiFix?: boolean };
+type Props = { projectId: string; appId: string; base: string; repositoryUrl: string | null; detail: PipelineRunDetail; tab: Tab; embedded?: boolean; aiFix?: boolean; aiFixUnavailable?: string };
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -37,7 +38,7 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-export function RunView({ projectId, appId, base, repositoryUrl, detail, tab: initial, embedded = false, aiFix = false }: Props) {
+export function RunView({ projectId, appId, base, repositoryUrl, detail, tab: initial, embedded = false, aiFix = false, aiFixUnavailable }: Props) {
   const router = useRouter();
   const { run } = detail;
   const live = run.status === "running" || run.status === "queued";
@@ -68,6 +69,7 @@ export function RunView({ projectId, appId, base, repositoryUrl, detail, tab: in
             <div className="flex items-center gap-3">
               {FAILED.includes(run.status) && <CiFixPromptButton projectId={projectId} appId={appId} job={run.job} number={run.number} />}
               {aiFix && FAILED.includes(run.status) && <FixWithAiButton projectId={projectId} appId={appId} kind="ci_fix_ai" run={run.number} job={run.job} size="sm" />}
+              {!aiFix && aiFixUnavailable && FAILED.includes(run.status) && <AiUnavailable reason={`Fix with AI: ${aiFixUnavailable}`} />}
               {live && <span className="inline-flex items-center gap-1.5 text-xs text-secondary"><RefreshCw className="size-3.5 animate-spin" strokeWidth={2} /> Live</span>}
               {embedded && <Link href={runHref(base, run.job, run.number)} className="text-[13px] underline-offset-4 hover:underline">Open the run</Link>}
             </div>

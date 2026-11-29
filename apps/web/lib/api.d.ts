@@ -3672,12 +3672,23 @@ export interface components {
             field: string;
             reason: string;
         };
+        AiFixEvent: {
+            at: string;
+            step: string;
+            detail: string;
+        };
+        AiFixIssue: {
+            number: number;
+            url: string;
+        };
         AiFixPullRequest: {
             number: number;
             url: string;
         };
         AiFixQueued: {
             job_id: string;
+            mode: "ci" | "sandbox";
+            status: "queued" | "running" | "waiting_ci" | "pr_opened" | "ready" | "unverified" | "no_pr" | "failed" | "cancelled";
         };
         AiFixRequest: {
             kind: "security_fix_ai" | "ci_fix_ai";
@@ -3688,7 +3699,10 @@ export interface components {
             job_id: string;
             app_id: string;
             kind: "security_fix_ai" | "ci_fix_ai";
-            status: "queued" | "running" | "pr_opened" | "no_pr" | "failed" | "cancelled";
+            mode: "ci" | "sandbox";
+            status: "queued" | "running" | "waiting_ci" | "pr_opened" | "ready" | "unverified" | "no_pr" | "failed" | "cancelled";
+            attempt: number;
+            max_attempts: number;
             cancel_requested: boolean;
             base?: string | null;
             branch?: string | null;
@@ -3701,6 +3715,9 @@ export interface components {
             steps: number;
             usage: components["schemas"]["AiFixUsage"];
             pull_request?: components["schemas"]["AiFixPullRequest"] | null;
+            issue?: components["schemas"]["AiFixIssue"] | null;
+            head_sha?: string | null;
+            events: components["schemas"]["AiFixEvent"][];
             created_at: string;
             finished_at?: string | null;
         };
@@ -3729,6 +3746,7 @@ export interface components {
             enabled: boolean;
             provider: string;
             model: string;
+            mode?: ("ci" | "sandbox") | null;
             monthly_token_limit: number;
             api_key?: string | null;
         };
@@ -3737,6 +3755,7 @@ export interface components {
             available: boolean;
             provider: string;
             model: string;
+            mode: "ci" | "sandbox";
             effective_model: string;
             has_key: boolean;
             key_hint?: string | null;
@@ -4940,6 +4959,7 @@ export interface components {
             method: string;
             checked_commits: number;
             problems: string[];
+            notes?: string[];
             ok: boolean;
             dry_run: boolean;
             merged: boolean;

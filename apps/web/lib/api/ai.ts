@@ -1,6 +1,6 @@
 import { client, unwrap } from "@/lib/api";
 
-export type AiSettingsBody = { enabled: boolean; provider: string; model: string; monthly_token_limit: number; api_key?: string | null };
+export type AiSettingsBody = { enabled: boolean; provider: string; model: string; mode?: "ci" | "sandbox"; monthly_token_limit: number; api_key?: string | null };
 
 export const ai = {
   aiSettings: async () => unwrap(await client.GET("/api/v1/settings/ai")),
