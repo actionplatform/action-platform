@@ -7,6 +7,7 @@ from action_platform.core.access import (
     can,
     grantable_scopes,
     grants_of,
+    highest_team_role,
     normalize_role,
     parse_scopes,
     scope_allows,
@@ -20,9 +21,17 @@ class AccessTest(unittest.TestCase):
         self.assertFalse(can("developer", "app.release"))
         self.assertFalse(can("viewer", "app.sync"))
         self.assertFalse(can(None, "app.sync"))
-        self.assertEqual(normalize_role("member"), "developer")
+        self.assertTrue(can("maintainer", "project.manage"))
+        self.assertTrue(can("maintainer", "team.manage"))
+        self.assertFalse(can("maintainer", "org.manage"))
+        self.assertFalse(can("member", "app.sync"))
+        self.assertEqual(normalize_role("member"), "member")
+        self.assertEqual(normalize_role("developer"), "member")
+        self.assertEqual(normalize_role("admin"), "admin")
         self.assertIsNone(normalize_role("king"))
         self.assertEqual(sum(grants_of("developer").values()), 3)
+        self.assertEqual(highest_team_role(["viewer", "deployer", None]), "deployer")
+        self.assertIsNone(highest_team_role([]))
 
     def test_scopes(self):
         self.assertEqual(
@@ -38,6 +47,15 @@ class AccessTest(unittest.TestCase):
             grantable_scopes("owner"), ["read", "write", "release", "admin"]
         )
         self.assertEqual(grantable_scopes(None), ["read"])
+        self.assertEqual(grantable_scopes("member"), ["read"])
+        self.assertEqual(
+            grantable_scopes("member", "viewer", "deployer"),
+            ["read", "write", "release"],
+        )
+        self.assertEqual(
+            grantable_scopes("member", "maintainer"),
+            ["read", "write", "release", "admin"],
+        )
 
     def test_grant_round_trip(self):
         grant = Grant(["read", "write"], "o1", "p1", "a1")

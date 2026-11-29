@@ -98,7 +98,7 @@ class UsersTest(OperatorCase):
         who = self.client.get(
             "/api/auth/session", headers=self.h(signed.json()["session"]["token"])
         ).json()
-        self.assertEqual(who["role"], "viewer")
+        self.assertEqual(who["role"], "member")
 
     def test_create_without_a_password_prints_a_set_password_link(self):
         self.owner()

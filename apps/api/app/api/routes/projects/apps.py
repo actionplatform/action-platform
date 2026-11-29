@@ -11,10 +11,10 @@ from app.api.dependencies import (
     ProjectsDep,
     ProjectsRepoDep,
     QueueDep,
-    allowed,
     app_of,
     brief_answer,
     imports_of,
+    permitted,
     project_of,
     pull_requests_page,
     releases_page,
@@ -38,8 +38,9 @@ def add_app(
     writes: ProjectsRepoDep,
     projects: ProjectsDep,
 ) -> schemas.AppAdded:
-    allowed(caller, org, "project.manage")
-    project = project_of(writes, org, project_id)
+    project = project_of(
+        writes, caller, org, project_id, "project.manage", narrowed=False
+    )
     app, entry = projects.add_app(org, project, body.url, body.install)
 
     return schemas.AppAdded(
@@ -60,8 +61,9 @@ def init_app(
     writes: ProjectsRepoDep,
     projects: ProjectsDep,
 ) -> schemas.AppInitialized:
-    allowed(caller, org, "project.manage")
-    project = project_of(writes, org, project_id)
+    project = project_of(
+        writes, caller, org, project_id, "project.manage", narrowed=False
+    )
     app, result = projects.init_app(
         org, project, body, body.source_host_id, body.template_source
     )
@@ -92,15 +94,16 @@ def delete_app(
     cloud: bool = False,
 ) -> common.Removed:
     """`cloud` tears the deploy stacks down first, on the worker; the app leaves the platform when that job is done (202 with the job id)."""
-    allowed(caller, org, "project.manage")
-    project = project_of(writes, org, project_id)
+    project = project_of(
+        writes, caller, org, project_id, "project.manage", narrowed=False
+    )
     app = writes.app(project.id, app_id)
 
     if app is None:
         return common.Removed()
 
     if cloud:
-        allowed(caller, org, "app.release", whole_org=False)
+        permitted(caller, project, "app.release")
         response.status_code = 202
 
         return common.Removed(
@@ -122,8 +125,7 @@ def set_app_host(
     writes: ProjectsRepoDep,
     integrations: IntegrationsDep,
 ) -> schemas.AppHostRequest:
-    allowed(caller, org, "app.flow", whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, "app.flow")
     app = app_of(writes, caller, project, app_id)
 
     if body.source_host_id and integrations.host(org.id, body.source_host_id) is None:
@@ -142,7 +144,7 @@ def imports(
     caller: CallerDep,
     writes: ProjectsRepoDep,
 ) -> schemas.Imports:
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
     return imports_of(writes.db, app.id)
@@ -158,7 +160,7 @@ def releases(
     page: int = 1,
     per: int = 10,
 ) -> schemas.ReleasePage:
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
     return releases_page(writes.db, app.id, page, per)
@@ -174,7 +176,7 @@ def pull_requests(
     page: int = 1,
     per: int = 10,
 ) -> schemas.PullRequestPage:
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
     return pull_requests_page(writes.db, app.id, page, per)
@@ -189,8 +191,7 @@ def sync_imports(
     writes: ProjectsRepoDep,
     projects: ProjectsDep,
 ) -> schemas.Imports:
-    allowed(caller, org, "app.sync", whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, "app.sync")
     app = app_of(writes, caller, project, app_id)
     errors = projects.sync_activity(org, app)
 
@@ -214,7 +215,7 @@ def app_context_prompt(
     context: AppContext = Depends(get_app_context),
 ):
     """A self-contained Markdown brief that readies any coding agent to work on the app: repository and branches, stack, scopes and what runs in each, CI, git-flow rules, open vulnerabilities, recent releases and deployments, where to start. text/markdown, or `{markdown}` when the caller accepts JSON."""
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
     config = context.config_of(app)
     markdown = ContextPrompt(db).build(

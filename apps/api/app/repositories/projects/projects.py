@@ -98,7 +98,11 @@ class ProjectsReads(DirectoryBase):
         self.db.flush()
 
     def create_project(
-        self, organization_id: str, name: str, description: str = ""
+        self,
+        organization_id: str,
+        name: str,
+        description: str = "",
+        team_id: str | None = None,
     ) -> Project:
         name = name.strip()
 
@@ -111,6 +115,7 @@ class ProjectsReads(DirectoryBase):
             name=name,
             slug=slugify(name),
             description=description.strip() or None,
+            team_id=team_id,
             created_at=now(),
         )
         self.db.add(project)

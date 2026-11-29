@@ -6,6 +6,7 @@ import unittest
 from unittest import mock
 
 from action_platform.core.context import CommitRow, MergeRef, PullRequestState
+from tests.support import seat_everywhere
 from tests.test_clone_free import CloneFreeCase, HostRepository
 
 try:
@@ -167,12 +168,8 @@ class MergeTest(CloneFreeCase):
         self.assertIn("app.release", res.json()["detail"])
 
     def test_a_developer_is_refused(self):
-        from app.core.db.models import Member
-
         with self.app.state.db.session() as s:
-            s.query(Member).filter_by(user_id=self.user_id).update(
-                {"role": "developer"}
-            )
+            seat_everywhere(s, "developer", self.user_id)
 
         res = self.merge({"number": 7})
 

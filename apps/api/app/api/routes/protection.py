@@ -44,7 +44,7 @@ def protection_status(
     protection: ProtectionDep,
     refresh: bool = False,
 ) -> schemas.Protection:
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
     if refresh:
@@ -64,8 +64,7 @@ def set_protection(
     protection: ProtectionDep,
     queue: QueueDep,
 ) -> schemas.Protection:
-    allowed(caller, org, "app.configure", whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
     view = protection.set_enforce(org.id, app, body.enforce, _actor(caller))
     protection.db.commit()
@@ -86,8 +85,7 @@ def apply_protection(
     protection: ProtectionDep,
     queue: QueueDep,
 ) -> schemas.Protection:
-    allowed(caller, org, "app.configure", whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
 
     job_id = _queue_apply(queue, org.id, app, _actor(caller))

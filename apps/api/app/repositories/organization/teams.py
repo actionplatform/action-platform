@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from sqlalchemy import select
 
+from action_platform.core.access import ADMIN_ROLES, ORG_ROLES, TEAM_ROLES
 from app.core.db.models import (
+    Member,
     Project,
     Team,
     TeamMember,
@@ -36,14 +38,18 @@ class TeamsReads(DirectoryBase):
         )
 
     def team_members_of(self, team_id: str) -> list[User]:
-        return list(
-            self.db.scalars(
-                select(User)
-                .join(TeamMember, TeamMember.user_id == User.id)
-                .where(TeamMember.team_id == team_id)
-                .order_by(User.name)
-            )
-        )
+        return [user for user, _ in self.team_roster(team_id)]
+
+    def team_roster(self, team_id: str) -> list[tuple[User, str]]:
+        """Each member of the team with their role in it."""
+        rows = self.db.execute(
+            select(User, TeamMember.role)
+            .join(TeamMember, TeamMember.user_id == User.id)
+            .where(TeamMember.team_id == team_id)
+            .order_by(User.name)
+        ).all()
+
+        return [(user, role) for user, role in rows]
 
     def team_projects_of(self, team_id: str) -> list[Project]:
         return list(
@@ -51,6 +57,18 @@ class TeamsReads(DirectoryBase):
                 select(Project).where(Project.team_id == team_id).order_by(Project.name)
             )
         )
+
+    def memberships_of(self, user_id: str) -> list[tuple[str, str, str]]:
+        """(organization id, team id, role) for every team the user is in."""
+        return [
+            (org_id, team_id, role)
+            for org_id, team_id, role in self.db.execute(
+                select(Team.organization_id, TeamMember.team_id, TeamMember.role)
+                .join(Team, Team.id == TeamMember.team_id)
+                .where(TeamMember.user_id == user_id)
+            ).all()
+            if role in TEAM_ROLES
+        ]
 
     def create_team(
         self, organization_id: str, name: str, description: str = ""
@@ -82,23 +100,108 @@ class TeamsReads(DirectoryBase):
 
         return team
 
-    def add_team_member(self, organization_id: str, team_id: str, user_id: str) -> None:
+    def general_team(self, organization_id: str) -> Team:
+        """The organization's General team, created when it has none."""
+        found = self.db.scalar(
+            select(Team).where(
+                Team.organization_id == organization_id, Team.slug == "general"
+            )
+        )
+
+        return found or self.create_team(organization_id, "General")
+
+    def add_team_member(
+        self, organization_id: str, team_id: str, user_id: str, role: str
+    ) -> None:
+        """Put the user in the team with `role`; one already in it takes the new role."""
+        if role not in TEAM_ROLES:
+            raise DirectoryError(f"team role must be one of {', '.join(TEAM_ROLES)}")
+
         if self.team(organization_id, team_id) is None:
             raise DirectoryError("team not found")
 
         if self.role_in(user_id, organization_id) is None:
             raise DirectoryError("not a member of the organization")
 
-        if self.db.scalar(
-            select(TeamMember.id).where(
+        row = self.db.scalar(
+            select(TeamMember).where(
                 TeamMember.team_id == team_id, TeamMember.user_id == user_id
             )
-        ):
-            return
-
-        self.db.add(
-            TeamMember(id=new_id(), team_id=team_id, user_id=user_id, created_at=now())
         )
+
+        if row is not None:
+            row.role = role
+        else:
+            self.db.add(
+                TeamMember(
+                    id=new_id(),
+                    team_id=team_id,
+                    user_id=user_id,
+                    role=role,
+                    created_at=now(),
+                )
+            )
+
+        self.db.flush()
+
+    def seat_member(
+        self,
+        organization_id: str,
+        user_id: str,
+        role: str,
+        teams: dict[str, str] | None = None,
+    ) -> str:
+        """Make the user a member: `role` is an organization role (owner, admin, member) or, for a member, a team role; a member who names no team joins General with that role, or developer. Returns the organization role given."""
+        if role not in ORG_ROLES and role not in TEAM_ROLES:
+            raise DirectoryError(
+                f"role must be one of {', '.join(ORG_ROLES + TEAM_ROLES)}"
+            )
+
+        org_role = role if role in ORG_ROLES else "member"
+        self.db.add(
+            Member(
+                id=new_id(),
+                organization_id=organization_id,
+                user_id=user_id,
+                role=org_role,
+                created_at=now(),
+            )
+        )
+        self.db.flush()
+
+        if org_role in ADMIN_ROLES:
+            return org_role
+
+        seats = teams or {
+            self.general_team(organization_id).id: (
+                role if role in TEAM_ROLES else "developer"
+            )
+        }
+
+        for team_id, team_role in seats.items():
+            self.add_team_member(organization_id, team_id, user_id, team_role)
+
+        return org_role
+
+    def set_team_role(
+        self, organization_id: str, team_id: str, user_id: str, role: str
+    ) -> None:
+        if role not in TEAM_ROLES:
+            raise DirectoryError(f"team role must be one of {', '.join(TEAM_ROLES)}")
+
+        if self.team(organization_id, team_id) is None:
+            raise DirectoryError("team not found")
+
+        row = self.db.scalar(
+            select(TeamMember).where(
+                TeamMember.team_id == team_id, TeamMember.user_id == user_id
+            )
+        )
+
+        if row is None:
+            raise DirectoryError("not a member of the team")
+
+        row.role = role
         self.db.flush()
 
 

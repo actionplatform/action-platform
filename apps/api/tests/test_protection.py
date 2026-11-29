@@ -9,6 +9,7 @@ from unittest import mock
 from action_platform.providers.protection.gitlab import GitlabProtection
 from action_platform.testing.hosts import FakeHost, refused
 from app.services.integrations.hosts.github_app import GithubApp, Installation
+from tests.support import seat_everywhere
 from tests.test_access import GateCase
 
 try:
@@ -347,10 +348,8 @@ class ProtectionTest(GateCase):
         self.assertIsNone(state["unavailable"])
 
     def test_viewers_read_but_cannot_change(self):
-        from app.core.db.models import Member
-
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "viewer"})
+            seat_everywhere(s, "viewer")
 
         self.assertEqual(self.client.get(BASE, headers=self.h()).status_code, 200)
         self.assertEqual(

@@ -10,6 +10,7 @@ from app.core.errors import Forbidden
 from app.services.ai import AiTasks, ProviderFactory, payload_of, task_names, task_spec
 from app.services.projects.adoption import AI_TASK
 from app.services.projects.adoption.ai import catalog
+from tests.support import seat_everywhere
 from tests.test_access import GateCase
 
 KEY = "xai-0123456789abcdefWXYZ"
@@ -187,12 +188,10 @@ class AdoptionAiTest(GateCase):
         self.assertIn("docker push", sent)
 
     def test_starting_needs_project_manage(self):
-        from app.core.db.models import Member
-
         self.enable()
 
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "developer"})
+            seat_everywhere(s, "developer")
 
         refused = self.start()
         self.assertEqual(refused.status_code, 403, refused.text)

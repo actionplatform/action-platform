@@ -8,7 +8,6 @@ from app.api.dependencies import (
     OrgDep,
     ProjectsRepoDep,
     SnapshotDep,
-    allowed,
     app_of,
     project_of,
 )
@@ -51,7 +50,7 @@ def deploy_targets(
     writes: ProjectsRepoDep,
     service: DeployTargetsService = ServiceDep,
 ) -> DeployTargetList:
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
     return DeployTargetList(**service.read(app, org.id))
@@ -75,7 +74,7 @@ def rollback_prompt(
     context: AppContext = Depends(get_app_context),
 ):
     """A self-contained Markdown brief a coding agent follows to roll one deploy target back in one scope: text/markdown, or `{markdown}` when the caller accepts JSON."""
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
     markdown = RollbackPrompt(db, request.app.state.sealer, context).build(
         org.id, app, name, stage
@@ -95,8 +94,7 @@ def add_deploy_target(
     snapshot: SnapshotDep,
     service: DeployTargetsService = ServiceDep,
 ) -> DeployTargetList:
-    allowed(caller, org, "app.configure", whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
     service.add(app, body)
     snapshot.take(app.registry_id)
@@ -115,8 +113,7 @@ def apply_overlay(
     snapshot: SnapshotDep,
     service: DeployTargetsService = ServiceDep,
 ) -> DeployTargetList:
-    allowed(caller, org, "app.configure", whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
     service.apply_overlay(app, name)
     snapshot.take(app.registry_id)
@@ -136,8 +133,7 @@ def update_deploy_target(
     snapshot: SnapshotDep,
     service: DeployTargetsService = ServiceDep,
 ) -> DeployTargetList:
-    allowed(caller, org, "app.configure", whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
     service.update(app, name, body)
     snapshot.take(app.registry_id)
@@ -156,8 +152,7 @@ def remove_deploy_target(
     snapshot: SnapshotDep,
     service: DeployTargetsService = ServiceDep,
 ) -> Response:
-    allowed(caller, org, "app.configure", whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
     service.remove(app, name)
     snapshot.take(app.registry_id)

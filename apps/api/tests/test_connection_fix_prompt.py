@@ -7,6 +7,7 @@ from unittest import mock
 
 from action_platform.abc import ConnectionCheck, Option, Plugin
 from action_platform.plugins import registry
+from tests.support import seat_everywhere
 from tests.test_access import GateCase
 from tests.test_briefs import MCPServer, ToolsExist
 
@@ -177,12 +178,10 @@ class ConnectionFixPromptTest(GateCase, ToolsExist):
         self.assertIn("# Fix the Dokploy connection of acme", got.json()["markdown"])
 
     def test_viewers_read_it_like_the_check(self):
-        from app.core.db.models import Member
-
         self.save("dokploy", url="https://dok.example.com", api_key="k")
 
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "viewer"})
+            seat_everywhere(s, "viewer")
 
         self.client.get("/api/v1/me", headers=self.h())
 

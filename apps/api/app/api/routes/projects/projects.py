@@ -1,7 +1,8 @@
 """Projects: listing, creation, team assignment, deletion."""
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
+from action_platform.core.access import can
 from app.api.dependencies import (
     CallerDep,
     DbDep,
@@ -14,7 +15,7 @@ from app.api.dependencies import (
     QueueDep,
     allowed,
     brief_answer,
-    manageable,
+    permitted,
     project_of,
     requested_org,
     required_org,
@@ -62,13 +63,44 @@ def project_context_prompt(
     configs: ConfigStore = Depends(get_config_store),
 ):
     """A self-contained Markdown brief to start work on the project: its apps with type, stack and repository, how they relate, what runs where, open vulnerabilities per app, recent activity and the git-flow rules; only the apps within the caller's reach. text/markdown, or `{markdown}` when the caller accepts JSON."""
-    project = project_of(writes, org, project_id)
-    apps = [
-        a for a in writes.apps_of(project.id) if caller.within_reach(a.id, project.id)
-    ]
+    project = project_of(writes, caller, org, project_id)
+    apps = [a for a in writes.apps_of(project.id) if caller.reaches(project, a.id)]
     markdown = ProjectContext(db, configs).build(project, apps)
 
     return brief_answer(request, markdown, BriefView)
+
+
+def owning_team(
+    caller: CallerDep, directory: ProjectsRepoDep, org, team_id: str | None
+) -> str | None:
+    """The team a project is given to: any team, or none, for an owner or admin; a team the caller maintains otherwise."""
+    if caller.project_id or caller.app_id:
+        raise HTTPException(
+            403, "a token limited to a project or app cannot manage projects"
+        )
+
+    team = directory.team(org.id, team_id) if team_id else None
+
+    if team_id and team is None:
+        raise HTTPException(404, "team not found")
+
+    if caller.is_admin(org.id):
+        allowed(caller, org, "project.manage")
+
+        return team.id if team else None
+
+    if team is None:
+        raise HTTPException(422, "pick the team that owns the project")
+
+    if not can(caller.teams.get(team.id), "project.manage"):
+        raise HTTPException(403, "only a maintainer of the team can give it a project")
+
+    ok, why = caller.allows(None, "project.manage")
+
+    if not ok:
+        raise HTTPException(403, why)
+
+    return team.id
 
 
 @router.post("/projects", status_code=201)
@@ -79,8 +111,10 @@ def create_project(
     x_organization: OrganizationHeader = None,
 ) -> common.Created:
     org = required_org(caller, x_organization, None)
-    manageable(caller, org, "projects")
-    project = directory.create_project(org.id, body.name, body.description or "")
+    team_id = owning_team(caller, directory, org, body.team_id)
+    project = directory.create_project(
+        org.id, body.name, body.description or "", team_id
+    )
 
     return common.Created(id=project.id, name=project.name, slug=project.slug)
 
@@ -94,8 +128,16 @@ def set_project_team(
     x_organization: OrganizationHeader = None,
 ) -> common.Ok:
     org = required_org(caller, x_organization, None)
-    manageable(caller, org, "projects/team")
-    directory.assign_project_team(org.id, project_id, body.team_id or None)
+    project = project_of(
+        directory, caller, org, project_id, "project.manage", narrowed=False
+    )
+
+    if not body.team_id:
+        allowed(caller, org, "org.manage")
+    else:
+        owning_team(caller, directory, org, body.team_id)
+
+    directory.assign_project_team(org.id, project.id, body.team_id or None)
 
     return common.Ok()
 
@@ -133,11 +175,12 @@ def delete_project(
     cloud: bool = False,
 ) -> common.Removed:
     """`cloud` tears every app's deploy stacks down first, on the worker; the project leaves the platform when that job is done (202 with the job id)."""
-    allowed(caller, org, "project.manage")
-    project = project_of(writes, org, project_id)
+    project = project_of(
+        writes, caller, org, project_id, "project.manage", narrowed=False
+    )
 
     if cloud:
-        allowed(caller, org, "app.release", whole_org=False)
+        permitted(caller, project, "app.release")
         response.status_code = 202
 
         return common.Removed(

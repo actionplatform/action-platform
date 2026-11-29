@@ -8,7 +8,6 @@ from app.api.dependencies import (
     OrgDep,
     ProjectsRepoDep,
     QueueDep,
-    allowed,
     app_of,
     brief_answer,
     project_of,
@@ -34,7 +33,7 @@ def readiness(
     writes: ProjectsRepoDep,
     queue: QueueDep,
 ) -> list[schemas.ReadinessRow]:
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
     return [
@@ -61,7 +60,7 @@ def readiness_prompt(
     stage: str | None = Query(None, max_length=255),
 ):
     """A self-contained Markdown brief a coding agent follows to unblock the release for a stage: its failed checks with the fix each reports, how to apply them and how to re-check: text/markdown, or `{markdown}` when the caller accepts JSON."""
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
     rows = ReadinessRequests(request.app.state.db, queue).of(app, tag)
     markdown = ReadinessPrompt(db).build(project, app, tag, rows, stage)
@@ -83,8 +82,7 @@ def check_readiness(
     db: DbDep,
     configs: ConfigStore = Depends(get_config_store),
 ) -> schemas.ReadinessQueued:
-    allowed(caller, org, "app.release", whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, "app.release")
     app = app_of(writes, caller, project, app_id)
     scopes = ScopesService(db, configs).names(app)
 

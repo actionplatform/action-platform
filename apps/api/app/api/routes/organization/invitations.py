@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter
 
+from action_platform.core.access import ADMIN_ROLES, TEAM_ROLES
 from app.api.dependencies import (
     CallerDep,
     InvitationSenderDep,
@@ -13,7 +14,7 @@ from app.core.db.models import Invitation, User
 from app.core.errors import Conflict, Forbidden, NotFound
 from app.core.shared import people
 from app.repositories.organization import OrganizationRepository
-from app.repositories.organization.invitations import invitation_team_ids
+from app.repositories.organization.invitations import invitation_teams
 from app.schemas import organization as schemas
 from app.schemas.common import Page, paged
 from app.services.organization import email_state
@@ -31,7 +32,7 @@ def row(
         email=i.email,
         login=i.host_login,
         host_kind=i.host_kind,
-        teams=[names[t] for t in invitation_team_ids(i) if t in names],
+        teams=[names[t] for t in invitation_teams(i) if t in names],
         role=i.role,
         status=i.status,
         expires_at=i.expires_at,
@@ -78,9 +79,17 @@ def invite(
         if writes.team(org.id, team_id) is None:
             raise NotFound(f"team {team_id} not found")
 
-    i = writes.create_invitation(
-        org.id, caller.user.id, body.email, body.role, body.team_ids
-    )
+    role = body.role if body.role in ADMIN_ROLES else "member"
+    teams = None
+
+    if body.role in TEAM_ROLES:
+        teams = {t: body.role for t in body.team_ids} or {
+            writes.general_team(org.id).id: body.role
+        }
+    elif role == "member":
+        teams = {t: "developer" for t in body.team_ids}
+
+    i = writes.create_invitation(org.id, caller.user.id, body.email, role, teams)
 
     if i.emailed_at is None:
         sender.send(writes, i.id)

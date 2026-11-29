@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, HTTPException, Request
 
-from app.api.dependencies import CallerDep, OrgDep, ProjectsRepoDep, allowed
+from app.api.dependencies import CallerDep, OrgDep, ProjectsRepoDep, app_of, project_of
 from app.schemas import identity as schemas
 from app.services.identity import TTL, IdentityIssuer, subject_for
 
@@ -37,14 +37,42 @@ def identity_token(
     directory: ProjectsRepoDep,
 ) -> schemas.IdentityToken:
     """A short-lived token about the caller's organization (and project, app) for `audience` — what a local `action-platform deploy` hands to `sts assume-role-with-web-identity`."""
-    allowed(caller, org, "app.release", whole_org=False)
-    project = directory.project(org.id, body.project_id) if body.project_id else None
-    app = directory.app(project.id, body.app_id) if project and body.app_id else None
+    project = (
+        project_of(directory, caller, org, body.project_id, "app.release")
+        if body.project_id
+        else None
+    )
+    app = (
+        app_of(directory, caller, project, body.app_id)
+        if project and body.app_id
+        else None
+    )
+    held = (
+        [caller.project_permissions(project) or {}]
+        if project
+        else [
+            caller.project_permissions(p) or {}
+            for p in directory.projects_of(org.id)
+            if caller.reaches(p)
+        ]
+    )
+
+    if (
+        not any(h.get("app.release") for h in held)
+        and not caller.allows(org.id, "app.release")[0]
+    ):
+        raise HTTPException(
+            403, "your role lacks app.release on any project of the organization"
+        )
+
     subject = subject_for(
         org.slug, project.slug if project else None, app.name if app else None
     )
     issuer = issuer_of(request)
-    scopes = sorted(p for p, ok in caller.permissions_in(org.id).items() if ok)
+    scopes = sorted(
+        {p for h in held for p, ok in h.items() if ok}
+        | {p for p, ok in caller.permissions_in(org.id).items() if ok}
+    )
     token = issuer.mint(
         subject,
         body.audience,

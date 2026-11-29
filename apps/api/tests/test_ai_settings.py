@@ -8,6 +8,7 @@ from action_platform.providers.ai import GrokProvider
 from app.core.errors import Forbidden
 from app.repositories.ai import AiStore
 from app.services.ai import ProviderFactory
+from tests.support import seat_everywhere
 from tests.test_access import GateCase
 
 BASE = "/api/v1/settings/ai"
@@ -100,10 +101,8 @@ class AiSettingsTest(GateCase):
         self.assertEqual(self.put(api_key="  ").status_code, 400)
 
     def test_viewers_read_but_cannot_change(self):
-        from app.core.db.models import Member
-
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "viewer"})
+            seat_everywhere(s, "viewer")
 
         self.assertEqual(self.client.get(BASE, headers=self.h()).status_code, 200)
         self.assertEqual(self.put(api_key=KEY).status_code, 403)

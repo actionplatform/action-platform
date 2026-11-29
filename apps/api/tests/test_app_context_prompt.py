@@ -6,6 +6,7 @@ import json
 import unittest
 from datetime import datetime
 
+from tests.support import seat_everywhere
 from tests.test_briefs import ToolsExist
 from tests.test_security_scan import LOCK, SecurityCase
 
@@ -123,10 +124,8 @@ class AppContextPromptTest(ToolsExist, SecurityCase):
         self.assertIn("No deployment yet.", text)
 
     def test_a_viewer_reads_and_what_is_out_of_reach_is_not_found(self):
-        from app.core.db.models import Member
-
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "viewer"})
+            seat_everywhere(s, "viewer")
 
         self.assertEqual(self.get().status_code, 200)
         self.assertEqual(

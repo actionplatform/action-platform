@@ -5,6 +5,7 @@ from __future__ import annotations
 import unittest
 from datetime import datetime, timedelta
 
+from tests.support import seat_everywhere
 from tests.test_access import GateCase
 from tests.test_briefs import ToolsExist
 
@@ -204,13 +205,11 @@ class RollbackPromptTest(GateCase, ToolsExist):
         self.assertToolsExist(tools)
 
     def test_the_route_answers_markdown_or_json_with_the_read_permission(self):
-        from app.core.db.models import Member
-
         self.deployments(("1.0.0", "verified", None), ("1.1.0", "verified", None))
         self.reader([])
 
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "viewer"})
+            seat_everywhere(s, "viewer")
 
         res = self.client.get(
             f"{self.base}/lambda/rollback-prompt?stage=prod", headers=self.h()

@@ -160,3 +160,54 @@ class ApiCase(TempCase):
     @property
     def workspaces(self):
         return self.tmp_path / "home" / "action-platform" / "workspaces"
+
+
+def seat_everywhere(s, role: str, user_id: str | None = None) -> None:
+    """On session `s`: every member (or only `user_id`) becomes an organization member whose only access is `role` in a team that owns every project of their organization."""
+    from app.core.db.models import Member, Project, Team, TeamMember
+
+    query = s.query(Member)
+    members = (query.filter_by(user_id=user_id) if user_id else query).all()
+
+    if role in ("owner", "admin", "member"):
+        for member in members:
+            member.role = role
+
+        s.flush()
+
+        return
+
+    for org in {m.organization_id for m in members}:
+        team_id = f"team-{org}"
+
+        if s.get(Team, team_id) is None:
+            s.add(
+                Team(id=team_id, organization_id=org, name="Everyone", slug="everyone")
+            )
+            s.flush()
+
+        for project in s.query(Project).filter_by(organization_id=org):
+            project.team_id = team_id
+
+    for member in members:
+        member.role = "member"
+        team_id = f"team-{member.organization_id}"
+        seat = (
+            s.query(TeamMember)
+            .filter_by(team_id=team_id, user_id=member.user_id)
+            .first()
+        )
+
+        if seat is None:
+            s.add(
+                TeamMember(
+                    id=f"{team_id}-{member.user_id}",
+                    team_id=team_id,
+                    user_id=member.user_id,
+                    role=role,
+                )
+            )
+        else:
+            seat.role = role
+
+    s.flush()

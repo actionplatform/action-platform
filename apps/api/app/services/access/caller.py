@@ -2,17 +2,24 @@ from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session as DbSession
 
-from action_platform.core.access import PERMISSIONS, can, parse_scopes, scope_allows
+from action_platform.core.access import (
+    ADMIN_ROLES,
+    PERMISSIONS,
+    PROJECT_PERMISSIONS,
+    can,
+    parse_scopes,
+    scope_allows,
+)
 from app.core.auth.cookies import SessionCookie
 from app.core.auth.jwt import looks_like_jwt
-from app.core.db.models import Organization, User
+from app.core.db.models import Organization, Project, User
 from app.repositories.organization import OrganizationRepository
 from app.services.auth.service import AuthService
 
 
 @dataclass
 class Caller:
-    """Who is calling `/api/v1`: the person, the organizations they belong to (with role), and what the token — if any — limits them to."""
+    """Who is calling `/api/v1`: the person, the organizations they belong to (with role), the teams they are in (with role), and what the token — if any — limits them to."""
 
     user: User
     organizations: list[tuple[Organization, str | None]]
@@ -26,6 +33,15 @@ class Caller:
     client: str | None = None
     aliases: dict[str, str] = field(default_factory=dict)
     extra: dict = field(default_factory=dict)
+    memberships: list[tuple[str, str, str]] = field(default_factory=list)
+
+    @property
+    def teams(self) -> dict[str, str]:
+        """team id → the caller's role in it."""
+        return {team_id: role for _, team_id, role in self.memberships}
+
+    def team_roles_in(self, organization_id: str | None) -> dict[str, str]:
+        return {t: r for o, t, r in self.memberships if o == organization_id}
 
     def role_in(self, organization_id: str | None) -> str | None:
         return next(
@@ -79,14 +95,62 @@ class Caller:
             for p in PERMISSIONS
         }
 
-    def within_reach(self, app_id: str, project_id: str) -> bool:
-        if self.app_id:
+    def is_admin(self, organization_id: str | None) -> bool:
+        return self.role_in(organization_id) in ADMIN_ROLES
+
+    def project_role(self, project: Project) -> str | None:
+        """The role that decides what the caller does on `project`: owner or admin from the organization, else their role in the team that owns it; None when that is no role at all."""
+        role = self.role_in(project.organization_id)
+
+        if role is None:
+            return None
+
+        if role in ADMIN_ROLES:
+            return role
+
+        return self.teams.get(project.team_id) if project.team_id else None
+
+    def reaches(self, project: Project, app_id: str | None = None) -> bool:
+        """Whether the project (and the app, when given) exists for the caller: a role on it, and inside the token's project or app."""
+        if self.project_role(project) is None:
+            return False
+
+        if self.project_id and project.id != self.project_id:
+            return False
+
+        if self.app_id and app_id is not None:
             return app_id == self.app_id
 
-        if self.project_id:
-            return project_id == self.project_id
-
         return True
+
+    def project_permissions(self, project: Project) -> dict[str, bool] | None:
+        """What the caller may do on `project` — the role there narrowed by the token's scope — or None when the project does not exist for them."""
+        if not self.reaches(project):
+            return None
+
+        role = self.project_role(project)
+
+        return {
+            p: can(role, p) and (self.scope is None or scope_allows(self.scope, p))
+            for p in PROJECT_PERMISSIONS
+        }
+
+    def may(self, project: Project, permission: str | None) -> tuple[bool, str]:
+        role = self.project_role(project)
+
+        if permission and not can(role, permission):
+            return (
+                False,
+                f"your role on this project ({role or 'none'}) lacks {permission}",
+            )
+
+        if self.scope is not None and not scope_allows(self.scope, permission):
+            return (
+                False,
+                f"the token's scope ({' '.join(self.scope)}) does not allow {permission or 'read'}",
+            )
+
+        return True, ""
 
 
 def resolve_caller(
@@ -127,6 +191,7 @@ def resolve_caller(
             session_token=None,
             client=client,
             aliases=directory.slug_aliases([o.id for o, _ in organizations]),
+            memberships=directory.memberships_of(token.user_id),
         )
 
     session = None
@@ -161,4 +226,5 @@ def resolve_caller(
         session_token=session.token,
         client=client,
         aliases=directory.slug_aliases([o.id for o, _ in organizations]),
+        memberships=directory.memberships_of(identity.user.id),
     )

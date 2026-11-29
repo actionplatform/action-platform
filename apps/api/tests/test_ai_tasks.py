@@ -23,6 +23,7 @@ from app.services.ai import (
     unregister_task,
 )
 from app.services.jobs.queue import JobQueue
+from tests.support import seat_everywhere
 from tests.test_access import GateCase
 
 KEY = "xai-0123456789abcdefWXYZ"
@@ -200,12 +201,10 @@ class AiTaskJobTest(GateCase):
         )
 
     def test_the_task_permission_is_checked(self):
-        from app.core.db.models import Member
-
         self.enable()
 
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "viewer"})
+            seat_everywhere(s, "viewer")
 
         self.assertEqual(
             self.client.post(

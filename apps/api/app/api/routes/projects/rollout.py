@@ -11,7 +11,6 @@ from app.api.dependencies import (
     OrgDep,
     ProjectsRepoDep,
     QueueDep,
-    allowed,
     app_of,
     project_of,
 )
@@ -58,7 +57,7 @@ def scope_strategies(
     registry: Registry = Depends(get_registry),
     configs: ConfigStore = Depends(get_config_store),
 ) -> list[schemas.ScopeStrategy]:
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
     if scope not in ScopesService(db, configs).names(app):
@@ -97,7 +96,7 @@ def deployment_steps(
     writes: ProjectsRepoDep,
     queue: QueueDep,
 ) -> list[schemas.StepRow]:
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
     _, steps = Rollout(request.app.state.db, queue).state(app.id, deployment_id)
 
@@ -115,7 +114,7 @@ def deployment_events(
     writes: ProjectsRepoDep,
     queue: QueueDep,
 ) -> list[schemas.DeploymentEventRow]:
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
     return [
@@ -136,8 +135,7 @@ def _control(
     writes: Any,
     queue: Any,
 ) -> schemas.DeploymentControl:
-    allowed(caller, org, "app.release", whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, "app.release")
     app = app_of(writes, caller, project, app_id)
     rollout = Rollout(request.app.state.db, queue)
     answer = rollout.control(

@@ -61,7 +61,12 @@ class TeamImporter(ImportStep):
 
             if user is not None and user.id in members:
                 if user.id not in in_team:
-                    self.writes.add_team_member(self.organization_id, team.id, user.id)
+                    self.writes.add_team_member(
+                        self.organization_id,
+                        team.id,
+                        user.id,
+                        people.roles.get(key, "developer"),
+                    )
                     in_team.add(user.id)
 
                 continue
@@ -69,7 +74,10 @@ class TeamImporter(ImportStep):
             invitation = people.invitations.get(key)
 
             if invitation is not None:
-                self.writes.add_invitation_teams(invitation, [team.id])
+                if invitation.role != "admin":
+                    self.writes.add_invitation_teams(
+                        invitation, {team.id: people.roles.get(key, "developer")}
+                    )
                 self.summary.wait(invitation.email or f"@{member_login}", team.name)
 
     def _assign(

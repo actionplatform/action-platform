@@ -10,6 +10,7 @@ from action_platform.core.context import PRRef
 from action_platform.core.flow.workflow import GitFlow
 from action_platform.testing.fixtures import git, template_repo
 from app.core.db.models import RegistryEntry
+from tests.support import seat_everywhere
 from tests.test_access import GateCase
 from tests.test_briefs import ToolsExist
 
@@ -314,8 +315,6 @@ class AdoptionTest(AdoptionCase):
         )
 
     def test_refusals(self):
-        from app.core.db.models import Member
-
         url = f"/api/v1/projects/{self.project}/install"
         self.assertEqual(
             self.client.post(
@@ -339,7 +338,7 @@ class AdoptionTest(AdoptionCase):
         )
 
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "developer"})
+            seat_everywhere(s, "developer")
 
         self.assertEqual(
             self.client.post(url, json={}, headers=self.h()).status_code, 403
@@ -422,8 +421,6 @@ class AdoptionTest(AdoptionCase):
         self.assertNotIn("action-platform install", text)
 
     def test_the_prompt_needs_a_finished_dry_run_and_the_install_permission(self):
-        from app.core.db.models import Member
-
         self.assertEqual(self.prompt("shop").status_code, 404)
         self.install()
         self.assertEqual(self.prompt("nope").status_code, 404)
@@ -436,7 +433,7 @@ class AdoptionTest(AdoptionCase):
         )
 
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "developer"})
+            seat_everywhere(s, "developer")
 
         self.assertEqual(self.prompt("shop").status_code, 403)
 
@@ -448,7 +445,6 @@ class AdoptionTest(AdoptionCase):
         )
 
     def test_the_latest_plan_is_read_back_by_job(self):
-        from app.core.db.models import Member
         from app.services.jobs.worker import Worker
 
         self.assertEqual(self.plan().status_code, 404)
@@ -475,7 +471,7 @@ class AdoptionTest(AdoptionCase):
         self.assertEqual(self.plan(job="nope").status_code, 404)
 
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "developer"})
+            seat_everywhere(s, "developer")
 
         self.assertEqual(self.plan().status_code, 403)
 

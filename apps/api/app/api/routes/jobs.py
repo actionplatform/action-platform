@@ -1,5 +1,6 @@
 """Jobs the API queued for the worker."""
 
+import json
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -10,9 +11,11 @@ from app.api.dependencies import (
     ProjectsRepoDep,
     QueueDep,
 )
+from app.core.db.models import Job
 from app.core.db.models.auth import User
 from app.core.shared import people
 from app.schemas.common import UtcDateTime, page_bounds
+from app.services.access.caller import Caller
 from app.services.jobs import JobQueue
 from app.services.jobs.logs import JobLogs
 
@@ -67,9 +70,7 @@ def job(
 ) -> JobOut:
     found = queue.get(id)
 
-    if found is None or (
-        found.organization_id and caller.member_of(found.organization_id) is None
-    ):
+    if found is None or not _visible(caller, directory, found):
         raise HTTPException(404, "no such job")
 
     return _out(directory, JobQueue.view(found, queue.live_kinds()))
@@ -95,15 +96,14 @@ def job_logs(
     id: str,
     request: Request,
     caller: CallerDep,
+    directory: ProjectsRepoDep,
     queue: QueueDep,
     after: int = 0,
     limit: int = 1000,
 ) -> JobLogsOut:
     found = queue.get(id)
 
-    if found is None or (
-        found.organization_id and caller.member_of(found.organization_id) is None
-    ):
+    if found is None or not _visible(caller, directory, found):
         raise HTTPException(404, "no such job")
 
     logs = JobLogs(request.app.state.db)
@@ -113,6 +113,35 @@ def job_logs(
         kind=found.kind,
         no_worker=found.status == "queued"
         and JobQueue.view(found, queue.live_kinds())["no_worker"],
+    )
+
+
+def _visible(caller: Caller, directory: ProjectsRepoDep, job: Job) -> bool:
+    """A job exists for the caller when its app's or project's project does; one about neither, or about one already gone, for an owner, an admin or whoever queued it."""
+    if not job.organization_id:
+        return True
+
+    if caller.member_of(job.organization_id) is None:
+        return False
+
+    try:
+        payload = json.loads(job.payload or "{}")
+    except ValueError:
+        payload = {}
+
+    found = directory.app_by_id(job.app_id) if job.app_id else None
+    project = (
+        found[1]
+        if found
+        else directory.project(job.organization_id, payload.get("project_id") or "")
+    )
+
+    if project is not None:
+        return caller.reaches(project, found[0].id if found else None)
+
+    return caller.is_admin(job.organization_id) or (
+        payload.get("user_id") == caller.user.id
+        and not (caller.project_id or caller.app_id)
     )
 
 
@@ -140,7 +169,7 @@ def jobs(
     if (
         found is None
         or caller.member_of(found[1].organization_id) is None
-        or not caller.within_reach(found[0].id, found[1].id)
+        or not caller.reaches(found[1], found[0].id)
     ):
         raise HTTPException(404, "app not found")
 

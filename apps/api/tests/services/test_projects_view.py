@@ -4,6 +4,7 @@ import unittest
 from datetime import datetime
 from types import SimpleNamespace
 
+from app.services.access.caller import Caller
 from app.services.projects.view import ProjectView
 
 EARLY = datetime(2026, 1, 1)
@@ -17,6 +18,7 @@ class FakeDirectory:
             "o1": [
                 SimpleNamespace(
                     id="p1",
+                    organization_id="o1",
                     name="One",
                     slug="one",
                     description="",
@@ -25,6 +27,7 @@ class FakeDirectory:
                 ),
                 SimpleNamespace(
                     id="p2",
+                    organization_id="o1",
                     name="Two",
                     slug="two",
                     description="d",
@@ -35,6 +38,7 @@ class FakeDirectory:
             "o2": [
                 SimpleNamespace(
                     id="p3",
+                    organization_id="o2",
                     name="Three",
                     slug="three",
                     description="",
@@ -74,11 +78,18 @@ class FakeQueue:
         return {"p2"} if organization_id == "o1" else set()
 
 
-def caller(*orgs, project_id=None, app_id=None):
-    return SimpleNamespace(
-        organizations=[(o, "owner") for o in orgs],
+def caller(*orgs, project_id=None, app_id=None, role="owner", memberships=()):
+    return Caller(
+        user=SimpleNamespace(id="u1"),
+        organizations=[(o, role) for o in orgs],
+        organization=None,
+        all_organizations=True,
+        scope=None,
+        token_id=None,
         project_id=project_id,
         app_id=app_id,
+        session_token=None,
+        memberships=list(memberships),
     )
 
 
@@ -122,3 +133,12 @@ class ProjectViewTest(unittest.TestCase):
 
         self.assertEqual([r.id for r in rows], ["p1", "p2", "p3"])
         self.assertEqual([r.organization.name for r in rows], ["Acme", "Acme", "Beta"])
+
+    def test_a_member_gets_the_projects_of_their_teams_with_their_role(self):
+        rows = self.view.rows(
+            caller(self.o1, role="member", memberships=[("o1", "t1", "viewer")]),
+            self.o1,
+        )
+
+        self.assertEqual([(r.id, r.role) for r in rows], [("p1", "viewer")])
+        self.assertFalse(any(rows[0].permissions.values()))

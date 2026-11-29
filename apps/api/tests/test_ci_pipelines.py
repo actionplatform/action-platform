@@ -24,6 +24,7 @@ from action_platform.core.context import Cause, Change, Run
 from action_platform.core.exception import ProviderError
 from action_platform.core.security.redact import redact
 from app.services.ci.pipelines import MAX_LOG_BYTES, capped
+from tests.support import seat_everywhere
 from tests.test_access import GateCase
 
 try:
@@ -244,10 +245,8 @@ class PipelinesCase(GateCase):
         self.base = "/api/v1/projects/p1/apps/a1/ci/runs"
 
     def as_viewer(self) -> None:
-        from app.core.db.models import Member
-
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "viewer"})
+            seat_everywhere(s, "viewer")
 
 
 @unittest.skipUnless(TestClient, "fastapi is not installed")

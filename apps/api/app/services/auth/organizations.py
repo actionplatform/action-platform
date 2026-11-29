@@ -4,6 +4,7 @@ from sqlalchemy import select
 
 from action_platform.core.access import (
     ROLES,
+    TEAM_ROLES,
     can,
     normalize_role,
 )
@@ -17,6 +18,8 @@ from app.core.db.models import (
     Session,
     User,
 )
+from app.repositories.base import DirectoryError
+from app.repositories.organization import OrganizationRepository
 from app.services.auth.base import (
     EMAIL,
     PASSWORD_MIN,
@@ -158,8 +161,10 @@ class Organizations(AuthBase):
         if not can(self.role_in(session.user_id, organization_id), "org.manage"):
             raise Forbidden("only owners and admins can add members")
 
-        if role not in ROLES:
-            raise AuthError("invalid", f"role must be one of {', '.join(ROLES)}")
+        if role not in ROLES and role not in TEAM_ROLES:
+            raise AuthError(
+                "invalid", f"role must be one of {', '.join(ROLES + TEAM_ROLES)}"
+            )
 
         email = email.strip().lower()
         name = name.strip()
@@ -206,15 +211,9 @@ class Organizations(AuthBase):
         if self.role_in(user.id, organization_id) is not None:
             raise AuthError("exists", "already a member", 409)
 
-        self.db.add(
-            Member(
-                id=new_id(),
-                organization_id=organization_id,
-                user_id=user.id,
-                role=role,
-                created_at=moment,
-            )
-        )
-        self.db.flush()
+        try:
+            OrganizationRepository(self.db).seat_member(organization_id, user.id, role)
+        except DirectoryError as e:
+            raise AuthError("invalid", str(e)) from e
 
         return user, existed

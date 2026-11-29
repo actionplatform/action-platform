@@ -6,8 +6,10 @@ from app.api.dependencies.access import (
     legacy_surface,
     manageable,
     org_of,
+    permitted,
     requested_org,
     required_org,
+    team_managed,
 )
 from app.api.dependencies.briefs import brief_answer
 from app.api.dependencies.lookups import (
@@ -141,7 +143,9 @@ __all__ = [
     "manageable",
     "org_dict",
     "org_of",
+    "permitted",
     "project_of",
     "requested_org",
     "required_org",
+    "team_managed",
 ]

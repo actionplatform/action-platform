@@ -8,7 +8,6 @@ from app.api.dependencies import (
     OrgDep,
     ProjectsRepoDep,
     QueueDep,
-    allowed,
     app_of,
     project_of,
 )
@@ -49,7 +48,7 @@ def scopes(
     db: DbDep,
     configs: ConfigStore = Depends(get_config_store),
 ) -> schemas.Scopes:
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
     return _page(ScopesService(db, configs), app)
@@ -66,8 +65,7 @@ def create_scope(
     db: DbDep,
     configs: ConfigStore = Depends(get_config_store),
 ) -> schemas.Scopes:
-    allowed(caller, org, "app.configure", whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
     service = ScopesService(db, configs)
     service.create(app, body.model_dump(), caller.user.id)
@@ -87,8 +85,7 @@ def update_scope(
     db: DbDep,
     configs: ConfigStore = Depends(get_config_store),
 ) -> schemas.Scopes:
-    allowed(caller, org, "app.configure", whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
     service = ScopesService(db, configs)
     service.update(app, name, body.model_dump())
@@ -108,8 +105,7 @@ def delete_scope(
     queue: QueueDep,
     configs: ConfigStore = Depends(get_config_store),
 ) -> Response:
-    allowed(caller, org, "app.configure", whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
     service = ScopesService(db, configs)
     service.delete(

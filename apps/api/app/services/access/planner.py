@@ -151,11 +151,11 @@ class Planner:
 
             if listed not in (None, ANY_PROJECT) and allowed is not None:
                 project = directory.db.get(Project, listed)
-                allowed &= (
-                    directory.registry_ids_of(project.organization_id, listed)
-                    if project
-                    else set()
-                )
+
+                if project is None or not caller.reaches(project):
+                    raise Refused(404, "project not found")
+
+                allowed &= directory.registry_ids_of(project.organization_id, listed)
             new_body = json.dumps(parsed).encode() if parsed is not None else b""
 
             return caller, Plan(

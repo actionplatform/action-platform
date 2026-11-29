@@ -6,7 +6,7 @@ import unittest
 from datetime import timedelta
 
 from action_platform.testing.fixtures import TempCase
-from tests.support import migrated_url
+from tests.support import migrated_url, seat_everywhere
 
 try:
     from fastapi.testclient import TestClient
@@ -235,7 +235,7 @@ class MembersTest(AuthCase):
         me = self.client.get(
             "/api/auth/session", headers=self.h(signed.json()["session"]["token"])
         ).json()
-        self.assertEqual(me["role"], "developer")
+        self.assertEqual(me["role"], "member")
         again = self.client.post(
             "/api/auth/members",
             json={
@@ -415,11 +415,9 @@ class DeviceFlowTest(AuthCase):
         )
 
     def test_grant_is_cut_to_the_role(self):
-        from app.core.db.models import Member
-
         owner = self.owner()
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "viewer"})
+            seat_everywhere(s, "viewer")
         start = self.start("read write admin")
         refused = self.client.post(
             "/api/auth/device/approve",
@@ -541,11 +539,9 @@ class TokensTest(AuthCase):
         self.assertEqual(claims["organization"]["id"], owner["org"]["id"])
 
     def test_scope_cut_to_role_and_read_required(self):
-        from app.core.db.models import Member
-
         owner = self.owner()
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "developer"})
+            seat_everywhere(s, "developer")
         cut = self.client.post(
             "/api/auth/tokens",
             json={"name": "x", "scope": "read release admin"},

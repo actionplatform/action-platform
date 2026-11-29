@@ -104,9 +104,7 @@ def ci_activity(
     page: int | None = None,
     per: int = 10,
 ) -> schemas.CiActivity | schemas.CiActivityPage:
-    answer = activity.of(
-        org.id, lambda app, project: caller.within_reach(app.id, project.id)
-    )
+    answer = activity.of(org.id, lambda app, project: caller.reaches(project, app.id))
 
     if page is None:
         return answer

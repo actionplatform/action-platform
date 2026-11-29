@@ -8,6 +8,7 @@ from unittest import mock
 
 from action_platform.abc import ConnectionCheck, Option, Plugin
 from action_platform.plugins import registry
+from tests.support import seat_everywhere
 from tests.test_access import GateCase
 
 
@@ -148,10 +149,8 @@ class ConnectionChecksTest(GateCase):
         self.assertEqual(self.check("plain").status_code, 404)
 
     def test_only_who_manages_the_organization_can_run_it(self):
-        from app.core.db.models import Member
-
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": "viewer"})
+            seat_everywhere(s, "viewer")
 
         self.client.get("/api/v1/me", headers=self.h())
         got = self.check()

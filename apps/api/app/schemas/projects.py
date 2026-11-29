@@ -84,11 +84,14 @@ class ProjectRow(BaseModel):
     created_at: UtcDateTime | None = None
     updated_at: UtcDateTime | None = None
     tearing_down: bool = False
+    role: str | None = None
+    permissions: dict[str, bool] = {}
 
 
 class CreateProjectRequest(BaseModel):
     name: str
     description: str | None = ""
+    team_id: str | None = None
 
 
 class ProjectTeam(BaseModel):

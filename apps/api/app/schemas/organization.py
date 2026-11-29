@@ -53,6 +53,7 @@ class ScopeInfo(BaseModel):
 
 class AccessCatalog(BaseModel):
     roles: list[RoleInfo]
+    team_roles: list[RoleInfo] = []
     permissions: list[PermissionInfo]
     scopes: list[ScopeInfo]
     default_scopes: list[str]
@@ -106,10 +107,12 @@ class CreateTeamRequest(BaseModel):
 class TeamMemberRequest(BaseModel):
     team_id: str
     user_id: str
+    role: str = "developer"
 
 
 class TeamMemberAdd(BaseModel):
     user_id: str
+    role: str = "developer"
 
 
 class MemberUpdate(BaseModel):

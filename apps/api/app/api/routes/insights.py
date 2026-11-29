@@ -22,11 +22,18 @@ def dashboard(
     org: OrgDep,
     caller: CallerDep,
     db: DbDep,
+    writes: ProjectsRepoDep,
     fresh: bool = False,
     tz: str | None = None,
 ) -> schemas.Dashboard:
+    """The organization's day over the projects the caller sees."""
+    seen = (
+        None
+        if caller.is_admin(org.id)
+        else [p.id for p in writes.projects_of(org.id) if caller.reaches(p)]
+    )
     data = InsightsService(db).dashboard(
-        org.id, caller.project_id, caller.app_id, fresh=fresh, tz=tz
+        org.id, caller.project_id, caller.app_id, fresh=fresh, tz=tz, project_ids=seen
     )
 
     return schemas.Dashboard(**data)
@@ -43,7 +50,7 @@ def app_activity(
     kind: str | None = None,
     limit: int = 50,
 ) -> schemas.AppActivity:
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
     events = InsightsService(db).app_activity(org.id, project.id, app.id, kind, limit)
 
@@ -60,7 +67,7 @@ def timeline(
     writes: ProjectsRepoDep,
     db: DbDep,
 ) -> schemas.Timeline:
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
     found = InsightsService(db).timeline(app.id, tag)
 

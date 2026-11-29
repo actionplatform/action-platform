@@ -1,0 +1,169 @@
+from __future__ import annotations
+
+from tests.test_access import GateCase
+
+HIDDEN = [
+    ("GET", "/api/v1/projects/p1/apps"),
+    ("GET", "/api/v1/projects/p1/apps/a1"),
+    ("GET", "/api/v1/projects/p1/apps/a1/releases"),
+    ("GET", "/api/v1/projects/p1/apps/a1/pull-requests"),
+    ("GET", "/api/v1/projects/p1/apps/a1/imports"),
+    ("GET", "/api/v1/projects/p1/apps/a1/deployments"),
+    ("GET", "/api/v1/projects/p1/apps/a1/deploy-targets"),
+    ("GET", "/api/v1/projects/p1/apps/a1/scopes"),
+    ("GET", "/api/v1/projects/p1/apps/a1/ci"),
+    ("GET", "/api/v1/projects/p1/apps/a1/ci/runs"),
+    ("GET", "/api/v1/projects/p1/apps/a1/protection"),
+    ("GET", "/api/v1/projects/p1/apps/a1/activity"),
+    ("GET", "/api/v1/projects/p1/apps/a1/context-prompt"),
+    ("GET", "/api/v1/projects/p1/apps/a1/ai/jobs/nope"),
+    ("GET", "/api/v1/projects/p1/apps/a1/ai-fix/nope"),
+    ("POST", "/api/v1/projects/p1/apps/a1/ai-fix/nope/cancel"),
+    ("POST", "/api/v1/projects/p1/apps/a1/imports"),
+    ("POST", "/api/v1/projects/p1/apps/a1/ci/sync"),
+    ("POST", "/api/v1/projects/p1/apps/a1/deployments/sync"),
+    ("GET", "/api/v1/projects/p1/security"),
+    ("POST", "/api/v1/projects/p1/security/scan"),
+    ("GET", "/api/v1/projects/p1/adoption"),
+    ("GET", "/api/v1/projects/p1/install/plan"),
+    ("GET", "/api/v1/projects/p1/context/prompt"),
+    ("PUT", "/api/v1/projects/p1/team"),
+    ("DELETE", "/api/v1/projects/p1"),
+    ("DELETE", "/api/v1/projects/p1/apps/a1"),
+]
+
+
+class TeamVisibilityTest(GateCase):
+    def setUp(self):
+        super().setUp()
+        self.registry_id = self.register()
+
+    def hide(self) -> None:
+        from app.core.db.models import Member, Project, Team, TeamMember
+
+        with self.app.state.db.session() as s:
+            s.query(Member).update({"role": "member"})
+            s.add(
+                Team(
+                    id="mine", organization_id=self.org["id"], name="Mine", slug="mine"
+                )
+            )
+            s.add(
+                Team(id="other", organization_id=self.org["id"], name="Other", slug="o")
+            )
+            s.flush()
+            s.add(
+                TeamMember(
+                    id="tm", team_id="mine", user_id=self.user_id, role="maintainer"
+                )
+            )
+            s.get(Project, "p1").team_id = "other"
+
+    def call(self, method: str, path: str, token: str | None = None):
+        return self.client.request(
+            method, path, json={} if method != "GET" else None, headers=self.h(token)
+        )
+
+    def test_an_owner_sees_the_project(self):
+        self.assertEqual(self.call("GET", "/api/v1/projects/p1/apps").status_code, 200)
+        self.assertEqual(
+            [p["id"] for p in self.call("GET", "/api/v1/projects").json()], ["p1"]
+        )
+
+    def test_every_project_and_app_surface_answers_404_outside_the_team(self):
+        self.hide()
+
+        for method, path in HIDDEN:
+            with self.subTest(method=method, path=path):
+                self.assertEqual(self.call(method, path).status_code, 404)
+
+    def test_the_workspace_routes_answer_404(self):
+        self.hide()
+
+        for method, path in [
+            ("GET", f"/api/v1/apps/{self.registry_id}"),
+            ("GET", f"/api/v1/apps/{self.registry_id}/branches"),
+            ("POST", f"/api/v1/apps/{self.registry_id}/sync"),
+            ("POST", f"/api/v1/apps/{self.registry_id}/release"),
+        ]:
+            with self.subTest(method=method, path=path):
+                self.assertEqual(self.call(method, path).status_code, 404)
+
+    def test_listings_and_counts_leave_the_project_out(self):
+        self.hide()
+
+        self.assertEqual(self.call("GET", "/api/v1/projects").json(), [])
+        self.assertEqual(self.call("GET", "/api/v1/apps").json(), [])
+        self.assertEqual(self.call("GET", "/api/v1/projects/-/apps").json(), [])
+        self.assertEqual(
+            self.call("GET", "/api/v1/dashboard?fresh=true").json()["apps"], 0
+        )
+
+        every = self.token("read write org:*")
+
+        self.assertEqual(self.call("GET", "/api/v1/projects", every).json(), [])
+        self.assertEqual(self.call("GET", "/api/v1/apps", every).json(), [])
+
+    def test_jobs_and_their_logs_answer_404(self):
+        from app.services.jobs import JobQueue
+
+        job = JobQueue(self.app.state.db).enqueue(
+            "sync", {"user_id": "someone"}, organization_id=self.org["id"], app_id="a1"
+        )
+        self.assertEqual(self.call("GET", f"/api/v1/jobs/{job.id}").status_code, 200)
+        self.hide()
+
+        for path in (
+            f"/api/v1/jobs/{job.id}",
+            f"/api/v1/jobs/{job.id}/logs",
+            f"/api/v1/jobs?app={self.registry_id}",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(self.call("GET", path).status_code, 404)
+
+    def test_a_project_without_a_team_is_for_owners_and_admins(self):
+        from app.core.db.models import Member
+
+        self.assertEqual(self.call("GET", "/api/v1/projects/p1/apps").status_code, 200)
+
+        with self.app.state.db.session() as s:
+            s.query(Member).update({"role": "member"})
+
+        self.assertEqual(self.call("GET", "/api/v1/projects/p1/apps").status_code, 404)
+        self.assertEqual(self.call("GET", "/api/v1/projects").json(), [])
+
+    def test_the_owning_team_role_decides(self):
+        self.team_role("viewer")
+
+        rows = self.call("GET", "/api/v1/projects").json()
+        self.assertEqual([(r["id"], r["role"]) for r in rows], [("p1", "viewer")])
+        self.assertFalse(any(rows[0]["permissions"].values()))
+        self.assertEqual(self.call("GET", "/api/v1/projects/p1/apps").status_code, 200)
+        refused = self.call("POST", f"/api/v1/apps/{self.registry_id}/sync")
+        self.assertEqual(refused.status_code, 403)
+        self.assertEqual(
+            self.call("POST", "/api/v1/projects/p1/apps/a1/imports").status_code, 403
+        )
+        self.assertEqual(self.call("DELETE", "/api/v1/projects/p1").status_code, 403)
+
+    def test_the_token_scope_narrows_on_top(self):
+        self.team_role("maintainer")
+        read = self.token("read")
+
+        rows = self.call("GET", "/api/v1/projects", read).json()
+        self.assertFalse(any(rows[0]["permissions"].values()))
+        self.assertEqual(
+            self.call("POST", "/api/v1/projects/p1/apps/a1/imports", read).status_code,
+            403,
+        )
+
+    def test_organization_management_stays_with_owners_and_admins(self):
+        self.team_role("maintainer")
+
+        self.assertEqual(self.call("GET", "/api/v1/invitations").status_code, 403)
+        self.assertEqual(
+            self.client.post(
+                "/api/v1/teams", json={"name": "New"}, headers=self.h()
+            ).status_code,
+            403,
+        )

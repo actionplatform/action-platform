@@ -95,8 +95,7 @@ def start_ai_task(
 ) -> schemas.AiTaskStarted:
     """Start an AI task on the app; the answer is a proposal read with the job id, never applied."""
     spec = task_spec(task)
-    allowed(caller, org, spec.permission, whole_org=False)
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id, spec.permission)
     app = app_of(writes, caller, project, app_id)
     state = request.app.state
 
@@ -126,7 +125,7 @@ def ai_task_job(
     writes: ProjectsRepoDep,
     queue: QueueDep,
 ) -> schemas.AiTaskJob:
-    project = project_of(writes, org, project_id)
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
     job = queue.get(job_id)
 

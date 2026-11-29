@@ -11,6 +11,7 @@ from unittest import mock
 
 from action_platform.core.context import PRRef
 from action_platform.testing.fixtures import git
+from tests.support import seat_everywhere
 from tests.test_security_scan import LOCK, SecurityCase
 
 BASE = "/api/v1/projects/p1/security"
@@ -79,10 +80,8 @@ class FixCase(SecurityCase):
             self.addCleanup(patcher.stop)
 
     def role(self, role: str) -> None:
-        from app.core.db.models import Member
-
         with self.app.state.db.session() as s:
-            s.query(Member).update({"role": role})
+            seat_everywhere(s, role)
 
     def npm(self, args, cwd):
         self.runs.append((args, cwd))

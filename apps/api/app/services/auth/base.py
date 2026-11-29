@@ -7,12 +7,15 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.auth.secrets import Secrets
 from app.core.db.models import (
     Organization,
     Session,
+    Team,
+    TeamMember,
     User,
 )
 
@@ -61,3 +64,17 @@ class AuthBase:
         self.db = db
         self.secrets = secrets
         self.verification_uri = verification_uri
+
+    def team_roles(self, user_id: str, organization_id: str) -> list[str]:
+        """The user's role in each team of the organization."""
+        return [
+            role
+            for (role,) in self.db.execute(
+                select(TeamMember.role)
+                .join(Team, Team.id == TeamMember.team_id)
+                .where(
+                    TeamMember.user_id == user_id,
+                    Team.organization_id == organization_id,
+                )
+            ).all()
+        ]
