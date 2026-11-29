@@ -105,12 +105,12 @@ Also chosen at approval.
 
 ## Migration
 
-Migration `0049` moved an existing organization to this model without taking anything away:
+Migration `0049` moved an existing organization to this model:
 
-- owners and admins stay, and their team memberships become `maintainer`;
-- every other member's former role (`deployer`, `developer`, `viewer`; the older `member` meant `developer`; anything unknown meant read-only, so `viewer`) became their team role in **every** team of the organization, and their organization role became `member`. Before, a member's role applied to every project of the organization; seating them in every team is what keeps each project reachable. Admins can trim a person's teams afterwards;
-- an organization where a project had no team, or a non-admin member was in no team, got a **General** team (slug `general`, reused when it already exists); teamless projects went to it and those members were seated in it;
-- pending invitations of non-admins became `member` invitations carrying the invited role in every team, General included; `invitation.team_ids` became `invitation.teams`, `{team_id: role}`;
+- owners and admins stay owner and admin; their existing team memberships stay (as `maintainer`) and they are added to no team;
+- every other member's current organization role (`deployer`, `developer`, `viewer`; the older `member` meant `developer`; anything unknown meant read-only, so `viewer`) became their team role in each team they already belonged to, and only those; their organization role became `member`;
+- an organization where a project had no team, or a non-admin member was in no team, got a **General** team (slug `general`, reused when it already exists); teamless projects went to it and each non-admin member in no team joined it with their current role;
+- pending invitations of non-admins became `member` invitations carrying the invited role in the teams they already named, or in General when they named none; owner and admin invitations stayed as they were; `invitation.team_ids` became `invitation.teams`, `{team_id: role}`;
 - downgrading restores the organization role from the highest team role (`maintainer` becomes `deployer`, the closest role that did not manage the organization).
 
 ## Commit identity
