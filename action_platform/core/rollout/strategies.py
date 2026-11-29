@@ -78,6 +78,7 @@ SAFETY_SCHEMA = schema(
     {
         "auto_rollback": {"type": "boolean", "default": True},
         "manual_approval": {"type": "boolean", "default": False},
+        "skip_approval_on_first_deploy": {"type": "boolean", "default": False},
         "bake_seconds": integer(0, 0),
     }
 )

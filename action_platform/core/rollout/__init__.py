@@ -2,6 +2,7 @@
 
 from action_platform.core.rollout.operations import (
     ALREADY_LIVE,
+    APPROVAL_SKIPPED,
     FIRST_DEPLOY,
     OPERATIONS,
     STATES,
@@ -32,6 +33,7 @@ from action_platform.core.rollout.support import (
 
 __all__ = [
     "ALREADY_LIVE",
+    "APPROVAL_SKIPPED",
     "DEFAULT",
     "FIRST_DEPLOY",
     "OPERATIONS",

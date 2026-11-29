@@ -19,6 +19,7 @@ OPERATIONS = (
 )
 STATES = ("running", "succeeded", "failed")
 FIRST_DEPLOY = "first deploy: no previous version to shift traffic from"
+APPROVAL_SKIPPED = "first deploy: approval skipped by the target's safety settings"
 ALREADY_LIVE = "the new version already serves all traffic: no previous version to shift traffic from"
 SPLITS = ("deploy_new", "shift", "replace")
 NEEDLESS = ("shift", "replace", "pause", "retire_old", "health")
@@ -129,6 +130,7 @@ def _share(value: Any) -> float:
 
 __all__ = [
     "ALREADY_LIVE",
+    "APPROVAL_SKIPPED",
     "FIRST_DEPLOY",
     "OPERATIONS",
     "STATES",

@@ -228,7 +228,12 @@ class PlanTest(unittest.TestCase):
         )
         self.assertEqual(
             validate_safety(None),
-            {"auto_rollback": True, "manual_approval": False, "bake_seconds": 0},
+            {
+                "auto_rollback": True,
+                "manual_approval": False,
+                "skip_approval_on_first_deploy": False,
+                "bake_seconds": 0,
+            },
         )
 
     def test_the_catalog_serves_every_strategy_with_its_schema_and_needs(self):
