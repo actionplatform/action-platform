@@ -1,3 +1,10 @@
+## v0.54.0 — 2026-11-28
+
+### Features
+- **web:** Guided install on the project Adoption screen
+- **web:** Open fix PR in a vulnerability's detail runs the platform's fix job, follows it live and links the pull request (#964)
+- **web:** Template repositories card moved below the template list; All templates paginated with the standard page footer (#989)
+
 ## v0.53.0 — 2026-11-28
 
 ### Features
