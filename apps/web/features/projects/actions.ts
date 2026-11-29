@@ -8,6 +8,16 @@ import { requireOrg } from "@/lib/session";
 import { v1 } from "@/lib/v1";
 import { projectContext } from "./context-api";
 
+export async function appContextPrompt(projectId: string, appId: string): Promise<Result<string>> {
+  await requireOrg();
+  try {
+    const { markdown } = await v1.appContextPrompt(projectId, appId);
+    return { ok: true, data: markdown };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
 export async function pullReleases(projectId: string, appId: string): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
   await requireOrg();
   try {

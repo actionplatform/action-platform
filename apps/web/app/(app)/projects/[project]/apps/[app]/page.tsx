@@ -3,7 +3,7 @@ import { appPath } from "@/lib/app-routes";
 import { protectionOf } from "@/lib/protection";
 import { pullRequestsPage } from "@/lib/pull-requests";
 import { CurrentBranchCard, OpenedBanner } from "@/features/activity";
-import { CommitsCard } from "@/features/projects";
+import { CommitsCard, AppContextButton } from "@/features/projects";
 import { HealthCard } from "@/features/projects";
 import { loadApp } from "@/features/projects/load";
 import { SourceCard } from "@/features/projects";
@@ -27,6 +27,7 @@ export default async function OverviewPage({ params, searchParams }: { params: P
 
   return (
     <>
+      <div className="mb-4 flex justify-end"><AppContextButton projectId={view.projectId} appId={view.appId} /></div>
       <SummaryGrid view={view} />
       <PendingChangesBanner view={view} base={base} />
       {opened && <div className="mt-4"><OpenedBanner number={Number(opened)} url={highlighted?.url ?? null} branch={highlighted?.head ?? view.branch} base={highlighted?.base ?? "main"} /></div>}

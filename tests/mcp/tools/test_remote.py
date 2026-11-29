@@ -47,6 +47,7 @@ SHAPES: dict[str, Any] = {
     "sync_app": APP,
     "checkout": {"branch": "develop"},
     "app": {**APP, "branch": "main", "clean": True},
+    "app_context_prompt": "# Work on orders\n",
     "gitflow": {"branch": "main", "ok": True, "checked_commits": 0, "problems": []},
     "release": {"current": "1.0.0", "next": "1.1.0", "changelog": "", "dry_run": True},
     "start_branch": FLOW,
@@ -257,6 +258,7 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
     ("delete_project", {"project": "shop"}, "delete_project", ("p1", False, None), {}),
     ("sync_app", {"id": "a1"}, "sync_app", ("a1",), {}),
     ("app_info", {"id": "a1"}, "app", ("a1",), {}),
+    ("app_context_prompt", {"id": "a1"}, "app_context_prompt", ("p1", "d1", None), {}),
     ("gitflow_audit", {"id": "a1"}, "gitflow", ("a1",), {}),
     ("app_commits", {"id": "a1", "limit": 3}, "commits", ("a1", 3), {}),
     ("app_branches", {"id": "a1"}, "branches", ("a1",), {}),
@@ -998,6 +1000,7 @@ CONCERNS = {
         "delete_project",
         "sync_app",
         "app_info",
+        "app_context_prompt",
         "init_app",
     },
     "flow": {

@@ -14,6 +14,8 @@ export const projects = {
     unwrap(await client.DELETE("/api/v1/projects/{project_id}/apps/{app_id}", { params: { path: { project_id: projectId, app_id: appId }, query: { repository, cloud } } })),
   setAppHost: async (projectId: string, appId: string, sourceHostId: string | null) =>
     unwrap(await client.PUT("/api/v1/projects/{project_id}/apps/{app_id}/host", { params: { path: { project_id: projectId, app_id: appId } }, body: { source_host_id: sourceHostId } })),
+  appContextPrompt: async (projectId: string, appId: string) =>
+    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/context-prompt", { params: { path: { project_id: projectId, app_id: appId } }, headers: { Accept: "application/json" } })) as Schemas["BriefView"],
   releasesPage: async (projectId: string, appId: string, page: number, per: number) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/releases", { params: { path: { project_id: projectId, app_id: appId }, query: { page, per } } })),
   pullRequestsPage: async (projectId: string, appId: string, page: number, per: number) =>

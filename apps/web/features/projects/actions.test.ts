@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({ apps: { sync: vi.fn() } }));
-const v1 = vi.hoisted(() => ({ job: vi.fn(), syncImports: vi.fn() }));
+const v1 = vi.hoisted(() => ({ job: vi.fn(), syncImports: vi.fn(), appContextPrompt: vi.fn() }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/lib/revalidate", () => ({ refreshProject: vi.fn() }));
@@ -9,7 +9,7 @@ vi.mock("@/lib/session", () => ({ requireOrg: vi.fn() }));
 vi.mock("@/lib/v1", () => ({ v1 }));
 vi.mock("@/lib/api", async (original) => ({ ...(await original<typeof import("@/lib/api")>()), api }));
 
-import { syncApp } from "./actions";
+import { appContextPrompt, syncApp } from "./actions";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -47,5 +47,18 @@ describe("syncApp", () => {
     expect(result.ok).toBe(false);
     expect(result).toEqual({ ok: false, error: "sync still running (job j1): reload in a moment" });
     expect(v1.syncImports).not.toHaveBeenCalled();
+  });
+});
+
+describe("appContextPrompt", () => {
+  it("answers the markdown of the app", async () => {
+    v1.appContextPrompt.mockResolvedValue({ markdown: "# Work on demo\n" });
+    expect(await appContextPrompt("p1", "a1")).toEqual({ ok: true, data: "# Work on demo\n" });
+    expect(v1.appContextPrompt).toHaveBeenCalledWith("p1", "a1");
+  });
+
+  it("answers the refusal", async () => {
+    v1.appContextPrompt.mockRejectedValue(new Error("app not found"));
+    expect(await appContextPrompt("p1", "nope")).toMatchObject({ ok: false });
   });
 });

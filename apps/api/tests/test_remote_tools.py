@@ -919,6 +919,16 @@ class SecurityToolsTest(RemoteToolsCase):
         self.assertEqual(len(queued["jobs"]), 1)
         self.assertTrue(self.call(server, "project_security", project="p1")["scanning"])
 
+    def test_the_app_context_prompt_is_the_markdown_of_the_overview(self):
+        registry_id = self.register()
+        server = self.server("read")
+
+        text = self.call(server, "app_context_prompt", id=registry_id)
+
+        self.assertIn("# Work on demo", text)
+        self.assertIn("## Where to start", text)
+        self.assertIn("`app_info`", text)
+
     def test_the_fix_prompt_is_the_markdown_of_the_tab(self):
         self.register()
         server = self.server("read")

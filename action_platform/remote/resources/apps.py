@@ -89,6 +89,15 @@ class AppsAPI(JobsAPI):
     def app(self, id: str) -> AppDetail:
         return _as(AppDetail, self._call("GET", f"projects/-/apps/{id}"))
 
+    def app_context_prompt(
+        self, project: str, app: str, organization: str | None = None
+    ) -> str:
+        body = self._call(
+            "GET", f"projects/{project}/apps/{app}/context-prompt", None, organization
+        )
+
+        return str((body or {}).get("markdown", ""))
+
     def init(
         self, project: str, body: dict, organization: str | None = None
     ) -> Initialized:
