@@ -1,4 +1,4 @@
-"""What a fixed version needs to run: its `engines` from the npm registry, and whether an npm version range admits a version."""
+"""What a fixed version needs to run: its `engines` and the ranges its releases declare on their dependencies, from the npm registry, and whether an npm version range admits a version."""
 
 from __future__ import annotations
 
@@ -12,6 +12,8 @@ from action_platform.core.exception import ActionPlatformError
 
 REGISTRY = "https://registry.npmjs.org"
 TOP = 10**9
+ABBREVIATED = "application/vnd.npm.install-v1+json"
+DEPENDENCY_TABLES = ("peerDependencies", "optionalDependencies", "dependencies")
 
 Version = tuple[int, int, int]
 Comparator = tuple[str, Version]
@@ -45,6 +47,38 @@ class NpmRegistry:
             return {}
 
         return {str(k): str(v) for k, v in engines.items() if isinstance(v, str)}
+
+    def dependencies(self, name: str) -> dict[str, dict[str, str]] | None:
+        """Every published version of `name` with the range it declares on each dependency, peer and optional ones included; None when the registry cannot say."""
+        url = f"{self.base}/{quote(name, safe='@/')}"
+
+        try:
+            with rest.transport():
+                data = self.call("GET", url, {"accept": ABBREVIATED}, None)
+        except ActionPlatformError:
+            return None
+
+        versions = data.get("versions") if isinstance(data, dict) else None
+
+        if not isinstance(versions, dict):
+            return None
+
+        out: dict[str, dict[str, str]] = {}
+
+        for number, meta in versions.items():
+            ranges: dict[str, str] = {}
+
+            for table in DEPENDENCY_TABLES:
+                found = meta.get(table) if isinstance(meta, dict) else None
+
+                if isinstance(found, dict):
+                    ranges |= {
+                        str(k): str(v) for k, v in found.items() if isinstance(v, str)
+                    }
+
+            out[str(number)] = ranges
+
+        return out
 
 
 def _partial(text: str) -> tuple[int | None, int | None, int | None] | None:
