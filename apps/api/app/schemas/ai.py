@@ -28,11 +28,15 @@ class AiSandbox(BaseModel):
     network: str = ""
 
 
+AiMode = Literal["ci", "sandbox"]
+
+
 class AiSettingsView(BaseModel):
     enabled: bool
     available: bool
     provider: str
     model: str
+    mode: AiMode = "ci"
     effective_model: str
     has_key: bool
     key_hint: str | None = None
@@ -48,6 +52,7 @@ class AiSettingsUpdate(BaseModel):
     enabled: bool
     provider: str = "xai"
     model: str = Field(default="", max_length=100)
+    mode: AiMode | None = None
     monthly_token_limit: int = Field(default=0, ge=0)
     api_key: str | None = Field(default=None, max_length=500)
 

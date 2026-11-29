@@ -58,9 +58,12 @@ def set_ai_settings(
     caller: CallerDep,
     db: DbDep,
 ) -> schemas.AiSettingsView:
-    """Opt in or out, pick the provider and model, set the monthly token limit; `api_key` replaces the stored key when given."""
+    """Opt in or out, pick the provider, the model and the Fix with AI mode (`ci`, or `sandbox` only while a worker's sandbox is ready; omitted keeps it), set the monthly token limit; `api_key` replaces the stored key when given."""
     allowed(caller, org, "org.manage")
-    view = _service(request, db).update(org.id, _actor(caller), body)
+    sandbox = sandbox_of(request.app.state.db)
+    view = _service(request, db).update(
+        org.id, _actor(caller), body, None if sandbox.ready else sandbox.reason
+    )
     db.commit()
 
     return _view(request, view)

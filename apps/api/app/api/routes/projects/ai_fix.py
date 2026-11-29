@@ -18,8 +18,10 @@ from app.services.ai_fix import (
     cancel_run,
     check_available,
     queue_ai_fix,
+    refuse_relock,
     run_of,
     run_view,
+    sandbox_of,
     transcript_of,
 )
 from app.services.ci.prompt import CiFixPrompt
@@ -43,12 +45,15 @@ def start_ai_fix(
     queue: QueueDep,
     pipelines: PipelinesDep,
 ) -> schemas.AiFixQueued:
-    """An `ai_fix` job: the organization's model fixes the app in a sandbox from the security or CI brief; the platform opens a pull request only when the app's tests pass. Follow it with the job's logs."""
+    """An `ai_fix` run on the organization's model from the security or CI brief. In `ci` mode (Settings › AI) the agent only reads and writes files through the code host; the platform opens an issue and a draft pull request and the app's CI tests it. In `sandbox` mode it runs the app's commands in a sandbox and the platform opens the pull request only when the app's tests pass. A second start of the same target answers the run that has not ended."""
     allowed(caller, org, "app.flow", whole_org=False)
     project = project_of(writes, org, project_id)
     app = app_of(writes, caller, project, app_id)
-    check_available(db, request.app.state.sealer, org.id, request.app.state.db)
+    mode = check_available(db, request.app.state.sealer, org.id, request.app.state.db)
     ref = ""
+
+    if mode == "ci" and body.kind == "security_fix_ai":
+        refuse_relock(db, app, sandbox_of(request.app.state.db).ready)
 
     if body.kind == "ci_fix_ai":
         if body.run is None:
@@ -70,9 +75,11 @@ def start_ai_fix(
         run=body.run,
         ci_job=body.job,
         ref=ref,
+        mode=mode,
     )
+    row = run_of(db, app.id, job_id)
 
-    return schemas.AiFixQueued(job_id=job_id)
+    return schemas.AiFixQueued(job_id=job_id, mode=row.mode, status=row.status)
 
 
 @router.get(BASE + "/{job_id}")
@@ -85,7 +92,7 @@ def ai_fix_run(
     writes: ProjectsRepoDep,
     db: DbDep,
 ) -> schemas.AiFixRunView:
-    """How a run stands or ended: the pull request it opened, or why it opened none."""
+    """How a run stands or ended: its steps, the issue and pull request it opened, its attempts in CI mode, or why it opened none."""
     app_of(writes, caller, project_of(writes, org, project_id), app_id)
 
     return schemas.AiFixRunView(**run_view(run_of(db, app_id, job_id)))
@@ -118,7 +125,7 @@ def cancel_ai_fix(
     writes: ProjectsRepoDep,
     db: DbDep,
 ) -> schemas.AiFixRunView:
-    """Stop the run before the model's next turn; what it changed is discarded and no pull request is opened."""
+    """Stop the run before the model's next turn, discarding what it changed; a run waiting on CI ends at once and its pull request stays a draft."""
     allowed(caller, org, "app.flow", whole_org=False)
     app_of(writes, caller, project_of(writes, org, project_id), app_id)
 

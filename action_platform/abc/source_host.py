@@ -141,6 +141,21 @@ class CreatesIssues(Protocol):
 
 
 @runtime_checkable
+class LabelsPullRequests(Protocol):
+    """A host that puts a label on a pull (merge) request, creating the label when the repository has none by that name."""
+
+    def label_pull_request(
+        self,
+        repo: str,
+        number: int,
+        label: str,
+        color: str = "",
+        description: str = "",
+    ) -> bool:
+        """Label pull request `number` with `label`; False when the token may not create or apply it."""
+
+
+@runtime_checkable
 class DescribesChanges(Protocol):
     """A host that describes a pull (merge) request and an issue by number, and reads and replaces the body of a published release."""
 

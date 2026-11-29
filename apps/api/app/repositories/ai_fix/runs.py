@@ -1,17 +1,25 @@
-"""Each Fix with AI run: what it worked on, how it ended, the pull request it opened, and the transcript kept for audit."""
+"""Each Fix with AI run: what it worked on, how it ended, the pull request it opened, the steps it went through and the transcript kept for audit."""
 
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.ai.agent import AgentOutcome
 from app.core.db.models import AiFixRun
 from app.core.shared.clock import now
 
-ENDED = ("pr_opened", "no_pr", "failed", "cancelled")
+ENDED = ("pr_opened", "no_pr", "failed", "cancelled", "ready", "unverified")
+ACTIVE = ("queued", "running", "waiting_ci")
+WAITING = "waiting_ci"
+
+
+def active_key(app_id: str, target: str) -> str:
+    return f"{app_id}:{target}"[:255]
 
 
 class AiFixRuns:
@@ -21,18 +29,29 @@ class AiFixRuns:
     def get(self, job_id: str) -> AiFixRun | None:
         return self.db.get(AiFixRun, job_id)
 
+    def active(self, app_id: str, target: str) -> AiFixRun | None:
+        """The run of `app_id` on `target` that has not ended, if any."""
+        return self.db.scalar(
+            select(AiFixRun).where(AiFixRun.active_key == active_key(app_id, target))
+        )
+
     def queued(self, job_id: str, payload: dict[str, Any]) -> AiFixRun:
         row = self.get(job_id)
 
         if row is None:
+            target = payload.get("target") or payload["kind"]
             row = AiFixRun(
                 job_id=job_id,
                 organization_id=payload["organization_id"],
                 app_id=payload["app_id"],
                 kind=payload["kind"],
+                mode=payload.get("mode") or "sandbox",
+                target=target,
+                active_key=active_key(payload["app_id"], target),
                 user_id=payload.get("user_id"),
                 status="queued",
                 cancel_requested=False,
+                brief=payload.get("brief"),
             )
             self.db.add(row)
             self.db.flush()
@@ -52,9 +71,19 @@ class AiFixRuns:
         row.base = base
         row.branch = branch
         row.isolation = isolation
+        self.step(row, "analyzing")
         self.db.flush()
 
         return row
+
+    def step(self, row: AiFixRun, step: str, detail: str = "") -> None:
+        """Add `step` to the run's timeline."""
+        row.events = json.dumps(
+            [
+                *events_of(row),
+                {"at": now().isoformat(), "step": step, "detail": detail},
+            ]
+        )
 
     def transcript(self, job_id: str, outcome: AgentOutcome) -> None:
         row = self.get(job_id)
@@ -62,14 +91,17 @@ class AiFixRuns:
         if row is None:
             return
 
+        previous = transcript_of(row) if row.attempt > 1 else []
         row.summary = outcome.summary
         row.reason = outcome.reason
-        row.transcript = json.dumps([e.as_dict() for e in outcome.transcript])
+        row.transcript = json.dumps(
+            [*previous, *(e.as_dict() for e in outcome.transcript)]
+        )
         row.provider = outcome.provider
         row.model = outcome.model
-        row.steps = outcome.steps
-        row.input_tokens = outcome.usage.input_tokens
-        row.output_tokens = outcome.usage.output_tokens
+        row.steps += outcome.steps
+        row.input_tokens += outcome.usage.input_tokens
+        row.output_tokens += outcome.usage.output_tokens
         self.db.flush()
 
     def ended(self, job_id: str, status: str, reason: str, tests: str = "") -> None:
@@ -82,6 +114,9 @@ class AiFixRuns:
         row.reason = reason
         row.tests = tests or None
         row.finished_at = now()
+        row.active_key = None
+        row.next_check_at = None
+        self.step(row, status, reason)
         self.db.flush()
 
     def opened(
@@ -97,14 +132,71 @@ class AiFixRuns:
         row.pr_number = number
         row.pr_url = url
         row.finished_at = now()
+        row.active_key = None
+        self.step(row, "pr_opened", f"#{number}" if number else "")
+        self.db.flush()
+
+    def issued(self, job_id: str, number: int, url: str, branch: str) -> None:
+        row = self.get(job_id)
+
+        if row is None:
+            return
+
+        row.issue_number = number
+        row.issue_url = url
+        row.branch = branch
+        self.db.flush()
+
+    def drafted(
+        self,
+        job_id: str,
+        base_sha: str,
+        head_sha: str,
+        number: int,
+        url: str,
+    ) -> None:
+        """The draft pull request is open on `head_sha`."""
+        row = self.get(job_id)
+
+        if row is None:
+            return
+
+        row.base_sha = base_sha
+        row.head_sha = head_sha
+        row.pr_number = number
+        row.pr_url = url
+        row.attempt = max(row.attempt, 1)
+        self.step(row, "pr_opened", f"#{number}")
+        self.db.flush()
+
+    def waiting(self, job_id: str, head_sha: str, check_at: datetime) -> None:
+        """The app's CI runs on `head_sha`; the run holds no worker until `check_at`."""
+        row = self.get(job_id)
+
+        if row is None:
+            return
+
+        row.status = WAITING
+        row.head_sha = head_sha
+        row.waiting_since = now()
+        row.next_check_at = check_at
+        self.step(row, "ci_running", head_sha[:12])
         self.db.flush()
 
     def cancel(self, job_id: str) -> AiFixRun | None:
+        """Ask a running run to stop; one waiting on CI holds no job and ends at once, its pull request left a draft."""
         row = self.get(job_id)
 
-        if row is not None and row.status not in ENDED:
-            row.cancel_requested = True
-            self.db.flush()
+        if row is None or row.status in ENDED:
+            return row
+
+        if row.status == WAITING:
+            self.ended(job_id, "cancelled", "cancelled while CI ran")
+
+            return row
+
+        row.cancel_requested = True
+        self.db.flush()
 
         return row
 
@@ -112,6 +204,15 @@ class AiFixRuns:
         row = self.get(job_id)
 
         return bool(row and row.cancel_requested)
+
+
+def events_of(row: AiFixRun) -> list[dict[str, Any]]:
+    try:
+        data = json.loads(row.events or "[]")
+    except ValueError:
+        return []
+
+    return data if isinstance(data, list) else []
 
 
 def transcript_of(row: AiFixRun) -> list[dict[str, Any]]:

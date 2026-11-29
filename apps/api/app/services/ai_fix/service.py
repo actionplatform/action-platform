@@ -35,7 +35,9 @@ from app.repositories.workspace.registry import Registry
 from app.schemas import PushBranchRequest, SourceCredentials
 from app.services.activity import PushService
 from app.services.ai.factory import ProviderFactory
+from app.services.ai_fix.ci_mode import CiMode, HostFactory, build_host
 from app.services.ai_fix.sandbox import SandboxConfig, open_sandbox
+from app.services.ai_fix.titles import CI, KINDS, SECURITY, title_of
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.security.scan import where
 from app.services.workspace import git_auth as auth
@@ -43,9 +45,6 @@ from app.services.workspace.host import host_refs
 
 log = logging.getLogger(__name__)
 
-SECURITY = "security_fix_ai"
-CI = "ci_fix_ai"
-KINDS = (SECURITY, CI)
 TEST_TAIL = 60
 MASKER = SecretMasker()
 NO_HOOKS = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false")
@@ -66,13 +65,6 @@ def branch_of(kind: str, at: datetime, run: int | None = None) -> str:
     slug = f"ci-run-{run}" if kind == CI and run else "security"
 
     return f"bugfix/{at:%Y%m%d}-ai-{slug}"
-
-
-def title_of(kind: str, app: App, run: int | None = None) -> str:
-    if kind == CI:
-        return f"fix(ci): make the failed run{f' #{run}' if run else ''} of {app.name} pass"
-
-    return f"fix(security): fix the vulnerabilities of {app.name} the dependency bump leaves"
 
 
 def restore_git(root: Path, pristine: Path) -> None:
@@ -160,6 +152,7 @@ class AiFix:
         provider: AIProvider | None = None,
         budget: Budget | None = None,
         public_url: str = "",
+        hosts: HostFactory = build_host,
     ) -> None:
         self.database = database
         self.sealer = sealer
@@ -170,6 +163,7 @@ class AiFix:
         self.provider = provider
         self.budget = budget or Budget()
         self.public_url = public_url.rstrip("/")
+        self.hosts = hosts
 
     def run(self, job_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         """The run of job `job_id`; any error ends it as failed, never retried, so a model is never paid twice for one click."""
@@ -181,7 +175,15 @@ class AiFix:
 
             return {"status": "cancelled", "reason": "cancelled before it started"}
 
+        joined = self._joined(job_id, payload)
+
+        if joined is not None:
+            return joined
+
         try:
+            if payload.get("mode") == "ci":
+                return CiMode(self, self.hosts).start(job_id, payload)
+
             return self._run(job_id, payload)
         except Exception as e:
             reason = str(e) or type(e).__name__
@@ -199,16 +201,7 @@ class AiFix:
         target = self._target(payload["app_id"])
         run = payload.get("run")
         refs = host_refs(target.url, target.credentials)
-        default = target.branch or refs.default_branch or "main"
-        allowed = gitflow.current().allowed_targets(
-            "bugfix/0", default, "develop" in refs.branches
-        )
-        wanted = payload.get("ref") or ""
-        base = (
-            wanted
-            if wanted in allowed
-            else ("develop" if "develop" in allowed else default)
-        )
+        base = self.base_of(target, refs, payload.get("ref") or "")
         head = branch_of(kind, now(), run)
         self._runs(lambda r: r.start(job_id, payload, base, head, self.sandbox.kind))
 
@@ -314,6 +307,35 @@ class AiFix:
             "agent": outcome.as_dict(),
             "files": paths,
         }
+
+    @staticmethod
+    def base_of(target: Target, refs: Any, wanted: str) -> str:
+        """The branch the fix starts from and its pull request targets: `wanted` when git-flow lets a bugfix target it, else develop, else the default branch."""
+        default = target.branch or refs.default_branch or "main"
+        allowed = gitflow.current().allowed_targets(
+            "bugfix/0", default, "develop" in refs.branches
+        )
+
+        if wanted in allowed:
+            return wanted
+
+        return "develop" if "develop" in allowed else default
+
+    def _joined(self, job_id: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+        """A job queued in a race with another start of the same target, whose run already holds it: it does nothing."""
+        with self.database.session() as db:
+            runs = AiFixRuns(db)
+
+            if runs.get(job_id) is not None:
+                return None
+
+            target = payload.get("target") or payload.get("kind") or ""
+            active = runs.active(payload["app_id"], target)
+
+        if active is None:
+            return None
+
+        return {"status": "joined", "job_id": active.job_id}
 
     def _provider(self, organization_id: str) -> AIProvider:
         if self.provider is not None:

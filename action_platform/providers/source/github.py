@@ -468,6 +468,37 @@ class SourceGithub(SourceHost):
 
         return IssueRef(number=data["number"], url=data["html_url"])
 
+    def label_pull_request(
+        self,
+        repo: str,
+        number: int,
+        label: str,
+        color: str = "",
+        description: str = "",
+    ) -> bool:
+        try:
+            self._rest(
+                "POST",
+                f"/repos/{repo}/labels",
+                {
+                    "name": label,
+                    "color": color or "ededed",
+                    "description": description,
+                },
+            )
+        except ProviderError as e:
+            if "→ 422" not in str(e):
+                return False
+
+        try:
+            self._rest(
+                "POST", f"/repos/{repo}/issues/{number}/labels", {"labels": [label]}
+            )
+        except ProviderError:
+            return False
+
+        return True
+
     def commit_files(
         self,
         branch: str,

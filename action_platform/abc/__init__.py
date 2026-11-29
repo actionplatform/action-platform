@@ -27,6 +27,7 @@ from .release_strategy import ReleaseStrategy
 from .repo_view import RepoView
 from .source_host import (
     CreatesIssues,
+    LabelsPullRequests,
     LandsPullRequests,
     ListsPullRequests,
     MergesPullRequests,
@@ -60,6 +61,7 @@ __all__ = [
     "CreatesIssues",
     "Credential",
     "DeployTarget",
+    "LabelsPullRequests",
     "ListsPullRequests",
     "MergesPullRequests",
     "UpdatesPullRequests",

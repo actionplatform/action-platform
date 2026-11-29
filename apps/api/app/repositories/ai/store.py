@@ -31,6 +31,7 @@ class AiStore:
                 enabled=False,
                 provider="xai",
                 model="",
+                mode="ci",
                 monthly_token_limit=0,
             )
             self.db.add(found)
@@ -46,12 +47,16 @@ class AiStore:
         model: str,
         monthly_token_limit: int,
         key: str | None = None,
+        mode: str | None = None,
     ) -> AiSettings:
         found = self.row(organization_id)
         found.enabled = enabled
         found.provider = provider
         found.model = model
         found.monthly_token_limit = monthly_token_limit
+
+        if mode is not None:
+            found.mode = mode
 
         if key is not None:
             found.key_encrypted = self.sealer.seal(key)
