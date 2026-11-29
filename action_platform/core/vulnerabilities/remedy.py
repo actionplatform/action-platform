@@ -8,7 +8,7 @@ import os
 import re
 import subprocess
 from collections.abc import Callable, Iterable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cmp_to_key
 from pathlib import Path
 from typing import Any
@@ -16,7 +16,12 @@ from typing import Any
 import tomllib
 
 from action_platform.core.vulnerabilities.lockfiles import lockfile_of, parse
-from action_platform.core.vulnerabilities.packages import PYPI, compare, osv_name
+from action_platform.core.vulnerabilities.packages import (
+    PYPI,
+    compare,
+    major_line,
+    osv_name,
+)
 from action_platform.core.vulnerabilities.toolchain import WORKFLOWS, detect
 from action_platform.runtime.logging import emit
 
@@ -126,6 +131,11 @@ class Bump:
     target: str
     direct: bool
     vulns: tuple[str, ...]
+    parents: tuple[tuple[tuple[str, str], ...], ...] = ()
+
+    @property
+    def line(self) -> tuple[int, ...]:
+        return major_line(self.versions[0])
 
     @property
     def directory(self) -> str:
@@ -171,8 +181,8 @@ def manager_of(lockfile: str) -> str | None:
 
 
 def bumps(rows: Iterable[Vulnerable]) -> list[Bump]:
-    """One bump per lockfile and package: the highest version that fixes every open vulnerability of it; a finding with no fix moves nothing."""
-    groups: dict[tuple[str, str], list[Vulnerable]] = {}
+    """One bump per lockfile, package and installed major line: the highest version inside that line's fixes that fixes every open vulnerability of it; a finding with no fix moves nothing."""
+    groups: dict[tuple[str, str, tuple[int, ...]], list[Vulnerable]] = {}
 
     for row in rows:
         if not row.fix or compare(row.version, row.fix) >= 0:
@@ -181,11 +191,13 @@ def bumps(rows: Iterable[Vulnerable]) -> list[Bump]:
         if manager_of(row.lockfile) is None:
             continue
 
-        groups.setdefault((row.lockfile, row.package), []).append(row)
+        groups.setdefault(
+            (row.lockfile, row.package, major_line(row.version)), []
+        ).append(row)
 
     out = []
 
-    for (lockfile, package), found in sorted(groups.items()):
+    for (lockfile, package, _), found in sorted(groups.items()):
         out.append(
             Bump(
                 lockfile=lockfile,
@@ -286,7 +298,43 @@ def _override_table(data: dict[str, Any], manager: str) -> dict[str, Any]:
     return data.setdefault("resolutions" if manager == YARN else "overrides", {})
 
 
+def _scoped_key(manager: str, chain: tuple[tuple[str, str], ...], package: str) -> str:
+    parent, version = chain[-1]
+
+    if manager == PNPM:
+        return f"{parent}@{version}>{package}"
+
+    return "/".join([*(name for name, _ in chain), package])
+
+
+def _set_scoped(data: dict[str, Any], manager: str, bump: Bump) -> None:
+    table = _override_table(data, manager)
+    value = f"^{bump.target}"
+
+    for chain in bump.parents:
+        if manager != NPM:
+            table[_scoped_key(manager, chain, bump.package)] = value
+            continue
+
+        node = table
+
+        for name, _ in chain:
+            current = node.get(name)
+
+            if not isinstance(current, dict):
+                current = {".": current} if isinstance(current, str) else {}
+                node[name] = current
+
+            node = current
+
+        node[bump.package] = value
+
+
 def _set_override(data: dict[str, Any], manager: str, bump: Bump, listed: bool) -> None:
+    if bump.parents:
+        _set_scoped(data, manager, bump)
+        return
+
     table = _override_table(data, manager)
     value = f"${bump.package}" if manager == NPM and listed else f"^{bump.target}"
     current = table.get(bump.package)
@@ -300,13 +348,15 @@ def _set_override(data: dict[str, Any], manager: str, bump: Bump, listed: bool) 
 def raise_node(
     package_json: str, manager: str, bumps: Sequence[Bump], force: bool = False
 ) -> tuple[str, list[Left]]:
-    """package.json with every direct dependency raised to its target and every other one overridden (`overrides`, `pnpm.overrides`, `resolutions`); with `force`, every bump is overridden. Answers the new text and the bumps it could not place."""
+    """package.json with every direct dependency raised to its target and every other one overridden (`overrides`, `pnpm.overrides`, `resolutions`), under the parents that pull it in when `parents` scopes it; with `force`, every bump is overridden. Answers the new text and the bumps it could not place."""
     data = json.loads(package_json)
     left: list[Left] = []
 
     for bump in bumps:
         listed = [
-            t for t in NODE_TABLES if bump.package in (data.get(t) or {}) and not force
+            t
+            for t in NODE_TABLES
+            if bump.package in (data.get(t) or {}) and not force and not bump.parents
         ]
 
         if not listed:
@@ -331,7 +381,15 @@ def raise_node(
 def pnpm_workspace(text: str | None, bumps: Sequence[Bump]) -> str:
     """pnpm-workspace.yaml with an `overrides` entry per bump, where pnpm 10 and later read them; other keys and entries are kept."""
     lines = (text or "").splitlines()
-    entries = {b.package: f"^{b.target}" for b in bumps}
+    entries = {
+        key: f"^{b.target}"
+        for b in bumps
+        for key in (
+            [_scoped_key(PNPM, c, b.package) for c in b.parents]
+            if b.parents
+            else [b.package]
+        )
+    }
     start = next(
         (i for i, line in enumerate(lines) if _YAML_OVERRIDES.match(line)), None
     )
@@ -576,10 +634,83 @@ def still_vulnerable(
         b
         for b in bumps
         if any(
-            compare(v, b.versions[0]) >= 0 and compare(v, b.target) < 0
+            major_line(v) == b.line
+            and compare(v, b.versions[0]) >= 0
+            and compare(v, b.target) < 0
             for v in installed.get(b.package, ())
         )
     ]
+
+
+def scope_by_parent(
+    lockfile: str, text: str, companion: str | None, bumps: Sequence[Bump]
+) -> tuple[list[Bump], list[Left]]:
+    """A package with copies in several major lines gets one override per copy, under the chain of parents that pulls it in; a copy the lockfile gives no distinct chain for is left."""
+    split = {b.package for b in bumps if sum(o.package == b.package for o in bumps) > 1}
+
+    if not split:
+        return list(bumps), []
+
+    copies: dict[str, list[tuple[str, tuple[str, ...] | None]]] = {}
+
+    for pkg in parse(lockfile, text, companion):
+        copies.setdefault(pkg.name, []).append((pkg.version, pkg.path))
+
+    chains: dict[Bump, list[tuple[tuple[str, str], ...]] | None] = {}
+
+    for b in bumps:
+        if b.package not in split:
+            continue
+
+        found: list[tuple[tuple[str, str], ...]] | None = []
+
+        for version, path in copies.get(b.package, ()):
+            if major_line(version) != b.line:
+                continue
+
+            if not path or len(path) < 2:
+                found = None
+                break
+
+            chain = tuple(_name_version(p) for p in path[:-1])
+            found = [*found, chain] if found is not None else None
+
+        chains[b] = found or None
+
+    out: list[Bump] = []
+    left: list[Left] = []
+
+    for b in bumps:
+        if b.package not in split:
+            out.append(b)
+            continue
+
+        mine = chains[b]
+        theirs = {
+            c
+            for o, found in chains.items()
+            if o != b and o.package == b.package and found
+            for c in found
+        }
+
+        if not mine or theirs & set(mine):
+            left.append(
+                Left(
+                    b,
+                    "installed in several major lines and the lockfile does not tell the parents of this copy apart: override it under its parent by hand",
+                )
+            )
+            continue
+
+        out.append(replace(b, parents=tuple(dict.fromkeys(mine))))
+
+    return out, left
+
+
+def _name_version(label: str) -> tuple[str, str]:
+    name, _, version = label.rpartition(" ")
+
+    return (name, version) if name else (label, "")
 
 
 def run_tool(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
@@ -674,6 +805,22 @@ class Remedy:
             ]
             return
         else:
+            if manager in NODE:
+                group, unscoped = scope_by_parent(lockfile, lock, manifest, group)
+
+                if manager == YARN and is_berry(lock):
+                    unscoped += [
+                        Left(b, "yarn berry resolutions are not scoped per parent yet")
+                        for b in group
+                        if b.parents
+                    ]
+                    group = [b for b in group if not b.parents]
+
+                result.left += unscoped
+
+                if not group:
+                    return
+
             failure, unplaced = self._relock(lockfile, companion, manager, group)
 
             if failure is not None:
@@ -685,16 +832,14 @@ class Remedy:
 
         lock_now = self._read(lockfile) or ""
         manifest_now = self._read(companion) if companion else None
-        remaining = {
-            b.package for b in still_vulnerable(lockfile, lock_now, manifest_now, group)
-        }
-        failed = {x.bump.package for x in result.left if x.bump.lockfile == lockfile}
+        remaining = set(still_vulnerable(lockfile, lock_now, manifest_now, group))
+        failed = {x.bump for x in result.left if x.bump.lockfile == lockfile}
 
         for bump in group:
-            if bump.package in failed:
+            if bump in failed:
                 continue
 
-            if bump.package in remaining:
+            if bump in remaining:
                 result.left.append(
                     Left(bump, f"{manager} kept a version below {bump.target}")
                 )
@@ -742,7 +887,7 @@ class Remedy:
             for b in still_vulnerable(
                 lockfile, first[lockfile] or "", first[companion], group
             )
-            if b.package not in {x.bump.package for x in unplaced}
+            if b not in {x.bump for x in unplaced}
         ]
 
         if stuck and manager in NODE:
