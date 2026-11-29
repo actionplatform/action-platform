@@ -245,7 +245,7 @@ class ConnectionsTest(GateCase):
 
     def test_a_plugin_asking_what_the_platform_asks_is_named_once(self):
         from app.core.abc import AccessReport, Owner
-        from app.services.integrations.hosts import GithubProvider
+        from app.services.integrations.hosts import MANIFEST_PERMISSIONS, GithubProvider
 
         report = AccessReport(kind="github", login="ana")
         report.installations.append(
@@ -256,7 +256,7 @@ class ConnectionsTest(GateCase):
                 "write",
                 "write",
                 "write",
-                permissions={"members": "read", "administration": "write"},
+                permissions={**MANIFEST_PERMISSIONS, "members": "read"},
             )
         )
         GithubProvider._check(report, "ana")
