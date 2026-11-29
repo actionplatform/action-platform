@@ -49,9 +49,9 @@ export function ChooseStep({ projectId, rows, installed, picked, canManage, chec
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     <Link href={`/projects/${projectId}/apps/${r.app_id}`} className="hover:underline underline-offset-4">{r.name}</Link>
-                    <Badge tone={state.tone} className="max-w-full truncate" title={state.label}>{state.label}</Badge>
+                    <Badge tone={state.tone} className="max-w-full whitespace-normal break-words text-left" title={state.label}>{state.label}</Badge>
                   </div>
-                  <div className="mt-0.5 text-[13px] text-secondary">{[r.language && `language ${r.language}`, r.ci && `CI ${r.ci}`, r.version && `version ${r.version}`].filter(Boolean).join(" · ") || "Not checked yet"}{checkedAgo(r.checked_at) && <span suppressHydrationWarning> · {checkedAgo(r.checked_at)}</span>}</div>
+                  <div className="mt-0.5 text-[13px] text-secondary">{[r.language && `language ${r.language}`, r.ci && `CI ${r.ci}`, r.version && `version ${r.version}`].filter(Boolean).join(" · ") || (r.checked_at ? "" : "Not checked yet")}{checkedAgo(r.checked_at) && <span suppressHydrationWarning>{r.language || r.ci || r.version ? " · " : ""}{checkedAgo(r.checked_at)}</span>}</div>
                 </div>
                 {canManage && <Button variant="ghost" size="sm" disabled={checking} aria-label={`Check ${r.name} again`} onClick={() => onCheck([r.app_id])}>Check</Button>}
               </li>

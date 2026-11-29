@@ -84,6 +84,7 @@ describe("AdoptionView", () => {
     const at = new Date(Date.now() - 5 * 60_000).toISOString();
     view({ rows: [row("shop", "missing", { checked_at: at }), row("done", "installed", { checked_at: at })] });
     expect(screen.getAllByText(/checked 5 min ago/)).toHaveLength(2);
+    expect(screen.queryByText(/Not checked yet/)).toBeNull();
   });
 
   it("keeps installed and PR-open apps in their own section, each with a check", () => {
