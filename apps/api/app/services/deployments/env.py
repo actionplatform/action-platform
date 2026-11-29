@@ -5,6 +5,7 @@ from __future__ import annotations
 from sqlalchemy import select
 
 from action_platform.core.exception import ConfigError
+from action_platform.runtime.settings import settings
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
 from app.core.db.models import App, Organization, PluginOption, Project
@@ -83,6 +84,9 @@ class DeployEnv:
         env = {
             "AP_APP": f"{organization.slug}/{project.slug}/{app.name}",
         }
+
+        if settings.api.public_url:
+            env["AP_PUBLIC_URL"] = settings.api.public_url
 
         for row in rows:
             value = decode(row.value, self.sealer)
