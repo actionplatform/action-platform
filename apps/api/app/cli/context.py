@@ -22,7 +22,7 @@ def auth_service() -> Iterator[AuthService]:
     if not settings.api.auth_secret:
         raise ActionPlatformError("no auth secret: set AP_AUTH_SECRET")
 
-    database = Database(settings.database.url, settings.database.pool_size)
+    database = Database.of(settings.database)
 
     try:
         if database.behind():

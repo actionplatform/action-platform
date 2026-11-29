@@ -5,21 +5,25 @@ logging.getLogger("alembic").setLevel(logging.WARNING)
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager, nullcontext
 from pathlib import Path
+from typing import Self
 
 from alembic import command
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import Engine, create_engine, event, func, inspect, select
+from sqlalchemy import Engine, create_engine, event, func, inspect, make_url, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from action_platform.core.exception import ConfigError
+from action_platform.runtime.options import DatabaseConfig
 
 MIGRATIONS = Path(__file__).parent / "migrations"
 FIRST_REVISION = "0001"
 LOCK_KEY = 7_788_001
 WEB_MANAGED_TABLE = "user"
+POOLER_PORT = 6432
+POOLER_HOSTS = ("pgbouncer", "pooler")
 log = logging.getLogger("action_platform.db")
 
 Sessions = Callable[[], AbstractContextManager[Session]]
@@ -43,17 +47,36 @@ def normalize_url(url: str) -> str:
     return url
 
 
+def behind_pgbouncer(url: str, options: DatabaseConfig) -> bool:
+    """Whether a PostgreSQL URL goes through a transaction pooler, where psycopg must not prepare statements: the setting when given, else port 6432 or a host naming pgbouncer or a pooler."""
+    parsed = make_url(url)
+
+    if parsed.get_backend_name() != "postgresql":
+        return False
+
+    if options.pgbouncer is not None:
+        return options.pgbouncer
+
+    host = (parsed.host or "").lower()
+
+    return parsed.port == POOLER_PORT or any(word in host for word in POOLER_HOSTS)
+
+
 class Database:
-    def __init__(self, url: str, pool_size: int = 10, max_overflow: int = 20) -> None:
+    def __init__(self, url: str, options: DatabaseConfig | None = None) -> None:
         if not url:
             raise ConfigError("AP_DATABASE_URL is empty")
 
         self.url = normalize_url(url)
-        self.engine = self._engine(self.url, pool_size, max_overflow)
+        self.engine = self._engine(self.url, options or DatabaseConfig())
         self.sessions = sessionmaker(self.engine, expire_on_commit=False)
 
+    @classmethod
+    def of(cls, options: DatabaseConfig) -> Self:
+        return cls(options.url, options)
+
     @staticmethod
-    def _engine(url: str, pool_size: int, max_overflow: int) -> Engine:
+    def _engine(url: str, options: DatabaseConfig) -> Engine:
         if url.startswith("sqlite"):
             memory = url in ("sqlite://", "sqlite:///:memory:")
             engine = create_engine(
@@ -70,9 +93,13 @@ class Database:
 
         return create_engine(
             url,
-            pool_size=pool_size,
-            max_overflow=max_overflow,
+            pool_size=options.pool_size,
+            max_overflow=options.max_overflow,
+            pool_recycle=options.pool_recycle,
             pool_pre_ping=True,
+            connect_args=(
+                {"prepare_threshold": None} if behind_pgbouncer(url, options) else {}
+            ),
         )
 
     @property

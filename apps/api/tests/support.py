@@ -7,8 +7,12 @@ import functools
 import shutil
 import tempfile
 import unittest
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
+
+from sqlalchemy import Engine, event
 
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.exception import ProviderError
@@ -211,3 +215,19 @@ def seat_everywhere(s, role: str, user_id: str | None = None) -> None:
             seat.role = role
 
     s.flush()
+
+
+@contextmanager
+def counted_queries(engine: Engine) -> Iterator[list[str]]:
+    """The statements `engine` runs inside the block, in order, each on one line."""
+    statements: list[str] = []
+
+    def record(_conn, _cursor, statement, *_args) -> None:
+        statements.append(" ".join(statement.split()))
+
+    event.listen(engine, "before_cursor_execute", record)
+
+    try:
+        yield statements
+    finally:
+        event.remove(engine, "before_cursor_execute", record)

@@ -68,9 +68,7 @@ def build(
             "AP_DATABASE_URL is empty: the API keeps accounts, apps and jobs in a database."
         )
 
-    app.state.db = Database(
-        url, settings.database.pool_size, settings.database.max_overflow
-    )
+    app.state.db = Database(url, settings.database)
 
     if settings.database.auto_migrate:
         app.state.db.migrate()

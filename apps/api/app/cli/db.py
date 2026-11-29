@@ -29,7 +29,7 @@ def _url(url: str | None) -> str:
 
 
 def _database(url: str | None):
-    return Database(_url(url), settings.database.pool_size)
+    return Database(_url(url), settings.database)
 
 
 @app.command("migrate")

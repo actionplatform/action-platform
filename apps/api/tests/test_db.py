@@ -229,6 +229,42 @@ class DatabaseTest(TempCase):
         self.assertEqual(normalize_url("mysql://u:p@h/db"), "mysql+pymysql://u:p@h/db")
         self.assertEqual(normalize_url("sqlite:///x.db"), "sqlite:///x.db")
 
+    def test_the_pool_follows_the_database_settings(self):
+        from action_platform.runtime.options import DatabaseConfig
+        from app.core.db import Database
+
+        engine = Database(
+            "postgres://u:p@db/ap",
+            DatabaseConfig(pool_size=3, max_overflow=4, pool_recycle=600),
+        ).engine
+
+        self.assertEqual(
+            (engine.pool.size(), engine.pool._max_overflow, engine.pool._recycle),
+            (3, 4, 600),
+        )
+
+    def test_a_transaction_pooler_turns_prepared_statements_off(self):
+        from action_platform.runtime.options import DatabaseConfig
+        from app.core.db import database
+
+        def connect_args(url: str, pgbouncer: bool | None = None) -> dict:
+            with mock.patch.object(database, "create_engine") as create:
+                database.Database(url, DatabaseConfig(pgbouncer=pgbouncer))
+
+            return create.call_args.kwargs["connect_args"]
+
+        off = {"prepare_threshold": None}
+
+        self.assertEqual(connect_args("postgres://u:p@db:6432/ap"), off)
+        self.assertEqual(connect_args("postgres://u:p@pgbouncer/ap"), off)
+        self.assertEqual(connect_args("postgres://u:p@ap-pooler.internal/ap"), off)
+        self.assertEqual(connect_args("postgres://u:p@db/ap", pgbouncer=True), off)
+        self.assertEqual(connect_args("postgres://u:p@db/ap"), {})
+        self.assertEqual(
+            connect_args("postgres://u:p@pgbouncer:6432/ap", pgbouncer=False), {}
+        )
+        self.assertEqual(connect_args("mysql://u:p@db:6432/ap", pgbouncer=True), {})
+
     def test_empty_url_is_a_config_error(self):
         from action_platform.core.exception import ConfigError
         from app.core.db import Database
