@@ -1,7 +1,9 @@
 """App › Deployments: ship a release to the app's deploy target and read what is live — the core's deployer on the app's clone, with the identity and the environment the platform signs and fills."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import asdict
+from pathlib import Path
 
 from sqlalchemy import select
 
@@ -60,8 +62,21 @@ class DeploymentsService:
                 for spec in ScopesService(db, self.configs).specs(app)
             ]
 
-    def _tool(self, id: str) -> ActionPlatform:
-        _, root = Workspaces(self.registry).checkout(id)
+    @contextmanager
+    def _shipping(self, id: str, version: str | None) -> Iterator[ActionPlatform]:
+        """The tool on the files of the release a deploy ships: a checkout of its tag when one is named, else the clone's HEAD."""
+        if not version:
+            yield self._tool(id)
+
+            return
+
+        with Workspaces(self.registry).at_tag(id, version) as (_, root):
+            yield self._tool(id, root)
+
+    def _tool(self, id: str, root: Path | None = None) -> ActionPlatform:
+        if root is None:
+            _, root = Workspaces(self.registry).checkout(id)
+
         config = auth.apply(self.configs.config(id, root), self.credentials)
         config.ci = [*config.ci, *self.ci]
         config._scopes_spec = self._scopes(id)
@@ -75,19 +90,21 @@ class DeploymentsService:
         )
 
     def deploy(self, id: str, body: DeployRequest) -> list[dict]:
-        tool = self._tool(id)
+        with self._shipping(id, body.version) as tool:
+            if body.strategy:
+                found = strategy_check(
+                    tool.deployer.targets(None, body.scope or body.stage),
+                    body.strategy,
+                )
 
-        if body.strategy:
-            found = strategy_check(
-                tool.deployer.targets(None, body.scope or body.stage), body.strategy
+                if not found.ok:
+                    raise DeployError(found.detail)
+
+            results = tool.deploy(
+                stage=body.scope or body.stage,
+                dry_run=body.dry_run,
+                version=body.version,
             )
-
-            if not found.ok:
-                raise DeployError(found.detail)
-
-        results = tool.deploy(
-            stage=body.scope or body.stage, dry_run=body.dry_run, version=body.version
-        )
 
         return [
             {
@@ -180,8 +197,11 @@ class DeploymentsService:
         ]
 
     def run_step(self, id: str, call: StepCall) -> OperationResult:
-        """One operation of one deployment step, on the clone at the release tag, with the context a deploy gets."""
-        tool = self._tool(id)
+        """One operation of one deployment step, on a checkout of the release tag, with the context a deploy gets."""
+        with self._shipping(id, call.version) as tool:
+            return self._step(tool, call)
+
+    def _step(self, tool: ActionPlatform, call: StepCall) -> OperationResult:
         deployer = tool.deployer
         tag, shipped = deployer.release_tag(call.version)
         ctx = deployer._context(stage=call.stage)
