@@ -9,6 +9,7 @@ from app.api.dependencies import (
     ProjectsRepoDep,
     QueueDep,
     allowed,
+    brief_answer,
     project_of,
 )
 from app.schemas import security as schemas
@@ -98,10 +99,7 @@ def project_security_prompt(
     project, apps = _scope(writes, org, caller, project_id)
     markdown = FixPrompt(db).build(project, apps, filter, vuln, app)
 
-    if "application/json" in request.headers.get("accept", ""):
-        return schemas.FixPromptView(markdown=markdown)
-
-    return Response(markdown, media_type="text/markdown; charset=utf-8")
+    return brief_answer(request, markdown, schemas.FixPromptView)
 
 
 @router.post("/projects/{project_id}/security/scan", status_code=202)

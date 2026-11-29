@@ -13,8 +13,9 @@ from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.flow import gitflow
 from action_platform.core.vulnerabilities.packages import compare
-from app.core.db.models import App, AppSnapshot, Project, RegistryEntry
+from app.core.db.models import App, Project
 from app.core.errors import Invalid, NotFound
+from app.services.briefs import Brief, compact, day, plural, repo_of
 from app.services.security.scan import deployed
 from app.services.security.view import SecurityView
 
@@ -137,14 +138,6 @@ def _list(raw: str | None) -> list[Any]:
     return value if isinstance(value, list) else []
 
 
-def _day(moment: datetime | None) -> str:
-    return moment.strftime("%Y-%m-%d %H:%M UTC") if moment else "never"
-
-
-def _plural(n: int, one: str, many: str | None = None) -> str:
-    return f"{n} {one if n == 1 else many or one + 's'}"
-
-
 def _next_step(app: dict[str, Any]) -> str:
     scopes = ", ".join(app["deploy_to"]) or "every scope"
 
@@ -164,12 +157,6 @@ def _scope_of(items: Sequence[dict[str, Any]]) -> str:
         return "runtime"
 
     return "dev" if scopes == {"dev"} else "unknown"
-
-
-def _compact(text: str, limit: int = 240) -> str:
-    one = " ".join(text.split())
-
-    return one if len(one) <= limit else one[: limit - 1].rstrip() + "…"
 
 
 class FixPrompt:
@@ -219,19 +206,25 @@ class FixPrompt:
         facts = self._facts(
             apps, todo, {a: _list(s.lockfiles) for a, s in scans.items()}
         )
-        lines: list[str] = []
-        lines += self._goal(project, todo, facts, filter, vuln, app_id)
-        lines += self._context(scanned_at)
-        lines += self._apps(facts)
-        lines += self._vulnerabilities(todo, facts)
-        lines += self._waiting(waiting)
-        lines += self._accepted(accepted)
-        lines += self._how(todo, facts)
-        lines += self._rules(facts)
-        lines += self._verify()
-        lines += self._checklist()
+        brief = Brief(f"Fix the security vulnerabilities of {project.name}", self.rules)
+        brief.goal(*self._goal(project, todo, facts, filter, vuln, app_id))
+        brief.context(*self._context(scanned_at))
+        brief.facts("Apps", self._apps(facts), keep=True)
+        brief.facts(
+            "Vulnerabilities to fix (fix first, in this order)",
+            self._vulnerabilities(todo, facts),
+        )
+        brief.facts(
+            "Fixed in code, not deployed yet (do not change code)",
+            self._waiting(waiting),
+        )
+        brief.facts("Accepted risks (do not change)", self._accepted(accepted))
+        brief.section("How to fix", self._how(todo, facts))
+        self._rules(brief, facts)
+        self._verify(brief)
+        self._checklist(brief)
 
-        return "\n".join(lines).rstrip() + "\n"
+        return brief.markdown()
 
     def _facts(
         self,
@@ -247,31 +240,12 @@ class FixPrompt:
             if app.id not in affected:
                 continue
 
-            entry = self.db.get(RegistryEntry, app.registry_id)
-            snapshot = self.db.get(AppSnapshot, app.registry_id)
-            branches = (
-                {
-                    b.get("name")
-                    for b in (json.loads(snapshot.data).get("branches") or [])
-                    if isinstance(b, dict)
-                }
-                if snapshot
-                else set()
-            )
-            default = (entry.default_branch if entry else "") or "main"
-            base = next(
-                iter(
-                    self.rules.allowed_targets(
-                        "bugfix/0", default, "develop" in branches
-                    )
-                ),
-                default,
-            )
+            repo = repo_of(self.db, app, self.rules)
             out[app.id] = AppFacts(
                 app=app,
-                url=entry.url if entry else "",
-                base=base,
-                default=default,
+                url=repo.url,
+                base=repo.base,
+                default=repo.default,
                 lockfiles=lockfiles.get(app.id, []),
                 running=deployed(self.db, app.id),
                 production=production.get(app.id, set()),
@@ -310,40 +284,32 @@ class FixPrompt:
 
         names = ", ".join(f"`{f.app.name}`" for f in facts.values()) or "none"
         out = [
-            f"# Fix the security vulnerabilities of {project.name}",
-            "",
-            "## Goal",
-            "",
-            f"Fix {_plural(len(todo), 'vulnerability', 'vulnerabilities')} ({by}) in {_plural(len(facts), 'app')}: {names}.",
+            f"Fix {plural(len(todo), 'vulnerability', 'vulnerabilities')} ({by}) in {plural(len(facts), 'app')}: {names}.",
             f"Scope: {scope}. Project: `{project.name}`.",
             "",
             "Work app by app. For each app: one issue, one branch, one pull request that bumps the vulnerable dependencies to the fixed versions listed below, with lint, tests and build green.",
-            "",
         ]
 
         if not todo:
-            out[4:4] = ["Nothing to fix for this scope: stop here.", ""]
+            out[0:0] = ["Nothing to fix for this scope: stop here.", ""]
 
         return out
 
     def _context(self, scanned_at: datetime | None) -> list[str]:
         return [
-            "## Context",
-            "",
             "Action Platform manages a project made of apps (repositories), each with git-flow rules, releases and deployments to scopes (environments such as dev, staging, prod). Its Security tab scans the lockfiles of every app, on the default branch and in the release each scope runs, against OSV.dev, and lists open vulnerabilities. This brief is generated from that list.",
             "",
-            f"- Data source: OSV.dev. Last scan: {_day(scanned_at)}.",
+            f"- Data source: OSV.dev. Last scan: {day(scanned_at)}.",
             "- In production: the vulnerable package version is a runtime dependency in the release a production scope currently runs. Fix first.",
             "- Scope: runtime (the app ships it), dev (only devDependencies or a development group pulls it in: it never runs in production, fix it after the runtime ones) or unknown (the lockfile does not say).",
             "- Fix available: OSV publishes a version that is not affected. Without one, nothing can be bumped.",
             "- Direct: the app declares the package itself; bump it in the manifest. Transitive: another dependency pulls it in; the dependency path shows who.",
             "- Severity comes from the advisory (critical, high, medium, low); CVSS is the 0-10 score when published. Fix in that order, production first.",
             "- Versions: the same vulnerability may exist in several versions; fix every installed version.",
-            "",
         ]
 
     def _apps(self, facts: dict[str, AppFacts]) -> list[str]:
-        out = ["## Apps", ""]
+        out: list[str] = []
 
         for f in facts.values():
             out.append(f"### {f.app.name}")
@@ -372,10 +338,10 @@ class FixPrompt:
     def _vulnerabilities(
         self, todo: list[dict[str, Any]], facts: dict[str, AppFacts]
     ) -> list[str]:
-        out = ["## Vulnerabilities to fix (fix first, in this order)", ""]
+        out: list[str] = []
 
         if not todo:
-            return out + ["None.", ""]
+            return ["None."]
 
         if len(todo) <= FULL:
             for n, item in enumerate(todo, 1):
@@ -502,7 +468,7 @@ class FixPrompt:
             out.append("- Runs in production: yes")
 
         if item["summary"]:
-            out.append(f"- Summary: {_compact(item['summary'])}")
+            out.append(f"- Summary: {compact(item['summary'])}")
 
         links = [f"{OSV}{item['id']}"]
         links += [r for r in item["references"] if r not in links][:3]
@@ -542,7 +508,7 @@ class FixPrompt:
             fix = f"fixed in {item['fixed_in']}" if item["fixed_in"] else "no fix"
             aka = f" ({', '.join(item['aliases'])})" if item["aliases"] else ""
             out.append(
-                f"- {item['id']}{aka}, {item['severity']}{cvss}, {fix}: {_compact(item['summary'], 140)} {OSV}{item['id']}"
+                f"- {item['id']}{aka}, {item['severity']}{cvss}, {fix}: {compact(item['summary'], 140)} {OSV}{item['id']}"
             )
 
         out.append(f"- Action: {self._action(lead)}")
@@ -555,8 +521,6 @@ class FixPrompt:
             return []
 
         out = [
-            "## Fixed in code, not deployed yet (do not change code)",
-            "",
             "The default branch no longer has these, but a scope still runs a vulnerable release. They count as fixed only once a release with the fix runs in every scope listed. Do not bump anything for them: release and deploy, through the platform.",
             "",
         ]
@@ -580,8 +544,6 @@ class FixPrompt:
             return []
 
         out = [
-            "## Accepted risks (do not change)",
-            "",
             "The project decided to live with these. Do not touch them and do not open work for them.",
             "",
         ]
@@ -590,7 +552,7 @@ class FixPrompt:
             risk = item["accepted_risk"]
             until = f", until {risk['until']}" if risk["until"] else ""
             out.append(
-                f"- {item['id']} ({item['package']}, {item['severity']}): {_compact(risk['reason'], 160)}{until}"
+                f"- {item['id']} ({item['package']}, {item['severity']}): {compact(risk['reason'], 160)}{until}"
             )
 
         out.append("")
@@ -606,8 +568,6 @@ class FixPrompt:
             if (name := p.rsplit("/", 1)[-1]) in MANAGERS
         }
         out = [
-            "## How to fix",
-            "",
             "General: change the smallest thing that removes the vulnerability. Stay inside the semver-compatible range when you can. Never bump a major version silently: if the fix needs one, say so in the PR description and check the changelog for breaking changes. Regenerate the lockfile with the package manager, never edit it by hand. Re-read the lockfile afterwards: every installed copy of the package must be at the fixed version or later.",
             "",
         ]
@@ -665,53 +625,33 @@ class FixPrompt:
 
         return out
 
-    def _rules(self, facts: dict[str, AppFacts]) -> list[str]:
-        rules = self.rules
-        protected = ", ".join(f"`{b}`" for b in sorted(rules.protected))
-        kinds = [k for k in ("bugfix", "chore") if k in rules.kinds]
-        kind = " or ".join(f"`{k}`" for k in kinds) or "`bugfix`"
-        types = ", ".join(sorted(rules.types))
+    def _rules(self, brief: Brief, facts: dict[str, AppFacts]) -> None:
         bases = ", ".join(f"`{f.app.name}`: `{f.base}`" for f in facts.values())
+        brief.gitflow(
+            issue="One issue per app on its GitHub or GitLab repository (or reference the platform issue if one exists). One branch and one pull request per app; never mix apps or concerns.",
+            kinds=("bugfix", "chore"),
+            purpose="dependency fixes",
+            example="bugfix/123-bump-axios",
+            base=f"Base branch of your branch and of the PR, per app: {bases or 'the integration branch of the app'}.",
+            commit="Dependency fixes use `fix(deps): bump axios to 1.21.0 (CVE-2026-31201)`",
+            pr="Open the PR against the base branch, list every vulnerability id fixed and every major bump in its description, and wait for CI to be green.",
+        )
 
-        return [
-            "## Rules you must follow",
-            "",
-            "These are the platform's git-flow rules. They apply to every change, whatever the tool you run on.",
-            "",
-            "- One issue per app on its GitHub or GitLab repository (or reference the platform issue if one exists). One branch and one pull request per app; never mix apps or concerns.",
-            f"- Branch name `<kind>/<issue>-<slug>` with kind {kind} for dependency fixes, for example `bugfix/123-bump-axios`. Allowed kinds: {', '.join(sorted(rules.kinds))}.",
-            f"- Base branch of your branch and of the PR, per app: {bases or 'the integration branch of the app'}.",
-            f"- Never commit directly to {protected}. Work on your branch and open a pull request.",
-            f"- Conventional Commits: `type(scope): description`, type one of {types}. Dependency fixes use `fix(deps): bump axios to 1.21.0 (CVE-2026-31201)`; one commit per concern.",
-            "- No attribution lines: no `Co-authored-by`, no `Generated with`, no tool signature in commits, PR titles or PR bodies.",
-            "- Read and obey the repository's `AGENTS.md` and `CLAUDE.md` if they exist; they win over this brief where they are stricter.",
-            "- Before opening the PR run the repository's lint, tests and build, using the commands its docs or CI define. Fix what your change breaks; do not skip or weaken tests.",
-            "- Open the PR against the base branch, list every vulnerability id fixed and every major bump in its description, and wait for CI to be green.",
-            "- Never print, log or commit secrets, tokens or `.env` files.",
-            "",
-        ]
-
-    def _verify(self) -> list[str]:
-        return [
-            "## Verification",
-            "",
-            "- After the PR is merged, re-scan: press Scan now in the project's Security tab, or call the `scan_project_security` tool of the `action-platform` MCP server.",
+    def _verify(self, brief: Brief) -> None:
+        brief.verification(
+            f"- After the PR is merged, re-scan: press Scan now in the project's Security tab, or call the {brief.tool('scan_project_security')} tool of the `action-platform` MCP server.",
             "- A vulnerability leaves the list only when a release that contains the fix runs in every scope that ran a vulnerable version. After the merge it shows as fix merged (cut a release), then released (deploy that release to each scope listed); the scan after each deploy marks it fixed.",
             "- If the vulnerability stays after a scan, the lockfile still resolves an affected version: look for a second copy of the package or a parent that pins it.",
-            "",
-        ]
+        )
 
-    def _checklist(self) -> list[str]:
-        return [
-            "## Final checklist",
-            "",
-            "- [ ] One issue and one branch per app, named `<kind>/<issue>-<slug>`.",
-            "- [ ] Every listed package bumped to the fixed version or later; lockfile regenerated.",
-            "- [ ] No major bump without a note in the PR.",
-            "- [ ] Lint, tests and build pass locally.",
-            "- [ ] Conventional Commits, no attribution lines, no secrets.",
-            "- [ ] PR opened against the integration branch, CI green.",
-            "- [ ] Packages with no fix reported for a decision, not guessed.",
-            "- [ ] Re-scan after merge shows the vulnerabilities gone.",
-            "",
-        ]
+    def _checklist(self, brief: Brief) -> None:
+        brief.checklist(
+            "One issue and one branch per app, named `<kind>/<issue>-<slug>`.",
+            "Every listed package bumped to the fixed version or later; lockfile regenerated.",
+            "No major bump without a note in the PR.",
+            "Lint, tests and build pass locally.",
+            "Conventional Commits, no attribution lines, no secrets.",
+            "PR opened against the integration branch, CI green.",
+            "Packages with no fix reported for a decision, not guessed.",
+            "Re-scan after merge shows the vulnerabilities gone.",
+        )
