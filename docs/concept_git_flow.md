@@ -64,7 +64,27 @@ A `release/…` or `hotfix/…` branch merged into `main` must also reach `devel
 What counts as missing: the commits of `main`/`master` whose change `develop` does not hold. Nothing is missing when merging the stable branch into `develop` would leave `develop`'s files as they are; otherwise a commit is missing when it is not on `develop` and no commit of `develop` carries the same patch (`git patch-id`), so a hotfix squashed or cherry-picked into `develop` counts as there. Merge commits and commits without content (an empty `chore(release):`) are never listed.
 
 - The audit (`action-platform gitflow`, `gitflow_audit`) prints `develop behind <main>: N commit(s)` with their subjects, from the last fetch; it does not fail on it.
-- A release from any branch but `main`, `master` or `support/*` is refused while that branch lacks a commit of the stable branch, and the refusal lists them (up to 20): `action-platform release` compares against `origin/<main>` after fetching it.
+- A release from any branch but `main`, `master` or `support/*` is refused while that branch lacks a commit of the stable branch, and the refusal lists them (up to 20): `action-platform release` compares against `origin/<main>` after fetching it; the hosted platform (the app's Release action, the `release` MCP tool, its dry run included) answers on a blobless clone when the code host's compare lists anything, and the compare alone (merge commits left out) when that clone fails. When a back-merge pull request is already open, the refusal names it.
+- On the hosted platform the *Branch policy* card and `gitflow_audit` show `develop behind <main>: N commits` the same way, refreshed with the app's snapshot.
+- A release readiness check of a pre-release (`X.Y.Z-rc.N`) adds `synced`: a warning, never a block, listing the commits the host's compare shows on the stable branch and not at the tag — deploying it would undo them on that scope.
+
+### Automatic back-merge
+
+On the hosted platform, when the platform merges a pull request into `main`/`master` (`merge_pull_request`, `action-platform merge`) or cuts a stable release there, and the repository has a `develop` branch, it queues a `back_merge` job:
+
+1. it skips when `develop` already holds every change of the stable branch, or when a back-merge of the app is still open (that one is checked again instead);
+2. it starts `chore/sync-<main>-<ref>` at the stable branch's head — `<ref>` is the released version, or the first 7 characters of the merge commit — and opens a pull request from it into `develop` listing the missing commits;
+3. in `auto` mode the platform merges it once the merge plan passes — CI green on its head (or no check needed with `ci = "none"`), the reviews `develop` requires, git-flow — with a merge commit. No job waits for CI: the scheduled sweep checks it every 2 minutes while CI runs, and a CI or pull request webhook delivered for the app checks it at once; a pull request with no check reported after 15 minutes, or still running after 6 hours, is not merged.
+
+It stays open and *pending*, with the reason on the app page (`back-merge pending: <reason> · PR #N`), when:
+
+- merging the stable branch into `develop` conflicts: the files are listed; merge it into the sync branch by hand and push — once its head moves, the platform checks it again;
+- a gate fails (CI failed, a review is missing, the code host refused the merge);
+- the organization's mode is `manual` (Settings, `PUT /api/v1/settings/back-merge` with `{"mode": "manual"}`; `auto` is the default): the platform only opens the pull request.
+
+A pending back-merge is checked again every 10 minutes; once it is merged or closed on the code host the platform records that and stops. On Bitbucket, where the platform does not start branches, the job fails saying so: merge the stable branch into `develop` on the code host.
+
+Sync develop does the same on demand (`POST /api/v1/projects/{project}/apps/{app}/sync-develop`, `app.release`): a dry run (the default) answers the stable branch, the commits the host's compare shows on it and not on `develop` (merge commits left out) and the branch it would open; `{"dry_run": false}` queues the job. `GET …/back-merge` answers the app's latest back-merge.
 
 ## Pushing commits made on your machine
 
