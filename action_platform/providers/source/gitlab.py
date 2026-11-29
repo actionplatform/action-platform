@@ -296,6 +296,41 @@ class SourceGitlab(SourceHost):
 
         return IssueRef(number=data["iid"], url=data["web_url"])
 
+    def label_pull_request(
+        self,
+        repo: str,
+        number: int,
+        label: str,
+        color: str = "",
+        description: str = "",
+    ) -> bool:
+        project = urllib.parse.quote(repo, safe="")
+
+        try:
+            self._rest(
+                "POST",
+                f"/projects/{project}/labels",
+                {
+                    "name": label,
+                    "color": f"#{color or 'ededed'}",
+                    "description": description,
+                },
+            )
+        except ProviderError as e:
+            if "→ 409" not in str(e):
+                return False
+
+        try:
+            self._rest(
+                "PUT",
+                f"/projects/{project}/merge_requests/{number}",
+                {"add_labels": label},
+            )
+        except ProviderError:
+            return False
+
+        return True
+
     def commit_files(
         self,
         branch: str,
