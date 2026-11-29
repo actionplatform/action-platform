@@ -145,6 +145,15 @@ class AdoptionTest(ToolsExist, GateCase):
             },
         )
 
+    def test_the_same_dry_run_asked_twice_joins_the_live_job(self):
+        url = f"/api/v1/projects/{self.project}/install"
+        first = self.client.post(url, json={"apps": ["a-shop"]}, headers=self.h())
+        again = self.client.post(url, json={"apps": ["a-shop"]}, headers=self.h())
+        other = self.client.post(url, json={"apps": ["a-docs"]}, headers=self.h())
+
+        self.assertEqual(first.json()["job"], again.json()["job"])
+        self.assertNotEqual(first.json()["job"], other.json()["job"])
+
     def test_a_dry_run_plans_each_app_and_pushes_nothing(self):
         result = self.install()
 
