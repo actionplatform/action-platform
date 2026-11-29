@@ -13,6 +13,7 @@
 - **ci:** read a finished run's log from its tail and load earlier lines on demand (#683, #1026)
 - **api:** audit record for issues, pull requests and commits opened through the platform (#1071, #1072)
 - **api:** deploy, destroy and diagnose without the app's clone; orphaned workspaces removed (#993, #1045)
+- **api:** no persistent clones: every edit works on a checkout made for it and deleted after, adoption checks a temporary clone, sync is metadata only, the registry has no workspace path and the worker removes the clones older versions kept (#993)
 - **insights:** count the dashboard's today from the viewer's local midnight (#629, #1031)
 
 ### Bug Fixes
