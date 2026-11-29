@@ -1,3 +1,19 @@
+## v0.48.0 — 2026-11-29
+
+### Features
+- **abc:** `RepoView` and `ctx.files` read the release tag through the code host, so readiness and deploy no longer need the app's clone (#1005, #1010)
+- **security:** lockfile parsers for Go, Cargo, Composer, Bundler, Maven, NuGet, Hex and SwiftPM (#912, #1016)
+- **core:** plan and apply security bumps per lockfile (#962, #970)
+- **source:** scan an app after a push that changes its dependencies (#961, #971)
+- **install:** detect and list Kotlin as its own language (#968)
+- **install:** borrow the WordPress code quality for a WordPress plugin or theme (#878, #1022)
+- **mcp:** `get_ci_run_log` reads a CI run's log from the code host's CI (#880, #1024)
+- **mcp:** a vulnerability is fixed only once a release with the fix is deployed; the security fix job opens the pull request on the app's code host (#986, #997, #963, #982)
+
+### Bug Fixes
+- **deploy:** a dispatched deploy survives the worker that follows it (#1011, #1021)
+- **mcp:** `commit_changes` refuses `chore(platform)` on a protected branch unless direct (#902, #1020)
+
 ## v0.47.0 — 2026-11-28
 
 ### Features
