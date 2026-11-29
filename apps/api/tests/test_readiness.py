@@ -96,6 +96,33 @@ class ReadinessTest(GateCase):
         self.assertEqual(dev.status_code, 202, dev.text)
         self.assertEqual(forced.status_code, 202, forced.text)
 
+    def test_a_deploy_of_a_release_never_checked_there_queues_its_check(self):
+        from sqlalchemy import select
+
+        from app.core.db.models import Job
+
+        self.scopes("dev", "prod")
+        self.stored("prod", [Check("aws.credentials", True, "ok")])
+
+        for stage, dry_run in (("dev", True), ("dev", False), ("prod", False)):
+            res = self.client.post(
+                f"/api/v1/apps/{self.registry_id}/deploy",
+                json={"stage": stage, "version": "1.2.3", "dry_run": dry_run},
+                headers=self.h(),
+            )
+            self.assertEqual(res.status_code != 202, dry_run, res.text)
+
+        with self.app.state.db.session() as s:
+            jobs = list(s.scalars(select(Job).where(Job.kind == "readiness")))
+
+        self.assertEqual([j.dedupe_key for j in jobs], ["readiness:v1.2.3:dev"])
+        rows = self.client.get(
+            f"{self.base}/releases/v1.2.3/readiness", headers=self.h()
+        ).json()
+        self.assertEqual(
+            {r["stage"]: r["verdict"] for r in rows}, {"dev": "pending", "prod": "ok"}
+        )
+
     def test_asking_for_a_check_queues_one_job_per_stage(self):
         from sqlalchemy import select
 
