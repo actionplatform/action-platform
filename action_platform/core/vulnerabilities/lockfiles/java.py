@@ -107,7 +107,12 @@ def pom_xml(path: str, text: str, companion: str | None = None) -> list[Package]
             continue
 
         out[(group, artifact)] = package(
-            MAVEN, f"{group}:{artifact}", version, path, True
+            MAVEN,
+            f"{group}:{artifact}",
+            version,
+            path,
+            True,
+            dev=_text(dep, "scope") == "test",
         )
 
     return list(out.values())

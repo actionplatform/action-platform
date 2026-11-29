@@ -33,6 +33,7 @@ class Package:
     manifest: str = ""
     direct: bool | None = None
     path: tuple[str, ...] | None = None
+    dev: bool | None = None
 
     @property
     def key(self) -> tuple[str, str, str]:
@@ -75,6 +76,7 @@ def package(
     manifest: str = "",
     direct: bool | None = None,
     path: tuple[str, ...] | None = None,
+    dev: bool | None = None,
 ) -> Package:
     return Package(
         ecosystem,
@@ -83,6 +85,7 @@ def package(
         manifest,
         direct,
         path,
+        dev,
     )
 
 
@@ -129,16 +132,48 @@ def shortest_paths(
     return found
 
 
+def reach(edges: Mapping[K, Iterable[K]], roots: Iterable[K]) -> set[K]:
+    seen: set[K] = set()
+    queue: deque[K] = deque(roots)
+
+    while queue:
+        node = queue.popleft()
+
+        if node in seen:
+            continue
+
+        seen.add(node)
+        queue.extend(edges.get(node, ()))
+
+    return seen
+
+
+def dev_by_reach(
+    edges: Mapping[K, Iterable[K]], runtime: Iterable[K], dev: Iterable[K]
+) -> dict[K, bool]:
+    """False for every node a runtime root pulls in, True for one only a dev root does; nodes neither reaches are left out."""
+    live = reach(edges, runtime)
+    out = {k: True for k in reach(edges, dev) if k not in live}
+
+    return out | {k: False for k in live}
+
+
 def from_graph(
     ecosystem: str,
     manifest: str,
     nodes: Mapping[K, tuple[str, str]],
     edges: Mapping[K, Iterable[K]],
     roots: Iterable[K] | None,
+    dev: Mapping[K, bool] | None = None,
 ) -> list[Package]:
-    """The packages of a lockfile's graph; with `roots` (the direct dependencies), whether each is direct and the chain that pulls it in."""
+    """The packages of a lockfile's graph; with `roots` (the direct dependencies), whether each is direct and the chain that pulls it in; with `dev`, whether each is only a development dependency."""
+    scope = dev or {}
+
     if roots is None:
-        return [package(ecosystem, n, v, manifest) for n, v in nodes.values()]
+        return [
+            package(ecosystem, n, v, manifest, dev=scope.get(k))
+            for k, (n, v) in nodes.items()
+        ]
 
     direct = [r for r in roots if r in nodes]
     paths = shortest_paths({k: list(edges.get(k, ())) for k in nodes}, direct)
@@ -157,6 +192,7 @@ def from_graph(
                 path=tuple(f"{nodes[c][0]} {nodes[c][1]}" for c in chain)
                 if chain
                 else None,
+                dev=scope.get(key),
             )
         )
 

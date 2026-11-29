@@ -50,6 +50,9 @@ def _merge(found: Iterable[Package]) -> list[Package]:
 
         better = known
 
+        if known.dev is not False and pkg.dev is not True:
+            better = replace(better, dev=pkg.dev)
+
         if pkg.direct and not known.direct:
             better = replace(better, direct=True)
 

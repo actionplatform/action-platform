@@ -29,6 +29,7 @@ def composer_lock(path: str, text: str, companion: str | None = None) -> list[Pa
     data: dict[str, Any] = json.loads(text)
     nodes: dict[str, tuple[str, str]] = {}
     edges: dict[str, list[str]] = {}
+    dev: dict[str, bool] = {}
 
     for table in ("packages", "packages-dev"):
         for p in data.get(table) or []:
@@ -39,6 +40,7 @@ def composer_lock(path: str, text: str, companion: str | None = None) -> list[Pa
                 continue
 
             nodes[name] = (name, version)
+            dev[name] = table == "packages-dev"
             edges[name] = [
                 r.lower() for r in p.get("require") or {} if not _platform(r)
             ]
@@ -48,4 +50,4 @@ def composer_lock(path: str, text: str, companion: str | None = None) -> list[Pa
     except ValueError:
         roots = None
 
-    return from_graph(PACKAGIST, path, nodes, edges, roots)
+    return from_graph(PACKAGIST, path, nodes, edges, roots, dev)
