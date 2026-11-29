@@ -131,7 +131,7 @@ function PlanCard({ projectId, jobId, result }: { projectId: string; jobId: stri
     <Panel>
       <header className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3 text-sm font-medium">
         <span className="min-w-0 truncate">{result.name}</span>
-        {plan ? <Badge>{plan.type}</Badge> : <Badge tone={state.tone} className="max-w-full truncate" title={state.label}>{state.label}</Badge>}
+        {plan ? <Badge>{plan.type}</Badge> : <Badge tone={state.tone} className="max-w-full truncate" title={state.label}>{result.reason && result.state === "failed" ? "failed" : state.label}</Badge>}
         {result.skipped && <Badge>skipped</Badge>}
         {plan && <span className="ml-auto"><AdoptionPromptButton projectId={projectId} appId={result.app_id} appName={result.name} job={jobId} /></span>}
       </header>

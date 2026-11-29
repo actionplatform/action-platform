@@ -206,6 +206,7 @@ describe("AdoptionView", () => {
     fireEvent.click(screen.getByRole("button", { name: /preview plans/i }));
     const button = await screen.findByRole("button", { name: "Copy prompt" }, { timeout: 4000 });
     expect(screen.getAllByRole("button", { name: "Copy prompt" })).toHaveLength(1);
+    expect(screen.getAllByText(/unknown language/)).toHaveLength(1);
     fireEvent.click(button);
     expect(await screen.findByLabelText("Prompt preview")).toHaveTextContent("Install the platform on shop");
     expect(adoptionPrompt).toHaveBeenCalledWith(expect.any(String), "a-shop", "j1");
