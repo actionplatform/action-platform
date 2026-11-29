@@ -81,11 +81,25 @@ describe("AdoptionView", () => {
     expect(startInstall).toHaveBeenCalledWith("p1", { apps: [{ app_id: "a-done", type: "web" }], type: "web", code: "platform", dry_run: true });
   });
 
-  it("shows failed apps disabled with their reason", () => {
-    view();
-    expect(screen.getByRole("checkbox", { name: "Select docs" })).toBeDisabled();
-    expect(screen.getByText("failed: unknown language: pick one")).toBeInTheDocument();
+  it("shows a failure that settings cannot fix disabled with its reason", () => {
+    view({ rows: [...rows, row("old", "failed", { reason: "archived: the repository is read-only" })] });
+    expect(screen.getByRole("checkbox", { name: "Select old" })).toBeDisabled();
+    expect(screen.getByText("failed: archived: the repository is read-only")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Select shop" })).toBeChecked();
+  });
+
+  it("lets a language failure be picked, and holds it in Settings until a language is chosen", () => {
+    view();
+    const box = screen.getByRole("checkbox", { name: "Select docs" });
+    expect(box).toBeEnabled();
+    expect(box).not.toBeChecked();
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole("button", { name: /continue to settings/i }));
+    expect(screen.getByRole("note")).toHaveTextContent("Pick one, or none");
+    expect(screen.getByRole("button", { name: /preview plans/i })).toBeDisabled();
+    fireEvent.click(screen.getByRole("combobox", { name: "Language for docs" }));
+    fireEvent.click(screen.getByRole("option", { name: "No language" }));
+    expect(screen.getByRole("button", { name: /preview plans/i })).toBeEnabled();
   });
 
   it("marks the current step and only opens a later one when it is valid", () => {

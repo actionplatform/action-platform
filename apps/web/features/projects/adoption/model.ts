@@ -45,6 +45,10 @@ export function stateLabel(row: { state: string; reason?: string | null; pull_re
   }
 }
 
+export function fixable(row: { state: string; reason?: string | null }): boolean {
+  return row.state === "failed" && !!row.reason?.startsWith("unknown language");
+}
+
 export function selectable(row: AdoptionRow): boolean {
   return row.state !== "installed" && row.state !== "pr_open";
 }

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { AdoptionPromptButton } from "./adoption-prompt";
-import { type AdoptionRow, type InstallResult, type InstallRun, plural, type Setting, stateLabel } from "./model";
+import { type AdoptionRow, fixable, type InstallResult, type InstallRun, plural, type Setting, stateLabel } from "./model";
 
 export const CI = [
   { value: "", label: "Detect CI" },
@@ -42,7 +42,7 @@ export function ChooseStep({ projectId, rows, installed, picked, canManage, chec
           {rows.length === 0 && <li className="px-4 py-6 text-center text-sm text-secondary">{installed.length > 0 ? "Every app is already on the platform." : "No apps to install on."}</li>}
           {rows.map((r) => {
             const state = stateLabel(r);
-            const failed = r.state === "failed";
+            const failed = r.state === "failed" && !fixable(r);
             return (
               <li key={r.app_id} className="flex items-start gap-3 px-4 py-3">
                 {canManage && <input id={`adopt-${r.app_id}`} type="checkbox" aria-label={`Select ${r.name}`} className="mt-1 size-4 shrink-0 accent-foreground disabled:opacity-40" checked={picked.has(r.app_id)} disabled={failed} onChange={() => onToggle(r.app_id)} />}
@@ -97,7 +97,10 @@ export function SettingsStep({ apps, settings, types, onChange }: { apps: Adopti
               <li key={r.app_id} className="grid gap-3 px-4 py-3 md:grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,11rem))] md:items-center">
                 <span className="truncate text-sm font-medium">{r.name}</span>
                 <Select value={s.type} onChange={(type) => onChange(r.app_id, { type })} aria-label={`Type for ${r.name}`} options={types.map((t) => ({ value: t.id, label: t.label }))} />
-                <Select value={s.language} onChange={(language) => onChange(r.app_id, { language })} aria-label={`Language for ${r.name}`} options={LANGUAGES} />
+                <div className="space-y-1">
+                  <Select value={s.language} onChange={(language) => onChange(r.app_id, { language })} aria-label={`Language for ${r.name}`} options={LANGUAGES} className={fixable(r) && !s.language ? "ring-1 ring-status-warn" : undefined} />
+                  {fixable(r) && !s.language && <p role="note" className="text-xs text-status-warn">The check could not detect the language. Pick one, or none.</p>}
+                </div>
                 <Select value={s.ci} onChange={(ci) => onChange(r.app_id, { ci })} aria-label={`CI for ${r.name}`} options={CI} />
               </li>
             );

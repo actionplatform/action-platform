@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Panel, PanelBody } from "@/components/ui/panel";
 import { call } from "@/lib/call";
 import { installJob, startInstall } from "./actions";
-import { type AdoptionRow, checkBody, initialSetting, installBody, type InstallRun, plural, type Setting, selectable, type Step, toOpen } from "./model";
+import { type AdoptionRow, checkBody, fixable, initialSetting, installBody, type InstallRun, plural, type Setting, selectable, type Step, toOpen } from "./model";
 import { ChooseStep, OpenStep, Results, ReviewStep, Running, SettingsStep } from "./steps";
 import { Stepper } from "./stepper";
 
@@ -101,7 +101,7 @@ export function AdoptionView({ projectId, rows, canManage, options, only }: { pr
   };
 
   const label = ["", "Continue to settings", "Preview plans", "Continue", `Open ${plural(opening.length, "pull request")}`][step];
-  const blocked = pending || running || checking || (step === 1 && chosen.length === 0) || (step === 3 && (!planned || opening.length === 0)) || (step === 4 && opening.length === 0);
+  const blocked = pending || running || checking || (step === 1 && chosen.length === 0) || (step === 2 && chosen.some((r) => fixable(r) && !settings[r.app_id].language)) || (step === 3 && (!planned || opening.length === 0)) || (step === 4 && opening.length === 0);
 
   if (!canManage) {
     return (
