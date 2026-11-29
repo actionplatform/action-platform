@@ -77,6 +77,10 @@ export function installBody(apps: { id: string; setting: Setting }[], dryRun: bo
   };
 }
 
+export function checkBody(ids: string[], type: string): Schemas["ProjectInstallRequest"] {
+  return { apps: ids.map((app_id) => ({ app_id, type })), type, code: "platform", dry_run: true };
+}
+
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Panel, PanelBody } from "@/components/ui/panel";
 import { call } from "@/lib/call";
 import { installJob, startInstall } from "./actions";
-import { type AdoptionRow, initialSetting, installBody, type InstallRun, plural, type Setting, selectable, type Step, toOpen } from "./model";
+import { type AdoptionRow, checkBody, initialSetting, installBody, type InstallRun, plural, type Setting, selectable, type Step, toOpen } from "./model";
 import { ChooseStep, OpenStep, Results, ReviewStep, Running, SettingsStep } from "./steps";
 import { Stepper } from "./stepper";
 
@@ -21,12 +21,15 @@ export function AdoptionView({ projectId, rows, canManage, options, only }: { pr
   const defaultType = options.types.find((t) => t.id === "web")?.id ?? options.types[0]?.id ?? "web";
   const [step, setStep] = useState<Step>(1);
   const [picked, setPicked] = useState<Set<string>>(() => new Set(candidates.filter((r) => r.state !== "failed" && (!only || r.app_id === only)).map((r) => r.app_id)));
-  const [settings, setSettings] = useState<Record<string, Setting>>(() => Object.fromEntries(candidates.map((r) => [r.app_id, initialSetting(r, defaultType)])));
+  const [edits, setEdits] = useState<Record<string, Partial<Setting>>>({});
+  const settings = useMemo(() => Object.fromEntries(candidates.map((r) => [r.app_id, { ...initialSetting(r, defaultType), ...edits[r.app_id] }])), [candidates, defaultType, edits]);
+  const [check, setCheck] = useState<Job | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [preview, setPreview] = useState<InstallRun | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const running = !!job && job.status !== "done" && job.status !== "failed";
+  const checking = !!check && check.status !== "done" && check.status !== "failed";
   const chosen = useMemo(() => candidates.filter((r) => picked.has(r.app_id)), [candidates, picked]);
   const opening = useMemo(() => toOpen(preview), [preview]);
   const planned = !!preview && !running;
@@ -46,6 +49,17 @@ export function AdoptionView({ projectId, rows, canManage, options, only }: { pr
     return () => clearInterval(timer);
   }, [job, projectId, router]);
 
+  useEffect(() => {
+    if (!check || check.status === "done" || check.status === "failed") return;
+    const timer = setInterval(async () => {
+      const r = await call(() => installJob(projectId, check.id), (error) => ({ ok: false as const, error }));
+      if (!r.ok) return;
+      setCheck({ ...check, ...r.data });
+      if (r.data.status === "done") router.refresh();
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [check, projectId, router]);
+
   const invalidate = () => {
     setPreview(null);
     setJob(null);
@@ -59,13 +73,21 @@ export function AdoptionView({ projectId, rows, canManage, options, only }: { pr
     else setError(r.error);
   });
 
+  const runCheck = (ids: string[]) => start(async () => {
+    setError(null);
+    setCheck(null);
+    const r = await call(() => startInstall(projectId, checkBody(ids, defaultType)), (error) => ({ ok: false as const, error }), "The check may have started anyway: reload before trying again.");
+    if (r.ok) setCheck({ id: r.data.job, dryRun: true, status: "queued", result: null, error: null });
+    else setError(r.error);
+  });
+
   const toggle = (id: string) => { invalidate(); setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; }); };
   const toggleAll = () => {
     invalidate();
     const choosable = candidates.filter((r) => r.state !== "failed");
     setPicked(choosable.every((r) => picked.has(r.app_id)) ? new Set() : new Set(choosable.map((r) => r.app_id)));
   };
-  const change = (id: string, patch: Partial<Setting>) => { invalidate(); setSettings((s) => ({ ...s, [id]: { ...s[id], ...patch } })); };
+  const change = (id: string, patch: Partial<Setting>) => { invalidate(); setEdits((s) => ({ ...s, [id]: { ...s[id], ...patch } })); };
 
   const reachable = (to: Step) => !opened && !running && (to < step || (to === 2 && chosen.length > 0) || (to === 3 && planned) || (to === 4 && planned && opening.length > 0));
 
@@ -79,12 +101,12 @@ export function AdoptionView({ projectId, rows, canManage, options, only }: { pr
   };
 
   const label = ["", "Continue to settings", "Preview plans", "Continue", `Open ${plural(opening.length, "pull request")}`][step];
-  const blocked = pending || running || (step === 1 && chosen.length === 0) || (step === 3 && (!planned || opening.length === 0)) || (step === 4 && opening.length === 0);
+  const blocked = pending || running || checking || (step === 1 && chosen.length === 0) || (step === 3 && (!planned || opening.length === 0)) || (step === 4 && opening.length === 0);
 
   if (!canManage) {
     return (
       <div className="space-y-4">
-        <ChooseStep projectId={projectId} rows={candidates} hidden={hidden} picked={picked} canManage={false} onToggle={toggle} onAll={toggleAll} />
+        <ChooseStep projectId={projectId} rows={candidates} hidden={hidden} picked={picked} canManage={false} checking={false} onToggle={toggle} onAll={toggleAll} onCheck={runCheck} />
         <Panel><PanelBody className="text-sm text-secondary">Opening install pull requests needs a role that manages projects.</PanelBody></Panel>
       </div>
     );
@@ -94,7 +116,10 @@ export function AdoptionView({ projectId, rows, canManage, options, only }: { pr
     <div className="space-y-4">
       <Stepper step={step} counts={step >= 3 && opening.length > 0 ? opening.length : chosen.length} reachable={reachable} onGo={setStep} />
 
-      {step === 1 && <ChooseStep projectId={projectId} rows={candidates} hidden={hidden} picked={picked} canManage onToggle={toggle} onAll={toggleAll} />}
+      {step === 1 && <ChooseStep projectId={projectId} rows={candidates} hidden={hidden} picked={picked} canManage checking={checking || running} onToggle={toggle} onAll={toggleAll} onCheck={runCheck} />}
+      {step === 1 && checking && <Running>Checking: cloning each repository and reading where it stands… This page updates by itself.</Running>}
+      {step === 1 && check?.status === "done" && <p role="status" className="text-sm text-secondary">Check finished. The list shows what it found.</p>}
+      {step === 1 && check?.status === "failed" && <div role="alert" className="rounded-md border border-foreground px-3 py-2 text-sm">The check failed{check.error ? `: ${check.error}` : "."}</div>}
       {step === 2 && <SettingsStep apps={chosen} settings={settings} types={options.types} onChange={change} />}
       {step === 3 && (
         <>
