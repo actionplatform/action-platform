@@ -127,6 +127,7 @@ app.command("pr", rich_help_panel=GITFLOW)(pr_cmd.run)
 app.command("merge", rich_help_panel=GITFLOW)(merge_cmd.run)
 app.add_typer(gitflow_cmd.app, name="gitflow", rich_help_panel=GITFLOW)
 app.command("gitflow-check", hidden=True)(gitflow_cmd.check)
+app.command("hook", hidden=True)(gitflow_cmd.hook)
 
 app.command("release", rich_help_panel=RELEASE)(release_cmd.run)
 app.command("readiness", rich_help_panel=RELEASE)(deploy_cmd.readiness)

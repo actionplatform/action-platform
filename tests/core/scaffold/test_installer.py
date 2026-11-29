@@ -53,7 +53,11 @@ class InstallTest(InstallCase):
         self.assertIn('name = "existing"', manifest)
         self.assertTrue(plan.hooks_installed)
         self.assertTrue((self.repo / ".git/hooks/pre-commit").exists())
-        self.assertTrue((self.repo / ".git/hooks/gitflow.sh").exists())
+        self.assertIn(
+            "-m action_platform hook pre-commit",
+            (self.repo / ".git/hooks/pre-commit").read_text(encoding="utf-8"),
+        )
+        self.assertFalse((self.repo / ".git/hooks/gitflow.sh").exists())
         self.assertEqual(git(self.repo, "status", "--porcelain").count(".git/"), 0)
 
     def test_adds_gitattributes_when_missing(self):
@@ -168,9 +172,27 @@ class HooksTest(InstallCase):
         installer.install(self.repo)
 
         self.assertIn(
-            "gitflow_check branch",
+            "hook pre-commit",
             (self.repo / ".git/hooks/pre-commit").read_text(encoding="utf-8"),
         )
+
+    def test_bash_hooks_of_an_earlier_install_are_replaced(self):
+        hooks = self.repo / ".git/hooks"
+        hooks.mkdir(exist_ok=True)
+        (hooks / "commit-msg").write_text(
+            '#!/usr/bin/env bash\n# action-platform hook\n. "$(dirname "$0")/gitflow.sh"\n',
+            encoding="utf-8",
+        )
+        (hooks / "gitflow.sh").write_text("gitflow_check() { :; }\n", encoding="utf-8")
+
+        plan = installer.install(self.repo)
+
+        self.assertEqual(plan.hooks_preserved, [])
+        self.assertIn(
+            "hook commit-msg", (hooks / "commit-msg").read_text(encoding="utf-8")
+        )
+        self.assertFalse((hooks / "gitflow.sh").exists())
+        self.assertFalse((hooks / "commit-msg.pre-action-platform").exists())
 
     @unittest.skipIf(
         sys.platform == "win32", "runs the hook script directly, which needs POSIX exec"
@@ -187,7 +209,7 @@ class HooksTest(InstallCase):
 
         self.assertEqual(plan.hooks_preserved, ["pre-commit"])
         self.assertIn(
-            "gitflow_check branch", (hooks / "pre-commit").read_text(encoding="utf-8")
+            "hook pre-commit", (hooks / "pre-commit").read_text(encoding="utf-8")
         )
         self.assertTrue(
             (hooks / "pre-commit.pre-action-platform")
