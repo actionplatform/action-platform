@@ -4,7 +4,7 @@ import { failed, type Result } from "@/lib/result";
 import { refreshProject } from "@/lib/revalidate";
 import { api, type ReleasePreview } from "@/lib/api";
 import { requireOrg } from "@/lib/session";
-import { v1 } from "@/lib/v1";
+import { v1, type ReleaseNotesRow } from "@/lib/v1";
 
 export async function nextVersion(projectId: string, registryId: string, level: string, branch: string | null = null, component: string | null = null): Promise<Result<{ current: string; next: string; branch: string; prerelease: boolean }>> {
   await requireOrg();
@@ -52,3 +52,15 @@ export async function releaseJob(projectId: string, id: string): Promise<Result<
   }
 }
 
+
+
+export async function releaseNotes(projectId: string, appId: string, tag: string, resultId: string, dryRun: boolean): Promise<Result<ReleaseNotesRow>> {
+  await requireOrg();
+  try {
+    const data = await v1.releaseNotes(projectId, appId, tag, resultId, dryRun);
+    if (!dryRun) refreshProject(projectId);
+    return { ok: true, data };
+  } catch (e) {
+    return failed(e);
+  }
+}
