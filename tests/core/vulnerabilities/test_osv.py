@@ -304,3 +304,13 @@ class ScannerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MajorLineTest(unittest.TestCase):
+    def test_major_or_zero_minor(self):
+        from action_platform.core.vulnerabilities.packages import major_line
+
+        self.assertEqual(major_line("1.1.11"), (1,))
+        self.assertEqual(major_line("v2.0.1"), (2,))
+        self.assertEqual(major_line("0.8.4"), (0, 8))
+        self.assertEqual(major_line("3"), (3,))
