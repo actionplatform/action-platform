@@ -137,3 +137,32 @@ class LanguageDetector:
 
 def detect_language(root: Path) -> str:
     return LanguageDetector(root).detect()
+
+
+WORDPRESS_HEADERS = ("Plugin Name:", "Theme Name:")
+
+WORDPRESS_PACKAGE_TYPES = ("wordpress-plugin", "wordpress-theme", "wordpress-muplugin")
+
+
+def is_wordpress(root: Path) -> bool:
+    root = Path(root)
+
+    for path in (*root.glob("*.php"), root / "style.css"):
+        try:
+            head = path.read_text(encoding="utf-8", errors="ignore")[:8192]
+        except OSError:
+            continue
+
+        if any(header in head for header in WORDPRESS_HEADERS):
+            return True
+
+    try:
+        composer = (root / "composer.json").read_text(encoding="utf-8")
+    except OSError:
+        return False
+
+    return any(f'"{kind}"' in composer for kind in WORDPRESS_PACKAGE_TYPES)
+
+
+def detect_stack(root: Path, language: str) -> str:
+    return "wordpress" if language == "php" and is_wordpress(root) else ""

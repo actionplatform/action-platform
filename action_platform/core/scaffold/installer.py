@@ -21,7 +21,7 @@ from action_platform.core.scaffold.existing import (
     declared_components,
     source_host_of,
 )
-from action_platform.core.scaffold.language import detect_language
+from action_platform.core.scaffold.language import detect_language, detect_stack
 from action_platform.core.scaffold.seed import Seed, changelog_style, seed
 from action_platform.core.wiring import slot, wired
 
@@ -150,7 +150,7 @@ class Installer:
 
         repo, matrix = load_matrix()
         source = (
-            _source_leaf(repo, matrix, language)
+            _source_leaf(repo, matrix, language, detect_stack(self.root, language))
             if language
             else _any_leaf(repo, matrix)
         )
@@ -253,14 +253,21 @@ def _any_leaf(repo: Path, matrix: Matrix) -> Path:
 SAME_TOOLCHAIN = {"kotlin": "java"}
 
 
-def _source_leaf(repo: Path, matrix: Matrix, language: str) -> Path:
+def _source_leaf(repo: Path, matrix: Matrix, language: str, stack: str = "") -> Path:
     for wanted in dict.fromkeys([language, SAME_TOOLCHAIN.get(language, language)]):
+        found = []
+
         for leaf in matrix.leaves:
             candidate = repo / leaf.directory / "{{cookiecutter.project_slug}}"
             cq = candidate / ".code_quality"
 
             if cq.is_dir() and _language_of(repo / leaf.directory) == wanted:
-                return candidate
+                found.append((leaf, candidate))
+
+        if found:
+            return next(
+                (c for leaf, c in found if stack and leaf.stack == stack), found[0][1]
+            )
 
     raise InstallError(f"no template with language {language!r} to borrow config from")
 

@@ -258,6 +258,67 @@ class CiFollowsTheRemoteTest(TempCase):
         self.assertIn(".code_quality/", plan.created)
         self.assertIn("apCheck(language: 'kotlin')", plan.ci_snippet)
 
+    def wordpress_templates(self):
+        import json
+
+        from tests.support import template_repo
+
+        root = template_repo(
+            self.tmp_path / "official", stack="php", template="laravel"
+        )
+        leaf = root / "projects" / "plugin" / "wordpress" / "basic"
+        slug = leaf / "{{cookiecutter.project_slug}}"
+        (slug / ".code_quality").mkdir(parents=True)
+        (slug / ".code_quality" / "phpcs.xml").write_text(
+            "<ruleset/>", encoding="utf-8"
+        )
+        (leaf / "cookiecutter.json").write_text(
+            json.dumps({"_language": "php"}), encoding="utf-8"
+        )
+        index = json.loads((root / "index.json").read_text(encoding="utf-8"))
+        index["projects"].append({"id": "plugin/wordpress/basic"})
+        (root / "index.json").write_text(json.dumps(index), encoding="utf-8")
+        self.setenv("ACTION_PLATFORM_TEMPLATES", str(root))
+
+    def php_repo(self, name: str):
+        repo = self.tmp_path / name
+        repo.mkdir()
+        (repo / "composer.json").write_text("{}", encoding="utf-8")
+        git(repo, "init", "-q", "-b", "main")
+
+        return repo
+
+    def test_a_wordpress_plugin_borrows_the_wordpress_config(self):
+        self.wordpress_templates()
+        repo = self.php_repo("my-plugin")
+        (repo / "my-plugin.php").write_text(
+            "<?php\n/**\n * Plugin Name: My Plugin\n */\n", encoding="utf-8"
+        )
+
+        plan = installer.install(repo, type_="plugin", ci="none")
+
+        self.assertEqual(plan.language, "php")
+        self.assertTrue((repo / ".code_quality" / "phpcs.xml").is_file())
+        self.assertFalse((repo / ".code_quality" / "ruff.toml").exists())
+
+    def test_a_wordpress_theme_is_recognised_by_its_stylesheet(self):
+        self.wordpress_templates()
+        repo = self.php_repo("my-theme")
+        (repo / "style.css").write_text("/*\nTheme Name: Mine\n*/", encoding="utf-8")
+
+        installer.install(repo, type_="theme", ci="none")
+
+        self.assertTrue((repo / ".code_quality" / "phpcs.xml").is_file())
+
+    def test_a_plain_php_repository_keeps_the_generic_config(self):
+        self.wordpress_templates()
+        repo = self.php_repo("service")
+
+        installer.install(repo, ci="none")
+
+        self.assertFalse((repo / ".code_quality" / "phpcs.xml").exists())
+        self.assertTrue((repo / ".code_quality" / "ruff.toml").is_file())
+
     def test_a_java_manifest_is_kept(self):
         from tests.support import template_repo
 
