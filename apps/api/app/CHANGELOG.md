@@ -1,3 +1,29 @@
+## v0.65.0 — 2026-11-29
+
+### Features
+- **api:** copy-prompt briefs on a shared builder: git-flow fix (#1057, #1076), template (#1062, #1077), adoption (#1060, #1078), project context (#1059, #1074), failed deploy (#1053, #1081), rollback per deploy target (#1063, #1082) and plugin connection fix (#1058, #1083) (#1049, #1052)
+- **security:** mark each finding runtime or dev, and fix a dev-only finding once the default branch is clean (#1040, #1051, #1044, #1088)
+- **security:** the fix brief states the package manager CI uses, offers the fix inside each installed major line first and flags fixes whose engines drop a Node the app runs (#1041, #1067, #1043, #1084, #1042, #1073)
+- **flow:** merge a pull request through the platform, gated and audited (#1037, #1050)
+- **flow:** create an issue on the app's code host through the platform (#1038, #1066)
+- **flow:** `pr` pushes new commits to the open pull request and `--body` updates it (#1061)
+- **flow:** push a bundled branch with the platform's credentials as an app.flow job (#1069)
+- **flow:** start a branch from origin/<base> or in a new worktree (#1035)
+- **ci:** read GitHub Actions jobs, logs and checks through the platform (#1034, #1046)
+- **ci:** read a finished run's log from its tail and load earlier lines on demand (#683, #1026)
+- **api:** audit record for issues, pull requests and commits opened through the platform (#1071, #1072)
+- **api:** deploy, destroy and diagnose without the app's clone; orphaned workspaces removed (#993, #1045)
+- **insights:** count the dashboard's today from the viewer's local midnight (#629, #1031)
+
+### Bug Fixes
+- **release:** a release lands through a pull request, never a direct push to a protected branch (#1047, #1070)
+- **release:** a resumed release continues from its release branch and pull request (#1086, #1091)
+- **security:** the fix PR bumps each installed major line to its own fix (#1093, #1096)
+- **source:** GitHub REST calls on the CLI use the gh login when no token is set (#1085, #1089)
+- **source:** GitLab's rebase refusal names `[gitflow.merge]` (#1065)
+- **api:** refuse a push without a branch or bundle before it is queued (#1069)
+- **mcp:** keep worktree off the model the hosted API shares (#1035)
+
 ## v0.64.0 — 2026-11-28
 
 ### Features
