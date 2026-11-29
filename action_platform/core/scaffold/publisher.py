@@ -15,6 +15,32 @@ from action_platform.core.flow.local.repository import Repository
 from action_platform.core.manifest import Manifest
 from action_platform.core.wiring import wired
 
+SHEBANG = b"#!"
+NOT_A_SHEBANG = b"#!["
+
+
+def executable_files(project: Path, modes: dict[str, str]) -> list[str]:
+    """The tracked regular files that must be executable but are not in the index: those with an executable bit on disk, or starting with a shebang, which holds where the file system has no modes."""
+    found = []
+
+    for name, mode in modes.items():
+        if mode != "100644":
+            continue
+
+        path = project / name
+
+        try:
+            with path.open("rb") as handle:
+                head = handle.read(3)
+            on_disk = path.stat().st_mode & 0o111
+        except OSError:
+            continue
+
+        if on_disk or (head.startswith(SHEBANG) and not head.startswith(NOT_A_SHEBANG)):
+            found.append(name)
+
+    return found
+
 
 class SourceCredentialsLike(Protocol):
     kind: str
@@ -74,6 +100,7 @@ class Publisher:
 
         wired.gitflow(repo).install_hooks()
         repo.add_all()
+        repo.mark_executable(executable_files(self.project, repo.file_modes()))
 
         if not repo.is_clean():
             repo.commit("chore: bootstrap project from action-platform")

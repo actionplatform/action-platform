@@ -50,5 +50,23 @@ class History(GitCommands):
     def add_all(self) -> None:
         self.run(["add", "-A"])
 
+    def file_modes(self) -> dict[str, str]:
+        """Every path in the index with its git mode (`100644`, `100755`, `120000`…)."""
+        out = self.run(["ls-files", "--stage", "-z"])
+        modes = {}
+
+        for entry in out.split("\0"):
+            meta, _, name = entry.partition("\t")
+
+            if name:
+                modes[name] = meta.split(" ", 1)[0]
+
+        return modes
+
+    def mark_executable(self, paths: list[str]) -> None:
+        """Record the executable bit in the index, which holds wherever `chmod` is a no-op."""
+        if paths:
+            self.run(["update-index", "--chmod=+x", "--", *paths])
+
     def commit(self, message: str) -> None:
         self.run(["commit", "-m", message, "--end-of-options"])

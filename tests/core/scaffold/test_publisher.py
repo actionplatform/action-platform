@@ -68,3 +68,40 @@ class PushProjectTest(TempCase):
             publisher.push_project(self.tmp_path, private=True)
 
         self.assertIn("generic cannot create repositories", str(raised.exception))
+
+
+class InitializeExecutableTest(TempCase):
+    def write(self, rel: str, data: bytes, mode: int = 0o644) -> None:
+        path = self.tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        path.chmod(mode)
+
+    def modes(self) -> dict[str, str]:
+        return Repository(self.tmp_path).file_modes()
+
+    def test_scripts_are_committed_executable(self):
+        self.write("manage.py", b"#!/usr/bin/env python\nprint(1)\n")
+        self.write("bin/run", b"echo hi\n", 0o755)
+        self.write("README.md", b"# demo\n")
+        self.write("src/main.rs", b"#![allow(dead_code)]\nfn main() {}\n")
+        self.write("empty", b"")
+
+        publisher.Publisher(self.tmp_path).initialize()
+
+        modes = self.modes()
+        self.assertEqual(modes["manage.py"], "100755")
+        self.assertEqual(modes["bin/run"], "100755")
+        self.assertEqual(modes["README.md"], "100644")
+        self.assertEqual(modes["src/main.rs"], "100644")
+        self.assertEqual(modes["empty"], "100644")
+
+    def test_executable_files_skips_symlinks_and_tracked_executables(self):
+        self.write("a.sh", b"#!/bin/sh\n", 0o644)
+
+        found = publisher.executable_files(
+            self.tmp_path,
+            {"a.sh": "100644", "b.sh": "100755", "link": "120000", "gone.sh": "100644"},
+        )
+
+        self.assertEqual(found, ["a.sh"])

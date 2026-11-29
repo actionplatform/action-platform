@@ -56,6 +56,27 @@ class InstallTest(InstallCase):
         self.assertTrue((self.repo / ".git/hooks/gitflow.sh").exists())
         self.assertEqual(git(self.repo, "status", "--porcelain").count(".git/"), 0)
 
+    def test_adds_gitattributes_when_missing(self):
+        plan = installer.install(self.repo)
+
+        self.assertIn(".gitattributes", plan.created)
+        text = (self.repo / ".gitattributes").read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("* text=auto eol=lf\n"))
+        self.assertIn("*.png binary", text)
+        self.assertIn("*.woff2 binary", text)
+
+    def test_keeps_an_existing_gitattributes(self):
+        (self.repo / ".gitattributes").write_text("*.txt -text\n", encoding="utf-8")
+
+        plan = installer.install(self.repo)
+
+        self.assertIn(".gitattributes", plan.skipped)
+        self.assertNotIn(".gitattributes", plan.created)
+        self.assertEqual(
+            (self.repo / ".gitattributes").read_text(encoding="utf-8"),
+            "*.txt -text\n",
+        )
+
     def test_dry_run_writes_nothing(self):
         plan = installer.install(self.repo, dry_run=True)
 
