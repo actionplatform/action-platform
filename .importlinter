@@ -138,3 +138,13 @@ forbidden_modules =
     app.services.releases
     app.services.deployments
     app.services.configuration
+
+[importlinter:contract:api-no-persistence]
+name = api: routes and dependencies reach data only through services
+type = forbidden
+source_modules =
+    app.api
+forbidden_modules =
+    app.repositories
+    app.core.db.models
+allow_indirect_imports = True

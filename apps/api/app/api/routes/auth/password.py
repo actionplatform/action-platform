@@ -8,9 +8,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from action_platform.core.exception import ProviderError
 from app.api.dependencies import AuthDep
 from app.api.routes.auth.support import current_session, limited
-from app.core.db.models import Session
 from app.schemas import auth as schemas
 from app.services.auth.recovery import reset_mail
+from app.services.entities import Session
 
 log = logging.getLogger("action_platform.api")
 

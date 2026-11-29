@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.release.tags import join_tag, split_tag
@@ -24,6 +24,38 @@ class ReleaseStore:
     def get(self, app_id: str, tag: str) -> Release | None:
         return self.db.scalar(
             select(Release).where(Release.app_id == app_id, Release.tag == tag)
+        )
+
+    def page(self, app_id: str, offset: int, limit: int) -> list[Release]:
+        return list(
+            self.db.scalars(
+                select(Release)
+                .where(Release.app_id == app_id)
+                .order_by(
+                    Release.published_at.desc().nullslast(), Release.synced_at.desc()
+                )
+                .offset(offset)
+                .limit(limit)
+            )
+        )
+
+    def count(self, app_id: str) -> int:
+        return int(
+            self.db.scalar(
+                select(func.count())
+                .select_from(Release)
+                .where(Release.app_id == app_id)
+            )
+            or 0
+        )
+
+    def newest_first(self, app_id: str) -> list[Release]:
+        return list(
+            self.db.scalars(
+                select(Release)
+                .where(Release.app_id == app_id)
+                .order_by(Release.published_at.desc())
+            )
         )
 
     def ensure(

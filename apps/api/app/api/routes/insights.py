@@ -6,7 +6,7 @@ from app.api.dependencies import (
     CallerDep,
     DbDep,
     OrgDep,
-    ProjectsRepoDep,
+    ProjectDirectoryDep,
     app_of,
     project_of,
 )
@@ -22,7 +22,7 @@ def dashboard(
     org: OrgDep,
     caller: CallerDep,
     db: DbDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     fresh: bool = False,
     tz: str | None = None,
 ) -> schemas.Dashboard:
@@ -44,7 +44,7 @@ def insights(
     org: OrgDep,
     caller: CallerDep,
     db: DbDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     scope: str = "org",
     id: str | None = None,
     period: int = 30,
@@ -87,7 +87,7 @@ def app_activity(
     app_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     db: DbDep,
     kind: str | None = None,
     limit: int = 50,
@@ -106,7 +106,7 @@ def timeline(
     tag: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     db: DbDep,
 ) -> schemas.Timeline:
     project = project_of(writes, caller, org, project_id)

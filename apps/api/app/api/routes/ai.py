@@ -5,19 +5,18 @@ import json
 from fastapi import APIRouter, HTTPException, Request
 
 from app.api.dependencies import (
+    AiSettingsDep,
     CallerDep,
     DbDep,
     OrgDep,
-    ProjectsRepoDep,
+    ProjectDirectoryDep,
     QueueDep,
     allowed,
     app_of,
     project_of,
 )
-from app.repositories.ai import AiStore
 from app.schemas import ai as schemas
 from app.services.ai import (
-    AiSettingsService,
     AiTasks,
     payload_of,
     task_spec,
@@ -26,10 +25,6 @@ from app.services.ai_fix import sandbox_of
 from app.services.jobs.kinds import Kind
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
-
-
-def _service(request: Request, db: DbDep) -> AiSettingsService:
-    return AiSettingsService(AiStore(db, request.app.state.sealer))
 
 
 def _view(request: Request, data: dict) -> schemas.AiSettingsView:
@@ -44,10 +39,10 @@ def _actor(caller: CallerDep) -> str:
 
 @router.get("/settings/ai")
 def ai_settings(
-    request: Request, org: OrgDep, caller: CallerDep, db: DbDep
+    request: Request, org: OrgDep, caller: CallerDep, service: AiSettingsDep
 ) -> schemas.AiSettingsView:
     """Every member reads whether AI is on and which model answers; the key never leaves the platform."""
-    return _view(request, _service(request, db).view(org.id))
+    return _view(request, service.view(org.id))
 
 
 @router.put("/settings/ai")
@@ -56,12 +51,13 @@ def set_ai_settings(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
+    service: AiSettingsDep,
     db: DbDep,
 ) -> schemas.AiSettingsView:
     """Opt in or out, pick the provider, the model and the Fix with AI mode (`ci`, or `sandbox` only while a worker's sandbox is ready; omitted keeps it), set the monthly token limit; `api_key` replaces the stored key when given."""
     allowed(caller, org, "org.manage")
     sandbox = sandbox_of(request.app.state.db)
-    view = _service(request, db).update(
+    view = service.update(
         org.id, _actor(caller), body, None if sandbox.ready else sandbox.reason
     )
     db.commit()
@@ -71,11 +67,15 @@ def set_ai_settings(
 
 @router.delete("/settings/ai/key")
 def remove_ai_key(
-    request: Request, org: OrgDep, caller: CallerDep, db: DbDep
+    request: Request,
+    org: OrgDep,
+    caller: CallerDep,
+    service: AiSettingsDep,
+    db: DbDep,
 ) -> schemas.AiSettingsView:
     """Forget the key; AI turns off until a new one is set."""
     allowed(caller, org, "org.manage")
-    view = _service(request, db).remove_key(org.id, _actor(caller))
+    view = service.remove_key(org.id, _actor(caller))
     db.commit()
 
     return _view(request, view)
@@ -90,7 +90,7 @@ def start_ai_task(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     queue: QueueDep,
 ) -> schemas.AiTaskStarted:
     """Start an AI task on the app; the answer is a proposal read with the job id, never applied."""
@@ -122,7 +122,7 @@ def ai_task_job(
     job_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     queue: QueueDep,
 ) -> schemas.AiTaskJob:
     project = project_of(writes, caller, org, project_id)

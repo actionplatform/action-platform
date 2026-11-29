@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Any
 from urllib.parse import quote
 
 from action_platform.core import github_permissions
+from app.repositories.integrations import OAuthAppsReads
 from app.services.integrations.hosts.access import Probe
 from app.services.integrations.hosts.scopes import PERMISSION_RANK
 
@@ -57,3 +59,15 @@ def problem(account: str, lacking: list[tuple[str, str]], url: str | None) -> st
 
 def explain(error: Exception, slug: str | None) -> str:
     return f"{error} {remedy(permissions_url(slug) if slug else None)}"
+
+
+def explain_for(database: Any, sealer: Any, error: Exception) -> str:
+    """`explain` with the slug of the platform's GitHub App, read from the database when there is one."""
+    slug = None
+
+    if database is not None:
+        with database.session() as session:
+            found = OAuthAppsReads(session, sealer).oauth_app("github")
+            slug = found.slug if found else None
+
+    return explain(error, slug)

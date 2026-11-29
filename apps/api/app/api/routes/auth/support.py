@@ -3,7 +3,6 @@
 import ipaddress
 
 from fastapi import Depends, Header, HTTPException, Request
-from sqlalchemy import select
 
 from action_platform.core.access import Grant, grants_of, parse_scopes
 from action_platform.runtime.settings import settings
@@ -11,19 +10,17 @@ from app.api.dependencies import get_auth
 from app.api.ratelimit import RateLimiter
 from app.core.auth.cookies import SessionCookie
 from app.core.auth.jwt import looks_like_jwt
-from app.core.db.models import (
-    ApiToken,
-    App,
-    DeviceCode,
-    Organization,
-    Project,
-    Session,
-)
 from app.schemas import auth as schemas, common
 from app.services.auth.errors import Unauthenticated
 from app.services.auth.service import (
     AuthService,
     Identity,
+)
+from app.services.entities import (
+    ApiToken,
+    DeviceCode,
+    Organization,
+    Session,
 )
 
 LIMITS = {
@@ -189,23 +186,21 @@ def device_request_out(auth: AuthService, code: DeviceCode) -> schemas.DeviceReq
 
 
 def token_out(auth: AuthService, token: ApiToken, clients) -> schemas.TokenOut:
-    db = auth.db
-
-    def named(model, id: str | None, fallback: str) -> common.Named | None:
+    def named(kind: str, id: str | None, fallback: str) -> common.Named | None:
         if not id:
             return None
 
-        name = db.scalar(select(model.name).where(model.id == id))
-
-        return common.Named(id=id, name=name or fallback)
+        return common.Named(id=id, name=auth.target_name(kind, id) or fallback)
 
     return schemas.TokenOut(
         id=token.id,
         name=token.name,
         scope=parse_scopes(token.scope),
-        organization=named(Organization, token.organization_id, "deleted organization"),
-        project=named(Project, token.project_id, "deleted project"),
-        app=named(App, token.app_id, "deleted app"),
+        organization=named(
+            "organization", token.organization_id, "deleted organization"
+        ),
+        project=named("project", token.project_id, "deleted project"),
+        app=named("app", token.app_id, "deleted app"),
         created_at=token.created_at,
         expires_at=token.expires_at,
         last_used_at=token.last_used_at,

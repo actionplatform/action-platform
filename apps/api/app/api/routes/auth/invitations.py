@@ -4,20 +4,19 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.api.dependencies import (
     AuthDep,
-    DbDep,
     HostProvidersDep,
+    OrganizationDirectoryDep,
 )
 from app.api.routes.auth.support import (
     current_session,
     organization_out,
 )
-from app.core.db.models import (
-    Session,
-)
-from app.repositories.organization import OrganizationRepository
 from app.schemas import auth as schemas
 from app.services.auth.service import (
     now,
+)
+from app.services.entities import (
+    Session,
 )
 from app.services.organization.invitations import InvitationProof
 
@@ -27,9 +26,9 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 @router.get("/invitations/{id}")
 def open_invitation(
     id: str,
-    db: DbDep,
+    directory: OrganizationDirectoryDep,
 ) -> schemas.OpenInvitation:
-    found = OrganizationRepository(db).invitation(id)
+    found = directory.invitation(id)
 
     if found is None:
         raise HTTPException(404, "invitation not found")
@@ -53,10 +52,11 @@ def open_invitation(
 def accept_invitation(
     id: str,
     auth: AuthDep,
+    directory: OrganizationDirectoryDep,
     session: Session = Depends(current_session),
 ) -> schemas.OrganizationOut:
     identity = auth.identity_of(session)
-    organization = OrganizationRepository(auth.db).accept_invitation(id, identity.user)
+    organization = directory.accept_invitation(id, identity.user)
     session.active_organization_id = organization.id
     auth.db.flush()
 

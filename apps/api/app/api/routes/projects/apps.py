@@ -6,19 +6,17 @@ from app.api.dependencies import (
     CallerDep,
     CiDep,
     DbDep,
+    ImportPagesDep,
     IntegrationsDep,
     OrganizationHeader,
     OrgDep,
+    ProjectDirectoryDep,
     ProjectsDep,
-    ProjectsRepoDep,
     QueueDep,
     app_of,
     brief_answer,
-    imports_of,
     permitted,
     project_of,
-    pull_requests_page,
-    releases_page,
     requested_org,
 )
 from app.api.dependencies.services import get_app_context
@@ -38,7 +36,7 @@ def add_app(
     body: schemas.AddAppToProject,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     projects: ProjectsDep,
 ) -> schemas.AppAdded:
     project = project_of(
@@ -61,7 +59,7 @@ def init_app(
     body: schemas.InitAppInProject,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     projects: ProjectsDep,
 ) -> schemas.AppInitialized:
     project = project_of(
@@ -89,7 +87,7 @@ def delete_app(
     app_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     projects: ProjectsDep,
     queue: QueueDep,
     response: Response,
@@ -124,7 +122,7 @@ def app_removal(
     app_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     projects: ProjectsDep,
 ) -> schemas.AppRemoval:
     """What removing the app loses: its scopes, deployments, readiness checks, scans, jobs, CI link, code host, protection and adoption state. `manifest` false (with a warning) when the repository has no platform.toml, so the app could not be added again before the platform is installed on it; null when it could not be read."""
@@ -170,7 +168,7 @@ def _moved(
 def move_apps(
     body: schemas.MoveAppsRequest,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     queue: QueueDep,
     x_organization: OrganizationHeader = None,
 ) -> schemas.AppsMoved:
@@ -185,7 +183,7 @@ def move_app(
     app_id: str,
     body: schemas.MoveAppRequest,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     queue: QueueDep,
     x_organization: OrganizationHeader = None,
 ) -> schemas.AppsMoved:
@@ -202,7 +200,7 @@ def set_app_host(
     body: schemas.AppHostRequest,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     integrations: IntegrationsDep,
 ) -> schemas.AppHostRequest:
     project = project_of(writes, caller, org, project_id, "app.flow")
@@ -222,14 +220,15 @@ def releases(
     app_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
+    pages: ImportPagesDep,
     page: int = 1,
     per: int = 10,
 ) -> schemas.ReleasePage:
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
-    return releases_page(writes.db, app.id, page, per)
+    return pages.releases_page(app.id, page, per)
 
 
 @router.get("/projects/{project_id}/apps/{app_id}/pull-requests")
@@ -238,14 +237,15 @@ def pull_requests(
     app_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
+    pages: ImportPagesDep,
     page: int = 1,
     per: int = 10,
 ) -> schemas.PullRequestPage:
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
-    return pull_requests_page(writes.db, app.id, page, per)
+    return pages.pull_requests_page(app.id, page, per)
 
 
 @router.post("/projects/{project_id}/apps/{app_id}/imports", status_code=201)
@@ -254,14 +254,15 @@ def sync_imports(
     app_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     projects: ProjectsDep,
+    pages: ImportPagesDep,
 ) -> schemas.Imports:
     project = project_of(writes, caller, org, project_id, "app.sync")
     app = app_of(writes, caller, project, app_id)
     errors = projects.sync_activity(org, app)
 
-    return imports_of(writes.db, app.id, errors)
+    return pages.imports(app.id, errors)
 
 
 @router.get(
@@ -275,7 +276,7 @@ def app_context_prompt(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     db: DbDep,
     ci: CiDep,
     context: AppContext = Depends(get_app_context),

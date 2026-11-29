@@ -9,7 +9,7 @@ from app.api.dependencies import (
     DeploymentRecordsDep,
     OrgDep,
     PipelinesDep,
-    ProjectsRepoDep,
+    ProjectDirectoryDep,
     app_of,
     project_of,
 )
@@ -28,7 +28,7 @@ def deployments(
     app_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     records: DeploymentRecordsDep,
     page: int | None = None,
     per: int = 10,
@@ -45,7 +45,7 @@ def sync_deployments(
     app_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     records: DeploymentRecordsDep,
 ) -> schemas.Deployments:
     project = project_of(writes, caller, org, project_id, "app.sync")
@@ -67,7 +67,7 @@ def record_deployment(
     body: schemas.RecordDeploymentRequest,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     records: DeploymentRecordsDep,
 ) -> schemas.DeploymentRow:
     project = project_of(writes, caller, org, project_id, "app.release")
@@ -96,7 +96,7 @@ def deploy_fix_prompt(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     db: DbDep,
     pipelines: PipelinesDep,
 ):

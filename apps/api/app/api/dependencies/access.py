@@ -3,8 +3,8 @@
 from fastapi import HTTPException, Request, Response
 
 from action_platform.core.access import can
-from app.core.db.models import Organization, Project
 from app.services.access.caller import Caller
+from app.services.entities import Organization, Project
 
 MANAGE = {
     "teams": "org.manage",
@@ -54,16 +54,7 @@ def org_of(caller: Caller, x_organization: str | None) -> Organization:
 
 
 def allowed(caller: Caller, org: Organization, permission: str) -> None:
-    """An organization-wide permission: the organization role ∩ the token's scope, and a token not limited to one project or app."""
-    ok, why = caller.allows(org.id, permission)
-
-    if not ok:
-        raise HTTPException(403, why)
-
-    if caller.project_id or caller.app_id:
-        raise HTTPException(
-            403, "a token limited to a project or app cannot manage the organization"
-        )
+    caller.require_org(org.id, permission)
 
 
 def permitted(caller: Caller, project: Project, permission: str) -> None:

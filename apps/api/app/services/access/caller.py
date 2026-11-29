@@ -14,6 +14,7 @@ from action_platform.core.access import (
 from app.core.auth.cookies import SessionCookie
 from app.core.auth.jwt import looks_like_jwt
 from app.core.db.models import Organization, Project, User
+from app.core.errors import Forbidden
 from app.repositories.organization import OrganizationRepository
 from app.repositories.projects import ProjectReach
 from app.services.auth.service import AuthService
@@ -96,6 +97,18 @@ class Caller:
             and (self.scope is None or scope_allows(self.scope, p))
             for p in PERMISSIONS
         }
+
+    def require_org(self, organization_id: str, permission: str) -> None:
+        """An organization-wide permission: the organization role ∩ the token's scope, and a token not limited to one project or app."""
+        ok, why = self.allows(organization_id, permission)
+
+        if not ok:
+            raise Forbidden(why)
+
+        if self.project_id or self.app_id:
+            raise Forbidden(
+                "a token limited to a project or app cannot manage the organization"
+            )
 
     def is_admin(self, organization_id: str | None) -> bool:
         return self.role_in(organization_id) in ADMIN_ROLES
