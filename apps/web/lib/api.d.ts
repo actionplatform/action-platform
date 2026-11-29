@@ -4849,6 +4849,7 @@ export interface components {
             all: number;
             prod: number;
             fixable: number;
+            fixed: number;
         };
         SecurityFixQueued: {
             job_id?: string | null;
@@ -5138,12 +5139,17 @@ export interface components {
             in_production: boolean;
             first_seen: string;
             accepted_risk?: components["schemas"]["AcceptedRiskView"] | null;
+            status: "open" | "fix_merged" | "released" | "fixed";
+            fixed_at?: string | null;
             apps: components["schemas"]["VulnerableApp"][];
             references: string[];
         };
         VulnerableApp: {
             app_id: string;
             name: string;
+            status: "open" | "fix_merged" | "released" | "fixed";
+            release?: string | null;
+            deploy_to: string[];
             refs: components["schemas"]["SecurityRef"][];
             path: string[];
             fix_pr?: components["schemas"]["FixPullRequest"] | null;
@@ -10855,7 +10861,7 @@ export interface operations {
     project_security_api_v1_projects__project_id__security_get: {
         parameters: {
             query?: {
-                filter?: "all" | "prod" | "fixable";
+                filter?: "all" | "prod" | "fixable" | "fixed";
                 page?: number;
                 per_page?: number;
             };
@@ -10954,7 +10960,7 @@ export interface operations {
     project_security_prompt_api_v1_projects__project_id__security_prompt_get: {
         parameters: {
             query?: {
-                filter?: "all" | "prod" | "fixable";
+                filter?: "all" | "prod" | "fixable" | "fixed";
                 vuln?: string | null;
                 app?: string | null;
             };
