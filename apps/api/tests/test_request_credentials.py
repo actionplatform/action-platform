@@ -64,7 +64,9 @@ class RequestCredentialsCase(GateCase):
 
     def test_runner_of_the_dry_run_path_gets_the_token(self):
         self.link()
-        tool = self.service()._tool(self.registry_id)
+        from action_platform.core.repo_view import LocalView
+
+        tool = self.service()._tool(self.registry_id, LocalView(self.repo))
 
         self.assertEqual(tool.config.source_host.token, "tok-private")
 

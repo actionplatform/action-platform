@@ -152,16 +152,16 @@ class PluginConnectionsTest(GateCase):
             }
         )
         configs = mock.Mock()
-        configs.config.return_value = config
+        configs.config_text.return_value = config
         service = DeploymentsService(
             get_registry(), env=dict(guard.env), configs=configs, guard=guard
         )
 
         with (
-            mock.patch("app.services.deployments.service.Workspaces") as workspaces,
+            mock.patch("app.services.deployments.service.ReleaseFiles") as files,
             mock.patch("app.services.deployments.service.ActionPlatform") as tool,
         ):
-            workspaces.return_value.checkout.return_value = (None, self.tmp_path)
+            files.return_value.head_release.return_value = "v1.0.0"
 
             with self.assertRaisesRegex(ConfigError, "different host"):
                 service.deploy(self.registry_id, DeployRequest(stage="prod"))
