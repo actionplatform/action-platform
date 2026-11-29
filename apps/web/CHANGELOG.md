@@ -1,3 +1,15 @@
+## v0.63.0 — 2026-11-29
+
+### Features
+- **deployments:** follow a running rollout on the deployment page: the traffic bar with current and new version, each step's target and timeline (#1235)
+- **configuration:** Apply overlay and Apply changes, automatic or manual, and the change run's timeline on Overview with Merge (#1229)
+- **activity:** the back-merge banner, Sync develop and develop behind main on the repository health card; Back-merge into develop in Settings › Git rules (#1239)
+- **dashboard:** Overview, Delivery and Risk tabs on the Dashboard and the project page, with a 7/30/90-day period (#1278)
+- **jobs:** a queued job's log says what it waits for (#1266)
+
+### Fixes
+- **deploy:** the strategy picker shows a reason shared by every option once (#1231)
+
 ## v0.62.0 — 2026-11-29
 
 ### Features
