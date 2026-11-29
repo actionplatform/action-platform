@@ -22,7 +22,6 @@ class AppEntry(BaseModel):
     id: str
     name: str
     url: str
-    path: str
     default_branch: str = ""
     installed: list[str] | None = None
     report: InstallReport | None = None

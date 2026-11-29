@@ -52,7 +52,6 @@ class InitRequest(BaseModel):
 class InitResult(BaseModel):
     id: str
     name: str
-    path: str
     url: str
     template: str
     cloud: str | None = None
