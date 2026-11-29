@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/features/jobs", () => ({
@@ -74,11 +75,34 @@ describe("rollout timeline", () => {
       b.focus();
       expect(b).toHaveFocus();
     }
+  });
+
+  it("expands and collapses steps and the group with Enter and Space", async () => {
+    const user = userEvent.setup();
+    render(<StepTimeline steps={active()} />);
+    await user.tab();
+    const deploy = screen.getByRole("button", { name: /Deploy new version/ });
+    expect(deploy).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(deploy).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getAllByTestId("log").map((l) => l.getAttribute("data-job"))).toContain("job-0");
+    await user.keyboard(" ");
+    expect(deploy).toHaveAttribute("aria-expanded", "false");
+    await user.tab();
+    const shift = screen.getByRole("button", { name: /Shift traffic.*10% target/ });
+    expect(shift).toHaveFocus();
+    await user.keyboard(" ");
+    expect(shift).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByTestId("log")).not.toBeInTheDocument();
+    await user.tab();
     const group = screen.getByRole("button", { name: /Remaining traffic shifts/ });
-    group.focus();
-    fireEvent.click(group);
-    expect(group).toHaveAttribute("aria-expanded", "true");
     expect(group).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(group).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("20% target")).toBeInTheDocument();
+    await user.keyboard(" ");
+    expect(group).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("20% target")).not.toBeInTheDocument();
   });
 
   it("keeps what the person opened or closed across a refresh", () => {
