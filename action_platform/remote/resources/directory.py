@@ -28,6 +28,15 @@ class DirectoryAPI(Resource):
     def projects(self, organization: str | None = None) -> list[ProjectRow]:
         return _as(list[ProjectRow], self._call("GET", "projects", None, organization))
 
+    def project_context_prompt(
+        self, project: str, organization: str | None = None
+    ) -> str:
+        body = self._call(
+            "GET", f"projects/{_segment(project)}/context/prompt", None, organization
+        )
+
+        return str((body or {}).get("markdown", ""))
+
     def teams(self, organization: str | None = None) -> list[TeamRow]:
         return _as(list[TeamRow], self._call("GET", "teams", None, organization))
 
