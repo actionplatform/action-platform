@@ -45,8 +45,9 @@ def install(
     project = project_of(writes, org, project_id)
     service = Adoption(writes, queue)
     apps = service.apps_of(
-        project, body.apps, lambda a: caller.within_reach(a.id, project.id)
+        project, body.app_ids(), lambda a: caller.within_reach(a.id, project.id)
     )
-    job = service.enqueue(org, project, apps, caller.user.id, body.model_dump())
+    request = body.model_dump(exclude={"apps"}) | {"overrides": body.overrides()}
+    job = service.enqueue(org, project, apps, caller.user.id, request)
 
     return schemas.InstallQueued(job=job.id, poll=f"/api/v1/jobs/{job.id}")

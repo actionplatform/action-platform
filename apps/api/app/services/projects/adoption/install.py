@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import subprocess
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -116,9 +116,11 @@ class BulkInstall:
         project_id: str,
         app_ids: list[str],
         options: InstallOptions,
+        overrides: dict[str, dict[str, str]] | None = None,
     ) -> dict[str, Any]:
+        overrides = overrides or {}
         results = [
-            self._one(target, options)
+            self._one(target, replace(options, **overrides.get(target.id, {})))
             for target in self._targets(organization_id, project_id, app_ids, options)
         ]
 

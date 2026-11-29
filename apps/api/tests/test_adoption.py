@@ -257,6 +257,49 @@ class AdoptionTest(GateCase):
         self.assertEqual([k for k in result if not k.startswith("_")], ["docs"])
         self.assertEqual(self.states()["shop"]["state"], "unchecked")
 
+    def test_per_app_overrides_win_over_the_global_settings(self):
+        result = self.install(
+            type="worker",
+            language="python",
+            apps=[
+                {"app_id": "a-shop", "type": "library", "ci": "gitlab"},
+                {"app_id": "a-docs", "language": "none"},
+                "a-vault",
+            ],
+        )
+
+        shop = result["shop"]["plan"]
+        self.assertEqual(
+            (shop["type"], shop["language"], shop["ci"]),
+            ("library", "python", "gitlab"),
+        )
+        docs = result["docs"]["plan"]
+        self.assertEqual((docs["type"], docs["language"]), ("worker", ""))
+        self.assertEqual(result["vault"]["plan"]["type"], "worker")
+
+    def test_a_list_of_ids_keeps_working(self):
+        result = self.install(apps=["a-shop"], type="worker")
+
+        self.assertEqual(result["shop"]["plan"]["type"], "worker")
+
+    def test_an_override_with_an_unknown_ci_or_app_is_refused(self):
+        url = f"/api/v1/projects/{self.project}/install"
+
+        self.assertEqual(
+            self.client.post(
+                url,
+                json={"apps": [{"app_id": "a-shop", "ci": "travis"}]},
+                headers=self.h(),
+            ).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.post(
+                url, json={"apps": [{"app_id": "nope"}]}, headers=self.h()
+            ).status_code,
+            404,
+        )
+
     def test_refusals(self):
         from app.core.db.models import Member
 

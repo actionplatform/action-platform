@@ -244,13 +244,31 @@ class PullRequestPage(BaseModel):
     per: int
 
 
+class AppInstall(BaseModel):
+    app_id: str
+    type: str | None = None
+    language: str | None = None
+    ci: str | None = None
+
+
 class ProjectInstallRequest(BaseModel):
-    apps: list[str] = []
+    apps: list[str | AppInstall] = []
     type: str = "web"
     ci: str | None = None
     language: str | None = None
     code: str = "platform"
     dry_run: bool = True
+
+    def app_ids(self) -> list[str]:
+        return [a if isinstance(a, str) else a.app_id for a in self.apps]
+
+    def overrides(self) -> dict[str, dict[str, str]]:
+        return {
+            a.app_id: fields
+            for a in self.apps
+            if not isinstance(a, str)
+            and (fields := a.model_dump(exclude={"app_id"}, exclude_none=True))
+        }
 
 
 class InstallQueued(BaseModel):
