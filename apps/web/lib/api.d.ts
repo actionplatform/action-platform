@@ -4510,6 +4510,8 @@ export interface components {
             options: components["schemas"]["PluginOption"][];
             error?: string | null;
             checks: boolean;
+            latest: string;
+            update_available: boolean;
         };
         Plugins: {
             plugins: components["schemas"]["PluginRow"][];

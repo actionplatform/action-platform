@@ -62,6 +62,16 @@ export const projects = {
     unwrap(await client.PUT("/api/v1/projects/{project_id}/apps/{app_id}/scopes/{name}", { params: { path: { project_id: projectId, app_id: appId, name } }, body })),
   deleteScope: async (projectId: string, appId: string, name: string) =>
     unwrap(await client.DELETE("/api/v1/projects/{project_id}/apps/{app_id}/scopes/{name}", { params: { path: { project_id: projectId, app_id: appId, name } } })),
+  deployTargets: async (projectId: string, appId: string) =>
+    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets", { params: { path: { project_id: projectId, app_id: appId } } })),
+  addDeployTarget: async (projectId: string, appId: string, body: Schemas["DeployTargetRequest"]) =>
+    unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets", { params: { path: { project_id: projectId, app_id: appId } }, body })),
+  updateDeployTarget: async (projectId: string, appId: string, name: string, body: Schemas["DeployTargetRequest"]) =>
+    unwrap(await client.PUT("/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets/{name}", { params: { path: { project_id: projectId, app_id: appId, name } }, body })),
+  removeDeployTarget: async (projectId: string, appId: string, name: string) =>
+    unwrap(await client.DELETE("/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets/{name}", { params: { path: { project_id: projectId, app_id: appId, name } } })),
+  applyTargetOverlay: async (projectId: string, appId: string, name: string) =>
+    unwrap(await client.PUT("/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets/{name}/overlay", { params: { path: { project_id: projectId, app_id: appId, name } } })),
   readiness: async (projectId: string, appId: string, tag: string) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/releases/{tag}/readiness", { params: { path: { project_id: projectId, app_id: appId, tag } } })),
   checkReadiness: async (projectId: string, appId: string, tag: string, stage: string | null = null) =>
