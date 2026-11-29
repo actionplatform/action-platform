@@ -49,6 +49,7 @@ def git(*args: str, cwd: Path, expect: int = 0) -> str:
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     root = Path(tempfile.mkdtemp(prefix="ap-smoke-"))
 
     ap("--help", cwd=root)
