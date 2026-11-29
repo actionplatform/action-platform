@@ -105,7 +105,9 @@ class ResolveTest(TempCase):
 
         self.on_path(tool.parent)
         done = subprocess.run(
-            resolve(["faketool", "two"]), capture_output=True, text=True
+            resolve(["faketool", "two"]),
+            capture_output=True,
+            encoding="utf-8",
         )
 
         self.assertEqual(done.stdout.strip(), "fake two")
