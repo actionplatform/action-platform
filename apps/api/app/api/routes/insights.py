@@ -1,6 +1,6 @@
 """The organization's dashboard, an app's activity and a release's timeline."""
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 
 from app.api.dependencies import (
     CallerDep,
@@ -11,7 +11,7 @@ from app.api.dependencies import (
     project_of,
 )
 from app.schemas import insights as schemas
-from app.services.insights import InsightsService
+from app.services.insights import InsightsService, Management, audience_of
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -37,6 +37,48 @@ def dashboard(
     )
 
     return schemas.Dashboard(**data)
+
+
+@router.get("/insights")
+def insights(
+    org: OrgDep,
+    caller: CallerDep,
+    db: DbDep,
+    writes: ProjectsRepoDep,
+    scope: str = "org",
+    id: str | None = None,
+    period: int = 30,
+    section: str = "overview",
+    page: int = 1,
+    per_page: int = 25,
+) -> schemas.Insights:
+    """Overview, delivery or risk over the projects the caller sees — the organization's, or one project's with `scope=project&id=` — for the last `period` days against the `period` before; the section's table is paginated."""
+    if scope == "project":
+        if not id:
+            raise HTTPException(400, "scope=project needs id")
+
+        projects = [project_of(writes, caller, org, id)]
+    else:
+        projects = [p for p in writes.projects_of(org.id) if caller.reaches(p)]
+
+    audience = audience_of(
+        projects,
+        caller.project_role,
+        caller.is_admin(org.id) and not caller.project_id and not caller.app_id,
+        caller.app_id,
+    )
+    data = Management(db).section(
+        org.id,
+        audience,
+        scope,
+        period,
+        section,
+        page,
+        per_page,
+        projects[0].id if scope == "project" else None,
+    )
+
+    return schemas.Insights(**data)
 
 
 @router.get("/projects/{project_id}/apps/{app_id}/activity")
