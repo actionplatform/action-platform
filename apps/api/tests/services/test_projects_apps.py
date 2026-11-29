@@ -320,6 +320,45 @@ class InstallOnRegisteredAppTest(LegacyImportCase):
         self.assertEqual(self.listed(), [self.entry.id])
 
 
+class ImportedAppWithoutPlatformTest(LegacyImportCase):
+    def setUp(self):
+        super().setUp()
+        from app.repositories.workspace.source import get_registry
+        from app.services.workspace.checkout import Workspaces
+
+        self.registry = get_registry()
+        self.entry = Workspaces(self.registry).adopt(
+            self.bare.as_uri(), "legacy", require_manifest=False
+        )
+
+    def test_the_clone_stays_clean(self):
+        changes = self.client.get(f"/api/apps/{self.entry.id}/changes").json()
+
+        self.assertEqual(changes, {"files": [], "clean": True})
+        self.assertFalse((Path(self.entry.path) / "platform.toml").exists())
+
+    def test_another_spelling_of_the_url_is_the_same_app(self):
+        for spelling in (self.bare.as_uri() + "/", self.bare.as_uri() + "//"):
+            self.assertEqual(self.registry.by_url(spelling).id, self.entry.id)
+
+    def test_install_goes_onto_the_existing_app(self):
+        res = self.client.post(
+            "/api/apps",
+            json={
+                "url": self.bare.as_uri() + "/",
+                "install": {"type": "plugin", "ci": "github"},
+            },
+        )
+
+        self.assertEqual(res.status_code, 201, res.text)
+        self.assertEqual(res.json()["id"], self.entry.id)
+        self.assertEqual(
+            [a["id"] for a in self.client.get("/api/apps").json()], [self.entry.id]
+        )
+        manifest = (Path(self.entry.path) / "platform.toml").read_text(encoding="utf-8")
+        self.assertIn('type = "plugin"', manifest)
+
+
 class DraftsSurviveSyncTest(LegacyImportCase):
     def _import(self) -> str:
         return self.client.post(

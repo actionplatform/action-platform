@@ -8,9 +8,22 @@ PATH_IN_URL = re.compile(
 )
 
 
+SCP_URL = re.compile(r"^[^@/]+@([^:/]+):(.+)$")
+
+
 class GitUrl:
     def __init__(self, url: str | None) -> None:
         self.url = url or ""
+
+    @property
+    def key(self) -> str:
+        """The same for every spelling of one repository: scheme, credentials, case, a trailing slash and `.git` do not count."""
+        text = self.url.strip()
+        match = SCP_URL.match(text)
+        text = f"{match.group(1)}/{match.group(2)}" if match else text
+        text = re.sub(r"^[a-z][a-z0-9+.-]*://(?:[^@/]*@)?", "", text, flags=re.I)
+
+        return re.sub(r"(?:/+|\.git)+$", "", text).lower()
 
     @property
     def repo(self) -> str | None:
