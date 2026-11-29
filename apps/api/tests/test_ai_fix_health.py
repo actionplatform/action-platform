@@ -85,6 +85,32 @@ class CheckTest(unittest.TestCase):
         )
 
 
+class NetworkTest(unittest.TestCase):
+    def test_a_container_says_install_and_relock_reach_the_open_network(self):
+        health = check_sandbox(
+            SandboxConfig(network="ap-sandbox"),
+            run=answering(0),
+            which=lambda _: "docker",
+        )
+
+        self.assertIn("build, test and lint run with no network", health.network)
+        self.assertIn("install and relock reach the open network", health.network)
+        self.assertIn("ap-sandbox", health.network)
+        self.assertIn("not only the package registries", health.network)
+
+    def test_process_says_nothing_is_network_isolated(self):
+        health = check_sandbox(SandboxConfig(kind="process"))
+
+        self.assertTrue(health.network.startswith("not isolated"))
+
+    def test_the_network_reaches_the_settings_with_the_report(self):
+        report = json.dumps(
+            {"status": "ready", "reason": "", "isolation": "c", "network": "open"}
+        )
+
+        self.assertEqual(sandbox_status([("ai_fix", report)]).network, "open")
+
+
 class StatusTest(unittest.TestCase):
     def test_no_live_worker_taking_ai_fix_is_unavailable(self):
         for reports in ([], [("sync,deploy", READY)]):
@@ -134,7 +160,7 @@ class HeartbeatTest(GateCase):
         self.assertEqual(len(checks), 1)
         self.assertEqual(
             self.settings()["sandbox"],
-            {"status": "ready", "reason": "", "isolation": "container"},
+            {"status": "ready", "reason": "", "isolation": "container", "network": ""},
         )
 
     def test_a_worker_not_taking_ai_fix_does_not_check(self):
