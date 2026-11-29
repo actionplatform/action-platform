@@ -124,6 +124,7 @@ SHAPES.update(
         "link_app_ci": CI["link"],
         "run_ci": {"id": "7", "ref": "main"},
         "ci_log": {"text": "boom", "next_start": 4, "more": False},
+        "ci_fix_prompt": "# Fix the failed CI run #9 of orders\n",
         "ci_checks": {
             "kind": "github_actions",
             "ref": "main",
@@ -454,6 +455,13 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         ("p1", "d1", 7, "app", 10, "build", None),
         {},
     ),
+    (
+        "ci_fix_prompt",
+        {"id": "a1", "number": 7, "job": "app"},
+        "ci_fix_prompt",
+        ("p1", "d1", 7, "app", None),
+        {},
+    ),
     ("list_ci_hosts", {}, "ci_hosts", (None,), {}),
     ("test_ci_host", {"id": "c1"}, "test_ci_host", ("c1", None), {}),
     ("list_hosts", {"organization": "acme"}, "hosts", ("acme",), {}),
@@ -548,6 +556,22 @@ class RemoteToolsTest(TempCase):
             self.fake.calls[-2][1:], (("p1", "d1", None, "failure", 1, None), {})
         )
         self.assertEqual(self.fake.calls[-1][1], ("p1", "d1", 9, "app", 0, None, None))
+
+    def test_ci_fix_prompt_without_a_number_is_the_latest_failed_run(self):
+        text = self.call("ci_fix_prompt", {"id": "a1"})
+
+        self.assertIn("Fix the failed CI run", text)
+        self.assertEqual(
+            [c[0] for c in self.fake.calls[-2:]], ["ci_pipelines", "ci_fix_prompt"]
+        )
+        self.assertEqual(self.fake.calls[-1][1], ("p1", "d1", 9, "app", None))
+
+        self.fake.pipelines_empty = True
+
+        with self.assertRaises(Exception) as caught:
+            self.call("ci_fix_prompt", {"id": "a1"})
+
+        self.assertIn("no failed run", str(caught.exception))
 
     def test_ci_run_log_without_a_failed_run_says_so(self):
         self.fake.pipelines_empty = True
@@ -1046,6 +1070,7 @@ CONCERNS = {
         "get_app_ci",
         "get_ci_run_log",
         "get_ci_checks",
+        "ci_fix_prompt",
         "set_app_ci",
         "run_ci",
         "list_ci_hosts",
