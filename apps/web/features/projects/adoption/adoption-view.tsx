@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Panel, PanelBody } from "@/components/ui/panel";
 import { call } from "@/lib/call";
 import { installJob, startInstall } from "./actions";
-import { type AdoptionRow, checkBody, fixable, initialSetting, installBody, type InstallRun, plural, type Setting, selectable, type Step, toOpen } from "./model";
+import { type AdoptionRow, changeable, checkBody, fixable, type InstallApp, initialSetting, installBody, type InstallRun, plural, type Setting, selectable, type Step, toOpen } from "./model";
 import { ChooseStep, OpenStep, Results, ReviewStep, Running, SettingsStep } from "./steps";
 import { Stepper } from "./stepper";
 import { type Proposal, type Rationale, settingOf } from "./suggestion";
@@ -19,12 +19,13 @@ export function AdoptionView({ projectId, rows, canManage, options, only, ai = f
   const router = useRouter();
   const candidates = useMemo(() => rows.filter(selectable), [rows]);
   const installed = useMemo(() => rows.filter((r) => !selectable(r)), [rows]);
+  const pickable = useMemo(() => [...candidates, ...installed.filter(changeable)], [candidates, installed]);
   const defaultType = options.types.find((t) => t.id === "web")?.id ?? options.types[0]?.id ?? "web";
   const [step, setStep] = useState<Step>(1);
-  const [picked, setPicked] = useState<Set<string>>(() => new Set(candidates.filter((r) => r.state !== "failed" && (!only || r.app_id === only)).map((r) => r.app_id)));
+  const [picked, setPicked] = useState<Set<string>>(() => new Set([...candidates.filter((r) => r.state !== "failed" && (!only || r.app_id === only)), ...installed.filter((r) => changeable(r) && r.app_id === only)].map((r) => r.app_id)));
   const [edits, setEdits] = useState<Record<string, Partial<Setting>>>({});
   const [rationale, setRationale] = useState<Record<string, Rationale>>({});
-  const settings = useMemo(() => Object.fromEntries(candidates.map((r) => [r.app_id, { ...initialSetting(r, defaultType), ...edits[r.app_id] }])), [candidates, defaultType, edits]);
+  const settings = useMemo(() => Object.fromEntries(pickable.map((r) => [r.app_id, { ...initialSetting(r, defaultType), ...edits[r.app_id] }])), [pickable, defaultType, edits]);
   const [check, setCheck] = useState<Job | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [preview, setPreview] = useState<InstallRun | null>(null);
@@ -32,7 +33,9 @@ export function AdoptionView({ projectId, rows, canManage, options, only, ai = f
   const [pending, start] = useTransition();
   const running = !!job && job.status !== "done" && job.status !== "failed";
   const checking = !!check && check.status !== "done" && check.status !== "failed";
-  const chosen = useMemo(() => candidates.filter((r) => picked.has(r.app_id)), [candidates, picked]);
+  const chosen = useMemo(() => pickable.filter((r) => picked.has(r.app_id)), [pickable, picked]);
+  const already = useMemo(() => new Set(installed.filter(changeable).map((r) => r.app_id)), [installed]);
+  const entry = (id: string): InstallApp => ({ id, setting: settings[id], ...(already.has(id) ? { edited: edits[id] ?? {} } : {}) });
   const opening = useMemo(() => toOpen(preview), [preview]);
   const planned = !!preview && !running;
   const opened = !!job && !job.dryRun;
@@ -68,7 +71,7 @@ export function AdoptionView({ projectId, rows, canManage, options, only, ai = f
     setError(null);
   };
 
-  const run = (dryRun: boolean, apps: { id: string; setting: Setting }[]) => start(async () => {
+  const run = (dryRun: boolean, apps: InstallApp[]) => start(async () => {
     setError(null);
     const r = await call(() => startInstall(projectId, installBody(apps, dryRun)), (error) => ({ ok: false as const, error }), "The run may have started anyway: reload before trying again.");
     if (r.ok) setJob({ id: r.data.job, dryRun, status: "queued", result: null, error: null });
@@ -78,7 +81,7 @@ export function AdoptionView({ projectId, rows, canManage, options, only, ai = f
   const runCheck = (ids: string[]) => start(async () => {
     setError(null);
     setCheck(null);
-    const r = await call(() => startInstall(projectId, checkBody(ids, defaultType)), (error) => ({ ok: false as const, error }), "The check may have started anyway: reload before trying again.");
+    const r = await call(() => startInstall(projectId, checkBody(ids)), (error) => ({ ok: false as const, error }), "The check may have started anyway: reload before trying again.");
     if (r.ok) setCheck({ id: r.data.job, dryRun: true, status: "queued", result: null, error: null });
     else setError(r.error);
   });
@@ -103,10 +106,10 @@ export function AdoptionView({ projectId, rows, canManage, options, only, ai = f
   const forward = () => {
     if (step === 1) setStep(2);
     else if (step === 2) {
-      if (!preview) run(true, chosen.map((r) => ({ id: r.app_id, setting: settings[r.app_id] })));
+      if (!preview) run(true, chosen.map((r) => entry(r.app_id)));
       setStep(3);
     } else if (step === 3) setStep(4);
-    else run(false, opening.map((a) => ({ id: a.app_id, setting: settings[a.app_id] })));
+    else run(false, opening.map((a) => entry(a.app_id)));
   };
 
   const label = ["", "Continue to settings", "Preview plans", "Continue", `Open ${plural(opening.length, "pull request")}`][step];
@@ -134,7 +137,7 @@ export function AdoptionView({ projectId, rows, canManage, options, only, ai = f
         <>
           {running && job?.dryRun && <Running>Cloning each repository and planning the install… This page updates by itself.</Running>}
           {preview && job && <ReviewStep projectId={projectId} jobId={job.id} run={preview} />}
-          {planned && opening.length === 0 && <Panel><PanelBody className="text-sm text-secondary">Nothing to open: no app has an install to plan. Go back and change the selection.</PanelBody></Panel>}
+          {planned && opening.length === 0 && <Panel><PanelBody className="text-sm text-secondary">Nothing to open: no app has an install or a settings change to plan. Go back and change the selection or the settings.</PanelBody></Panel>}
         </>
       )}
       {step === 4 && (
