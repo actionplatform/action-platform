@@ -116,3 +116,14 @@ ignore_imports =
     app.services.ai.factory -> action_platform.providers.ai
     app.services.ai.settings -> action_platform.providers.ai
 allow_indirect_imports = True
+
+[importlinter:contract:ai-proposes-only]
+name = api: the AI context reads and proposes; it never reaches the contexts that push, release, deploy or configure
+type = forbidden
+source_modules =
+    app.services.ai
+forbidden_modules =
+    app.services.activity
+    app.services.releases
+    app.services.deployments
+    app.services.configuration
