@@ -40,6 +40,7 @@ from app.schemas import (
 from app.services.activity import ActivityService, MergeService, PushService
 from app.services.ai import AiTasks
 from app.services.ai_fix import AiFix
+from app.services.ai_fix.watch import AiFixWatch
 from app.services.ci import CiService
 from app.services.deployments import (
     AppCiRunners,
@@ -203,7 +204,10 @@ class JobHandlers:
         return ConnectionSweep(self.database, JobQueue(self.database)).run()
 
     def sync_sweep(self, payload: dict[str, Any]) -> Any:
-        return SyncSweep(self.database, JobQueue(self.database)).run()
+        queue = JobQueue(self.database)
+        done = SyncSweep(self.database, queue).run()
+
+        return {**done, "ai_fix_checks": AiFixWatch(self.database, queue).sweep()}
 
     def _host_credentials(self, ctx: JobContext) -> SourceCredentials | None:
         """The app's source host token, for jobs nobody signed — a webhook's sync, a deploy or a tear-down whose clone is gone."""

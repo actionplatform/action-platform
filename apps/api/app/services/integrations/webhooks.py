@@ -17,6 +17,7 @@ from app.core.shared.clock import now
 from app.core.shared.urls import GitUrl
 from app.repositories.projects import ProjectsRepository
 from app.repositories.workspace.registry import Registry
+from app.services.ai_fix.watch import CI_EVENTS, AiFixWatch
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.jobs import JobQueue
 from app.services.jobs.queue import SCHEDULED
@@ -87,13 +88,24 @@ class Webhooks:
         return self._queue(self._parse("github", headers, body), None)
 
     def _queue(self, delivery: Delivery, organization_id: str | None) -> dict[str, Any]:
-        if not delivery.accepted or not delivery.repo:
+        ci = delivery.event in CI_EVENTS
+
+        if not (delivery.accepted or ci) or not delivery.repo:
             return {"event": delivery.event, "repo": delivery.repo, "queued": []}
 
         queued = []
         at = now()
+        apps = self._apps_for(organization_id, delivery.repo, delivery.kind)
 
-        for app, org in self._apps_for(organization_id, delivery.repo, delivery.kind):
+        if ci:
+            AiFixWatch(self.queue.database, self.queue).delivered(
+                delivery.event, [app.id for app, _ in apps]
+            )
+
+        if not delivery.accepted:
+            return {"event": delivery.event, "repo": delivery.repo, "queued": []}
+
+        for app, org in apps:
             webhook_seen(app, at)
             self.db.commit()
             job = self.queue.enqueue(

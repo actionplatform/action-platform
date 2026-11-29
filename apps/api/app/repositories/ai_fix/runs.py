@@ -183,6 +183,54 @@ class AiFixRuns:
         self.step(row, "ci_running", head_sha[:12])
         self.db.flush()
 
+    def due(self, moment: datetime, limit: int = 100) -> list[AiFixRun]:
+        """The runs waiting on CI whose next check came."""
+        return list(
+            self.db.scalars(
+                select(AiFixRun)
+                .where(AiFixRun.status == WAITING, AiFixRun.next_check_at <= moment)
+                .order_by(AiFixRun.next_check_at)
+                .limit(limit)
+            )
+        )
+
+    def waiting_of(self, app_ids: list[str]) -> list[AiFixRun]:
+        return list(
+            self.db.scalars(
+                select(AiFixRun).where(
+                    AiFixRun.status == WAITING, AiFixRun.app_id.in_(app_ids)
+                )
+            )
+        )
+
+    def checked(self, job_id: str, head_sha: str, check_at: datetime) -> None:
+        """CI has not finished on `head_sha`: look again at `check_at`."""
+        row = self.get(job_id)
+
+        if row is None:
+            return
+
+        if head_sha and head_sha != row.head_sha:
+            row.head_sha = head_sha
+            self.step(row, "ci_running", head_sha[:12])
+
+        row.next_check_at = check_at
+        self.db.flush()
+
+    def attempting(self, job_id: str, attempt: int, why: str) -> None:
+        """CI failed: attempt `attempt` of the agent starts on the same branch."""
+        row = self.get(job_id)
+
+        if row is None:
+            return
+
+        row.status = "running"
+        row.attempt = attempt
+        row.next_check_at = None
+        row.reason = why
+        self.step(row, "attempt", f"{attempt}: {why}")
+        self.db.flush()
+
     def cancel(self, job_id: str) -> AiFixRun | None:
         """Ask a running run to stop; one waiting on CI holds no job and ends at once, its pull request left a draft."""
         row = self.get(job_id)
