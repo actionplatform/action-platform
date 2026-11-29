@@ -55,13 +55,44 @@ A person of the platform shows as their display name wherever they acted — who
 
 ## Dashboard
 
+Four tabs in the header: **Today**, **Overview**, **Delivery** and **Risk**; on a phone they scroll sideways. The tab, the period and the page of a table live in the URL (`/dashboard?tab=delivery&period=90`), so a link opens the same view. Owners, admins and maintainers open on Overview; a member whose highest team role is viewer, developer or deployer opens on Today. Anyone switches. Overview, Delivery and Risk have a **7 / 30 / 90 days** period in the header and compare it with the same number of days before.
+
+Every figure covers only the projects you see: an owner or admin every project, a member the projects of their teams; a project without a team only an owner or admin. No figure is about one person.
+
+### Today
+
 The home of an organization: four counters — apps, deployments today (and how many verified or failed), CI runs today (and how many failed), releases this week; **Deployments in progress**, every deployment still `queued` or `running` with its environment, status and the time since it started, refreshed every few seconds while one is active; the latest events across every app — releases, deployments, CI runs, pull requests — each linking to its tab; **Needs attention**, the deployment and CI failures of the day; and **CI coverage**, how many apps read a CI. "Today" starts at the viewer's local midnight (the browser's time zone, kept in the `viewer_tz` cookie). Counters and events are read from the database and cached thirty seconds on the API; the deployments in progress are read on every request. A deploy the platform's worker runs itself (`run_by = "platform"`) writes its row when it ends, so it is not listed while it runs; one run by a CI shows once its run is synced.
 
+
+### Overview
+
+- Six figures, each with the change against the previous period: **Production deploys**; **Change failure rate**, failed or rolled-back deploys over every deploy; **Lead time (median)**, from the first commit of a release to its first deploy to prod; **Time to restore**, from a failed prod deploy to the next good one on the same scope; **Open critical and high vulns**, runtime dependencies in what prod runs; **Apps on the platform**, those with `platform.toml` out of all of them (no history yet, so no change shown).
+- **Production deploys per week**, the last 12 weeks: succeeded against failed or rolled back.
+- **Needs attention**: the oldest critical vulnerabilities past their deadline, releases stalled (the last stable tag older than 7 days with commits after it), apps without CI and apps not on the platform. Each links where it is fixed.
+- **Project scorecard**, sorted by risk: health, apps, deploys, change failure rate, lead time, critical / high vulnerabilities and git-flow (the merged pull requests of the period whose branch follows git-flow and merged where the rules allow). *At risk*: a critical vulnerability past its deadline or more than 30% of changes failing. *Attention*: any critical or high open, more than 15% failing, a stalled release, or an app without CI or off the platform. *Healthy* otherwise.
+
+### Delivery
+
+- The four DORA metrics with their tier and the last 12 weeks: deploy frequency (Elite at least once a day, High at least once a week, Medium at least once a month), lead time for changes (Elite under a day, High under a week, Medium under 30 days), change failure rate (Elite up to 15%, High up to 30%, Medium up to 45%) and time to restore (Elite under an hour, High under a day, Medium under a week); anything else is Low.
+- **Where lead time goes**: the median of each stage over the pull requests of the releases deployed to prod in the period — code to PR opened, PR waiting for review (none when merged without a review), CI and merge, merge to prod deploy.
+- **Release cadence**: a dot per stable release of each project in the last 12 weeks.
+- **CI health** per app: success rate and median duration of the finished runs in the period, how many times the default branch turned red, and the open pull requests.
+
+### Risk
+
+- Vulnerabilities open in prod by severity (runtime dependencies of the release each production scope runs).
+- **Fix deadline (SLA)**: critical in 7 days, high in 30. Fixed means the tag with the fix is deployed to prod, as on the project's [Security](#the-project-page) tab. How many fixed in the period met it, how many are open and how many are past it; the age of the open ones in 0–7, 8–30, 31–90 and 90+ days.
+- **Critical and high in prod**: app, package and version, severity, days open and state — *Fix with AI running*, *PR open*, *Fixed on master, awaiting release* or *Overdue*. Package and version show for developers and above on the project's team; a viewer sees the counts and the deadlines without them.
+- **Process and governance**: apps on the platform, protected default branch, conventional commits, apps with CI, prod deploys made from a release tag, and merged pull requests with an approval. Owners and admins also get **Governance by team**, the same figures per team.
+
+Lead time, its stages and the pull requests with review come from the review data each sync reads from the code host (GitHub, GitLab, Bitbucket): when each pull request's first commit was written, when someone other than its author first reviewed it and whether anyone approved it. Until a pull request merged in the period has been read, those figures say *Collecting since* and the date the platform started collecting, never a number.
 ## Projects
 
 The organization's projects: search, sort, **Import** ([Import](#import)) and **New project**. A card shows the project's apps and team, with a menu to open the project, assign a team or delete it; the list holds only the projects you can see. **New project** picks the team that owns it: an owner or admin picks any team or none, a member only a team they maintain. A member in no team sees *You are not in a team yet* instead of the list. A project being torn down on the cloud says *Tearing down* until it is gone.
 
 ### The project page
+
+Tabs: **Apps**, **Security**, and the [Dashboard](#dashboard)'s **Overview**, **Delivery** and **Risk** over this project alone (`/projects/<id>/insights?tab=risk&period=30`).
 
 *Owned by team X* names the team that owns the project; a project with no team tells an owner or admin to assign one. A table of the project's apps: name, type, language, branch, version and repository, with a remove action per row for who may manage the project. Buttons follow your permissions on this project, which come from your role in its team. The header has **Adoption**, which opens the install pull requests for many apps at once ([Adoption](#adoption)), **Settings** and **New app**, which opens the wizard; the New app page also takes a git URL under *Add an existing repository*.
 

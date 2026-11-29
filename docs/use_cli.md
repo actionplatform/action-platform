@@ -65,6 +65,7 @@ action-platform diagnose [--target name] [--stage|--scope name]
 action-platform destroy [--target name] [--stage|--scope name] [--yes]
 action-platform deployments [--app id|name] [--sync]      # on the hosted platform: every target, what arrived at each; --sync asks the observed pipelines first
 action-platform logs <job-id> [--follow]                  # on the hosted platform: what the worker wrote for a job, live with -f
+action-platform insights [overview|delivery|risk] [--period 7|30|90] [--project id|slug] [--page n]   # on the hosted platform: the management dashboard over the projects you see, JSON
 action-platform deploy-record <target> <version> [--stage|--scope s] [--url u] [--failed] [--app id|name]   # on the hosted platform: write down a delivery made outside it
 ```
 
