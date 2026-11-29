@@ -149,7 +149,7 @@ The Planner (`services/access/planner.py`) is the one place the gate reads the d
 | `release` | `POST apps/{id}/release` (async) | `Releaser.plan → apply` on the clone, push, publish on the host |
 | `deploy` | `POST apps/{id}/deploy` (async) | `Deployer` on the tagged release with the app's identity token and the plugin options as env |
 | `deploy_step` | a `deploy` with a strategy other than plain `recreate`, then itself; `promote`, `resume`, `abort` on a deployment | the deployment's current step ([strategies](concept_deployments.md#strategies)): a wait reschedules the job for `not_before`, an operation is called on the target (after a `status` check when its worker died), the next step is queued |
-| `readiness` | after a `release` cut here, one per stage; `POST projects/{p}/apps/{a}/releases/{tag}/readiness` | `Readiness.check` at the tag with the app's identity token and env, the verdict and checks stored in `release_readiness`; `POST apps/{id}/deploy` refuses a blocked stage unless `force` |
+| `readiness` | after a `release` cut here, one per stage; `POST projects/{p}/apps/{a}/releases/{tag}/readiness` | `Readiness.check` on the files at the tag, read through the code host (`ReleaseFiles`, [no clone](#reading-a-repository-without-a-clone)), with the app's identity token and env, the verdict and checks stored in `release_readiness`; `POST apps/{id}/deploy` refuses a blocked stage unless `force` |
 | `push` | `POST apps/{id}/push` (async) | push the clone's branch, then import activity |
 | `import` | after a sync, release or push | releases and pull requests copied into the platform's tables |
 | `import_organization` | the organization import wizard (`import_github` is the earlier name, still run) | repositories, teams, people and projects from a GitHub organization, GitLab group or Bitbucket workspace |
@@ -192,6 +192,27 @@ sequenceDiagram
     L-->>W: results → job done
     U->>A: GET jobs/{id} (polled) → history row, URL
 ```
+
+## Reading a repository without a clone
+
+The worker used to keep a clone per app and check the release tag out beside it for every readiness check, deploy and release. A clone is slow to level, breaks when a tag moves or a fetch fails halfway, and costs disk per app. The code host answers most of what those jobs read, so the worker reads through its API instead, in four steps.
+
+A `RepoView` (`action_platform.core.repo_view`, exported from `action_platform.abc`) is the files of a repository at one ref: `exists(path)`, `read_text(path)`, `list(dir)`, and `materialize()` for the rare caller that needs a directory. There are three:
+
+| View | Reads | Used by |
+|---|---|---|
+| `LocalView(root)` | a directory on disk | the CLI, unchanged: every `Context` built from a path gets one |
+| `HostView(host, repo, ref, at=sha)` | the host's tree of `at` in one request, each file once, cached in memory for the job; `materialize()` unpacks the archive of `at` into a temp dir | GitHub and GitLab (`ReadsTree`: `tree`, `archive`) |
+| `CloneView(url, ref)` | a `--depth 1 --branch <ref>` clone without its `.git`, made on first use | Bitbucket, hosts without a tree API, apps without host credentials |
+
+The deploy `Context` carries the view as `ctx.files`. `ctx.repo_root` still works for a plugin that has not moved: on the platform it is deferred, and the first read of it materializes the view. A plugin that reads through `ctx.files` costs one tree request and the files it opens; one that touches `ctx.repo_root` costs the release's archive. Whatever a view puts on disk is removed when the job's block ends. The tag is resolved with `git ls-remote`, and the host reads the commit it points at, so every URL is immutable and the response cache (`ResponseStore`) answers the next job with a conditional request.
+
+| Phase | What moves off the clone | State |
+|---|---|---|
+| 1 | readiness: `ReleaseFiles.at_tag` gives the view, `ActionPlatform(files=view)` checks it | done |
+| 2 | deploy: the view at the tag is materialized from the host's archive into a temp dir, built and deployed from there, then removed; no `.git` | planned |
+| 3 | release: next version from the host's tags, changelog from compare/commits, version files committed through the contents API on a release branch with a pull request when the app's git-flow asks for one, tag and release through the API | planned |
+| 4 | the persistent clones and the registry's workspace path go; sync is `git ls-remote` and the host's API only; a one-off cleanup removes the clone volumes | planned |
 
 ## How credentials travel
 
