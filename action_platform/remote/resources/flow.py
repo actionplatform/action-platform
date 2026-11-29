@@ -14,6 +14,7 @@ from action_platform.remote.schemas import (
     Commit,
     GitflowReport,
     JobQueued,
+    MergePreview,
     PullRequestOpened,
     PullRequestPlan,
     ReleasePreview,
@@ -112,4 +113,23 @@ class FlowAPI(JobsAPI):
                 f"projects/-/apps/{id}/pull-request",
                 {"base": base, "title": title, "body": body, "draft": draft},
             ),
+        )
+
+    def merge_pr(
+        self,
+        id: str,
+        number: int,
+        dry_run: bool = True,
+        wait: float = JOB_WAIT_SECONDS,
+    ) -> MergePreview | JobQueued:
+        """A dry run answers inline with the gates and the method; a merge runs as a job on the platform's worker, followed until it ends or `wait` seconds pass."""
+        body = {"number": number, "dry_run": dry_run}
+
+        if dry_run:
+            return _as(
+                MergePreview, self._call("POST", f"projects/-/apps/{id}/merge", body)
+            )
+
+        return self._followed(
+            self._queue(f"projects/-/apps/{id}/merge", body), MergePreview, wait
         )

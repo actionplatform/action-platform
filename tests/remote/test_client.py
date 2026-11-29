@@ -377,6 +377,31 @@ class RemoteClientTest(TempCase):
         self.assertEqual((preview.next, preview.dry_run), ("1.1.0", False))
         self.assertEqual(calls[0], ("POST", "projects/-/apps/a1/release"))
 
+    def test_a_merge_runs_as_a_job_and_answers_its_preview(self):
+        merged = {
+            "number": 7,
+            "url": "https://x/pr/7",
+            "head": "feature/7-x",
+            "base": "develop",
+            "sha": "abc",
+            "method": "squash",
+            "problems": [],
+            "ok": True,
+            "dry_run": False,
+            "merged": True,
+            "merge_sha": "m1",
+        }
+        calls = self.followed({"status": "done", "result": merged})
+
+        preview = client.Remote("https://p.example", "tok").merge_pr(
+            "a1", 7, dry_run=False
+        )
+
+        self.assertEqual((preview.merged, preview.merge_sha), (True, "m1"))
+        self.assertEqual(
+            calls, [("POST", "projects/-/apps/a1/merge"), ("GET", "jobs/j1")]
+        )
+
     def test_a_sync_runs_as_a_job_and_answers_the_entry(self):
         calls = self.followed(
             {

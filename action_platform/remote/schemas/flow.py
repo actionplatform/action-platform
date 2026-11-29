@@ -47,6 +47,20 @@ class PullRequestOpened(BaseModel):
     url: str
 
 
+class MergePreview(Open):
+    number: int
+    url: str
+    head: str
+    base: str
+    sha: str
+    method: str
+    problems: list[str]
+    ok: bool
+    dry_run: bool
+    merged: bool
+    merge_sha: str | None = None
+
+
 class ReleasePlan(BaseModel):
     current: str
     next: str

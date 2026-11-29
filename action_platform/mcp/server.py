@@ -78,7 +78,9 @@ sync_app before auditing, editing or releasing so the clone is current.
 Work follows git-flow: start_branch, then write_manifest / set_cloud /
 add_service, then commit_changes (which can create the branch and open the
 pull request in one call), or propose_pull_request + open_pull_request.
-Protected branches refuse direct commits.
+merge_pull_request merges it once CI is green, the reviews are in, it is
+not a draft and git-flow passes; it needs app.release and defaults to a
+dry run. Protected branches refuse direct commits.
 
 release and deploy default to dry runs: show the user what would happen,
 then call again with dry_run=false. Stable versions come only from
