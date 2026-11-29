@@ -1,6 +1,6 @@
 export { AppHeader } from "./app-header";
 export { AppErrorState, NotInstalledBanner } from "./app-states";
-export { ContextPromptButton } from "./context-prompt";
+export { AppContextButton } from "./app-context-prompt";
 export { CommitsCard } from "./commits-card";
 export { DangerIcon, DeleteAppDialog } from "./delete-app-dialog";
 export { DeleteRepositoryOption } from "./delete-repository-option";
