@@ -1,3 +1,9 @@
+## v0.52.0 — 2026-11-29
+
+### Features
+- **core:** staged file tools for an agent that runs nothing, label a pull request and mark a draft ready for review through the host API (#1183, #1195, #1184, #1198)
+- **mcp:** `fix_with_ai` describes CI mode and `ai_fix_run` reads a run (#1186, #1204)
+
 ## v0.51.0 — 2026-11-29
 
 ### Bug Fixes
