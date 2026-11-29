@@ -16,8 +16,8 @@ dependencies = [
   "cryptography>=50",
   "sentry-sdk[fastapi]>=2.0",
   "typer>=0.15",
-  "apx-aws-lambda>=1.5.1",
-  "apx-dokploy>=0.7.0",
+  "apx-aws-lambda>=1.6.0",
+  "apx-dokploy>=0.7.2",
   "apx-jenkins>=0.2.2",
   "apx-sentry>=0.2.0",
 ]

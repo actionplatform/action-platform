@@ -94,14 +94,14 @@ trio = ["trio (>=0.32.0)"]
 
 [[package]]
 name = "apx-aws-lambda"
-version = "1.5.1"
+version = "1.6.0"
 description = "AWS Lambda for Action Platform: the aws/lambda deploy target (SAM) with its overlay, and tools to read stacks and functions."
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "apx_aws_lambda-1.5.1-py3-none-any.whl", hash = "sha256:422e6544970d58f0c5e0996165d36ec50ed02d5c7fc7af8ec6981455e9c5f2ef"},
-    {file = "apx_aws_lambda-1.5.1.tar.gz", hash = "sha256:6d2cf81a2347c6bc4e88156ae59150412ade0242aba161ad2455eef3d233f8d3"},
+    {file = "apx_aws_lambda-1.6.0-py3-none-any.whl", hash = "sha256:c43fc3e1194d34a6048b28e2aef40d46e560f338dee090300f4a82e5d30d0cae"},
+    {file = "apx_aws_lambda-1.6.0.tar.gz", hash = "sha256:966405ec4f478c894bb9d2ada5567dcf4bf704dc56b7aa9776f19a7f40e35e6f"},
 ]
 
 [package.dependencies]
@@ -114,14 +114,14 @@ dev = ["action-platform[mcp]", "pytest (>=8)", "ruff (>=0.6)"]
 
 [[package]]
 name = "apx-dokploy"
-version = "0.7.0"
+version = "0.7.2"
 description = "Dokploy for Action Platform: the dokploy deploy target (a Docker image the CI publishes, pulled by Dokploy), its overlay, readiness checks, and tools to read projects, applications and deployments."
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "apx_dokploy-0.7.0-py3-none-any.whl", hash = "sha256:bc50364f1d9c950c056442b2f556e0ff60e0f0feb5d5b2cb761db84d28415da6"},
-    {file = "apx_dokploy-0.7.0.tar.gz", hash = "sha256:01447c1fb72aaa681eeb4be01f2a533024ef3dd054f6fd236672227d5a732c0d"},
+    {file = "apx_dokploy-0.7.2-py3-none-any.whl", hash = "sha256:b52d527520b7012e81615d220f1c6239ca69269affd068ab41c2d59e392da2e0"},
+    {file = "apx_dokploy-0.7.2.tar.gz", hash = "sha256:291b6c84f3faa2f251db47b57a3fd996f7e8c915898f5fe6143ab85a82392d22"},
 ]
 
 [package.dependencies]
@@ -3566,4 +3566,4 @@ packaging = ">=24.0"
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "b95dc4e153d6a92407c1060d20e6a8ecb99d907520c03d7ea5fd3ac83466adf4"
+content-hash = "93bcfa79b3907e18431419a84b11b1cce78e75d40f6ec021b88709c4af846466"
