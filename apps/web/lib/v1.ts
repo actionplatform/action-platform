@@ -1,5 +1,6 @@
 import type { Schemas } from "./api";
 import { serviceAccess } from "./api/access";
+import { ai } from "./api/ai";
 import { instance } from "./api/instance";
 import { integrations } from "./api/integrations";
 import { jobs } from "./api/jobs";
@@ -20,6 +21,7 @@ export type ReleaseRow = Schemas["ReleaseRow"];
 export type PullRequestRow = Schemas["PullRequestRow"];
 export type InstanceHealthRow = Schemas["InstanceHealthOut"];
 export type JobRow = Schemas["JobOut"];
+export type AiSettingsRow = Schemas["AiSettingsView"];
 export type CiHostRow = Schemas["CiHostRow"];
 export type CiRunRow = Schemas["CiRunRow"];
 export type CiRunsRow = Schemas["CiRuns"];
@@ -37,4 +39,4 @@ export type AccessWho = Schemas["Who"];
 export type AccessPlan = Schemas["Plan"];
 export type AccessChange = Schemas["Change"];
 
-export const v1 = { ...organization, ...projects, ...integrations, ...instance, ...jobs, ...serviceAccess, ...rollout };
+export const v1 = { ...ai, ...organization, ...projects, ...integrations, ...instance, ...jobs, ...serviceAccess, ...rollout };

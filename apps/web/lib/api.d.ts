@@ -671,6 +671,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ai_settings_api_v1_settings_ai_get"];
+        put: operations["set_ai_settings_api_v1_settings_ai_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/ai/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["remove_ai_key_api_v1_settings_ai_key_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/template-sources": {
         parameters: {
             query?: never;
@@ -3521,6 +3553,39 @@ export interface components {
             branch?: string | null;
             pull_request?: components["schemas"]["AdoptionPullRequest"] | null;
             checked_at?: string | null;
+        };
+        AiProviderInfo: {
+            name: string;
+            models: string[];
+            default_model: string;
+        };
+        AiSettingsUpdate: {
+            enabled: boolean;
+            provider: string;
+            model: string;
+            monthly_token_limit: number;
+            api_key?: string | null;
+        };
+        AiSettingsView: {
+            enabled: boolean;
+            available: boolean;
+            provider: string;
+            model: string;
+            effective_model: string;
+            has_key: boolean;
+            key_hint?: string | null;
+            monthly_token_limit: number;
+            usage: components["schemas"]["AiUsageInfo"];
+            providers: components["schemas"]["AiProviderInfo"][];
+            updated_by?: string | null;
+            updated_at?: string | null;
+        };
+        AiUsageInfo: {
+            month: string;
+            input_tokens: number;
+            output_tokens: number;
+            calls: number;
+            total: number;
         };
         AppActivity: {
             events: components["schemas"]["Event"][];
@@ -7075,6 +7140,97 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ai_settings_api_v1_settings_ai_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettingsView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_ai_settings_api_v1_settings_ai_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiSettingsUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettingsView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_ai_key_api_v1_settings_ai_key_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiSettingsView"];
+                };
             };
             422: {
                 headers: {

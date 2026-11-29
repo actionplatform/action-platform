@@ -1,13 +1,14 @@
 import { PageHeader } from "@/components/layout/page";
 import { PageTabs, pickTab, type PageTab } from "@/components/layout/page-tabs";
 import { requireOrg } from "@/lib/session";
-import { GeneralSection, GitRulesSection } from "./general-section";
+import { AiSection, GeneralSection, GitRulesSection } from "./general-section";
 
 export const dynamic = "force-dynamic";
 
 const TABS: PageTab[] = [
   { id: "general", label: "General" },
   { id: "git-rules", label: "Git rules" },
+  { id: "ai", label: "AI" },
 ];
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
@@ -16,9 +17,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title="Settings" description="The organization itself: its name, the identity commits are made with, and the git-flow rules." />
+      <PageHeader title="Settings" description="The organization itself: its name, the identity commits are made with, the git-flow rules and AI." />
       <PageTabs label="Settings" tabs={TABS} active={tab} />
-      {tab === "git-rules" ? <GitRulesSection /> : <GeneralSection />}
+      {tab === "git-rules" ? <GitRulesSection /> : tab === "ai" ? <AiSection /> : <GeneralSection />}
     </>
   );
 }

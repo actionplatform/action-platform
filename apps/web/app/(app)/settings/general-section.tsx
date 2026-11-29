@@ -3,6 +3,7 @@ import { v1 } from "@/lib/v1";
 import { gitAuthorOf } from "@/lib/org-settings";
 import { requireOrg } from "@/lib/session";
 import { DeleteOrganizationCard, GitflowCard, IdentityCard, OrganizationCard } from "@/features/organization";
+import { AiSettingsCard } from "@/features/ai";
 import { ProtectionDefaultCard } from "@/features/protection";
 import { protectionDefaultOf } from "@/lib/protection";
 
@@ -33,6 +34,18 @@ export async function GitRulesSection() {
     <div className="space-y-5">
       <GitflowCard rules={rules} />
       <ProtectionDefaultCard initial={protectionDefault} canManage={canManage} />
+    </div>
+  );
+}
+
+export async function AiSection() {
+  const { session } = await requireOrg();
+  const canManage = !!session.grants["org.manage"];
+  const settings = await v1.aiSettings().catch(() => null);
+
+  return (
+    <div className="space-y-5">
+      <AiSettingsCard initial={settings} canManage={canManage} />
     </div>
   );
 }
