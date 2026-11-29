@@ -74,6 +74,7 @@ from app.services.protection import ProtectionService, ProtectionSweep
 from app.services.releases import (
     ReadinessRequests,
     ReadinessService,
+    ReleaseNotesService,
     ReleasesService,
     ReleaseStore,
     tag_of,
@@ -227,9 +228,21 @@ class JobHandlers:
         ctx = self.context(payload)
         request = ReleaseRequest(**ctx.body)
         identity = AppIdentity(self.database, self.sealer, settings.api.public_url)
+        describe = (
+            None
+            if request.dry_run
+            else ReleaseNotesService(
+                self.database, self.sealer, self.registry
+            ).describer(
+                ctx.organization,
+                ctx.app,
+                request.credentials,
+                self.registry.get(ctx.registry_id).url,
+            )
+        )
         result = ReleasesService(
             self.registry, identity=identity.minter(ctx.organization, ctx.app)
-        ).release(ctx.registry_id, request)
+        ).release(ctx.registry_id, request, describe)
 
         if not request.dry_run and ctx.app is not None:
             self._record_release(ctx, request, result, payload.get("user_id"))

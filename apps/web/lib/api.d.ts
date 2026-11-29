@@ -1743,6 +1743,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/releases/{tag}/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["apply_release_notes_api_v1_projects__project_id__apps__app_id__releases__tag__notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/apps/{app_id}/scopes": {
         parameters: {
             query?: never;
@@ -5232,6 +5248,16 @@ export interface components {
             subject: string;
             prerelease: boolean;
             latest: boolean;
+        };
+        ReleaseNotesApplied: {
+            tag: string;
+            url?: string | null;
+            body: string;
+            dry_run: boolean;
+        };
+        ReleaseNotesApply: {
+            job_id: string;
+            dry_run: boolean;
         };
         ReleasePage: {
             items: components["schemas"]["ReleaseRow"][];
@@ -9883,6 +9909,43 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ReadinessPromptView"];
                     "text/markdown": unknown;
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_release_notes_api_v1_projects__project_id__apps__app_id__releases__tag__notes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                tag: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReleaseNotesApply"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReleaseNotesApplied"];
                 };
             };
             422: {
