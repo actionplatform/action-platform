@@ -1,3 +1,8 @@
+## v0.56.0 — 2026-11-29
+
+### Bug Fixes
+- **web:** the generated API types drop the app push route that always answered 409 (#616, #1017)
+
 ## v0.55.0 — 2026-11-28
 
 ### Features
