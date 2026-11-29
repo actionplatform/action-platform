@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { AdoptionPromptButton } from "./adoption-prompt";
-import { type AdoptionRow, fixable, type InstallResult, type InstallRun, plural, type Setting, stateLabel } from "./model";
+import { type AdoptionRow, checkedAgo, fixable, type InstallResult, type InstallRun, plural, type Setting, stateLabel } from "./model";
 
 export const CI = [
   { value: "", label: "Detect CI" },
@@ -51,7 +51,7 @@ export function ChooseStep({ projectId, rows, installed, picked, canManage, chec
                     <Link href={`/projects/${projectId}/apps/${r.app_id}`} className="hover:underline underline-offset-4">{r.name}</Link>
                     <Badge tone={state.tone} className="max-w-full truncate" title={state.label}>{state.label}</Badge>
                   </div>
-                  <div className="mt-0.5 text-[13px] text-secondary">{[r.language && `language ${r.language}`, r.ci && `CI ${r.ci}`, r.version && `version ${r.version}`].filter(Boolean).join(" · ") || "Not checked yet"}</div>
+                  <div className="mt-0.5 text-[13px] text-secondary">{[r.language && `language ${r.language}`, r.ci && `CI ${r.ci}`, r.version && `version ${r.version}`].filter(Boolean).join(" · ") || "Not checked yet"}{checkedAgo(r.checked_at) && <span suppressHydrationWarning> · {checkedAgo(r.checked_at)}</span>}</div>
                 </div>
                 {canManage && <Button variant="ghost" size="sm" disabled={checking} aria-label={`Check ${r.name} again`} onClick={() => onCheck([r.app_id])}>Check</Button>}
               </li>
@@ -71,6 +71,7 @@ export function ChooseStep({ projectId, rows, installed, picked, canManage, chec
                     <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
                       <Link href={`/projects/${projectId}/apps/${r.app_id}`} className="hover:underline underline-offset-4">{r.name}</Link>
                       <Badge tone={state.tone} className="max-w-full truncate" title={state.label}>{state.label}</Badge>
+                      {checkedAgo(r.checked_at) && <span className="text-[13px] font-normal text-secondary" suppressHydrationWarning>{checkedAgo(r.checked_at)}</span>}
                       {r.pull_request?.url && <a href={r.pull_request.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] text-secondary hover:text-foreground"><ExternalLink className="size-3.5" strokeWidth={1.75} aria-hidden="true" />Pull request</a>}
                     </div>
                   </div>

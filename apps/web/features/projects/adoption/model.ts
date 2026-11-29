@@ -85,6 +85,18 @@ export function checkBody(ids: string[], type: string): Schemas["ProjectInstallR
   return { apps: ids.map((app_id) => ({ app_id, type })), type, code: "platform", dry_run: true };
 }
 
+export function checkedAgo(checkedAt: string | null | undefined, now: number = Date.now()): string | null {
+  if (!checkedAt) return null;
+  const seconds = Math.max(0, Math.round((now - new Date(checkedAt).getTime()) / 1000));
+  if (Number.isNaN(seconds)) return null;
+  if (seconds < 60) return "checked just now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `checked ${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `checked ${hours} h ago`;
+  return `checked ${Math.floor(hours / 24)} d ago`;
+}
+
 export function plural(count: number, one: string, many = `${one}s`): string {
   return `${count} ${count === 1 ? one : many}`;
 }

@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdoptionView } from "./adoption-view";
-import { type AdoptionRow, stateLabel, toOpen } from "./model";
+import { type AdoptionRow, checkedAgo, stateLabel, toOpen } from "./model";
 
 const plan = (extra: Record<string, unknown> = {}) => ({ type: "web", language: "python", ci: "github", detected_ci: [], created: ["platform.toml"], kept: ["pyproject.toml"], warnings: [], version: "1.4.0", version_source: "tag v1.4.0", base: "main", branch: "chore/platform", ...extra });
 const result = (name: string, extra: Record<string, unknown> = {}) => ({ app_id: `a-${name}`, name, state: "missing", skipped: false, reason: null, pull_request: null, plan: plan(), ...extra });
@@ -32,6 +32,17 @@ describe("stateLabel", () => {
     expect(stateLabel(rows[2]).label).toBe("failed: unknown language: pick one");
     expect(stateLabel(rows[3]).label).toBe("installed");
     expect(stateLabel(rows[4]).label).toBe("not checked");
+  });
+});
+
+describe("checkedAgo", () => {
+  const now = Date.parse("2026-11-29T12:00:00Z");
+  it("says how long ago, in the coarsest unit that fits", () => {
+    expect(checkedAgo(null, now)).toBeNull();
+    expect(checkedAgo("2026-11-29T11:59:40Z", now)).toBe("checked just now");
+    expect(checkedAgo("2026-11-29T11:55:00Z", now)).toBe("checked 5 min ago");
+    expect(checkedAgo("2026-11-29T09:00:00Z", now)).toBe("checked 3 h ago");
+    expect(checkedAgo("2026-11-27T12:00:00Z", now)).toBe("checked 2 d ago");
   });
 });
 
@@ -67,6 +78,12 @@ describe("AdoptionView", () => {
     startInstall.mockClear();
     installJob.mockReset();
     installJob.mockResolvedValue({ ok: true, data: { status: "queued", result: null, error: null } });
+  });
+
+  it("shows when an app was last checked, in the list and in the installed section", () => {
+    const at = new Date(Date.now() - 5 * 60_000).toISOString();
+    view({ rows: [row("shop", "missing", { checked_at: at }), row("done", "installed", { checked_at: at })] });
+    expect(screen.getAllByText(/checked 5 min ago/)).toHaveLength(2);
   });
 
   it("keeps installed and PR-open apps in their own section, each with a check", () => {
