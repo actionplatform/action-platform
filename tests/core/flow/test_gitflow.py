@@ -2,17 +2,11 @@
 
 from __future__ import annotations
 
-import os
-import subprocess
 import unittest
-from pathlib import Path
 
-import action_platform
 from action_platform.core.flow import gitflow
 from action_platform.core.flow.workflow import GitFlow
 from tests.support import TempCase, git, git_repo, repo_with_origin
-
-HOOK = Path(action_platform.__file__).parent / "hooks" / "gitflow.sh"
 
 
 class RulesTest(unittest.TestCase):
@@ -154,19 +148,3 @@ class AuditBehindTest(TempCase):
         git(self.repo, "fetch", "-q", "origin")
 
         self.assertEqual(GitFlow(self.repo).audit().behind, [])
-
-
-@unittest.skipIf(os.name == "nt", "the shell hooks run under bash on POSIX runners")
-class HookTargetTest(TempCase):
-    def target(self, head: str, base: str, has_develop: str = "true") -> int:
-        return subprocess.run(
-            ["bash", str(HOOK), "target", head, base],
-            env={**os.environ, "AP_HAS_DEVELOP": has_develop},
-            capture_output=True,
-        ).returncode
-
-    def test_a_sync_branch_merges_into_develop_only(self):
-        self.assertEqual(self.target("chore/sync-master-0.69.0", "develop"), 0)
-        self.assertEqual(self.target("chore/sync-master-0.69.0", "master"), 1)
-        self.assertEqual(self.target("chore/sync-main-abc1234", "main", "false"), 1)
-        self.assertEqual(self.target("chore/12-docs", "develop"), 0)

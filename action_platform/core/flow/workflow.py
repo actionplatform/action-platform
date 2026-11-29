@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-import shutil
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -14,14 +13,12 @@ from action_platform.core.config import Config
 from action_platform.core.context import PRRef
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.files import CONFIG_FILE
-from action_platform.core.flow import gitflow as rules
+from action_platform.core.flow import gitflow as rules, hooks
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.flow.sync import behind
 from action_platform.core.release import changelog
 from action_platform.core.wiring import Wiring, slot, wired
 
-HOOK_MARK = "# action-platform hook"
-HOOK_NAMES = ("pre-commit", "commit-msg", "pre-push")
 MAX_BUNDLE_BYTES = 1_400_000
 
 
@@ -439,7 +436,7 @@ class GitFlow:
         return Pushed(branch=head, commits=commits, created=False)
 
     def install_hooks(self) -> HooksReport:
-        """Install the bundled hooks where git looks for them, keeping any hook the user already had: it is renamed to <name>.pre-action-platform and still runs after ours."""
+        """Write the hook shims where git looks for them, keeping any hook the user already had: it is renamed to <name>.pre-action-platform and still runs after ours."""
         if not self.repo.exists():
             return HooksReport(installed=False)
 
@@ -448,14 +445,13 @@ class GitFlow:
         if target is None:
             return HooksReport(installed=False, skipped=skipped)
 
-        source = Path(__file__).resolve().parents[2] / "hooks"
         target.mkdir(parents=True, exist_ok=True)
         report = HooksReport(installed=True, directory=target)
 
-        for name in HOOK_NAMES:
+        for name in hooks.NAMES:
             dest = target / name
 
-            if dest.exists() and HOOK_MARK not in dest.read_text(
+            if dest.exists() and hooks.MARK not in dest.read_text(
                 errors="replace", encoding="utf-8"
             ):
                 keep = target / f"{name}.pre-action-platform"
@@ -465,11 +461,16 @@ class GitFlow:
                     keep.chmod(0o755)
                     report.preserved.append(name)
 
-            shutil.copy2(source / name, dest)
+            dest.write_text(hooks.shim(name), encoding="utf-8", newline="\n")
             dest.chmod(0o755)
 
-        shutil.copy2(source / "gitflow.sh", target / "gitflow.sh")
-        (target / "gitflow.sh").chmod(0o755)
+        for name in hooks.LEGACY:
+            legacy = target / name
+
+            if legacy.is_file() and hooks.LEGACY_MARK in legacy.read_text(
+                errors="replace", encoding="utf-8"
+            ):
+                legacy.unlink()
 
         return report
 

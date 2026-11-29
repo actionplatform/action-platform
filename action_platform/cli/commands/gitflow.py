@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import typer
 from rich.console import Console
 
 from action_platform.core.exception import ActionPlatformError
-from action_platform.core.flow import gitflow
+from action_platform.core.flow import gitflow, hooks
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.wiring import wired
 
 console = Console()
@@ -126,4 +128,28 @@ def check(
     if problem:
         typer.echo(f"::error::{problem}", err=True)
 
+        raise typer.Exit(code=1)
+
+
+def hook(
+    name: str = typer.Argument(..., help=", ".join(hooks.NAMES)),
+    values: list[str] = typer.Argument(None, help="The arguments git passed the hook"),
+) -> None:
+    """What a git hook shim runs: the hook's git-flow checks on the repository in the working directory."""
+    values = list(values or [])
+    repo = Repository(Path.cwd())
+
+    if name == "pre-commit":
+        problems = hooks.pre_commit(repo)
+    elif name == "commit-msg":
+        problems = hooks.commit_msg(repo, values[0] if values else "")
+    elif name == "pre-push":
+        problems = hooks.pre_push(repo, sys.stdin)
+    else:
+        raise ActionPlatformError(f"unknown hook {name!r}: {', '.join(hooks.NAMES)}")
+
+    for problem in problems:
+        typer.echo(f"::error::{problem}", err=True)
+
+    if problems:
         raise typer.Exit(code=1)
