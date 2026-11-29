@@ -146,7 +146,7 @@ The Planner (`services/access/planner.py`) is the one place the gate reads the d
 | Kind | Queued by | Handler does |
 |---|---|---|
 | `sync` | `POST apps/{id}/sync` (async) | `git ls-remote`, and when a ref moved the snapshot from the host's API (`ReadsRepository`) with the drafts laid over it — no clone; a host without it, or one that fails, fetches the clone instead — then import the host's activity |
-| `release` | `POST apps/{id}/release` (async) | `Releaser.plan → apply` on the clone, push, publish on the host |
+| `release` | `POST apps/{id}/release` (async) | `HostReleaser` through the code host ([no clone](#reading-a-repository-without-a-clone)), else `Releaser.plan → apply` on a clone of the branch made for the job, push, publish on the host |
 | `deploy` | `POST apps/{id}/deploy` (async) | `Deployer` on the tagged release, read through the code host ([no clone](#reading-a-repository-without-a-clone)), with the app's identity token and the plugin options as env |
 | `deploy_step` | a `deploy` with a strategy other than plain `recreate`, then itself; `promote`, `resume`, `abort` on a deployment | the deployment's current step ([strategies](concept_deployments.md#strategies)): a wait reschedules the job for `not_before`, an operation is called on the target (after a `status` check when its worker died), the next step is queued |
 | `readiness` | after a `release` cut here, one per stage; `POST projects/{p}/apps/{a}/releases/{tag}/readiness` | `Readiness.check` on the files at the tag, read through the code host (`ReleaseFiles`, [no clone](#reading-a-repository-without-a-clone)), with the app's identity token and env, the verdict and checks stored in `release_readiness`; `POST apps/{id}/deploy` refuses a blocked stage unless `force` |
@@ -210,7 +210,7 @@ The deploy `Context` carries the view as `ctx.files`. `ctx.repo_root` still work
 |---|---|---|
 | 1 | readiness: `ReleaseFiles.at_tag` gives the view, `ActionPlatform(files=view)` checks it | done |
 | 2 | deploy: `DeploymentsService` ships the view at the tag; a target that builds reads `ctx.repo_root`, which unpacks the host's archive into a temp dir, removed after the job; no `.git`, which no built-in target or first-party plugin needs | done |
-| 3 | release: next version from the host's tags, changelog from compare/commits, version files committed through the contents API on a release branch with a pull request when the app's git-flow asks for one, tag and release through the API | planned |
+| 3 | release: `HostReleaser` takes the next version from the tags `git ls-remote` lists, the changelog from the host's compare (commits when the app was never tagged), bumps the version files in the view's archive with the code a local release runs and commits them through the host's git data (GitHub) or commits API (GitLab) on the branch; a protected branch gets `release/<version>` and a pull request back instead; the tag and the release go through the API. A host without those APIs (Bitbucket), an app without host credentials or a repository with components releases on a clone made for that release and deleted after it | done |
 | 4 | the persistent clones and the registry's workspace path go; sync is `git ls-remote` and the host's API only; a one-off cleanup removes the clone volumes | planned |
 
 ## How credentials travel
