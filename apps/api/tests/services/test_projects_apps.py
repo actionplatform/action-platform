@@ -359,6 +359,28 @@ class ImportedAppWithoutPlatformTest(LegacyImportCase):
         self.assertIn('type = "plugin"', manifest)
 
 
+class ManifestInTheRepositoryWinsTest(LegacyImportCase):
+    def test_a_branch_without_it_gets_the_one_of_the_default_branch(self):
+        from app.repositories.workspace.source import get_registry
+        from app.services.workspace.checkout import Workspaces
+
+        git(self.bare, "branch", "before")
+        manifest = '[project]\nname = "legacy"\ntype = "plugin"\nlanguage = "python"\n'
+        (self.bare / "platform.toml").write_text(manifest, encoding="utf-8")
+        git(self.bare, "add", "-A")
+        git(self.bare, "commit", "-q", "-m", "chore: install platform")
+
+        registry = get_registry()
+        entry = Workspaces(registry).adopt(self.bare.as_uri(), "legacy")
+        registry.set_branch(entry.id, "before")
+
+        self.client.get(f"/api/apps/{entry.id}/changes")
+
+        written = (Path(entry.path) / "platform.toml").read_text(encoding="utf-8")
+        self.assertIn('type = "plugin"', written)
+        self.assertNotIn('type = "web"', written)
+
+
 class DraftsSurviveSyncTest(LegacyImportCase):
     def _import(self) -> str:
         return self.client.post(

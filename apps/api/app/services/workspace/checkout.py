@@ -335,9 +335,18 @@ class Workspaces:
 
     @staticmethod
     def ensure_platform(entry: Entry, root: Path) -> list[str]:
-        """A clone that lost `platform.toml` (a branch from before the platform) gets the platform files back, uncommitted, so the app never shows an error for something the platform can fix itself."""
+        """A clone that lost `platform.toml` (a branch from before the platform) gets it back, uncommitted — the manifest of the default branch when the repository has one, else a fresh install — so the app never shows an error for something the platform can fix itself."""
         if (root / CONFIG_FILE).exists() or not (root / ".git").exists():
             return []
+
+        shown = Repository(root).attempt(
+            ["show", f"origin/{entry.default_branch}:{CONFIG_FILE}"]
+        )
+
+        if shown.returncode == 0 and shown.stdout.strip():
+            (root / CONFIG_FILE).write_text(shown.stdout, encoding="utf-8")
+
+            return [CONFIG_FILE]
 
         try:
             plan = install(root, type_="web", name=entry.name)
