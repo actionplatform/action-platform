@@ -411,3 +411,83 @@ def test_a_failed_workflow_fails_a_kind_with_no_provider(tmp_path, monkeypatch):
 
     assert result.ok is False
     assert "failure" in result.error
+
+
+class MemoryJournal:
+    def __init__(self, runs=None, stopping=False):
+        self.runs = dict(runs or {})
+        self.stopping = stopping
+
+    def known(self, target):
+        return self.runs.get(target)
+
+    def started(self, target, run):
+        self.runs[target] = run
+
+    def wait(self, seconds):
+        return self.stopping
+
+
+def test_the_journal_holds_the_run_with_its_number_once_known(tmp_path, monkeypatch):
+    from action_platform.runtime import dispatch
+
+    monkeypatch.setattr("action_platform.providers.deploy.dispatched.POLL_SECONDS", 0)
+    journal = MemoryJournal()
+    target = jenkins_config([FakeJenkins(["running", "failure"])]).dispatched()[0]
+
+    with dispatch.journal(journal):
+        result = target.deploy(context(tmp_path))
+
+    run = journal.runs["lambda-prod"]
+    assert (run["ref"], run["number"], run["tag"]) == ("queue:9", 31, "v1.2.0")
+    assert run["url"] == "https://ci.acme.io/job/team/job/app-prod/31/"
+    assert result.ok is False
+
+
+def test_a_run_the_journal_holds_is_followed_without_starting_another(
+    tmp_path, monkeypatch
+):
+    from action_platform.runtime import dispatch
+
+    monkeypatch.setattr("action_platform.providers.deploy.dispatched.POLL_SECONDS", 0)
+
+    class Known(FakeJenkins):
+        def run_of(self, job, ref):
+            raise NotImplementedError
+
+        def run(self, job, number):
+            return Run(number=number, status="failure", url="https://ci/31/")
+
+    runner = Known(["running"], waits=0)
+    journal = MemoryJournal(
+        {
+            "lambda-prod": {
+                "ref": "queue:9",
+                "tag": "v1.2.0",
+                "since": datetime.now(timezone.utc).isoformat(),
+                "number": 31,
+                "url": "https://ci/31/",
+            }
+        }
+    )
+    target = jenkins_config([runner]).dispatched()[0]
+
+    with dispatch.journal(journal):
+        result = target.deploy(context(tmp_path))
+
+    assert runner.started == []
+    assert (result.ok, result.url) == (False, "https://ci/31/")
+
+
+def test_a_shutdown_suspends_the_follow_and_leaves_the_run_in_the_journal(tmp_path):
+    import pytest
+
+    from action_platform.runtime import dispatch
+
+    journal = MemoryJournal(stopping=True)
+    target = jenkins_config([FakeJenkins(["running"], waits=0)]).dispatched()[0]
+
+    with dispatch.journal(journal), pytest.raises(dispatch.Suspended):
+        target.deploy(context(tmp_path))
+
+    assert journal.runs["lambda-prod"]["number"] == 31

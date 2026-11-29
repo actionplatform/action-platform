@@ -14,6 +14,7 @@ A job that takes the release as a parameter (`version_parameter`, a CI server's 
 from __future__ import annotations
 
 import time
+from collections.abc import Callable
 from dataclasses import replace
 from datetime import datetime, timezone
 
@@ -36,6 +37,7 @@ from action_platform.core.targets import EMBEDDED_EXECUTORS
 from action_platform.providers.deploy.pipeline_published import (
     PipelinePublishedTarget,
 )
+from action_platform.runtime import dispatch
 from action_platform.runtime.logging import logger
 
 FINAL = ("success", "failure", "unstable", "aborted")
@@ -92,31 +94,29 @@ class DispatchedTarget(DeployTarget):
         return ref, {"version": ctx.next_version, "registry": self.registry(ctx)}
 
     def deploy(self, ctx: Context) -> DeployResult:
+        """Start the job on the release and follow its run; a run the journal already holds for this target is followed again instead of starting another."""
         ref = ctx.tag or f"v{ctx.next_version}"
         registry = self.registry(ctx)
-        on, params = self.parameters(ctx, ref)
-        logger.info(
-            "dispatch %s on %s (%s) version=%s registry=%s scope=%s",
-            self.job,
-            ref,
-            self.runner.name,
-            ctx.next_version,
-            registry,
-            ctx.stage,
-        )
-        started = datetime.now(timezone.utc)
+        journal = dispatch.current()
+        known = journal.known(self.name) if journal else None
+        timeout = int(ctx.env.get("AP_DISPATCH_TIMEOUT", TIMEOUT_SECONDS))
 
         try:
-            ref_ = self.runner.start(self.job, on, params)
+            entry = dict(known) if known else self._start(ctx, ref, registry, journal)
             run = self.follow(
-                ref_,
-                ref,
-                started,
-                int(ctx.env.get("AP_DISPATCH_TIMEOUT", TIMEOUT_SECONDS)),
+                self._ref(entry, bool(known)),
+                str(entry.get("tag") or ref),
+                datetime.fromisoformat(entry["since"]),
+                timeout,
+                lambda found: self._located(journal, entry, found),
             )
         except (ProviderError, DeployError) as e:
             return DeployResult(
-                ok=False, target=self.name, version=ctx.next_version, error=str(e)
+                ok=False,
+                target=self.name,
+                version=ctx.next_version,
+                url=(known or {}).get("url"),
+                error=str(e),
             )
 
         if run.status != "success":
@@ -145,8 +145,75 @@ class DispatchedTarget(DeployTarget):
             else f"the run succeeded but {ctx.next_version} is not at {self.name}",
         )
 
-    def follow(self, ref: RunRef, tag: str, since: datetime, timeout: int) -> Run:
-        """The run `ref` points at, polled until it ends. A dispatch that returns no run id (GitHub) is found among the job's runs started on `tag` after `since`; each stage of the run is logged as it changes."""
+    def _start(
+        self,
+        ctx: Context,
+        ref: str,
+        registry: str,
+        journal: dispatch.Journal | None,
+    ) -> dict:
+        """Start the run and store it in the journal: the runner, the job, what `start` answered, the tag and when, its number once known."""
+        on, params = self.parameters(ctx, ref)
+        logger.info(
+            "dispatch %s on %s (%s) version=%s registry=%s scope=%s",
+            self.job,
+            ref,
+            self.runner.name,
+            ctx.next_version,
+            registry,
+            ctx.stage,
+        )
+        started = datetime.now(timezone.utc)
+        ref_ = self.runner.start(self.job, on, params)
+        entry = {
+            "runner": self.runner.name,
+            "job": self.job,
+            "ref": ref_.id,
+            "url": ref_.url,
+            "tag": ref,
+            "since": started.isoformat(),
+            "number": None,
+        }
+
+        if journal is not None:
+            journal.started(self.name, dict(entry))
+
+        return entry
+
+    def _ref(self, entry: dict, resumed: bool) -> RunRef:
+        """The run to follow: by its number once the CI gave one, else by what `start` answered."""
+        number = entry.get("number")
+        ref = (
+            RunRef(id=str(number), url=entry.get("url"))
+            if number
+            else RunRef(id=str(entry.get("ref") or ""), url=entry.get("url"))
+        )
+
+        if resumed:
+            logger.info(
+                "resume %s: following %s again",
+                self.job,
+                f"run {number}" if number else ref.id,
+            )
+
+        return ref
+
+    def _located(self, journal: dispatch.Journal | None, entry: dict, run: Run) -> None:
+        if journal is None or entry.get("number") == run.number:
+            return
+
+        entry.update(number=run.number, url=run.url or entry.get("url"))
+        journal.started(self.name, dict(entry))
+
+    def follow(
+        self,
+        ref: RunRef,
+        tag: str,
+        since: datetime,
+        timeout: int,
+        located: Callable[[Run], None] | None = None,
+    ) -> Run:
+        """The run `ref` points at, polled until it ends. A dispatch that returns no run id (GitHub) is found among the job's runs started on `tag` after `since`; each stage of the run is logged as it changes, and `located` hears of the run each time it is seen."""
         deadline = time.monotonic() + timeout
         last = None
         seen: dict[str, str] = {}
@@ -159,7 +226,7 @@ class DispatchedTarget(DeployTarget):
                     raise ProviderError(f"{self.job}: {e}") from e
 
                 logger.warning("run of %s: %s; asking again", self.job, e)
-                time.sleep(POLL_SECONDS)
+                dispatch.pause(POLL_SECONDS)
                 continue
 
             if run is not None and run.status != last:
@@ -172,6 +239,9 @@ class DispatchedTarget(DeployTarget):
                 last = run.status
 
             if run is not None:
+                if located is not None:
+                    located(run)
+
                 self._stages(run, seen)
 
             if run is not None and run.status in FINAL:
@@ -184,7 +254,7 @@ class DispatchedTarget(DeployTarget):
                     else f"no run of {self.job} appeared on {tag} within {timeout}s"
                 )
 
-            time.sleep(POLL_SECONDS)
+            dispatch.pause(POLL_SECONDS)
 
     def _stages(self, run: Run, seen: dict[str, str]) -> None:
         try:
