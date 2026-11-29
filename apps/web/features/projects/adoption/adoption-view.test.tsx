@@ -3,10 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AdoptionView } from "./adoption-view";
 import { type AdoptionRow, stateLabel, toOpen } from "./model";
 
-const startInstall = vi.fn(async () => ({ ok: true as const, data: { job: "j1" } }));
+const plan = (extra: Record<string, unknown> = {}) => ({ type: "web", language: "python", ci: "github", detected_ci: [], created: ["platform.toml"], kept: ["pyproject.toml"], warnings: [], version: "1.4.0", version_source: "tag v1.4.0", base: "main", branch: "chore/platform", ...extra });
+const result = (name: string, extra: Record<string, unknown> = {}) => ({ app_id: `a-${name}`, name, state: "missing", skipped: false, reason: null, pull_request: null, plan: plan(), ...extra });
+const startInstall = vi.fn<(...args: unknown[]) => Promise<{ ok: true; data: { job: string } }>>(async () => ({ ok: true, data: { job: "j1" } }));
+const installJob = vi.fn<(...args: unknown[]) => Promise<{ ok: true; data: { status: string; result: unknown; error: string | null } }>>(async () => ({ ok: true, data: { status: "queued", result: null, error: null } }));
 vi.mock("./actions", () => ({
-  startInstall: (...args: unknown[]) => startInstall(...(args as [])),
-  installJob: vi.fn(async () => ({ ok: true as const, data: { status: "queued", result: null, error: null } })),
+  startInstall: (...args: unknown[]) => startInstall(...args),
+  installJob: (...args: unknown[]) => installJob(...args),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -50,36 +53,124 @@ describe("toOpen", () => {
   });
 });
 
+const types = [{ id: "web", label: "Web" }, { id: "library", label: "Library" }];
+
+const view = (props: Partial<Parameters<typeof AdoptionView>[0]> = {}) => render(<AdoptionView projectId="p1" rows={rows} canManage options={{ types }} {...props} />);
+
+const done = (value: unknown) => installJob.mockResolvedValue({ ok: true, data: { status: "done", result: value, error: null } });
+
 describe("AdoptionView", () => {
   afterEach(() => {
     cleanup();
     startInstall.mockClear();
+    installJob.mockReset();
+    installJob.mockResolvedValue({ ok: true, data: { status: "queued", result: null, error: null } });
   });
 
-  it("shows each app's state and links its open pull request", () => {
-    render(<AdoptionView projectId="p1" rows={rows} canManage options={{ types: [{ id: "web", label: "Web" }] }} />);
-    expect(screen.getByText("install PR #7 open")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /open pull request/i })).toHaveAttribute("href", "https://code.example/pr/7");
-    expect(screen.getByText("language python · CI github · version 1.4.0")).toBeInTheDocument();
+  it("lists only apps that can be installed and says how many are hidden", () => {
+    view();
+    expect(screen.getByText("shop")).toBeInTheDocument();
+    expect(screen.getByText("new")).toBeInTheDocument();
+    expect(screen.queryByText("site")).toBeNull();
+    expect(screen.queryByText("done")).toBeNull();
+    expect(screen.getByText(/2 apps already installed or with an install pull request open are not listed/)).toBeInTheDocument();
   });
 
-  it("previews the apps that are not on the platform yet", async () => {
-    render(<AdoptionView projectId="p1" rows={rows} canManage options={{ types: [{ id: "web", label: "Web" }] }} />);
-    fireEvent.click(screen.getByRole("button", { name: /install selected/i }));
-    await waitFor(() => expect(startInstall).toHaveBeenCalled());
-    expect(startInstall).toHaveBeenCalledWith("p1", { apps: ["a-shop", "a-docs", "a-new"], type: "web", ci: null, language: null, code: "platform", dry_run: true });
+  it("shows failed apps disabled with their reason", () => {
+    view();
+    expect(screen.getByRole("checkbox", { name: "Select docs" })).toBeDisabled();
+    expect(screen.getByText("failed: unknown language: pick one")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Select shop" })).toBeChecked();
   });
 
-  it("picks only the app it was opened for", async () => {
-    render(<AdoptionView projectId="p1" rows={rows} canManage options={{ types: [{ id: "web", label: "Web" }] }} only="a-shop" />);
-    fireEvent.click(screen.getByRole("button", { name: /install selected/i }));
-    await waitFor(() => expect(startInstall).toHaveBeenCalled());
-    expect(startInstall).toHaveBeenCalledWith("p1", { apps: ["a-shop"], type: "web", ci: null, language: null, code: "platform", dry_run: true });
+  it("marks the current step and only opens a later one when it is valid", () => {
+    view();
+    expect(screen.getByRole("button", { name: /choose apps/i })).toHaveAttribute("aria-current", "step");
+    expect(screen.getByRole("button", { name: /review plans/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /open pull requests/i })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /continue to settings/i }));
+    expect(screen.getByRole("button", { name: /settings/i })).toHaveAttribute("aria-current", "step");
+    expect(screen.getByRole("button", { name: /choose apps/i })).toBeEnabled();
+  });
+
+  it("cannot continue with nothing selected", () => {
+    view();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select shop" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select new" }));
+    expect(screen.getByRole("button", { name: /continue to settings/i })).toBeDisabled();
+  });
+
+  it("prefills each app's settings from what the check detected", () => {
+    view();
+    fireEvent.click(screen.getByRole("button", { name: /continue to settings/i }));
+    expect(screen.getByRole("combobox", { name: "Language for shop" })).toHaveTextContent("python");
+    expect(screen.getByRole("combobox", { name: "CI for shop" })).toHaveTextContent("GitHub Actions");
+    expect(screen.getByRole("combobox", { name: "Language for new" })).toHaveTextContent("Detect language");
+    expect(screen.queryByText("Language for docs")).toBeNull();
+  });
+
+  it("sends each app's own settings in the dry run and in the real run", async () => {
+    view();
+    fireEvent.click(screen.getByRole("button", { name: /continue to settings/i }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Type for shop" }));
+    fireEvent.click(screen.getByRole("option", { name: "Library" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Language for new" }));
+    fireEvent.click(screen.getByRole("option", { name: "kotlin" }));
+    done({ dry_run: true, branch: "chore/platform", opened: 0, skipped: 0, failed: 0, apps: [result("shop", { plan: plan({ type: "library" }) }), result("new", { plan: plan({ language: "kotlin" }) })] });
+    fireEvent.click(screen.getByRole("button", { name: /preview plans/i }));
+    await waitFor(() => expect(startInstall).toHaveBeenCalledTimes(1));
+    expect(startInstall).toHaveBeenLastCalledWith("p1", {
+      apps: [
+        { app_id: "a-shop", type: "library", language: "python", ci: "github" },
+        { app_id: "a-new", type: "web", language: "kotlin", ci: null },
+      ],
+      type: "web",
+      code: "platform",
+      dry_run: true,
+    });
+
+    await waitFor(() => expect(screen.getByRole("button", { name: /^continue$/i })).toBeEnabled(), { timeout: 4000 });
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Open 2 pull requests" }));
+    await waitFor(() => expect(startInstall).toHaveBeenCalledTimes(2));
+    expect(startInstall).toHaveBeenLastCalledWith("p1", {
+      apps: [
+        { app_id: "a-shop", type: "library", language: "python", ci: "github" },
+        { app_id: "a-new", type: "web", language: "kotlin", ci: null },
+      ],
+      type: "web",
+      code: "platform",
+      dry_run: false,
+    });
+  }, 15000);
+
+  it("reviews each plan with created and kept files and its warnings, then links the pull requests", async () => {
+    view({ only: "a-shop" });
+    fireEvent.click(screen.getByRole("button", { name: /continue to settings/i }));
+    done({ dry_run: true, branch: "chore/platform", opened: 0, skipped: 0, failed: 0, apps: [result("shop", { plan: plan({ warnings: ["Existing workflow ci.yml kept"] }) })] });
+    fireEvent.click(screen.getByRole("button", { name: /preview plans/i }));
+    await screen.findByText("Existing workflow ci.yml kept", undefined, { timeout: 4000 });
+    expect(screen.getByText("chore/platform → main")).toBeInTheDocument();
+    expect(screen.getByText(/platform\.toml/)).toBeInTheDocument();
+    expect(screen.getByText(/pyproject\.toml/)).toBeInTheDocument();
+    expect(screen.getByText(/from tag v1\.4\.0/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^continue$/i }));
+    done({ dry_run: false, branch: "chore/platform", opened: 1, skipped: 0, failed: 0, apps: [result("shop", { state: "pr_open", pull_request: { number: 9, url: "https://code.example/pr/9" } })] });
+    fireEvent.click(screen.getByRole("button", { name: "Open 1 pull request" }));
+    const link = await screen.findByRole("link", { name: /open pull request/i }, { timeout: 4000 });
+    expect(link).toHaveAttribute("href", "https://code.example/pr/9");
+  }, 15000);
+
+  it("picks only the app it was opened for", () => {
+    view({ only: "a-shop" });
+    expect(screen.getByRole("checkbox", { name: "Select shop" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Select new" })).not.toBeChecked();
   });
 
   it("asks for a role that manages projects before installing", () => {
-    render(<AdoptionView projectId="p1" rows={rows} canManage={false} options={{ types: [] }} />);
-    expect(screen.queryByRole("button", { name: /install selected/i })).toBeNull();
+    view({ canManage: false });
+    expect(screen.queryByRole("button", { name: /continue to settings/i })).toBeNull();
     expect(screen.getByText(/needs a role that manages projects/)).toBeInTheDocument();
   });
 });

@@ -1,0 +1,158 @@
+import { ExternalLink, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
+import { Select } from "@/components/ui/select";
+import { type AdoptionRow, type InstallResult, type InstallRun, plural, type Setting, stateLabel } from "./model";
+
+export const CI = [
+  { value: "", label: "Detect CI" },
+  { value: "github", label: "GitHub Actions" },
+  { value: "gitlab", label: "GitLab CI" },
+  { value: "jenkins", label: "Jenkins" },
+  { value: "bitbucket", label: "Bitbucket Pipelines" },
+  { value: "none", label: "No CI files" },
+];
+
+export const LANGUAGES = [
+  { value: "", label: "Detect language" },
+  ...["python", "node", "go", "php", "java", "kotlin", "rust", "ruby", "csharp", "elixir", "swift", "scala"].map((l) => ({ value: l, label: l })),
+  { value: "none", label: "No language" },
+];
+
+export function ChooseStep({ projectId, rows, hidden, picked, canManage, onToggle, onAll }: { projectId: string; rows: AdoptionRow[]; hidden: number; picked: Set<string>; canManage: boolean; onToggle: (id: string) => void; onAll: () => void }) {
+  const choosable = rows.filter((r) => r.state !== "failed");
+  const all = choosable.length > 0 && choosable.every((r) => picked.has(r.app_id));
+  return (
+    <div className="space-y-3">
+      <Panel>
+        <PanelHeader
+          title={`Apps · ${rows.length}`}
+          description="Where each app stands, as the last check or install run found it."
+          aside={canManage && choosable.length > 0 && <button type="button" className="text-xs text-secondary hover:text-foreground" onClick={onAll}>{all ? "Clear" : "Select all"}</button>}
+        />
+        <ul className="divide-y divide-border">
+          {rows.length === 0 && <li className="px-4 py-6 text-center text-sm text-secondary">No apps to install on.</li>}
+          {rows.map((r) => {
+            const state = stateLabel(r);
+            const failed = r.state === "failed";
+            return (
+              <li key={r.app_id} className="flex items-start gap-3 px-4 py-3">
+                {canManage && <input id={`adopt-${r.app_id}`} type="checkbox" aria-label={`Select ${r.name}`} className="mt-1 size-4 shrink-0 accent-foreground disabled:opacity-40" checked={picked.has(r.app_id)} disabled={failed} onChange={() => onToggle(r.app_id)} />}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                    <Link href={`/projects/${projectId}/apps/${r.app_id}`} className="hover:underline underline-offset-4">{r.name}</Link>
+                    <Badge tone={state.tone} className="max-w-full truncate" title={state.label}>{state.label}</Badge>
+                  </div>
+                  <div className="mt-0.5 text-[13px] text-secondary">{[r.language && `language ${r.language}`, r.ci && `CI ${r.ci}`, r.version && `version ${r.version}`].filter(Boolean).join(" · ") || "Not checked yet"}</div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </Panel>
+      {hidden > 0 && <p className="text-[13px] text-secondary">{plural(hidden, "app")} already installed or with an install pull request open {hidden === 1 ? "is" : "are"} not listed.</p>}
+    </div>
+  );
+}
+
+export function SettingsStep({ apps, settings, types, onChange }: { apps: AdoptionRow[]; settings: Record<string, Setting>; types: { id: string; label: string }[]; onChange: (id: string, patch: Partial<Setting>) => void }) {
+  return (
+    <div className="space-y-3">
+      <Panel>
+        <PanelHeader title="Settings per app" description="Values start from what the last check detected in each repository. Change only what is wrong." />
+        <ul className="divide-y divide-border">
+          {apps.map((r) => {
+            const s = settings[r.app_id];
+            return (
+              <li key={r.app_id} className="grid gap-3 px-4 py-3 md:grid-cols-[minmax(0,1fr)_repeat(3,minmax(0,11rem))] md:items-center">
+                <span className="truncate text-sm font-medium">{r.name}</span>
+                <Select value={s.type} onChange={(type) => onChange(r.app_id, { type })} aria-label={`Type for ${r.name}`} options={types.map((t) => ({ value: t.id, label: t.label }))} />
+                <Select value={s.language} onChange={(language) => onChange(r.app_id, { language })} aria-label={`Language for ${r.name}`} options={LANGUAGES} />
+                <Select value={s.ci} onChange={(ci) => onChange(r.app_id, { ci })} aria-label={`CI for ${r.name}`} options={CI} />
+              </li>
+            );
+          })}
+        </ul>
+      </Panel>
+    </div>
+  );
+}
+
+export function Running({ children }: { children: string }) {
+  return <p role="status" className="flex items-center gap-2 text-sm text-secondary"><RefreshCw className="size-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />{children}</p>;
+}
+
+export function ReviewStep({ run }: { run: InstallRun }) {
+  return (
+    <div className="grid gap-3 lg:grid-cols-2">
+      {run.apps.map((a) => <PlanCard key={a.app_id} result={a} />)}
+    </div>
+  );
+}
+
+function PlanCard({ result }: { result: InstallResult }) {
+  const state = stateLabel(result);
+  const plan = result.plan;
+  return (
+    <Panel>
+      <header className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3 text-sm font-medium">
+        <span className="min-w-0 truncate">{result.name}</span>
+        {plan ? <Badge>{plan.type}</Badge> : <Badge tone={state.tone} className="max-w-full truncate" title={state.label}>{state.label}</Badge>}
+        {result.skipped && <Badge>skipped</Badge>}
+      </header>
+      {plan ? (
+        <PanelBody className="space-y-3 text-sm">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-[13px]">
+            <dt className="text-secondary">Language</dt><dd className="font-mono">{plan.language || "none"}</dd>
+            <dt className="text-secondary">CI</dt><dd className="font-mono">{plan.ci}{plan.detected_ci.length > 0 && <span className="font-sans text-secondary"> · detected {plan.detected_ci.join(", ")}</span>}</dd>
+            <dt className="text-secondary">Version</dt><dd><span className="font-mono">{plan.version || "0.0.0"}</span>{plan.version_source && <span className="text-secondary"> · from {plan.version_source}</span>}</dd>
+            <dt className="text-secondary">Branch</dt><dd className="font-mono">{plan.branch} → {plan.base}</dd>
+          </dl>
+          <ul aria-label={`Files for ${result.name}`} className="space-y-0.5 rounded-md border border-border bg-background px-3 py-2 font-mono text-xs">
+            {plan.created.map((f) => <li key={`c-${f}`} className="text-status-ok"><span aria-label="created">+</span> {f}</li>)}
+            {plan.kept.map((f) => <li key={`k-${f}`} className="text-secondary"><span aria-label="kept">=</span> {f}</li>)}
+          </ul>
+          {plan.warnings.map((w) => <div key={w} role="note" className="rounded-md border border-status-warn/30 bg-status-warn/10 px-3 py-2 text-[13px] text-status-warn">{w}</div>)}
+        </PanelBody>
+      ) : (
+        result.reason && <PanelBody className="text-[13px] text-secondary">{result.reason}</PanelBody>
+      )}
+    </Panel>
+  );
+}
+
+export function OpenStep({ plans }: { plans: InstallResult[] }) {
+  return (
+    <Panel>
+      <PanelBody className="space-y-3">
+        <h2 className="text-sm font-semibold">Ready to open {plural(plans.length, "pull request")}</h2>
+        <p className="text-sm text-secondary">Each repository gets one commit on <span className="font-mono text-foreground">chore/platform</span> with the files from its plan and a pull request against its base branch. The pull requests follow each repository&apos;s own protection rules; nothing merges by itself.</p>
+        <ul className="space-y-1 text-sm">
+          {plans.map((a) => <li key={a.app_id}><span className="font-medium">{a.name}</span> <span className="font-mono text-[13px] text-secondary">→ {a.plan?.base}</span></li>)}
+        </ul>
+      </PanelBody>
+    </Panel>
+  );
+}
+
+export function Results({ run }: { run: InstallRun }) {
+  return (
+    <Panel>
+      <PanelHeader title="Results" description={`${run.opened} opened · ${run.skipped} skipped · ${run.failed} failed`} />
+      <ul className="divide-y divide-border">
+        {run.apps.map((a) => {
+          const state = stateLabel(a);
+          return (
+            <li key={a.app_id} className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm font-medium">
+              {a.name}
+              <Badge tone={state.tone} className="max-w-full truncate" title={state.label}>{state.label}</Badge>
+              {a.skipped && <Badge>skipped</Badge>}
+              {a.pull_request?.url && <a href={a.pull_request.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-secondary underline underline-offset-4 hover:text-foreground">Open pull request <ExternalLink className="size-3" strokeWidth={1.75} /></a>}
+            </li>
+          );
+        })}
+      </ul>
+    </Panel>
+  );
+}
