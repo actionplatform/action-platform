@@ -1,3 +1,14 @@
+## v0.57.0 — 2026-11-29
+
+### Features
+- **web:** one prompt dialog for every Copy prompt button: Preview, Copy and Download .md (#1049, #1052)
+- **web:** Copy prompt on the repository health card (#1057, #1076), a template (#1062, #1077), the adoption review step (#1060, #1078), the project overview (#1059, #1074), a failed deployment (#1053, #1081), each deploy target on the Deployments screen (#1063, #1082), a Connect card not authorized or in error (#1058, #1083), the app overview (#1055, #1075), a blocked stage of the release readiness (#1056, #1080) and a failed run in Pipelines (#1054, #1079)
+- **web:** the Security tab marks findings only dev dependencies pull in, and a dev-only fix reads as fixed on the default branch (#1040, #1051, #1044, #1088)
+- **web:** the dashboard's today counts from the viewer's local midnight (#629, #1031)
+
+### Bug Fixes
+- **web:** commit through the platform without the direct flag (#1034, #1046)
+
 ## v0.56.0 — 2026-11-29
 
 ### Bug Fixes
