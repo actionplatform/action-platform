@@ -1,6 +1,6 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
-import { APP_REDIRECTS } from "./lib/app-routes";
+import { APP_REDIRECTS, CONNECT_REDIRECTS } from "./lib/app-routes";
 import { readFileSync } from "node:fs";
 
 const version = readFileSync(new URL("./LAST_VERSION", import.meta.url), "utf8").trim();
@@ -29,6 +29,7 @@ const config: NextConfig = {
       { source: "/settings/api", destination: "/organization/sessions", permanent: true },
       { source: "/settings/developers", destination: "/organization/sessions", permanent: true },
       { source: "/account", destination: "/organization/sessions", permanent: false },
+      ...CONNECT_REDIRECTS,
       ...APP_REDIRECTS,
     ];
   },

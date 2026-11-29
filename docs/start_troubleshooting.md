@@ -49,7 +49,7 @@ What the platform says when it refuses something, what it means and what to do. 
 
 **`<version> is already at <destination>`** (`destination.version`) — the registry already holds that version, and registries refuse to overwrite it. Cut a new release.
 
-**`AccessDenied` on `AssumeRoleWithWebIdentity`, or `AP_AWS_LAMBDA_ROLE_ARN` is missing** — the organization has not connected its AWS account, or the role's trust does not match: Connect → Deploy → **AWS Lambda** → **Configure** → *AWS account ID* must be the connect stack's account (or its `DeployRoleArn`), and the stack's `IssuerUrl` and `Organization` must be this platform's public url and the organization's slug. Connecting the account is in the [apx-aws-lambda](https://github.com/actionplatform/apx-aws-lambda) README.
+**`AccessDenied` on `AssumeRoleWithWebIdentity`, or `AP_AWS_LAMBDA_ROLE_ARN` is missing** — the organization has not connected its AWS account, or the role's trust does not match: Connect → Cloud → **AWS Lambda** → **Configure** → *AWS account ID* must be the connect stack's account (or its `DeployRoleArn`), and the stack's `IssuerUrl` and `Organization` must be this platform's public url and the organization's slug. Connecting the account is in the [apx-aws-lambda](https://github.com/actionplatform/apx-aws-lambda) README.
 
 **Readiness says `template.yaml lacks the PermissionsBoundaryArn or RolePath parameter`** (`template.boundary`) — the app's overlay predates connected accounts. Apply it again: the app's **Settings › Deploy → Deploy target**, or `action-platform cloud set aws/lambda` ([Deploy to AWS Lambda](guide_aws_lambda.md)).
 

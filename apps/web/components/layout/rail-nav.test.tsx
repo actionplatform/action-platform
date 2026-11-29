@@ -51,7 +51,7 @@ describe("Rail", () => {
     const rail = renderAt("/connect/observability");
     expect(rail.getByRole("link", { name: "Connect" })).toHaveAttribute("aria-current", "page");
     const panel = within(screen.getByRole("complementary", { name: "Connect pages" }));
-    expect(panel.getAllByRole("link").map((a) => a.textContent)).toEqual(["Git", "CI", "Deploy", "Observability", "Notifications"]);
+    expect(panel.getAllByRole("link").map((a) => a.textContent)).toEqual(["Git", "CI", "Cloud", "Observability", "Notifications"]);
     expect(panel.getByRole("link", { name: "Observability" })).toHaveAttribute("aria-current", "page");
     expect(panel.getByRole("link", { name: "Git" })).not.toHaveAttribute("aria-current");
   });

@@ -13,7 +13,7 @@ from action_platform.core.context import Check, Context, DeployResult
 from action_platform.core.exception import ActionPlatformError
 
 AUDIENCE = "sts.amazonaws.com"
-CONNECT_PATH = "/connect/deploy"
+CONNECT_PATH = "/connect/cloud"
 ACCOUNT = re.compile(r"\d{12}")
 ROLE = re.compile(r"arn:aws:iam::\d{12}:role/[\w+=,.@/-]+")
 ROLE_ENV = "AP_AWS_LAMBDA_ROLE_ARN"
@@ -51,7 +51,7 @@ def slug_of(subject: str) -> str:
 def connect_page(public_url: str = "") -> str:
     base = public_url.rstrip("/")
 
-    return f"{base}{CONNECT_PATH}" if base else f"Connect > Deploy ({CONNECT_PATH})"
+    return f"{base}{CONNECT_PATH}" if base else f"Connect > Cloud ({CONNECT_PATH})"
 
 
 def explain(text: str, subject: str = "", role: str = "", public_url: str = "") -> str:
