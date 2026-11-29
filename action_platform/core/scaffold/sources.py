@@ -18,6 +18,7 @@ from action_platform.core.flow.local.git import (
     check_remote_url,
     git_env,
 )
+from action_platform.core.process import resolve
 from action_platform.runtime.logging import logger
 from action_platform.runtime.options import CACHE, TemplatesConfig
 
@@ -177,7 +178,7 @@ class LocalTemplateStore(TemplateStore):
     @staticmethod
     def _git(*args: str) -> None:
         result = subprocess.run(
-            ["git", *args],
+            resolve(["git", *args]),
             capture_output=True,
             encoding="utf-8",
             errors="replace",

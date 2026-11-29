@@ -8,6 +8,7 @@ import subprocess
 
 from action_platform.core import rest
 from action_platform.core.exception import ProviderError, TemplateError
+from action_platform.core.process import resolve
 from action_platform.runtime.options import SourceTokens
 
 LICENSES = ("none", "mit", "apache-2.0")
@@ -47,7 +48,7 @@ def account(kind: str, tokens: SourceTokens | None = None) -> str:
 
         if kind == "github" and shutil.which("gh"):
             found = subprocess.run(
-                ["gh", "api", "user", "--jq", ".login"],
+                resolve(["gh", "api", "user", "--jq", ".login"]),
                 check=False,
                 capture_output=True,
                 encoding="utf-8",
@@ -79,7 +80,7 @@ def git_author() -> str:
     """`git config user.name`; empty when git has none."""
     try:
         found = subprocess.run(
-            ["git", "config", "user.name"],
+            resolve(["git", "config", "user.name"]),
             check=False,
             capture_output=True,
             encoding="utf-8",

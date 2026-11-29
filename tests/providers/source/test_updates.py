@@ -73,7 +73,7 @@ class GithubUpdatesTest(unittest.TestCase):
             return subprocess.CompletedProcess(args, 0, stdout=out, stderr="")
 
         with (
-            mock.patch("shutil.which", return_value="/usr/bin/gh"),
+            mock.patch("shutil.which", return_value="gh"),
             mock.patch("subprocess.run", run),
         ):
             found = host.open_pull_request_for("acme/x", "feature/7-x", "develop")

@@ -152,7 +152,7 @@ class GithubCliLoginTest(unittest.TestCase):
         done = mock.Mock(returncode=code, stdout=out)
 
         return (
-            mock.patch("shutil.which", return_value="/usr/bin/gh"),
+            mock.patch("shutil.which", return_value="gh"),
             mock.patch("subprocess.run", return_value=done),
         )
 

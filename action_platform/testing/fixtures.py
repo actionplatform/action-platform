@@ -11,12 +11,14 @@ from pathlib import Path
 from typing import Any
 from unittest import mock
 
+from action_platform.core.process import resolve
+
 GIT_IDENTITY = ["-c", "user.name=t", "-c", "user.email=t@t"]
 
 
 def git(cwd: Path, *args: str) -> str:
     result = subprocess.run(
-        ["git", *GIT_IDENTITY, *args],
+        resolve(["git", *GIT_IDENTITY, *args]),
         cwd=cwd,
         check=True,
         capture_output=True,
