@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any
 
 from action_platform.core.flow.workflow import BranchError, branch_name
@@ -111,8 +113,20 @@ class Adoption:
                 "user_id": user_id,
             },
             organization_id=org.id,
-            dedupe_key=None if dry_run else f"install:{project.id}",
+            dedupe_key=self._dedupe_key(project, body, dry_run),
         )
+
+    @staticmethod
+    def _dedupe_key(project: Project, body: dict[str, Any], dry_run: bool) -> str:
+        """A real run is one per project; a dry run joins the live one asking the very same thing, so two clicks answer from one clone."""
+        if not dry_run:
+            return f"install:{project.id}"
+
+        digest = hashlib.sha256(
+            json.dumps(body, sort_keys=True, default=str).encode()
+        ).hexdigest()[:16]
+
+        return f"install-dry:{project.id}:{digest}"
 
     def apps_of(self, project: Project, app_ids: list[str], reach: Any) -> list[App]:
         """The project's apps the caller reaches, or the ones named, refusing a name that is not one of them."""
