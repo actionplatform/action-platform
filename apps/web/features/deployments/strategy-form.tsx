@@ -18,11 +18,21 @@ import {
   weightPath,
 } from "./strategies";
 
+function sharedReason(strategies: StrategyDef[], support: StrategySupport[] | null): string | null {
+  if (strategies.length < 2) return null;
+  const reasons = strategies.map((s) => supportOf(support, s.id)).map((sup) => (sup.supported ? null : (sup.reason ?? null)));
+  const first = reasons[0];
+  return first && reasons.every((r) => r === first) ? first : null;
+}
+
 const titleOf = (key: string) => key.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
 
 export function StrategyPicker({ strategies, support, value, onChange }: { strategies: StrategyDef[]; support: StrategySupport[] | null; value: string; onChange: (id: string) => void }) {
+  const shared = sharedReason(strategies, support);
   return (
-    <div role="radiogroup" aria-label="Deployment strategy" className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="space-y-2">
+      {shared && <p role="alert" className="text-xs text-muted-foreground">{shared}</p>}
+      <div role="radiogroup" aria-label="Deployment strategy" className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {strategies.map((s) => {
         const sup = supportOf(support, s.id);
         const selected = value === s.id;
@@ -41,11 +51,12 @@ export function StrategyPicker({ strategies, support, value, onChange }: { strat
             <span className="min-w-0">
               <span className="block text-sm font-medium">{STRATEGY_COPY[s.id]?.label ?? s.label}</span>
               <span className="block text-[13px] text-secondary">{text}</span>
-              {!sup.supported && <span className="mt-1 block text-xs text-muted-foreground">{sup.reason ?? "Not supported for this scope."}</span>}
+              {!sup.supported && !shared && <span className="mt-1 block text-xs text-muted-foreground">{sup.reason ?? "Not supported for this scope."}</span>}
             </span>
           </label>
         );
       })}
+      </div>
     </div>
   );
 }

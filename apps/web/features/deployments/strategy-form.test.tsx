@@ -79,6 +79,23 @@ describe("StrategyPicker", () => {
   });
 });
 
+describe("StrategyPicker with one shared reason", () => {
+  it("says it once for the block, not per option", () => {
+    const reason = "no provider installed for deploy target 'aws/amplify' (installed: docker)";
+    const support = defs.map((d) => ({ id: d.id, supported: false, reason }));
+    render(<StrategyPicker strategies={defs} support={support} value="recreate" onChange={vi.fn()} />);
+    expect(screen.getAllByText(reason)).toHaveLength(1);
+    expect(screen.getAllByRole("radio").every((r) => (r as HTMLInputElement).disabled)).toBe(true);
+  });
+
+  it("keeps each reason when they differ", () => {
+    const support = [{ id: "recreate", supported: true }, { id: "canary", supported: false, reason: "lacks shift" }, { id: "rolling", supported: false, reason: "lacks drain" }];
+    render(<StrategyPicker strategies={defs} support={support} value="recreate" onChange={vi.fn()} />);
+    expect(screen.getByText("lacks shift")).toBeInTheDocument();
+    expect(screen.getByText("lacks drain")).toBeInTheDocument();
+  });
+});
+
 describe("SafetyFields", () => {
   it("starts from the schema defaults", () => {
     expect(safetyDefaults(FALLBACK_SAFETY)).toEqual({ auto_rollback: true, manual_approval: false, bake_seconds: 0 });
