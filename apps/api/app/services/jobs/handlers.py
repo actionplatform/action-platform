@@ -77,7 +77,7 @@ from app.services.releases import (
     tag_of,
 )
 from app.services.scopes import ScopesService
-from app.services.security import SecurityScan, SecuritySweep
+from app.services.security import PushScan, SecurityScan, SecuritySweep
 from app.services.security.sweep import SCAN, scan_payload
 from app.services.workspace import git_auth as auth
 from app.services.workspace.app_context import AppContext
@@ -114,6 +114,8 @@ class JobHandlers:
         request = SyncRequest(**ctx.body)
         credentials = request.credentials or self._host_credentials(ctx)
         before = self._digest(ctx.registry_id)
+        pushes = PushScan(self.registry, JobQueue(self.database))
+        head = pushes.head(ctx.registry_id)
         key = host_key_of(
             ctx.organization.id if ctx.organization else None,
             ctx.app.source_host_id if ctx.app else None,
@@ -137,6 +139,7 @@ class JobHandlers:
                     SyncSweep(self.database, JobQueue(self.database)).changed(
                         ctx.app.id
                     )
+                    self._scan_after_push(pushes, ctx, head, credentials)
 
                 self.import_activity(payload)
         except rest.RateLimited as e:
@@ -145,6 +148,21 @@ class JobHandlers:
             meter.flush()
 
         return result
+
+    def _scan_after_push(
+        self,
+        pushes: PushScan,
+        ctx: JobContext,
+        head: Any,
+        credentials: SourceCredentials | None,
+    ) -> None:
+        if ctx.app is None or ctx.organization is None:
+            return
+
+        try:
+            pushes.after_sync(ctx.organization.id, ctx.app, head, credentials)
+        except Exception:
+            log.warning("scan after push of %s failed", ctx.app.id, exc_info=True)
 
     def _backed_off(
         self, ctx: JobContext, host_key: str, error: rest.RateLimited

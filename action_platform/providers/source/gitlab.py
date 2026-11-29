@@ -291,6 +291,24 @@ class SourceGitlab(SourceHost):
 
         return [_commit(r) for r in reversed((data or {}).get("commits") or [])]
 
+    def changed_files(self, repo: str, base: str, head: str) -> list[str] | None:
+        data = rest.call(
+            "GET",
+            f"{self._project_api(repo)}/compare?from={urllib.parse.quote(base, safe='')}&to={urllib.parse.quote(head, safe='')}",
+            self._read_headers(),
+        )
+        data = data or {}
+
+        if data.get("compare_timeout"):
+            return None
+
+        return [
+            p
+            for d in data.get("diffs") or []
+            for p in (d.get("new_path"), d.get("old_path"))
+            if p
+        ]
+
     def file(self, repo: str, ref: str, path: str) -> str | None:
         try:
             data = rest.call(

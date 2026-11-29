@@ -326,5 +326,111 @@ class SecuritySweepTest(SecurityCase):
         self.assertEqual(locks_of("security_sweep"), ())
 
 
+class PushScanTest(SecurityCase):
+    def setUp(self):
+        super().setUp()
+        from app.core.db.models import App
+        from app.repositories.workspace.snapshots import SnapshotStore
+        from app.repositories.workspace.source import get_registry
+        from app.services.jobs import JobQueue
+        from app.services.security import PushScan
+
+        with self.app.state.db.session() as s:
+            self.record = s.get(App, "a1")
+            s.expunge(self.record)
+
+        self.snapshots = SnapshotStore(self.app.state.db)
+        self.queue = JobQueue(self.app.state.db)
+        self.push = PushScan(get_registry(), self.queue)
+        self.files = mock.Mock(return_value=["src/app.py"])
+        self.reader = mock.Mock(spec=["changed_files"])
+        self.reader.changed_files = self.files
+        patcher = mock.patch(
+            "app.services.security.push.host_reader", return_value=self.reader
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.take("aaaaaaa")
+
+    def take(self, sha: str, branch: str = "main") -> None:
+        self.snapshots.set(
+            self.record.registry_id,
+            {"detail": {"branch": branch}, "commits": [{"sha": sha}]},
+        )
+
+    def after(self, before=("main", "aaaaaaa")):
+        self.take("bbbbbbb")
+
+        return self.push.after_sync(self.org["id"], self.record, before, None)
+
+    def jobs(self) -> list:
+        from app.core.db.models import Job
+
+        with self.app.state.db.session() as s:
+            return [(j.kind, j.priority) for j in s.query(Job)]
+
+    def test_a_changed_lockfile_queues_a_scan_between_sweep_and_user(self):
+        self.files.return_value = ["src/app.py", "web/package-lock.json"]
+
+        self.assertIsNotNone(self.after())
+        self.assertEqual(self.jobs(), [("security_scan", 1)])
+        self.assertEqual(self.files.call_args.args[1:], ("aaaaaaa", "bbbbbbb"))
+
+    def test_a_changed_manifest_queues_a_scan(self):
+        self.files.return_value = ["pyproject.toml"]
+
+        self.assertIsNotNone(self.after())
+
+    def test_only_code_changed_queues_nothing(self):
+        self.assertIsNone(self.after())
+        self.assertEqual(self.jobs(), [])
+
+    def test_a_head_that_did_not_move_queues_nothing(self):
+        self.assertIsNone(
+            self.push.after_sync(self.org["id"], self.record, ("main", "aaaaaaa"), None)
+        )
+        self.files.assert_not_called()
+        self.assertEqual(self.jobs(), [])
+
+    def test_a_scan_already_waiting_is_joined_and_raised(self):
+        from app.services.jobs.queue import LOWEST
+        from app.services.security import queue_scans
+
+        waiting = queue_scans(
+            self.queue, self.org["id"], [self.record], priority=LOWEST
+        )
+        self.files.return_value = ["uv.lock"]
+
+        self.assertEqual(self.after(), waiting[0])
+        self.assertEqual(self.jobs(), [("security_scan", 1)])
+
+    def test_a_compare_failure_queues_the_scan_anyway(self):
+        from action_platform.core.exception import ProviderError
+
+        self.files.side_effect = ProviderError("compare failed")
+
+        self.assertIsNotNone(self.after())
+        self.assertEqual(self.jobs(), [("security_scan", 1)])
+
+    def test_a_list_too_long_to_trust_queues_the_scan_anyway(self):
+        self.files.return_value = None
+
+        self.assertIsNotNone(self.after())
+
+    def test_the_first_sync_queues_the_scan_anyway(self):
+        self.assertIsNotNone(self.after(before=None))
+        self.files.assert_not_called()
+
+    def test_another_branch_queues_the_scan_anyway(self):
+        self.assertIsNotNone(self.after(before=("develop", "aaaaaaa")))
+        self.files.assert_not_called()
+
+    def test_a_host_that_cannot_list_files_queues_the_scan_anyway(self):
+        self.reader.changed_files = None
+        del self.reader.changed_files
+
+        self.assertIsNotNone(self.after())
+
+
 if __name__ == "__main__":
     unittest.main()

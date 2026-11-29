@@ -230,7 +230,7 @@ class AsyncRouteTest(GateCase):
         self.assertEqual(again.json()["job"], job_id)
 
         worker = Worker(self.app.state.db, self.app.state.secrets, "test")
-        self.assertEqual(worker.run(once=True), 1)
+        self.assertEqual(worker.run(once=True, kinds=["sync"]), 1)
 
         done = self.client.get(f"/api/v1/jobs/{job_id}", headers=self.h()).json()
         self.assertEqual(done["status"], "done", done)
@@ -238,7 +238,7 @@ class AsyncRouteTest(GateCase):
         listed = self.client.get(
             "/api/v1/jobs", params={"app": registry_id}, headers=self.h()
         ).json()["items"]
-        self.assertEqual([j["id"] for j in listed], [job_id])
+        self.assertEqual([j["id"] for j in listed if j["kind"] == "sync"], [job_id])
 
     def test_a_token_queues_a_job_on_sqlite(self):
         registry_id = self.register()
@@ -405,7 +405,7 @@ class AsyncRouteTest(GateCase):
                 "/api/v1/jobs", params={"app": registry_id}, headers=self.h()
             ).json()["items"]
         }
-        self.assertEqual(jobs, {"sync": "done"})
+        self.assertEqual(jobs, {"sync": "done", "security_scan": "queued"})
 
     def test_a_queued_deploy_lists_with_its_stage_and_who_asked(self):
         registry_id = self.register()
