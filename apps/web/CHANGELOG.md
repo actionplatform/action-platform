@@ -1,3 +1,8 @@
+## v0.55.0 — 2026-11-28
+
+### Features
+- **web:** Security tab shows fix merged, released and fixed per vulnerability (#987, #1000)
+
 ## v0.54.0 — 2026-11-28
 
 ### Features
