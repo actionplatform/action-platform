@@ -29,6 +29,32 @@ class BumpTest(unittest.TestCase):
         )
 
 
+class PrecedenceTest(unittest.TestCase):
+    def test_a_stable_version_outranks_its_release_candidates(self):
+        parse = versioning.Version.parse
+        tags = ["0.68.0-rc.1", "0.69.1", "0.68.0", "0.69.0", "0.69.1-rc.2"]
+
+        self.assertEqual(str(max(parse(t) for t in tags)), "0.69.1")
+        self.assertLess(parse("0.68.0-rc.1"), parse("0.68.0"))
+
+    def test_release_candidates_compare_numerically(self):
+        parse = versioning.Version.parse
+
+        self.assertLess(parse("1.0.0-rc.2"), parse("1.0.0-rc.10"))
+        self.assertLess(parse("1.0.0-alpha"), parse("1.0.0-alpha.1"))
+        self.assertLess(parse("1.0.0-alpha.1"), parse("1.0.0-beta"))
+        self.assertLess(parse("1.0.0-1"), parse("1.0.0-alpha"))
+
+    def test_sorting_mixes_stable_and_pre_releases(self):
+        parse = versioning.Version.parse
+        ordered = ["0.9.0", "1.0.0-rc.1", "1.0.0-rc.2", "1.0.0", "1.0.1"]
+
+        self.assertEqual(
+            [str(v) for v in sorted(parse(t) for t in reversed(ordered))], ordered
+        )
+        self.assertEqual(parse("1.0.0"), parse("v1.0.0"))
+
+
 class SyncFilesTest(TempCase):
     def test_manifests(self):
         (self.tmp_path / "pyproject.toml").write_text(

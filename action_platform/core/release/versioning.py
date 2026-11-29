@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from functools import total_ordering
 from pathlib import Path
 
 from action_platform.core.exception import ActionPlatformError
@@ -11,7 +12,8 @@ from action_platform.core.exception import ActionPlatformError
 SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)(?:-([\w.]+))?$")
 
 
-@dataclass(frozen=True, order=True)
+@total_ordering
+@dataclass(frozen=True)
 class Version:
     major: int
     minor: int
@@ -32,6 +34,21 @@ class Version:
     @classmethod
     def is_valid(cls, text: str) -> bool:
         return bool(SEMVER_RE.match(text.strip().lstrip("v")))
+
+    def __lt__(self, other: object) -> bool:
+        if not isinstance(other, Version):
+            return NotImplemented
+
+        return self._precedence() < other._precedence()
+
+    def _precedence(self) -> tuple:
+        identifiers = tuple(
+            (0, int(part), "") if part.isdigit() else (1, 0, part)
+            for part in (self.pre or "").split(".")
+            if part
+        )
+
+        return (self.major, self.minor, self.patch, self.pre is None, identifiers)
 
     def __str__(self) -> str:
         base = f"{self.major}.{self.minor}.{self.patch}"
