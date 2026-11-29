@@ -16,6 +16,7 @@ export function useJobLog(jobId: string | null, live: boolean) {
   const [finished, setFinished] = useState(!live);
   const [status, setStatus] = useState<string>("unknown");
   const [noWorker, setNoWorker] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState<string | null>(null);
   const next = useRef(0);
   const id = useRef<string | null>(null);
 
@@ -38,6 +39,7 @@ export function useJobLog(jobId: string | null, live: boolean) {
     }
     setStatus(r.data.status);
     setNoWorker(r.data.no_worker ? r.data.kind : null);
+    setWaiting(r.data.status === "queued" ? (r.data.waiting ?? null) : null);
     if (r.data.finished) setFinished(true);
   }, [jobId]);
 
@@ -51,11 +53,11 @@ export function useJobLog(jobId: string | null, live: boolean) {
     return () => { alive = false; clearInterval(timer); };
   }, [jobId, live, finished, pull]);
 
-  return { lines, finished, status, noWorker };
+  return { lines, finished, status, noWorker, waiting };
 }
 
 export function LiveLog({ jobId, live, title = "Run log", className, maxHeight = "max-h-72" }: { jobId: string | null; live: boolean; title?: string; className?: string; maxHeight?: string }) {
-  const { lines, finished, noWorker } = useJobLog(jobId, live);
+  const { lines, finished, noWorker, waiting } = useJobLog(jobId, live);
   const box = useRef<HTMLPreElement>(null);
   const [follow, setFollow] = useState(true);
   const text = lines.map((l) => l.line).join("\n");
@@ -84,7 +86,7 @@ export function LiveLog({ jobId, live, title = "Run log", className, maxHeight =
       </div>
       <pre ref={box} onScroll={onScroll} tabIndex={0} className={cn("overflow-auto rounded-lg border border-border bg-background p-3 font-mono text-xs leading-5 text-secondary [overflow-wrap:anywhere] whitespace-pre-wrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground", maxHeight)}>
         {lines.length === 0 ? (
-          <span className="text-muted-foreground">{noWorker ? `No worker is running for ${noWorker} jobs. Start one, or ask an owner to check Settings › Instance.` : running ? "Waiting for the worker…" : "No output recorded."}</span>
+          <span className="text-muted-foreground">{noWorker ? `No worker is running for ${noWorker} jobs. Start one, or ask an owner to check Settings › Instance.` : waiting ? `Queued: ${waiting}.` : running ? "Waiting for the worker…" : "No output recorded."}</span>
         ) : (
           lines.map((l) => <span key={l.seq} className={cn("block", l.line.startsWith("$ ") && "text-foreground")}>{l.line || " "}</span>)
         )}

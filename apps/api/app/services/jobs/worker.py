@@ -63,6 +63,7 @@ FIRST_SECURITY_SWEEP = timedelta(minutes=30)
 FIRST_CHECK_SWEEP = timedelta(minutes=10)
 SANDBOX_CHECK_EVERY = 60.0
 AI_FIX = "ai_fix"
+FOLLOWERS = 16
 
 
 def worker_name() -> str:
@@ -92,6 +93,7 @@ class Worker:
             SandboxConfig.from_env()
         )
         self.sandbox_checked: tuple[float, str] | None = None
+        self.following: set[str] = set()
 
         if registry is None:
             configure_registry(database)
@@ -292,7 +294,7 @@ class Worker:
         live: set[Future] = set()
 
         with ThreadPoolExecutor(
-            max_workers=concurrency, thread_name_prefix=self.name
+            max_workers=concurrency + FOLLOWERS, thread_name_prefix=self.name
         ) as pool:
             while True:
                 live = {f for f in live if not f.done()}
@@ -305,7 +307,7 @@ class Worker:
                 self.queue.reap()
                 job = (
                     self.queue.claim(self.name, kinds, self.org_cap)
-                    if len(live) < concurrency
+                    if self.free(len(live), concurrency)
                     else None
                 )
 
@@ -322,6 +324,12 @@ class Worker:
 
                 live.add(pool.submit(self.handle, job))
                 done += 1
+
+    def free(self, live: int, concurrency: int) -> bool:
+        """Whether a slot is free: a job that only follows a run it dispatched leaves its slot to another, up to `FOLLOWERS` of them."""
+        return (
+            live - len(self.following) < concurrency and live < concurrency + FOLLOWERS
+        )
 
     @contextmanager
     def holding(self, id: str) -> Iterator[None]:
@@ -356,20 +364,21 @@ class Worker:
         names = locks_of(job.kind)
 
         try:
-            with self.locks.hold(keys_of(names, job.app_id, payload)) as held:
+            keys = keys_of(names, job.app_id, payload)
+
+            with self.locks.hold(keys) as held:
                 if not held:
-                    log.info(
-                        "job %s %s waits: a lock it needs is held", job.kind, job.id
-                    )
-                    self.queue.defer(job.id, self.name)
+                    reason = self.locks_reason(job, keys)
+                    log.info("job %s %s waits: %s", job.kind, job.id, reason)
+                    self.queue.defer(job.id, self.name, reason=reason)
 
                     return
 
-                if DEPLOY in names and self._behind_rollout(job, payload):
-                    log.info(
-                        "job %s %s waits: a rollout holds its scope", job.kind, job.id
-                    )
-                    self.queue.defer(job.id, self.name, ROLLOUT_AGAIN)
+                held_by = self._behind_rollout(job, payload)
+
+                if DEPLOY in names and held_by:
+                    log.info("job %s %s waits: %s", job.kind, job.id, held_by)
+                    self.queue.defer(job.id, self.name, ROLLOUT_AGAIN, held_by)
 
                     return
 
@@ -378,20 +387,33 @@ class Worker:
             log.exception("job %s %s: lock failed", job.kind, job.id)
             self._defer_quietly(job)
 
-    def _behind_rollout(self, job: Job, payload: dict[str, Any]) -> bool:
-        """A deploy queued while a deployment run step by step still holds its scope waits for it; the rollout's own steps go on."""
+    def _behind_rollout(self, job: Job, payload: dict[str, Any]) -> str | None:
+        """A deploy queued while a deployment run step by step still holds its scope waits for it; the rollout's own steps go on. The answer says what holds it."""
         if job.kind != "deploy" or not job.app_id:
-            return False
+            return None
 
         body = payload.get("body") or {}
 
         if body.get("dry_run"):
-            return False
+            return None
 
-        return (
-            self.queue.held_rollout(job.app_id, str(body.get("stage") or ""))
-            is not None
-        )
+        stage = str(body.get("stage") or "")
+        status = self.queue.held_rollout(job.app_id, stage)
+
+        if status is None:
+            return None
+
+        return f"a deployment to {stage or 'the default scope'} run step by step is {status} and holds the scope"
+
+    def locks_reason(self, job: Job, keys: list[str]) -> str:
+        """Which lock the job found held, and the running job of the app that holds it when one does."""
+        holder = self.queue.holder(job.id, job.app_id, keys)
+        what = ", ".join(describe(k) for k in keys)
+
+        if holder is None:
+            return f"{what} is held"
+
+        return f"{what} is held by {holder.kind} job {holder.id[:8]}"
 
     def _defer_quietly(self, job: Job) -> None:
         try:
@@ -402,7 +424,7 @@ class Worker:
     def _run(self, job: Job, handler: Any, payload: dict[str, Any]) -> None:
         payload = {**payload, "job_id": job.id, "attempt": job.attempts}
 
-        journal = JobJournal(self.database, job.id, self.stopping)
+        journal = JobJournal(self.database, job.id, self.stopping, self.following)
 
         with self.logs.record(job.id), self.holding(job.id), dispatch.journal(journal):
             log.info("job %s %s starts (attempt %s)", job.kind, job.id, job.attempts)
@@ -415,8 +437,10 @@ class Worker:
 
                 return
             except Busy as e:
-                log.info("job %s %s waits: %s is held", job.kind, job.id, e)
-                self.queue.defer(job.id, self.name)
+                keys = str(e).split(", ")
+                reason = self.locks_reason(job, keys)
+                log.info("job %s %s waits: %s", job.kind, job.id, reason)
+                self.queue.defer(job.id, self.name, reason=reason)
 
                 return
             except ActionPlatformError as e:
@@ -433,3 +457,19 @@ class Worker:
             log.info("job %s %s done", job.kind, job.id)
 
         self.queue.finish(job.id, result)
+
+
+def describe(key: str) -> str:
+    """A lock key as a person reads it."""
+    name, _, rest = key.partition(":")
+
+    if name == DEPLOY:
+        scope = rest.partition(":")[2]
+
+        return f"the deploy lock of scope {scope or 'default'}"
+
+    return {
+        "workspace": "the app's clone",
+        "protection": "the app's branch protection",
+        "security": "the app's security scan",
+    }.get(name, key)

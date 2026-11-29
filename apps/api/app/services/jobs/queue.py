@@ -1,6 +1,7 @@
 import contextlib
 import json
 import logging
+import os
 import uuid
 from datetime import datetime, timedelta
 from typing import Any, Optional
@@ -12,6 +13,8 @@ from app.core.db.database import Database
 from app.core.db.models import Deployment, Job, Worker
 from app.core.shared.clock import now
 from app.repositories.deployments import RolloutStore
+from app.services.jobs.locks import keys_of
+from app.services.jobs.registry import locks_of
 from app.services.jobs.workers import Workers, lacks_worker
 
 MAX_ATTEMPTS = 3
@@ -86,6 +89,7 @@ LIVE = ("queued", "running")
 LOWEST, SCHEDULED, USER = 0, 1, 2
 ORG_CAP = 4
 DEPLOYING = ("deploy", "deploy_step")
+FOLLOWING = '"dispatched"'
 
 
 class JobQueue:
@@ -320,6 +324,26 @@ class JobQueue:
 
             return found.status if found is not None else None
 
+    def holder(self, id: str, app_id: str | None, keys: list[str]) -> Job | None:
+        """The running job of the app, other than `id`, whose locks include one of `keys`."""
+        if not app_id or not keys:
+            return None
+
+        wanted = set(keys)
+
+        with self.database.session() as s:
+            for job in s.scalars(
+                select(Job).where(
+                    Job.app_id == app_id, Job.status == "running", Job.id != id
+                )
+            ):
+                if wanted & set(
+                    keys_of(locks_of(job.kind), app_id, loads(job.payload))
+                ):
+                    return job
+
+        return None
+
     def projects_being_destroyed(self, organization_id: str) -> set[str]:
         """The projects of the organization with a `destroy_project` job still queued or running."""
         with self.database.session() as s:
@@ -356,7 +380,7 @@ class JobQueue:
             if org_cap:
                 full = (
                     select(Job.organization_id)
-                    .where(Job.status == "running", Job.organization_id.is_not(None))
+                    .where(busy(), Job.organization_id.is_not(None))
                     .group_by(Job.organization_id)
                     .having(func.count() >= org_cap)
                 )
@@ -402,23 +426,29 @@ class JobQueue:
                 .values(locked_at=moment, updated_at=moment)
             )
 
-    def defer(self, id: str, worker: str, delay: timedelta = BUSY_AGAIN) -> None:
-        """Job `id` found a lock it needs held: back to the queue for a later turn, without spending an attempt."""
+    def defer(
+        self,
+        id: str,
+        worker: str,
+        delay: timedelta = BUSY_AGAIN,
+        reason: str | None = None,
+    ) -> None:
+        """Job `id` found a lock it needs held: back to the queue for a later turn, without spending an attempt; `reason` is what it waits for, shown while it is queued."""
         moment = now()
 
         with self.database.session() as s:
-            s.execute(
-                update(Job)
-                .where(Job.id == id, Job.status == "running", Job.locked_by == worker)
-                .values(
-                    status="queued",
-                    attempts=Job.attempts - 1,
-                    run_after=moment + delay,
-                    locked_at=None,
-                    locked_by=None,
-                    updated_at=moment,
-                )
-            )
+            job = s.get(Job, id)
+
+            if job is None or job.status != "running" or job.locked_by != worker:
+                return
+
+            job.status = "queued"
+            job.attempts = job.attempts - 1
+            job.run_after = moment + delay
+            job.locked_at = None
+            job.locked_by = None
+            job.updated_at = moment
+            job.payload = _waiting(job.payload, reason, moment)
 
     def finish(self, id: str, result: Any) -> None:
         moment = now()
@@ -455,6 +485,9 @@ class JobQueue:
 
             if again:
                 job.run_after = moment + BACKOFF * (2 ** (job.attempts - 1))
+                job.payload = _waiting(
+                    job.payload, f"a retry after: {error[:300]}", moment
+                )
             else:
                 job.finished_at = moment
                 self._close_deployments(s, id, job.error, moment)
@@ -580,6 +613,53 @@ class JobQueue:
 
         return out
 
+    def waiting(self, job: Job, org_cap: int | None = None) -> str | None:
+        """Why a queued job has not started: the lock or rollout it found held, a retry's wait, the organization's cap, or every worker busy; None once it runs."""
+        if job.status != "queued":
+            return None
+
+        moment = now()
+        noted = loads(job.payload).get("waiting") or {}
+        reason = noted.get("reason") if isinstance(noted, dict) else None
+
+        if job.run_after > moment:
+            due = f"{job.run_after:%H:%M:%S} UTC"
+
+            return f"{reason}; tries again at {due}" if reason else f"due at {due}"
+
+        cap = org_cap if org_cap is not None else org_cap_setting()
+
+        with self.database.session() as s:
+            running = int(
+                s.scalar(select(func.count()).select_from(Job).where(busy())) or 0
+            )
+            mine = (
+                int(
+                    s.scalar(
+                        select(func.count())
+                        .select_from(Job)
+                        .where(busy(), Job.organization_id == job.organization_id)
+                    )
+                    or 0
+                )
+                if job.organization_id
+                else 0
+            )
+
+        if cap and mine >= cap:
+            return (
+                f"the organization already runs {mine} jobs; at most {cap} run at once "
+                "(AP_WORKER_ORG_CAP)"
+            )
+
+        if reason:
+            return f"{reason}; its turn comes when a worker is free"
+
+        return (
+            f"every worker slot is busy: {running} jobs are running "
+            "(AP_WORKER_CONCURRENCY sets how many run at once)"
+        )
+
     @staticmethod
     def view(job: Job, live: set[str] | None = None) -> dict[str, Any]:
         payload = loads(job.payload)
@@ -614,3 +694,28 @@ def _result(raw: str | None) -> Any:
         return json.loads(raw)
     except ValueError:
         return None
+
+
+def busy() -> Any:
+    """A running job that holds a worker slot: one that only follows a run it dispatched waits on the CI, not on the worker."""
+    return (Job.status == "running") & ~func.coalesce(Job.payload, "").contains(
+        FOLLOWING
+    )
+
+
+def org_cap_setting() -> int:
+    try:
+        return int(os.environ.get("AP_WORKER_ORG_CAP", ORG_CAP))
+    except ValueError:
+        return ORG_CAP
+
+
+def _waiting(raw: str | None, reason: str | None, moment: datetime) -> str:
+    payload = loads(raw)
+
+    if reason:
+        payload["waiting"] = {"reason": reason[:500], "at": moment.isoformat()}
+    else:
+        payload.pop("waiting", None)
+
+    return json.dumps(payload)

@@ -1,0 +1,241 @@
+"""Different scopes and apps deploy side by side: lock keys, claims that leave a slot to a job waiting on its CI run, and why a queued job waits."""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from datetime import timedelta
+from unittest import mock
+
+from action_platform.runtime import dispatch
+from action_platform.testing.fixtures import TempCase
+from tests.support import migrated_url
+from tests.test_access import GateCase
+
+
+class ParallelCase(TempCase):
+    def database(self):
+        from app.core.db import Database
+
+        return Database(migrated_url(self.tmp_path / "p.db"))
+
+    def queue(self, db=None):
+        from app.services.jobs import JobQueue
+
+        return JobQueue(db or self.database())
+
+    def follow(self, queue, id: str) -> None:
+        from app.core.db.models import Job
+
+        with queue.database.session() as s:
+            job = s.get(Job, id)
+            payload = json.loads(job.payload)
+            payload["dispatched"] = {"ci": {"ref": "7"}}
+            job.payload = json.dumps(payload)
+
+
+class LockKeyTest(ParallelCase):
+    def test_a_deploy_holds_its_app_and_scope_only(self):
+        from app.services.jobs.locks import keys_of
+
+        def deploy(app, stage):
+            return keys_of(("deploy",), app, {"body": {"stage": stage}})
+
+        self.assertNotEqual(deploy("a1", "test"), deploy("a1", "production"))
+        self.assertNotEqual(deploy("a1", "test"), deploy("a2", "test"))
+        self.assertEqual(deploy("a1", "test"), deploy("a1", "test"))
+        self.assertEqual(deploy("a1", "test"), ["deploy:a1:test"])
+
+    def test_deploys_to_two_scopes_hold_their_locks_together(self):
+        from app.services.jobs.locks import JobLocks, keys_of
+
+        locks = JobLocks(self.database())
+        test = keys_of(("deploy",), "a1", {"body": {"stage": "test"}})
+        prod = keys_of(("deploy",), "a1", {"body": {"stage": "production"}})
+
+        with locks.hold(test) as first, locks.hold(prod) as second:
+            self.assertEqual((first, second), (True, True))
+
+            with locks.hold(test) as again:
+                self.assertFalse(again)
+
+    def test_a_release_and_a_deploy_of_one_app_do_not_share_a_lock(self):
+        from app.services.jobs import handlers  # noqa: F401
+        from app.services.jobs.locks import keys_of
+        from app.services.jobs.registry import locks_of
+
+        release = keys_of(locks_of("release"), "a1", {})
+        deploy = keys_of(locks_of("deploy"), "a1", {"body": {"stage": "test"}})
+
+        self.assertFalse(set(release) & set(deploy))
+
+
+class ClaimTest(ParallelCase):
+    def test_a_deploy_following_its_run_leaves_the_organization_cap(self):
+        queue = self.queue()
+
+        for stage in ("test", "production"):
+            queue.enqueue(
+                "deploy",
+                {"body": {"stage": stage}},
+                organization_id="o1",
+                app_id="a1",
+            )
+
+        first = queue.claim("w", org_cap=1)
+        self.assertIsNone(queue.claim("w", org_cap=1))
+
+        self.follow(queue, first.id)
+        second = queue.claim("w", org_cap=1)
+
+        self.assertIsNotNone(second)
+        self.assertNotEqual(second.id, first.id)
+
+    def test_running_work_still_counts_against_the_cap(self):
+        queue = self.queue()
+
+        for n in range(2):
+            queue.enqueue("release", {}, organization_id="o1", app_id=f"a{n}")
+
+        queue.claim("w", org_cap=1)
+
+        self.assertIsNone(queue.claim("w", org_cap=1))
+
+    def test_a_free_slot_ignores_jobs_that_only_wait_on_a_run(self):
+        from app.services.jobs.worker import FOLLOWERS, Worker
+
+        worker = Worker(self.database(), None, "w", registry=mock.Mock())
+
+        self.assertFalse(worker.free(2, 2))
+        worker.following.update({"j1", "j2"})
+        self.assertTrue(worker.free(2, 2))
+        self.assertFalse(worker.free(2 + FOLLOWERS, 2))
+
+
+class WaitingTest(ParallelCase):
+    def test_a_deferred_job_says_which_lock_and_which_job_holds_it(self):
+        from app.services.jobs.worker import Worker
+
+        db = self.database()
+        queue = self.queue(db)
+        holder = queue.enqueue(
+            "deploy", {"body": {"stage": "test"}}, organization_id="o1", app_id="a1"
+        )
+        waiting = queue.enqueue(
+            "deploy", {"body": {"stage": "test"}}, organization_id="o1", app_id="a1"
+        )
+        worker = Worker(db, None, "w", registry=mock.Mock())
+        worker.handlers = {"deploy": lambda payload: {"ok": True}}
+        queue.claim("w")
+
+        from app.services.jobs.locks import JobLocks
+
+        with JobLocks(db).hold(["deploy:a1:test"]):
+            worker.handle(queue.claim("w"))
+
+        found = queue.waiting(queue.get(waiting.id))
+
+        self.assertIn("the deploy lock of scope test is held by deploy job", found)
+        self.assertIn(holder.id[:8], found)
+        self.assertIn("tries again at", found)
+
+    def test_a_due_job_of_an_organization_at_its_cap_says_so(self):
+        queue = self.queue()
+
+        for n in range(3):
+            queue.enqueue("release", {}, organization_id="o1", app_id=f"a{n}")
+
+        queue.claim("w", org_cap=2)
+        queue.claim("w", org_cap=2)
+        left = queue.claim("w", org_cap=3)
+        queue.defer(left.id, "w", timedelta(0))
+
+        found = queue.waiting(queue.get(left.id), org_cap=2)
+
+        self.assertIn("already runs 2 jobs; at most 2 run at once", found)
+
+    def test_a_due_job_with_room_waits_for_a_worker_slot(self):
+        queue = self.queue()
+        job = queue.enqueue("release", {}, organization_id="o1", app_id="a1")
+
+        self.assertIn("every worker slot is busy", queue.waiting(job, org_cap=4))
+
+    def test_a_retry_says_what_failed(self):
+        queue = self.queue()
+        job = queue.enqueue("release", {}, organization_id="o1", app_id="a1")
+        queue.claim("w")
+        queue.fail(job.id, "RuntimeError: code host down")
+
+        self.assertIn(
+            "a retry after: RuntimeError: code host down",
+            queue.waiting(queue.get(job.id)),
+        )
+
+    def test_a_running_job_does_not_wait(self):
+        queue = self.queue()
+        queue.enqueue("release", {}, app_id="a1")
+
+        self.assertIsNone(queue.waiting(queue.claim("w")))
+
+
+class FollowingWorkerTest(GateCase):
+    def test_a_deploy_waiting_on_its_ci_run_leaves_its_slot_to_another_scope(self):
+        from app.core.db.models import Job
+        from app.services.jobs import JobQueue
+        from app.services.jobs.worker import Worker
+
+        self.register()
+        queue = JobQueue(self.app.state.db)
+
+        for stage in ("test", "staging", "production"):
+            queue.enqueue(
+                "deploy",
+                {"body": {"stage": stage, "dry_run": False}},
+                organization_id=self.org["id"],
+                app_id="a1",
+            )
+
+        guard = threading.Lock()
+        running = {"now": 0, "max": 0}
+
+        def deploy(payload):
+            with guard:
+                running["now"] += 1
+                running["max"] = max(running["max"], running["now"])
+
+            journal = dispatch.current()
+            journal.started("ci", {"ref": payload["body"]["stage"]})
+
+            for _ in range(3):
+                dispatch.pause(0.1)
+
+            with guard:
+                running["now"] -= 1
+
+            return {"ok": True}
+
+        worker = Worker(self.app.state.db, self.app.state.secrets, "test")
+        worker.handlers = {"deploy": deploy}
+        started = time.monotonic()
+        worker.run(once=True, concurrency=2, kinds=["deploy"])
+
+        self.assertEqual(running["max"], 3)
+        self.assertLess(time.monotonic() - started, 2.0)
+
+        with self.app.state.db.session() as s:
+            self.assertEqual({j.status for j in s.query(Job)}, {"done"})
+
+    def test_the_job_answer_says_why_it_is_queued(self):
+        from app.services.jobs import JobQueue
+
+        self.register()
+        job = JobQueue(self.app.state.db).enqueue(
+            "release", {"user_id": "u"}, organization_id=self.org["id"], app_id="a1"
+        )
+
+        one = self.client.get(f"/api/v1/jobs/{job.id}", headers=self.h()).json()
+        logs = self.client.get(f"/api/v1/jobs/{job.id}/logs", headers=self.h()).json()
+
+        self.assertIn("every worker slot is busy", one["waiting"])
+        self.assertEqual(logs["waiting"], one["waiting"])

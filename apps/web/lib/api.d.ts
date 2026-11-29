@@ -4822,6 +4822,7 @@ export interface components {
             status: string;
             kind: string;
             no_worker: boolean;
+            waiting?: string | null;
             finished: boolean;
         };
         JobOut: {
@@ -4831,6 +4832,7 @@ export interface components {
             app_id?: string | null;
             attempts: number;
             no_worker: boolean;
+            waiting?: string | null;
             stage?: string | null;
             dry_run?: boolean | null;
             version?: string | null;
