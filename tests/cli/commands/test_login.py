@@ -30,6 +30,26 @@ class DescribeTest(unittest.TestCase):
             "me@example.com — scope: read write — on Acme / Shop / orders",
         )
         self.assertEqual(
+            _describe(
+                creds,
+                Me(
+                    user={"email": "me@example.com"},
+                    role="member",
+                    role_label="Member",
+                    teams=[
+                        {
+                            "id": "t1",
+                            "name": "Core",
+                            "role": "deployer",
+                            "role_label": "Deployer",
+                        },
+                        {"id": "t2", "name": "Web", "role": "viewer"},
+                    ],
+                ),
+            ),
+            "me@example.com — role: Member — teams: Core: Deployer, Web: viewer — scope: read write",
+        )
+        self.assertEqual(
             _describe(creds, Me(user={"email": "me@example.com"})),
             "me@example.com — scope: read write",
         )

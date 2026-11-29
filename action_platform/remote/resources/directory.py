@@ -44,17 +44,18 @@ class DirectoryAPI(Resource):
         return _as(list[MemberRow], self._call("GET", "members", None, organization))
 
     def create_project(
-        self, name: str, description: str = "", organization: str | None = None
+        self,
+        name: str,
+        description: str = "",
+        organization: str | None = None,
+        team_id: str | None = None,
     ) -> Created:
-        return _as(
-            Created,
-            self._call(
-                "POST",
-                "projects",
-                {"name": name, "description": description},
-                organization,
-            ),
-        )
+        body: dict[str, Any] = {"name": name, "description": description}
+
+        if team_id:
+            body["team_id"] = team_id
+
+        return _as(Created, self._call("POST", "projects", body, organization))
 
     def create_team(
         self, name: str, description: str = "", organization: str | None = None
@@ -70,14 +71,31 @@ class DirectoryAPI(Resource):
         )
 
     def add_team_member(
-        self, team_id: str, user_id: str, organization: str | None = None
+        self,
+        team_id: str,
+        user_id: str,
+        role: str = "developer",
+        organization: str | None = None,
     ) -> Ok:
         return _as(
             Ok,
             self._call(
                 "POST",
                 f"teams/{_segment(team_id)}/members",
-                {"user_id": user_id},
+                {"user_id": user_id, "role": role},
+                organization,
+            ),
+        )
+
+    def set_team_member_role(
+        self, team_id: str, user_id: str, role: str, organization: str | None = None
+    ) -> Ok:
+        return _as(
+            Ok,
+            self._call(
+                "PUT",
+                f"teams/{_segment(team_id)}/members/{_segment(user_id)}",
+                {"role": role},
                 organization,
             ),
         )
@@ -112,12 +130,19 @@ class DirectoryAPI(Resource):
         )
 
     def invite(
-        self, email: str, role: str, organization: str | None = None
+        self,
+        email: str,
+        role: str,
+        organization: str | None = None,
+        teams: list[dict[str, str]] | None = None,
     ) -> InvitationRow:
         return _as(
             InvitationRow,
             self._call(
-                "POST", "invitations", {"email": email, "role": role}, organization
+                "POST",
+                "invitations",
+                {"email": email, "role": role, "teams": teams or []},
+                organization,
             ),
         )
 

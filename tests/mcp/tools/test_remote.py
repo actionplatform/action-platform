@@ -81,6 +81,7 @@ SHAPES: dict[str, Any] = {
     "create_project": CREATED,
     "create_team": CREATED,
     "add_team_member": {"ok": True},
+    "set_team_member_role": {"ok": True},
     "assign_project_team": {"ok": True},
     "set_member_role": {"ok": True},
     "matrix": {"projects": [], "clouds": [], "services": []},
@@ -214,8 +215,16 @@ class FakeRemote:
             return {
                 "user": {"email": "me@example.com", "name": "Me"},
                 "organization": {"id": "o1", "name": "Acme"},
-                "role": "developer",
-                "role_label": "Developer",
+                "role": "member",
+                "role_label": "Member",
+                "teams": [
+                    {
+                        "id": "t1",
+                        "name": "Core",
+                        "role": "deployer",
+                        "role_label": "Deployer",
+                    }
+                ],
                 "scope": ["read", "write"],
                 "permissions": {"app.release": False, "app.configure": True},
                 "project": None,
@@ -749,7 +758,18 @@ class RemoteToolsTest(TempCase):
         self.assertEqual(who["server"], "https://p.example")
         self.assertEqual(who["user"]["email"], "me@example.com")
         self.assertEqual(who["organization"]["name"], "Acme")
-        self.assertEqual(who["role"], "Developer")
+        self.assertEqual(who["role"], "Member")
+        self.assertEqual(
+            who["teams"],
+            [
+                {
+                    "id": "t1",
+                    "name": "Core",
+                    "role": "deployer",
+                    "role_label": "Deployer",
+                }
+            ],
+        )
         self.assertEqual(who["scope"], ["read", "write"])
         self.assertFalse(who["can"]["app.release"])
         self.assertTrue(who["can"]["app.configure"])
@@ -773,7 +793,20 @@ class RemoteToolsTest(TempCase):
             (
                 "create_project",
                 {"name": "Shop"},
-                ("create_project", ("Shop", ""), {"organization": None}),
+                (
+                    "create_project",
+                    ("Shop", ""),
+                    {"organization": None, "team_id": None},
+                ),
+            ),
+            (
+                "create_project",
+                {"name": "Shop", "team_id": "t1"},
+                (
+                    "create_project",
+                    ("Shop", ""),
+                    {"organization": None, "team_id": "t1"},
+                ),
             ),
             (
                 "create_team",
@@ -783,7 +816,21 @@ class RemoteToolsTest(TempCase):
             (
                 "add_team_member",
                 {"team_id": "t1", "user_id": "u1"},
-                ("add_team_member", ("t1", "u1"), {"organization": None}),
+                ("add_team_member", ("t1", "u1", "developer"), {"organization": None}),
+            ),
+            (
+                "add_team_member",
+                {"team_id": "t1", "user_id": "u1", "role": "maintainer"},
+                ("add_team_member", ("t1", "u1", "maintainer"), {"organization": None}),
+            ),
+            (
+                "set_team_member_role",
+                {"team_id": "t1", "user_id": "u1", "role": "viewer"},
+                (
+                    "set_team_member_role",
+                    ("t1", "u1", "viewer"),
+                    {"organization": None},
+                ),
             ),
             (
                 "assign_project_team",
@@ -797,8 +844,8 @@ class RemoteToolsTest(TempCase):
             ),
             (
                 "set_member_role",
-                {"user_id": "u1", "role": "deployer"},
-                ("set_member_role", ("u1", "deployer"), {"organization": None}),
+                {"user_id": "u1", "role": "admin"},
+                ("set_member_role", ("u1", "admin"), {"organization": None}),
             ),
             (
                 "remove_member",
@@ -813,8 +860,21 @@ class RemoteToolsTest(TempCase):
             ("list_invitations", {}, ("invitations", (None,), {})),
             (
                 "invite_member",
-                {"email": "b@x.io", "role": "viewer"},
-                ("invite", ("b@x.io", "viewer", None), {}),
+                {
+                    "email": "b@x.io",
+                    "role": "member",
+                    "teams": [{"team_id": "t1", "role": "viewer"}],
+                },
+                (
+                    "invite",
+                    ("b@x.io", "member", None, [{"team_id": "t1", "role": "viewer"}]),
+                    {},
+                ),
+            ),
+            (
+                "invite_member",
+                {"email": "b@x.io", "role": "admin"},
+                ("invite", ("b@x.io", "admin", None, []), {}),
             ),
             (
                 "cancel_invitation",
@@ -827,9 +887,32 @@ class RemoteToolsTest(TempCase):
                 self.assertEqual(self.fake.calls[-1], expected)
 
     def test_an_invitation_answers_with_the_link_that_accepts_it(self):
-        sent = self.call("invite_member", {"email": "b@x.io", "role": "viewer"})
+        sent = self.call("invite_member", {"email": "b@x.io", "role": "member"})
 
         self.assertEqual(sent["link"], "https://p.example/invite/i1")
+
+    def test_a_team_role_is_not_an_organization_role(self):
+        for tool, args in (
+            ("invite_member", {"email": "b@x.io", "role": "viewer"}),
+            ("set_member_role", {"user_id": "u1", "role": "deployer"}),
+            ("add_team_member", {"team_id": "t1", "user_id": "u1", "role": "admin"}),
+            (
+                "set_team_member_role",
+                {"team_id": "t1", "user_id": "u1", "role": "owner"},
+            ),
+            (
+                "invite_member",
+                {
+                    "email": "b@x.io",
+                    "role": "member",
+                    "teams": [{"team_id": "t1", "role": "admin"}],
+                },
+            ),
+        ):
+            with self.subTest(tool=tool, args=args), self.assertRaises(ToolError):
+                asyncio.run(self.server.call_tool(tool, args))
+
+        self.assertEqual(self.fake.calls, [])
 
     def test_add_ci_host_reads_the_token_from_the_named_variable(self):
         self.setenv("ACME_JENKINS_TOKEN", "tok-1")
@@ -1230,6 +1313,7 @@ CONCERNS = {
         "create_project",
         "create_team",
         "add_team_member",
+        "set_team_member_role",
         "assign_project_team",
         "set_member_role",
         "remove_member",

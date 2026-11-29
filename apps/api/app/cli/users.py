@@ -54,7 +54,7 @@ def create(
     role: str = typer.Option(
         "developer",
         "--role",
-        help="Role in --org: owner, admin, deployer, developer, viewer",
+        help="Role in --org: owner, admin, member, or a team role (maintainer, deployer, developer, viewer) which seats the account as a member of the General team with it",
     ),
     password_stdin: bool = typer.Option(
         False,

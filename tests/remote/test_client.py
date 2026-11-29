@@ -537,9 +537,12 @@ class RemoteClientTest(TempCase):
             lambda: remote.members(organization="acme"),
             lambda: remote.create_project("Shop", "", organization="acme"),
             lambda: remote.create_team("Core", "", organization="acme"),
-            lambda: remote.add_team_member("t1", "u1", organization="acme"),
+            lambda: remote.add_team_member("t1", "u1", "viewer", organization="acme"),
+            lambda: remote.set_team_member_role(
+                "t1", "u1", "viewer", organization="acme"
+            ),
             lambda: remote.assign_project_team("p1", None, organization="acme"),
-            lambda: remote.set_member_role("u1", "viewer", organization="acme"),
+            lambda: remote.set_member_role("u1", "member", organization="acme"),
             lambda: remote.add_app("p1", "https://x/y.git", None, "acme"),
             lambda: remote.remove_app("p1", "d1", True, "acme"),
             lambda: remote.delete_project("p1", False, "acme"),
@@ -617,6 +620,53 @@ class RemoteClientTest(TempCase):
                 )
                 self.assertEqual(self.seen["body"], body)
 
+    def test_a_project_and_an_invitation_carry_their_team_choices(self):
+        remote = client.Remote("https://p.example", "tok")
+        row = {
+            "id": "i1",
+            "status": "pending",
+            "expires_at": "2026-12-01T00:00:00",
+            "created_at": "2026-11-24T00:00:00",
+            "inviter": "Ana",
+            "team_roles": [{"id": "t1", "name": "Core", "role": "viewer"}],
+        }
+
+        for call, answer, path, body in (
+            (
+                lambda: remote.create_project("Shop", "d", team_id="t1"),
+                {"id": "p1", "name": "Shop", "slug": "shop"},
+                "projects",
+                {"name": "Shop", "description": "d", "team_id": "t1"},
+            ),
+            (
+                lambda: remote.create_project("Shop"),
+                {"id": "p1", "name": "Shop", "slug": "shop"},
+                "projects",
+                {"name": "Shop", "description": ""},
+            ),
+            (
+                lambda: remote.invite(
+                    "b@x.io", "member", teams=[{"team_id": "t1", "role": "viewer"}]
+                ),
+                row,
+                "invitations",
+                {
+                    "email": "b@x.io",
+                    "role": "member",
+                    "teams": [{"team_id": "t1", "role": "viewer"}],
+                },
+            ),
+        ):
+            with self.subTest(path=path, body=body):
+                self.answer = answer
+                call()
+                self.assertEqual(self.seen["method"], "POST")
+                self.assertEqual(self.seen["url"], f"https://p.example/api/v1/{path}")
+                self.assertEqual(self.seen["body"], body)
+
+        self.assertEqual(call().team_roles[0].role, "viewer")
+        self.answer = {}
+
     def test_organization_changes_reach_the_resource_routes(self):
         remote = client.Remote("https://p.example", "tok")
         self.answer = {"ok": True}
@@ -626,7 +676,19 @@ class RemoteClientTest(TempCase):
                 lambda: remote.add_team_member("t1", "u1"),
                 "POST",
                 "teams/t1/members",
-                {"user_id": "u1"},
+                {"user_id": "u1", "role": "developer"},
+            ),
+            (
+                lambda: remote.add_team_member("t1", "u1", "maintainer"),
+                "POST",
+                "teams/t1/members",
+                {"user_id": "u1", "role": "maintainer"},
+            ),
+            (
+                lambda: remote.set_team_member_role("t1", "u1", "viewer"),
+                "PUT",
+                "teams/t1/members/u1",
+                {"role": "viewer"},
             ),
             (
                 lambda: remote.assign_project_team("p1", None),
@@ -635,10 +697,10 @@ class RemoteClientTest(TempCase):
                 {"team_id": None},
             ),
             (
-                lambda: remote.set_member_role("u1", "viewer"),
+                lambda: remote.set_member_role("u1", "admin"),
                 "PATCH",
                 "members/u1",
-                {"role": "viewer"},
+                {"role": "admin"},
             ),
         ):
             with self.subTest(path=path):
