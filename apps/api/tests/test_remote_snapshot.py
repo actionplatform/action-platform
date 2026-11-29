@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import unittest
 from datetime import datetime
-from pathlib import Path
 from unittest import mock
 
+from app.repositories.workspace.snapshots import SnapshotStore
 from tests.test_access import GateCase
 
 try:
@@ -32,6 +32,7 @@ class RemoteSnapshotTest(GateCase):
             ).url = "https://github.com/acme/demo.git"
 
         self.registry = get_registry()
+        SnapshotStore(self.app.state.db).delete(self.registry_id)
 
     def refs(self, master="m1"):
         from action_platform.core.flow.hosted.remote import RemoteRefs
@@ -93,8 +94,8 @@ class RemoteSnapshotTest(GateCase):
                 Repository, "clone", side_effect=AssertionError("sync cloned")
             ),
             mock.patch(
-                "app.services.workspace.checkout.Workspaces.refresh",
-                side_effect=AssertionError("sync refreshed the clone"),
+                "app.services.workspace.checkout.Workspaces.scratch",
+                side_effect=AssertionError("sync cloned"),
             ),
         ):
             self.sync(self.refs())
@@ -148,20 +149,21 @@ class RemoteSnapshotTest(GateCase):
         self.assertEqual(data["detail"]["last_version"], "2.0.0")
         self.assertFalse(data["detail"]["clean"])
 
-    def test_a_host_that_cannot_read_falls_back_to_the_clone(self):
+    def test_a_host_that_cannot_read_syncs_the_refs_without_a_clone(self):
+        from app.repositories.workspace.snapshots import SnapshotStore
         from app.schemas import SourceCredentials
         from app.services.projects.apps.service import AppService
+
+        store = SnapshotStore(self.app.state.db)
+        store.set(self.registry_id, {"detail": {"branch": "main"}, "branches": []})
 
         with (
             mock.patch(
                 "app.services.projects.apps.inventory.remote_refs",
-                side_effect=AssertionError("asked the remote"),
+                return_value=self.refs(),
             ),
-            mock.patch("app.services.workspace.checkout.Workspaces.refresh") as refresh,
-            mock.patch("app.services.projects.apps.inventory.AppInventory._snapshot"),
+            mock.patch("app.services.workspace.checkout.Workspaces.scratch") as scratch,
         ):
-            entry = self.registry.get(self.registry_id)
-            refresh.return_value = (entry, Path(entry.path))
             AppService(self.registry).sync(
                 self.registry_id,
                 SourceCredentials(
@@ -169,25 +171,34 @@ class RemoteSnapshotTest(GateCase):
                 ),
             )
 
-        self.assertTrue(refresh.called)
+        scratch.assert_not_called()
+        data, _ = store.get(self.registry_id)
+        self.assertEqual(data["refs_digest"], self.refs().digest)
+        self.assertIn("main", [b["name"] for b in data["branches"]])
 
-    def test_a_host_error_falls_back_to_the_clone(self):
+    def test_a_host_error_syncs_the_refs_without_a_clone(self):
         from action_platform.core.exception import ProviderError
         from action_platform.providers.source.github import SourceGithub
+        from app.repositories.workspace.snapshots import SnapshotStore
+
+        SnapshotStore(self.app.state.db).set(
+            self.registry_id, {"detail": {"branch": "main"}, "branches": []}
+        )
 
         with (
             self.host(),
             mock.patch.object(
                 SourceGithub, "tags", side_effect=ProviderError("graphql down")
             ),
-            mock.patch("app.services.workspace.checkout.Workspaces.refresh") as refresh,
-            mock.patch("app.services.projects.apps.inventory.AppInventory._snapshot"),
+            mock.patch(
+                "app.services.projects.apps.inventory.remote_refs",
+                return_value=self.refs(),
+            ),
+            mock.patch("app.services.workspace.checkout.Workspaces.scratch") as scratch,
         ):
-            entry = self.registry.get(self.registry_id)
-            refresh.return_value = (entry, Path(entry.path))
             self.sync(self.refs())
 
-        self.assertTrue(refresh.called)
+        scratch.assert_not_called()
 
     def connect(self):
         from app.core.db.models import App, SourceHost
@@ -230,13 +241,9 @@ class RemoteSnapshotTest(GateCase):
     def test_an_app_without_a_snapshot_is_read_from_the_host_with_the_call_s_credentials(
         self,
     ):
-        import shutil
-
         from app.schemas import SourceCredentials
         from app.services.workspace.git_auth import git_auth
         from app.services.workspace.snapshot import SnapshotService
-
-        shutil.rmtree(self.registry.get(self.registry_id).path, ignore_errors=True)
 
         with (
             self.host(),
@@ -253,10 +260,7 @@ class RemoteSnapshotTest(GateCase):
         self.assertEqual(detail["latest_tag"], "v1.0.0")
 
     def test_imports_take_the_tags_from_the_host(self):
-        import shutil
-
         self.connect()
-        shutil.rmtree(self.registry.get(self.registry_id).path, ignore_errors=True)
 
         with (
             self.host(),
@@ -276,13 +280,10 @@ class RemoteSnapshotTest(GateCase):
         self.assertIsNone(res.json()["errors"]["tags"])
 
     def test_imports_say_why_the_tags_could_not_be_read(self):
-        import shutil
-
         from action_platform.core.exception import ProviderError
         from action_platform.providers.source.github import SourceGithub
 
         self.connect()
-        shutil.rmtree(self.registry.get(self.registry_id).path, ignore_errors=True)
 
         with (
             self.host(),

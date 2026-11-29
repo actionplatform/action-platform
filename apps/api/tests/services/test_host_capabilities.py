@@ -73,19 +73,18 @@ class RepositoryOfTest(unittest.TestCase):
         remote.registry = mock.Mock()
         remote.registry.get.return_value = entry
         remote.configs = mock.Mock()
+        remote.configs.get.return_value = {}
         remote.workspace = mock.Mock(side_effect=AssertionError("cloned"))
 
         return remote
 
-    def test_a_missing_clone_is_not_created_to_find_the_repository(self):
-        entry = SimpleNamespace(
-            url="https://github.com/acme/x.git", path="/nonexistent/clone"
-        )
+    def test_the_repository_is_found_without_a_clone(self):
+        entry = SimpleNamespace(url="https://github.com/acme/x.git")
 
         self.assertEqual(self.remote(entry).repository_of("app"), ("github", "acme/x"))
 
     def test_an_app_without_a_url_has_no_repository(self):
-        entry = SimpleNamespace(url="", path="/nonexistent/clone")
+        entry = SimpleNamespace(url="")
 
         self.assertIsNone(self.remote(entry).repository_of("app"))
 

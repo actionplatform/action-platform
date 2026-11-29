@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from action_platform.abc.source_host import SupportsRepoDeletion
 from action_platform.core.exception import ProviderError
 from action_platform.providers.source import build_source_host
-from app.core.errors import Conflict, ServiceError, Upstream
+from app.core.errors import Conflict, Upstream
 from app.core.shared.urls import GitUrl
 from app.schemas import SourceCredentials
 from app.services.projects.apps.base import AppsBase
-from app.services.workspace.manifest import AppManifest
 
 
 class AppRemote(AppsBase):
@@ -22,16 +19,7 @@ class AppRemote(AppsBase):
         if not entry.url:
             return None
 
-        root = Path(entry.path)
-        host: dict = {}
-
-        if root.is_dir():
-            try:
-                host = AppManifest(
-                    root, self.configs.resolve(id, root) or None
-                ).as_dict()["source_host"]
-            except ServiceError:
-                host = {}
+        host = (self.configs.get(id) or {}).get("source_host") or {}
 
         repo = host.get("repo") or GitUrl(entry.url).repo
         kind = host.get("kind") or GitUrl(entry.url).kind
