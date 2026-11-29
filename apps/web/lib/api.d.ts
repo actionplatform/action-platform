@@ -1615,6 +1615,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["deploy_targets_api_v1_projects__project_id__apps__app_id__deploy_targets_get"];
+        put?: never;
+        post: operations["add_deploy_target_api_v1_projects__project_id__apps__app_id__deploy_targets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets/{name}/overlay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["apply_overlay_api_v1_projects__project_id__apps__app_id__deploy_targets__name__overlay_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["update_deploy_target_api_v1_projects__project_id__apps__app_id__deploy_targets__name__put"];
+        post?: never;
+        delete: operations["remove_deploy_target_api_v1_projects__project_id__apps__app_id__deploy_targets__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/adoption": {
         parameters: {
             query?: never;
@@ -3613,6 +3661,17 @@ export interface components {
             events: components["schemas"]["Event"][];
             in_progress: components["schemas"]["ActiveDeployment"][];
         };
+        DeployKindRow: {
+            kind: string;
+            label: string;
+            source: "builtin" | "plugin";
+            plugin?: string | null;
+            connected: boolean;
+            reason?: string | null;
+            overlay?: string | null;
+            icon?: string | null;
+            description: string;
+        };
         DeployRequest: {
             stage?: string | null;
             scope?: string | null;
@@ -3639,6 +3698,48 @@ export interface components {
             safety_schema: {
                 [key: string]: unknown;
             };
+        };
+        DeployTargetList: {
+            targets: components["schemas"]["DeployTargetRow"][];
+            kinds: components["schemas"]["DeployKindRow"][];
+            scopes: string[];
+            runners: string[];
+            overlaps: {
+                [key: string]: string[];
+            };
+            pending: boolean;
+        };
+        DeployTargetRequest: {
+            name?: string | null;
+            kind: string;
+            run_by: string;
+            stages?: string[];
+            workflow?: string | null;
+            job?: string | null;
+            version_parameter?: string | null;
+            stage_parameter?: string | null;
+            observe?: boolean | null;
+            options?: {
+                [key: string]: unknown;
+            };
+            overlay: boolean;
+        };
+        DeployTargetRow: {
+            name: string;
+            kind: string;
+            run_by: string;
+            stages: string[];
+            workflow: string;
+            job: string;
+            version_parameter: string;
+            stage_parameter: string;
+            observe: boolean | null;
+            options: {
+                [key: string]: unknown;
+            };
+            legacy: boolean;
+            overlay: "not_needed" | "missing" | "pending" | "applied";
+            overlay_name?: string | null;
         };
         DeploymentControl: {
             deployment: components["schemas"]["DeploymentRow"];
@@ -8971,6 +9072,175 @@ export interface operations {
         };
     };
     delete_scope_api_v1_projects__project_id__apps__app_id__scopes__name__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deploy_targets_api_v1_projects__project_id__apps__app_id__deploy_targets_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeployTargetList"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_deploy_target_api_v1_projects__project_id__apps__app_id__deploy_targets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeployTargetRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeployTargetList"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_overlay_api_v1_projects__project_id__apps__app_id__deploy_targets__name__overlay_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeployTargetList"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_deploy_target_api_v1_projects__project_id__apps__app_id__deploy_targets__name__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeployTargetRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeployTargetList"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_deploy_target_api_v1_projects__project_id__apps__app_id__deploy_targets__name__delete: {
         parameters: {
             query?: never;
             header?: {

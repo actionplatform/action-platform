@@ -26,6 +26,10 @@ export type CiRunsRow = Schemas["CiRuns"];
 export type DeploymentsRow = Schemas["Deployments"];
 export type DeploymentRow = Schemas["DeploymentRow"];
 export type TargetRow = Schemas["TargetRow"];
+export type DeployTargetList = Schemas["DeployTargetList"];
+export type DeployTargetRow = Schemas["DeployTargetRow"];
+export type DeployKindRow = Schemas["DeployKindRow"];
+export type DeployTargetRequest = Schemas["DeployTargetRequest"];
 
 export type AccessAudit = Schemas["Audit"];
 export type ServiceAuditRow = Schemas["ServiceAudit"];

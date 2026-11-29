@@ -1,6 +1,7 @@
 import { api } from "@/lib/api";
 import { ciHostsOf, ciOf } from "@/lib/ci";
 import { protectionOf } from "@/lib/protection";
+import { v1 } from "@/lib/v1";
 import { requireOrg } from "@/lib/session";
 import { PageTabs, pickTab } from "@/components/layout/page-tabs";
 import { ConnectCi } from "@/features/ci";
@@ -30,12 +31,12 @@ export default async function SettingsPage({ params, searchParams }: { params: P
 
   if (tab === "deploy") {
     await requireOrg();
-    const matrix = await api.matrix();
+    const [matrix, targets] = await Promise.all([api.matrix(), v1.deployTargets(view.projectId, view.appId)]);
     const clouds = matrix.clouds.filter((c) => (c.types.length === 0 || c.types.includes(view.type ?? "")) && (c.languages.length === 0 || c.languages.includes(view.language ?? "")));
     return (
       <>
         <PageTabs label="App settings" tabs={TABS} active={tab} />
-        <ConfigurationPanels view={view} clouds={clouds.map((c) => ({ name: c.name, description: c.description, source: c.source }))} />
+        <ConfigurationPanels view={view} clouds={clouds.map((c) => ({ name: c.name, description: c.description, source: c.source }))} targets={targets} />
       </>
     );
   }

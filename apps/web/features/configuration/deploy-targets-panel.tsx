@@ -1,0 +1,117 @@
+"use client";
+
+import { Cloud, MoreHorizontal, Package, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { BrandIcon } from "@/components/ui/brand-icon";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/dialog";
+import { Menu } from "@/components/ui/menu";
+import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
+import type { DeployTargetList, DeployTargetRow } from "@/lib/v1";
+import { applyTargetOverlay, removeDeployTarget } from "./actions";
+import { DeployTargetDialog } from "./deploy-target-dialog";
+import { kindOf, OVERLAY_LABEL, overlaps, runnerLabel, scopesLabel } from "./deploy-targets";
+
+type Props = { projectId: string; appId: string; data: DeployTargetList; can: boolean };
+
+export function DeployTargetsPanel({ projectId, appId, data, can }: Props) {
+  const router = useRouter();
+  const [editing, setEditing] = useState<DeployTargetRow | "new" | null>(null);
+  const [removing, setRemoving] = useState<DeployTargetRow | null>(null);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const shared = overlaps(data);
+  const reachable = data.kinds.some((k) => k.connected);
+
+  const remove = async () => {
+    if (!removing) return;
+    setPending(true);
+    const r = await removeDeployTarget(projectId, appId, removing.name);
+    setPending(false);
+    if (r.ok) { setRemoving(null); setError(null); router.refresh(); } else { setRemoving(null); setError(r.error); }
+  };
+
+  const apply = async (row: DeployTargetRow) => {
+    setError(null);
+    const r = await applyTargetOverlay(projectId, appId, row.name);
+    if (r.ok) router.refresh(); else setError(r.error);
+  };
+
+  return (
+    <Panel>
+      <PanelHeader
+        title="Deploy targets"
+        description="Where each release goes, which scopes a target serves and who runs it."
+        aside={can && <Button size="sm" onClick={() => setEditing("new")} disabled={!reachable}><Plus className="size-4" strokeWidth={1.75} /> Add target</Button>}
+      />
+      <PanelBody className="space-y-3">
+        {data.targets.length === 0 ? (
+          <p className="text-sm text-secondary">No deploy target. Add one, or apply a cloud overlay below.</p>
+        ) : (
+          <ul className="divide-y divide-border-subtle rounded-md border border-border" aria-label="Deploy targets">
+            {data.targets.map((t) => {
+              const kind = kindOf(data, t.kind);
+              const overlay = OVERLAY_LABEL[t.overlay];
+              return (
+                <li key={t.name} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 text-sm">
+                  <div className="flex min-w-0 flex-1 basis-56 items-center gap-2.5">
+                    {kind?.icon ? <BrandIcon src={kind.icon} title={kind.label} /> : kind?.source === "plugin" ? <Cloud className="size-5 shrink-0 text-secondary" strokeWidth={1.5} /> : <Package className="size-5 shrink-0 text-secondary" strokeWidth={1.5} />}
+                    <div className="min-w-0">
+                      <div className="truncate font-mono">{t.name}</div>
+                      <div className="truncate text-xs text-secondary">{kind?.label ?? t.kind}{kind && kind.label !== t.kind ? ` · ${t.kind}` : ""}</div>
+                    </div>
+                  </div>
+                  <div className="basis-40 text-[13px]"><span className="block text-xs text-secondary">Scopes</span>{scopesLabel(t.stages)}</div>
+                  <div className="basis-48 text-[13px]"><span className="block text-xs text-secondary">Runs on</span>{runnerLabel(t)}</div>
+                  <div className="basis-36"><Badge tone={overlay.tone}>{overlay.label}</Badge></div>
+                  {can && (
+                    <Menu
+                      label={`Actions for ${t.name}`}
+                      trigger={({ toggle, id }) => <Button size="sm" variant="ghost" aria-label={`Actions for ${t.name}`} aria-haspopup="menu" aria-controls={id} onClick={toggle}><MoreHorizontal className="size-4" strokeWidth={1.75} /></Button>}
+                      items={[
+                        { label: "Edit", icon: <Pencil className="size-4" strokeWidth={1.75} />, onSelect: () => setEditing(t) },
+                        ...(t.overlay === "missing" ? [{ label: "Apply overlay", icon: <Upload className="size-4" strokeWidth={1.75} />, onSelect: () => { void apply(t); } }] : []),
+                        "separator" as const,
+                        { label: "Remove", danger: true, icon: <Trash2 className="size-4" strokeWidth={1.75} />, onSelect: () => setRemoving(t) },
+                      ]}
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {shared.length > 0 && (
+          <p className="text-xs text-secondary">
+            {shared.map((s) => `${s.scope} is served by ${s.targets.join(" and ")}`).join("; ")}. A deploy to a scope runs every target that serves it.
+          </p>
+        )}
+        {error && <div role="alert" className="rounded-md border border-foreground px-3 py-2 text-sm">{error}</div>}
+      </PanelBody>
+      {editing && (
+        <DeployTargetDialog
+          open
+          key={editing === "new" ? "new" : editing.name}
+          onClose={() => setEditing(null)}
+          projectId={projectId}
+          appId={appId}
+          data={data}
+          row={editing === "new" ? null : editing}
+          onSaved={() => { setEditing(null); setError(null); router.refresh(); }}
+        />
+      )}
+      <ConfirmDialog
+        open={!!removing}
+        onClose={() => setRemoving(null)}
+        title={`Remove ${removing?.name ?? "target"}?`}
+        description="The target leaves the platform's configuration. Files an overlay added stay in the repository; releases already deployed are not touched."
+        confirmLabel="Remove target"
+        danger
+        pending={pending}
+        onConfirm={remove}
+      />
+    </Panel>
+  );
+}

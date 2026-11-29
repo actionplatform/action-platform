@@ -18,17 +18,20 @@ import { cn } from "@/lib/utils";
 import { planBranch } from "@/features/activity/actions";
 import { commitChanges, discardChanges, exportManifest, saveManifest, setCloudTarget } from "@/features/configuration/actions";
 import type { AppView } from "@/features/projects";
+import type { DeployTargetList } from "@/lib/v1";
+import { DeployTargetsPanel } from "./deploy-targets-panel";
 
 type CloudOption = { name: string; description: string; source: string };
 
-export function ConfigurationPanels({ view, clouds }: { view: AppView; clouds: CloudOption[] }) {
+export function ConfigurationPanels({ view, clouds, targets }: { view: AppView; clouds: CloudOption[]; targets: DeployTargetList }) {
   return (
     <div className="space-y-4">
       {!view.can["app.configure"] && <div className="rounded-lg border border-border bg-surface px-4 py-3 text-[13px] text-secondary">Your role can view the configuration but not change it.</div>}
       {view.workingTree === "dirty" && view.can["app.configure"] && <CommitBar view={view} />}
-      <DeployTargetPanel view={view} clouds={clouds} />
+      <DeployTargetsPanel projectId={view.projectId} appId={view.appId} data={targets} can={!!view.can["app.configure"]} />
+      {(targets.targets.length === 0 || (targets.targets.length === 1 && targets.targets[0].legacy)) && <DeployTargetPanel view={view} clouds={clouds} />}
       <ServicesPanel view={view} />
-      <ManifestPanel view={view} />
+      <ManifestPanel key={view.manifest} view={view} />
     </div>
   );
 }

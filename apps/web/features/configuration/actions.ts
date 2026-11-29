@@ -3,6 +3,7 @@
 import { failed, type Result } from "@/lib/result";
 import { refreshProject } from "@/lib/revalidate";
 import { api } from "@/lib/api";
+import { type DeployTargetList, type DeployTargetRequest, v1 } from "@/lib/v1";
 import { requireOrg } from "@/lib/session";
 
 export async function saveManifest(projectId: string, registryId: string, content: string): Promise<Result<{ content: string; mirrored?: boolean | null }>> {
@@ -84,3 +85,51 @@ export async function discardChanges(projectId: string, registryId: string): Pro
   }
 }
 
+
+
+export async function addDeployTarget(projectId: string, appId: string, body: DeployTargetRequest): Promise<Result<DeployTargetList>> {
+  await requireOrg();
+  try {
+    const data = await v1.addDeployTarget(projectId, appId, body);
+    refreshProject(projectId);
+    return { ok: true, data };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+
+export async function updateDeployTarget(projectId: string, appId: string, name: string, body: DeployTargetRequest): Promise<Result<DeployTargetList>> {
+  await requireOrg();
+  try {
+    const data = await v1.updateDeployTarget(projectId, appId, name, body);
+    refreshProject(projectId);
+    return { ok: true, data };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+
+export async function removeDeployTarget(projectId: string, appId: string, name: string): Promise<Result> {
+  await requireOrg();
+  try {
+    await v1.removeDeployTarget(projectId, appId, name);
+    refreshProject(projectId);
+    return { ok: true, data: null };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+
+export async function applyTargetOverlay(projectId: string, appId: string, name: string): Promise<Result<DeployTargetList>> {
+  await requireOrg();
+  try {
+    const data = await v1.applyTargetOverlay(projectId, appId, name);
+    refreshProject(projectId);
+    return { ok: true, data };
+  } catch (e) {
+    return failed(e);
+  }
+}
