@@ -50,6 +50,49 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.app_ci(project.id, app.id, organization)
 
+    @tool(mcp, annotations=READ_ONLY)
+    def get_ci_run_log(
+        id: AppId,
+        number: Annotated[
+            int | None,
+            Field(
+                description="The run's number from get_app_ci; null reads the latest failed run"
+            ),
+        ] = None,
+        job: Annotated[
+            str,
+            Field(
+                description="The job the run belongs to; empty is the app's linked job, or the failed run's own job when number is null"
+            ),
+        ] = "",
+        start: Annotated[
+            int,
+            Field(
+                ge=0,
+                description="Offset to read from; resume at the answer's next_start",
+            ),
+        ] = 0,
+        node: Annotated[
+            str | None,
+            Field(description="One stage or step of the run, from its stages"),
+        ] = None,
+    ) -> schemas.CiLogChunk:
+        """A CI run's log, read live from the app's CI with the credentials the platform holds: the Jenkins console, a GitHub Actions or GitLab CI job. Without `number` it is the latest failed run's. Capped per answer; `more` says the log goes on from `next_start`; secrets are redacted."""
+        project, app = app_in_project(remote, id)
+        organization = org_of(project)
+
+        if number is None:
+            failed = remote.ci_pipelines(
+                project.id, app.id, job or None, "failure", 1, organization
+            ).runs
+
+            if not failed:
+                raise ActionPlatformError("the app's CI has no failed run to read")
+
+            number, job = failed[0].number, failed[0].job
+
+        return remote.ci_log(project.id, app.id, number, job, start, node, organization)
+
     @tool(mcp, annotations=REACHES_OUT)
     def set_app_ci(
         id: AppId,

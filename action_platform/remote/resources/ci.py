@@ -10,6 +10,8 @@ from action_platform.remote.schemas import (
     CiHostRow,
     CiHostTest,
     CiLink,
+    CiLogChunk,
+    CiPipelines,
     CiRuns,
     CiStarted,
 )
@@ -60,6 +62,51 @@ class CiAPI(Resource):
                 f"projects/{project}/apps/{app}/ci/run",
                 {"ref": ref},
                 organization,
+            ),
+        )
+
+    def ci_pipelines(
+        self,
+        project: str,
+        app: str,
+        job: str | None = None,
+        status: str | None = None,
+        limit: int = 50,
+        organization: str | None = None,
+    ) -> CiPipelines:
+        return _as(
+            CiPipelines,
+            self._call(
+                "GET",
+                f"projects/{project}/apps/{app}/ci/runs",
+                None,
+                organization,
+                job=job,
+                status=status,
+                limit=limit,
+            ),
+        )
+
+    def ci_log(
+        self,
+        project: str,
+        app: str,
+        number: int,
+        job: str = "",
+        start: int = 0,
+        node: str | None = None,
+        organization: str | None = None,
+    ) -> CiLogChunk:
+        return _as(
+            CiLogChunk,
+            self._call(
+                "GET",
+                f"projects/{project}/apps/{app}/ci/runs/{number}/log",
+                None,
+                organization,
+                job=job,
+                start=start,
+                node=node,
             ),
         )
 
