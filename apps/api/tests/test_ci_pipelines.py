@@ -687,9 +687,7 @@ class LogTailTest(PipelinesCase):
         self.assertEqual(sized.reads, [(1_000_000 - MAX_LOG_BYTES, MAX_LOG_BYTES)])
         self.assertEqual(body["next_start"], 1_000_000)
         self.assertTrue(body["text"].startswith("line "))
-        self.assertEqual(
-            BIG.encode()[body["start"] : 1_000_000], body["text"].encode()
-        )
+        self.assertEqual(BIG.encode()[body["start"] : 1_000_000], body["text"].encode())
 
     def test_a_read_from_an_offset_says_where_it_starts(self):
         body = self.read(Windowed(), start=1000).json()
