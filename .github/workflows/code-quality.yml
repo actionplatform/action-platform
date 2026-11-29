@@ -34,6 +34,7 @@ jobs:
               - "action_platform/**"
               - "pyproject.toml"
               - "poetry.lock"
+              - ".github/scripts/**"
               - ".github/workflows/code-quality.yml"
             web:
               - "apps/web/**"
@@ -88,10 +89,15 @@ jobs:
       - uses: actionplatform/ci-github/setup@v1
       - run: poetry run pytest -q -W error::EncodingWarning
 
-  windows:
+  lib:
+    name: lib (${{ matrix.os }})
     needs: changes
     if: needs.changes.outputs.lib == 'true'
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     env:
       PYTHONWARNDEFAULTENCODING: "1"
     steps:
@@ -102,6 +108,24 @@ jobs:
       - run: python -m pip install poetry
       - run: poetry install --no-interaction
       - run: poetry run pytest -q -W error::EncodingWarning
+
+  smoke:
+    name: smoke (${{ matrix.os }})
+    needs: changes
+    if: needs.changes.outputs.lib == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install .
+      - run: python .github/scripts/smoke.py
+      - run: python .github/scripts/mcp_handshake.py
 
   web:
     needs: changes
