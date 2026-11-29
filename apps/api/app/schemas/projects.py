@@ -59,16 +59,6 @@ class InitResult(BaseModel):
     pushed: bool
 
 
-class PushRequest(BaseModel):
-    private: bool = True
-    credentials: SourceCredentials | None = None
-
-
-class PushResult(BaseModel):
-    id: str
-    url: str
-
-
 class Installed(BaseModel):
     installed: list[str]
     report: InstallReport | None = None

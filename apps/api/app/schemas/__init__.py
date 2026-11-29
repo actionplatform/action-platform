@@ -112,8 +112,6 @@ from app.schemas.projects import (
     ProjectRow,
     ProjectTeamRequest,
     PullRequestRow,
-    PushRequest,
-    PushResult,
     ReleaseRow,
     SyncRequest,
 )
@@ -222,8 +220,6 @@ __all__ = [
     "PullRequestRequest",
     "PullRequestResult",
     "PullRequestRow",
-    "PushRequest",
-    "PushResult",
     "Release",
     "ReleasePreview",
     "ReleaseRequest",

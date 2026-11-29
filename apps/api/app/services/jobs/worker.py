@@ -45,7 +45,6 @@ ASYNC_ROUTES = {
     "sync": "app.sync",
     "release": "app.release",
     "deploy": "app.release",
-    "push": "app.flow",
 }
 
 

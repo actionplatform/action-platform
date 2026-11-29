@@ -43,7 +43,7 @@ RULES = [
     Rule("POST", re.compile(r"^apps/[^/]+/readiness$"), None),
     Rule(
         "POST",
-        re.compile(r"^apps/[^/]+/(push|branches|checkout|pull-request)$"),
+        re.compile(r"^apps/[^/]+/(branches|checkout|pull-request)$"),
         "app.flow",
         credentials=True,
         imports=True,

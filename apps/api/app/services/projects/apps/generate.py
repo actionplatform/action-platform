@@ -9,9 +9,9 @@ from action_platform.core.flow.protection import enforce_by_default
 from action_platform.core.manifest import write_source_host
 from action_platform.core.scaffold import identity
 from action_platform.core.wiring import wired
-from app.core.errors import Conflict, Invalid
+from app.core.errors import Invalid
 from app.repositories.workspace.registry import Entry
-from app.schemas import InitRequest, PushRequest
+from app.schemas import InitRequest
 from app.services.projects.apps.base import AppsBase
 from app.services.templates import TemplateRepos
 from app.services.workspace import git_auth as auth
@@ -91,10 +91,3 @@ class AppScaffolding(AppsBase):
             "cloud": body.cloud,
             "pushed": True,
         }
-
-    def push(self, id: str, body: PushRequest) -> dict:
-        entry = self.registry.get(id)
-
-        raise Conflict(
-            f"{entry.name} was pushed to {entry.url} when it was created; apps on the platform always have a remote",
-        )

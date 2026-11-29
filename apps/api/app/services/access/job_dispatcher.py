@@ -1,4 +1,4 @@
-"""Calls that leave the request: every sync, push, release and deploy that is not a dry run becomes a job, and the code-host import after a call always does."""
+"""Calls that leave the request: every sync, release and deploy that is not a dry run becomes a job, and the code-host import after a call always does."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from app.services.access.caller import Caller
 from app.services.jobs import JobQueue
 
 WAITS_FOR_SOMEONE = ("paused", "awaiting_approval")
-ASYNC_PATH = re.compile(r"^apps/([^/]+)/(sync|release|deploy|push)$")
+ASYNC_PATH = re.compile(r"^apps/([^/]+)/(sync|release|deploy)$")
 
 
 def dry_run(body: dict[str, Any]) -> bool:
@@ -56,7 +56,7 @@ class JobDispatcher:
         method: str,
         body: dict[str, Any] | None,
     ) -> str | None:
-        """The job a sync, push, release or deploy becomes; None for every other call and for a release or deploy dry run, which run inline."""
+        """The job a sync, release or deploy becomes; None for every other call and for a release or deploy dry run, which run inline."""
         queued = ASYNC_PATH.match(path)
 
         if not (

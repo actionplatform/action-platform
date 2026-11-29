@@ -671,10 +671,18 @@ class ShippingDeployTest(GateCase):
             [(queued["job"], "deploy", False, "dev", "1.2.3", "Ana")],
         )
 
-    def test_sync_push_and_release_are_always_jobs(self):
+    def test_push_is_not_a_route(self):
+        res = self.client.post(
+            f"/api/v1/apps/{self.registry_id}/push",
+            json={},
+            headers=self.h(),
+        )
+
+        self.assertEqual(res.status_code, 404, res.text)
+
+    def test_sync_and_release_are_always_jobs(self):
         for path, body in (
             ("sync", {}),
-            ("push", {}),
             ("release", {"level": "patch", "dry_run": False}),
         ):
             with self.subTest(path=path):
@@ -938,7 +946,6 @@ class JobLockTest(TempCase):
                     "import",
                     "readiness",
                     "release",
-                    "push",
                     "install",
                     "destroy",
                     "protection",
@@ -953,7 +960,6 @@ class JobLockTest(TempCase):
                 "import": (),
                 "readiness": (),
                 "release": ("workspace",),
-                "push": ("workspace",),
                 "install": ("workspace",),
                 "destroy": ("workspace",),
                 "protection": ("protection",),
