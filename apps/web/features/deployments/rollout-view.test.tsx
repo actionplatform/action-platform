@@ -74,11 +74,12 @@ describe("StepTimeline", () => {
 
 describe("TrafficBar", () => {
   it("shows the share of the new version", () => {
-    render(<TrafficBar weight={25} />);
+    render(<TrafficBar traffic={{ current_version: "7", new_version: "8", current_release: "1.4.0", new_release: "1.5.0", current_percent: 75, new_percent: 25, observed: true }} />);
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "25");
     const split = screen.getByRole("region", { name: "Traffic split" });
-    expect(split).toHaveTextContent("Current version 75%");
-    expect(split).toHaveTextContent("New version 25%");
+    expect(split).toHaveTextContent(/Current version\s*1\.4\.0\s*75%/);
+    expect(split).toHaveTextContent(/New version\s*1\.5\.0\s*25%/);
+    expect(split).not.toHaveTextContent("Estimated");
   });
 
   it("follows the steps already shifted", () => {

@@ -23,6 +23,7 @@ export type DeploymentStep = {
   kind: string;
   status: string;
   job_id?: string | null;
+  target_percent?: number | null;
   params?: Record<string, unknown> | null;
   started_at?: string | null;
   finished_at?: string | null;
@@ -131,6 +132,7 @@ export const stepLabel = (kind: string): string => STEP_LABELS[kind] ?? kind.rep
 
 export function stepWeight(step: DeploymentStep): number | null {
   const p = step.params ?? {};
+  if (typeof step.target_percent === "number") return step.target_percent;
   if (step.kind === "shift" && typeof p.weight === "number") return p.weight;
   if (step.kind === "replace" && typeof p.upto === "number") return p.upto;
   return null;

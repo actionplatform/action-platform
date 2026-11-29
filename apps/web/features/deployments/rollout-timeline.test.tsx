@@ -151,12 +151,35 @@ describe("rollout timeline", () => {
 describe("rollout panel", () => {
   const view = (extra: Partial<RolloutView> = {}): RolloutView => ({ id: "d1", target: "lambda", status: "running", strategy: "canary", strategy_config: { steps: [{ weight: 10, pause_seconds: 60 }, { weight: 100, pause_seconds: 0 }] }, safety: { bake_seconds: 300 }, steps: active(), ...extra });
 
-  it("shows the split already shifted next to the pending step target", () => {
-    render(<RolloutPanel projectId="p" appId="a" rollout={view()} canDeploy />);
+  it("feeds the bar from the provider's live split while the step target is still pending", () => {
+    render(<RolloutPanel projectId="p" appId="a" rollout={view({ traffic: { current_version: "41", new_version: "42", current_percent: 100, new_percent: 0, observed: true } })} canDeploy />);
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
-    expect(screen.getByRole("region", { name: "Traffic split" })).toHaveTextContent("New version 0%");
+    const split = screen.getByRole("region", { name: "Traffic split" });
+    expect(split).toHaveTextContent(/New version\s*42\s*0%/);
+    expect(split).toHaveTextContent(/Current version\s*41\s*100%/);
+    expect(split).not.toHaveTextContent("Estimated");
     expect(screen.getByText("10% target")).toBeInTheDocument();
     expect(screen.getByText("5m bake", { exact: false })).toBeInTheDocument();
+  });
+
+  it("labels the backend's split as estimated when the provider did not report it", () => {
+    render(<RolloutPanel projectId="p" appId="a" rollout={view({ traffic: { current_release: "0.1.0", new_release: "0.1.1", current_percent: 90, new_percent: 10, observed: false } })} canDeploy />);
+    const split = screen.getByRole("region", { name: "Traffic split" });
+    expect(split).toHaveTextContent(/New version\s*0\.1\.1\s*10%/);
+    expect(split).toHaveTextContent("Estimated from completed steps");
+  });
+
+  it("labels the split as estimated when the backend sends none", () => {
+    render(<RolloutPanel projectId="p" appId="a" rollout={view({ steps: canary(["succeeded", "succeeded", "running"]) })} canDeploy />);
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "10");
+    expect(screen.getByRole("region", { name: "Traffic split" })).toHaveTextContent("Estimated from completed steps");
+  });
+
+  it("prefers the step target the backend sends", () => {
+    const found = active();
+    found[1] = { ...found[1], target_percent: 15 };
+    render(<StepTimeline steps={found} />);
+    expect(screen.getByText("15% target")).toBeInTheDocument();
   });
 
   it("keeps Pause and Abort on a running rollout", () => {
