@@ -77,9 +77,7 @@ def check(
         source = Path(message)
 
         if source.is_file():
-            lines = source.read_text(
-                encoding="utf-8", errors="replace"
-            ).splitlines()
+            lines = source.read_text(encoding="utf-8", errors="replace").splitlines()
             message = lines[0] if lines else ""
 
         problem = rules.check_commit(message)
