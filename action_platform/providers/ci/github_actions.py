@@ -9,6 +9,7 @@ import re
 import urllib.error
 import urllib.request
 from datetime import datetime
+from typing import Any
 from urllib.parse import quote
 
 from action_platform.abc.ci_runner import LOG_WINDOW, Check, CIRunner, LogChunk, Stage
@@ -18,6 +19,7 @@ from action_platform.core.exception import ProviderError
 from action_platform.core.security import destination
 
 MAX_JOB_LOG = 32 * 1024 * 1024
+READ_CHUNK = 1024 * 1024
 FAILED_JOBS = ("failure", "timed_out", "startup_failure", "action_required")
 JOB_OF_URL = re.compile(r"/actions/runs/(\d+)(?:/job/(\d+))?")
 
@@ -40,6 +42,19 @@ CONCLUSIONS = {
     "skipped": "aborted",
     "stale": "aborted",
 }
+
+
+def _last(stream: Any, keep: int) -> bytes:
+    """The last `keep` bytes of a response, read in chunks."""
+    data = bytearray()
+
+    while chunk := stream.read(READ_CHUNK):
+        data += chunk
+
+        if len(data) > keep:
+            del data[: len(data) - keep]
+
+    return bytes(data)
 
 
 def _utc(value: str | None) -> datetime | None:
@@ -163,7 +178,7 @@ class CIGithubActions(CIRunner):
 
         try:
             with destination.urlopen(request, timeout=60) as res:
-                return res.read(MAX_JOB_LOG)
+                return _last(res, MAX_JOB_LOG)
         except urllib.error.HTTPError as e:
             raise ProviderError(
                 f"GET job {job_id} log → {e.code}: the log is gone or the run is still writing it"
@@ -182,6 +197,38 @@ class CIGithubActions(CIRunner):
 
         return b"\n".join(parts)
 
+    def _log_data(self, number: int, node: str | None) -> bytes:
+        return self._job_log(node) if node else self._run_log(number)
+
+    def log_size(self, job: str, number: int, node: str | None = None) -> int:
+        return len(self._log_data(number, node))
+
+    def log_tail(
+        self,
+        job: str,
+        number: int,
+        node: str | None = None,
+        limit: int | None = None,
+    ) -> LogChunk:
+        """The last window of the log, cut from one download, from its first whole line."""
+        data = self._log_data(number, node)
+        size = len(data)
+        start = max(0, size - max(1, int(limit or LOG_WINDOW)))
+
+        if start:
+            cut = data.find(b"\n", start)
+
+            if cut != -1 and cut + 1 < size:
+                start = cut + 1
+
+        return LogChunk(
+            text=data[start:].decode("utf-8", errors="replace"),
+            next_start=size,
+            more=False,
+            start=start,
+            size=size,
+        )
+
     def log(
         self,
         job: str,
@@ -190,7 +237,7 @@ class CIGithubActions(CIRunner):
         node: str | None = None,
         limit: int | None = None,
     ) -> LogChunk:
-        data = self._job_log(node) if node else self._run_log(number)
+        data = self._log_data(number, node)
         limit = max(1, int(limit or LOG_WINDOW))
         start = max(0, int(start))
         end = min(len(data), start + limit)
