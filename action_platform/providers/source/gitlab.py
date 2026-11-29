@@ -11,6 +11,7 @@ from pathlib import Path
 from action_platform.abc.source_host import SourceHost
 from action_platform.core import archive, rest
 from action_platform.core.context import (
+    ChangeText,
     CommitRow,
     Context,
     IssueRef,
@@ -388,6 +389,56 @@ class SourceGitlab(SourceHost):
             )
         ]
 
+    def _described(self, path: str) -> dict | None:
+        try:
+            data = rest.call("GET", f"{self.api}{path}", self._read_headers())
+        except rest.Missing:
+            return None
+
+        return data if isinstance(data, dict) else None
+
+    def change_request(self, repo: str, number: int) -> ChangeText | None:
+        project = urllib.parse.quote(repo, safe="")
+
+        return _text(self._described(f"/projects/{project}/merge_requests/{number}"))
+
+    def issue(self, repo: str, number: int) -> ChangeText | None:
+        project = urllib.parse.quote(repo, safe="")
+
+        return _text(self._described(f"/projects/{project}/issues/{number}"))
+
+    def release_of(self, repo: str, tag: str) -> ReleaseRow | None:
+        project = urllib.parse.quote(repo, safe="")
+        r = self._described(
+            f"/projects/{project}/releases/{urllib.parse.quote(tag, safe='')}"
+        )
+
+        if r is None:
+            return None
+
+        return ReleaseRow(
+            tag=r["tag_name"],
+            name=r.get("name"),
+            body=r.get("description"),
+            url=((r.get("_links") or {}).get("self"))
+            or f"{self.web}/{repo}/-/releases/{r['tag_name']}",
+            author=(r.get("author") or {}).get("username"),
+            sha=((r.get("commit") or {}).get("id") or "")[:7] or None,
+            prerelease=bool(r.get("upcoming_release"))
+            or bool(RC.search(r["tag_name"])),
+            draft=False,
+            published_at=rest.parse_utc(r.get("released_at") or r.get("created_at")),
+            source="gitlab",
+        )
+
+    def update_release(self, repo: str, tag: str, body: str) -> None:
+        project = urllib.parse.quote(repo, safe="")
+        self._rest(
+            "PUT",
+            f"/projects/{project}/releases/{urllib.parse.quote(tag, safe='')}",
+            {"description": body},
+        )
+
     def pull_requests(
         self, repo: str, since: datetime | None = None
     ) -> list[PullRequestRow]:
@@ -574,6 +625,19 @@ def _commit(r: dict) -> CommitRow:
         subject=r.get("title") or (r.get("message") or "").split("\n", 1)[0],
         author=r.get("author_name"),
         date=rest.parse_utc(r.get("authored_date") or r.get("created_at")),
+        message=r.get("message") or r.get("title") or "",
+    )
+
+
+def _text(r: dict | None) -> ChangeText | None:
+    if r is None or "iid" not in r:
+        return None
+
+    return ChangeText(
+        number=r["iid"],
+        title=r.get("title") or "",
+        body=r.get("description") or "",
+        url=r.get("web_url"),
     )
 
 

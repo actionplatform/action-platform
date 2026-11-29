@@ -19,6 +19,7 @@ from urllib.parse import quote, urlparse
 from action_platform.abc.source_host import SourceHost
 from action_platform.core import archive, rest
 from action_platform.core.context import (
+    ChangeText,
     CommitRow,
     Context,
     IssueRef,
@@ -560,6 +561,43 @@ class SourceGithub(SourceHost):
             )
         ]
 
+    def _described(self, path: str) -> dict | None:
+        try:
+            data = rest.call("GET", f"{self.api}{path}", self._read_headers())
+        except rest.Missing:
+            return None
+
+        return data if isinstance(data, dict) else None
+
+    def change_request(self, repo: str, number: int) -> ChangeText | None:
+        return _text(self._described(f"/repos/{repo}/pulls/{number}"))
+
+    def issue(self, repo: str, number: int) -> ChangeText | None:
+        return _text(self._described(f"/repos/{repo}/issues/{number}"))
+
+    def release_of(self, repo: str, tag: str) -> ReleaseRow | None:
+        r = self._described(f"/repos/{repo}/releases/tags/{quote(tag, safe='')}")
+
+        if r is None:
+            return None
+
+        return ReleaseRow(
+            tag=r["tag_name"],
+            name=r.get("name"),
+            body=r.get("body"),
+            url=r.get("html_url"),
+            author=(r.get("author") or {}).get("login"),
+            sha=None,
+            prerelease=bool(r.get("prerelease")),
+            draft=bool(r.get("draft")),
+            published_at=rest.parse_utc(r.get("published_at") or r.get("created_at")),
+            source="github",
+        )
+
+    def update_release(self, repo: str, tag: str, body: str) -> None:
+        found = self._rest("GET", f"/repos/{repo}/releases/tags/{quote(tag, safe='')}")
+        self._rest("PATCH", f"/repos/{repo}/releases/{found['id']}", {"body": body})
+
     def pull_requests(
         self, repo: str, since: datetime | None = None
     ) -> list[PullRequestRow]:
@@ -804,4 +842,17 @@ def _commit(r: dict) -> CommitRow:
         subject=(commit.get("message") or "").split("\n", 1)[0],
         author=author.get("name") or (r.get("author") or {}).get("login"),
         date=rest.parse_utc(author.get("date")),
+        message=commit.get("message") or "",
+    )
+
+
+def _text(r: dict | None) -> ChangeText | None:
+    if r is None or "number" not in r:
+        return None
+
+    return ChangeText(
+        number=r["number"],
+        title=r.get("title") or "",
+        body=r.get("body") or "",
+        url=r.get("html_url"),
     )

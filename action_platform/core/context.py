@@ -80,6 +80,17 @@ class CommitRow:
     subject: str
     author: str | None
     date: datetime | None
+    message: str = ""
+
+
+@dataclass
+class ChangeText:
+    """A pull (merge) request or an issue as a source host describes it: its number, title, body and page."""
+
+    number: int
+    title: str
+    body: str
+    url: str | None
 
 
 @dataclass
