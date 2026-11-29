@@ -15,7 +15,7 @@ const view = (over: Partial<AppView> = {}) => ({
   repositoryUrl: "https://github.com/acme/app",
   onProtectedBranch: false,
   workingTree: "clean",
-  health: { branch: "feature/7-login", problems: [], checked_commits: 3, ok: true },
+  health: { branch: "feature/7-login", problems: [], checked_commits: 3, ok: true, stable: null, behind: [] },
   ...over,
 }) as AppView;
 
