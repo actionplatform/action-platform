@@ -226,7 +226,12 @@ class Releaser:
                 f"{plan.base} is protected: a release reaches it through a pull request, which needs [source_host] in platform.toml"
             )
 
-        landing = Landing(source, self.config.merge_methods, self._refs())
+        landing = Landing(
+            source,
+            self.config.merge_methods,
+            self._refs(),
+            ci_required=self.config.ci_required,
+        )
         landing.check(plan.base)
         branch = plan.through or ""
         comp = plan.component

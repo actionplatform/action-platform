@@ -196,7 +196,12 @@ class HostReleaser(Releaser):
 
     def _merged(self, ctx: Context, plan: ReleasePlan, message: str) -> str:
         """The bump committed on `release/<version>`, merged into the base through a pull request once its required checks pass; the merge commit."""
-        landing = Landing(self.source, self.config.merge_methods, self.head.refs)
+        landing = Landing(
+            self.source,
+            self.config.merge_methods,
+            self.head.refs,
+            ci_required=self.config.ci_required,
+        )
         landing.check(plan.base)
         branch = plan.through or ""
         changed, added = self._bumped(plan)

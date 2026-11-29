@@ -85,6 +85,7 @@ class Landing:
         wait: float = WAIT,
         every: float = EVERY,
         sleep: Callable[[float], None] = time.sleep,
+        ci_required: bool = True,
     ) -> None:
         if not (
             isinstance(host, MergesPullRequests)
@@ -104,6 +105,7 @@ class Landing:
         self.wait = wait
         self.every = every
         self.sleep = sleep
+        self.ci_required = ci_required
 
     def check(self, base: str) -> None:
         """Refuse before anything is written when the rules of `base` ask for what the platform cannot give."""
@@ -124,7 +126,14 @@ class Landing:
             refs = self.refs or RemoteRefs(
                 branches={pr.base: "", pr.head: pr.sha}, default_branch=pr.base
             )
-            found = merge.plan(self.reader, self.repo, pr, refs, self.configured)
+            found = merge.plan(
+                self.reader,
+                self.repo,
+                pr,
+                refs,
+                self.configured,
+                self.ci_required,
+            )
             waiting = merge.CHECKS.get(pr.checks, "").format(sha=pr.sha[:12])
             others = [p for p in found.problems if p != waiting]
 
@@ -135,6 +144,9 @@ class Landing:
                 raise ReleaseError(
                     f"the release pull request #{number} cannot be merged: {'; '.join(found.problems)}"
                 )
+
+            for note in found.notes:
+                logger.info("%s: %s", note, f"#{number}")
 
             if found.ok or (pr.checks is None and unreported >= SETTLE):
                 logger.info(

@@ -43,6 +43,7 @@ class Config:
         project_name (str): project name.
         language (str): primary stack.
         project_type (str): `[project] type`, which picks the default scope kind.
+        ci_kind (str): `[project] ci`, the pipeline the app declares; `none` means it has no CI.
     """
 
     def __init__(
@@ -53,18 +54,24 @@ class Config:
         project_name: str = "",
         language: str = "",
         project_type: str = "",
+        ci_kind: str = "",
     ) -> None:
         self.source_host = source_host
         self.ci = ci or []
         self.project_name = project_name
         self.language = language
         self.project_type = project_type
+        self.ci_kind = ci_kind
         self._deploy = deploy
         self._deploy_spec: dict = {}
         self._components_spec: dict = {}
         self._release_spec: dict = {}
         self._scopes_spec: list = []
         self._gitflow_spec: dict = {}
+
+    @property
+    def ci_required(self) -> bool:
+        return self.ci_kind != "none"
 
     @property
     def components(self):
@@ -256,6 +263,7 @@ class Config:
             project_name=project.get("name", ""),
             language=project.get("language", ""),
             project_type=project.get("type", ""),
+            ci_kind=project.get("ci", ""),
         )
         config._deploy_spec = data.get("deploy", {})
         config._components_spec = data.get("components", {})

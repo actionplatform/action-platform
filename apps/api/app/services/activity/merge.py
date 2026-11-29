@@ -58,7 +58,14 @@ class MergeService:
             raise Invalid(str(e)) from e
 
         return (
-            plan(host, repo, pr, host_refs(entry.url, credentials), methods),
+            plan(
+                host,
+                repo,
+                pr,
+                host_refs(entry.url, credentials),
+                methods,
+                config.ci_required,
+            ),
             host,
             repo,
         )

@@ -69,6 +69,7 @@ class MergePreview(Open):
     sha: str
     method: str
     problems: list[str]
+    notes: list[str] = []
     ok: bool
     dry_run: bool
     merged: bool

@@ -138,9 +138,16 @@ class HostReleaserTest(TempCase):
         )
 
     def releaser(
-        self, host: Host, tags=None, branch="main", components=None, refs=None
+        self,
+        host: Host,
+        tags=None,
+        branch="main",
+        components=None,
+        refs=None,
+        project=None,
     ):
-        config = Config.from_dict({"components": components} if components else {})
+        data = {"components": components} if components else {}
+        config = Config.from_dict({**data, "project": project or {}})
         config.source_host = host
 
         return HostReleaser(
@@ -215,6 +222,13 @@ class HostReleaserTest(TempCase):
         self.assertEqual(host.deleted, ["release/1.2.4"])
         self.assertEqual(releaser.pull_request, "https://host/pr/7")
         self.assertEqual(ctx.pull_request, "https://host/pr/7")
+
+    def test_an_app_without_ci_lands_the_release_with_no_check_reported(self):
+        host = Host(checks=None)
+        self.releaser(host, project={"ci": "none"}).release("patch", dry_run=False)
+
+        self.assertEqual(host.merged, [(7, "merge", "new-sha")])
+        self.assertEqual(host.tags, [("v1.2.4", "merge-sha")])
 
     def test_rules_the_platform_cannot_meet_are_refused_before_writing(self):
         host = Host(rules=["1 approving review(s)"])
