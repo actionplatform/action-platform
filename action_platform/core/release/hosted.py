@@ -1,6 +1,6 @@
 """A release cut through the code host's API, without a clone: the version from the host's tags, the changelog from its commits, the version files committed and the tag made by the host.
 
-The files at the branch's head come from a `RepoView`; the version files are bumped in its materialized copy with the same code a local release runs, and the files that changed are committed on the branch. When the host refuses the branch, the commit goes on `release/<version>` with a pull request back, and the tag is made on that commit.
+The files at the branch's head come from a `RepoView`; the version files are bumped in its materialized copy with the same code a local release runs. On an unprotected branch the files that changed are committed on it. On a protected one they are committed on `release/<version>`, merged through a pull request once its required checks pass, and the tag is made on the merge commit.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from action_platform.core.exception import BranchProtected, ReleaseError
 from action_platform.core.files import CHANGELOG_FILE, LAST_VERSION_FILE
 from action_platform.core.release import changelog
 from action_platform.core.release.components import Component, resolve
+from action_platform.core.release.landing import Landing, protected, release_branch
 from action_platform.core.release.release import (
     STABLE_BRANCHES,
     ReleasePlan,
@@ -152,53 +153,54 @@ class HostReleaser(Releaser):
             prerelease=prerelease,
             changelog=self.config.changelog.render(next_version, commits),
             commits=commits,
+            base=self.head.branch,
+            through=release_branch(comp.name, next_version)
+            if protected(self.head.branch)
+            else None,
         )
 
     def apply(self, plan: ReleasePlan) -> Context:
         ctx = self.context(component=plan.component)
         ctx.next_version = plan.next
         ctx.changelog = plan.changelog
-        changed, added = self._bumped(plan)
         message = f"chore(release): {plan.component.label(plan.next)}"
 
-        try:
-            sha = self.host.commit_files(
-                self.head.branch, self.head.sha, message, changed, added
-            )
-        except BranchProtected:
-            branch = f"release/{plan.next}"
-            sha = self.host.commit_files(
-                branch, self.head.sha, message, changed, added, create=True
-            )
-            opened = self.source.open_pr(
-                ctx,
-                base=self.head.branch,
-                head=branch,
-                title=message,
-                body=plan.changelog,
-            )
-            self.pull_request = opened.url
+        if plan.through is None:
+            changed, added = self._bumped(plan)
+
+            try:
+                sha = self.host.commit_files(
+                    self.head.branch, self.head.sha, message, changed, added
+                )
+            except BranchProtected as e:
+                raise ReleaseError(
+                    f"the host refuses a direct commit on {self.head.branch}, which git-flow leaves open: {e}"
+                ) from e
+        else:
+            sha = self._merged(ctx, plan, message)
 
         self.host.tag_commit(plan.tag, sha, plan.tag)
-
-        self.source.create_release(
-            ctx,
-            tag=plan.tag,
-            notes=plan.changelog,
-            prerelease=plan.prerelease,
-            name=plan.name,
-            latest=plan.latest,
-        )
-
-        for runner in self.config.ci:
-            run = runner.trigger(
-                ctx, job=self.config.project_name, params={"version": plan.next}
-            )
-
-            if not runner.wait(ctx, run).ok:
-                raise ReleaseError(f"CI {runner.name} failed")
+        self._publish(ctx, plan)
 
         return ctx
+
+    def _merged(self, ctx: Context, plan: ReleasePlan, message: str) -> str:
+        """The bump committed on `release/<version>`, merged into the base through a pull request once its required checks pass; the merge commit."""
+        landing = Landing(self.source, self.config.merge_methods)
+        landing.check(plan.base)
+        branch = plan.through or ""
+        changed, added = self._bumped(plan)
+        self.host.commit_files(
+            branch, self.head.sha, message, changed, added, create=True
+        )
+        opened = self.source.open_pr(
+            ctx, base=plan.base, head=branch, title=message, body=plan.changelog
+        )
+        ctx.pull_request = self.pull_request = opened.url
+        merged = landing.land(opened.number)
+        landing.host.delete_branch(branch)
+
+        return merged
 
     def _bumped(self, plan: ReleasePlan) -> tuple[dict[str, str], frozenset[str]]:
         """The files a release writes, bumped in the materialized head with the code a local release runs: path → new text, and which of them are new."""

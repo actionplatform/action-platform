@@ -1,15 +1,102 @@
-"""action_platform.core.release.release — rc off main, stable on main, components, refusals before writing."""
+"""action_platform.core.release.release — rc off main, stable on main through a merged pull request, components, refusals before writing."""
 
 from __future__ import annotations
 
 import subprocess
+from pathlib import Path
 from unittest import mock
 
 from action_platform.core.config import Config
+from action_platform.core.context import MergeRef, PRRef, PullRequestState, ReleaseRef
 from action_platform.core.exception import ReleaseError
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.release import release as releasing
 from tests.support import TempCase, git as run, repo_with_origin
+
+REFUSE_MAIN = """#!/bin/sh
+while read old new ref; do
+  if [ "$ref" = "refs/heads/main" ]; then
+    echo "Changes must be made through a pull request" >&2
+    exit 1
+  fi
+done
+"""
+
+
+class OriginHost:
+    """The code host of a bare origin that refuses every push to main, the way a ruleset does: pull requests are merged on the host side, with a merge commit."""
+
+    name = "origin"
+    repo = "acme/x"
+    token = None
+
+    def __init__(self, origin: Path) -> None:
+        self.origin = origin
+        self.rules: list[str] = []
+        self.checks = "success"
+        self.prs: list[dict] = []
+        self.releases: list[str] = []
+        hook = origin / "hooks" / "pre-receive"
+        hook.write_text(REFUSE_MAIN, encoding="utf-8")
+        hook.chmod(0o755)
+
+    def detect(self, remote_url):
+        return True
+
+    def create_tag(self, ctx, tag):
+        return None
+
+    def create_release(
+        self, ctx, tag, notes, prerelease=False, name=None, latest=True, **_
+    ):
+        self.releases.append(tag)
+
+        return ReleaseRef(id=tag, tag=tag, url="")
+
+    def open_pr(self, ctx, base, head, title, body, draft=False):
+        self.prs.append({"base": base, "head": head, "title": title})
+
+        return PRRef(number=len(self.prs), url=f"https://host/pr/{len(self.prs)}")
+
+    def merge_rules(self, branch):
+        return self.rules
+
+    def pull_request(self, repo, number):
+        opened = self.prs[number - 1]
+
+        return PullRequestState(
+            number=number,
+            url=f"https://host/pr/{number}",
+            head=opened["head"],
+            base=opened["base"],
+            sha=run(self.origin, "rev-parse", f"refs/heads/{opened['head']}"),
+            state="open",
+            draft=False,
+            checks=self.checks,
+            reviews=None,
+        )
+
+    def merge_pull_request(self, repo, number, method, head):
+        self.method = method
+        base = self.prs[number - 1]["base"]
+        tree = run(self.origin, "merge-tree", "--write-tree", base, head)
+        sha = run(
+            self.origin,
+            "commit-tree",
+            tree,
+            "-p",
+            base,
+            "-p",
+            head,
+            "-m",
+            f"Merge pull request #{number}",
+        )
+        run(self.origin, "update-ref", f"refs/heads/{base}", sha)
+
+        return MergeRef(number=number, sha=sha)
+
+    def delete_branch(self, branch):
+        run(self.origin, "update-ref", "-d", f"refs/heads/{branch}")
 
 
 class ReleaseCase(TempCase):
@@ -25,9 +112,18 @@ class ReleaseCase(TempCase):
         )
         run(self.repo, "tag", "v0.3.1")
         run(self.repo, "commit", "-q", "--allow-empty", "-m", "feat: x")
+        run(self.repo, "push", "-q", "origin", "main", "v0.3.1")
+        self.origin = self.tmp_path / "origin.git"
+        self.host = OriginHost(self.origin)
+
+    def hosted(self, config: Config | None = None) -> Config:
+        config = config or Config()
+        config.source_host = self.host
+
+        return config
 
     def release(self, level: str, prerelease=None):
-        return releasing.release(Config(), level, self.repo, prerelease=prerelease)
+        return releasing.release(self.hosted(), level, self.repo, prerelease=prerelease)
 
 
 class SingleProjectTest(ReleaseCase):
@@ -36,6 +132,74 @@ class SingleProjectTest(ReleaseCase):
 
         self.assertEqual(ctx.next_version, "0.3.2")
         self.assertIn("v0.3.2", Repository(self.repo).tags())
+
+    def test_main_is_reached_through_a_merged_pull_request_and_never_pushed(self):
+        ctx = self.release("patch")
+
+        merge = run(self.origin, "rev-parse", "main")
+        self.assertEqual(
+            self.host.prs,
+            [
+                {
+                    "base": "main",
+                    "head": "release/0.3.2",
+                    "title": "chore(release): 0.3.2",
+                }
+            ],
+        )
+        self.assertEqual(run(self.origin, "rev-parse", "v0.3.2^{commit}"), merge)
+        self.assertEqual(
+            run(self.origin, "log", "-1", "--format=%s", "main^2"),
+            "chore(release): 0.3.2",
+        )
+        self.assertEqual(run(self.origin, "show", "main:LAST_VERSION").strip(), "0.3.2")
+        self.assertEqual(run(self.origin, "branch", "--list", "release/*"), "")
+        self.assertEqual(self.host.releases, ["v0.3.2"])
+        self.assertEqual(self.host.method, "merge")
+        self.assertEqual(ctx.pull_request, "https://host/pr/1")
+        self.assertEqual(run(self.repo, "rev-parse", "HEAD"), merge)
+        self.assertEqual(Repository(self.repo).branch, "main")
+
+    def test_rules_it_cannot_meet_refuse_before_anything_is_written(self):
+        self.host.rules = ["1 approving review(s)"]
+        before = run(self.repo, "rev-parse", "HEAD")
+
+        with self.assertRaisesRegex(ReleaseError, "1 approving review"):
+            self.release("patch")
+
+        self.assertEqual(run(self.repo, "rev-parse", "HEAD"), before)
+        self.assertEqual(Repository(self.repo).branch, "main")
+        self.assertEqual(self.host.prs, [])
+        self.assertEqual(run(self.origin, "branch", "--list", "release/*"), "")
+
+    def test_a_failed_required_check_tags_and_publishes_nothing(self):
+        self.host.checks = "failure"
+        before = run(self.origin, "rev-parse", "main")
+
+        with self.assertRaisesRegex(ReleaseError, "checks failed"):
+            self.release("patch")
+
+        self.assertEqual(run(self.origin, "rev-parse", "main"), before)
+        self.assertNotIn("v0.3.2", run(self.origin, "tag"))
+        self.assertEqual(self.host.releases, [])
+
+    def test_main_without_a_host_is_refused(self):
+        with self.assertRaisesRegex(ReleaseError, "source_host"):
+            releasing.release(Config(), "patch", self.repo)
+
+        self.assertEqual(Repository(self.repo).branch, "main")
+
+    def test_a_dry_run_lists_every_step(self):
+        ctx = releasing.release(self.hosted(), "patch", self.repo, dry_run=True)
+
+        self.assertIn(
+            "create release/0.3.2 from main with the version bump and changelog",
+            ctx.steps,
+        )
+        self.assertIn(
+            "merge it into main with the method git-flow gives release/0.3.2", ctx.steps
+        )
+        self.assertEqual(self.host.prs, [])
 
     def test_rc_off_main_and_increments(self):
         run(self.repo, "checkout", "-qb", "feature/1")
@@ -96,7 +260,7 @@ class ComponentTest(ReleaseCase):
         (self.repo / "lib.py").write_text("x", encoding="utf-8")
         run(self.repo, "add", "-A")
         run(self.repo, "commit", "-qm", "fix(core): lib")
-        self.config = Config.from_toml(self.repo / "platform.toml")
+        self.config = self.hosted(Config.from_toml(self.repo / "platform.toml"))
 
     def test_component_has_own_version_tag_and_changelog(self):
         ctx = releasing.release(self.config, "minor", self.repo, component="web")
@@ -119,8 +283,10 @@ class ComponentTest(ReleaseCase):
         self.assertTrue((self.repo / "apps/web/CHANGELOG.md").exists())
         self.assertFalse((self.repo / "CHANGELOG.md").exists())
         self.assertEqual(
-            run(self.repo, "log", "-1", "--format=%s"), "chore(release): web 0.2.0"
+            run(self.repo, "log", "-1", "--format=%s", "HEAD^2"),
+            "chore(release): web 0.2.0",
         )
+        self.assertEqual(self.host.prs[0]["head"], "release/web-0.2.0")
 
     def test_root_release_excludes_component_commits(self):
         ctx = releasing.release(self.config, "patch", self.repo)
@@ -151,6 +317,7 @@ class ComponentTest(ReleaseCase):
 class FailureTest(ReleaseCase):
     def setUp(self):
         super().setUp()
+        run(self.repo, "checkout", "-qb", "feature/1")
         self.releaser = releasing.Releaser(Config(), Repository(self.repo))
         self.before = run(self.repo, "rev-parse", "HEAD")
 
@@ -182,7 +349,7 @@ class FailureTest(ReleaseCase):
             self.releaser.release("patch")
 
         self.assertIs(caught.exception.__cause__, cause)
-        self.assertNotIn("v0.3.2", Repository(self.repo).tags())
+        self.assertNotIn("v0.3.2-rc.1", Repository(self.repo).tags())
         self.assertEqual(run(self.repo, "rev-parse", "HEAD"), self.before)
 
     def test_an_unexpected_error_is_not_disguised_as_a_release_error(self):

@@ -1,4 +1,4 @@
-"""A release: bump the version, write the changelog, commit, tag, push, publish — planned first, applied second."""
+"""A release: bump the version, write the changelog, commit, tag, push, publish — planned first, applied second. On a protected branch the commit goes through a pull request (`landing`) and the tag on its merge commit."""
 
 from __future__ import annotations
 
@@ -13,6 +13,12 @@ from action_platform.core.files import CHANGELOG_FILE, LAST_VERSION_FILE
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.release import changelog
 from action_platform.core.release.components import Component, resolve
+from action_platform.core.release.landing import (
+    Landing,
+    protected,
+    release_branch,
+    steps,
+)
 from action_platform.core.release.versioning import VersionFiles
 from action_platform.core.wiring import slot, wired
 from action_platform.runtime.logging import logger
@@ -31,6 +37,12 @@ class ReleasePlan:
     commits: list[str] = field(default_factory=list)
     name: str | None = None
     latest: bool = True
+    base: str = ""
+    through: str | None = None
+
+    @property
+    def steps(self) -> list[str]:
+        return steps(self.base, self.through, self.tag)
 
 
 @slot("releaser")
@@ -92,10 +104,17 @@ class Releaser:
             prerelease=prerelease,
             changelog=self.config.changelog.render(next_version, commits),
             commits=commits,
+            base=ctx.branch,
+            through=release_branch(comp.name, next_version)
+            if protected(ctx.branch)
+            else None,
         )
 
     def apply(self, plan: ReleasePlan) -> Context:
-        """Write, commit, tag, push and publish `plan`; every step that fails undoes what came before it."""
+        """Write, commit, tag, push and publish `plan`; every step that fails undoes what came before it. A protected base gets the commit through a pull request."""
+        if plan.through is not None:
+            return self._land(plan)
+
         comp = plan.component
         ctx = self.context(component=comp)
         ctx.next_version = plan.next
@@ -134,6 +153,11 @@ class Releaser:
                 f"could not push the release, nothing was published: {_stderr(e) or e}"
             ) from e
 
+        self._publish(ctx, plan)
+
+        return ctx
+
+    def _publish(self, ctx: Context, plan: ReleasePlan) -> None:
         if self.config.source_host:
             self.config.source_host.create_release(
                 ctx,
@@ -152,6 +176,63 @@ class Releaser:
 
             if not result.ok:
                 raise ReleaseError(f"CI {runner.name} failed")
+
+    def _land(self, plan: ReleasePlan) -> Context:
+        """`plan` on `release/<version>`, pushed, merged into the base through a pull request once its required checks pass, the merge commit tagged; the base branch is never pushed."""
+        source = self.config.source_host
+
+        if source is None:
+            raise ReleaseError(
+                f"{plan.base} is protected: a release reaches it through a pull request, which needs [source_host] in platform.toml"
+            )
+
+        landing = Landing(source, self.config.merge_methods)
+        landing.check(plan.base)
+        branch = plan.through or ""
+        comp = plan.component
+        ctx = self.context(component=comp)
+        ctx.next_version = plan.next
+        ctx.changelog = plan.changelog
+        where = comp.dir(self.repo.path)
+        files = VersionFiles(where, LAST_VERSION_FILE)
+        message = f"chore(release): {comp.label(plan.next)}"
+        self.repo.checkout(branch, create=True)
+
+        try:
+            files.write(plan.next)
+            changelog.prepend(where / CHANGELOG_FILE, plan.changelog)
+            synced = files.sync(plan.next)
+            rel = where.relative_to(self.repo.path)
+            self.repo.add(
+                [
+                    str(rel / f) if str(rel) != "." else f
+                    for f in (LAST_VERSION_FILE, CHANGELOG_FILE, *synced)
+                ]
+            )
+            self.repo.commit(message)
+            self.repo.push_upstream(branch)
+        except (subprocess.CalledProcessError, OSError) as e:
+            self.repo.reset_hard()
+            self.repo.checkout(plan.base)
+            self.repo.attempt(["branch", "-D", branch])
+            raise ReleaseError(
+                f"could not push {branch}, nothing was published: {_stderr(e) or e}"
+            ) from e
+
+        logger.info("opening the release pull request %s → %s", branch, plan.base)
+        opened = source.open_pr(
+            ctx, base=plan.base, head=branch, title=message, body=plan.changelog
+        )
+        ctx.pull_request = opened.url
+        merged = landing.land(opened.number)
+        self.repo.checkout(plan.base)
+        self.repo.fetch(tags=False)
+        self.repo.run(["merge", "--ff-only", "--quiet", f"origin/{plan.base}"])
+        self.repo.run(["tag", "-a", plan.tag, "-m", plan.tag, merged])
+        self.repo.push_tag(plan.tag)
+        self.repo.attempt(["branch", "-D", branch])
+        landing.host.delete_branch(branch)
+        self._publish(ctx, plan)
 
         return ctx
 
@@ -185,10 +266,14 @@ class Releaser:
             ctx = self.context(dry_run=True, component=plan.component)
             ctx.next_version = plan.next
             ctx.changelog = plan.changelog
+            ctx.steps = plan.steps
 
             return ctx
 
-        return self.apply(plan)
+        ctx = self.apply(plan)
+        ctx.steps = plan.steps
+
+        return ctx
 
     def current_version(self, component: Component) -> str:
         """What LAST_VERSION says — unless the repository has never been tagged for this component, in which case it is 0.0.0 whatever the file says."""
