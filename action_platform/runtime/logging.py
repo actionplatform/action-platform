@@ -9,6 +9,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
+from rich.console import Console
 from rich.logging import RichHandler
 
 Sink = Callable[[str], None]
@@ -35,7 +36,11 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(message)s",
     datefmt="[%X]",
-    handlers=[RichHandler(rich_tracebacks=False, show_path=False)],
+    handlers=[
+        RichHandler(
+            console=Console(stderr=True), rich_tracebacks=False, show_path=False
+        )
+    ],
 )
 
 logger = logging.getLogger("action_platform")
