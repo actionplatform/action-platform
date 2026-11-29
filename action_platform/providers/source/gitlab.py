@@ -339,6 +339,29 @@ class SourceGitlab(SourceHost):
             {"tag_name": tag, "ref": sha, "message": message},
         )
 
+    def merge_rules(self, branch: str) -> list[str]:
+        try:
+            rules = self._rest("GET", f"/projects/{self._id}/approval_rules")
+        except ProviderError:
+            rules = []
+
+        needed = sum(
+            int(r.get("approvals_required") or 0)
+            for r in rules or []
+            if not r.get("protected_branches")
+            or any(b.get("name") == branch for b in r["protected_branches"])
+        )
+
+        return [f"{needed} approval(s)"] if needed else []
+
+    def delete_branch(self, branch: str) -> None:
+        name = urllib.parse.quote(branch, safe="")
+
+        try:
+            self._rest("DELETE", f"/projects/{self._id}/repository/branches/{name}")
+        except rest.Missing:
+            return
+
     def releases(self, repo: str) -> list[ReleaseRow]:
         headers = {"authorization": f"Bearer {self.token}"} if self.token else {}
 

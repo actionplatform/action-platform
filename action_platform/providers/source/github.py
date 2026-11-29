@@ -87,6 +87,81 @@ class SourceGithub(SourceHost):
             body,
         )
 
+    def _api(self, method: str, path: str, body: dict | None = None):
+        """`_rest` with the token, else the gh CLI's own login."""
+        if self.token:
+            return self._rest(method, path, body)
+
+        self._require_credentials()
+        result = subprocess.run(
+            ["gh", "api", "-X", method, path, *(["--input", "-"] if body else [])],
+            input=json.dumps(body) if body else None,
+            check=False,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+
+        if result.returncode != 0:
+            error = rest.Missing if "HTTP 404" in result.stderr else ProviderError
+
+            raise error(f"{method} {path} → {result.stderr.strip()}")
+
+        return json.loads(result.stdout) if result.stdout.strip() else {}
+
+    def _rules(self, branch: str) -> tuple[list[dict], dict]:
+        """The ruleset rules that apply to `branch`, and its classic protection (empty when it has none or it cannot be read)."""
+        rules = self._api("GET", f"/repos/{self.repo}/rules/branches/{quote(branch)}")
+
+        try:
+            classic = self._api(
+                "GET", f"/repos/{self.repo}/branches/{quote(branch)}/protection"
+            )
+        except ProviderError:
+            classic = {}
+
+        return list(rules or []), classic or {}
+
+    def merge_rules(self, branch: str) -> list[str]:
+        rules, classic = self._rules(branch)
+        missing: list[str] = []
+        reviews = [
+            int((r.get("parameters") or {}).get("required_approving_review_count") or 0)
+            for r in rules
+            if r.get("type") == "pull_request"
+        ]
+        reviews.append(
+            int(
+                (classic.get("required_pull_request_reviews") or {}).get(
+                    "required_approving_review_count"
+                )
+                or 0
+            )
+        )
+
+        if max(reviews) > 0:
+            missing.append(f"{max(reviews)} approving review(s)")
+
+        if any(
+            (r.get("parameters") or {}).get("require_code_owner_review")
+            for r in rules
+            if r.get("type") == "pull_request"
+        ) or (classic.get("required_pull_request_reviews") or {}).get(
+            "require_code_owner_reviews"
+        ):
+            missing.append("a code owner review")
+
+        if any(r.get("type") == "merge_queue" for r in rules):
+            missing.append("the merge queue")
+
+        return missing
+
+    def delete_branch(self, branch: str) -> None:
+        try:
+            self._api("DELETE", f"/repos/{self.repo}/git/refs/heads/{quote(branch)}")
+        except rest.Missing:
+            return
+
     def _existing_pr(self, head: str) -> dict:
         owner = self.repo.split("/")[0]
         rows = self._rest(

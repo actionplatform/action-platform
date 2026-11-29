@@ -19,6 +19,7 @@ from .release_strategy import ReleaseStrategy
 from .repo_view import RepoView
 from .source_host import (
     CreatesIssues,
+    LandsPullRequests,
     ListsPullRequests,
     MergesPullRequests,
     PublishesReleases,
@@ -63,5 +64,6 @@ __all__ = [
     "TargetOperations",
     "TemplateStore",
     "WorkingCopy",
+    "LandsPullRequests",
     "WritesRepository",
 ]

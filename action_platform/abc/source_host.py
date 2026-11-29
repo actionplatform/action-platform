@@ -197,3 +197,14 @@ class WritesRepository(Protocol):
 
     def tag_commit(self, tag: str, sha: str, message: str) -> None:
         """An annotated tag `tag` on the commit `sha`."""
+
+
+@runtime_checkable
+class LandsPullRequests(Protocol):
+    """A host that says what its branch rules ask of a merge and deletes the branch a merged pull request leaves; with `MergesPullRequests` it lands a release."""
+
+    def merge_rules(self, branch: str) -> list[str]:
+        """What the rules of `branch` ask of a merge that the platform cannot give alone, such as approving reviews; empty when it can merge."""
+
+    def delete_branch(self, branch: str) -> None:
+        """Delete `branch` on the host."""
