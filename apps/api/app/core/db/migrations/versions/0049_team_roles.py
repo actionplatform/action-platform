@@ -108,7 +108,7 @@ def upgrade() -> None:
 
 
 def migrate_organization(bind, org_id: str) -> None:
-    """Every member keeps exactly what they had: before, a member's role applied to every project of the organization, so each member who is not an admin takes that role in every team, and in General, which owns the projects no team did."""
+    """Each member who is not an admin takes their role in the teams they already belong to; one in no team joins General, which also owns the projects no team did."""
     roles = dict(
         bind.execute(
             sa.select(member.c.user_id, member.c.role).where(
@@ -119,7 +119,7 @@ def migrate_organization(bind, org_id: str) -> None:
     people = {u: team_role_of(r) for u, r in roles.items() if r not in ADMINS}
     invitations = invitation_table("teams")
     pending = bind.execute(
-        sa.select(invitations.c.id, invitations.c.role).where(
+        sa.select(invitations.c.id, invitations.c.role, invitations.c.teams).where(
             invitations.c.organization_id == org_id,
             invitations.c.status == "pending",
         )
@@ -138,18 +138,23 @@ def migrate_organization(bind, org_id: str) -> None:
             sa.select(team.c.id).where(team.c.organization_id == org_id)
         ).all()
     ]
-    in_a_team = {
-        u
-        for (u,) in bind.execute(
-            sa.select(team_member.c.user_id).where(team_member.c.team_id.in_(teams))
-        ).all()
-    }
+    rows = bind.execute(
+        sa.select(team_member.c.id, team_member.c.user_id).where(
+            team_member.c.team_id.in_(teams)
+        )
+    ).all()
 
-    if teamless or (set(people) - in_a_team):
+    for row_id, user_id in rows:
+        bind.execute(
+            team_member.update()
+            .where(team_member.c.id == row_id)
+            .values(role=people.get(user_id, "maintainer"))
+        )
+
+    alone = sorted(set(people) - {u for _, u in rows})
+
+    if teamless or alone:
         general = general_team(bind, org_id)
-
-        if general not in teams:
-            teams.append(general)
 
         if teamless:
             bind.execute(
@@ -158,33 +163,16 @@ def migrate_organization(bind, org_id: str) -> None:
                 .values(team_id=general)
             )
 
-    for team_id in teams:
-        current = dict(
+        for user_id in alone:
             bind.execute(
-                sa.select(team_member.c.user_id, team_member.c.id).where(
-                    team_member.c.team_id == team_id
+                team_member.insert().values(
+                    id=str(uuid.uuid4()),
+                    team_id=general,
+                    user_id=user_id,
+                    role=people[user_id],
+                    created_at=moment(),
                 )
-            ).all()
-        )
-
-        for user_id, row_id in current.items():
-            bind.execute(
-                team_member.update()
-                .where(team_member.c.id == row_id)
-                .values(role=people.get(user_id, "maintainer"))
             )
-
-        for user_id, role in people.items():
-            if user_id not in current:
-                bind.execute(
-                    team_member.insert().values(
-                        id=str(uuid.uuid4()),
-                        team_id=team_id,
-                        user_id=user_id,
-                        role=role,
-                        created_at=moment(),
-                    )
-                )
 
     if people:
         bind.execute(
@@ -196,12 +184,12 @@ def migrate_organization(bind, org_id: str) -> None:
             .values(role="member")
         )
 
-    for invitation_id, role in pending:
+    for invitation_id, role, value in pending:
         if role in ADMINS:
             continue
 
         invited = team_role_of(role or "developer")
-        targets = teams or [general_team(bind, org_id)]
+        targets = team_ids_of(value) or [general_team(bind, org_id)]
         bind.execute(
             invitations.update()
             .where(invitations.c.id == invitation_id)
