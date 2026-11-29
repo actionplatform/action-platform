@@ -10,6 +10,7 @@ from action_platform.abc.ci_runner import CIRunner, LogChunk
 from action_platform.core.context import Run
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.security.redact import redact
+from action_platform.core.targets import TargetSpec
 from app.core.db.models import App
 from app.core.errors import Invalid, NotFound, Upstream
 from app.schemas import ci as schemas
@@ -107,14 +108,29 @@ def capped(text: str, limit: int = MAX_LOG_BYTES) -> tuple[str, bool]:
     return f"[{skipped} bytes skipped: download the log to read them]\n{tail}", True
 
 
-def run_row(job: str, run: Run) -> schemas.CiPipelineRun:
+def run_ref(run: Run, spec: TargetSpec | None) -> str | None:
+    """The ref a run shows: the tag its target's `version_parameter` names, else the ref the CI reports."""
+    if spec is not None and spec.version_parameter:
+        value = (run.params.get(spec.version_parameter) or "").strip()
+
+        if value and spec.run_version(None, run.params) is not None:
+            tag = value.removeprefix("refs/")
+
+            return tag if tag.startswith("tags/") else f"tags/{tag}"
+
+    return run.branch
+
+
+def run_row(
+    job: str, run: Run, spec: TargetSpec | None = None
+) -> schemas.CiPipelineRun:
     return schemas.CiPipelineRun(
         job=job,
         number=run.number,
         status=run.status,
         name=run.name,
         url=run.url,
-        branch=run.branch,
+        branch=run_ref(run, spec),
         sha=run.sha,
         trigger=run.trigger,
         started_at=run.started_at,
@@ -177,6 +193,17 @@ class Pipelines:
 
         return list(found.values())
 
+    def spec_of(self, app: App, job: str) -> TargetSpec | None:
+        try:
+            targets = self.context.config_of(app).targets
+        except ActionPlatformError:
+            return None
+
+        return next(
+            (t for t in targets if job in (t.job, t.workflow) and t.version_parameter),
+            None,
+        )
+
     def job_of(self, organization_id: str, app: App, job: str) -> schemas.CiJob:
         found = next(
             (j for j in self.jobs(organization_id, app) if j.name == job), None
@@ -213,7 +240,8 @@ class Pipelines:
                 errors.append(schemas.CiJobError(job=item.name, error=str(e)))
                 continue
 
-            rows.extend(run_row(item.name, r) for r in found)
+            spec = self.spec_of(app, item.name)
+            rows.extend(run_row(item.name, r, spec) for r in found)
 
         if status:
             rows = [r for r in rows if r.status == status]
@@ -298,7 +326,7 @@ class Pipelines:
 
             if match is not None:
                 found.append(
-                    schemas.CiDeployRun(target=spec.name, run=run_row(job, match))
+                    schemas.CiDeployRun(target=spec.name, run=run_row(job, match, spec))
                 )
 
         return schemas.CiDeployRuns(runs=found)
@@ -317,7 +345,7 @@ class Pipelines:
         )
 
         return schemas.CiRunDetail(
-            run=run_row(job, run),
+            run=run_row(job, run, self.spec_of(app, job)),
             job=item,
             parameters={k: redact(str(v)) for k, v in (run.params or {}).items()},
             causes=[

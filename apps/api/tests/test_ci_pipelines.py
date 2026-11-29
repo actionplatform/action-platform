@@ -273,6 +273,46 @@ class PipelinesTest(PipelinesCase):
         ).json()
         self.assertEqual([r["number"] for r in failed["runs"]], [7])
 
+    def test_a_running_build_shows_the_tag_its_version_parameter_names(self):
+        self.as_viewer()
+        running = Run(
+            number=9,
+            status="running",
+            branch="main",
+            params={"VERSION": "v0.21.1"},
+        )
+        finished = Run(
+            number=8,
+            status="success",
+            branch="tags/v0.21.0",
+            params={"VERSION": "v0.21.0"},
+        )
+        plain = Run(number=7, status="success", branch="main")
+
+        with (
+            mock.patch.object(self.runner, "runs", return_value=[running, finished]),
+            mock.patch.object(self.runner, "run", return_value=running),
+        ):
+            listed = self.client.get(
+                self.base, params={"job": CD_JOB}, headers=self.h()
+            ).json()
+            detail = self.client.get(
+                f"{self.base}/9", params={"job": CD_JOB}, headers=self.h()
+            ).json()
+
+        self.assertEqual(
+            [(r["number"], r["branch"]) for r in listed["runs"]],
+            [(9, "tags/v0.21.1"), (8, "tags/v0.21.0")],
+        )
+        self.assertEqual(detail["run"]["branch"], "tags/v0.21.1")
+
+        with mock.patch.object(self.runner, "runs", return_value=[plain]):
+            kept = self.client.get(
+                self.base, params={"job": CD_JOB}, headers=self.h()
+            ).json()
+
+        self.assertEqual(kept["runs"][0]["branch"], "main")
+
     def test_a_job_the_app_does_not_name_is_refused(self):
         for path in ("", "/7", "/7/log", "/7/tests", "/7/artifacts"):
             res = self.client.get(
