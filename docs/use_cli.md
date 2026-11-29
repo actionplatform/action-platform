@@ -4,6 +4,26 @@
 pipx install "action-platform[mcp]"   # library + CLI + MCP server
 ```
 
+### Windows
+
+```powershell
+uv tool install action-platform
+pipx install action-platform
+py -m pip install action-platform
+```
+
+Each includes the MCP server; `pip install "action-platform[mcp]"` keeps working. Run the CLI as a module:
+
+```powershell
+py -m action_platform --help
+py -m action_platform init web python fastapi --name hello --ci github
+py -m action_platform mcp
+```
+
+Windows Smart App Control, and some antivirus and AppLocker policies, block the unsigned launcher `action-platform.exe` that pip, uv and pipx generate. `py -m action_platform ...` involves no `.exe`, so it is not blocked. For the Claude plugin or any MCP config, use `py -m action_platform mcp`, or the full path to `python.exe` with `-m action_platform mcp`.
+
+Git for Windows is required for git itself. `install` installs the git hooks; they run under the `sh` that ships with Git for Windows and call the same Python.
+
 ## Scaffold
 
 ```bash

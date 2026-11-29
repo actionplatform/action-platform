@@ -48,6 +48,20 @@ Thirty seconds later you have a FastAPI service with tests, lint, CI wired, a SA
 
 On Windows the git hooks are bash scripts and run with the bash that ships in [Git for Windows](https://gitforwindows.org/); other git builds are not supported for the hooks.
 
+### Windows
+
+```powershell
+uv tool install action-platform
+pipx install action-platform
+py -m pip install action-platform
+```
+
+Any one of the three installs the CLI and the MCP server. Run it as a module: `py -m action_platform --help`, `py -m action_platform init ...`, `py -m action_platform mcp`.
+
+Windows Smart App Control, and some antivirus and AppLocker policies, block the unsigned launcher `action-platform.exe` that pip, uv and pipx generate. `py -m action_platform ...` involves no `.exe`, so it is not blocked. For the Claude plugin or any MCP config, use `py -m action_platform mcp`, or the full path to `python.exe` with `-m action_platform mcp`.
+
+Git for Windows is required for git itself. `install` installs the git hooks; they run under the `sh` that ships with Git for Windows and call the same Python.
+
 ## Why teams pick it
 
 | | |

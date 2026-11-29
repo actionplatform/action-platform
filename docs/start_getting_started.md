@@ -17,6 +17,27 @@ action-platform --help
 
 The `mcp` extra adds the MCP server for AI agents. Leave it out if you only want the CLI.
 
+### Windows
+
+Install with any one of:
+
+```powershell
+uv tool install action-platform
+pipx install action-platform
+py -m pip install action-platform
+```
+
+Run the CLI as a module, so every command in this guide becomes `py -m action_platform <command>`:
+
+```powershell
+py -m action_platform --help
+py -m action_platform init --list
+```
+
+Windows Smart App Control, and some antivirus and AppLocker policies, block the unsigned launcher `action-platform.exe` that pip, uv and pipx generate. `py -m action_platform ...` involves no `.exe`, so it is not blocked.
+
+Git for Windows is required for git itself. `install` installs the git hooks; they run under the `sh` that ships with Git for Windows and call the same Python.
+
 ## 2. Create a project
 
 List the templates, then create a FastAPI service with GitHub Actions:
