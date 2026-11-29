@@ -53,3 +53,41 @@ class CiStarted(Open):
     id: str
     url: str | None = None
     ref: str
+
+
+class CiJob(Open):
+    name: str
+    kind: str
+    label: str
+
+
+class CiJobError(Open):
+    job: str
+    error: str
+
+
+class CiPipelineRun(Open):
+    job: str
+    number: int
+    status: str
+    name: str | None = None
+    url: str | None = None
+    branch: str | None = None
+    sha: str | None = None
+    trigger: str | None = None
+    started_at: UtcDateTime | None = None
+    duration_ms: int | None = None
+
+
+class CiPipelines(Open):
+    kind: str
+    jobs: list[CiJob]
+    runs: list[CiPipelineRun]
+    errors: list[CiJobError] = []
+
+
+class CiLogChunk(Open):
+    text: str
+    next_start: int
+    more: bool
+    truncated: bool = False

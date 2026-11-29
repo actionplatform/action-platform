@@ -425,6 +425,32 @@ class RemoteClientTest(TempCase):
         remote.write_manifest("p1", "[project]\n")
         self.assertEqual(self.seen["method"], "PUT")
 
+    def test_a_ci_log_is_read_from_the_runs_log_route(self):
+        remote = client.Remote("https://p.example", "tok")
+        self.answer = {"text": "boom", "next_start": 4, "more": False}
+
+        chunk = remote.ci_log("p1", "a1", 7, "app", 10, "build")
+
+        self.assertEqual(chunk.text, "boom")
+        self.assertEqual(self.seen["method"], "GET")
+        self.assertEqual(
+            self.seen["url"],
+            "https://p.example/api/v1/projects/p1/apps/a1/ci/runs/7/log"
+            "?job=app&start=10&node=build",
+        )
+
+    def test_failed_ci_runs_are_listed_by_status(self):
+        remote = client.Remote("https://p.example", "tok")
+        self.answer = {"kind": "gitlab_ci", "jobs": [], "runs": []}
+
+        remote.ci_pipelines("p1", "a1", None, "failure", 1)
+
+        self.assertEqual(
+            self.seen["url"],
+            "https://p.example/api/v1/projects/p1/apps/a1/ci/runs"
+            "?status=failure&limit=1",
+        )
+
     def test_organization_level_calls_send_the_organization(self):
         remote = client.Remote("https://p.example", "tok")
 

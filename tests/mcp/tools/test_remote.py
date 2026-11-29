@@ -102,6 +102,15 @@ SHAPES.update(
         "sync_app_ci": CI,
         "link_app_ci": CI["link"],
         "run_ci": {"id": "7", "ref": "main"},
+        "ci_log": {"text": "boom", "next_start": 4, "more": False},
+        "ci_pipelines": {
+            "kind": "gitlab_ci",
+            "jobs": [],
+            "runs": [
+                {"job": "app", "number": 9, "status": "failure"},
+                {"job": "app", "number": 8, "status": "failure"},
+            ],
+        },
         "add_ci_host": {
             "id": "c1",
             "kind": "jenkins",
@@ -132,6 +141,7 @@ class FakeRemote:
         self.apps_rows: list[dict] = []
         self.projects_rows: list[dict] = []
         self.readiness_rows: list[dict] = []
+        self.pipelines_empty = False
         self.hosts_rows: list[dict] = [
             {
                 "id": "h1",
@@ -177,6 +187,9 @@ class FakeRemote:
 
         if name == "hosts":
             return self.hosts_rows
+
+        if name == "ci_pipelines" and self.pipelines_empty:
+            return {"kind": "gitlab_ci", "jobs": [], "runs": []}
 
         if name in LISTS:
             return []
@@ -379,6 +392,13 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         {},
     ),
     ("run_ci", {"id": "a1", "ref": "main"}, "run_ci", ("p1", "d1", "main", None), {}),
+    (
+        "get_ci_run_log",
+        {"id": "a1", "number": 7, "job": "app", "start": 10, "node": "build"},
+        "ci_log",
+        ("p1", "d1", 7, "app", 10, "build", None),
+        {},
+    ),
     ("list_ci_hosts", {}, "ci_hosts", (None,), {}),
     ("test_ci_host", {"id": "c1"}, "test_ci_host", ("c1", None), {}),
     ("list_hosts", {"organization": "acme"}, "hosts", ("acme",), {}),
@@ -461,6 +481,26 @@ class RemoteToolsTest(TempCase):
                 self.assertEqual(
                     self.fake.calls[-1], (method, expected_args, expected_kwargs)
                 )
+
+    def test_ci_run_log_without_a_number_reads_the_latest_failed_run(self):
+        log = self.call("get_ci_run_log", {"id": "a1"})
+
+        self.assertEqual(log["text"], "boom")
+        self.assertEqual(
+            [c[0] for c in self.fake.calls[-2:]], ["ci_pipelines", "ci_log"]
+        )
+        self.assertEqual(
+            self.fake.calls[-2][1:], (("p1", "d1", None, "failure", 1, None), {})
+        )
+        self.assertEqual(self.fake.calls[-1][1], ("p1", "d1", 9, "app", 0, None, None))
+
+    def test_ci_run_log_without_a_failed_run_says_so(self):
+        self.fake.pipelines_empty = True
+
+        with self.assertRaises(Exception) as caught:
+            self.call("get_ci_run_log", {"id": "a1"})
+
+        self.assertIn("no failed run", str(caught.exception))
 
     def test_whoami_reports_account_role_scope_and_permissions(self):
         who = self.call("whoami", {})
@@ -891,6 +931,7 @@ CONCERNS = {
     "jobs": {"job_status", "job_logs"},
     "ci": {
         "get_app_ci",
+        "get_ci_run_log",
         "set_app_ci",
         "run_ci",
         "list_ci_hosts",
