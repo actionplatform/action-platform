@@ -329,7 +329,7 @@ class DeploymentRecords:
 
     def _runner(self, organization_id: str, app: App, spec: TargetSpec, repo: str):
         if spec.run_by == "github_actions":
-            creds = self.directory.credentials_for(organization_id, app.source_host_id)
+            creds = self.directory.for_app(organization_id, app)
 
             if creds is None or creds.kind != "github":
                 raise ProviderError(

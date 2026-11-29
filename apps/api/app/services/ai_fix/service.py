@@ -30,7 +30,6 @@ from app.core.shared.clock import now
 from app.repositories.ai import AiStore
 from app.repositories.ai_fix import AiFixRuns
 from app.repositories.configuration.config_store import ConfigStore
-from app.repositories.organization import OrganizationsReads
 from app.repositories.workspace.registry import Registry
 from app.schemas import PushBranchRequest, SourceCredentials
 from app.services.activity import PushService
@@ -39,6 +38,7 @@ from app.services.ai_fix.ci_mode import CiMode, HostFactory, build_host
 from app.services.ai_fix.resume import ATTEMPT, CHECK, CiResume
 from app.services.ai_fix.sandbox import SandboxConfig, open_sandbox
 from app.services.ai_fix.titles import CI, KINDS, SECURITY, title_of
+from app.services.integrations.hosts import HostCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.jobs.queue import JobQueue
 from app.services.security.scan import where
@@ -390,22 +390,17 @@ class AiFix:
             project = db.get(Project, app.project_id)
             organization = db.get(Organization, project.organization_id)
             directory = IntegrationsDirectory(db, self.sealer)
-            creds = directory.credentials_for(
-                organization.id, directory.app_host_id(organization.id, app)
+            credentials = HostCredentials(directory).for_app(
+                organization.id, app, with_author=True
             )
-            name, email = OrganizationsReads(db).git_author_of(organization.id)
             db.expunge(app)
 
         repo, url, branch = where(app, self.registry, self.configs)
 
-        if creds is None or not repo or not url:
+        if credentials is None or not credentials.token or not repo or not url:
             raise ActionPlatformError(
                 "the app has no connected code host the platform can push to"
             )
-
-        credentials = SourceCredentials(
-            **{**creds.as_dict(), "author_name": name, "author_email": email}
-        )
 
         return Target(app, organization.id, repo, url, branch, credentials)
 

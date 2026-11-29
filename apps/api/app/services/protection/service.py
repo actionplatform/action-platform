@@ -31,6 +31,7 @@ from app.core.errors import Invalid
 from app.core.shared.clock import now
 from app.repositories.protection import ProtectionStore
 from app.schemas.common import SourceCredentials
+from app.services.integrations.hosts import HostCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.integrations.hosts.github_app import (
     SETTINGS,
@@ -284,11 +285,7 @@ class ProtectionService:
         return provider.status(policy)
 
     def credentials(self, organization_id: str, app: App) -> SourceCredentials | None:
-        creds = self.directory.credentials_for(
-            organization_id, self.directory.app_host_id(organization_id, app)
-        )
-
-        return SourceCredentials(**creds.as_dict()) if creds else None
+        return HostCredentials(self.directory).for_app(organization_id, app)
 
     def target(
         self, organization_id: str, app: App

@@ -4,6 +4,7 @@ from typing import Any
 from app.core.access.rules import Rule
 from app.core.db.models import App, Organization
 from app.services.access.directory import AccessDirectory
+from app.services.integrations.hosts import HostCredentials
 
 SOURCE_BODY = re.compile(r"^apps/(init|[^/]+/(cloud|services))$")
 
@@ -38,18 +39,15 @@ def credentials_for(
     app: App | None,
     parsed: dict[str, Any],
 ) -> dict[str, Any]:
-    if app is not None:
-        host_id = directory.app_host_id(organization.id, app)
-    elif isinstance(parsed.get("url"), str):
-        host_id = directory.host_id_for_url(organization.id, parsed["url"])
-    else:
-        host_id = None
+    """The host token for the app, else for the body's repository url, with the organization's commit identity."""
+    hosts = HostCredentials(directory)
+    url = parsed.get("url")
+    found = (
+        hosts.for_app(organization.id, app, with_author=True)
+        if app is not None
+        else hosts.for_url(
+            organization.id, url if isinstance(url, str) else None, with_author=True
+        )
+    )
 
-    creds = directory.credentials_for(organization.id, host_id)
-    name, email = directory.git_author_of(organization.id)
-
-    return {
-        **(creds.as_dict() if creds else {}),
-        "author_name": name,
-        "author_email": email,
-    }
+    return found.model_dump(exclude_none=True) if found else {}

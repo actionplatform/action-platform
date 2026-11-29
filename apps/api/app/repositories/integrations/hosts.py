@@ -8,7 +8,7 @@ from datetime import datetime
 from sqlalchemy import select
 
 from action_platform.core.security.origin import Origin
-from app.core.db.models import SourceHost
+from app.core.db.models import RegistryEntry, SourceHost
 from app.core.shared.clock import now
 from app.core.shared.credentials import Credentials, connection_origin
 from app.core.shared.ids import new_id
@@ -52,6 +52,25 @@ class HostsReads(DirectoryBase):
             ),
             None,
         )
+
+    def host_id_for_registry(
+        self, organization_id: str, registry_id: str
+    ) -> str | None:
+        """The connected host the registry entry's repository url belongs to."""
+        url = self.db.scalar(
+            select(RegistryEntry.url).where(RegistryEntry.id == registry_id)
+        )
+
+        return self.host_id_for_url(organization_id, url) if url else None
+
+    def locked_host(self, host_id: str) -> SourceHost:
+        """The host row read again and held until the transaction ends."""
+        return self.db.execute(
+            select(SourceHost)
+            .where(SourceHost.id == host_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalar_one()
 
     def credentials_for(
         self, organization_id: str, host_id: str | None

@@ -47,7 +47,6 @@ from app.services.configuration.change_flow import ChangeFlow
 from app.services.configuration.change_runs import ChangeRunWatch
 from app.services.deployments import (
     AppCiRunners,
-    AppHostCredentials,
     DeployEnv,
     DeploymentRecords,
     DeploymentsService,
@@ -55,6 +54,7 @@ from app.services.deployments import (
     stepped,
 )
 from app.services.deployments.identity import AppIdentity
+from app.services.integrations.hosts import AppHostCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.integrations.plugins import ConnectionChecks, ConnectionSweep
 from app.services.jobs.context import JobContext
@@ -251,7 +251,9 @@ class JobHandlers:
     def _app_credentials(
         self, organization: Organization | None, app: App | None
     ) -> SourceCredentials | None:
-        return AppHostCredentials(self.database, self.sealer).of(organization, app)
+        return AppHostCredentials(self.database, self.sealer).of(
+            organization.id if organization else None, app
+        )
 
     def _deploy_env(
         self, organization: Organization | None, app: App | None
@@ -835,9 +837,8 @@ class JobHandlers:
         with self.database.session() as db:
             directory = IntegrationsDirectory(db, self.sealer)
             app = db.get(App, payload["app_id"])
-            creds = directory.credentials_for(
-                payload["organization_id"], app.source_host_id
-            )
+            directory.relink_app_host(payload["organization_id"], app)
+            creds = directory.for_app(payload["organization_id"], app)
             tags = None
             problem = None
 

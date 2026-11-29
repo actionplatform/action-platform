@@ -29,11 +29,11 @@ from app.core.shared.clock import now
 from app.core.shared.urls import GitUrl
 from app.repositories.configuration.change_runs import ChangeRuns
 from app.repositories.configuration.config_store import ConfigStore
-from app.repositories.organization import OrganizationsReads
 from app.repositories.releases import ReadinessStore, ReleaseStore, tag_of, verdict
 from app.repositories.workspace.registry import Registry
 from app.schemas import MergeRequest, SourceCredentials
 from app.services.activity import MergeService
+from app.services.integrations.hosts import HostCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.jobs.queue import SCHEDULED, USER
 from app.services.workspace.host import host_refs
@@ -641,10 +641,9 @@ class ChangeFlow:
             project = db.get(Project, app.project_id)
             organization = db.get(Organization, project.organization_id)
             directory = IntegrationsDirectory(db, self.sealer)
-            creds = directory.credentials_for(
-                organization.id, directory.app_host_id(organization.id, app)
+            credentials = HostCredentials(directory).for_app(
+                organization.id, app, with_author=True
             )
-            name, email = OrganizationsReads(db).git_author_of(organization.id)
             db.expunge(app)
 
         data = self.configs.get(app.registry_id) or {}
@@ -659,14 +658,10 @@ class ChangeFlow:
             GitUrl(url).repo if url else ""
         )
 
-        if creds is None or not repo or not url:
+        if credentials is None or not credentials.token or not repo or not url:
             raise ActionPlatformError(
                 "the app has no connected code host the platform can commit to"
             )
-
-        credentials = SourceCredentials(
-            **{**creds.as_dict(), "author_name": name, "author_email": email}
-        )
 
         return Target(
             app, organization.id, app.registry_id, repo, url, branch or "", credentials

@@ -74,13 +74,13 @@ class RequestCredentialsCase(GateCase):
         self.assertIsNone(self.service().credentials)
 
     def test_worker_and_request_resolve_the_same_credentials(self):
-        from app.core.db.models import App, Organization
-        from app.services.deployments import AppHostCredentials
+        from app.core.db.models import App
+        from app.services.integrations.hosts import AppHostCredentials
 
         self.link()
         resolver = AppHostCredentials(self.app.state.db, self.app.state.sealer)
 
         with self.app.state.db.session() as db:
-            found = resolver.of(db.get(Organization, self.org["id"]), db.get(App, "a1"))
+            found = resolver.of(self.org["id"], db.get(App, "a1"))
 
         self.assertEqual(found, resolver.of_registry(self.registry_id))

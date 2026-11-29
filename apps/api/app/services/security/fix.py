@@ -42,11 +42,11 @@ from app.core.db.models import (
 )
 from app.core.shared.clock import now
 from app.repositories.configuration.config_store import ConfigStore
-from app.repositories.organization import OrganizationsReads
 from app.repositories.security import SecurityStore
 from app.repositories.workspace.registry import Registry
 from app.schemas import SourceCredentials
 from app.services.activity import ActivityService
+from app.services.integrations.hosts import HostCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.jobs.queue import USER
 from app.services.security.scan import where
@@ -251,10 +251,9 @@ class SecurityFix:
             project = db.get(Project, app.project_id)
             organization = db.get(Organization, project.organization_id)
             directory = IntegrationsDirectory(db, self.sealer)
-            creds = directory.credentials_for(
-                organization.id, directory.app_host_id(organization.id, app)
+            credentials = HostCredentials(directory).for_app(
+                organization.id, app, with_author=True
             )
-            name, email = OrganizationsReads(db).git_author_of(organization.id)
             risks = SecurityStore(db).risks(project.id)
             at = now()
             active = [
@@ -283,14 +282,10 @@ class SecurityFix:
 
         repo, url, branch = where(app, self.registry, self.configs)
 
-        if creds is None or not repo or not url:
+        if credentials is None or not credentials.token or not repo or not url:
             raise ActionPlatformError(
                 "the app has no connected code host the platform can push to"
             )
-
-        credentials = SourceCredentials(
-            **{**creds.as_dict(), "author_name": name, "author_email": email}
-        )
 
         return Target(app, repo, url, branch, credentials, rows)
 

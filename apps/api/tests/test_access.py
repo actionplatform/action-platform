@@ -419,8 +419,8 @@ class AppsTest(GateCase):
         with self.app.state.db.session() as s:
             directory = IntegrationsDirectory(s, sealer)
             app = s.get(App, "a1")
-            host_id = directory.app_host_id(self.org["id"], app)
-            creds = directory.credentials_for(self.org["id"], host_id)
+            host_id = directory.relink_app_host(self.org["id"], app)
+            creds = directory.for_app(self.org["id"], app)
 
         with self.app.state.db.session() as s:
             linked = s.get(App, "a1").source_host_id

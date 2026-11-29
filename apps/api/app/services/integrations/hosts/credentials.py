@@ -1,4 +1,4 @@
-"""A live token for a code host: the stored one, refreshed through the provider when it is about to expire."""
+"""A live token for a code host: the stored one, refreshed through the provider when it is about to expire, and the host an app reaches its repository through."""
 
 from __future__ import annotations
 
@@ -8,11 +8,12 @@ from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.exception import ProviderError
 from app.core.auth.crypto import Sealer
-from app.core.db.models import App, RegistryEntry, SourceHost
+from app.core.db.models import App, SourceHost
 from app.core.shared.clock import now
 from app.core.shared.credentials import Credentials, CredentialsError
 from app.repositories.base import REFRESH_MARGIN
 from app.repositories.integrations import HostsReads, OAuthAppsReads
+from app.repositories.projects import ProjectsRepository
 from app.services.integrations.hosts.registry import HostProviders, host_providers
 
 
@@ -38,28 +39,32 @@ class FreshCredentials(HostsReads, OAuthAppsReads):
             return None
 
         if self._expiring(host):
-            self._refresh_host(host)
+            host = self.locked_host(host.id)
+
+            if self._expiring(host):
+                self._refresh_host(host)
 
         return super().credentials_for(organization_id, host_id)
 
+    def for_app(self, organization_id: str, app: App) -> Credentials | None:
+        """The live token of the host the app reaches its repository through."""
+        return self.credentials_for(
+            organization_id, self.app_host_id(organization_id, app)
+        )
+
     def app_host_id(self, organization_id: str, app: App) -> str | None:
-        """The app's host, or the connected host its repository's URL belongs to once that one is gone; the app keeps the new link."""
+        """The app's host while it is connected, else the connected host its repository's url belongs to."""
         if app.source_host_id and self.host(organization_id, app.source_host_id):
             return app.source_host_id
 
-        entry = self.db.get(RegistryEntry, app.registry_id)
-        host_id = (
-            self.host_id_for_url(organization_id, entry.url)
-            if entry is not None and entry.url
-            else None
-        )
+        return self.host_id_for_registry(organization_id, app.registry_id)
 
-        if host_id is not None:
-            row = self.db.get(App, app.id)
+    def relink_app_host(self, organization_id: str, app: App) -> str | None:
+        """Store the host `app_host_id` resolves on the app, so a reconnected host is the app's host again."""
+        host_id = self.app_host_id(organization_id, app)
 
-            if row is not None:
-                row.source_host_id = host_id
-                self.db.flush()
+        if host_id is not None and host_id != app.source_host_id:
+            ProjectsRepository(self.db).set_app_host(app, host_id)
 
         return host_id
 

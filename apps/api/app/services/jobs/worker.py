@@ -27,6 +27,7 @@ from app.repositories.workspace.source import configure_registry, get_registry
 from app.services.ai_fix.health import SandboxHealth, check_sandbox
 from app.services.ai_fix.sandbox import SandboxConfig
 from app.services.integrations import plugins
+from app.services.integrations.hosts import AppHostCredentials
 from app.services.integrations.plugins import CHECK_SWEEP, ConnectionSweep
 from app.services.jobs import (  # noqa: F401 — registers the job kinds
     JobQueue,
@@ -44,7 +45,6 @@ from app.services.protection import ProtectionSweep
 from app.services.protection.sweep import SWEEP
 from app.services.security import SWEEP as SECURITY_SWEEP, SecuritySweep
 from app.services.workspace.cleanup import remove_old_clones
-from app.services.workspace.credentials import EntryCredentials
 from app.services.workspace.git_auth import use_resolver
 
 log = logging.getLogger("action_platform.worker")
@@ -102,7 +102,7 @@ class Worker:
             registry = get_registry()
 
         self.registry = registry
-        use_resolver(EntryCredentials(database, self.sealer))
+        use_resolver(AppHostCredentials(database, self.sealer))
         self.listener = self.queue.listener()
         self.handlers = handlers(
             JobServices(

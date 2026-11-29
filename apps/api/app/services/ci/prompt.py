@@ -11,9 +11,10 @@ from action_platform.core.exception import ActionPlatformError
 from action_platform.core.flow import gitflow
 from app.core.db.models import App, Project
 from app.core.errors import Invalid
-from app.schemas import SourceCredentials, ci as schemas
+from app.schemas import ci as schemas
 from app.services.briefs import Brief, compact, fence, plural, repo_of
 from app.services.ci.pipelines import Pipelines
+from app.services.integrations.hosts import HostCredentials
 from app.services.workspace.host import host_reader
 
 FAILED = ("failure", "unstable")
@@ -247,13 +248,9 @@ class CiFixPrompt:
             return None
 
         directory = self.pipelines.ci.directory
-        creds = directory.credentials_for(
-            organization_id, directory.app_host_id(organization_id, app)
-        )
+        credentials = HostCredentials(directory).for_app(organization_id, app)
         repo = self.pipelines.context.repo_of(app)
-        reader = host_reader(
-            SourceCredentials(**creds.as_dict()) if creds else None, repo
-        )
+        reader = host_reader(credentials, repo)
 
         if reader is None:
             return None
