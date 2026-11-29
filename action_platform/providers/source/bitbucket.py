@@ -14,6 +14,7 @@ from action_platform.core.context import (
     CommitRow,
     Context,
     PRRef,
+    PullRequestReview,
     PullRequestRow,
     ReleaseRef,
     ReleaseRow,
@@ -192,6 +193,38 @@ class SourceBitbucket(SourceHost):
                 enough=rest.older_than(since, "updated_on"),
             )
         ]
+
+    def pull_request_review(
+        self, repo: str, number: int, author: str | None = None
+    ) -> PullRequestReview:
+        base = f"{self.api}/repositories/{repo}/pullrequests/{number}"
+        commits = (
+            rest.call("GET", f"{base}/commits?pagelen=100", self._headers()) or {}
+        ).get("values") or []
+        activity = (
+            rest.call("GET", f"{base}/activity?pagelen=50", self._headers()) or {}
+        ).get("values") or []
+        approvals = [
+            a["approval"]
+            for a in activity
+            if a.get("approval")
+            and (a["approval"].get("user") or {}).get("display_name") != author
+        ]
+        comments = [
+            a["comment"]
+            for a in activity
+            if a.get("comment")
+            and (a["comment"].get("user") or {}).get("display_name") != author
+        ]
+
+        return PullRequestReview(
+            first_commit_at=rest.earliest(c.get("date") for c in commits),
+            first_review_at=rest.earliest(
+                [a.get("date") for a in approvals]
+                + [c.get("created_on") for c in comments]
+            ),
+            approved=bool(approvals),
+        )
 
     def commits(
         self, repo: str, ref: str, limit: int = 50, path: str | None = None

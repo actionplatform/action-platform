@@ -20,6 +20,7 @@ if TYPE_CHECKING:
         IssueRef,
         MergeRef,
         PRRef,
+        PullRequestReview,
         PullRequestRow,
         PullRequestState,
         ReleaseRef,
@@ -104,6 +105,16 @@ class ListsPullRequests(Protocol):
         self, repo: str, since: "datetime | None" = None
     ) -> "list[PullRequestRow]":
         """The pull (merge) requests of `repo`, most recently updated first; with `since`, the host may stop at the first one not updated since."""
+
+
+@runtime_checkable
+class ReviewsPullRequests(Protocol):
+    """A host that says when a pull (merge) request's first commit was written, when it was first reviewed and whether it was approved."""
+
+    def pull_request_review(
+        self, repo: str, number: int, author: str | None = None
+    ) -> "PullRequestReview":
+        """The review facts of pull request `number`; `author` is its author as the host names them, whose own reviews do not count."""
 
 
 @runtime_checkable

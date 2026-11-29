@@ -25,6 +25,7 @@ from action_platform.core.context import (
     IssueRef,
     MergeRef,
     PRRef,
+    PullRequestReview,
     PullRequestRow,
     PullRequestState,
     ReleaseRef,
@@ -691,6 +692,34 @@ class SourceGithub(SourceHost):
                 enough=rest.older_than(since, "updated_at"),
             )
         ]
+
+    def pull_request_review(
+        self, repo: str, number: int, author: str | None = None
+    ) -> PullRequestReview:
+        commits = rest.call(
+            "GET",
+            f"{self.api}/repos/{repo}/pulls/{number}/commits?per_page=100",
+            self._read_headers(),
+        )
+        reviews = [
+            r
+            for r in rest.get_pages(
+                f"{self.api}/repos/{repo}/pulls/{number}/reviews",
+                self._read_headers(),
+                3,
+            )
+            if r.get("state") != "PENDING"
+            and (r.get("user") or {}).get("login") != author
+        ]
+
+        return PullRequestReview(
+            first_commit_at=rest.earliest(
+                ((c.get("commit") or {}).get("author") or {}).get("date")
+                for c in commits or []
+            ),
+            first_review_at=rest.earliest(r.get("submitted_at") for r in reviews),
+            approved=any(r.get("state") == "APPROVED" for r in reviews),
+        )
 
     def commits(
         self, repo: str, ref: str, limit: int = 50, path: str | None = None

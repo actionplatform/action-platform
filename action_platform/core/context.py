@@ -122,6 +122,15 @@ class PullRequestRow:
 
 
 @dataclass
+class PullRequestReview:
+    """When a pull (merge) request's first commit was written and someone other than its author first reviewed it, and whether anyone approved it."""
+
+    first_commit_at: datetime | None
+    first_review_at: datetime | None
+    approved: bool
+
+
+@dataclass
 class RunRef:
     id: str
     url: str | None = None

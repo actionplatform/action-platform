@@ -9,6 +9,7 @@ from action_platform.abc.source_host import (
     ListsPullRequests,
     PublishesReleases,
     ReadsRepository,
+    ReviewsPullRequests,
     SupportsRepoCreation,
     SupportsRepoDeletion,
 )
@@ -22,6 +23,7 @@ CAPABILITIES = (
     PublishesReleases,
     ListsPullRequests,
     ReadsRepository,
+    ReviewsPullRequests,
 )
 
 

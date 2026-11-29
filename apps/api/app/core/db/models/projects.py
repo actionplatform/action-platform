@@ -52,6 +52,9 @@ class App(Base):
     next_sync_at: Mapped[datetime | None] = mapped_column(DateTime)
     last_change_at: Mapped[datetime | None] = mapped_column(DateTime)
     last_webhook_at: Mapped[datetime | None] = mapped_column(DateTime)
+    reviews_since: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=now, server_default=func.now()
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )
