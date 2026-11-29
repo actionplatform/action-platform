@@ -6,6 +6,7 @@ from action_platform.remote.resources.ai import AiAPI
 from action_platform.remote.resources.ai_fix import AiFixAPI
 from action_platform.remote.resources.apps import AppsAPI
 from action_platform.remote.resources.base import Resource
+from action_platform.remote.resources.change_runs import ChangeRunsAPI
 from action_platform.remote.resources.ci import CiAPI
 from action_platform.remote.resources.configuration import ConfigurationAPI
 from action_platform.remote.resources.connections import ConnectionsAPI
@@ -25,6 +26,7 @@ __all__ = [
     "AiAPI",
     "AiFixAPI",
     "AppsAPI",
+    "ChangeRunsAPI",
     "CiAPI",
     "ConnectionsAPI",
     "ConfigurationAPI",

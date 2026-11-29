@@ -125,6 +125,20 @@ SHAPES.update(
             "usage": {"input_tokens": 1, "output_tokens": 1},
             "created_at": "2026-11-29T06:00:00",
         },
+        "start_change_run": {
+            "id": "r1",
+            "mode": "automatic",
+            "status": "queued",
+            "title": "Apply the aws-lambda deploy overlay",
+            "created_at": "2026-11-29T06:00:00",
+        },
+        "change_run": {
+            "id": "r1",
+            "mode": "automatic",
+            "status": "queued",
+            "title": "Apply the aws-lambda deploy overlay",
+            "created_at": "2026-11-29T06:00:00",
+        },
         "scopes": SCOPES,
         "create_scope": SCOPES,
         "update_scope": SCOPES,
@@ -287,6 +301,33 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         {"project": "shop", "app": "orders", "job_id": "j1"},
         "ai_fix_run",
         ("p1", "d1", "j1", None),
+        {},
+    ),
+    (
+        "apply_overlay",
+        {"project": "shop", "app": "orders", "overlay": "aws/lambda"},
+        "start_change_run",
+        ("p1", "d1", None, "aws/lambda", False, None, None),
+        {},
+    ),
+    (
+        "apply_overlay",
+        {
+            "project": "shop",
+            "app": "orders",
+            "mode": "automatic",
+            "release": True,
+            "scope": "prod",
+        },
+        "start_change_run",
+        ("p1", "d1", "automatic", None, True, "prod", None),
+        {},
+    ),
+    (
+        "change_run",
+        {"project": "shop", "app": "orders", "run_id": "r1"},
+        "change_run",
+        ("p1", "d1", "r1", None),
         {},
     ),
     (
@@ -713,6 +754,21 @@ class RemoteToolsTest(TempCase):
             with self.subTest(args=args):
                 with self.assertRaises(ToolError) as caught:
                     asyncio.run(self.server.call_tool("fix_with_ai", args))
+
+                self.assertIn(wanted, str(caught.exception))
+
+    def test_apply_overlay_refuses_what_the_run_could_not_do(self):
+        for args, wanted in (
+            (
+                {"project": "shop", "app": "orders", "mode": "manual", "release": True},
+                "automatic flow",
+            ),
+            ({"project": "shop", "app": "orders", "scope": "prod"}, "release=true"),
+            ({"project": "shop", "app": "nope"}, "list_apps"),
+        ):
+            with self.subTest(args=args):
+                with self.assertRaises(ToolError) as caught:
+                    asyncio.run(self.server.call_tool("apply_overlay", args))
 
                 self.assertIn(wanted, str(caught.exception))
 
@@ -1303,6 +1359,7 @@ CONCERNS = {
         "open_security_fix_pr",
     },
     "ai_fix": {"fix_with_ai", "ai_fix_run"},
+    "change_runs": {"apply_overlay", "change_run"},
     "directory": {
         "whoami",
         "list_organizations",
