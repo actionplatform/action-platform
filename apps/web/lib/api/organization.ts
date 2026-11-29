@@ -3,6 +3,8 @@ import type { PageQuery, Paged } from "@/lib/page";
 
 export const organization = {
   dashboard: async (tz?: string) => unwrap(await client.GET("/api/v1/dashboard", { params: { query: tz ? { tz } : {} } })),
+  insights: async (query: { scope: "org" | "project"; id?: string; period: number; section: "overview" | "delivery" | "risk"; page?: number; per_page?: number }) =>
+    unwrap(await client.GET("/api/v1/insights", { params: { query } })),
   me: async () => unwrap(await client.GET("/api/v1/me")),
   access: async () => unwrap(await client.GET("/api/v1/access")),
   organizations: async () => unwrap(await client.GET("/api/v1/organizations")),
