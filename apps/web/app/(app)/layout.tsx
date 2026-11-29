@@ -1,25 +1,29 @@
 import { cookies } from "next/headers";
-import type { ReactNode } from "react";
+import { type ReactNode, Suspense } from "react";
 import { PageTransition } from "@/components/layout/page-transition";
 import { ScopeProvider } from "@/components/layout/scope";
 import { BottomNav } from "@/components/layout/bottom-nav";
 import { Sidebar } from "@/components/layout/sidebar";
+import { VersionList } from "@/components/layout/version-list";
 import { api } from "@/lib/api";
 import { RAIL_COOKIE, railFromCookie } from "@/lib/rail";
 import { WEB_VERSION } from "@/lib/sentry";
 import { orgsOf } from "@/lib/orgs";
 import { requireOrg } from "@/lib/session";
 
-export default async function AppLayout({ children }: { children: ReactNode }) {
-  const { session, org } = await requireOrg();
-  const orgs = await orgsOf();
-  const expanded = railFromCookie((await cookies()).get(RAIL_COOKIE)?.value);
-
-  let versions = { web: WEB_VERSION, api: "—", lib: "—" };
+async function ApiVersions() {
   try {
     const v = await api.version();
-    versions = { ...versions, api: v.api, lib: v.version };
-  } catch {}
+    return <VersionList versions={{ web: WEB_VERSION, api: v.api, lib: v.version }} />;
+  } catch {
+    return <VersionList versions={{ web: WEB_VERSION, api: "—", lib: "—" }} />;
+  }
+}
+
+export default async function AppLayout({ children }: { children: ReactNode }) {
+  const [{ session, org }, orgs, jar] = await Promise.all([requireOrg(), orgsOf(), cookies()]);
+  const expanded = railFromCookie(jar.get(RAIL_COOKIE)?.value);
+  const versions = <Suspense fallback={<VersionList versions={{ web: WEB_VERSION, api: "—", lib: "—" }} />}><ApiVersions /></Suspense>;
 
   return (
     <ScopeProvider>

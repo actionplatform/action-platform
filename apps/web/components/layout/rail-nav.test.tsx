@@ -14,7 +14,7 @@ function renderAt(pathname: string, showAdmin = false) {
   nav.pathname = pathname;
   render(
     <ScopeProvider>
-      <Sidebar versions={{ web: "1", api: "1", lib: "1" }} user={{ name: "Ana Souza", email: "ana@example.com" }} org={org} orgs={[org]} showAdmin={showAdmin} />
+      <Sidebar versions={<span>web 1</span>} user={{ name: "Ana Souza", email: "ana@example.com" }} org={org} orgs={[org]} showAdmin={showAdmin} />
     </ScopeProvider>,
   );
   return within(screen.getAllByRole("navigation", { name: "Main" })[0]);

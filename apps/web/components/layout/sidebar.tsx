@@ -3,7 +3,7 @@
 import { ArrowLeft, Cloud, LayoutDashboard, Menu, PanelLeftClose, PanelLeftOpen, Rocket, Settings, Target, Workflow, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Logo } from "@/components/logo";
 import { Tooltip } from "@/components/ui/tooltip";
 import { appPath } from "@/lib/app-routes";
@@ -29,7 +29,7 @@ const on = "border-border bg-surface-selected text-foreground";
 const off = "border-transparent text-secondary hover:bg-surface-hover hover:text-foreground";
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground";
 
-type Props = { versions: { web: string; api: string; lib: string }; user: { name: string; email: string }; org: Org; orgs: Org[]; showAdmin?: boolean; defaultExpanded?: boolean };
+type Props = { versions: ReactNode; user: { name: string; email: string }; org: Org; orgs: Org[]; showAdmin?: boolean; defaultExpanded?: boolean };
 
 export function Sidebar({ versions, user, org, orgs, showAdmin = false, defaultExpanded = false }: Props) {
   const pathname = usePathname();
@@ -104,9 +104,7 @@ export function Sidebar({ versions, user, org, orgs, showAdmin = false, defaultE
       )}
       <UserMenu name={user.name} email={user.email} />
       <div className="flex flex-wrap gap-x-3 border-t border-border-subtle px-5 py-2.5 font-mono text-[11px] text-muted-foreground">
-        <span>web {versions.web}</span>
-        <span>api {versions.api}</span>
-        <span>lib {versions.lib}</span>
+        {versions}
       </div>
     </div>
   );
