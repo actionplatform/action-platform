@@ -20,7 +20,7 @@ export const CI = [
 
 export const LANGUAGES = [
   { value: "", label: "Detect language" },
-  ...["python", "node", "go", "php", "java", "kotlin", "rust", "ruby", "csharp", "elixir", "swift", "scala"].map((l) => ({ value: l, label: l })),
+  ...["python", "node", "go", "php", "java", "kotlin", "rust", "ruby", "csharp", "elixir", "swift", "scala", "shell"].map((l) => ({ value: l, label: l })),
   { value: "none", label: "No language" },
 ];
 
