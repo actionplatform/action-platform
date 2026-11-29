@@ -5,6 +5,7 @@
 - `osv`: `OsvClient` (querybatch, vulns/{id})
 - `advisory`: severity, CVSS score and fixed versions of one record for one package
 - `scanner`: `Scanner.inventory(ref)` read from the host without a clone, `findings`
+- `remedy`: `bumps` from open findings, `Remedy(root).apply` edits manifests and relocks in a working copy
 """
 
 from action_platform.core.vulnerabilities.advisory import LEVELS, Advisory, advisory
