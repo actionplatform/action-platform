@@ -108,14 +108,22 @@ class Planner:
                     )
 
                 self._strategy(parsed)
-                ReadinessRequests(
-                    self.state.db, JobQueue(self.state.db)
-                ).assert_deployable(
+                readiness = ReadinessRequests(self.state.db, JobQueue(self.state.db))
+                readiness.assert_deployable(
                     target.app,
                     parsed.get("version"),
                     parsed["stage"],
                     bool(parsed.get("force")),
                 )
+
+                if parsed.get("dry_run") is False and target.organization is not None:
+                    readiness.ensure_checked(
+                        target.organization.id,
+                        target.app,
+                        parsed.get("version"),
+                        parsed["stage"],
+                        caller.user.id,
+                    )
 
             job_id = JobDispatcher(JobQueue(self.state.db)).job_for(
                 target.organization, target.app, caller, path, method, parsed

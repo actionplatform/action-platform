@@ -158,6 +158,33 @@ class ReadinessRequests:
             "updated_at": row.updated_at,
         }
 
+    def ensure_checked(
+        self,
+        organization_id: str,
+        app: App,
+        version: str | None,
+        stage: str,
+        user_id: Any = None,
+    ) -> str | None:
+        """Queue the readiness check of the release for `stage` when it was never checked there, so a deploy leaves a verdict; the job id, or None when one exists or there is no such release."""
+        if not version:
+            return None
+
+        with self.database.session() as db:
+            releases = ReleaseStore(db)
+            release = releases.get(app.id, version) or releases.get(
+                app.id, tag_of("", version.lstrip("v"))
+            )
+
+            if release is None or ReadinessStore(db).get(release.id, stage) is not None:
+                return None
+
+            release_id, tag = release.id, release.tag
+
+        return self.request(
+            organization_id, app, release_id, tag, (stage,), user_id=user_id
+        )[0]
+
     def assert_deployable(
         self, app: App, version: str | None, stage: str, force: bool
     ) -> None:
