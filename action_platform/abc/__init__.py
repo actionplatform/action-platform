@@ -16,10 +16,12 @@ from .plugin import (
     Surface,
 )
 from .release_strategy import ReleaseStrategy
+from .repo_view import RepoView
 from .source_host import (
     ListsPullRequests,
     PublishesReleases,
     ReadsRepository,
+    ReadsTree,
     SourceHost,
     SupportsRepoCreation,
     SupportsRepoDeletion,
@@ -44,7 +46,9 @@ __all__ = [
     "Plugin",
     "PublishesReleases",
     "ReadsRepository",
+    "ReadsTree",
     "ReleaseStrategy",
+    "RepoView",
     "SourceHost",
     "SupportsRepoCreation",
     "SupportsRepoDeletion",

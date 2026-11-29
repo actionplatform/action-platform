@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 from action_platform.abc.source_host import SourceHost
-from action_platform.core import rest
+from action_platform.core import archive, rest
 from action_platform.core.context import (
     CommitRow,
     Context,
@@ -20,6 +20,8 @@ from action_platform.core.context import (
     TagRow,
 )
 from action_platform.core.exception import ProviderError
+
+TREE_PAGES = 50
 
 
 class SourceGitlab(SourceHost):
@@ -334,6 +336,31 @@ class SourceGitlab(SourceHost):
             return []
 
         return [r["path"] for r in rows if r.get("type") == "blob" and r.get("path")]
+
+    def tree(self, repo: str, ref: str) -> list[str] | None:
+        try:
+            rows = rest.get_pages(
+                f"{self._project_api(repo)}/tree?recursive=true&ref={urllib.parse.quote(ref, safe='')}",
+                self._read_headers(),
+                TREE_PAGES,
+            )
+        except rest.Missing:
+            return []
+
+        if len(rows) >= TREE_PAGES * 100:
+            return None
+
+        return [r["path"] for r in rows if r.get("type") == "blob" and r.get("path")]
+
+    def archive(self, repo: str, ref: str, dest: Path) -> None:
+        archive.fetch(
+            lambda file: rest.download(
+                f"{self._project_api(repo)}/archive.tar.gz?sha={urllib.parse.quote(ref, safe='')}",
+                self._read_headers(),
+                file,
+            ),
+            dest,
+        )
 
     def tags(self, repo: str) -> list[TagRow]:
         return [

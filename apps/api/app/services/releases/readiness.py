@@ -1,4 +1,4 @@
-"""App › Releases › Readiness: can this release reach this stage? The core's checks on a fresh checkout of the tag, stored per release and stage, and the gate a deploy passes through."""
+"""App › Releases › Readiness: can this release reach this stage? The core's checks on the files at the tag, read through the code host, stored per release and stage, and the gate a deploy passes through."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from typing import Any
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.context import Check
 from action_platform.core.facade import ActionPlatform
+from action_platform.core.files import CONFIG_FILE
 from app.core.db.database import Database
 from app.core.db.models import App, Release
 from app.core.errors import Conflict, NotFound
@@ -17,7 +18,8 @@ from app.repositories.workspace.registry import Registry
 from app.schemas import SourceCredentials
 from app.services.integrations.plugins.connections import ConnectionGuard
 from app.services.jobs import JobQueue
-from app.services.workspace import Workspaces, git_auth as auth
+from app.services.workspace import git_auth as auth
+from app.services.workspace.views import ReleaseFiles
 
 
 class ReadinessService:
@@ -48,8 +50,11 @@ class ReadinessService:
         scopes: list[dict[str, Any]] | None = None,
         strategy: str | None = None,
     ) -> list[Check]:
-        with Workspaces(self.registry).at_tag(id, tag) as (found, root):
-            config = auth.apply(self.configs.config(id, root), self.credentials)
+        with ReleaseFiles(self.registry, self.credentials).at_tag(id, tag) as files:
+            config = auth.apply(
+                self.configs.config_text(id, files.read_text(CONFIG_FILE)),
+                self.credentials,
+            )
             config.ci = [*config.ci, *self.ci]
 
             if scopes:
@@ -58,13 +63,13 @@ class ReadinessService:
             self.guard.check(config.targets)
             tool = ActionPlatform(
                 config=config,
-                repo_root=root,
+                files=files,
                 identity=self.identity,
                 env=self.env,
             )
 
             return tool.check_readiness(
-                stage, version=found, shape=shape, strategy=strategy
+                stage, version=files.ref, shape=shape, strategy=strategy
             )
 
 

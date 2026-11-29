@@ -6,7 +6,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal, overload
+
+from action_platform.core.repo_view import LocalView, RepoView
 
 
 @dataclass
@@ -180,9 +182,45 @@ class Diagnosis:
     details: dict[str, str] = field(default_factory=dict)
 
 
+class Deferred:
+    """A repository root made on first use, for a context whose files are read through `files` until something asks for the directory."""
+
+    def __init__(self, make: Callable[[], Path]) -> None:
+        self.make = make
+
+
+class Root:
+    """The `repo_root` of a context: a path, or a `Deferred` one made the first time it is read."""
+
+    def __set_name__(self, owner: type, name: str) -> None:
+        self.slot = f"_{name}"
+
+    @overload
+    def __get__(self, obj: None, owner: Any = None) -> Root: ...
+
+    @overload
+    def __get__(self, obj: object, owner: Any = None) -> Path: ...
+
+    def __get__(self, obj: object | None, owner: Any = None) -> Root | Path:
+        if obj is None:
+            raise AttributeError(self.slot)
+
+        value = obj.__dict__[self.slot]
+
+        if isinstance(value, Deferred):
+            value = obj.__dict__[self.slot] = Path(value.make())
+
+        return value
+
+    def __set__(self, obj: object, value: Path | Deferred) -> None:
+        obj.__dict__[self.slot] = value
+
+
 @dataclass
 class Context:
-    repo_root: Path
+    """What a deploy target is handed. `files` reads the repository at the release; `repo_root` is the same tree on disk, which on the platform is only made when read."""
+
+    repo_root: Root = Root()
     remote_url: str = ""
     branch: str = ""
     current_version: str = "0.0.0"
@@ -196,6 +234,13 @@ class Context:
     tag: str = ""
     identity: Callable[[str], str] | None = None
     observed: bool = False
+    files: RepoView | None = None
+
+    def __post_init__(self) -> None:
+        root = self.__dict__.get("_repo_root")
+
+        if self.files is None and isinstance(root, Path):
+            self.files = LocalView(root)
 
     def identity_token(self, audience: str) -> str | None:
         """A short-lived OIDC token the platform signs for this deploy, for `audience` (`sts.amazonaws.com`…); None when nothing can issue one — a plain machine without a login."""

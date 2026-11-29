@@ -5,7 +5,7 @@ Static checks look at the repository at the release tag: targets declared, tag w
 from __future__ import annotations
 
 import re
-from dataclasses import replace
+from copy import copy
 from pathlib import Path
 
 from action_platform.abc.deploy_target import DeployTarget
@@ -14,6 +14,7 @@ from action_platform.core.context import Check, Context
 from action_platform.core.exception import ActionPlatformError, DeployError
 from action_platform.core.release.deploy import missing_target
 from action_platform.core.release.versioning import VERSION_PATTERNS
+from action_platform.core.repo_view import LocalView, RepoView
 from action_platform.core.rollout.support import strategy_check
 from action_platform.core.scopes import ScopeSpec, shape_check, shape_of
 from action_platform.core.targets import VERSION, TargetSpec
@@ -32,10 +33,13 @@ LOCKFILES = {
 
 @slot("readiness")
 class Readiness:
-    def __init__(self, config: Config, repo_root: Path, deployer) -> None:
+    def __init__(
+        self, config: Config, repo_root: Path, deployer, files: RepoView | None = None
+    ) -> None:
         self.config = config
         self.root = Path(repo_root)
         self.deployer = deployer
+        self.files = files or getattr(deployer, "files", None) or LocalView(self.root)
 
     def check(
         self,
@@ -115,7 +119,9 @@ class Readiness:
                 checks.extend(self._target(t, ctx))
 
             for spec in observed:
-                checks.extend(self._observed(spec, replace(ctx, observed=True)))
+                seen = copy(ctx)
+                seen.observed = True
+                checks.extend(self._observed(spec, seen))
 
         return checks
 
@@ -200,12 +206,12 @@ class Readiness:
         checks: list[Check] = []
 
         for name, pattern in VERSION_PATTERNS.items():
-            path = self.root / name
+            text = self.files.read_text(name)
 
-            if not path.exists():
+            if text is None:
                 continue
 
-            found = pattern.search(path.read_text(errors="replace", encoding="utf-8"))
+            found = pattern.search(text)
             declared = _between(found) if found else None
 
             if declared is None:
@@ -232,10 +238,10 @@ class Readiness:
         checks: list[Check] = []
 
         for manifest, locks in LOCKFILES.items():
-            if not (self.root / manifest).exists():
+            if not self.files.exists(manifest):
                 continue
 
-            present = [lock for lock in locks if (self.root / lock).exists()]
+            present = [lock for lock in locks if self.files.exists(lock)]
             checks.append(
                 Check(
                     f"lockfile.{manifest}",

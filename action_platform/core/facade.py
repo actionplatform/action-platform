@@ -14,6 +14,7 @@ from action_platform.core.flow.workflow import GitFlow
 from action_platform.core.release.deploy import Deployer
 from action_platform.core.release.readiness import Readiness
 from action_platform.core.release.release import ReleasePlan, Releaser
+from action_platform.core.repo_view import RepoView
 from action_platform.core.wiring import Wiring
 
 
@@ -40,6 +41,10 @@ class ActionPlatform:
         wiring (Wiring): which class fills each slot; default the process's,
             where installed plugins replace slots. Every process this facade
             starts resolves through it.
+        files (RepoView): the repository at one release, read without a
+            checkout: on the hosted platform, through the code host. Deploy
+            and readiness then ship that release; None reads `repo_root` as
+            the CLI does.
     """
 
     def __init__(
@@ -49,6 +54,7 @@ class ActionPlatform:
         identity: Callable[[str], str] | None = None,
         env: dict[str, str] | None = None,
         wiring: Wiring | None = None,
+        files: RepoView | None = None,
     ) -> None:
         if not isinstance(config, Config):
             raise ConfigError(
@@ -60,6 +66,7 @@ class ActionPlatform:
         self.identity = identity
         self.env = dict(env or {})
         self.wiring = Wiring.default() if wiring is None else wiring
+        self.files = files
 
     @property
     def repo_root(self) -> Path:
@@ -71,8 +78,9 @@ class ActionPlatform:
 
     @property
     def deployer(self) -> Deployer:
+        pinned = {"files": self.files} if self.files is not None else {}
         deployer = self.wiring.deployer(
-            self.config, self.repo, identity=self.identity, env=self.env
+            self.config, self.repo, identity=self.identity, env=self.env, **pinned
         )
         deployer.wiring = self.wiring
 

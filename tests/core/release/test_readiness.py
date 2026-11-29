@@ -7,8 +7,11 @@ from action_platform.core.context import Check, Context, DeployResult
 from action_platform.core.exception import DeployError, ProviderError
 from action_platform.core.release.deploy import Deployer
 from action_platform.core.release.readiness import Readiness
+from action_platform.core.remote_view import HostView
+from action_platform.core.repo_view import LocalView
 from action_platform.providers.deploy import DeployPypi
 from action_platform.testing.fixtures import TempCase, git, platform_repo
+from tests.core.test_repo_view import Host
 
 
 class Speaking(DeployTarget):
@@ -207,3 +210,66 @@ class ObservedReadinessTest(TempCase):
 
         self.assertFalse(checks["deploy.targets"].ok)
         self.assertIn("no deploy target configured", checks["deploy.targets"].detail)
+
+
+class Reading(Speaking):
+    """Reads template.yaml through `ctx.files`, or through `ctx.repo_root` like a plugin from before it."""
+
+    def __init__(self, through_root: bool = False) -> None:
+        super().__init__()
+        self.through_root = through_root
+
+    def readiness(self, ctx: Context) -> list[Check]:
+        if self.through_root:
+            present = (ctx.repo_root / "template.yaml").exists()
+        else:
+            present = ctx.files.exists("template.yaml")
+
+        return [Check("template.present", present, "")]
+
+
+class ReadinessThroughFilesTest(TempCase):
+    FILES = {
+        "platform.toml": "[project]\n",
+        "pyproject.toml": '[project]\nname = "x"\nversion = "1.2.3"\n',
+        "poetry.lock": "",
+        "template.yaml": "stack\n",
+    }
+
+    def run_with(self, target: DeployTarget) -> tuple[dict[str, Check], list]:
+        host = Host(self.FILES)
+        config = Config.from_dict({"scopes": [{"name": "dev", "criticality": "test"}]})
+        config._deploy = [target]
+
+        with HostView(host, "acme/x", "v1.2.3", at="abc") as files:
+            deployer = Deployer(config, self.tmp_path, files=files)
+            checks = Readiness(config, self.tmp_path, deployer).check("dev", "1.2.3")
+
+        return {c.id: c for c in checks}, host.calls
+
+    def test_static_checks_and_the_target_read_the_tag_through_the_host(self):
+        checks, calls = self.run_with(Reading())
+
+        self.assertTrue(checks["release.tag"].ok)
+        self.assertEqual(
+            checks["manifest.pyproject.toml"].detail, "pyproject.toml declares 1.2.3"
+        )
+        self.assertEqual(checks["lockfile.pyproject.toml"].detail, "poetry.lock")
+        self.assertTrue(checks["template.present"].ok)
+        self.assertNotIn("archive", [c[0] for c in calls])
+
+    def test_a_target_that_reads_repo_root_gets_the_tag_on_disk(self):
+        checks, calls = self.run_with(Reading(through_root=True))
+
+        self.assertTrue(checks["template.present"].ok)
+        self.assertEqual([c for c in calls if c[0] == "archive"], [("archive", "abc")])
+
+    def test_another_version_than_the_files_read_is_refused(self):
+        config = Config.from_dict({"scopes": [{"name": "dev", "criticality": "test"}]})
+        files = LocalView(self.tmp_path, ref="v1.2.3")
+        deployer = Deployer(config, self.tmp_path, files=files)
+
+        with self.assertRaises(DeployError):
+            deployer.release_tag("2.0.0")
+
+        self.assertEqual(deployer.release_tag("1.2.3"), ("v1.2.3", "1.2.3"))

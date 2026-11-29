@@ -127,6 +127,10 @@ class ConfigStore:
     def config(self, registry_id: str, root: Path) -> Config:
         return Config.from_dict(self.resolve(registry_id, root))
 
+    def config_text(self, registry_id: str, text: str | None) -> Config:
+        """`config` for a platform.toml read from the host instead of a clone."""
+        return Config.from_dict(self.resolve_text(registry_id, text))
+
     def config_of(self, registry_id: str) -> Config:
         """The stored configuration without a clone — empty when the app was never opened."""
         return Config.from_dict(self.get(registry_id) or {})
