@@ -69,3 +69,12 @@ def merge_pull_request(
     flow: FlowDep,
 ) -> schemas.MergeResult:
     return flow.merge_pr(id, body)
+
+
+@router.post("/{id}/issues", status_code=201)
+def create_issue(
+    id: str,
+    body: schemas.NewIssueRequest,
+    flow: FlowDep,
+) -> schemas.NewIssueResult:
+    return flow.create_issue(id, body)

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.schemas.common import SourceCredentials
 
@@ -67,3 +67,15 @@ class MergeResult(BaseModel):
     dry_run: bool
     merged: bool
     merge_sha: str | None = None
+
+
+class NewIssueRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=256)
+    body: str = Field("", max_length=65536)
+    labels: list[str] = Field(default_factory=list, max_length=20)
+    credentials: SourceCredentials | None = None
+
+
+class NewIssueResult(BaseModel):
+    number: int
+    url: str
