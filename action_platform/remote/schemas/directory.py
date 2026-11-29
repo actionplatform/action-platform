@@ -19,6 +19,9 @@ class WhoAmI(BaseModel):
     scope: list[str] | None = None
     limited_to: dict[str, dict[str, Any] | None]
     can: dict[str, bool]
+    client_version: str | None = None
+    min_client_version: str | None = None
+    upgrade: str | None = None
 
 
 class OrganizationRow(Open):
@@ -98,6 +101,7 @@ class Me(Open):
     permissions: dict[str, bool] = Field(default_factory=dict)
     project: dict[str, Any] | None = None
     app: dict[str, Any] | None = None
+    min_client_version: str | None = None
 
     @property
     def role_name(self) -> str | None:

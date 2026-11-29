@@ -6,6 +6,7 @@ import unittest
 
 from action_platform.testing.fixtures import TempCase, git
 from app.repositories.base import DirectoryError
+from app.services.briefs import MIN_CLIENT_VERSION
 from tests.support import (
     migrated_url,
     plug_ci_server,
@@ -154,6 +155,7 @@ class IdentityTest(GateCase):
             ("acme", "owner", "Owner"),
         )
         self.assertTrue(me["permissions"]["org.manage"])
+        self.assertEqual(me["min_client_version"], MIN_CLIENT_VERSION)
         signed = self.client.get(
             "/api/auth/session", headers={"X-Session-Token": self.session}
         ).json()

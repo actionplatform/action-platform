@@ -28,6 +28,7 @@ class Me(BaseModel):
     token: str | None = None
     project: Named | None = None
     app: AppRef | None = None
+    min_client_version: str | None = None
 
 
 class RoleInfo(BaseModel):

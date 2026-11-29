@@ -17,6 +17,7 @@ from app.api.dependencies import (
     requested_org,
 )
 from app.schemas import common, organization as schemas
+from app.services.briefs import MIN_CLIENT_VERSION
 from app.services.organization.sessions import TokenMinter
 
 router = APIRouter(prefix="/api/v1", tags=["identity"])
@@ -58,6 +59,7 @@ def me(
         app=common.AppRef(id=app.id, name=app.name, registry_id=app.registry_id)
         if app
         else None,
+        min_client_version=MIN_CLIENT_VERSION,
     )
 
 

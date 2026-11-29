@@ -340,6 +340,7 @@ class FixPrompt:
             self._waiting(waiting),
         )
         brief.facts("Accepted risks (do not change)", self._accepted(accepted))
+        self._platform(brief, todo)
         brief.section("How to fix", self._how(todo, facts))
         self._rules(brief, facts)
         self._verify(brief)
@@ -836,10 +837,28 @@ class FixPrompt:
 
         return out
 
+    def _platform(self, brief: Brief, todo: Sequence[dict[str, Any]]) -> None:
+        if not todo:
+            return
+
+        brief.platform(
+            [
+                (
+                    "open_security_fix_pr",
+                    "start here, once per app (`project` and the app id under Apps). The platform bumps the app's vulnerable dependencies to their fixed versions, regenerates the lockfiles with their package manager and opens the pull request itself, on a `bugfix/<date>-security-<slug>` branch it creates: it needs no issue and no branch from you. An open fix pull request of the app is answered as it is.",
+                ),
+                (
+                    "job_status",
+                    "follow the job it answers; its result names the pull request and every finding it left, with the reason. Fix only what it left, by hand, following the rules below.",
+                ),
+            ],
+            heading="Fastest path: the platform's fix pull request",
+        )
+
     def _rules(self, brief: Brief, facts: dict[str, AppFacts]) -> None:
         bases = ", ".join(f"`{f.app.name}`: `{f.base}`" for f in facts.values())
         brief.gitflow(
-            issue=f"One issue per app on its GitHub or GitLab repository: open it with the {brief.tool('create_issue')} tool of the `action-platform` MCP server (the app id is listed under Apps), or reference the issue if one exists. Its number is the `code` you pass to {brief.tool('start_branch')}. One branch and one pull request per app; never mix apps or concerns.",
+            issue=f"A fix by hand (what `open_security_fix_pr` left, or the whole fix when you do not use it) needs one issue per app on its GitHub or GitLab repository: reference the issue if one exists, open it with the {brief.tool('create_issue')} tool of the `action-platform` MCP server if your client lists that tool (the app id is listed under Apps), or ask the user to open one. Its number is the `code` you pass to {brief.tool('start_branch')}. One branch and one pull request per app; never mix apps or concerns.",
             kinds=("bugfix", "chore"),
             purpose="dependency fixes",
             example="bugfix/123-bump-axios",
@@ -858,7 +877,7 @@ class FixPrompt:
 
     def _checklist(self, brief: Brief) -> None:
         brief.checklist(
-            "One issue and one branch per app, named `<kind>/<issue>-<slug>`.",
+            "Each app fixed by `open_security_fix_pr`, or by hand with one issue and one branch named `<kind>/<issue>-<slug>`.",
             "Every listed package bumped to the fixed version or later; lockfile regenerated.",
             "No major bump without a note in the PR.",
             "Lint, tests and build pass locally.",

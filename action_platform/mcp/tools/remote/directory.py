@@ -6,6 +6,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
+from action_platform import __version__
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import (
@@ -14,6 +15,7 @@ from action_platform.mcp.tools.remote.common import (
     org_of,
     project_of,
 )
+from action_platform.mcp.tools.remote.since import outdated
 from action_platform.remote.client import Remote
 
 Role = Literal["owner", "admin", "deployer", "developer", "viewer"]
@@ -28,7 +30,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(mcp, annotations=READ_ONLY)
     def whoami() -> schemas.WhoAmI:
-        """Who these tools act as and what they may do: account, organization, role, the token's scope and reach (project/app), and the permissions that result — call first when unsure whether an action is allowed."""
+        """Who these tools act as and what they may do: account, organization, role, the token's scope and reach (project/app), and the permissions that result — call first when unsure whether an action is allowed. `client_version` is this MCP server's library version and `min_client_version` the lowest one whose tools cover what the platform's briefs name; `upgrade` says how to update when this server is older."""
         who = remote.whoami()
 
         return {
@@ -41,6 +43,9 @@ def register(mcp: Any, remote: Remote) -> None:
             "scope": who.scope,
             "limited_to": {"project": who.project, "app": who.app},
             "can": dict(who.permissions),
+            "client_version": __version__,
+            "min_client_version": who.min_client_version,
+            "upgrade": outdated(who.min_client_version),
         }
 
     @tool(mcp, annotations=READ_ONLY)

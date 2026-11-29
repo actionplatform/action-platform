@@ -331,8 +331,23 @@ class FixPromptTest(SecurityCase):
         text = self.prompt().text
 
         self.assertIn("open it with the `create_issue` tool", text)
+        self.assertIn("if your client lists that tool", text)
         self.assertIn("the `code` you pass to `start_branch`", text)
         self.assertRegex(text, r"- Platform app id: `[^`]+`\.")
+
+    def test_the_brief_starts_with_the_platform_fix_pull_request(self):
+        self.prepared()
+
+        text = self.prompt().text
+
+        self.assertIn("## Fastest path: the platform's fix pull request", text)
+        self.assertIn("- `open_security_fix_pr`: start here", text)
+        self.assertIn("it needs no issue and no branch from you", text)
+        self.assertIn("`bugfix/<date>-security-<slug>`", text)
+        self.assertLess(
+            text.index("`open_security_fix_pr`: start here"),
+            text.index("`create_issue`"),
+        )
 
     def test_json_when_accepted(self):
         self.prepared()

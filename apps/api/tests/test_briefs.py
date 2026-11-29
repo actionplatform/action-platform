@@ -3,9 +3,11 @@ from __future__ import annotations
 import asyncio
 import unittest
 from functools import cache
+from unittest import mock
 
 from action_platform.core.flow import gitflow
-from app.services.briefs import Brief, compact, fence, plural
+from action_platform.mcp.tools.remote.since import SINCE, older
+from app.services.briefs import MIN_CLIENT_VERSION, Brief, compact, fence, plural
 from app.services.security.prompt import FixPrompt
 
 try:
@@ -30,6 +32,17 @@ class ToolsExist:
         missing = set(tools) - registered_tools()
 
         self.assertFalse(missing, f"briefs name tools that do not exist: {missing}")
+
+        late = {
+            t: SINCE.get(t, "unknown")
+            for t in tools
+            if t not in SINCE or older(MIN_CLIENT_VERSION, SINCE[t])
+        }
+
+        self.assertFalse(
+            late,
+            f"briefs name tools newer than MIN_CLIENT_VERSION {MIN_CLIENT_VERSION}: {late}",
+        )
 
 
 class BriefTest(unittest.TestCase):
@@ -102,6 +115,25 @@ class BriefToolsTest(ToolsExist, unittest.TestCase):
         self.assertEqual(brief.tools, {"create_issue", "start_branch"})
         self.assertToolsExist(brief.tools)
 
+    def test_the_security_brief_starts_with_the_platform_fix_pull_request(self):
+        brief = Brief("x", gitflow.Rules())
+        FixPrompt(None)._platform(brief, [{"id": "CVE-1"}])
+
+        self.assertEqual(brief.tools, {"open_security_fix_pr", "job_status"})
+        self.assertToolsExist(brief.tools)
+
+    def test_nothing_to_fix_names_no_platform_tool(self):
+        brief = Brief("x", gitflow.Rules())
+        FixPrompt(None)._platform(brief, [])
+
+        self.assertEqual(brief.tools, set())
+
     def test_an_unknown_tool_is_caught(self):
         with self.assertRaises(AssertionError):
             self.assertToolsExist({"no_such_tool"})
+
+    def test_a_tool_newer_than_the_minimum_client_is_caught(self):
+        newer = {"whoami": "999.0.0"}
+
+        with mock.patch.dict(SINCE, newer), self.assertRaises(AssertionError):
+            self.assertToolsExist({"whoami"})
