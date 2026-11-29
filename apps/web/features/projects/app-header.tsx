@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Check, ExternalLink, MoreHorizontal, RefreshCw } from "lucide-react";
+import { ArrowUpRight, Check, ExternalLink, FolderInput, MoreHorizontal, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -12,15 +12,17 @@ import { relativeTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { call } from "@/lib/call";
 import { syncApp } from "@/features/projects/actions";
+import { MoveAppDialog, type MoveTarget } from "./move-app-dialog";
 import type { AppView } from "./model";
 
 type SyncStatus = "idle" | "syncing" | "success" | "error";
 
 const BRANDS = { github: siGithub, gitlab: siGitlab, bitbucket: siBitbucket } as const;
 
-export function AppHeader({ view }: { view: AppView }) {
+export function AppHeader({ view, moveTargets = [] }: { view: AppView; moveTargets?: MoveTarget[] }) {
   const router = useRouter();
   const [status, setStatus] = useState<SyncStatus>("idle");
+  const [moving, setMoving] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncedAt, setSyncedAt] = useState<number | null>(view.lastSyncedAt ? new Date(view.lastSyncedAt).getTime() : null);
   const [now, setNow] = useState<number | null>(null);
@@ -100,6 +102,7 @@ export function AppHeader({ view }: { view: AppView }) {
           <Menu
             label="Project actions"
             items={[
+              ...(view.can["project.manage"] && moveTargets.length > 0 ? [{ label: "Move to project…", icon: <FolderInput className="size-4" strokeWidth={1.75} />, onSelect: () => setMoving(true) }] : []),
               ...(view.repositoryUrl ? [{ label: "Open repository", icon: <ArrowUpRight className="size-4" strokeWidth={1.75} />, onSelect: () => window.open(view.repositoryUrl!, "_blank", "noopener,noreferrer") }] : []),
             ]}
             trigger={({ open, toggle, id }) => (
@@ -110,6 +113,7 @@ export function AppHeader({ view }: { view: AppView }) {
           />
         </div>
       </div>
+      <MoveAppDialog open={moving} onClose={() => setMoving(false)} onMoved={(projectId) => { setMoving(false); router.push(`/projects/${projectId}/apps/${view.appId}`); router.refresh(); }} appId={view.appId} name={view.name} targets={moveTargets} />
     </header>
   );
 }

@@ -2,6 +2,7 @@ export { AppHeader } from "./app-header";
 export { AppErrorState, NotInstalledBanner } from "./app-states";
 export { AppContextButton } from "./app-context-prompt";
 export { CommitsCard } from "./commits-card";
+export { MoveAppDialog } from "./move-app-dialog";
 export { DangerIcon, DeleteAppDialog } from "./delete-app-dialog";
 export { DeleteRepositoryOption } from "./delete-repository-option";
 export { HealthCard } from "./health-card";

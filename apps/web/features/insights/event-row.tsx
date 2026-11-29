@@ -1,12 +1,12 @@
-import { Activity, Cloud, GitPullRequest, ShieldCheck, Tag, Workflow } from "lucide-react";
+import { Activity, ArrowRightLeft, Cloud, GitPullRequest, ShieldCheck, Tag, Workflow } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import type { DashboardEvent } from "@/lib/insights";
 import { relativeTime } from "@/lib/time";
 
-export const ICON: Record<string, typeof Activity> = { deployment: Cloud, release: Tag, pull_request: GitPullRequest, ci_run: Workflow, protection: ShieldCheck };
-export const TONE: Record<string, "success" | "danger" | "neutral" | "warning" | "info"> = { verified: "success", unverified: "warning", success: "success", failure: "danger", running: "info", queued: "info", merged: "success", open: "neutral", applied: "success", enabled: "success", drift: "warning", failed: "danger", disabled: "neutral" };
-const TAB: Record<string, string> = { deployment: "deployments", release: "releases", ci_run: "pipelines", pull_request: "", protection: "settings" };
+export const ICON: Record<string, typeof Activity> = { deployment: Cloud, release: Tag, pull_request: GitPullRequest, ci_run: Workflow, protection: ShieldCheck, move: ArrowRightLeft };
+export const TONE: Record<string, "success" | "danger" | "neutral" | "warning" | "info"> = { verified: "success", unverified: "warning", success: "success", failure: "danger", running: "info", queued: "info", merged: "success", open: "neutral", applied: "success", enabled: "success", drift: "warning", failed: "danger", disabled: "neutral", moved: "info" };
+const TAB: Record<string, string> = { deployment: "deployments", release: "releases", ci_run: "pipelines", pull_request: "", protection: "settings", move: "" };
 
 export function eventHref(e: Pick<DashboardEvent, "kind" | "project_id" | "app_id">): string {
   const tab = TAB[e.kind];
