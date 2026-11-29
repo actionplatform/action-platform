@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Cloud, ExternalLink, GitCommitHorizontal, Save, Upload } from "lucide-react";
+import { Check, Cloud, ExternalLink, GitCommitHorizontal, GitPullRequest, Save, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -19,16 +19,18 @@ import { planBranch } from "@/features/activity/actions";
 import { commitChanges, discardChanges, exportManifest, saveManifest, setCloudTarget } from "@/features/configuration/actions";
 import type { AppView } from "@/features/projects";
 import type { DeployTargetList } from "@/lib/v1";
+import { ChangeRunDialog } from "./change-run-dialog";
+import type { ChangeFlow } from "./change-runs";
 import { DeployTargetsPanel } from "./deploy-targets-panel";
 
 type CloudOption = { name: string; description: string; source: string };
 
-export function ConfigurationPanels({ view, clouds, targets }: { view: AppView; clouds: CloudOption[]; targets: DeployTargetList }) {
+export function ConfigurationPanels({ view, clouds, targets, flow }: { view: AppView; clouds: CloudOption[]; targets: DeployTargetList; flow: ChangeFlow }) {
   return (
     <div className="space-y-4">
       {!view.can["app.configure"] && <div className="rounded-lg border border-border bg-surface px-4 py-3 text-[13px] text-secondary">Your role can view the configuration but not change it.</div>}
-      {view.workingTree === "dirty" && view.can["app.configure"] && <CommitBar view={view} />}
-      <DeployTargetsPanel projectId={view.projectId} appId={view.appId} data={targets} can={!!view.can["app.configure"]} />
+      {view.workingTree === "dirty" && view.can["app.configure"] && <CommitBar view={view} flow={flow} />}
+      <DeployTargetsPanel projectId={view.projectId} appId={view.appId} data={targets} can={!!view.can["app.configure"]} grants={view.can} flow={flow} />
       {(targets.targets.length === 0 || (targets.targets.length === 1 && targets.targets[0].legacy)) && <DeployTargetPanel view={view} clouds={clouds} />}
       <ServicesPanel view={view} />
       <ManifestPanel key={view.manifest} view={view} />
@@ -37,7 +39,7 @@ export function ConfigurationPanels({ view, clouds, targets }: { view: AppView; 
 }
 
 
-function CommitBar({ view }: { view: AppView }) {
+function CommitBar({ view, flow }: { view: AppView; flow: ChangeFlow }) {
   const router = useRouter();
   const onProtected = view.onProtectedBranch;
   const hasRemote = !!view.repositoryUrl;
@@ -51,6 +53,7 @@ function CommitBar({ view }: { view: AppView }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<{ branch: string; url: string | null } | null>(null);
   const [discarding, setDiscarding] = useState(false);
+  const [applying, setApplying] = useState(false);
   const [pending, start] = useTransition();
 
   const [plan, setPlan] = useState<{ branch: string; base: string } | null>(null);
@@ -96,8 +99,10 @@ function CommitBar({ view }: { view: AppView }) {
       </div>
       <div className="flex shrink-0 gap-2">
         <Button variant="outline" onClick={() => setDiscarding(true)}>Discard</Button>
-        <Button onClick={() => setOpen(true)}><GitCommitHorizontal className="size-4" strokeWidth={1.75} /> Commit changes</Button>
+        <Button variant="outline" onClick={() => setOpen(true)}><GitCommitHorizontal className="size-4" strokeWidth={1.75} /> Commit changes</Button>
+        <Button onClick={() => setApplying(true)}><GitPullRequest className="size-4" strokeWidth={1.75} /> Apply changes</Button>
       </div>
+      {applying && <ChangeRunDialog open onClose={() => setApplying(false)} projectId={view.projectId} appId={view.appId} can={view.can} overlay={null} defaultMode={flow.defaultMode} scopes={flow.scopes} files={view.changes} />}
       <ConfirmDialog
         open={discarding}
         onClose={() => setDiscarding(false)}

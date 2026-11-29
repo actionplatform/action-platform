@@ -4,6 +4,7 @@ import { gitAuthorOf } from "@/lib/org-settings";
 import { requireOrg } from "@/lib/session";
 import { DeleteOrganizationCard, GitflowCard, IdentityCard, OrganizationCard } from "@/features/organization";
 import { AiSettingsCard } from "@/features/ai";
+import { ChangeFlowCard } from "@/features/configuration";
 import { ProtectionDefaultCard } from "@/features/protection";
 import { protectionDefaultOf } from "@/lib/protection";
 
@@ -24,7 +25,7 @@ export async function GeneralSection() {
 export async function GitRulesSection() {
   const { session } = await requireOrg();
   const canManage = !!session.grants["org.manage"];
-  const protectionDefault = await protectionDefaultOf();
+  const [protectionDefault, flow] = await Promise.all([protectionDefaultOf(), v1.changeFlow().then((f) => f.mode).catch(() => null)]);
   let rules: { kinds: string[]; protected: string[]; types: string[] } | null = null;
   try {
     rules = await api.gitflowRules();
@@ -34,6 +35,7 @@ export async function GitRulesSection() {
     <div className="space-y-5">
       <GitflowCard rules={rules} />
       <ProtectionDefaultCard initial={protectionDefault} canManage={canManage} />
+      <ChangeFlowCard initial={flow} canManage={canManage} />
     </div>
   );
 }

@@ -9,6 +9,8 @@ import { loadApp } from "@/features/projects/load";
 import { SourceCard } from "@/features/projects";
 import { PendingChangesBanner, SummaryGrid } from "@/features/projects";
 import { ProtectionSummary } from "@/features/protection";
+import { ChangeRunCard } from "@/features/configuration";
+import { v1 } from "@/lib/v1";
 
 export default async function OverviewPage({ params, searchParams }: { params: Promise<{ project: string; app: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { project, app } = await params;
@@ -18,11 +20,13 @@ export default async function OverviewPage({ params, searchParams }: { params: P
   if (!loaded.ok) return null;
   const { view } = loaded;
   const base = appPath(view.projectId, view.appId, "");
-  const [ci, pulls, protection] = await Promise.all([
+  const [ci, pulls, protection, runs] = await Promise.all([
     ciOf(view.projectId, view.appId, 1, 100).catch(() => null),
     pullRequestsPage(view.projectId, view.appId, 1, 100).then((p) => p.items).catch(() => []),
     protectionOf(view.projectId, view.appId),
+    v1.changeRuns(view.projectId, view.appId, 1).catch(() => null),
   ]);
+  const run = runs?.items[0] ?? null;
   const highlighted = opened ? pulls.find((p) => String(p.number) === opened) : null;
 
   return (
@@ -30,6 +34,7 @@ export default async function OverviewPage({ params, searchParams }: { params: P
       <div className="mb-4 flex justify-end"><AppContextButton projectId={view.projectId} appId={view.appId} /></div>
       <SummaryGrid view={view} />
       <PendingChangesBanner view={view} base={base} />
+      {run && <div className="mt-4"><ChangeRunCard projectId={view.projectId} appId={view.appId} can={view.can} run={run} /></div>}
       {opened && <div className="mt-4"><OpenedBanner number={Number(opened)} url={highlighted?.url ?? null} branch={highlighted?.head ?? view.branch} base={highlighted?.base ?? "main"} /></div>}
       <div className="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
         <div className="space-y-4">

@@ -9,17 +9,21 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Menu } from "@/components/ui/menu";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
+import type { Grants } from "@/lib/permissions";
 import type { DeployTargetList, DeployTargetRow } from "@/lib/v1";
-import { applyTargetOverlay, removeDeployTarget } from "./actions";
+import { removeDeployTarget } from "./actions";
+import { ChangeRunDialog } from "./change-run-dialog";
+import type { ChangeFlow } from "./change-runs";
 import { DeployTargetDialog } from "./deploy-target-dialog";
 import { kindOf, OVERLAY_LABEL, overlaps, runnerLabel, scopesLabel } from "./deploy-targets";
 
-type Props = { projectId: string; appId: string; data: DeployTargetList; can: boolean };
+type Props = { projectId: string; appId: string; data: DeployTargetList; can: boolean; grants: Grants; flow: ChangeFlow };
 
-export function DeployTargetsPanel({ projectId, appId, data, can }: Props) {
+export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }: Props) {
   const router = useRouter();
   const [editing, setEditing] = useState<DeployTargetRow | "new" | null>(null);
   const [removing, setRemoving] = useState<DeployTargetRow | null>(null);
+  const [applying, setApplying] = useState<DeployTargetRow | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const shared = overlaps(data);
@@ -31,12 +35,6 @@ export function DeployTargetsPanel({ projectId, appId, data, can }: Props) {
     const r = await removeDeployTarget(projectId, appId, removing.name);
     setPending(false);
     if (r.ok) { setRemoving(null); setError(null); router.refresh(); } else { setRemoving(null); setError(r.error); }
-  };
-
-  const apply = async (row: DeployTargetRow) => {
-    setError(null);
-    const r = await applyTargetOverlay(projectId, appId, row.name);
-    if (r.ok) router.refresh(); else setError(r.error);
   };
 
   return (
@@ -72,7 +70,7 @@ export function DeployTargetsPanel({ projectId, appId, data, can }: Props) {
                       trigger={({ toggle, id }) => <Button size="sm" variant="ghost" aria-label={`Actions for ${t.name}`} aria-haspopup="menu" aria-controls={id} onClick={toggle}><MoreHorizontal className="size-4" strokeWidth={1.75} /></Button>}
                       items={[
                         { label: "Edit", icon: <Pencil className="size-4" strokeWidth={1.75} />, onSelect: () => setEditing(t) },
-                        ...(t.overlay === "missing" ? [{ label: "Apply overlay", icon: <Upload className="size-4" strokeWidth={1.75} />, onSelect: () => { void apply(t); } }] : []),
+                        ...(t.overlay === "missing" ? [{ label: "Apply overlay", icon: <Upload className="size-4" strokeWidth={1.75} />, onSelect: () => setApplying(t) }] : []),
                         "separator" as const,
                         { label: "Remove", danger: true, icon: <Trash2 className="size-4" strokeWidth={1.75} />, onSelect: () => setRemoving(t) },
                       ]}
@@ -102,6 +100,7 @@ export function DeployTargetsPanel({ projectId, appId, data, can }: Props) {
           onSaved={() => { setEditing(null); setError(null); router.refresh(); }}
         />
       )}
+      {applying && <ChangeRunDialog open onClose={() => setApplying(null)} projectId={projectId} appId={appId} can={grants} overlay={applying.name} defaultMode={flow.defaultMode} scopes={flow.scopes} />}
       <ConfirmDialog
         open={!!removing}
         onClose={() => setRemoving(null)}

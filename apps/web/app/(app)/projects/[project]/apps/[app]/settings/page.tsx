@@ -31,12 +31,17 @@ export default async function SettingsPage({ params, searchParams }: { params: P
 
   if (tab === "deploy") {
     await requireOrg();
-    const [matrix, targets] = await Promise.all([api.matrix(), v1.deployTargets(view.projectId, view.appId)]);
+    const [matrix, targets, runs, scopes] = await Promise.all([
+      api.matrix(),
+      v1.deployTargets(view.projectId, view.appId),
+      v1.changeRuns(view.projectId, view.appId, 1).catch(() => null),
+      v1.scopes(view.projectId, view.appId).then((s) => s.items.map((i) => i.name)).catch(() => [] as string[]),
+    ]);
     const clouds = matrix.clouds.filter((c) => (c.types.length === 0 || c.types.includes(view.type ?? "")) && (c.languages.length === 0 || c.languages.includes(view.language ?? "")));
     return (
       <>
         <PageTabs label="App settings" tabs={TABS} active={tab} />
-        <ConfigurationPanels view={view} clouds={clouds.map((c) => ({ name: c.name, description: c.description, source: c.source }))} targets={targets} />
+        <ConfigurationPanels view={view} clouds={clouds.map((c) => ({ name: c.name, description: c.description, source: c.source }))} targets={targets} flow={{ defaultMode: runs?.default_mode ?? "manual", scopes }} />
       </>
     );
   }
