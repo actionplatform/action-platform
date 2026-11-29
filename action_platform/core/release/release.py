@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -43,6 +44,16 @@ class ReleasePlan:
     latest: bool = True
     base: str = ""
     through: str | None = None
+    since: str | None = None
+    body: str | None = None
+
+    @property
+    def presented(self) -> str:
+        """What the release pull request and the host release show: the body when one was written, with the changelog below it; the changelog alone otherwise. CHANGELOG.md always gets the changelog alone."""
+        if not (self.body and self.body.strip()):
+            return self.changelog
+
+        return f"{self.body.strip()}\n\n---\n\n{self.changelog}"
 
     @property
     def steps(self) -> list[str]:
@@ -112,6 +123,7 @@ class Releaser:
             through=release_branch(comp.name, next_version)
             if protected(ctx.branch)
             else None,
+            since=since,
         )
 
     def apply(self, plan: ReleasePlan) -> Context:
@@ -166,7 +178,7 @@ class Releaser:
             self.config.source_host.create_release(
                 ctx,
                 tag=plan.tag,
-                notes=plan.changelog,
+                notes=plan.presented,
                 prerelease=plan.prerelease,
                 name=plan.name,
                 latest=plan.latest,
@@ -265,7 +277,7 @@ class Releaser:
 
         logger.info("opening the release pull request %s → %s", branch, plan.base)
         opened = source.open_pr(
-            ctx, base=plan.base, head=branch, title=message, body=plan.changelog
+            ctx, base=plan.base, head=branch, title=message, body=plan.presented
         )
         ctx.pull_request = opened.url
         merged = landing.land(opened.number)
@@ -289,8 +301,9 @@ class Releaser:
         name: str | None = None,
         notes: str | None = None,
         latest: bool = True,
+        describe: Callable[[ReleasePlan], str | None] | None = None,
     ) -> Context:
-        """`name` titles the release on the host; `notes` (Markdown) go above the generated commit list, in CHANGELOG.md and on the host; `latest=False` publishes without marking it the latest."""
+        """`name` titles the release on the host; `notes` (Markdown) go above the generated commit list, in CHANGELOG.md and on the host; `latest=False` publishes without marking it the latest. `describe` writes the body the release pull request and the host release show instead of the changelog, called only when the release is applied; None keeps the changelog."""
         plan = self.plan(level, prerelease=prerelease, component=component)
         plan.name = name or None
         plan.latest = latest
@@ -313,6 +326,9 @@ class Releaser:
             ctx.steps = plan.steps
 
             return ctx
+
+        if describe is not None:
+            plan.body = describe(plan)
 
         ctx = self.apply(plan)
         ctx.steps = plan.steps

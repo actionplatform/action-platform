@@ -166,6 +166,7 @@ class HostReleaser(Releaser):
             through=release_branch(comp.name, next_version)
             if protected(self.head.branch)
             else None,
+            since=since,
         )
 
     def apply(self, plan: ReleasePlan) -> Context:
@@ -217,7 +218,7 @@ class HostReleaser(Releaser):
 
             logger.info("continuing from %s, left by an earlier run", branch)
         opened = self.source.open_pr(
-            ctx, base=plan.base, head=branch, title=message, body=plan.changelog
+            ctx, base=plan.base, head=branch, title=message, body=plan.presented
         )
         ctx.pull_request = self.pull_request = opened.url
         merged = landing.land(opened.number)
