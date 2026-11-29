@@ -2383,6 +2383,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/security/prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["project_security_prompt_api_v1_projects__project_id__security_prompt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/security/scan": {
         parameters: {
             query?: never;
@@ -3854,6 +3870,9 @@ export interface components {
             status?: string | null;
             detail?: string | null;
             url?: string | null;
+        };
+        FixPromptView: {
+            markdown: string;
         };
         FixPullRequest: {
             number: number;
@@ -10891,6 +10910,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SecurityTrend"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    project_security_prompt_api_v1_projects__project_id__security_prompt_get: {
+        parameters: {
+            query?: {
+                filter?: "all" | "prod" | "fixable";
+                vuln?: string | null;
+                app?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixPromptView"];
+                    "text/markdown": unknown;
                 };
             };
             422: {

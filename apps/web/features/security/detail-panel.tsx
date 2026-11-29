@@ -6,6 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 import { AcceptRiskDialog } from "./accept-risk-dialog";
+import { FixPromptButton } from "./fix-prompt";
 import { longDate, refLabel, versionLabel } from "./format";
 import { SeverityBadge } from "./severity-badge";
 import type { Finding } from "./types";
@@ -78,6 +79,7 @@ export function DetailPanel({ projectId, finding, canAccept }: { projectId: stri
             <Button aria-disabled="true" onClick={(e) => e.preventDefault()} className="cursor-not-allowed opacity-40 hover:bg-primary">Open fix PR</Button>
           </Hint>
         )}
+        <FixPromptButton projectId={projectId} filter="all" vuln={finding.id} />
         {canAccept && !finding.accepted_risk && <Button variant="outline" onClick={() => setAccepting(true)}>Accept risk…</Button>}
       </div>
 

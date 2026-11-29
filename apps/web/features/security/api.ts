@@ -1,4 +1,4 @@
-import { client, unwrap } from "@/lib/api";
+import { client, type Schemas, unwrap } from "@/lib/api";
 import type { Filter, RiskInput } from "./types";
 
 const root = (projectId: string) => ({ project_id: projectId });
@@ -9,5 +9,7 @@ export const security = {
   apps: async (projectId: string) => unwrap(await client.GET("/api/v1/projects/{project_id}/security/apps", { params: { path: root(projectId) } })),
   trend: async (projectId: string, weeks = 5) => unwrap(await client.GET("/api/v1/projects/{project_id}/security/trend", { params: { path: root(projectId), query: { weeks } } })),
   scan: async (projectId: string) => unwrap(await client.POST("/api/v1/projects/{project_id}/security/scan", { params: { path: root(projectId) } })),
+  prompt: async (projectId: string, filter: Filter, vuln?: string) =>
+    unwrap(await client.GET("/api/v1/projects/{project_id}/security/prompt", { params: { path: root(projectId), query: { filter, vuln } }, headers: { Accept: "application/json" } })) as Schemas["FixPromptView"],
   accept: async (projectId: string, body: RiskInput) => unwrap(await client.POST("/api/v1/projects/{project_id}/security/risks", { params: { path: root(projectId) }, body })),
 };

@@ -9,6 +9,7 @@ import { relativeTime } from "@/lib/time";
 import { ByAppTable } from "./by-app-table";
 import { DetailPanel } from "./detail-panel";
 import { FindingsTable } from "./findings-table";
+import { FixPromptButton } from "./fix-prompt";
 import { key, sourcesLabel } from "./format";
 import { ScanButton } from "./scan-button";
 import { SummaryTiles } from "./summary-tiles";
@@ -40,16 +41,19 @@ export function SecurityView({ projectId, report, apps, weeks, accepted, filter,
     <span suppressHydrationWarning className="text-[13px] text-secondary">Last scan {relativeTime(report.scanned_at)}{sources !== "—" && ` · ${sources}`}</span>
   ) : null;
 
+  const clean = report.summary.total === 0;
+
   const header = (
     <PageHeader
       title="Security"
       description={DESCRIPTION}
-      actions={canScan && !never ? (
+      actions={never ? status : (
         <>
           {status}
-          <ScanButton projectId={projectId} scanning={report.scanning} />
+          {!clean && <FixPromptButton projectId={projectId} filter={filter} />}
+          {canScan && <ScanButton projectId={projectId} scanning={report.scanning} />}
         </>
-      ) : status}
+      )}
     />
   );
 
@@ -72,8 +76,6 @@ export function SecurityView({ projectId, report, apps, weeks, accepted, filter,
       </>
     );
   }
-
-  const clean = report.summary.total === 0;
 
   return (
     <div className="flex flex-col gap-6">
