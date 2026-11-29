@@ -81,6 +81,13 @@ class MergeCommandTest(TempCase):
         self.assertIn("feature/7-x → develop by squash at 0123456789ab", out)
         self.assertIn("run again with --merge", out)
 
+    def test_notes_are_printed_with_the_plan(self):
+        self.answer = {**PLAN, "notes": ["CI is not configured for this app"]}
+
+        merge.run(number=7, app="orders", dry_run=True)
+
+        self.assertIn("CI is not configured for this app", self.console.export_text())
+
     def test_problems_are_listed_and_the_command_fails(self):
         self.answer = {**PLAN, "ok": False, "problems": ["CI failed on abc"]}
 

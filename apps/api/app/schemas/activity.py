@@ -63,6 +63,7 @@ class MergeResult(BaseModel):
     method: str
     checked_commits: int
     problems: list[str]
+    notes: list[str] = Field(default_factory=list)
     ok: bool
     dry_run: bool
     merged: bool

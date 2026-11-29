@@ -81,6 +81,32 @@ class MergePlanTest(unittest.TestCase):
                     any(problem in p for p in found.problems), found.problems
                 )
 
+    def test_an_app_without_ci_needs_no_reported_check(self):
+        found = plan(Reader(), "acme/x", pr(checks=None), REFS, ci_required=False)
+
+        self.assertTrue(found.ok, found.problems)
+        self.assertEqual(
+            found.notes,
+            ["CI is not configured for this app, so no checks were required"],
+        )
+
+    def test_a_check_reported_anyway_still_blocks_an_app_without_ci(self):
+        for checks, problem in (
+            ("failure", "CI failed"),
+            ("pending", "CI is still running"),
+        ):
+            found = plan(Reader(), "acme/x", pr(checks=checks), REFS, ci_required=False)
+
+            self.assertFalse(found.ok)
+            self.assertTrue(any(problem in p for p in found.problems), found.problems)
+            self.assertEqual(found.notes, [])
+
+    def test_an_app_with_ci_still_needs_a_reported_check(self):
+        found = plan(Reader(), "acme/x", pr(checks=None), REFS, ci_required=True)
+
+        self.assertFalse(found.ok)
+        self.assertEqual(found.notes, [])
+
     def test_a_commit_that_is_not_conventional_blocks_the_merge(self):
         found = plan(Reader([c("feat: a"), c("wip")]), "acme/x", pr(), REFS)
 

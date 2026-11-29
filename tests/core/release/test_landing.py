@@ -62,10 +62,17 @@ class Host:
 
 
 class LandingTest(unittest.TestCase):
-    def landing(self, host, wait=60.0, configured=None):
+    def landing(self, host, wait=60.0, configured=None, ci_required=True):
         self.slept: list[float] = []
 
-        return Landing(host, configured, wait=wait, every=1.0, sleep=self.slept.append)
+        return Landing(
+            host,
+            configured,
+            wait=wait,
+            every=1.0,
+            sleep=self.slept.append,
+            ci_required=ci_required,
+        )
 
     def test_it_waits_for_the_checks_then_merges_a_release_with_a_merge_commit(self):
         host = Host([pr(checks="pending"), pr(checks="pending"), pr()])
@@ -86,6 +93,20 @@ class LandingTest(unittest.TestCase):
 
         self.assertEqual(self.landing(host).land(3), "merge-sha")
         self.assertEqual(len(self.slept), 7)
+
+    def test_an_app_without_ci_merges_at_once_with_no_check_reported(self):
+        host = Host([pr(checks=None)])
+
+        self.assertEqual(self.landing(host, ci_required=False).land(3), "merge-sha")
+        self.assertEqual(self.slept, [])
+
+    def test_an_app_without_ci_still_refuses_a_failed_check(self):
+        host = Host([pr(checks="failure")])
+
+        with self.assertRaisesRegex(ReleaseError, "cannot be merged: CI failed"):
+            self.landing(host, ci_required=False).land(3)
+
+        self.assertEqual(host.merged, [])
 
     def test_a_failed_check_is_refused(self):
         host = Host([pr(checks="failure")])

@@ -44,6 +44,9 @@ def run(
     for problem in answer.problems:
         console.print(f"  [red]✗[/red] {escape(problem)}")
 
+    for note in answer.notes:
+        console.print(f"  [dim]{escape(note)}[/dim]")
+
     if answer.merged:
         console.print(f"[green]merged[/green] {answer.merge_sha or ''}")
     elif answer.ok:

@@ -85,6 +85,44 @@ class MergeTest(CloneFreeCase):
 
         self.assertEqual(self.merge({"number": 7}).json()["method"], "rebase")
 
+    def configure(self, **project) -> None:
+        from app.repositories.configuration.config_store import ConfigStore
+
+        ConfigStore(self.app.state.db).set(
+            self.registry_id,
+            {
+                "source_host": {"kind": "github", "repo": "acme/demo"},
+                "project": project,
+            },
+        )
+
+    def test_an_app_without_ci_merges_with_no_check_reported(self):
+        self.configure(ci="none")
+        self.host.state.checks = None
+        body = self.merge({"number": 7}).json()
+
+        self.assertTrue(body["ok"], body)
+        self.assertEqual(
+            body["notes"],
+            ["CI is not configured for this app, so no checks were required"],
+        )
+
+    def test_an_app_without_ci_is_still_blocked_by_a_failed_check(self):
+        self.configure(ci="none")
+        self.host.state.checks = "failure"
+        body = self.merge({"number": 7}).json()
+
+        self.assertFalse(body["ok"])
+        self.assertEqual(body["notes"], [])
+
+    def test_an_app_with_ci_needs_a_reported_check(self):
+        self.configure(ci="github")
+        self.host.state.checks = None
+        body = self.merge({"number": 7}).json()
+
+        self.assertFalse(body["ok"])
+        self.assertIn("no CI check reported on f1abcdef0000", body["problems"])
+
     def test_a_merge_is_a_job_the_worker_runs(self):
         from app.services.jobs.worker import Worker
 

@@ -14,6 +14,7 @@ CHECKS = {
     "failure": "CI failed on {sha}",
     None: "no CI check reported on {sha}",
 }
+NO_CI = "CI is not configured for this app, so no checks were required"
 REVIEWS = {
     "required": "the reviews the base branch requires are missing",
     "changes_requested": "a reviewer requested changes",
@@ -30,6 +31,7 @@ class MergePlan:
     method: str
     checked_commits: int = 0
     problems: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -42,6 +44,7 @@ def plan(
     pr: PullRequestState,
     refs: RemoteRefs,
     configured: dict[str, str] | None = None,
+    ci_required: bool = True,
 ) -> MergePlan:
     found = MergePlan(
         number=pr.number,
@@ -58,7 +61,9 @@ def plan(
     if pr.draft:
         found.problems.append(f"#{pr.number} is a draft")
 
-    if pr.checks != "success":
+    if pr.checks is None and not ci_required:
+        found.notes.append(NO_CI)
+    elif pr.checks != "success":
         found.problems.append(CHECKS[pr.checks].format(sha=pr.sha[:12]))
 
     if pr.reviews in REVIEWS:
