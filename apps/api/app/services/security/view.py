@@ -126,17 +126,10 @@ class SecurityView:
 
         return out
 
-    def overview(
-        self,
-        project: Project,
-        apps: Sequence[App],
-        filter: str = "all",
-        page: int = 1,
-        per_page: int = 25,
-    ) -> dict[str, Any]:
-        if filter not in FILTERS:
-            raise Invalid(f"filter is one of {', '.join(FILTERS)}")
-
+    def collect(
+        self, project: Project, apps: Sequence[App]
+    ) -> tuple[list[dict[str, Any]], list[str]]:
+        """Every open vulnerability in fix-first order, with the ids of the apps it was read from."""
         at = now()
         ids = [a.id for a in apps]
         names = {a.id: a.name for a in apps}
@@ -158,6 +151,21 @@ class SecurityView:
                 i["id"],
             )
         )
+
+        return items, ids
+
+    def overview(
+        self,
+        project: Project,
+        apps: Sequence[App],
+        filter: str = "all",
+        page: int = 1,
+        per_page: int = 25,
+    ) -> dict[str, Any]:
+        if filter not in FILTERS:
+            raise Invalid(f"filter is one of {', '.join(FILTERS)}")
+
+        items, ids = self.collect(project, apps)
         summary: dict[str, Any] = {level: 0 for level in LEVELS if level != "unknown"}
 
         for item in items:

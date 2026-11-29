@@ -782,6 +782,15 @@ class SecurityToolsTest(RemoteToolsCase):
         self.assertEqual(len(queued["jobs"]), 1)
         self.assertTrue(self.call(server, "project_security", project="p1")["scanning"])
 
+    def test_the_fix_prompt_is_the_markdown_of_the_tab(self):
+        self.register()
+        server = self.server("read")
+
+        text = self.call(server, "security_fix_prompt", project="web", filter="prod")
+
+        self.assertIn("## Rules you must follow", text)
+        self.assertIn("Nothing to fix", text)
+
     def test_a_read_only_token_cannot_scan(self):
         self.register()
         server = self.server("read")

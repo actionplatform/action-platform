@@ -1,6 +1,6 @@
 """Security of a project: known vulnerabilities across its apps, the per-app matrix, the weekly trend, scanning now and accepting a risk."""
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Query, Request, Response
 
 from app.api.dependencies import (
     CallerDep,
@@ -12,7 +12,7 @@ from app.api.dependencies import (
     project_of,
 )
 from app.schemas import security as schemas
-from app.services.security import SecurityView, queue_scans, risk_view
+from app.services.security import FixPrompt, SecurityView, queue_scans, risk_view
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -70,6 +70,32 @@ def project_security_trend(
     _, apps = _scope(writes, org, caller, project_id)
 
     return schemas.SecurityTrend(**SecurityView(db).trend(apps, weeks))
+
+
+@router.get(
+    "/projects/{project_id}/security/prompt",
+    response_model=schemas.FixPromptView,
+    responses={200: {"content": {"text/markdown": {}}}},
+)
+def project_security_prompt(
+    project_id: str,
+    request: Request,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectsRepoDep,
+    db: DbDep,
+    filter: schemas.Filter = "all",
+    vuln: str | None = Query(None, max_length=255),
+    app: str | None = Query(None, max_length=255),
+):
+    """A self-contained Markdown brief a coding agent follows to fix the vulnerabilities of the view: text/markdown, or `{markdown}` when the caller accepts JSON."""
+    project, apps = _scope(writes, org, caller, project_id)
+    markdown = FixPrompt(db).build(project, apps, filter, vuln, app)
+
+    if "application/json" in request.headers.get("accept", ""):
+        return schemas.FixPromptView(markdown=markdown)
+
+    return Response(markdown, media_type="text/markdown; charset=utf-8")
 
 
 @router.post("/projects/{project_id}/security/scan", status_code=202)
