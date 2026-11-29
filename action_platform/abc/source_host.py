@@ -141,3 +141,22 @@ class ReadsTree(Protocol):
 
     def archive(self, repo: str, ref: str, dest: Path) -> None:
         """The files at `ref`, extracted into the empty directory `dest`."""
+
+
+@runtime_checkable
+class WritesRepository(Protocol):
+    """A host that commits files and tags commits of its repository through its API, without a clone."""
+
+    def commit_files(
+        self,
+        branch: str,
+        parent: str,
+        message: str,
+        files: dict[str, str],
+        added: frozenset[str] = frozenset(),
+        create: bool = False,
+    ) -> str:
+        """Commit `files` (path → text; `added` are new) on top of `parent` as the new head of `branch`, created when `create`; the new commit's sha. `BranchProtected` when the host refuses the branch."""
+
+    def tag_commit(self, tag: str, sha: str, message: str) -> None:
+        """An annotated tag `tag` on the commit `sha`."""

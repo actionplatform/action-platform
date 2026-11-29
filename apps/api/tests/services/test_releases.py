@@ -76,17 +76,16 @@ class GitIdentityTest(ApiCase):
         )
 
         self.assertEqual(res.status_code, 200, res.text)
-        workspace = next(self.workspaces.glob("*"))
         self.assertEqual(
-            git(workspace, "log", "-1", "--format=%an <%ae>"), "Ada <ada@example.com>"
+            git(self.repo, "log", "-1", "--format=%an <%ae>"), "Ada <ada@example.com>"
         )
 
 
 class ReleasePushTest(ApiCase):
-    def test_a_rejected_push_rolls_the_release_back(self):
+    def test_a_rejected_push_publishes_nothing(self):
         id = self.add_app()
         root = self.workspaces / id
-        before = git(root, "rev-parse", "HEAD")
+        before = git(self.repo, "rev-parse", "HEAD")
         git(self.repo, "config", "receive.denyCurrentBranch", "refuse")
 
         res = self.client.post(
@@ -95,11 +94,11 @@ class ReleasePushTest(ApiCase):
 
         self.assertEqual(res.status_code, 400, res.text)
         self.assertIn("nothing was published", res.json()["detail"])
-        self.assertEqual(git(root, "rev-parse", "HEAD"), before)
+        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), before)
+        self.assertNotIn("v1.2.4", git(self.repo, "tag"))
         self.assertNotIn("v1.2.4", git(root, "tag"))
-        self.assertEqual(git(root, "status", "--porcelain"), "")
 
-    def test_a_workspace_behind_the_remote_is_brought_level_first(self):
+    def test_the_release_is_cut_from_the_remote_head_not_the_workspace(self):
         from action_platform.providers.source.github import SourceGithub
 
         self.patch(SourceGithub, "create_release", lambda *a, **k: None)
@@ -116,7 +115,7 @@ class ReleasePushTest(ApiCase):
 
         self.assertEqual(res.status_code, 200, res.text)
         self.assertEqual(res.json()["next"], "1.2.4")
-        self.assertTrue((root / "b.txt").exists())
+        self.assertFalse((root / "b.txt").exists())
         self.assertEqual(
             git(self.repo, "log", "-1", "--format=%s"), "chore(release): 1.2.4"
         )

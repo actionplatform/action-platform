@@ -19,7 +19,7 @@ from action_platform.core.context import (
     ReleaseRow,
     TagRow,
 )
-from action_platform.core.exception import ProviderError
+from action_platform.core.exception import BranchProtected, ProviderError
 
 TREE_PAGES = 50
 
@@ -207,6 +207,50 @@ class SourceGitlab(SourceHost):
             data = rows[0]
 
         return PRRef(number=data["iid"], url=data["web_url"])
+
+    def commit_files(
+        self,
+        branch: str,
+        parent: str,
+        message: str,
+        files: dict[str, str],
+        added: frozenset[str] = frozenset(),
+        create: bool = False,
+    ) -> str:
+        body: dict = {
+            "branch": branch,
+            "commit_message": message,
+            "actions": [
+                {
+                    "action": "create" if path in added else "update",
+                    "file_path": path,
+                    "content": text,
+                }
+                for path, text in files.items()
+            ],
+        }
+
+        if create:
+            body["start_sha"] = parent
+
+        try:
+            data = self._rest("POST", f"/projects/{self._id}/repository/commits", body)
+        except ProviderError as e:
+            if "→ 403" in str(e):
+                raise BranchProtected(
+                    f"{branch} of {self.repo} is protected: {e}"
+                ) from e
+
+            raise
+
+        return data["id"]
+
+    def tag_commit(self, tag: str, sha: str, message: str) -> None:
+        self._rest(
+            "POST",
+            f"/projects/{self._id}/repository/tags",
+            {"tag_name": tag, "ref": sha, "message": message},
+        )
 
     def releases(self, repo: str) -> list[ReleaseRow]:
         headers = {"authorization": f"Bearer {self.token}"} if self.token else {}

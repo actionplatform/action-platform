@@ -27,7 +27,7 @@ from action_platform.core.context import (
     ReleaseRow,
     TagRow,
 )
-from action_platform.core.exception import ProviderError
+from action_platform.core.exception import BranchProtected, ProviderError
 
 REPO_NAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]*)/[A-Za-z0-9._-]+$")
 COMPARE_FILES_CAP = 300
@@ -280,6 +280,68 @@ class SourceGithub(SourceHost):
 
         return PRRef(number=data["number"], url=url)
 
+    def commit_files(
+        self,
+        branch: str,
+        parent: str,
+        message: str,
+        files: dict[str, str],
+        added: frozenset[str] = frozenset(),
+        create: bool = False,
+    ) -> str:
+        base = self._rest("GET", f"/repos/{self.repo}/git/commits/{parent}")
+        tree = self._rest(
+            "POST",
+            f"/repos/{self.repo}/git/trees",
+            {
+                "base_tree": base["tree"]["sha"],
+                "tree": [
+                    {"path": path, "mode": "100644", "type": "blob", "content": text}
+                    for path, text in files.items()
+                ],
+            },
+        )
+        commit = self._rest(
+            "POST",
+            f"/repos/{self.repo}/git/commits",
+            {"message": message, "tree": tree["sha"], "parents": [parent]},
+        )
+
+        try:
+            if create:
+                self._rest(
+                    "POST",
+                    f"/repos/{self.repo}/git/refs",
+                    {"ref": f"refs/heads/{branch}", "sha": commit["sha"]},
+                )
+            else:
+                self._rest(
+                    "PATCH",
+                    f"/repos/{self.repo}/git/refs/heads/{quote(branch)}",
+                    {"sha": commit["sha"], "force": False},
+                )
+        except ProviderError as e:
+            if _protected(str(e)):
+                raise BranchProtected(
+                    f"{branch} of {self.repo} is protected: {e}"
+                ) from e
+
+            raise
+
+        return commit["sha"]
+
+    def tag_commit(self, tag: str, sha: str, message: str) -> None:
+        found = self._rest(
+            "POST",
+            f"/repos/{self.repo}/git/tags",
+            {"tag": tag, "message": message, "object": sha, "type": "commit"},
+        )
+        self._rest(
+            "POST",
+            f"/repos/{self.repo}/git/refs",
+            {"ref": f"refs/tags/{tag}", "sha": found["sha"]},
+        )
+
     def _read_headers(self) -> dict[str, str]:
         headers = {"x-github-api-version": "2022-11-28"}
 
@@ -486,6 +548,14 @@ query($owner: String!, $name: String!) {
   }
 }
 """
+
+
+def _protected(error: str) -> bool:
+    text = error.lower()
+
+    return ("→ 422" in error or "→ 409" in error or "→ 403" in error) and (
+        "protected" in text or "rule violation" in text
+    )
 
 
 def _tag(node: dict) -> TagRow:

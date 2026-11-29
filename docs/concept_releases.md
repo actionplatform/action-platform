@@ -57,7 +57,7 @@ path = "apps/api/app"
 
 In the web app the release card offers a **Component** field when `platform.toml` declares components — the repository itself or one of them, each with its own current version, tag prefix (`api/v…`) and changelog; the releases list badges every component release with its name and marks the latest of each. The CLI takes `--component`, the API and the remote MCP `release` tool `component`.
 
-The hosted API syncs the workspace before step 1 (fetch, fast-forward, and a move to the remote when the branch had a leftover local commit), so the push in step 5 is never behind. The web form and the API also take a release **name** and Markdown **notes**, which go above the generated changelog in `CHANGELOG.md` and on the host.
+The hosted API cuts a release without the app's clone. On GitHub and GitLab it reads the branch's head and tags from the remote, the commits since the last tag from the host's compare API, and commits the bumped files and makes the tag and the release through the host's API; when the host refuses a commit on the branch (protected), the bump goes on `release/<version>` with a pull request back to the branch and the tag points at that commit. On Bitbucket, for an app without host credentials, and for a repository with components, it clones the branch into a temporary folder, runs the steps above there and deletes the folder after. The web form and the API also take a release **name** and Markdown **notes**, which go above the generated changelog in `CHANGELOG.md` and on the host.
 
 `--dry-run` stops after step 3 and prints the version and changelog.
 

@@ -25,6 +25,7 @@ from .source_host import (
     SourceHost,
     SupportsRepoCreation,
     SupportsRepoDeletion,
+    WritesRepository,
 )
 from .target_operations import TargetOperations
 from .template_store import TemplateStore
@@ -56,4 +57,5 @@ __all__ = [
     "TargetOperations",
     "TemplateStore",
     "WorkingCopy",
+    "WritesRepository",
 ]
