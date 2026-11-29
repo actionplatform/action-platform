@@ -1,3 +1,31 @@
+## v0.71.0 — 2026-11-29
+
+### Features
+- **change flow:** apply a deploy overlay or any pending change through the code host: issue, branch, commit, git-flow audit and pull request; manual stops at the pull request, automatic merges once CI and the gates pass, then can cut a patch release and deploy it. Organization default under `GET/PUT /api/v1/settings/change-flow` (#1228)
+- **back-merge:** after a merge into main/master or a stable release, a `back_merge` job opens `chore/sync-<main>-<version|sha>` into develop; auto mode merges it once its gates pass, manual or blocked ones stay pending with the reason. Organization mode under `GET/PUT /api/v1/settings/back-merge`; Sync develop on demand (#1238)
+- **deployments:** the effective traffic split (`traffic`, `observed` when the provider reads it) and each step's target percent (#1264)
+- **jobs:** a deploy waiting on its CI run frees its worker slot; a queued job says what it waits for (#1266)
+- **insights:** `GET /api/v1/insights` serves the management dashboard (overview, delivery, risk) over the projects the caller sees; a sync collects pull request review data (#1277)
+- **deploy targets:** a cloud that excludes a template shows the reason on the kind and refuses its overlay (#1280)
+- **worker:** the image builds PHP, Rust and C# apps for aws/lambda: ap-build 0.4.0, Rust 1.90 with musl and cargo-zigbuild, .NET 9 and 10 SDKs, a static PHP CLI and composer (#1263)
+
+### Fixes
+- **access:** an app route resolves the organization from its project when the token spans every organization (#1260)
+- **deployments:** each step job logs its step, its wait and its outcome (#1254)
+- **releases:** a deploy queues the readiness check its release never had for the scope (#1270)
+- **deploy targets:** an overlay kind with no provider plugin is listed disconnected, with the plugin to install (#1231)
+- **rollout:** blue-green moves 10% every 60 seconds by default (#1236)
+- **jobs:** a worker run once sees a slot freed by a job that starts following its run (#1285)
+
+### Migrations
+- **0050_change_run:** the `change_run` table and `organization_setting.change_flow` (#1228)
+- **0051_back_merge:** the `back_merge` table and `organization_setting.back_merge` (#1238)
+- **0052_pull_request_reviews:** review facts on `pull_request` and `app.reviews_since` (#1277)
+
+### Dependencies
+- **deps:** action-platform 0.55.0
+- **deps:** apx-aws-lambda 1.9.1 (observed alias traffic after each traffic step; gRPC excluded on aws/lambda), apx-aws-amplify 1.0.0 (the aws/amplify target), apx-sentry 0.2.1 (#1274, #1283)
+
 ## v0.70.0 — 2026-11-29
 
 ### Features
