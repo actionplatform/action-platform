@@ -53,7 +53,7 @@ service/<name>/
 | `default` | boolean | no | `false` | the stack's default template |
 | `icons` | object | no | — | `{"language": "<path>", "framework": "<path>"}` inside the repository |
 
-A cloud entry takes `id`, `description`, `types` and `languages` (empty means all) and lives under `cloud/<id>/`. A service entry takes `id`, `description` and `providers`. Optional `types` and `stacks` lists label the choices (`id`, `label`, `description`).
+A cloud entry takes `id`, `description`, `types` and `languages` (empty means all) and lives under `cloud/<id>/`. An optional `excludes` lists templates the cloud cannot host, each `{"template": "web/go/grpc", "reason": "…"}` (`type/stack/template`): the platform does not offer the cloud for that template, refuses its overlay and shows the reason. A service entry takes `id`, `description` and `providers`. Optional `types` and `stacks` lists label the choices (`id`, `label`, `description`).
 
 `cookiecutter.json` declares the values the wizard and `init` fill: `project_name`, `project_slug`, `description`, `package_name`, `github_owner`, `author`, `license`, `source_host` and `ci`. Copy the one of a template in the [official repository](https://github.com/actionplatform/templates) as a starting point.
 

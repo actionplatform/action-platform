@@ -58,7 +58,7 @@ class DeployTargetsService:
             "targets": [
                 self._row(spec, deploy, clouds, marked, pending) for spec in specs
             ],
-            "kinds": self._kinds(organization_id, clouds),
+            "kinds": self._kinds(organization_id, clouds, self._excluded(app)),
             "scopes": names,
             "runners": RUNNERS,
             "overlaps": overlaps(specs, names),
@@ -97,6 +97,11 @@ class DeployTargetsService:
 
     def _put(self, app: App, body: DeployTargetRequest, replacing: str | None) -> None:
         entry = self._entry(body)
+        refused = self._excluded(app).get(entry["kind"])
+
+        if refused is not None:
+            raise Invalid(refused[1])
+
         deploy = self._deploy(app)
         result = self._merged(app, deploy, entry, replacing)
 
@@ -195,7 +200,26 @@ class DeployTargetsService:
         return {
             c.name: c
             for c in matrix.clouds
-            if c.supports(config.project_type or "", config.language or "")
+            if c.supports(
+                config.project_type or "",
+                config.language or "",
+                config.project_template,
+            )
+        }
+
+    def _excluded(self, app: App) -> dict[str, tuple[Cloud, str]]:
+        try:
+            _, matrix = TemplateRepos.resolve(None)
+        except TemplateError:
+            return {}
+
+        config = self.configs.config_of(app.registry_id)
+        template = config.project_template
+
+        return {
+            c.name: (c, reason)
+            for c in matrix.clouds
+            if (reason := c.excluded(template)) is not None
         }
 
     def _cloud_names(self, app: App) -> list[str]:
@@ -243,7 +267,12 @@ class DeployTargetsService:
 
         return "pending" if pending else "applied"
 
-    def _kinds(self, organization_id: str, clouds: dict[str, Cloud]) -> list[dict]:
+    def _kinds(
+        self,
+        organization_id: str,
+        clouds: dict[str, Cloud],
+        excluded: dict[str, tuple[Cloud, str]],
+    ) -> list[dict]:
         plugins = {
             env_prefix(row.slug): (row.slug, row.plugin.title)
             for row in registry.installed().enabled()
@@ -261,6 +290,9 @@ class DeployTargetsService:
             ):
                 connected = False
                 reason = f"Connect {plugin[1]} under Settings › Plugins to use it."
+
+            if kind in excluded:
+                connected, reason = False, excluded[kind][1]
 
             rows.append(
                 {
@@ -281,6 +313,14 @@ class DeployTargetsService:
         for kind, cloud in sorted(clouds.items()):
             if kind not in known:
                 rows.append(self._unprovided(kind, cloud))
+
+        known |= set(clouds)
+
+        for kind, (cloud, reason) in sorted(excluded.items()):
+            if kind not in known:
+                rows.append(
+                    {**self._unprovided(kind, cloud), "reason": reason, "overlay": None}
+                )
 
         return rows
 

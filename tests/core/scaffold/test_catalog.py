@@ -91,6 +91,32 @@ class MatrixTest(TempCase):
         with self.assertRaises(TemplateError):
             self.matrix.cloud("gcp/run")
 
+    def test_a_cloud_excludes_one_template_with_its_reason(self):
+        data = json.loads(INDEX)
+        data["clouds"][0]["languages"] = ["python", "go"]
+        data["clouds"][0]["excludes"] = [
+            {"template": "web/go/grpc", "reason": "HTTP/1.1 only"},
+            {"reason": "no template"},
+        ]
+        path = self.tmp_path / "excludes.json"
+        path.write_text(json.dumps(data), encoding="utf-8")
+        matrix = Matrix.from_json(path)
+        lam = matrix.cloud("aws/lambda")
+
+        self.assertEqual(lam.excludes, {"web/go/grpc": "HTTP/1.1 only"})
+        self.assertEqual(lam.excluded("web/go/grpc"), "HTTP/1.1 only")
+        self.assertIsNone(lam.excluded("web/go/gin"))
+        self.assertIsNone(lam.excluded(""))
+        self.assertTrue(lam.supports("web", "go", "web/go/gin"))
+        self.assertFalse(lam.supports("web", "go", "web/go/grpc"))
+        self.assertEqual(
+            [c.name for c in matrix.clouds_for("web", "go", "web/go/grpc")], ["docker"]
+        )
+        self.assertEqual(
+            [c.name for c in matrix.clouds_for("web", "go", "web/go/gin")],
+            ["aws/lambda", "docker"],
+        )
+
     def test_empty_sections(self):
         path = self.tmp_path / "empty.json"
         path.write_text('{"projects": [], "clouds": []}', encoding="utf-8")

@@ -43,6 +43,7 @@ class Config:
         project_name (str): project name.
         language (str): primary stack.
         project_type (str): `[project] type`, which picks the default scope kind.
+        project_template (str): `[project]` `type/stack/template`, or "" when the manifest does not name all three.
         ci_kind (str): `[project] ci`, the pipeline the app declares; `none` means it has no CI.
     """
 
@@ -55,12 +56,14 @@ class Config:
         language: str = "",
         project_type: str = "",
         ci_kind: str = "",
+        project_template: str = "",
     ) -> None:
         self.source_host = source_host
         self.ci = ci or []
         self.project_name = project_name
         self.language = language
         self.project_type = project_type
+        self.project_template = project_template
         self.ci_kind = ci_kind
         self._deploy = deploy
         self._deploy_spec: dict = {}
@@ -264,6 +267,7 @@ class Config:
             language=project.get("language", ""),
             project_type=project.get("type", ""),
             ci_kind=project.get("ci", ""),
+            project_template=_template_id(project),
         )
         config._deploy_spec = data.get("deploy", {})
         config._components_spec = data.get("components", {})
@@ -272,6 +276,12 @@ class Config:
         config._gitflow_spec = data.get("gitflow", {})
 
         return config
+
+
+def _template_id(project: dict) -> str:
+    parts = [str(project.get(key) or "") for key in ("type", "stack", "template")]
+
+    return "/".join(parts) if all(parts) else ""
 
 
 def _build_source_host(cfg: dict, tokens: SourceTokens) -> SourceHost | None:

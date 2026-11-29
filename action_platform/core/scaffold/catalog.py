@@ -52,16 +52,21 @@ class Cloud:
     icon: str = ""
     source: str = "official"
     root: Path | None = None
+    excludes: dict[str, str] = field(default_factory=dict)
 
     @property
     def directory(self) -> str:
         return f"cloud/{self.name}"
 
-    def supports(self, type_: str, language: str) -> bool:
+    def supports(self, type_: str, language: str, template: str = "") -> bool:
         type_ok = not self.types or type_ in self.types
         language_ok = not self.languages or language in self.languages
 
-        return type_ok and language_ok
+        return type_ok and language_ok and self.excluded(template) is None
+
+    def excluded(self, template: str) -> str | None:
+        """Why this cloud cannot host the template `type/stack/template`, or None."""
+        return self.excludes.get(template) if template else None
 
 
 @dataclass
@@ -161,6 +166,11 @@ class Matrix:
                 list(row.get("languages", [])),
                 list(row.get("types", [])),
                 row.get("icon") or "",
+                excludes={
+                    ex["template"]: ex.get("reason") or ""
+                    for ex in row.get("excludes") or []
+                    if isinstance(ex, dict) and ex.get("template")
+                },
             )
             for row in data.get("clouds", [])
         ]
@@ -266,8 +276,8 @@ class Matrix:
 
         raise TemplateError(f"unknown cloud: {name} (available: {names})")
 
-    def clouds_for(self, type_: str, language: str) -> list[Cloud]:
-        return [c for c in self.clouds if c.supports(type_, language)]
+    def clouds_for(self, type_: str, language: str, template: str = "") -> list[Cloud]:
+        return [c for c in self.clouds if c.supports(type_, language, template)]
 
     def service(self, name: str) -> Service:
         for service in self.services:

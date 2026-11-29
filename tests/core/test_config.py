@@ -27,6 +27,15 @@ class DeployConfigTest(TempCase):
         path.write_text(BASE + deploy, encoding="utf-8")
         return Config.from_toml(path)
 
+    def test_the_template_id_needs_type_stack_and_template(self):
+        path = self.tmp_path / "platform.toml"
+        path.write_text(
+            '[project]\nname = "x"\ntype = "web"\nstack = "go"\ntemplate = "grpc"\n',
+            encoding="utf-8",
+        )
+        self.assertEqual(Config.from_toml(path).project_template, "web/go/grpc")
+        self.assertEqual(self.config("").project_template, "")
+
     def test_no_deploy_section(self):
         self.assertEqual(self.config("").deploy, [])
 
