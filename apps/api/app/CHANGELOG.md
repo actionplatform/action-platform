@@ -1,3 +1,11 @@
+## v0.58.2 — 2026-11-28
+
+### Features
+- **plugins:** the catalog carries each plugin's `latest` version from the plugins index and whether an update is available (#922)
+
+### Bug Fixes
+- **deps:** the image ships apx-dokploy 0.7.0, which checks the organization's saved url and key (#922)
+
 ## v0.58.1 — 2026-11-28
 
 ### Bug Fixes
