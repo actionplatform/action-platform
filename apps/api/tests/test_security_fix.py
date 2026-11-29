@@ -26,6 +26,11 @@ FIXED = {
 }
 
 
+class Offline:
+    def dependencies(self, name):
+        return None
+
+
 class Host:
     name = "github"
 
@@ -92,7 +97,11 @@ class FixCase(SecurityCase):
         from app.services.security import SecurityFix
 
         return SecurityFix(
-            self.app.state.db, self.app.state.sealer, get_registry(), run=self.npm
+            self.app.state.db,
+            self.app.state.sealer,
+            get_registry(),
+            run=self.npm,
+            releases=Offline(),
         ).run("a1")
 
     def platform_pr(self, number: int = 41, state: str = "open") -> None:

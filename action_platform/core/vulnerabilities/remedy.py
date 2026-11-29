@@ -11,10 +11,11 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cmp_to_key
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 import tomllib
 
+from action_platform.core.vulnerabilities.engines import admits, version as semver
 from action_platform.core.vulnerabilities.lockfiles import lockfile_of, parse
 from action_platform.core.vulnerabilities.packages import (
     PYPI,
@@ -109,6 +110,10 @@ Runner = Callable[[list[str], Path], "subprocess.CompletedProcess[str]"]
 log = logging.getLogger(__name__)
 
 
+class Releases(Protocol):
+    def dependencies(self, name: str) -> dict[str, dict[str, str]] | None: ...
+
+
 @dataclass(frozen=True)
 class Vulnerable:
     """One open finding: a package at a version in a lockfile, and the version that fixes it."""
@@ -144,6 +149,14 @@ class Bump:
     @property
     def label(self) -> str:
         return f"{self.package} {', '.join(self.versions)} → {self.target}"
+
+
+@dataclass(frozen=True)
+class Covered:
+    """A transitive finding the bump of its parent fixes: the child is not bumped on its own."""
+
+    bump: Bump
+    parent: str
 
 
 @dataclass(frozen=True)
@@ -713,6 +726,168 @@ def _name_version(label: str) -> tuple[str, str]:
     return (name, version) if name else (label, "")
 
 
+def _takes(spec: str | None, value: str) -> bool | None:
+    parsed = semver(value)
+
+    if spec is None or parsed is None:
+        return None
+
+    return admits(spec, parsed)
+
+
+def _lowest_release(
+    known: dict[str, dict[str, str]], installed: str, child: str, target: str
+) -> str | None:
+    later = [
+        v
+        for v in known
+        if "-" not in v and semver(v) is not None and compare(v, installed) > 0
+    ]
+
+    return next(
+        (
+            v
+            for v in sorted(later, key=cmp_to_key(compare))
+            if _takes(known[v].get(child), target)
+        ),
+        None,
+    )
+
+
+def align_parents(
+    lockfile: str,
+    text: str,
+    companion: str | None,
+    bumps: Sequence[Bump],
+    releases: Releases,
+) -> tuple[list[Bump], list[Covered]]:
+    """Bumps no parent contradicts. A transitive package whose parent's range excludes its fix moves with that parent: the parent goes to its lowest release whose range takes the fixed version, findings sharing a parent merge into the highest such release, and the child is no longer bumped on its own. A child no parent release takes keeps its own bump, overridden only under the parents that hold it."""
+    packages = parse(lockfile, text, companion)
+    direct = {p.name for p in packages if p.direct}
+    cache: dict[str, dict[str, dict[str, str]] | None] = {}
+
+    def known(name: str) -> dict[str, dict[str, str]] | None:
+        if name not in cache:
+            cache[name] = releases.dependencies(name)
+
+        return cache[name]
+
+    needs: dict[tuple[str, str], str] = {}
+    vulns: dict[tuple[str, str], set[str]] = {}
+    pending: list[
+        tuple[Bump, list[tuple[tuple[tuple[str, str], ...], str | None, bool]]]
+    ] = []
+    out: list[Bump] = []
+
+    for b in bumps:
+        copies = [
+            p
+            for p in packages
+            if p.name == b.package
+            and major_line(p.version) == b.line
+            and compare(p.version, b.versions[0]) >= 0
+            and compare(p.version, b.target) < 0
+        ]
+        chains = [
+            tuple(_name_version(x) for x in p.path[:-1])
+            for p in copies
+            if p.path and len(p.path) >= 2
+        ]
+
+        if b.direct or b.parents or not copies or len(chains) != len(copies):
+            out.append(b)
+            continue
+
+        placed: list[tuple[tuple[tuple[str, str], ...], str | None, bool]] = []
+
+        for chain in dict.fromkeys(chains):
+            name, installed = chain[-1]
+            spec = ((known(name) or {}).get(installed) or {}).get(b.package)
+            takes = _takes(spec, b.target)
+
+            if takes is None:
+                placed = []
+                break
+
+            release = (
+                None
+                if takes
+                else _lowest_release(known(name) or {}, installed, b.package, b.target)
+            )
+            placed.append((chain, release, takes))
+
+        if all(takes for *_, takes in placed):
+            out.append(b)
+            continue
+
+        for chain, release, _ in placed:
+            if release is not None:
+                top = needs.get(chain[-1])
+                needs[chain[-1]] = (
+                    release if top is None or compare(release, top) > 0 else top
+                )
+                vulns.setdefault(chain[-1], set()).update(b.vulns)
+
+        pending.append((b, placed))
+
+    for parent, target in needs.items():
+        name, installed = parent
+        same = next(
+            (
+                i
+                for i, o in enumerate(out)
+                if o.package == name and installed in o.versions
+            ),
+            None,
+        )
+
+        if same is None:
+            out.append(
+                Bump(
+                    lockfile=lockfile,
+                    ecosystem=bumps[0].ecosystem,
+                    package=name,
+                    versions=(installed,),
+                    target=target,
+                    direct=name in direct,
+                    vulns=tuple(sorted(vulns[parent])),
+                )
+            )
+            continue
+
+        current = out[same]
+        out[same] = replace(
+            current,
+            target=target if compare(target, current.target) > 0 else current.target,
+            vulns=tuple(sorted({*current.vulns, *vulns[parent]})),
+        )
+
+    targets = {(o.package, v): o.target for o in out for v in o.versions}
+    covered: list[Covered] = []
+
+    for b, placed in pending:
+        held = []
+
+        for chain, release, _ in placed:
+            name, installed = chain[-1]
+            final = targets.get((name, installed), installed)
+            spec = ((known(name) or {}).get(final) or {}).get(b.package)
+            frees = release is not None and not any(
+                _takes(spec, v) for v in b.versions if semver(v) is not None
+            )
+
+            if not frees:
+                held.append((*chain[:-1], (name, final)))
+
+        if held:
+            out.append(replace(b, parents=tuple(held)))
+            continue
+
+        covered.append(Covered(b, placed[0][0][-1][0]))
+
+    return out, covered
+
+
 def run_tool(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     """`args` in `cwd` with only the environment a package manager needs: no worker secret reaches it."""
     env = {k: os.environ[k] for k in SAFE_ENV if k in os.environ} | TOOL_ENV
@@ -733,9 +908,12 @@ def run_tool(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
 class Remedy:
     """Bumps applied to a working copy at `root`: files edited, lockfiles regenerated, the outcome checked against the lockfile itself."""
 
-    def __init__(self, root: Path, run: Runner = run_tool) -> None:
+    def __init__(
+        self, root: Path, run: Runner = run_tool, releases: Releases | None = None
+    ) -> None:
         self.root = Path(root)
         self.run = run
+        self.releases = releases
 
     def apply(self, bumps: Sequence[Bump]) -> Result:
         result = Result()
@@ -785,6 +963,7 @@ class Remedy:
 
         companion = self._companion(lockfile, manager)
         manifest = self._read(companion) if companion else None
+        covered: list[Covered] = []
         before: dict[str, str | None] = {
             lockfile: lock,
             **({companion: manifest} if companion and manifest is not None else {}),
@@ -808,6 +987,12 @@ class Remedy:
             if manager in NODE:
                 group, unscoped = scope_by_parent(lockfile, lock, manifest, group)
 
+                if self.releases is not None:
+                    group, covered = align_parents(
+                        lockfile, lock, manifest, group, self.releases
+                    )
+                    log.info("%s: %s", lockfile, ", ".join(b.label for b in group))
+
                 if manager == YARN and is_berry(lock):
                     unscoped += [
                         Left(b, "yarn berry resolutions are not scoped per parent yet")
@@ -826,6 +1011,7 @@ class Remedy:
             if failure is not None:
                 self._restore(before)
                 result.left += [Left(b, failure) for b in group]
+                result.left += [Left(c.bump, failure) for c in covered]
                 return
 
             result.left += unplaced
@@ -845,6 +1031,28 @@ class Remedy:
                 )
             else:
                 result.fixed.append(bump)
+
+        moved = set(
+            still_vulnerable(
+                lockfile, lock_now, manifest_now, [c.bump for c in covered]
+            )
+        )
+        held = {x.bump.package for x in result.left if x.bump.lockfile == lockfile}
+
+        for c in covered:
+            if c.parent in held:
+                result.left.append(
+                    Left(c.bump, f"its parent {c.parent} was not bumped")
+                )
+            elif c.bump in moved:
+                result.left.append(
+                    Left(
+                        c.bump,
+                        f"{manager} kept a version below {c.bump.target} after bumping {c.parent}",
+                    )
+                )
+            else:
+                result.fixed.append(c.bump)
 
         result.changed += [
             path for path, text in before.items() if self._read(path) != text

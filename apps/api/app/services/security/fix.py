@@ -19,9 +19,11 @@ from action_platform.core.context import Context, PRRef
 from action_platform.core.exception import ActionPlatformError, ProviderError
 from action_platform.core.flow import gitflow
 from action_platform.core.flow.local.repository import Repository
+from action_platform.core.vulnerabilities.engines import NpmRegistry
 from action_platform.core.vulnerabilities.packages import compare
 from action_platform.core.vulnerabilities.remedy import (
     Bump,
+    Releases,
     Remedy,
     Result,
     Runner,
@@ -168,6 +170,7 @@ class SecurityFix:
         configs: ConfigStore | None = None,
         run: Runner = run_tool,
         clone: Clone = Repository.clone,
+        releases: Releases | None = None,
     ) -> None:
         self.database = database
         self.sealer = sealer
@@ -175,6 +178,7 @@ class SecurityFix:
         self.configs = configs or ConfigStore(database)
         self.run_tool = run
         self.clone = clone
+        self.releases = releases or NpmRegistry()
 
     def run(self, app_id: str) -> dict[str, Any]:
         target = self._target(app_id)
@@ -208,7 +212,7 @@ class SecurityFix:
             log.info("cloning %s at %s", target.repo, base)
             clone = self.clone(target.url, root, depth=1, branch=base)
             clone.run(["checkout", "-q", "-b", head])
-            result = Remedy(root, self.run_tool).apply(found)
+            result = Remedy(root, self.run_tool, self.releases).apply(found)
 
             if not result.changed:
                 return {
