@@ -1,4 +1,4 @@
-"""action_platform.providers.source.gitlab — deleting a repository the host only schedules for deletion."""
+"""action_platform.providers.source.gitlab — deleting a repository the host only schedules for deletion, opening a merge request."""
 
 from __future__ import annotations
 
@@ -145,3 +145,99 @@ class DeleteRepositoryTest(unittest.TestCase):
             self.assertRaises(ProviderError),
         ):
             self.host().delete_repository("ada/playground-empty")
+
+
+class OpenMergeRequestTest(unittest.TestCase):
+    def open(self, answers, draft=False):
+        calls = Recorder(answers)
+
+        with mock.patch.object(rest, "call", calls):
+            ref = SourceGitlab(repo="acme/sub/web", token="tok").open_pr(
+                None,
+                "develop",
+                "bugfix/20261128-security-axios",
+                "fix(security): bump axios",
+                "body",
+                draft,
+            )
+
+        return ref, calls.bodies
+
+    def test_opens_the_merge_request_against_the_base(self):
+        ref, bodies = self.open(
+            {
+                ("POST", "/projects/acme%2Fsub%2Fweb/merge_requests"): {
+                    "iid": 12,
+                    "web_url": "https://gitlab.com/acme/sub/web/-/merge_requests/12",
+                }
+            }
+        )
+
+        self.assertEqual(
+            (ref.number, ref.url),
+            (12, "https://gitlab.com/acme/sub/web/-/merge_requests/12"),
+        )
+        self.assertEqual(
+            bodies[0],
+            {
+                "source_branch": "bugfix/20261128-security-axios",
+                "target_branch": "develop",
+                "title": "fix(security): bump axios",
+                "description": "body",
+            },
+        )
+
+    def test_a_draft_is_titled_as_one(self):
+        _, bodies = self.open(
+            {
+                ("POST", "/projects/acme%2Fsub%2Fweb/merge_requests"): {
+                    "iid": 1,
+                    "web_url": "u",
+                }
+            },
+            draft=True,
+        )
+
+        self.assertEqual(bodies[0]["title"], "Draft: fix(security): bump axios")
+
+    def test_an_open_merge_request_of_the_branch_is_answered(self):
+        ref, _ = self.open(
+            {
+                ("POST", "/projects/acme%2Fsub%2Fweb/merge_requests"): ProviderError(
+                    "POST → 409: Another open merge request already exists for this source branch"
+                ),
+                (
+                    "GET",
+                    "/projects/acme%2Fsub%2Fweb/merge_requests?state=opened&source_branch=bugfix/20261128-security-axios",
+                ): [
+                    {
+                        "iid": 9,
+                        "web_url": "https://gitlab.com/acme/sub/web/-/merge_requests/9",
+                    }
+                ],
+            }
+        )
+
+        self.assertEqual(ref.number, 9)
+
+    def test_other_refusals_surface(self):
+        with self.assertRaises(ProviderError):
+            self.open(
+                {
+                    (
+                        "POST",
+                        "/projects/acme%2Fsub%2Fweb/merge_requests",
+                    ): ProviderError("POST → 403: forbidden")
+                }
+            )
+
+
+class Recorder(Calls):
+    def __init__(self, answers):
+        super().__init__(answers)
+        self.bodies = []
+
+    def __call__(self, method, url, headers, body=None, ok=(200, 201, 204)):
+        self.bodies.append(body)
+
+        return super().__call__(method, url, headers, body, ok)
