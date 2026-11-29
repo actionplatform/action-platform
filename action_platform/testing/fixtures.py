@@ -107,6 +107,8 @@ def platform_repo(root: Path) -> Path:
     (repo / "LAST_VERSION").write_text("1.2.3\n", encoding="utf-8")
     git(repo, "init", "-q", "-b", "main")
     git(repo, "config", "receive.denyCurrentBranch", "updateInstead")
+    git(repo, "config", "maintenance.auto", "false")
+    git(repo, "config", "gc.auto", "0")
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "chore: bootstrap project")
     git(repo, "tag", "v1.2.3")
