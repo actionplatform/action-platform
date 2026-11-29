@@ -26,6 +26,7 @@ Status = Literal["finished", "budget", "failed", "cancelled"]
 NUDGE = "Continue with the tools. When the work is done, or cannot be done, call `finish` with a summary."
 RESULT_CHARS = 20_000
 FIX_PROMPT = ("fix", "v1")
+CI_FIX_PROMPT = ("fix_ci", "v1")
 
 
 @dataclass(frozen=True)
@@ -120,6 +121,11 @@ def clip(text: str, limit: int = RESULT_CHARS) -> str:
 def fix_prompt() -> str:
     """The system prompt of an agent that fixes a repository through the fix toolset."""
     return prompt_text(*FIX_PROMPT)
+
+
+def ci_fix_prompt() -> str:
+    """The system prompt of an agent that fixes a repository through the staged toolset, tested by the app's CI."""
+    return prompt_text(*CI_FIX_PROMPT)
 
 
 class AIAgent:
@@ -263,12 +269,14 @@ class AIAgent:
 
 
 __all__ = [
+    "CI_FIX_PROMPT",
     "FIX_PROMPT",
     "AIAgent",
     "AgentOutcome",
     "Budget",
     "Entry",
     "Status",
+    "ci_fix_prompt",
     "clip",
     "fix_prompt",
 ]
