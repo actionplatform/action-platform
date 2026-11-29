@@ -308,6 +308,7 @@ class AsyncRouteTest(GateCase):
                 "status": "done",
                 "kind": "sync",
                 "no_worker": False,
+                "waiting": None,
                 "finished": True,
             },
         )
@@ -1110,7 +1111,9 @@ class DeployScopeWorkerTest(GateCase):
         worker = Worker(self.app.state.db, self.app.state.secrets, "test")
         worker.handlers = {"deploy": deploy}
         defer = worker.queue.defer
-        worker.queue.defer = lambda id, name, delay=None: defer(id, name, timedelta(0))
+        worker.queue.defer = lambda id, name, delay=None, reason=None: defer(
+            id, name, timedelta(0), reason
+        )
         deadline = time.monotonic() + 10
 
         while time.monotonic() < deadline:
@@ -1166,7 +1169,9 @@ class AppSerialWorkerTest(GateCase):
         worker = Worker(self.app.state.db, self.app.state.secrets, "test")
         worker.handlers = {"release": release}
         defer = worker.queue.defer
-        worker.queue.defer = lambda id, name: defer(id, name, timedelta(0))
+        worker.queue.defer = lambda id, name, delay=None, reason=None: defer(
+            id, name, timedelta(0), reason
+        )
 
         deadline = time.monotonic() + 10
 

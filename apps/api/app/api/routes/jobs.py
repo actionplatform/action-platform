@@ -29,6 +29,7 @@ class JobOut(BaseModel):
     app_id: str | None = None
     attempts: int
     no_worker: bool = False
+    waiting: str | None = None
     stage: str | None = None
     dry_run: bool | None = None
     version: str | None = None
@@ -73,7 +74,10 @@ def job(
     if found is None or not _visible(caller, directory, found):
         raise HTTPException(404, "no such job")
 
-    return _out(directory, JobQueue.view(found, queue.live_kinds()))
+    return _out(
+        directory,
+        {**JobQueue.view(found, queue.live_kinds()), "waiting": queue.waiting(found)},
+    )
 
 
 class LogLine(BaseModel):
@@ -88,6 +92,7 @@ class JobLogsOut(BaseModel):
     status: str
     kind: str = ""
     no_worker: bool = False
+    waiting: str | None = None
     finished: bool
 
 
@@ -113,6 +118,7 @@ def job_logs(
         kind=found.kind,
         no_worker=found.status == "queued"
         and JobQueue.view(found, queue.live_kinds())["no_worker"],
+        waiting=queue.waiting(found),
     )
 
 

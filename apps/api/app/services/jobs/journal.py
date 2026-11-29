@@ -16,11 +16,17 @@ from app.services.jobs.queue import loads
 
 class JobJournal:
     def __init__(
-        self, database: Database, job_id: str, stopping: threading.Event | None = None
+        self,
+        database: Database,
+        job_id: str,
+        stopping: threading.Event | None = None,
+        following: set[str] | None = None,
     ) -> None:
+        """`following` is the worker's set of jobs that only wait on a run they dispatched: the job is in it while it waits."""
         self.database = database
         self.job_id = job_id
         self.stopping = stopping
+        self.following = following
 
     def known(self, target: str) -> dict[str, Any] | None:
         with self.database.session() as s:
@@ -58,9 +64,16 @@ class JobJournal:
                 )
 
     def wait(self, seconds: float) -> bool:
-        if self.stopping is None:
-            time.sleep(seconds)
+        if self.following is not None:
+            self.following.add(self.job_id)
 
-            return False
+        try:
+            if self.stopping is None:
+                time.sleep(seconds)
 
-        return self.stopping.wait(seconds)
+                return False
+
+            return self.stopping.wait(seconds)
+        finally:
+            if self.following is not None:
+                self.following.discard(self.job_id)
