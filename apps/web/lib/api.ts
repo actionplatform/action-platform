@@ -22,16 +22,20 @@ function throughGate(url: string): string {
   return url.replace(`${API_BASE}/api/`, `${API_BASE}/api/v1/`);
 }
 
-export const client = createClient<paths>({
-  baseUrl: API_BASE,
-  cache: "no-store",
-  fetch: async (input) => {
+function gatedFetch(init: RequestInit = {}) {
+  return async (input: Request): Promise<Response> => {
     const request = new Request(throughGate(input.url), input);
     const cookie = await sessionCookieValue();
     if (cookie && !request.headers.has("X-Session-Cookie") && !request.headers.has("X-Session-Token")) request.headers.set("X-Session-Cookie", cookie);
-    return fetch(request, { signal: AbortSignal.timeout(API_TIMEOUT_MS) });
-  },
-});
+    return fetch(request, { ...init, signal: AbortSignal.timeout(API_TIMEOUT_MS) });
+  };
+}
+
+export const client = createClient<paths>({ baseUrl: API_BASE, cache: "no-store", fetch: gatedFetch() });
+
+const STATIC_REVALIDATE_SECONDS = 300;
+
+const staticClient = createClient<paths>({ baseUrl: API_BASE, fetch: gatedFetch({ next: { revalidate: STATIC_REVALIDATE_SECONDS } }) });
 
 export type Schemas = components["schemas"];
 export type AppRow = Schemas["AppRow"];
@@ -73,10 +77,10 @@ type Queued = { job: string; status: string; poll: string };
 
 export const api = {
   version: async () => unwrap(await client.GET("/api/version")),
-  matrix: async () => unwrap(await client.GET("/api/matrix")),
+  matrix: async () => unwrap(await staticClient.GET("/api/matrix")),
   templatePrompt: async (type: string, template: string, stack: string) =>
     unwrap(await client.GET("/api/templates/prompt", { params: { query: { type, template, stack } }, headers: { Accept: "application/json" } })) as Schemas["BriefView"],
-  gitflowRules: async () => unwrap(await client.GET("/api/gitflow/rules")),
+  gitflowRules: async () => unwrap(await staticClient.GET("/api/gitflow/rules")),
   apps: {
     list: async (projectId: string) => unwrap(await client.GET("/api/v1/projects/{project_id}/apps", { params: { path: { project_id: projectId } } })),
     sync: async (projectId: string, id: string, reset = false) =>
