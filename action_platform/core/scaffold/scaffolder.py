@@ -102,8 +102,8 @@ def _set_owner(manifest: Manifest, context: dict, slug: str) -> None:
         )
 
 
-def apply_cloud(repo: Path, cloud: Cloud, project: Path) -> Path:
-    """Overlay `cloud` onto an existing project directory and record it in platform.toml."""
+def apply_cloud(repo: Path, cloud: Cloud, project: Path, record: bool = True) -> Path:
+    """Overlay `cloud` onto an existing project directory and, unless `record` is off, record it as `[deploy] target` in platform.toml."""
     meta = Manifest.of(project).project
     type_ = meta.get("type", "")
     language = meta.get("language", "")
@@ -133,7 +133,8 @@ def apply_cloud(repo: Path, cloud: Cloud, project: Path) -> Path:
     else:
         renderer.copy(root / cloud.directory, project)
 
-    Manifest.of(project).set_deploy_target(cloud.name)
+    if record:
+        Manifest.of(project).set_deploy_target(cloud.name)
 
     return project
 
@@ -186,8 +187,10 @@ class Scaffolder:
     ) -> Path:
         return generate_project(repo, leaf, name, ci, output, extra)
 
-    def apply_cloud(self, repo: Path, cloud: Cloud, project: Path) -> Path:
-        return apply_cloud(repo, cloud, project)
+    def apply_cloud(
+        self, repo: Path, cloud: Cloud, project: Path, record: bool = True
+    ) -> Path:
+        return apply_cloud(repo, cloud, project, record)
 
     def apply_service(
         self, repo: Path, service: Service, project: Path, provider: str | None = None

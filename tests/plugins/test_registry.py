@@ -249,6 +249,23 @@ class PlainOverlayTest(TempCase):
         self.assertTrue((project / "deploy" / "run.sh").exists())
         self.assertIn('target = "plain"', (project / "platform.toml").read_text())
 
+    def test_an_overlay_can_leave_the_deploy_table_alone(self):
+        from action_platform.core.scaffold.catalog import Cloud
+        from action_platform.core.scaffold.scaffolder import apply_cloud
+
+        root = Path(self.tmp_path) / "overlays"
+        (root / "cloud" / "plain").mkdir(parents=True)
+        (root / "cloud" / "plain" / "DEPLOY.md").write_text("# plain\n")
+        project = Path(self.tmp_path) / "proj"
+        project.mkdir()
+        manifest = '[project]\nname = "proj"\ntype = "web"\nlanguage = "python"\n'
+        (project / "platform.toml").write_text(manifest)
+
+        apply_cloud(root, Cloud("plain", root=root), project, record=False)
+
+        self.assertTrue((project / "DEPLOY.md").exists())
+        self.assertEqual((project / "platform.toml").read_text(), manifest)
+
 
 class OptionsTest(TempCase):
     def test_file_options_round_trip(self):
