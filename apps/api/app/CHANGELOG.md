@@ -1,3 +1,8 @@
+## v0.62.0 — 2026-11-28
+
+### Features
+- **api:** a vulnerability is open, fix_merged, released or fixed, and is fixed only once a release containing the fix is deployed (#986, #997)
+
 ## v0.61.0 — 2026-11-28
 
 ### Features
