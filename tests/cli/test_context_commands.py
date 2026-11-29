@@ -10,6 +10,7 @@ from action_platform.core.flow import gitflow
 from action_platform.remote import client
 from action_platform.remote.schemas import (
     AppDetail,
+    AppRemoval,
     Deployments,
     Job,
     JobLogs,
@@ -86,6 +87,17 @@ class Platform:
         self.calls.append(("app", id))
 
         return AppDetail(id=id, url="https://git.test/acme/orders")
+
+    def removal(self, project, app, organization=None):
+        self.calls.append(("removal", project, app))
+
+        return AppRemoval(
+            id=app,
+            registry_id="r1",
+            name="orders",
+            lost=["3 scopes"],
+            warnings=["no platform.toml"],
+        )
 
     def remove_app(self, project, app, repository, organization=None):
         self.calls.append(("remove", project, app, repository))
@@ -229,7 +241,9 @@ class ContextCommandsTest(TempCase):
 
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertIn("dry run", result.output)
-        self.assertEqual(self.platform.calls, [])
+        self.assertIn("loses 3 scopes", result.output)
+        self.assertIn("no platform.toml", result.output)
+        self.assertEqual(self.platform.calls, [("removal", "p1", "d1")])
 
     def test_app_remove_with_yes_removes_the_clone_only(self):
         result = self.run_cli("app", "remove", "r1", "--yes")

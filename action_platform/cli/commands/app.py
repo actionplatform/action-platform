@@ -65,8 +65,8 @@ def remove(
         for item in removal.lost:
             console.print(f"  loses {escape(item)}")
 
-        for warning in (removal.model_extra or {}).get("warnings", []):
-            console.print(f"[yellow]{escape(str(warning))}[/yellow]")
+        for warning in removal.warnings:
+            console.print(f"[yellow]{escape(warning)}[/yellow]")
 
         return
 
