@@ -293,3 +293,52 @@ class OneRunForTargetsOnOneJobTest(TempCase):
                 ("b", "prod-b", True, "https://ci/job/4/"),
             ],
         )
+
+
+DENIED = "aws sts failed: An error occurred (AccessDenied) when calling the AssumeRoleWithWebIdentity operation"
+
+
+class Refused(Recording):
+    def __init__(self, at: str) -> None:
+        super().__init__()
+        self.at = at
+
+    def preflight(self, ctx: Context) -> None:
+        if self.at == "preflight":
+            raise DeployError(DENIED)
+
+    def deploy(self, ctx: Context) -> DeployResult:
+        if self.at == "raise":
+            raise DeployError(DENIED)
+
+        return DeployResult(ok=False, target=self.name, version="1.2.3", error=DENIED)
+
+
+class AwsRefusalTest(TempCase):
+    def setUp(self):
+        super().setUp()
+        self.repo = platform_repo(Path(self.tmp_path))
+
+    def deployer(self, at: str) -> Deployer:
+        config = Config.from_dict({"scopes": [{"name": "dev", "criticality": "test"}]})
+        config._deploy = [Refused(at)]
+
+        return Deployer(
+            config,
+            self.repo,
+            identity=lambda audience: "h.eyJzdWIiOiJvcmc6YWNtZTpwOmEifQ.s",
+        )
+
+    def test_every_way_a_refusal_reaches_the_caller_carries_the_explanation(self):
+        with self.assertRaises(DeployError) as pre:
+            self.deployer("preflight").deploy(version="1.2.3", stage="dev")
+
+        with self.assertRaises(DeployError) as raised:
+            self.deployer("raise").deploy(version="1.2.3", stage="dev")
+
+        returned = self.deployer("return").deploy(version="1.2.3", stage="dev")[0].error
+
+        for text in (str(pre.exception), str(raised.exception), returned):
+            self.assertIn("org:acme:… is not trusted by", text)
+            self.assertIn("add acme to the connect stack's Organizations", text)
+            self.assertNotIn("AccessDenied", text)

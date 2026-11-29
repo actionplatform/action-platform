@@ -9,6 +9,7 @@ from copy import copy
 from pathlib import Path
 
 from action_platform.abc.deploy_target import DeployTarget
+from action_platform.core.assume_role import explain_in, explained_check
 from action_platform.core.config import Config
 from action_platform.core.context import Check, Context
 from action_platform.core.exception import ActionPlatformError, DeployError
@@ -265,7 +266,7 @@ class Readiness:
                 Check(
                     "target.readiness",
                     False,
-                    str(e),
+                    explain_in(ctx, str(e)),
                     level="target",
                     target=target.name,
                 )
@@ -282,6 +283,8 @@ class Readiness:
                     target=target.name,
                 )
             ]
+
+        found = [explained_check(ctx, check) for check in found]
 
         for check in found:
             check.target = check.target or target.name
