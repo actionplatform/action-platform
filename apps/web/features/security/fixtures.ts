@@ -11,6 +11,7 @@ export function finding(over: Partial<Finding> = {}): Finding {
     cvss: 9.1,
     summary: "Crafted multipart requests exhaust the worker.",
     direct: false,
+    scope: "runtime",
     fixed_in: "0.47.1",
     in_production: true,
     first_seen: "2026-11-25T10:00:00Z",

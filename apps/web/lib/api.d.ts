@@ -5097,6 +5097,7 @@ export interface components {
             cvss?: number | null;
             summary: string;
             direct: boolean;
+            scope: "runtime" | "dev" | "unknown";
             fixed_in?: string | null;
             in_production: boolean;
             first_seen: string;
