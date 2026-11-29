@@ -10,6 +10,7 @@ from app.schemas.common import UtcDateTime
 Severity = Literal["critical", "high", "medium", "low", "unknown"]
 Filter = Literal["all", "prod", "fixable", "fixed"]
 Status = Literal["open", "fix_merged", "released", "fixed"]
+DependencyScope = Literal["runtime", "dev", "unknown"]
 
 
 class SecuritySummary(BaseModel):
@@ -61,6 +62,8 @@ class VulnerableApp(BaseModel):
 
 
 class Vulnerability(BaseModel):
+    """`scope`: `runtime` when any installed copy is a runtime dependency, `dev` when every copy is a development one (devDependencies, a dev group), `unknown` when the lockfile does not say. `in_production` is true only for a copy that is not a development dependency in a release a production scope runs."""
+
     id: str
     aliases: list[str] = []
     package: str
@@ -70,6 +73,7 @@ class Vulnerability(BaseModel):
     cvss: float | None = None
     summary: str = ""
     direct: bool = False
+    scope: DependencyScope = "unknown"
     fixed_in: str | None = None
     in_production: bool = False
     first_seen: UtcDateTime

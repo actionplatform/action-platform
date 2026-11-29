@@ -355,4 +355,5 @@ def _seen(pkg: Any, item: Finding) -> Seen:
         score=a.score,
         fix=a.fix,
         references=a.references,
+        dev=pkg.dev,
     )

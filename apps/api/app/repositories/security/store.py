@@ -58,6 +58,7 @@ class Seen:
     score: float | None
     fix: str | None
     references: tuple[str, ...]
+    dev: bool | None = None
 
     @property
     def key(self) -> tuple[str, str, str, str]:
@@ -124,6 +125,7 @@ class SecurityStore:
             row.version = place.version
             row.manifest = found.manifest
             row.direct = found.direct
+            row.dev = found.dev
             row.dep_path = json.dumps(list(found.path or ()))
             row.osv_id = found.osv_id
             row.aliases = json.dumps(list(found.aliases))
