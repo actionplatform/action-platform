@@ -98,6 +98,10 @@ class PullRequest(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     merged_at: Mapped[datetime | None] = mapped_column(DateTime)
     source: Mapped[str] = mapped_column(SHORT, nullable=False)
+    first_commit_at: Mapped[datetime | None] = mapped_column(DateTime)
+    first_review_at: Mapped[datetime | None] = mapped_column(DateTime)
+    approved: Mapped[bool | None] = mapped_column(Boolean)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime)
     app: Mapped[App] = relationship(foreign_keys=[app_id])
 
 
