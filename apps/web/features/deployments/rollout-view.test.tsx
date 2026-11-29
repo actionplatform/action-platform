@@ -66,6 +66,29 @@ describe("StepTimeline", () => {
     expect(screen.queryByTestId("log")).not.toBeInTheDocument();
   });
 
+  it("shows the steps a first deploy skipped as skipped, with the reason", () => {
+    const reason = "first deploy: no previous version to shift traffic from";
+    const skipped = { ok: true, detail: reason, data: { skipped: true, alone: true } };
+    render(
+      <StepTimeline
+        steps={[
+          step(0, "deploy_new", "succeeded", { params: { weight: 0 } }),
+          step(1, "shift", "skipped", { params: { weight: 5 }, result: skipped }),
+          step(2, "pause", "skipped", { params: { seconds: 300 }, result: skipped }),
+          step(3, "health", "succeeded"),
+          step(4, "shift", "skipped", { params: { weight: 25 }, result: skipped }),
+          step(5, "shift", "skipped", { params: { weight: 100 }, result: skipped }),
+          step(6, "retire_old", "skipped", { result: skipped }),
+        ]}
+      />,
+    );
+    const items = within(screen.getByRole("list", { name: "Deployment steps" })).getAllByRole("listitem");
+    expect(items.map((i) => i.getAttribute("data-status"))).toEqual(["succeeded", "skipped", "skipped", "succeeded", "skipped", "skipped", "skipped"]);
+    expect(screen.queryByText(/Remaining traffic shifts/)).not.toBeInTheDocument();
+    expect(screen.getAllByText(reason)).toHaveLength(5);
+    expect(screen.queryByText("5m")).not.toBeInTheDocument();
+  });
+
   it("says so when nothing ran yet", () => {
     render(<StepTimeline steps={[]} />);
     expect(screen.getByText("No steps recorded yet.")).toBeInTheDocument();
@@ -80,6 +103,14 @@ describe("TrafficBar", () => {
     expect(split).toHaveTextContent(/Current version\s*1\.4\.0\s*75%/);
     expect(split).toHaveTextContent(/New version\s*1\.5\.0\s*25%/);
     expect(split).not.toHaveTextContent("Estimated");
+  });
+
+  it("labels a first deploy without a current version", () => {
+    render(<TrafficBar traffic={{ current_version: null, new_version: "1", current_release: null, new_release: "0.2.1", current_percent: 0, new_percent: 100, observed: true, first_deploy: true }} />);
+    const split = screen.getByRole("region", { name: "Traffic split" });
+    expect(split).toHaveTextContent(/First deploy ·\s*New version\s*0\.2\.1\s*100%/);
+    expect(split).not.toHaveTextContent("Current version");
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-label", "First deploy: new version receives 100% of traffic");
   });
 
   it("follows the steps already shifted", () => {

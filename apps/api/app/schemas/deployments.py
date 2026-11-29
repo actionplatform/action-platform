@@ -66,6 +66,7 @@ class Traffic(BaseModel):
     current_release: str | None = None
     new_release: str | None = None
     observed: bool = False
+    first_deploy: bool = False
     at: UtcDateTime | None = None
     step: int | None = None
 

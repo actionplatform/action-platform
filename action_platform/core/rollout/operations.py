@@ -18,6 +18,10 @@ OPERATIONS = (
     "status",
 )
 STATES = ("running", "succeeded", "failed")
+FIRST_DEPLOY = "first deploy: no previous version to shift traffic from"
+ALREADY_LIVE = "the new version already serves all traffic: no previous version to shift traffic from"
+SPLITS = ("deploy_new", "shift", "replace")
+NEEDLESS = ("shift", "replace", "pause", "retire_old", "health")
 
 
 @dataclass
@@ -82,4 +86,54 @@ class OperationContext:
         return self.deploy.identity_token(audience)
 
 
-__all__ = ["OPERATIONS", "STATES", "OperationContext", "OperationResult"]
+def serves_alone(kind: str, params: dict[str, Any], result: OperationResult) -> bool:
+    """Whether a step that aimed the new version below 100% left it serving all traffic with no version beside it: `data["first_deploy"]`, or a reported `data["traffic"]` at 100% with no `current_version`."""
+    if kind not in SPLITS or not result.ok or result.state in ("running", "failed"):
+        return False
+
+    if _share(params.get("upto", params.get("weight", 100))) >= 100:
+        return False
+
+    if result.data.get("first_deploy"):
+        return True
+
+    traffic = result.data.get("traffic")
+
+    return (
+        isinstance(traffic, dict)
+        and _share(traffic.get("new_percent")) >= 100
+        and not traffic.get("current_version")
+    )
+
+
+def needless(kinds: list[str], checked: bool) -> list[int]:
+    """The indexes of the steps left to run that have nothing to do once the new version serves alone: every shift, wait and retire, and every health check but one, kept unless one already ran."""
+    keep = not checked
+    found: list[int] = []
+
+    for i, kind in enumerate(kinds):
+        if kind == "health" and keep:
+            keep = False
+        elif kind in NEEDLESS:
+            found.append(i)
+
+    return found
+
+
+def _share(value: Any) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+__all__ = [
+    "ALREADY_LIVE",
+    "FIRST_DEPLOY",
+    "OPERATIONS",
+    "STATES",
+    "OperationContext",
+    "OperationResult",
+    "needless",
+    "serves_alone",
+]

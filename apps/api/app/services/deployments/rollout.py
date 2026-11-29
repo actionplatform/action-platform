@@ -10,11 +10,15 @@ from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.rollout import (
+    ALREADY_LIVE,
+    FIRST_DEPLOY,
     OperationContext,
     OperationResult,
     StepSpec,
+    needless,
     operations_of,
     plan_for,
+    serves_alone,
     strategy as strategy_of,
     validate_safety,
 )
@@ -23,6 +27,7 @@ from app.core.db.models import Deployment, DeploymentStep
 from app.core.errors import Conflict, Invalid, NotFound
 from app.core.shared.clock import now
 from app.repositories.deployments import RolloutStore, dumps, loads
+from app.services.deployments.traffic import previous_release
 
 KIND = "deploy_step"
 log = logging.getLogger("action_platform.rollout")
@@ -372,6 +377,7 @@ class Rollout:
             if row is None or step is None:
                 return {"deployment": call.deployment_id, "status": "gone"}
 
+            alone = self._alone(db, row, step, outcome)
             step.result = dumps(outcome.as_dict())
 
             if outcome.ok and outcome.state == "running":
@@ -379,6 +385,9 @@ class Rollout:
             elif outcome.ok and outcome.state != "failed":
                 step.status = "skipped" if outcome.data.get("skipped") else "succeeded"
                 step.finished_at = now()
+
+                if alone:
+                    self._skip_needless(store, step, alone)
 
                 if outcome.data.get("url") and not row.url:
                     row.url = str(outcome.data["url"])
@@ -410,6 +419,44 @@ class Rollout:
             "ok": outcome.ok,
             "detail": outcome.detail,
         }
+
+    @staticmethod
+    def _alone(
+        db: Any, row: Deployment, step: DeploymentStep, outcome: OperationResult
+    ) -> str | None:
+        """Why the rest of the plan has nothing to move when this step left the new version serving alone; None otherwise. The answer is marked on the step's result."""
+        if row.status != "running" or not serves_alone(
+            step.kind, loads(step.params, {}), outcome
+        ):
+            return None
+
+        first = bool(outcome.data.get("first_deploy")) or (
+            previous_release(db, row) is None
+        )
+        outcome.data["alone"] = True
+        outcome.data["first_deploy"] = first
+
+        return FIRST_DEPLOY if first else ALREADY_LIVE
+
+    @staticmethod
+    def _skip_needless(store: RolloutStore, step: DeploymentStep, reason: str) -> None:
+        steps = store.steps(step.deployment_id)
+        left = [
+            s for s in steps if s.position > step.position and s.status == "pending"
+        ]
+        checked = any(s.kind == "health" and s.status == "succeeded" for s in steps)
+        moment = now()
+
+        for i in needless([s.kind for s in left], checked):
+            left[i].status = "skipped"
+            left[i].finished_at = moment
+            left[i].result = dumps(
+                OperationResult(
+                    True, reason, data={"skipped": True, "alone": True}
+                ).as_dict()
+            )
+
+        log.info("the new version serves alone (%s)", reason)
 
     def _failed(
         self,

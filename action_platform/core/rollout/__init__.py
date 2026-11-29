@@ -1,10 +1,14 @@
 """Deployment strategies: the plans the core owns and the operations a deploy target offers to run them."""
 
 from action_platform.core.rollout.operations import (
+    ALREADY_LIVE,
+    FIRST_DEPLOY,
     OPERATIONS,
     STATES,
     OperationContext,
     OperationResult,
+    needless,
+    serves_alone,
 )
 from action_platform.core.rollout.strategies import (
     DEFAULT,
@@ -27,7 +31,9 @@ from action_platform.core.rollout.support import (
 )
 
 __all__ = [
+    "ALREADY_LIVE",
     "DEFAULT",
+    "FIRST_DEPLOY",
     "OPERATIONS",
     "OperationContext",
     "OperationResult",
@@ -39,8 +45,10 @@ __all__ = [
     "Strategy",
     "Support",
     "catalog",
+    "needless",
     "operations_of",
     "plan_for",
+    "serves_alone",
     "strategy",
     "strategy_check",
     "support",

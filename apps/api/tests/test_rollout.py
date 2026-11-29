@@ -728,3 +728,170 @@ class TrafficTest(RolloutCase):
         self.work()
 
         self.assertIsNone(self.deployment()["traffic"])
+
+
+def alone(
+    current_version: str | None = None, new_percent: int = 100
+) -> OperationResult:
+    return OperationResult(
+        True,
+        "deployed",
+        "2",
+        {
+            "new_version": "2",
+            "traffic": {
+                "current_version": current_version,
+                "new_version": "2",
+                "current_percent": 100 - new_percent if current_version else 0,
+                "new_percent": new_percent,
+            },
+        },
+    )
+
+
+class FirstDeployTest(RolloutCase):
+    CONFIG = {
+        "steps": [
+            {"weight": 5, "pause_seconds": 300},
+            {"weight": 25, "pause_seconds": 300},
+            {"weight": 100, "pause_seconds": 0},
+        ]
+    }
+    LEFT = [
+        ("deploy_new", "succeeded"),
+        ("shift", "skipped"),
+        ("pause", "skipped"),
+        ("health", "succeeded"),
+        ("shift", "skipped"),
+        ("pause", "skipped"),
+        ("health", "skipped"),
+        ("shift", "skipped"),
+        ("health", "skipped"),
+        ("retire_old", "skipped"),
+    ]
+
+    def rows(self) -> list[dict]:
+        return self.client.get(f"{BASE}/deployments", headers=self.h()).json()[
+            "deployments"
+        ]
+
+    def details(self, id: str) -> list[str]:
+        res = self.client.get(f"{BASE}/deployments/{id}/steps", headers=self.h())
+
+        return [
+            (s["result"] or {}).get("detail")
+            for s in res.json()
+            if s["status"] == "skipped"
+        ]
+
+    def test_a_canary_to_a_scope_with_nothing_live_deploys_checks_health_and_ends(self):
+        from action_platform.core.rollout import FIRST_DEPLOY
+
+        self.ops.answer("deploy_new", alone())
+        self.deploy(strategy="canary", strategy_config=self.CONFIG)
+        self.work()
+        row = self.deployment()
+
+        self.assertEqual(row["status"], "success")
+        self.assertEqual(self.steps(row["id"]), self.LEFT)
+        self.assertEqual(self.ops.called(), ["deploy_new", "health"])
+        self.assertEqual(set(self.details(row["id"])), {FIRST_DEPLOY})
+        self.assertEqual(self.queued_steps(), [])
+        self.assertEqual(
+            {
+                k: row["traffic"][k]
+                for k in (
+                    "current_version",
+                    "current_release",
+                    "current_percent",
+                    "new_percent",
+                    "observed",
+                    "first_deploy",
+                )
+            },
+            {
+                "current_version": None,
+                "current_release": None,
+                "current_percent": 0,
+                "new_percent": 100,
+                "observed": True,
+                "first_deploy": True,
+            },
+        )
+
+    def test_a_provider_that_flags_a_first_deploy_without_a_split(self):
+        self.ops.answer(
+            "deploy_new", OperationResult(True, "first", "2", {"first_deploy": True})
+        )
+        self.deploy(strategy="blue_green")
+        self.work()
+        row = self.deployment()
+
+        self.assertEqual(row["status"], "success")
+        self.assertEqual(self.ops.called(), ["deploy_new", "health"])
+        self.assertEqual(
+            (
+                row["traffic"]["current_percent"],
+                row["traffic"]["new_percent"],
+                row["traffic"]["observed"],
+                row["traffic"]["first_deploy"],
+            ),
+            (0, 100, False, True),
+        )
+
+    def test_the_first_shift_that_finds_nothing_beside_the_new_version_skips_the_rest(
+        self,
+    ):
+        self.ops.answer("shift", alone())
+        self.deploy(strategy="canary", strategy_config=self.CONFIG)
+        self.work()
+        row = self.deployment()
+
+        self.assertEqual(row["status"], "success")
+        self.assertEqual(
+            self.steps(row["id"]),
+            [
+                ("deploy_new", "succeeded"),
+                ("shift", "succeeded"),
+                ("pause", "skipped"),
+                ("health", "succeeded"),
+                *self.LEFT[4:],
+            ],
+        )
+        self.assertEqual(self.ops.called(), ["deploy_new", "shift", "health"])
+
+    def test_a_second_deploy_runs_every_shift(self):
+        self.deploy()
+        self.work()
+        self.ops.answer("deploy_new", alone("1", 0))
+        self.deploy(strategy="canary", strategy_config=self.CONFIG)
+        self.work()
+        rows = self.rows()
+        row = next(r for r in rows if r["strategy"] == "canary")
+
+        self.assertEqual(row["status"], "running")
+        self.assertEqual(
+            self.steps(row["id"])[:4],
+            [
+                ("deploy_new", "succeeded"),
+                ("shift", "succeeded"),
+                ("pause", "waiting"),
+                ("health", "pending"),
+            ],
+        )
+        self.assertFalse(row["traffic"]["first_deploy"])
+        self.assertEqual(row["traffic"]["current_release"], "1.2.3")
+
+    def test_a_redeploy_whose_version_is_already_live_says_so(self):
+        from action_platform.core.rollout import ALREADY_LIVE
+
+        self.deploy()
+        self.work()
+        self.ops.answer("deploy_new", alone())
+        self.deploy(strategy="canary", strategy_config=self.CONFIG)
+        self.work()
+        row = next(r for r in self.rows() if r["strategy"] == "canary")
+
+        self.assertEqual(row["status"], "success")
+        self.assertEqual(set(self.details(row["id"])), {ALREADY_LIVE})
+        self.assertFalse(row["traffic"]["first_deploy"])
