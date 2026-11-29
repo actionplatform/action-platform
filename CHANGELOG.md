@@ -1,3 +1,15 @@
+## v0.47.0 — 2026-11-28
+
+### Features
+- **targets:** edit `[deploy]` targets and move between the short form and `[[deploy.targets]]` (#927)
+- **mcp:** the security fix prompt for any coding agent is a remote tool (#955)
+
+### Bug Fixes
+- **encoding:** every text file is read and written as UTF-8, so a non-ASCII manifest, changelog or template no longer breaks on a platform whose default encoding is not (#949, #950)
+
+### Documentation
+- **windows:** Git for Windows is needed for the hooks, and where Windows keeps the credentials file's permissions (#951, #952)
+
 ## v0.46.1 — 2026-11-28
 
 ### Bug Fixes
