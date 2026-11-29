@@ -583,6 +583,66 @@ class HostToolsTest(AppToolsCase):
             ),
         )
 
+    def test_the_adoption_prompt_is_the_plan_of_the_latest_dry_run(self):
+        import json
+
+        from app.core.db.models import Job
+
+        plan = {
+            "type": "web",
+            "language": "python",
+            "ci": "github",
+            "detected_ci": [],
+            "created": ["platform.toml"],
+            "kept": ["README.md"],
+            "warnings": [
+                "Jenkinsfile found; installing github CI files runs a second CI next to it"
+            ],
+            "version": "1.0.0",
+            "version_source": "tag v1.0.0",
+            "base": "main",
+            "branch": "chore/platform",
+        }
+
+        with self.app.state.db.session() as s:
+            s.add(
+                Job(
+                    id="j1",
+                    kind="install",
+                    status="done",
+                    organization_id=self.org["id"],
+                    payload=json.dumps({"project_id": "p1"}),
+                    result=json.dumps(
+                        {
+                            "dry_run": True,
+                            "apps": [
+                                {
+                                    "app_id": "a1",
+                                    "name": "demo",
+                                    "state": "missing",
+                                    "plan": plan,
+                                }
+                            ],
+                        }
+                    ),
+                )
+            )
+
+        server = self.server("read")
+        self.assertIn(
+            "project.manage",
+            self.refused(server, "adoption_prompt", id=self.registry_id),
+        )
+
+        text = self.call(self.server(), "adoption_prompt", id=self.registry_id)
+
+        self.assertIn("# Install the platform on demo", text)
+        self.assertIn("## Warnings to resolve", text)
+        self.assertIn(
+            "action-platform install --type web --language python --ci github --version 1.0.0",
+            text,
+        )
+
 
 class ImportToolsTest(RemoteToolsCase):
     def setUp(self):

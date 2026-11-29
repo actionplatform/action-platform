@@ -64,3 +64,20 @@ class AdoptionAPI(Resource):
         self, body: dict, organization: str | None = None
     ) -> JobQueued:
         return _as(JobQueued, self._call("POST", "import/github", body, organization))
+
+    def adoption_prompt(
+        self,
+        project: str,
+        app: str,
+        job: str | None = None,
+        organization: str | None = None,
+    ) -> str:
+        body = self._call(
+            "GET",
+            f"projects/{project}/adoption/{app}/prompt",
+            None,
+            organization,
+            job=job,
+        )
+
+        return str((body or {}).get("markdown", ""))

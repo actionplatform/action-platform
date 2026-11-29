@@ -44,6 +44,21 @@ def register(mcp: Any, remote: Remote) -> None:
         return remote.set_app_host(project.id, app.id, host, org_of(project))
 
     @tool(mcp, annotations=READ_ONLY)
+    def adoption_prompt(
+        id: AppId,
+        job: Annotated[
+            str | None,
+            Field(
+                description="Id of a finished install dry run of the project; default the newest"
+            ),
+        ] = None,
+    ) -> str:
+        """The Markdown brief that makes any coding agent review one app's install plan and install the platform locally with the CLI: files created and kept, warnings, the `action-platform install` command with the plan's own options, and how to bring it back through git-flow (needs project.manage). The plan is the one the project's adoption page computed with a dry run; without one the call is refused and says to run it there first."""
+        project, app = app_in_project(remote, id)
+
+        return remote.adoption_prompt(project.id, app.id, job, org_of(project))
+
+    @tool(mcp, annotations=READ_ONLY)
     def list_import_organizations(
         host: HostId, organization: OrgId = None
     ) -> schemas.ImportOrganizations:

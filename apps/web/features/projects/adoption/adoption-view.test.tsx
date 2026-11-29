@@ -7,7 +7,9 @@ const plan = (extra: Record<string, unknown> = {}) => ({ type: "web", language: 
 const result = (name: string, extra: Record<string, unknown> = {}) => ({ app_id: `a-${name}`, name, state: "missing", skipped: false, reason: null, pull_request: null, plan: plan(), ...extra });
 const startInstall = vi.fn<(...args: unknown[]) => Promise<{ ok: true; data: { job: string } }>>(async () => ({ ok: true, data: { job: "j1" } }));
 const installJob = vi.fn<(...args: unknown[]) => Promise<{ ok: true; data: { status: string; result: unknown; error: string | null } }>>(async () => ({ ok: true, data: { status: "queued", result: null, error: null } }));
+const adoptionPrompt = vi.fn<(...args: unknown[]) => Promise<{ ok: true; data: string }>>(async () => ({ ok: true, data: "# Install the platform on shop\n" }));
 vi.mock("./actions", () => ({
+  adoptionPrompt: (...args: unknown[]) => adoptionPrompt(...args),
   startInstall: (...args: unknown[]) => startInstall(...args),
   installJob: (...args: unknown[]) => installJob(...args),
 }));
@@ -160,6 +162,18 @@ describe("AdoptionView", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open 1 pull request" }));
     const link = await screen.findByRole("link", { name: /open pull request/i }, { timeout: 4000 });
     expect(link).toHaveAttribute("href", "https://code.example/pr/9");
+  }, 15000);
+
+  it("copies the adoption prompt of a planned app from the review step", async () => {
+    view({ only: "a-shop" });
+    fireEvent.click(screen.getByRole("button", { name: /continue to settings/i }));
+    done({ dry_run: true, branch: "chore/platform", opened: 0, skipped: 0, failed: 0, apps: [result("shop"), result("docs", { state: "failed", reason: "unknown language", plan: null })] });
+    fireEvent.click(screen.getByRole("button", { name: /preview plans/i }));
+    const button = await screen.findByRole("button", { name: "Copy prompt" }, { timeout: 4000 });
+    expect(screen.getAllByRole("button", { name: "Copy prompt" })).toHaveLength(1);
+    fireEvent.click(button);
+    expect(await screen.findByLabelText("Prompt preview")).toHaveTextContent("Install the platform on shop");
+    expect(adoptionPrompt).toHaveBeenCalledWith(expect.any(String), "a-shop", "j1");
   }, 15000);
 
   it("picks only the app it was opened for", () => {

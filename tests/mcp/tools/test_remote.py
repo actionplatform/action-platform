@@ -995,6 +995,7 @@ CONCERNS = {
         "list_import_organizations",
         "preview_organization_import",
         "import_organization",
+        "adoption_prompt",
     },
     "matrix": {"list_matrix", "template_prompt"},
     "access": {

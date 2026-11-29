@@ -26,3 +26,13 @@ export async function installJob(projectId: string, id: string): Promise<Result<
     return failed(e);
   }
 }
+
+export async function adoptionPrompt(projectId: string, appId: string, job: string): Promise<Result<string>> {
+  await requireOrg();
+  try {
+    const { markdown } = await v1.adoptionPrompt(projectId, appId, job);
+    return { ok: true, data: markdown };
+  } catch (e) {
+    return failed(e);
+  }
+}
