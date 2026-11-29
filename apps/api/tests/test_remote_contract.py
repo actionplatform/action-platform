@@ -33,6 +33,7 @@ SHARED = {
     "AppEntry": "AppEntry",
     "AppHost": "AppHostRequest",
     "AppRow": "AppRow",
+    "BackMergeView": "BackMergeView",
     "ChangeRun": "ChangeRunView",
     "BranchRow": "Branch",
     "BranchStarted": "BranchResult",
@@ -94,6 +95,7 @@ SHARED = {
     "ReleaseRow": "Release",
     "ScopeRow": "ScopeRow",
     "Scopes": "Scopes",
+    "SyncDevelopPreview": "SyncDevelopPreview",
     "TeamRow": "TeamRow",
     "Version": "Version",
 }

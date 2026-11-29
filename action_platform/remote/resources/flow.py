@@ -10,6 +10,8 @@ from action_platform.remote.resources.base import (
 )
 from action_platform.remote.resources.jobs import JobsAPI
 from action_platform.remote.schemas import (
+    BackMergeOpened,
+    BackMergeView,
     BranchPushed,
     BranchRow,
     BranchStarted,
@@ -23,6 +25,7 @@ from action_platform.remote.schemas import (
     PullRequestPlan,
     ReleasePreview,
     ReleaseRow,
+    SyncDevelopPreview,
 )
 
 
@@ -142,6 +145,25 @@ class FlowAPI(JobsAPI):
         return self._followed(
             self._queue(f"projects/-/apps/{id}/merge", body), MergePreview, wait
         )
+
+    def sync_develop(
+        self, id: str, dry_run: bool = True, wait: float = JOB_WAIT_SECONDS
+    ) -> SyncDevelopPreview | BackMergeOpened | JobQueued:
+        """A dry run answers inline with what develop lacks of the stable branch; otherwise the `back_merge` job that opens the sync pull request, followed until it ends or `wait` seconds pass."""
+        path = f"projects/-/apps/{id}/sync-develop"
+
+        if dry_run:
+            return _as(SyncDevelopPreview, self._call("POST", path, {"dry_run": True}))
+
+        return self._followed(
+            self._queue(path, {"dry_run": False}), BackMergeOpened, wait
+        )
+
+    def back_merge(self, id: str) -> BackMergeView | None:
+        body = self._call("GET", f"projects/-/apps/{id}/back-merge") or {}
+        found = body.get("back_merge")
+
+        return _as(BackMergeView, found) if found else None
 
     def create_issue(
         self, id: str, title: str, body: str = "", labels: list[str] | None = None

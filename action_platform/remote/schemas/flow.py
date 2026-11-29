@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
-from action_platform.remote.schemas.base import Open
+from action_platform.remote.schemas.base import Open, UtcDateTime
 
 
 class GitflowRules(BaseModel):
@@ -39,6 +39,40 @@ class GitflowReport(BaseModel):
     problems: list[str]
     stable: str | None = None
     behind: list[MissingCommit] = []
+
+
+class BackMergeView(Open):
+    id: str
+    status: str
+    mode: str
+    trigger: str
+    stable: str
+    ref: str
+    branch: str
+    reason: str | None = None
+    missing: list[MissingCommit] = []
+    pr_number: int | None = None
+    pr_url: str | None = None
+    merge_sha: str | None = None
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
+
+
+class SyncDevelopPreview(Open):
+    dry_run: bool
+    stable: str | None = None
+    develop: bool
+    mode: str
+    behind: list[MissingCommit] = []
+    branch: str | None = None
+    open: BackMergeView | None = None
+
+
+class BackMergeOpened(Open):
+    status: str
+    id: str | None = None
+    pr_number: int | None = None
+    reason: str | None = None
 
 
 class PullRequestPlan(BaseModel):

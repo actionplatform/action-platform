@@ -93,6 +93,8 @@ from action_platform.remote.schemas.directory import (
     WhoAmI,
 )
 from action_platform.remote.schemas.flow import (
+    BackMergeOpened,
+    BackMergeView,
     BranchPushed,
     BranchRow,
     BranchStarted,
@@ -109,6 +111,7 @@ from action_platform.remote.schemas.flow import (
     ReleasePlan,
     ReleasePreview,
     ReleaseRow,
+    SyncDevelopPreview,
 )
 from action_platform.remote.schemas.jobs import (
     Job,
@@ -206,6 +209,9 @@ __all__ = [
     "CheckedOut",
     "GitflowReport",
     "MissingCommit",
+    "BackMergeOpened",
+    "BackMergeView",
+    "SyncDevelopPreview",
     "PullRequestPlan",
     "MergePreview",
     "IssueCreated",

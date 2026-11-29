@@ -17,7 +17,7 @@ from action_platform.remote.push import push_through
 def register(mcp: Any, remote: Remote) -> None:
     @tool(mcp, annotations=READ_ONLY)
     def gitflow_audit(id: AppId) -> schemas.GitflowReport:
-        """Check the app's current branch and commits against git-flow and Conventional Commits."""
+        """Check the app's current branch and commits against git-flow and Conventional Commits. With a develop branch, `behind` lists the commits of `stable` (main/master) develop lacks."""
         return remote.gitflow(id)
 
     @tool(mcp, annotations=READ_ONLY)
@@ -142,6 +142,31 @@ def register(mcp: Any, remote: Remote) -> None:
         GitHub and GitLab only.
         """
         return remote.merge_pr(id, number, dry_run)
+
+    @tool(mcp, annotations=REACHES_OUT)
+    def sync_develop(
+        id: AppId,
+        dry_run: Annotated[
+            bool,
+            Field(
+                description="true only lists what develop lacks of main/master and the branch it would open"
+            ),
+        ] = True,
+    ) -> schemas.SyncDevelopPreview | schemas.BackMergeOpened | schemas.JobQueued:
+        """Bring the stable branch (main/master) back into develop.
+
+        The dry run (default) lists the commits the code host's compare shows
+        on the stable branch and not on develop (merge commits left out), the
+        `chore/sync-<main>-<sha>` branch it would open and the back-merge
+        already open, if any. With dry_run=false a `back_merge` job starts that
+        branch at the stable head and opens a pull request into develop; it
+        decides on content and patch-id, so a squashed or cherry-picked hotfix
+        counts as there. In the organization's auto mode the platform merges it
+        once CI, reviews and git-flow pass; a conflict, a failed gate or manual
+        mode leaves it open and pending with the reason. Needs app.release and
+        the release scope. GitHub and GitLab only.
+        """
+        return remote.sync_develop(id, dry_run)
 
     @tool(mcp, annotations=REACHES_OUT)
     def create_issue(
