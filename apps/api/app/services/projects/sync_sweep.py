@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy import or_, select
 
 from app.core.db.database import Database
-from app.core.db.models import App, Job, Project
+from app.core.db.models import App, Project
 from app.core.shared.clock import now
 from app.repositories.integrations.host_budget import blocked_until, host_key_of
 from app.services.jobs.kinds import Kind
@@ -55,17 +55,7 @@ class SyncSweep:
 
     def schedule(self, after: timedelta = SWEEP_EVERY) -> None:
         """Queue the next sweep unless one is already waiting."""
-        with self.database.session() as s:
-            waiting = s.scalar(
-                select(Job.id).where(
-                    Job.kind == Kind.SYNC_SWEEP, Job.status == "queued"
-                )
-            )
-
-        if waiting is None:
-            self.queue.enqueue(
-                Kind.SYNC_SWEEP, {}, run_after=now() + after, priority=LOWEST
-            )
+        self.queue.enqueue_next(Kind.SYNC_SWEEP, after, LOWEST)
 
     def run(self) -> dict[str, int]:
         self.schedule()
