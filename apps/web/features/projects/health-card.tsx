@@ -14,6 +14,8 @@ function statusOf(view: AppView): Status {
   return "ready";
 }
 
+const BEHIND_SHOWN = 10;
+
 const LABEL: Record<Status, string> = { ready: "Ready", checking: "Checking", warning: "Attention", blocked: "Blocked", error: "Unavailable" };
 
 function Check_({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
@@ -28,8 +30,9 @@ function Check_({ icon: Icon, label, value }: { icon: LucideIcon; label: string;
   );
 }
 
-export function HealthCard({ view, footer }: { view: AppView; footer?: ReactNode }) {
+export function HealthCard({ view, footer, sync }: { view: AppView; footer?: ReactNode; sync?: ReactNode }) {
   const status = statusOf(view);
+  const behind = view.health.behind ?? [];
   const tone = status === "ready" ? "ok" : status === "blocked" || status === "warning" ? "inverse" : "neutral";
   const Icon = status === "ready" ? Check : status === "blocked" || status === "warning" ? TriangleAlert : CircleDashed;
   return (
@@ -46,6 +49,22 @@ export function HealthCard({ view, footer }: { view: AppView; footer?: ReactNode
             {view.health.problems.map((p) => <li key={p} className="flex gap-2"><TriangleAlert className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} />{p}</li>)}
           </ul>
           <GitflowPromptButton projectId={view.projectId} registryId={view.registryId} />
+        </div>
+      )}
+      {view.health.stable && (
+        <div className="space-y-2 border-t border-border px-4 py-3 text-sm">
+          {behind.length > 0 ? (
+            <>
+              <div className="flex gap-2 font-medium"><TriangleAlert className="mt-0.5 size-3.5 shrink-0" strokeWidth={1.75} />develop behind {view.health.stable}: {behind.length} {behind.length === 1 ? "commit" : "commits"}</div>
+              <ul className="space-y-0.5 pl-5 font-mono text-[13px] text-secondary">
+                {behind.slice(0, BEHIND_SHOWN).map((m) => <li key={m.sha} className="truncate">{m.sha.slice(0, 7)} {m.subject}</li>)}
+              </ul>
+              {behind.length > BEHIND_SHOWN && <p className="pl-5 text-[13px] text-secondary">… and {behind.length - BEHIND_SHOWN} more</p>}
+            </>
+          ) : (
+            <div className="text-secondary">develop holds every commit of <span className="font-mono">{view.health.stable}</span></div>
+          )}
+          {sync}
         </div>
       )}
       {footer}

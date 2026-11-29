@@ -46,6 +46,10 @@ export const projects = {
     unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/imports", { params: { path: { project_id: projectId, app_id: appId } } })),
   linkCi: async (projectId: string, appId: string, ciHostId: string | null, job: string) =>
     unwrap(await client.PUT("/api/v1/projects/{project_id}/apps/{app_id}/ci", { params: { path: { project_id: projectId, app_id: appId } }, body: { ci_host_id: ciHostId, job } })),
+  backMerge: async (projectId: string, appId: string) =>
+    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/back-merge", { params: { path: { project_id: projectId, app_id: appId } } })).back_merge ?? null,
+  syncDevelop: async (projectId: string, appId: string, dryRun: boolean) =>
+    unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/sync-develop", { params: { path: { project_id: projectId, app_id: appId } }, body: { dry_run: dryRun } })) as Schemas["SyncDevelopPreview"],
   protection: async (projectId: string, appId: string, refresh = false) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/protection", { params: { path: { project_id: projectId, app_id: appId }, query: { refresh } } })),
   setProtection: async (projectId: string, appId: string, enforce: boolean | null) =>

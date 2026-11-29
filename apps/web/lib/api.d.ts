@@ -655,6 +655,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/back-merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["back_merge_mode_api_v1_settings_back_merge_get"];
+        put: operations["set_back_merge_mode_api_v1_settings_back_merge_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}": {
         parameters: {
             query?: never;
@@ -2041,6 +2057,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["cancel_ai_fix_api_v1_projects__project_id__apps__app_id__ai_fix__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/back-merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["back_merge_api_v1_projects__project_id__apps__app_id__back_merge_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/sync-develop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sync_develop_api_v1_projects__project_id__apps__app_id__sync_develop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4009,6 +4057,28 @@ export interface components {
             google: boolean;
             setup: "open" | "closed";
         };
+        BackMergeSetting: {
+            mode: "auto" | "manual";
+        };
+        BackMergeState: {
+            back_merge?: components["schemas"]["BackMergeView"] | null;
+        };
+        BackMergeView: {
+            id: string;
+            status: "waiting" | "pending" | "merged" | "closed" | "failed";
+            mode: "auto" | "manual";
+            trigger: string;
+            stable: string;
+            ref: string;
+            branch: string;
+            reason?: string | null;
+            missing: components["schemas"]["MissingCommit"][];
+            pr_number?: number | null;
+            pr_url?: string | null;
+            merge_sha?: string | null;
+            created_at: string;
+            updated_at: string;
+        };
         Branch: {
             name: string;
             date: string;
@@ -4635,6 +4705,8 @@ export interface components {
             problems: string[];
             checked_commits: number;
             ok: boolean;
+            stable?: string | null;
+            behind: components["schemas"]["MissingCommit"][];
         };
         GitflowRules: {
             kinds: string[];
@@ -5091,6 +5163,10 @@ export interface components {
             dry_run: boolean;
             merged: boolean;
             merge_sha?: string | null;
+        };
+        MissingCommit: {
+            sha: string;
+            subject: string;
         };
         Named: {
             id: string;
@@ -5802,6 +5878,20 @@ export interface components {
                 [key: string]: unknown;
             };
             needs: string[];
+        };
+        SyncDevelopPreview: {
+            dry_run: boolean;
+            stable?: string | null;
+            develop: boolean;
+            mode: "auto" | "manual";
+            behind: components["schemas"]["MissingCommit"][];
+            branch?: string | null;
+            open?: components["schemas"]["BackMergeView"] | null;
+            job?: string | null;
+            poll?: string | null;
+        };
+        SyncDevelopRequest: {
+            dry_run: boolean;
         };
         TargetRow: {
             name: string;
@@ -7533,6 +7623,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GitAuthor"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    back_merge_mode_api_v1_settings_back_merge_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackMergeSetting"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_back_merge_mode_api_v1_settings_back_merge_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackMergeSetting"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackMergeSetting"];
                 };
             };
             422: {
@@ -11092,6 +11244,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AiFixRunView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    back_merge_api_v1_projects__project_id__apps__app_id__back_merge_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackMergeState"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_develop_api_v1_projects__project_id__apps__app_id__sync_develop_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncDevelopRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncDevelopPreview"];
                 };
             };
             422: {

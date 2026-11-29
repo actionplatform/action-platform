@@ -1,9 +1,11 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { failed, type Result } from "@/lib/result";
 import { refreshProject } from "@/lib/revalidate";
 import { api } from "@/lib/api";
 import { requireOrg } from "@/lib/session";
+import { v1, type BackMergeMode, type SyncDevelopRow } from "@/lib/v1";
 
 export async function startBranch(projectId: string, _appId: string, registryId: string, input: { kind: string; code: string; slug: string; push: boolean }): Promise<Result<{ branch: string; base: string; pushed: boolean }>> {
   await requireOrg();
@@ -61,3 +63,37 @@ export async function openPullRequest(projectId: string, _appId: string, registr
   }
 }
 
+
+
+export async function previewSyncDevelop(projectId: string, appId: string): Promise<Result<SyncDevelopRow>> {
+  await requireOrg();
+  try {
+    return { ok: true, data: await v1.syncDevelop(projectId, appId, true) };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+
+export async function syncDevelop(projectId: string, appId: string): Promise<Result<SyncDevelopRow>> {
+  await requireOrg();
+  try {
+    const data = await v1.syncDevelop(projectId, appId, false);
+    refreshProject(projectId);
+    return { ok: true, data };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+
+export async function setBackMergeMode(mode: BackMergeMode): Promise<Result<BackMergeMode>> {
+  await requireOrg();
+  try {
+    const data = await v1.setBackMergeMode(mode);
+    revalidatePath("/", "layout");
+    return { ok: true, data: data.mode };
+  } catch (e) {
+    return failed(e);
+  }
+}

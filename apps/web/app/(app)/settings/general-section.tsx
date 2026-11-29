@@ -6,6 +6,7 @@ import { DeleteOrganizationCard, GitflowCard, IdentityCard, OrganizationCard } f
 import { AiSettingsCard } from "@/features/ai";
 import { ChangeFlowCard } from "@/features/configuration";
 import { ProtectionDefaultCard } from "@/features/protection";
+import { BackMergeModeCard } from "@/features/activity";
 import { protectionDefaultOf } from "@/lib/protection";
 
 export async function GeneralSection() {
@@ -25,7 +26,11 @@ export async function GeneralSection() {
 export async function GitRulesSection() {
   const { session } = await requireOrg();
   const canManage = !!session.grants["org.manage"];
-  const [protectionDefault, flow] = await Promise.all([protectionDefaultOf(), v1.changeFlow().then((f) => f.mode).catch(() => null)]);
+  const [protectionDefault, flow, backMerge] = await Promise.all([
+    protectionDefaultOf(),
+    v1.changeFlow().then((f) => f.mode).catch(() => null),
+    v1.backMergeMode().then((d) => d.mode).catch(() => null),
+  ]);
   let rules: { kinds: string[]; protected: string[]; types: string[] } | null = null;
   try {
     rules = await api.gitflowRules();
@@ -36,6 +41,7 @@ export async function GitRulesSection() {
       <GitflowCard rules={rules} />
       <ProtectionDefaultCard initial={protectionDefault} canManage={canManage} />
       <ChangeFlowCard initial={flow} canManage={canManage} />
+      <BackMergeModeCard initial={backMerge} canManage={canManage} />
     </div>
   );
 }

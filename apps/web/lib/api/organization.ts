@@ -26,6 +26,8 @@ export const organization = {
   updateOrganization: async (body: { name?: string; slug?: string }) => unwrap(await client.PATCH("/api/v1/organization", { body })),
   gitAuthor: async () => unwrap(await client.GET("/api/v1/settings/git-author")),
   setGitAuthor: async (name: string, email: string) => unwrap(await client.PUT("/api/v1/settings/git-author", { body: { name, email } })),
+  backMergeMode: async () => unwrap(await client.GET("/api/v1/settings/back-merge")),
+  setBackMergeMode: async (mode: Schemas["BackMergeSetting"]["mode"]) => unwrap(await client.PUT("/api/v1/settings/back-merge", { body: { mode } })),
   protectionDefault: async () => unwrap(await client.GET("/api/v1/settings/protection")),
   setProtectionDefault: async (enforce: boolean) => unwrap(await client.PUT("/api/v1/settings/protection", { body: { enforce } })),
   deleteOrganization: async (id: string, confirm: string, repositories = false, cloud = false) =>
