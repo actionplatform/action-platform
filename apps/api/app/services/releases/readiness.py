@@ -1,4 +1,4 @@
-"""App › Releases › Readiness: can this release reach this stage? The core's checks on the app's clone at the tag, stored per release and stage, and the gate a deploy passes through."""
+"""App › Releases › Readiness: can this release reach this stage? The core's checks on a fresh checkout of the tag, stored per release and stage, and the gate a deploy passes through."""
 
 from __future__ import annotations
 
@@ -48,22 +48,24 @@ class ReadinessService:
         scopes: list[dict[str, Any]] | None = None,
         strategy: str | None = None,
     ) -> list[Check]:
-        _, root = Workspaces(self.registry).checkout(id)
-        config = auth.apply(self.configs.config(id, root), self.credentials)
-        config.ci = [*config.ci, *self.ci]
+        with Workspaces(self.registry).at_tag(id, tag) as (found, root):
+            config = auth.apply(self.configs.config(id, root), self.credentials)
+            config.ci = [*config.ci, *self.ci]
 
-        if scopes:
-            config._scopes_spec = scopes
+            if scopes:
+                config._scopes_spec = scopes
 
-        self.guard.check(config.targets)
-        tool = ActionPlatform(
-            config=config,
-            repo_root=root,
-            identity=self.identity,
-            env=self.env,
-        )
+            self.guard.check(config.targets)
+            tool = ActionPlatform(
+                config=config,
+                repo_root=root,
+                identity=self.identity,
+                env=self.env,
+            )
 
-        return tool.check_readiness(stage, version=tag, shape=shape, strategy=strategy)
+            return tool.check_readiness(
+                stage, version=found, shape=shape, strategy=strategy
+            )
 
 
 class ReadinessRequests:

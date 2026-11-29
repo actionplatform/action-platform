@@ -6,14 +6,18 @@ API instance or worker can serve any app from an empty disk.
 
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.flow.local.git import (
     UnsafeUrl,
+    check_ref,
     check_remote_url,
     credential_scope_problem,
 )
@@ -186,6 +190,54 @@ class Workspaces:
 
         return entry, root
 
+    @contextmanager
+    def at_tag(self, id: str, version: str) -> Iterator[tuple[str, Path]]:
+        """The release `version` names, fetched from the remote and checked out detached into a temporary worktree of the app's clone; gone when the block ends, the clone untouched."""
+        entry, root = self.checkout(id, fresh=True)
+        repo = Repository(root)
+        found = ""
+
+        with self.clones.lock(id):
+            for name in dict.fromkeys(
+                check_ref(n) for n in (version, f"v{version.lstrip('v')}")
+            ):
+                repo.attempt(
+                    [
+                        "fetch",
+                        "--quiet",
+                        "origin",
+                        f"+refs/tags/{name}:refs/tags/{name}",
+                    ]
+                )
+
+                if repo.ref_exists(f"refs/tags/{name}"):
+                    found = name
+                    break
+
+            if not found:
+                raise Gone(f"{entry.name} has no release {version} on its remote")
+
+            tree = Path(tempfile.mkdtemp(prefix="ap-release-"))
+            repo.run(
+                [
+                    "worktree",
+                    "add",
+                    "--quiet",
+                    "--detach",
+                    str(tree),
+                    f"refs/tags/{found}",
+                ]
+            )
+
+        try:
+            yield found, tree
+        finally:
+            with self.clones.lock(id):
+                repo.attempt(["worktree", "remove", "--force", str(tree)])
+                repo.attempt(["worktree", "prune"])
+
+            shutil.rmtree(tree, ignore_errors=True)
+
     def clone_missing(self, entry: Entry) -> Path:
         """The clone of `entry`, made when this process has none, neither levelled nor installed on."""
         root = Path(entry.path)
@@ -234,7 +286,7 @@ class Workspaces:
         branch = entry.checked_out
 
         try:
-            repo.fetch()
+            repo.run(["fetch", "--quiet", "--prune", "--force", "--tags", "origin"])
         except subprocess.CalledProcessError as e:
             raise SyncError(_fetch_problem(e.stderr or "")) from e
 
