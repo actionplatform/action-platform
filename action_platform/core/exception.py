@@ -23,3 +23,7 @@ class DeployError(ActionPlatformError):
 
 class TemplateError(ActionPlatformError):
     """Template lookup or generation failed."""
+
+
+class BranchProtected(ProviderError):
+    """The host refused a commit on a branch its rules protect."""
