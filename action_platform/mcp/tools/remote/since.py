@@ -60,7 +60,7 @@ SINCE: dict[str, str] = {
     "github_repo_settings": "0.35.0",
     "import_organization": "0.34.0",
     "init_app": "0.5.0",
-    "insights": "0.56.0",
+    "insights": "0.55.0",
     "install_plan": "0.50.0",
     "invite_member": "0.34.0",
     "job_logs": "0.34.0",
