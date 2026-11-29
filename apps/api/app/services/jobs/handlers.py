@@ -223,7 +223,10 @@ class JobHandlers:
     def release(self, payload: dict[str, Any]) -> Any:
         ctx = self.context(payload)
         request = self._as_platform(ctx, ReleaseRequest(**ctx.body))
-        result = ReleasesService(self.registry).release(ctx.registry_id, request)
+        identity = AppIdentity(self.database, self.sealer, settings.api.public_url)
+        result = ReleasesService(
+            self.registry, identity=identity.minter(ctx.organization, ctx.app)
+        ).release(ctx.registry_id, request)
 
         if not request.dry_run and ctx.app is not None:
             self._record_release(ctx, request, result, payload.get("user_id"))
