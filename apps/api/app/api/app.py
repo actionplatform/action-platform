@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 
 from action_platform.bootstrap import bootstrap
 from action_platform.core.exception import ActionPlatformError, ConfigError
+from action_platform.core.rest import PermissionMissing
 from action_platform.core.security.destination import NetworkPolicy, guard_networks
 from action_platform.plugins import registry
 from action_platform.runtime.settings import settings
@@ -23,10 +24,12 @@ from app.core.db import Database
 from app.core.errors import ServiceError
 from app.core.shared.mail import Mailer, mailer_from_env
 from app.core.shared.urls import GitUrl
+from app.repositories.integrations import OAuthAppsReads
 from app.repositories.workspace.source import configure_registry, get_registry
 from app.services.auth.errors import AuthError
 from app.services.auth.google import GoogleConfig
 from app.services.auth.service import AuthService
+from app.services.integrations.hosts.github_permissions import explain
 from app.services.integrations.plugins import DbOptions, reseal
 from app.services.security import watch_deployments
 
@@ -165,6 +168,18 @@ def build(
         detail = {"code": exc.code, "detail": str(exc)} if exc.code else str(exc)
 
         return JSONResponse(status_code=exc.status, content={"detail": detail})
+
+    @app.exception_handler(PermissionMissing)
+    def _permission_missing(request: Request, exc: PermissionMissing):
+        slug = None
+        database, sealer = request.app.state.db, request.app.state.sealer
+
+        if database is not None:
+            with database.session() as session:
+                found = OAuthAppsReads(session, sealer).oauth_app("github")
+                slug = found.slug if found else None
+
+        return JSONResponse(status_code=400, content={"detail": explain(exc, slug)})
 
     @app.exception_handler(ActionPlatformError)
     def _platform_error(_, exc: ActionPlatformError):

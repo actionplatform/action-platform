@@ -12,8 +12,13 @@ from app.core.abc import HostProvider
 from app.core.shared.credentials import Credentials, OAuthApp
 from app.core.shared.http import http
 from app.services.integrations.hosts.access import AccessReport, Owner, Probe
+from app.services.integrations.hosts.github_permissions import (
+    ORGANIZATION_ONLY,
+    missing,
+    permissions_url,
+    problem,
+)
 from app.services.integrations.hosts.scopes import (
-    PERMISSION_RANK,
     permissions_for,
     scopes_for,
 )
@@ -29,6 +34,8 @@ MANIFEST_PERMISSIONS = {
     "members": "write",
     "statuses": "read",
     "organization_projects": "read",
+    "issues": "write",
+    "checks": "read",
 }
 MANIFEST_EVENTS = [
     "create",
@@ -39,6 +46,7 @@ MANIFEST_EVENTS = [
     "workflow_run",
 ]
 API_VERSION = "2022-11-28"
+HANDLED = {"administration", "contents", "actions", "members"}
 
 
 class GithubProvider(HostProvider):
@@ -229,7 +237,11 @@ class GithubProvider(HostProvider):
         for i in (listing or {}).get("installations", []):
             report.installations.append(self._installation(api, probe, i))
 
-        self._check(report, me["login"])
+        self._check(
+            report,
+            me["login"],
+            permissions_url(app_slug) if app_slug and report.installations else None,
+        )
 
         return report
 
@@ -263,7 +275,9 @@ class GithubProvider(HostProvider):
         )
 
     @staticmethod
-    def _check(report: AccessReport, login: str) -> None:
+    def _check(
+        report: AccessReport, login: str, settings_url: str | None = None
+    ) -> None:
         if not report.installations:
             report.problems.append(
                 f"The GitHub App is not installed on any account this token can see. Install it on {login} (or the organization that owns the repositories) with access to all repositories."
@@ -292,18 +306,21 @@ class GithubProvider(HostProvider):
                     f'{i.account}: organization permission "Members" is {members}; it must be "Read and write" to manage the organization\'s members and teams under Access. Change it in the app\'s Permissions & events, then accept the new permissions on the installation.'
                 )
 
-            for name, level in permissions_for("github", {}).items():
-                held = i.permissions.get(name, "none")
-
-                if (
+            needs = {
+                name: level
+                for name, level in permissions_for(
+                    "github", MANIFEST_PERMISSIONS
+                ).items()
+                if name not in HANDLED
+                and (
                     i.kind == "org"
-                    and PERMISSION_RANK.get(held, 0) < PERMISSION_RANK.get(level, 0)
-                    and PERMISSION_RANK.get(level, 0)
-                    > PERMISSION_RANK.get(MANIFEST_PERMISSIONS.get(name, ""), 0)
-                ):
-                    report.problems.append(
-                        f'{i.account}: permission "{name}" is {held}; a plugin on this platform needs "{level}". Add it in the app\'s Permissions & events, then accept the new permissions on the installation.'
-                    )
+                    or (name in MANIFEST_PERMISSIONS and name not in ORGANIZATION_ONLY)
+                )
+            }
+            lacking = missing(i.permissions, needs)
+
+            if lacking:
+                report.problems.append(problem(i.account, lacking, settings_url))
 
             if i.repositories != "all":
                 report.problems.append(

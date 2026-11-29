@@ -15,6 +15,7 @@ from email.message import Message
 from pathlib import Path
 from typing import Any, Protocol
 
+from action_platform.core import github_permissions
 from action_platform.core.exception import ProviderError
 from action_platform.core.security import destination
 
@@ -29,6 +30,17 @@ class RateLimited(ProviderError):
     def __init__(self, message: str, reset_at: datetime | None = None) -> None:
         super().__init__(message)
         self.reset_at = reset_at
+
+
+class PermissionMissing(ProviderError):
+    """GitHub refused with "Resource not accessible by integration": the App lacks `permission` at `level`."""
+
+    def __init__(
+        self, message: str, permission: str | None = None, level: str | None = None
+    ) -> None:
+        super().__init__(message)
+        self.permission = permission
+        self.level = level
 
 
 @dataclass(frozen=True)
@@ -191,11 +203,35 @@ def call(
                 limit.reset_at if limit else None,
             ) from e
 
+        if (
+            e.code == 403
+            and "resource not accessible by integration" in str(detail).lower()
+        ):
+            raise _not_permitted(method, url, str(detail)) from e
+
         error = Missing if e.code == 404 else ProviderError
 
         raise error(f"{method} {url} → {e.code}: {detail}") from e
     except urllib.error.URLError as e:
         raise ProviderError(f"cannot reach {url}: {e.reason}") from e
+
+
+def _not_permitted(method: str, url: str, detail: str) -> PermissionMissing:
+    needed = github_permissions.required(method, url)
+    head = f"{method} {url} → 403: {detail}."
+
+    if needed is None:
+        return PermissionMissing(
+            f"{head} The GitHub App lacks a permission this request needs."
+        )
+
+    name, level = needed
+
+    return PermissionMissing(
+        f"{head} The GitHub App lacks the {github_permissions.label(name, level)} permission.",
+        name,
+        level,
+    )
 
 
 def _observe(current: Transport, headers: Mapping[str, str] | Message) -> None:
