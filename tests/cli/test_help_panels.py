@@ -36,18 +36,22 @@ def test_every_command_sits_in_its_panel(panel, names):
     assert {name: found[name] for name in names} == {name: panel for name in names}
 
 
+def lines_of(out: str) -> list[str]:
+    return [line.strip().strip("│|").strip() for line in out.splitlines()]
+
+
 def test_the_help_lists_the_panels_and_their_commands_in_flow_order():
     out = CliRunner().invoke(app, ["--help"], terminal_width=120).output
-
-    positions = []
+    lines = lines_of(out)
+    at = 0
 
     for panel, names in PANELS.items():
-        positions.append(out.index(f"─ {panel} "))
-        starts = [out.index(f"│ {name} ", positions[-1]) for name in names]
+        at = next(i for i in range(at, len(lines)) if f" {panel} " in f" {lines[i]} ")
 
-        assert starts == sorted(starts)
-
-    assert positions == sorted(positions)
+        for name in names:
+            at = next(
+                i for i in range(at + 1, len(lines)) if lines[i].split(" ")[0] == name
+            )
 
 
 def test_the_git_hook_check_stays_out_of_the_help():
