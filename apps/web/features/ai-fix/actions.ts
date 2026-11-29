@@ -5,11 +5,11 @@ import { refreshProject } from "@/lib/revalidate";
 import { requireOrg } from "@/lib/session";
 import { v1, type AiFixKind, type AiFixQueuedRow, type AiFixRunRow } from "@/lib/v1";
 
-export async function startAiFix(projectId: string, appId: string, kind: AiFixKind, run?: number, job?: string): Promise<Result<AiFixQueuedRow>> {
+export async function startAiFix(projectId: string, appId: string, kind: AiFixKind, run?: number, job?: string, pullRequest?: number): Promise<Result<AiFixQueuedRow>> {
   const { session } = await requireOrg();
   if (!session.grants["app.flow"]) return { ok: false, error: "You do not have permission to open a pull request." };
   try {
-    return { ok: true, data: await v1.startAiFix(projectId, appId, { kind, run: run ?? null, job: job ?? "" }) };
+    return { ok: true, data: await v1.startAiFix(projectId, appId, { kind, run: run ?? null, job: job ?? "", pull_request: pullRequest ?? null }) };
   } catch (e) {
     return failed(e);
   }

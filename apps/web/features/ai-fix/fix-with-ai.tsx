@@ -22,7 +22,8 @@ const WHAT: Record<AiFixKind, string> = {
   ci_fix_ai: "this failed run, from its log",
 };
 
-function description(kind: AiFixKind, mode: Mode | null): string {
+function description(kind: AiFixKind, mode: Mode | null, pullRequest?: number): string {
+  if (pullRequest) return `The organization's AI agent works on what pull request #${pullRequest} leaves of ${WHAT[kind]}, reading and writing the app's files through the code host on that pull request's branch; nothing runs on the platform. No issue, branch or pull request is opened: it commits on the pull request, the app's CI tests it, and when CI fails the agent tries again, 3 attempts in all. It never merges or deploys.`;
   if (mode === "sandbox") return `The organization's AI agent works on ${WHAT[kind]}, in a sandbox on the platform's worker. The platform runs the app's tests on its changes and opens a pull request only when they pass. It never merges or deploys.`;
   if (mode === "ci") return `The organization's AI agent works on ${WHAT[kind]}, reading and writing the app's files through the code host; nothing runs on the platform. The platform opens an issue and a draft pull request, the app's CI tests it, and it is marked ready for review once CI is green. When CI fails the agent tries again, 3 attempts in all. It never merges or deploys.`;
   return `The organization's AI agent works on ${WHAT[kind]}. It never merges or deploys.`;
@@ -34,11 +35,12 @@ type Props = {
   kind: AiFixKind;
   run?: number;
   job?: string;
+  pullRequest?: number;
   appName?: string;
   size?: "sm" | "md";
 };
 
-export function FixWithAiButton({ projectId, appId, kind, run, job, appName, size }: Props) {
+export function FixWithAiButton({ projectId, appId, kind, run, job, pullRequest, appName, size }: Props) {
   const [open, setOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const [jobId, setJobId] = useState<string | null>(null);
@@ -70,7 +72,7 @@ export function FixWithAiButton({ projectId, appId, kind, run, job, appName, siz
     setJobId(null);
     setMode(null);
     setStopping(false);
-    const r = await call(() => startAiFix(projectId, appId, kind, run, job), (e) => ({ ok: false as const, error: e }));
+    const r = await call(() => startAiFix(projectId, appId, kind, run, job, pullRequest), (e) => ({ ok: false as const, error: e }));
     setStarting(false);
     if (!r.ok) { setError(r.error); return; }
     setMode(r.data.mode ?? null);
@@ -95,13 +97,13 @@ export function FixWithAiButton({ projectId, appId, kind, run, job, appName, siz
     <>
       <Button variant="outline" size={size} onClick={start} disabled={starting || running} aria-busy={starting || running || undefined}>
         <Sparkles className="size-4" strokeWidth={1.75} aria-hidden />
-        Fix with AI{appName && <span className="font-normal opacity-70"> · {appName}</span>}
+        Fix with AI{pullRequest ? ` on PR #${pullRequest}` : ""}{appName && <span className="font-normal opacity-70"> · {appName}</span>}
       </Button>
       <Dialog
         open={open}
         onClose={() => setOpen(false)}
         title="Fix with AI"
-        description={description(kind, shownMode)}
+        description={description(kind, shownMode, pullRequest)}
         className="max-w-3xl"
         footer={
           <>
