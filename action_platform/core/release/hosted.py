@@ -5,6 +5,7 @@ The files at the branch's head come from a `RepoView`; the version files are bum
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from action_platform.abc.source_host import ReadsRepository, WritesRepository
@@ -12,7 +13,9 @@ from action_platform.core.config import Config
 from action_platform.core.context import Context, Deferred
 from action_platform.core.exception import BranchProtected, ReleaseError
 from action_platform.core.files import CHANGELOG_FILE, LAST_VERSION_FILE
+from action_platform.core.flow.gitflow import Missing
 from action_platform.core.flow.hosted.remote import RemoteRefs
+from action_platform.core.flow.sync import BehindError, listed, stable_of
 from action_platform.core.release import changelog
 from action_platform.core.release.components import Component, resolve
 from action_platform.core.release.landing import (
@@ -26,6 +29,7 @@ from action_platform.core.release.release import (
     STABLE_BRANCHES,
     ReleasePlan,
     Releaser,
+    synced_from,
 )
 from action_platform.core.release.versioning import Version, VersionFiles
 from action_platform.core.repo_view import RepoView
@@ -51,6 +55,7 @@ class HostReleaser(Releaser):
         repo: str,
         head: Head,
         files: RepoView,
+        behind: Callable[[str, str], list[Missing]] | None = None,
     ) -> None:
         if config.source_host is None:
             raise ReleaseError("a release through the host needs [source_host]")
@@ -62,6 +67,7 @@ class HostReleaser(Releaser):
         self.name = repo
         self.head = head
         self.files = files
+        self.behind = behind
         self.pull_request: str | None = None
 
     def context(
@@ -146,6 +152,9 @@ class HostReleaser(Releaser):
         if tag in self.head.tags:
             raise ReleaseError(f"tag {tag} already exists")
 
+        if synced_from(self.head.branch):
+            self._synced(self.head.branch)
+
         since = self.since(comp)
         rows = (
             self.reader.compare(self.name, self.head.tags[since], self.head.sha)
@@ -168,6 +177,22 @@ class HostReleaser(Releaser):
             else None,
             since=since,
         )
+
+    def _synced(self, base: str) -> None:
+        """Refuse when the stable branch has commits `base` lacks: `behind` answers which; without it, the commits but merges the host's compare lists."""
+        stable = stable_of(self.head.refs.branches) if self.head.refs else None
+
+        if stable is None:
+            return
+
+        missing = (
+            self.behind(base, stable)
+            if self.behind
+            else listed(self.reader, self.name, self.head.sha, stable)
+        )
+
+        if missing:
+            raise BehindError(base, stable, missing)
 
     def apply(self, plan: ReleasePlan) -> Context:
         ctx = self.context(component=plan.component)

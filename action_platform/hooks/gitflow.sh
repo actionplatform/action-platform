@@ -58,6 +58,12 @@ gitflow_target() {
   local default="${AP_DEFAULT_BRANCH:-main}"
   local has_develop="${AP_HAS_DEVELOP:-true}"
   local allowed=""
+  case "$head" in
+    chore/sync-*)
+      if [ "$has_develop" = "true" ] && [ "$base" = "develop" ]; then return 0; fi
+      echo "::error::'$head' may not merge into '$base' (allowed: $([ "$has_develop" = "true" ] && echo develop || echo none)) — a sync branch brings the stable branch back into develop" >&2
+      return 1 ;;
+  esac
   case "$kind" in
     feature|bugfix|chore|docs|refactor|test|ci|perf)
       if [ "$has_develop" = "true" ]; then allowed="develop"; else allowed="$default"; fi ;;

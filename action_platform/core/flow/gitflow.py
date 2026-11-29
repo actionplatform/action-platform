@@ -41,6 +41,15 @@ PROMOTION_MERGE = "merge"
 BRANCH_RE = re.compile(r"^(?P<kind>[a-z]+)/[A-Za-z0-9][A-Za-z0-9._-]*$")
 COMMIT_RE = re.compile(r"^(?P<type>[a-z]+)(\([a-z0-9._/-]+\))?!?: .+")
 RELEASE_RE = re.compile(r"^(chore\(release\): |chore\(platform\): |chore: bootstrap)")
+SYNC_KIND = "chore"
+SYNC_PREFIX = "sync-"
+STABLE = ("main", "master")
+
+
+@dataclass
+class Missing:
+    sha: str
+    subject: str
 
 
 @dataclass
@@ -48,6 +57,8 @@ class Report:
     branch: str
     problems: list[str] = field(default_factory=list)
     checked_commits: int = 0
+    stable: str | None = None
+    behind: list[Missing] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -81,6 +92,19 @@ class Rules:
             return match.group("kind")
 
         return None
+
+    def is_sync(self, branch: str) -> bool:
+        """Whether `branch` is a sync branch: cut from the stable branch to bring it back into develop."""
+        return self.kind_of(branch) == SYNC_KIND and branch.startswith(
+            f"{SYNC_KIND}/{SYNC_PREFIX}"
+        )
+
+    def sync_branch(self, stable: str, ref: str) -> str:
+        code = re.sub(r"[^A-Za-z0-9._-]+", "-", f"{SYNC_PREFIX}{stable}-{ref}").strip(
+            "-."
+        )
+
+        return f"{SYNC_KIND}/{code}"
 
     def check_branch(self, branch: str) -> str | None:
         if branch in self.protected or self.kind_of(branch):
@@ -116,6 +140,9 @@ class Rules:
     def allowed_targets(self, head: str, default: str, has_develop: bool) -> set[str]:
         kind = self.kind_of(head)
 
+        if self.is_sync(head):
+            return {"develop"} if has_develop else set()
+
         if kind in self.develop_based:
             return {"develop"} if has_develop else {default}
 
@@ -138,7 +165,11 @@ class Rules:
         return f"'{head}' may not merge into '{base}' (allowed: {', '.join(sorted(allowed)) or 'none'})"
 
     def promotes(self, head: str) -> bool:
-        return head == "develop" or self.kind_of(head) in {"release", "hotfix"}
+        return (
+            head == "develop"
+            or self.kind_of(head) in {"release", "hotfix"}
+            or self.is_sync(head)
+        )
 
     def merge_methods(self) -> dict[str, str]:
         """The method each branch kind (and develop) is merged with when `[gitflow.merge]` does not say."""
@@ -148,6 +179,10 @@ class Rules:
         } | {"develop": PROMOTION_MERGE}
 
     def merge_method(self, head: str, configured: dict[str, str] | None = None) -> str:
+        """A sync branch is always merged with a merge commit: squashing or rebasing it would leave the stable branch's commits unreachable from develop."""
+        if self.is_sync(head):
+            return PROMOTION_MERGE
+
         methods = self.merge_methods() | (configured or {})
         key = "develop" if head == "develop" else self.kind_of(head) or ""
 
@@ -164,6 +199,14 @@ def kind_of(branch: str) -> str | None:
 
 def check_branch(branch: str) -> str | None:
     return current().check_branch(branch)
+
+
+def is_sync(branch: str) -> bool:
+    return current().is_sync(branch)
+
+
+def sync_branch(stable: str, ref: str) -> str:
+    return current().sync_branch(stable, ref)
 
 
 def check_commit(message: str) -> str | None:

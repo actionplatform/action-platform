@@ -49,7 +49,10 @@ class RemoteAuditTest(unittest.TestCase):
 
         self.assertEqual(report.checked_commits, 2)
         self.assertEqual(len(report.problems), 1)
-        self.assertEqual(reader.asked, [("compare", "develop", "feature/7-x")])
+        self.assertEqual(
+            reader.asked,
+            [("compare", "develop", "feature/7-x"), ("compare", "develop", "master")],
+        )
 
     def test_a_badly_named_branch_without_a_base_is_one_problem(self):
         report = audit(Reader(), "acme/x", "wip", RemoteRefs(branches={"wip": "w"}), [])
@@ -87,3 +90,37 @@ class RemoteAuditTest(unittest.TestCase):
 
         self.assertEqual(report.checked_commits, 0)
         self.assertTrue(report.ok)
+
+    def test_develop_behind_the_stable_branch_lists_its_commits(self):
+        reader = Reader(
+            {
+                ("develop", "master"): [
+                    c("9", "fix(auth): expiry"),
+                    c("8", "Merge pull request #3 from acme/hotfix/3"),
+                ]
+            }
+        )
+        report = audit(reader, "acme/x", "feature/7-x", REFS, TAGS)
+
+        self.assertEqual(report.stable, "master")
+        self.assertEqual([m.subject for m in report.behind], ["fix(auth): expiry"])
+        self.assertTrue(report.ok)
+
+    def test_behind_answers_which_commits_develop_lacks(self):
+        asked = []
+        report = audit(
+            Reader(),
+            "acme/x",
+            "develop",
+            REFS,
+            [],
+            behind=lambda base, stable: asked.append((base, stable)) or [],
+        )
+
+        self.assertEqual((asked, report.behind), ([("develop", "master")], []))
+
+    def test_without_develop_nothing_is_behind(self):
+        refs = RemoteRefs(branches={"main": "m", "feature/7-x": "f"})
+        report = audit(Reader(), "acme/x", "feature/7-x", refs, [])
+
+        self.assertEqual((report.stable, report.behind), (None, []))

@@ -59,11 +59,18 @@ class AppDetail(BaseModel):
     snapshot_at: UtcDateTime | None = None
 
 
+class MissingCommit(BaseModel):
+    sha: str
+    subject: str
+
+
 class GitflowReport(BaseModel):
     branch: str
     problems: list[str]
     checked_commits: int
     ok: bool
+    stable: str | None = None
+    behind: list[MissingCommit] = []
 
 
 class Commit(BaseModel):

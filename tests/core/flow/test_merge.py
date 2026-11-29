@@ -120,6 +120,27 @@ class MergePlanTest(unittest.TestCase):
                 self.assertEqual(found.method, "merge")
                 self.assertTrue(found.ok, found.problems)
 
+    def test_a_sync_branch_is_checked_for_what_it_adds_to_the_stable_branch(self):
+        reader = Reader()
+        found = plan(
+            reader,
+            "acme/x",
+            pr(head="chore/sync-main-1.2.3"),
+            REFS,
+            {"chore": "squash"},
+        )
+
+        self.assertTrue(found.ok, found.problems)
+        self.assertEqual(found.method, "merge")
+        self.assertEqual(reader.asked, [("main", "0123456789abcdef")])
+
+    def test_a_sync_branch_into_the_stable_branch_is_refused(self):
+        found = plan(
+            Reader(), "acme/x", pr(head="chore/sync-main-1.2.3", base="main"), REFS
+        )
+
+        self.assertTrue(any("may not merge into 'main'" in p for p in found.problems))
+
     def test_the_configured_method_wins_per_kind(self):
         found = plan(Reader(), "acme/x", pr(), REFS, {"feature": "rebase"})
 

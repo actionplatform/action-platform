@@ -81,6 +81,7 @@ def _gitflow(
     refs: RemoteRefs,
     found: MergePlan,
 ) -> list[str]:
+    """The branch rules, then the Conventional Commit of every commit the base lacks; a sync branch is checked only for what it adds to the stable branch, whose commits passed on their way there."""
     problems = [
         p
         for p in (
@@ -94,7 +95,12 @@ def _gitflow(
         )
         if p
     ]
-    commits = reader.compare(repo, pr.base, pr.sha)
+    since = (
+        refs.default_branch
+        if rules.is_sync(pr.head) and refs.default_branch
+        else pr.base
+    )
+    commits = reader.compare(repo, since, pr.sha)
     found.checked_commits = len(commits)
 
     return problems + [p for p in (rules.check_commit(c.subject) for c in commits) if p]

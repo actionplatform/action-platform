@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from action_platform.abc.source_host import ReadsRepository
 from action_platform.core.context import CommitRow, TagRow
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.flow import gitflow as rules
+from action_platform.core.flow.gitflow import Missing
 from action_platform.core.flow.hosted.remote import RemoteRefs
+from action_platform.core.flow.sync import listed, stable_of
 
 BASES = ("develop", "main", "master")
 PAGE = 100
@@ -18,8 +22,9 @@ def audit(
     branch: str,
     refs: RemoteRefs,
     tags: list[TagRow],
+    behind: Callable[[str, str], list[Missing]] | None = None,
 ) -> rules.Report:
-    """On a work branch, what it has that its base does not; on a protected branch, what came after the latest tag and after the commit that added platform.toml."""
+    """On a work branch, what it has that its base does not; on a protected branch, what came after the latest tag and after the commit that added platform.toml. With a develop branch, what the stable branch has that develop lacks: `behind` answers it, else the host's compare without merge commits."""
     report = rules.Report(branch=branch)
     problem = rules.check_branch(branch)
 
@@ -39,6 +44,16 @@ def audit(
 
         if problem:
             report.problems.append(problem)
+
+    stable = stable_of(refs.branches) if "develop" in refs.branches else None
+
+    if stable:
+        report.stable = stable
+        report.behind = (
+            behind("develop", stable)
+            if behind
+            else listed(reader, repo, "develop", stable)
+        )
 
     return report
 

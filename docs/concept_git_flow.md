@@ -42,6 +42,7 @@ gitGraph
 | `hotfix/<code>` | `main` | `main` and `develop` | `X.Y.Z-rc.N` until merged |
 | `support/<code>` | `main` | — (no pull request target) | `X.Y.Z-rc.N` |
 | `develop` | — | `main` | `X.Y.Z-rc.N` pre-release |
+| `chore/sync-<main>-<version or sha>` | `main` / `master` | `develop` only, with a merge commit | — |
 | `main` / `master` | — | — | stable `X.Y.Z` → PyPI / npm / … |
 
 Rules the hooks, CI and the code host apply: branch names are `<kind>/<code>[-slug]`; commits are [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/); no direct commits on `main`, `master` or `develop` except `chore(release):`, `chore(platform):` and the bootstrap commit; a pull request may only target what the table allows.
@@ -55,6 +56,15 @@ action-platform pr                          # target and body from the rules and
 action-platform pr                          # run again: the audit, then the new commits pushed to the pull request already open
 action-platform release patch               # rc off main, stable on main
 ```
+
+## Keeping develop in sync
+
+A `release/…` or `hotfix/…` branch merged into `main` must also reach `develop`; otherwise the next release cut from `develop` undoes it. The branch that brings it back is `chore/sync-<main>-<version or sha>` (`chore/sync-master-0.69.0`), cut from the stable branch: the rules let it target `develop` and nothing else (no target at all in a repository without `develop`), it is always merged with a merge commit whatever `[gitflow.merge]` says, and its git-flow check looks only at the commits it adds to the stable branch.
+
+What counts as missing: the commits of `main`/`master` whose change `develop` does not hold. Nothing is missing when merging the stable branch into `develop` would leave `develop`'s files as they are; otherwise a commit is missing when it is not on `develop` and no commit of `develop` carries the same patch (`git patch-id`), so a hotfix squashed or cherry-picked into `develop` counts as there. Merge commits and commits without content (an empty `chore(release):`) are never listed.
+
+- The audit (`action-platform gitflow`, `gitflow_audit`) prints `develop behind <main>: N commit(s)` with their subjects, from the last fetch; it does not fail on it.
+- A release from any branch but `main`, `master` or `support/*` is refused while that branch lacks a commit of the stable branch, and the refusal lists them (up to 20): `action-platform release` compares against `origin/<main>` after fetching it.
 
 ## Pushing commits made on your machine
 

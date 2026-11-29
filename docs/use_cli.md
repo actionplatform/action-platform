@@ -43,7 +43,7 @@ action-platform branch feature 42 login           # develop (or main) → pull �
 action-platform branch hotfix PROJ-7              # from main/master
 action-platform branch feature 42 login --from origin/develop   # create it from <base> or origin/<base>, without checking the base out
 action-platform branch feature 42 login --worktree ../wt-42     # create it in a new git worktree; the current checkout stays as it is
-action-platform gitflow [--install-hooks]         # audit current branch + commits
+action-platform gitflow [--install-hooks]         # audit current branch + commits; with a develop branch, also what develop lacks of main/master
 action-platform pr [--draft] [--dry-run]          # pull request: target from the rules, body from the commits
 action-platform pr [--body text]                  # again on a branch with an open pull request: pushes the new commits (never forced), reports it; --body replaces its description
 action-platform push [files…] -m "fix(deps): relock" [--pr] [--body text]  # commit the named files, audit, push; through the platform when logged in (a `push` job), --local with this machine's git credentials
@@ -68,7 +68,7 @@ action-platform logs <job-id> [--follow]                  # on the hosted platfo
 action-platform deploy-record <target> <version> [--stage|--scope s] [--url u] [--failed] [--app id|name]   # on the hosted platform: write down a delivery made outside it
 ```
 
-`release` plans first (refuses a dirty tree, an existing version or tag), then bumps `LAST_VERSION`, prepends `CHANGELOG.md`, syncs `pyproject.toml` / `package.json` / `Cargo.toml` / `composer.json` / `pom.xml`, `__version__` and version constants, commits `chore(release): X.Y.Z`, tags, pushes, publishes the release on the source host and triggers CI runners. A push the remote refuses undoes the commit and the tag. Off `main`/`master` the version is `X.Y.Z-rc.N`. `--component <name>` releases one [component](concept_releases.md).
+`release` plans first (refuses a dirty tree, an existing version or tag), then bumps `LAST_VERSION`, prepends `CHANGELOG.md`, syncs `pyproject.toml` / `package.json` / `Cargo.toml` / `composer.json` / `pom.xml`, `__version__` and version constants, commits `chore(release): X.Y.Z`, tags, pushes, publishes the release on the source host and triggers CI runners. A push the remote refuses undoes the commit and the tag. Off `main`/`master` the version is `X.Y.Z-rc.N`. `--component <name>` releases one [component](concept_releases.md). Off `main`/`master` (except `support/*`) it first fetches the stable branch from origin and refuses when the branch lacks any of its changes, listing the missing commits — see [Keeping develop in sync](concept_git_flow.md#keeping-develop-in-sync).
 
 `--scope` defaults to `prod` on `main`/`master` and `dev` on any other branch; `--stage` is the same option. The scope must be one of the `[[scopes]]` in `platform.toml`.
 

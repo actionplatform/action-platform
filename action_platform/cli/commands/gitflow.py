@@ -49,6 +49,14 @@ def run(
         f"branch [bold]{report.branch}[/bold], {report.checked_commits} commit(s) checked"
     )
 
+    if report.behind:
+        console.print(
+            f"[yellow]develop behind {report.stable}: {len(report.behind)} commit(s)[/yellow]"
+        )
+
+        for missing in report.behind:
+            console.print(f"  {missing.sha[:7]} {missing.subject}")
+
     if report.ok:
         console.print("[green]git-flow ok[/green]")
         return
