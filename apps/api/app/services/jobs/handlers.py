@@ -857,6 +857,7 @@ class JobHandlers:
                 code=body.get("code") or "platform",
                 dry_run=bool(body.get("dry_run", True)),
             ),
+            dict(body.get("overrides") or {}),
         )
 
 

@@ -85,10 +85,11 @@ class Adoption:
         if not apps:
             raise Invalid("no app to install on")
 
-        ci = request.get("ci")
+        overrides = request.get("overrides") or {}
 
-        if ci and ci not in CI_FILES:
-            raise Invalid(f"unknown ci: {ci} (available: {', '.join(CI_FILES)})")
+        for ci in [request.get("ci"), *(o.get("ci") for o in overrides.values())]:
+            if ci and ci not in CI_FILES:
+                raise Invalid(f"unknown ci: {ci} (available: {', '.join(CI_FILES)})")
 
         try:
             branch_name("chore", request.get("code") or "")

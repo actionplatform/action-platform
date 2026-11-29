@@ -3302,6 +3302,12 @@ export interface components {
             name: string;
             pushed: boolean;
         };
+        AppInstall: {
+            app_id: string;
+            type?: string | null;
+            language?: string | null;
+            ci?: string | null;
+        };
         AppMeta: {
             name: string;
             type?: string | null;
@@ -4536,7 +4542,7 @@ export interface components {
             plugins: components["schemas"]["PluginRow"][];
         };
         ProjectInstallRequest: {
-            apps: string[];
+            apps: (string | components["schemas"]["AppInstall"])[];
             type: string;
             ci?: string | null;
             language?: string | null;
