@@ -169,7 +169,7 @@ Names take letters, digits, `-` and `_`; `plugins`, `workspaces` and `hooks` are
 | `ACTION_PLATFORM_PLUGINS_INDEX` | the plugin index `plugin search` and `plugin install` read |
 | `ACTION_PLATFORM_GIT_HOSTS` | hosts that may be cloned from ([self-hosting › environment](start_self_hosting.md#environment)) |
 | `AP_HOME` (else `XDG_CONFIG_HOME`) | parent of the CLI's `action-platform/` config directory; without either it is `~/.action-platform` |
-| `AP_WORKSPACES` | where the API and the worker keep their clones |
+| `AP_WORKSPACES` | where older versions kept a clone per app; the worker empties it on start |
 | `AP_PROFILE` | the CLI's credentials and plugin settings under `~/.action-platform/<profile>` (same as `--profile`) |
 | `AP_SERVER`, `AP_TOKEN` | use this platform and token instead of the credentials file |
 | `AP_GIT_AUTHOR_NAME`, `AP_GIT_AUTHOR_EMAIL` | identity for commits when the request carries none (default `Action Platform <cloud@actionplatform.io>`) |

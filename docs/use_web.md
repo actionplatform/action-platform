@@ -111,7 +111,7 @@ The current branch card shows the latest imported CI run on the branch the app i
 
 ### Sync
 
-Fetches the remote and rebuilds the clone on the branch the app is on — the remote is the only source of truth. A branch deleted on the remote (its pull request merged) sends the app back to the default branch. Every request refreshes a stale clone on its own; **Sync** forces it now. Releases and pull requests are then copied from the code host in the background, so they may take a moment to appear.
+Reads the app again from its code host, without a clone. Without host access it reads only the branches and tags (`git ls-remote`). A branch deleted on the remote (its pull request merged) sends the app back to the default branch. Releases and pull requests are then copied from the code host in the background, so they may take a moment to appear.
 
 ### Releases
 
