@@ -30,4 +30,5 @@ class ReleasePreview(BaseModel):
     branch: str
     prerelease: bool
     dry_run: bool
+    steps: list[str] = []
     pull_request: str | None = None

@@ -1,0 +1,123 @@
+"""action_platform.providers.source — what a branch's rules ask of a release merge, and the release branch removed after."""
+
+from __future__ import annotations
+
+import unittest
+from unittest import mock
+
+from action_platform.abc.source_host import LandsPullRequests
+from action_platform.providers.source import rest
+from action_platform.providers.source.bitbucket import SourceBitbucket
+from action_platform.providers.source.github import SourceGithub
+from action_platform.providers.source.gitlab import SourceGitlab
+
+PULL = {
+    "number": 7,
+    "state": "open",
+    "merged": False,
+    "draft": False,
+    "mergeable_state": "blocked",
+    "head": {"sha": "h1"},
+    "base": {"ref": "main"},
+}
+RULES = [
+    {
+        "type": "required_status_checks",
+        "parameters": {"required_status_checks": [{"context": "test"}]},
+    },
+    {"type": "pull_request", "parameters": {"required_approving_review_count": 0}},
+]
+
+
+class GithubLandingTest(unittest.TestCase):
+    def setUp(self):
+        self.host = SourceGithub(repo="acme/x", token="ghp")
+        self.calls: list[tuple] = []
+        self.answers: dict[str, object] = {
+            "/rules/branches/main": RULES,
+            "/branches/main/protection": rest.Missing("404"),
+            "/pulls/7": PULL,
+            "/commits/h1/check-runs?per_page=100": {
+                "check_runs": [{"name": "test", "status": "in_progress"}]
+            },
+            "/commits/h1/status": {"statuses": []},
+            "": {"allow_merge_commit": False, "allow_squash_merge": True},
+            "/pulls/7/merge": {"sha": "m1"},
+        }
+
+    def call(self, method, url, headers, body=None, ok=(200, 201, 204)):
+        path = url.split("/repos/acme/x")[1]
+        self.calls.append((method, path, body))
+        found = self.answers.get(path, {})
+
+        if isinstance(found, Exception):
+            raise found
+
+        return found
+
+    def test_it_lands_pull_requests(self):
+        self.assertIsInstance(self.host, LandsPullRequests)
+        self.assertNotIsInstance(
+            SourceBitbucket(repo="acme/x", token="t"), LandsPullRequests
+        )
+
+    def test_reviews_and_code_owners_are_what_it_cannot_give(self):
+        self.answers["/rules/branches/main"] = [
+            {
+                "type": "pull_request",
+                "parameters": {
+                    "required_approving_review_count": 2,
+                    "require_code_owner_review": True,
+                },
+            }
+        ]
+
+        with mock.patch.object(rest, "call", self.call):
+            missing = self.host.merge_rules("main")
+
+        self.assertEqual(missing, ["2 approving review(s)", "a code owner review"])
+
+    def test_checks_alone_ask_nothing_it_cannot_give(self):
+        with mock.patch.object(rest, "call", self.call):
+            self.assertEqual(self.host.merge_rules("main"), [])
+
+    def test_classic_protection_reviews_count_too(self):
+        self.answers["/rules/branches/main"] = []
+        self.answers["/branches/main/protection"] = {
+            "required_pull_request_reviews": {"required_approving_review_count": 1}
+        }
+
+        with mock.patch.object(rest, "call", self.call):
+            self.assertEqual(self.host.merge_rules("main"), ["1 approving review(s)"])
+
+    def test_a_branch_already_gone_is_not_an_error(self):
+        self.answers["/git/refs/heads/release/1.0.0"] = rest.Missing("404")
+
+        with mock.patch.object(rest, "call", self.call):
+            self.host.delete_branch("release/1.0.0")
+
+        self.assertEqual(
+            self.calls[-1][:2], ("DELETE", "/git/refs/heads/release/1.0.0")
+        )
+
+
+class GitlabLandingTest(unittest.TestCase):
+    def setUp(self):
+        self.host = SourceGitlab(repo="acme/x", token="glpat")
+        self.calls: list[tuple] = []
+        self.answers: dict[str, object] = {}
+
+    def call(self, method, url, headers, body=None, ok=(200, 201, 204)):
+        path = url.split("/projects/acme%2Fx")[1]
+        self.calls.append((method, path, body))
+
+        return self.answers.get(path, {})
+
+    def test_required_approvals_are_what_it_cannot_give(self):
+        self.answers["/approval_rules"] = [
+            {"approvals_required": 1, "protected_branches": []},
+            {"approvals_required": 3, "protected_branches": [{"name": "develop"}]},
+        ]
+
+        with mock.patch.object(rest, "call", self.call):
+            self.assertEqual(self.host.merge_rules("main"), ["1 approval(s)"])

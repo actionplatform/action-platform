@@ -55,7 +55,7 @@ def register(mcp: Any, remote: Remote) -> None:
         branch: Annotated[
             str | None,
             Field(
-                description="Release from this branch instead of the current one; the clone must be clean. main/master cut a stable version, anything else an rc"
+                description="Release from this branch instead of the app's default branch. main/master cut a stable version, anything else an rc"
             ),
         ] = None,
         component: Annotated[
@@ -67,11 +67,17 @@ def register(mcp: Any, remote: Remote) -> None:
     ) -> schemas.ReleasePreview | schemas.JobQueued:
         """Bump, changelog, tag and publish a release on the platform.
 
-        Defaults to a dry run: show `next`, `branch` and `prerelease`, then
-        call again with dry_run=false. Stable versions come only from
-        main/master; any other branch produces X.Y.Z-rc.N. A release runs
-        as a job on the platform's worker and is followed until it ends;
-        one still running after 15 minutes answers with its job id.
+        Defaults to a dry run: show `next`, `branch`, `prerelease` and
+        `steps`, then call again with dry_run=false. Stable versions come
+        only from main/master; any other branch produces X.Y.Z-rc.N. On
+        main, master or develop nothing is pushed to the branch: the bump is
+        committed on release/X.Y.Z, a pull request is opened, its
+        checks are awaited, the host merges it, and the merge commit is
+        tagged and published; a branch whose rules need approving reviews is
+        refused with the reason. A release runs as a job on the platform's
+        worker and is followed until it ends; one still running after 15
+        minutes (waiting on checks) answers with its job id for job_status
+        and job_logs.
         """
         return remote.release(id, level, dry_run, branch, component)
 

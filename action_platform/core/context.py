@@ -267,6 +267,8 @@ class Context:
     identity: Callable[[str], str] | None = None
     observed: bool = False
     files: RepoView | None = None
+    steps: list[str] = field(default_factory=list)
+    pull_request: str = ""
 
     def __post_init__(self) -> None:
         root = self.__dict__.get("_repo_root")

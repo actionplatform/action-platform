@@ -21,6 +21,8 @@ class ReleaseCredentialsTest(unittest.TestCase):
                 next_version="1.0.1",
                 changelog="",
                 branch="main",
+                steps=[],
+                pull_request="",
             )
 
             yield SimpleNamespace(release=lambda **_: context)

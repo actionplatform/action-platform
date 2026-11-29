@@ -586,65 +586,47 @@ class GithubProtectionTest(GateCase):
         self.assertIn("403", state["error"])
         build.return_value.apply.assert_not_called()
 
-    def release(self, state: dict):
-        from app.core.db.models import App, AppProtection
+    def test_a_release_on_a_protected_repository_keeps_the_user_token(self):
+        from app.core.db.models import AppProtection
         from app.repositories.workspace.source import get_registry
-        from app.schemas import ReleaseRequest, SourceCredentials
-        from app.services.jobs.context import JobContext
         from app.services.jobs.handlers import JobHandlers
 
-        handlers = JobHandlers(self.app.state.db, self.app.state.sealer, get_registry())
-        with self.app.state.db.session() as s:
-            app = s.get(App, "a1")
-            s.expunge(app)
-        ctx = JobContext(None, app, {}, {"registry_id": self.registry_id})
-        request = ReleaseRequest(
-            level="patch",
-            dry_run=False,
-            credentials=SourceCredentials(kind="github", token="ghu_user"),
-        )
-        untouched = handlers._as_platform(ctx, request)
-
-        with self.app.state.db.session() as s:
-            s.add(AppProtection(app_id="a1", state=json.dumps(state), enforced=True))
-
-        return untouched, handlers, ctx, request
-
-    def test_release_on_a_protected_repository_pushes_as_the_app(self):
         self.store_app()
-        installation = Installation(
-            "77", "acme", True, {"administration": "write", "contents": "write"}
-        )
-        untouched, handlers, ctx, request = self.release({"active": True})
+
+        with self.app.state.db.session() as s:
+            s.add(
+                AppProtection(
+                    app_id="a1", state=json.dumps({"active": True}), enforced=True
+                )
+            )
+
+        handlers = JobHandlers(self.app.state.db, self.app.state.sealer, get_registry())
+        seen = []
+
+        def release(service, id, request):
+            seen.append(request.credentials.token)
+
+            return {"current": "1.0.0", "next": "1.0.1"}
 
         with (
-            mock.patch.object(GithubApp, "installation", return_value=installation),
-            mock.patch.object(
-                GithubApp, "token", return_value="ghs_installation"
-            ) as token,
+            mock.patch("app.services.jobs.handlers.ReleasesService.release", release),
+            mock.patch.object(GithubApp, "token") as token,
         ):
-            swapped = handlers._as_platform(ctx, request)
+            handlers.release(
+                {
+                    "registry_id": self.registry_id,
+                    "app_id": "a1",
+                    "path": "jobs",
+                    "body": {
+                        "level": "patch",
+                        "dry_run": True,
+                        "credentials": {"kind": "github", "token": "ghu_user"},
+                    },
+                }
+            )
 
-        self.assertEqual(untouched.credentials.token, "ghu_user")
-        self.assertEqual(swapped.credentials.token, "ghs_installation")
-        self.assertEqual(swapped.credentials.username, "x-access-token")
-        self.assertEqual(token.call_args.args[0], "acme/demo")
-
-    def test_release_refuses_when_active_rules_and_no_app_to_push_as(self):
-        from action_platform.core.exception import ProviderError
-
-        self.store_app(key=None)
-        _, handlers, ctx, request = self.release({"active": True})
-
-        with self.assertRaisesRegex(ProviderError, "private key"):
-            handlers._as_platform(ctx, request)
-
-    def test_release_without_rules_on_the_host_keeps_the_user_token(self):
-        _, handlers, ctx, request = self.release({"active": False})
-
-        self.assertEqual(
-            handlers._as_platform(ctx, request).credentials.token, "ghu_user"
-        )
+        self.assertEqual(seen, ["ghu_user"])
+        token.assert_not_called()
 
 
 class GithubAppTest(unittest.TestCase):

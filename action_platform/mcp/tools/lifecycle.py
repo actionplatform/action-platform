@@ -71,9 +71,15 @@ def register(mcp: Any) -> None:
     ) -> schemas.ReleasePlan:
         """Bump version, write CHANGELOG, tag, push and publish a release.
 
-        Defaults to a dry run. Show the user the next version and changelog,
-        then call again with dry_run=false to publish. Off main/master the
-        version becomes X.Y.Z-rc.N and the release is marked pre-release.
+        Defaults to a dry run. Show the user the next version, the changelog
+        and `steps`, then call again with dry_run=false to publish. On
+        main, master or develop nothing is pushed to the branch: the bump is
+        committed on release/X.Y.Z, a pull request is opened, its
+        checks are awaited, the host merges it, and the merge commit is
+        tagged and published. A branch whose rules need approving reviews is
+        refused with the reason. Off main/master the version becomes
+        X.Y.Z-rc.N, committed on that branch, and the release is marked
+        pre-release.
         """
         ctx = _tool(project).release(level=level, dry_run=dry_run, component=component)
 
@@ -82,6 +88,8 @@ def register(mcp: Any) -> None:
             "next": ctx.next_version,
             "changelog": ctx.changelog,
             "dry_run": dry_run,
+            "steps": ctx.steps,
+            "pull_request": ctx.pull_request or None,
         }
 
     @tool(mcp, annotations=READ_ONLY)

@@ -66,6 +66,7 @@ class GitIdentityTest(ApiCase):
             json={
                 "level": "patch",
                 "dry_run": False,
+                "branch": "feature/1",
                 "credentials": {
                     "kind": "github",
                     "token": "x",
@@ -77,7 +78,8 @@ class GitIdentityTest(ApiCase):
 
         self.assertEqual(res.status_code, 200, res.text)
         self.assertEqual(
-            git(self.repo, "log", "-1", "--format=%an <%ae>"), "Ada <ada@example.com>"
+            git(self.repo, "log", "-1", "--format=%an <%ae>", "feature/1"),
+            "Ada <ada@example.com>",
         )
 
 
@@ -85,18 +87,21 @@ class ReleasePushTest(ApiCase):
     def test_a_rejected_push_publishes_nothing(self):
         id = self.add_app()
         root = self.workspaces / id
-        before = git(self.repo, "rev-parse", "HEAD")
-        git(self.repo, "config", "receive.denyCurrentBranch", "refuse")
+        before = git(self.repo, "rev-parse", "feature/1")
+        hook = self.repo / ".git" / "hooks" / "pre-receive"
+        hook.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+        hook.chmod(0o755)
 
         res = self.client.post(
-            f"/api/apps/{id}/release", json={"level": "patch", "dry_run": False}
+            f"/api/apps/{id}/release",
+            json={"level": "patch", "dry_run": False, "branch": "feature/1"},
         )
 
         self.assertEqual(res.status_code, 400, res.text)
         self.assertIn("nothing was published", res.json()["detail"])
-        self.assertEqual(git(self.repo, "rev-parse", "HEAD"), before)
-        self.assertNotIn("v1.2.4", git(self.repo, "tag"))
-        self.assertNotIn("v1.2.4", git(root, "tag"))
+        self.assertEqual(git(self.repo, "rev-parse", "feature/1"), before)
+        self.assertNotIn("v1.2.4-rc.1", git(self.repo, "tag"))
+        self.assertNotIn("v1.2.4-rc.1", git(root, "tag"))
 
     def test_the_release_is_cut_from_the_remote_head_not_the_workspace(self):
         from action_platform.providers.source.github import SourceGithub
@@ -105,18 +110,40 @@ class ReleasePushTest(ApiCase):
         git(self.repo, "config", "receive.denyCurrentBranch", "updateInstead")
         id = self.add_app()
         root = self.workspaces / id
+        git(self.repo, "checkout", "-q", "feature/1")
         (self.repo / "b.txt").write_text("b", encoding="utf-8")
         git(self.repo, "add", "b.txt")
         git(self.repo, "commit", "-qm", "feat: add b")
+        git(self.repo, "checkout", "-q", "main")
+
+        res = self.client.post(
+            f"/api/apps/{id}/release",
+            json={"level": "patch", "dry_run": False, "branch": "feature/1"},
+        )
+
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(res.json()["next"], "1.2.4-rc.1")
+        self.assertFalse((root / "b.txt").exists())
+        self.assertEqual(
+            git(self.repo, "log", "-1", "--format=%s", "feature/1"),
+            "chore(release): 1.2.4-rc.1",
+        )
+        self.assertIn("v1.2.4-rc.1", git(self.repo, "tag"))
+
+    def test_main_is_refused_before_anything_when_its_rules_need_reviews(self):
+        from action_platform.providers.source.github import SourceGithub
+
+        self.patch(
+            SourceGithub, "merge_rules", lambda *a, **k: ["1 approving review(s)"]
+        )
+        id = self.add_app()
+        before = git(self.repo, "rev-parse", "main")
 
         res = self.client.post(
             f"/api/apps/{id}/release", json={"level": "patch", "dry_run": False}
         )
 
-        self.assertEqual(res.status_code, 200, res.text)
-        self.assertEqual(res.json()["next"], "1.2.4")
-        self.assertFalse((root / "b.txt").exists())
-        self.assertEqual(
-            git(self.repo, "log", "-1", "--format=%s"), "chore(release): 1.2.4"
-        )
-        self.assertIn("v1.2.4", git(self.repo, "tag"))
+        self.assertEqual(res.status_code, 400, res.text)
+        self.assertIn("1 approving review", res.json()["detail"])
+        self.assertEqual(git(self.repo, "rev-parse", "main"), before)
+        self.assertNotIn("release/1.2.4", git(self.repo, "branch", "--list"))

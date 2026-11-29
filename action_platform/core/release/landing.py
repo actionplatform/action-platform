@@ -1,0 +1,132 @@
+"""How a release reaches a protected branch: on `release/<version>`, through a pull request merged once the gates of `merge_pull_request` (`core.flow.hosted.merge`) pass, with the method git-flow gives a release branch (`[gitflow.merge]`); the tag goes on the merge commit. Nothing is ever pushed to the protected branch itself."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+
+from action_platform.abc.source_host import (
+    LandsPullRequests,
+    MergesPullRequests,
+    ReadsRepository,
+)
+from action_platform.core.exception import ReleaseError
+from action_platform.core.flow import gitflow
+from action_platform.core.flow.hosted import merge
+from action_platform.core.flow.hosted.remote import RemoteRefs
+from action_platform.runtime.logging import logger
+
+WAIT = 3600.0
+EVERY = 15.0
+SETTLE = 8
+
+
+def protected(branch: str) -> bool:
+    """Whether git-flow forbids a direct commit on `branch`, so a release reaches it only through a pull request."""
+    return branch in gitflow.current().protected
+
+
+def release_branch(component: str, version: str) -> str:
+    return f"release/{component}-{version}" if component else f"release/{version}"
+
+
+def steps(base: str, through: str | None, tag: str) -> list[str]:
+    """What a release does, in order, for a dry run to show."""
+    if through is None:
+        return [
+            f"commit the version bump and changelog on {base}",
+            f"tag {tag} and publish the release",
+        ]
+
+    return [
+        f"check that the rules of {base} let the platform merge a pull request",
+        f"create {through} from {base} with the version bump and changelog",
+        f"open a pull request {through} → {base}",
+        "wait for its checks to pass",
+        f"merge it into {base} with the method git-flow gives {through}",
+        f"tag the merge commit {tag} and publish the release",
+        f"delete {through}",
+    ]
+
+
+class Landing:
+    """Merges a release's pull request through the gates every platform merge passes: waits while CI runs, refuses any other failed gate or a rule the platform cannot meet, never bypasses one."""
+
+    def __init__(
+        self,
+        host: object,
+        configured: dict[str, str] | None = None,
+        refs: RemoteRefs | None = None,
+        wait: float = WAIT,
+        every: float = EVERY,
+        sleep: Callable[[float], None] = time.sleep,
+    ) -> None:
+        if not (
+            isinstance(host, MergesPullRequests)
+            and isinstance(host, LandsPullRequests)
+            and isinstance(host, ReadsRepository)
+        ):
+            raise ReleaseError(
+                "a release reaches a protected branch through a pull request, and this code host cannot merge one through its API: release from another branch or merge by hand"
+            )
+
+        self.host = host
+        self.merges: MergesPullRequests = host
+        self.reader: ReadsRepository = host
+        self.repo: str = getattr(host, "repo", "")
+        self.configured = configured
+        self.refs = refs
+        self.wait = wait
+        self.every = every
+        self.sleep = sleep
+
+    def check(self, base: str) -> None:
+        """Refuse before anything is written when the rules of `base` ask for what the platform cannot give."""
+        missing = self.host.merge_rules(base)
+
+        if missing:
+            raise ReleaseError(
+                f"the rules of {base} require {', '.join(missing)}: the platform cannot merge the release pull request alone, and it never bypasses them"
+            )
+
+    def land(self, number: int) -> str:
+        """The merge commit of pull request `number`, merged once its gates pass; CI still running, or not reported yet, is waited for."""
+        deadline = time.monotonic() + self.wait
+        unreported = 0
+
+        while True:
+            pr = self.merges.pull_request(self.repo, number)
+            refs = self.refs or RemoteRefs(
+                branches={pr.base: "", pr.head: pr.sha}, default_branch=pr.base
+            )
+            found = merge.plan(self.reader, self.repo, pr, refs, self.configured)
+            waiting = merge.CHECKS.get(pr.checks, "").format(sha=pr.sha[:12])
+            others = [p for p in found.problems if p != waiting]
+
+            if pr.checks is None:
+                unreported += 1
+
+            if others or pr.checks == "failure":
+                raise ReleaseError(
+                    f"the release pull request #{number} cannot be merged: {'; '.join(found.problems)}"
+                )
+
+            if found.ok or (pr.checks is None and unreported >= SETTLE):
+                logger.info(
+                    "merging the release pull request #%s with %s",
+                    number,
+                    found.method,
+                )
+
+                return self.merges.merge_pull_request(
+                    self.repo, number, found.method, pr.sha
+                ).sha
+
+            logger.info("waiting for CI on the release pull request #%s", number)
+
+            if time.monotonic() >= deadline:
+                raise ReleaseError(
+                    f"CI on the release pull request #{number} did not pass within {int(self.wait)}s"
+                )
+
+            self.sleep(self.every)

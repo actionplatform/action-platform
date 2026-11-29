@@ -3,7 +3,13 @@
 from __future__ import annotations
 
 from action_platform.core.config import Config
-from action_platform.core.context import CommitRow, PRRef, ReleaseRef
+from action_platform.core.context import (
+    CommitRow,
+    MergeRef,
+    PRRef,
+    PullRequestState,
+    ReleaseRef,
+)
 from action_platform.core.exception import BranchProtected, ReleaseError
 from action_platform.core.release.hosted import Head, HostReleaser
 from action_platform.core.repo_view import LocalView
@@ -27,14 +33,68 @@ class Reader:
         return [row("feat: first")]
 
 
+def state(checks="success", head="release/1.2.4"):
+    return PullRequestState(
+        number=7,
+        url="https://host/pr/7",
+        head=head,
+        base="main",
+        sha="new-sha",
+        state="open",
+        draft=False,
+        checks=checks,
+        reviews=None,
+    )
+
+
 class Host:
-    def __init__(self, protected: bool = False) -> None:
+    repo = "acme/x"
+
+    def __init__(
+        self,
+        protected: bool = False,
+        rules: list[str] | None = None,
+        checks: str = "success",
+    ) -> None:
         self.protected = protected
+        self.rules = rules or []
+        self.checks = checks
         self.written: list[tuple] = []
         self.tags: list[tuple] = []
         self.releases: list[dict] = []
         self.prs: list[dict] = []
+        self.merged: list[tuple] = []
+        self.deleted: list[str] = []
         self.reader = Reader()
+
+    def merge_rules(self, branch):
+        return self.rules
+
+    def pull_request(self, repo, number):
+        return state(self.checks)
+
+    def merge_pull_request(self, repo, number, method, sha):
+        self.merged.append((number, method, sha))
+
+        return MergeRef(number=number, sha="merge-sha")
+
+    def delete_branch(self, branch):
+        self.deleted.append(branch)
+
+    def commits(self, repo, ref, limit=50, path=None):
+        return self.reader.commits(repo, ref, limit, path)
+
+    def compare(self, repo, base, head):
+        return []
+
+    def file(self, repo, ref, path):
+        return None
+
+    def listing(self, repo, ref, path):
+        return []
+
+    def tags(self, repo):
+        return []
 
     def commit_files(
         self, branch, parent, message, files, added=frozenset(), create=False
@@ -104,42 +164,76 @@ class HostReleaserTest(TempCase):
         with self.assertRaisesRegex(ReleaseError, "already exists"):
             self.releaser(Host(), tags={"v1.2.3": "a", "v1.2.4": "b"}).plan("1.2.4")
 
-    def test_apply_commits_the_version_files_tags_and_publishes(self):
+    def test_an_open_branch_gets_the_commit_tag_and_release_directly(self):
         host = Host()
-        ctx = self.releaser(host).release("patch", dry_run=False)
+        ctx = self.releaser(host, branch="feature/1").release("patch", dry_run=False)
 
         branch, parent, message, files, added, create = host.written[0]
         self.assertEqual(
             (branch, parent, message, create),
-            ("main", "head-sha", "chore(release): 1.2.4", False),
+            ("feature/1", "head-sha", "chore(release): 1.2.4-rc.1", False),
         )
-        self.assertEqual(files["LAST_VERSION"], "1.2.4\n")
-        self.assertIn('version = "1.2.4"', files["pyproject.toml"])
+        self.assertEqual(files["LAST_VERSION"], "1.2.4-rc.1\n")
         self.assertTrue(files["CHANGELOG.md"].startswith("# Changelog"))
         self.assertEqual(added, frozenset({"CHANGELOG.md"}))
-        self.assertEqual(host.tags, [("v1.2.4", "new-sha")])
-        self.assertEqual(host.releases[0]["tag"], "v1.2.4")
-        self.assertEqual(ctx.next_version, "1.2.4")
+        self.assertEqual(host.tags, [("v1.2.4-rc.1", "new-sha")])
+        self.assertEqual(host.releases[0]["tag"], "v1.2.4-rc.1")
+        self.assertEqual((host.prs, host.merged), ([], []))
+        self.assertEqual(ctx.next_version, "1.2.4-rc.1")
 
-    def test_a_protected_branch_gets_a_release_branch_and_a_pull_request(self):
-        host = Host(protected=True)
+    def test_main_is_reached_through_a_merged_pull_request(self):
+        host = Host()
         releaser = self.releaser(host)
-        releaser.release("patch", dry_run=False)
+        ctx = releaser.release("patch", dry_run=False)
 
-        self.assertEqual(host.written[0][0], "release/1.2.4")
-        self.assertTrue(host.written[0][5])
+        branch, parent, message, files, _, create = host.written[0]
+        self.assertEqual((branch, parent, create), ("release/1.2.4", "head-sha", True))
+        self.assertEqual(files["LAST_VERSION"], "1.2.4\n")
+        self.assertIn('version = "1.2.4"', files["pyproject.toml"])
+        self.assertNotIn("main", [w[0] for w in host.written])
         self.assertEqual(
             host.prs,
-            [
-                {
-                    "base": "main",
-                    "head": "release/1.2.4",
-                    "title": "chore(release): 1.2.4",
-                }
-            ],
+            [{"base": "main", "head": "release/1.2.4", "title": message}],
         )
-        self.assertEqual(host.tags, [("v1.2.4", "new-sha")])
+        self.assertEqual(host.merged, [(7, "merge", "new-sha")])
+        self.assertEqual(host.tags, [("v1.2.4", "merge-sha")])
+        self.assertEqual(host.releases[0]["tag"], "v1.2.4")
+        self.assertEqual(host.deleted, ["release/1.2.4"])
         self.assertEqual(releaser.pull_request, "https://host/pr/7")
+        self.assertEqual(ctx.pull_request, "https://host/pr/7")
+
+    def test_rules_the_platform_cannot_meet_are_refused_before_writing(self):
+        host = Host(rules=["1 approving review(s)"])
+
+        with self.assertRaisesRegex(ReleaseError, "1 approving review"):
+            self.releaser(host).release("patch", dry_run=False)
+
+        self.assertEqual((host.written, host.prs, host.tags), ([], [], []))
+
+    def test_a_failed_required_check_publishes_nothing(self):
+        host = Host(checks="failure")
+
+        with self.assertRaisesRegex(ReleaseError, "CI failed"):
+            self.releaser(host).release("patch", dry_run=False)
+
+        self.assertEqual((host.merged, host.tags, host.releases), ([], [], []))
+
+    def test_a_host_refusing_an_open_branch_is_reported(self):
+        host = Host(protected=True)
+
+        with self.assertRaisesRegex(ReleaseError, "refuses a direct commit"):
+            self.releaser(host, branch="feature/1").release("patch", dry_run=False)
+
+        self.assertEqual((host.tags, host.prs), ([], []))
+
+    def test_a_dry_run_lists_every_step(self):
+        ctx = self.releaser(Host()).release("patch", dry_run=True)
+
+        self.assertIn("open a pull request release/1.2.4 → main", ctx.steps)
+        self.assertIn("wait for its checks to pass", ctx.steps)
+        self.assertEqual(
+            ctx.steps[-2], "tag the merge commit v1.2.4 and publish the release"
+        )
 
     def test_a_dry_run_writes_nothing(self):
         host = Host()

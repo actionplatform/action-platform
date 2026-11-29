@@ -9,7 +9,13 @@ from datetime import datetime
 from pathlib import Path
 from unittest import mock
 
-from action_platform.core.context import CommitRow, TagRow
+from action_platform.core.context import (
+    CommitRow,
+    MergeRef,
+    PRRef,
+    PullRequestState,
+    TagRow,
+)
 from action_platform.core.flow.hosted.remote import RemoteRefs
 from tests.test_access import GateCase
 
@@ -242,6 +248,19 @@ class CloneFreeReleaseTest(CloneFreeCase):
         self.published = mock.Mock(
             return_value=ReleaseRef(id="1", tag="v1.1.0", url="")
         )
+        self.merged = mock.Mock(return_value=MergeRef(number=9, sha="m2abcdef"))
+        opened = PullRequestState(
+            number=9,
+            url="https://github.com/pr/9",
+            head="release/1.1.0",
+            base="main",
+            sha="c2abcdef",
+            state="open",
+            draft=False,
+            checks="success",
+            reviews=None,
+        )
+        self.deleted = mock.Mock()
 
         return [
             *super().patches(),
@@ -250,6 +269,14 @@ class CloneFreeReleaseTest(CloneFreeCase):
                 commit_files=self.writes,
                 tag_commit=self.tagged,
                 create_release=self.published,
+                open_pr=mock.Mock(
+                    return_value=PRRef(number=9, url="https://github.com/pr/9")
+                ),
+                merge_rules=mock.Mock(return_value=[]),
+                pull_request=mock.Mock(return_value=opened),
+                merge_pull_request=self.merged,
+                compare=mock.Mock(return_value=[]),
+                delete_branch=self.deleted,
             ),
         ]
 
@@ -263,17 +290,22 @@ class CloneFreeReleaseTest(CloneFreeCase):
 
         return ReleasesService(self.registry).release(self.registry_id, request)
 
-    def test_a_release_commits_and_tags_through_the_host(self):
+    def test_a_release_lands_on_main_through_a_merged_pull_request(self):
         result = self.release(level="minor", dry_run=False)
 
         self.assertEqual((result["current"], result["next"]), ("1.0.0", "1.1.0"))
         self.assertIn("- login", result["changelog"])
         branch, parent, message, files, *_ = self.writes.call_args.args
-        self.assertEqual((branch, parent), ("main", "m1abcdef"))
+        self.assertEqual((branch, parent), ("release/1.1.0", "m1abcdef"))
+        self.assertTrue(self.writes.call_args.kwargs.get("create"))
         self.assertEqual(message, "chore(release): 1.1.0")
         self.assertEqual(files["LAST_VERSION"], "1.1.0\n")
         self.assertIn("- login", files["CHANGELOG.md"])
-        self.tagged.assert_called_once_with("v1.1.0", "c2abcdef", "v1.1.0")
+        self.merged.assert_called_once_with("acme/demo", 9, "merge", "c2abcdef")
+        self.tagged.assert_called_once_with("v1.1.0", "m2abcdef", "v1.1.0")
+        self.deleted.assert_called_once_with("release/1.1.0")
+        self.assertEqual(result["pull_request"], "https://github.com/pr/9")
+        self.assertIn("wait for its checks to pass", result["steps"])
         self.assertEqual(self.published.call_args.kwargs["tag"], "v1.1.0")
         self.assertFalse(self.path.exists())
 

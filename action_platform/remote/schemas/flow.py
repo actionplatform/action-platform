@@ -71,6 +71,8 @@ class ReleasePlan(BaseModel):
     next: str
     changelog: str
     dry_run: bool
+    steps: list[str] = []
+    pull_request: str | None = None
 
 
 class Commit(Open):
@@ -106,3 +108,5 @@ class ReleasePreview(Open):
     branch: str | None = None
     prerelease: bool = False
     dry_run: bool
+    steps: list[str] = []
+    pull_request: str | None = None
