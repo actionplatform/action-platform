@@ -231,6 +231,31 @@ class PluginsTest(TempCase):
         self.assertEqual(len(self.example.seen), 1)
 
 
+class ExcludedTemplateTest(TempCase):
+    def test_an_overlay_is_refused_for_an_excluded_template(self):
+        from action_platform.core.exception import TemplateError
+        from action_platform.core.scaffold.catalog import Cloud
+        from action_platform.core.scaffold.scaffolder import apply_cloud
+
+        root = Path(self.tmp_path) / "overlays"
+        (root / "cloud" / "plain").mkdir(parents=True)
+        (root / "cloud" / "plain" / "DEPLOY.md").write_text("x\n", encoding="utf-8")
+        project = Path(self.tmp_path) / "proj"
+        project.mkdir()
+        (project / "platform.toml").write_text(
+            '[project]\nname = "proj"\ntype = "web"\nstack = "go"\n'
+            'template = "grpc"\nlanguage = "go"\n',
+            encoding="utf-8",
+        )
+        cloud = Cloud("plain", root=root, excludes={"web/go/grpc": "needs HTTP/2"})
+
+        with self.assertRaises(TemplateError) as raised:
+            apply_cloud(root, cloud, project)
+
+        self.assertIn("needs HTTP/2", str(raised.exception))
+        self.assertFalse((project / "DEPLOY.md").exists())
+
+
 class PlainOverlayTest(TempCase):
     def test_an_overlay_without_cookiecutter_is_copied_as_is(self):
         from action_platform.core.scaffold.catalog import Cloud

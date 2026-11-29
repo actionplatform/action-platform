@@ -108,6 +108,13 @@ def apply_cloud(repo: Path, cloud: Cloud, project: Path, record: bool = True) ->
     meta = Manifest.of(project).project
     type_ = meta.get("type", "")
     language = meta.get("language", "")
+    template = "/".join(
+        str(meta.get(key) or "") for key in ("type", "stack", "template")
+    )
+    reason = cloud.excluded(template)
+
+    if reason is not None:
+        raise TemplateError(f"cloud {cloud.name} does not support {template}: {reason}")
 
     if not cloud.supports(type_, language):
         raise TemplateError(

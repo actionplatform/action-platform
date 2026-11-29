@@ -26,6 +26,7 @@ class MatrixCloud(BaseModel):
     name: str
     types: list[str] = Field(default_factory=list)
     languages: list[str] = Field(default_factory=list)
+    excludes: dict[str, str] = Field(default_factory=dict)
     description: str = ""
 
 

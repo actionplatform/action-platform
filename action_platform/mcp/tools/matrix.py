@@ -57,6 +57,7 @@ def register(mcp: Any) -> None:
                     "name": c.name,
                     "types": c.types,
                     "languages": c.languages,
+                    "excludes": c.excludes,
                     "description": c.description,
                 }
                 for c in matrix.clouds

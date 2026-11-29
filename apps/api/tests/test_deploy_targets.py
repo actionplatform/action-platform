@@ -76,6 +76,7 @@ class DeployTargetsTest(GateCase):
                 Cloud("aws/amplify", "AWS Amplify", root=self.overlays),
             ]
         )
+        self.matrix = matrix
         patcher = mock.patch(
             "app.services.deploy_targets.service.TemplateRepos.resolve",
             return_value=(self.overlays, matrix),
@@ -152,6 +153,72 @@ class DeployTargetsTest(GateCase):
             "No plugin deploys aws/amplify on this platform.",
         )
         self.assertTrue(kinds["pypi"]["connected"])
+
+    def exclude_vault_for_grpc(self):
+        self.matrix.clouds[1].excludes = {"web/go/grpc": "needs HTTP/2"}
+        self.configs.set(
+            self.registry_id,
+            {
+                "project": {
+                    "name": "demo",
+                    "type": "web",
+                    "stack": "go",
+                    "template": "grpc",
+                    "language": "go",
+                },
+                "deploy": {"target": "pypi"},
+            },
+        )
+
+    def test_a_kind_the_template_excludes_is_not_offered_and_says_why(self):
+        self.exclude_vault_for_grpc()
+        body = self.client.get(BASE, headers=self.h()).json()
+        kinds = {k["kind"]: k for k in body["kinds"]}
+
+        self.assertFalse(kinds["vault"]["connected"])
+        self.assertEqual(kinds["vault"]["reason"], "needs HTTP/2")
+        self.assertIsNone(kinds["vault"]["overlay"])
+        self.assertTrue(kinds["pypi"]["connected"])
+
+    def test_an_overlay_only_cloud_the_template_excludes_says_why(self):
+        self.matrix.clouds[2].excludes = {"web/node/express": "static sites only"}
+        self.configs.set(
+            self.registry_id,
+            {
+                "project": {
+                    "type": "web",
+                    "stack": "node",
+                    "template": "express",
+                    "language": "node",
+                },
+                "deploy": {"target": "pypi"},
+            },
+        )
+        kinds = {
+            k["kind"]: k
+            for k in self.client.get(BASE, headers=self.h()).json()["kinds"]
+        }
+
+        self.assertFalse(kinds["aws/amplify"]["connected"])
+        self.assertEqual(kinds["aws/amplify"]["reason"], "static sites only")
+        self.assertIsNone(kinds["aws/amplify"]["overlay"])
+
+    def test_adding_a_kind_the_template_excludes_is_refused_with_the_reason(self):
+        self.exclude_vault_for_grpc()
+        res = self.post(kind="vault", stages=["dev"])
+
+        self.assertEqual(res.status_code, 400, res.text)
+        self.assertEqual(res.json()["detail"], "needs HTTP/2")
+
+    def test_another_template_still_gets_the_kind(self):
+        self.matrix.clouds[1].excludes = {"web/go/grpc": "needs HTTP/2"}
+        kinds = {
+            k["kind"]: k
+            for k in self.client.get(BASE, headers=self.h()).json()["kinds"]
+        }
+
+        self.assertEqual(kinds["vault"]["overlay"], "vault")
+        self.assertIn("Settings", kinds["vault"]["reason"])
 
     def test_the_second_target_converts_the_legacy_one_and_runs_in_ci(self):
         res = self.post(
