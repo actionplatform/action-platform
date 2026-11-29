@@ -110,7 +110,7 @@ class DeploymentsService:
         with self._shipping(id, body.version) as tool:
             if body.strategy:
                 found = strategy_check(
-                    tool.deployer.targets(None, body.scope or body.stage),
+                    tool.deployer.targets(body.target, body.scope or body.stage),
                     body.strategy,
                 )
 
@@ -118,6 +118,7 @@ class DeploymentsService:
                     raise DeployError(found.detail)
 
             results = tool.deploy(
+                target=body.target,
                 stage=body.scope or body.stage,
                 dry_run=body.dry_run,
                 version=body.version,
@@ -147,7 +148,9 @@ class DeploymentsService:
                     target.name,
                     *plan_of(target, strategy, body.strategy_config, body.safety),
                 )
-                for target in tool.deployer.targets(None, body.scope or body.stage)
+                for target in tool.deployer.targets(
+                    body.target, body.scope or body.stage
+                )
             ]
 
     def strategies(self, id: str, stage: str) -> list[dict]:

@@ -1086,3 +1086,62 @@ class ConnectionToolsTest(RemoteToolsCase):
         self.assertIn(
             "404", self.refused(server, "connection_fix_prompt", plugin="nope")
         )
+
+
+class RollbackToolTest(AppToolsCase):
+    def setUp(self):
+        super().setUp()
+        from app.repositories.configuration.config_store import ConfigStore
+
+        self.scopes("dev", "prod")
+        ConfigStore(self.app.state.db).set(
+            self.registry_id,
+            {
+                "project": {"name": "demo"},
+                "deploy": {
+                    "targets": [
+                        {"name": "lambda", "kind": "aws/lambda", "stages": ["dev"]},
+                        {"name": "site", "kind": "aws/lambda", "stages": ["dev"]},
+                    ]
+                },
+            },
+        )
+
+    def test_a_rollback_dry_run_ships_the_named_target_alone(self):
+        from unittest import mock
+
+        from action_platform.core.context import DeployResult
+        from action_platform.core.facade import ActionPlatform
+
+        asked: list = []
+
+        def deploy(tool, target=None, dry_run=False, stage=None, version=None):
+            asked.append((target, stage, dry_run, version))
+
+            return [DeployResult(True, target, "1.2.3", stage=stage)]
+
+        with mock.patch.object(ActionPlatform, "deploy", deploy):
+            results = self.call(
+                self.server(),
+                "rollback",
+                id=self.registry_id,
+                target="site",
+                stage="dev",
+                version="1.2.3",
+            )
+
+        self.assertEqual(asked, [("site", "dev", True, "v1.2.3")])
+        self.assertEqual([r["target"] for r in results], ["site"])
+
+    def test_a_rollback_needs_app_release(self):
+        self.assertIn(
+            "app.release",
+            self.refused(
+                self.server("read,write"),
+                "rollback",
+                id=self.registry_id,
+                target="site",
+                stage="dev",
+                version="1.2.3",
+            ),
+        )

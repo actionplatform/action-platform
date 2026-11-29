@@ -169,6 +169,7 @@ class FakeRemote:
         self.projects_rows: list[dict] = []
         self.readiness_rows: list[dict] = []
         self.pipelines_empty = False
+        self.deployments_rows: list[dict] = []
         self.hosts_rows: list[dict] = [
             {
                 "id": "h1",
@@ -214,6 +215,9 @@ class FakeRemote:
 
         if name == "hosts":
             return self.hosts_rows
+
+        if name == "deployments":
+            return {"targets": [], "deployments": self.deployments_rows}
 
         if name == "ci_pipelines" and self.pipelines_empty:
             return {"kind": "gitlab_ci", "jobs": [], "runs": []}
@@ -282,6 +286,27 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
     ),
     ("deploy", {"id": "a1"}, "deploy", ("a1", None, True, None), {}),
     ("diagnose", {"id": "a1"}, "diagnose", ("a1", None), {}),
+    (
+        "rollback",
+        {"id": "a1", "target": "lambda", "stage": "prod", "version": "1.3.0"},
+        "deploy",
+        ("a1", "prod", True, "v1.3.0"),
+        {"target": "lambda"},
+    ),
+    (
+        "rollback",
+        {
+            "id": "a1",
+            "target": "lambda",
+            "stage": "prod",
+            "version": "web/v1.3.0",
+            "dry_run": False,
+            "background": True,
+        },
+        "deploy_later",
+        ("a1", "prod", "web/v1.3.0", "lambda"),
+        {},
+    ),
     (
         "start_branch",
         {"id": "a1", "kind": "feature", "code": "42"},
@@ -695,6 +720,50 @@ class RemoteToolsTest(TempCase):
 
         self.assertNotIn("add_ci_host", [c[0] for c in self.fake.calls])
 
+    def shipped(self, *rows: tuple[str, str, str, str]) -> None:
+        self.fake.deployments_rows = [
+            {
+                "id": f"r{n}",
+                "target": target,
+                "kind": "aws/lambda",
+                "stage": "prod",
+                "version": version,
+                "status": status,
+                "executor": "platform",
+                "finished_at": when,
+            }
+            for n, (target, version, status, when) in enumerate(rows)
+        ]
+
+    def test_rollback_defaults_to_the_release_the_target_ran_before(self):
+        self.shipped(
+            ("lambda", "1.2.0", "verified", "2026-11-01T10:00:00"),
+            ("lambda", "1.3.0", "success", "2026-11-01T11:00:00"),
+            ("site", "1.3.5", "verified", "2026-11-01T11:30:00"),
+            ("lambda", "1.4.0", "verified", "2026-11-01T12:00:00"),
+            ("lambda", "1.5.0", "failure", "2026-11-01T13:00:00"),
+        )
+
+        self.call("rollback", {"id": "a1", "target": "lambda", "stage": "prod"})
+
+        self.assertEqual(
+            self.fake.calls[-1],
+            ("deploy", ("a1", "prod", True, "v1.3.0"), {"target": "lambda"}),
+        )
+
+    def test_rollback_without_an_earlier_release_says_so(self):
+        self.shipped(("lambda", "1.4.0", "verified", "2026-11-01T12:00:00"))
+
+        with self.assertRaises(ToolError) as caught:
+            asyncio.run(
+                self.server.call_tool(
+                    "rollback", {"id": "a1", "target": "lambda", "stage": "prod"}
+                )
+            )
+
+        self.assertIn("no earlier successful release", str(caught.exception))
+        self.assertNotIn("deploy", [c[0] for c in self.fake.calls])
+
     def test_update_scope_refuses_an_unknown_scope(self):
         with self.assertRaises(ToolError) as caught:
             asyncio.run(
@@ -1059,6 +1128,7 @@ CONCERNS = {
         "readiness_fix_prompt",
         "recheck_readiness",
         "deploy",
+        "rollback",
         "diagnose",
         "list_deployments",
         "record_deployment",

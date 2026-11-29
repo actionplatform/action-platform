@@ -29,6 +29,40 @@ def tag_of(value: str) -> str:
     return f"v{value}" if value[:1].isdigit() else value
 
 
+SHIPPED = ("verified", "success")
+
+
+def _when(row: schemas.DeploymentRow) -> str:
+    return row.finished_at or row.started_at or row.synced_at or ""
+
+
+def previous_release(rows: list[schemas.DeploymentRow], target: str, stage: str) -> str:
+    """The tag of the newest release `target` ran successfully in `stage` before the one it runs now."""
+    shipped = sorted(
+        (
+            r
+            for r in rows
+            if r.target == target and r.stage == stage and r.status in SHIPPED
+        ),
+        key=_when,
+        reverse=True,
+    )
+
+    if not shipped:
+        raise ActionPlatformError(
+            f"no successful deployment of {target} in {stage} is recorded: nothing to roll back from"
+        )
+
+    earlier = next((r for r in shipped if r.version != shipped[0].version), None)
+
+    if earlier is None:
+        raise ActionPlatformError(
+            f"{target} in {stage} runs {shipped[0].version} and no earlier successful release is recorded: pass `version`"
+        )
+
+    return tag_of(earlier.version)
+
+
 def register(mcp: Any, remote: Remote) -> None:
     @tool(mcp, annotations=READ_ONLY)
     def list_scopes(id: AppId) -> schemas.Scopes:
@@ -177,6 +211,44 @@ def register(mcp: Any, remote: Remote) -> None:
             return remote.deploy_later(id, stage, version)
 
         return remote.deploy(id, stage, dry_run, version)
+
+    @tool(mcp, annotations=DESTRUCTIVE)
+    def rollback(
+        id: AppId,
+        target: Annotated[
+            str,
+            Field(description="The deploy target to roll back, from list_deployments"),
+        ],
+        stage: Annotated[
+            str, Field(description="The scope to roll back in (list_scopes)")
+        ],
+        version: Annotated[
+            Tag | None,
+            Field(
+                description="The earlier release to put back; default the newest one the target ran successfully in the scope before the current one"
+            ),
+        ] = None,
+        dry_run: Annotated[bool, Field(description="true runs preflight only")] = True,
+        background: Annotated[
+            bool,
+            Field(
+                description="With dry_run=false: answer with the job id at once instead of following the job until it ends"
+            ),
+        ] = False,
+    ) -> list[schemas.DeployResult] | schemas.JobQueued:
+        """Return one deploy target in one scope to an earlier release: a deploy of that existing tag to that target alone, so the other targets of the scope keep what they run. It goes through the platform's deploy path, so it needs what a deploy needs (app.release and a release-scoped token), is refused when the release's readiness for the scope is blocked or the scope's criticality refuses it, runs as a job on the worker and is recorded and audited like any deploy. Defaults to preflight; show it, then call again with dry_run=false. Follow a job with job_status and job_logs."""
+        if version is None:
+            project, app = app_in_project(remote, id)
+            version = previous_release(
+                remote.deployments(project.id, app.id).deployments, target, stage
+            )
+
+        tag = tag_of(version)
+
+        if background and not dry_run:
+            return remote.deploy_later(id, stage, tag, target)
+
+        return remote.deploy(id, stage, dry_run, tag, target=target)
 
     @tool(mcp, annotations=READ_ONLY)
     def diagnose(id: AppId, stage: str | None = None) -> list[schemas.Diagnosis]:

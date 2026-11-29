@@ -1254,3 +1254,88 @@ class WorkerKindsTest(TempCase):
             self.assertEqual(
                 sorted(j.kind for j in s.query(Job)), ["protection_sweep", "sync_sweep"]
             )
+
+
+class TargetedDeployTest(GateCase):
+    deployments = ShippingDeployTest.deployments
+    work = ShippingDeployTest.work
+
+    def setUp(self):
+        super().setUp()
+        from app.repositories.configuration.config_store import ConfigStore
+
+        self.registry_id = self.register()
+        self.scopes("dev", "prod")
+        ConfigStore(self.app.state.db).set(
+            self.registry_id,
+            {
+                "project": {"name": "demo"},
+                "deploy": {
+                    "targets": [
+                        {"name": "lambda", "kind": "aws/lambda", "stages": ["dev"]},
+                        {"name": "site", "kind": "aws/lambda", "stages": ["dev"]},
+                    ]
+                },
+            },
+        )
+
+    def test_a_deploy_naming_a_target_records_that_target_alone(self):
+        res = self.client.post(
+            f"/api/v1/apps/{self.registry_id}/deploy",
+            json={
+                "stage": "dev",
+                "version": "1.2.3",
+                "dry_run": False,
+                "target": "lambda",
+            },
+            headers=self.h(),
+        )
+        job_id = res.json()["job"]
+        seen: list = []
+
+        self.work(seen)
+
+        self.assertEqual(
+            seen, [("lambda", "dev", "1.2.3", "running", "platform", job_id, "Ana")]
+        )
+        self.assertEqual(
+            self.deployments(),
+            [("lambda", "dev", "1.2.3", "success", "platform", job_id, "Ana")],
+        )
+
+    def test_a_deploy_without_a_target_records_every_target_of_the_scope(self):
+        self.client.post(
+            f"/api/v1/apps/{self.registry_id}/deploy",
+            json={"stage": "dev", "version": "1.2.3", "dry_run": False},
+            headers=self.h(),
+        )
+        seen: list = []
+
+        self.work(seen)
+
+        self.assertEqual(sorted(row[0] for row in seen), ["lambda", "site"])
+
+    def test_the_service_ships_the_named_target_only(self):
+        from action_platform.core.facade import ActionPlatform
+
+        asked: list = []
+
+        def deploy(tool, target=None, dry_run=False, stage=None, version=None):
+            asked.append((target, stage, dry_run, version))
+
+            return []
+
+        with mock.patch.object(ActionPlatform, "deploy", deploy):
+            res = self.client.post(
+                f"/api/v1/apps/{self.registry_id}/deploy",
+                json={
+                    "stage": "dev",
+                    "version": "1.2.3",
+                    "dry_run": True,
+                    "target": "site",
+                },
+                headers=self.h(),
+            )
+
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(asked, [("site", "dev", True, "1.2.3")])

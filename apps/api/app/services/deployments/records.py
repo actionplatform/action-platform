@@ -207,8 +207,9 @@ class DeploymentRecords:
         job_id: str,
         actor: str | None,
         started_at: datetime,
+        target: str | None = None,
     ) -> list[Deployment]:
-        """The worker's deploy is about to run: one `running` row per platform target it will ship to, when the version is known, so the deployment exists before anything is followed."""
+        """The worker's deploy is about to run: one `running` row per platform target it will ship to (`target` alone when named), when the version is known, so the deployment exists before anything is followed."""
         if not version:
             return []
 
@@ -227,15 +228,19 @@ class DeploymentRecords:
                 started_at=started_at,
                 finished_at=None,
             )
-            for spec in self._shipping(config, stage)
+            for spec in self._shipping(config, stage, target)
         ]
 
     @staticmethod
-    def _shipping(config: Config, stage: str | None) -> list[TargetSpec]:
+    def _shipping(
+        config: Config, stage: str | None, target: str | None = None
+    ) -> list[TargetSpec]:
         return [
             spec
             for spec in config.targets
-            if (spec.platform or spec.dispatched) and (not stage or spec.serves(stage))
+            if (spec.platform or spec.dispatched)
+            and (not stage or spec.serves(stage))
+            and (target is None or spec.name == target)
         ]
 
     def record_failure(
@@ -248,12 +253,13 @@ class DeploymentRecords:
         actor: str | None,
         started_at: datetime,
         error: str,
+        target: str | None = None,
     ) -> None:
         """The worker's deploy raised before any target answered: one failure per platform target, when the version is known."""
         if not version:
             return
 
-        for spec in self._shipping(config, stage):
+        for spec in self._shipping(config, stage, target):
             self._upsert(
                 app,
                 spec,

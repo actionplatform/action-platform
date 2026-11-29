@@ -21,6 +21,14 @@ from action_platform.remote.schemas import (
 )
 
 
+def _deploy_body(
+    stage: str | None, dry_run: bool, version: str | None, target: str | None
+) -> dict:
+    body = {"stage": stage, "dry_run": dry_run, "version": version}
+
+    return body if target is None else {**body, "target": target}
+
+
 class DeployAPI(JobsAPI):
     def deploy(
         self,
@@ -29,29 +37,34 @@ class DeployAPI(JobsAPI):
         dry_run: bool = True,
         version: str | None = None,
         wait: float = JOB_WAIT_SECONDS,
+        target: str | None = None,
     ) -> list[DeployResult] | JobQueued:
-        """A dry run answers inline; a deploy runs as a job on the platform's worker, followed until it ends or `wait` seconds pass."""
+        """A dry run answers inline; a deploy runs as a job on the platform's worker, followed until it ends or `wait` seconds pass. `target` ships that deploy target alone."""
         if dry_run:
             return _as(
                 list[DeployResult],
                 self._call(
                     "POST",
                     f"projects/-/apps/{id}/deploy",
-                    {"stage": stage, "dry_run": True, "version": version},
+                    _deploy_body(stage, True, version, target),
                 ),
             )
 
         return self._followed(
-            self.deploy_later(id, stage, version), list[DeployResult], wait
+            self.deploy_later(id, stage, version, target), list[DeployResult], wait
         )
 
     def deploy_later(
-        self, id: str, stage: str | None = None, version: str | None = None
+        self,
+        id: str,
+        stage: str | None = None,
+        version: str | None = None,
+        target: str | None = None,
     ) -> JobQueued:
         """The deploy as a job on the platform's worker; follow it with `job` and `job_logs`."""
         return self._queue(
             f"projects/-/apps/{id}/deploy",
-            {"stage": stage, "dry_run": False, "version": version},
+            _deploy_body(stage, False, version, target),
         )
 
     def diagnose(self, id: str, stage: str | None = None) -> list[Diagnosis]:

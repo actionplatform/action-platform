@@ -31,7 +31,7 @@ from app.services.workspace.host import host_reader
 log = logging.getLogger(__name__)
 
 SHIPPED = ("verified", "success")
-NAMED = ("list_deployments", "list_scopes", "deploy", "job_status", "diagnose")
+NAMED = ("list_deployments", "list_scopes", "rollback", "job_status", "diagnose")
 EARLIER = 5
 NOTE_LINES = 8
 SHOWN_FILES = 25
@@ -91,17 +91,6 @@ class RollbackPrompt:
             if goal and current
             else Migrations()
         )
-        others = (
-            []
-            if spec.observed
-            else [
-                t.name
-                for t in config.targets
-                if t.name != spec.name
-                and (t.platform or t.dispatched)
-                and (stage is None or t.serves(stage))
-            ]
-        )
         criticality = self._criticality(app, stage)
         repo = repo_of(self.db, app, self.rules)
         where = f"`{stage}`" if stage else "the scope it serves"
@@ -113,7 +102,7 @@ class RollbackPrompt:
         brief.context(*self._context())
         brief.facts(
             "Target",
-            self._target(app, spec, stage, repo.url, criticality, others),
+            self._target(app, spec, stage, repo.url, criticality),
             keep=True,
         )
         brief.facts("Running now", self._running(current, latest), keep=True)
@@ -128,9 +117,7 @@ class RollbackPrompt:
         )
         brief.section(
             "Risks",
-            self._risks(
-                spec, stage, current, goal, latest, migrations, others, criticality
-            ),
+            self._risks(spec, stage, current, goal, latest, migrations, criticality),
         )
 
         if goal and current:
@@ -297,7 +284,7 @@ class RollbackPrompt:
         out = [
             f"Put `{goal.tag}` back on deploy target `{spec.name}` in {scope} of app `{app.name}`, replacing `{current.tag}`, the release it runs now.",
             "",
-            "A rollback here is a deploy of an earlier release that already exists: no code change, no new tag, no branch. Check the facts and risks below, show the user the plan and the dry run, and deploy only after an explicit yes.",
+            "A rollback here is a deploy of an earlier release that already exists: no code change, no new tag, no branch. Check the facts and risks below, show the user the plan and the dry run, and roll back only after an explicit yes.",
         ]
 
         if latest is not None and latest.status not in SHIPPED:
@@ -314,8 +301,7 @@ class RollbackPrompt:
             "Action Platform manages apps (repositories) that ship releases (git tags) to deploy targets, each serving one or more scopes (environments such as dev, staging, prod). Every delivery to a target is recorded as a deployment, whoever executed it: the platform's worker, a CI pipeline the platform dispatches or observes, or a person. This brief is generated from those records.",
             "",
             "- `verified`: the platform found the version at the destination. `success`: the executor reported success, not yet confirmed there.",
-            "- The hosted platform has no rollback command: going back is `deploy` with the earlier release's tag as `version`, which refuses a release whose readiness for the scope is blocked.",
-            "- A deploy to a scope ships every platform-run target serving that scope, not one target alone.",
+            "- `rollback` puts an earlier release back on one target in one scope: a deploy of that existing tag to that target alone, so the other targets of the scope keep what they run. It refuses a release whose readiness for the scope is blocked, and is recorded and audited like any deploy.",
         ]
 
     @staticmethod
@@ -325,7 +311,6 @@ class RollbackPrompt:
         stage: str | None,
         url: str,
         criticality: str | None,
-        others: list[str],
     ) -> list[str]:
         runner = spec.run_by + (
             f" (workflow `{spec.workflow}`)"
@@ -347,13 +332,6 @@ class RollbackPrompt:
         if spec.component:
             out.append(
                 f"- Component: `{spec.component}` (its tags are `{spec.component}/v<version>`)."
-            )
-
-        if others:
-            out.append(
-                "- Other targets the same deploy ships: "
-                + ", ".join(f"`{n}`" for n in others)
-                + "."
             )
 
         return out
@@ -482,7 +460,6 @@ class RollbackPrompt:
         goal: Shipped | None,
         latest: Deployment | None,
         found: Migrations,
-        others: list[str],
         criticality: str | None,
     ) -> list[str]:
         if current is None or goal is None:
@@ -519,24 +496,17 @@ class RollbackPrompt:
             or "-" in goal.row.version
         ):
             out.append(
-                f"- `{goal.tag}` is a pre-release and scope `{stage}` is `{criticality}`: it takes stable and hotfix releases only, so the deploy will refuse it. Pick an earlier stable release from the table."
-            )
-
-        if others:
-            out.append(
-                "- The deploy also ships "
-                + ", ".join(f"`{n}`" for n in others)
-                + f" at `{goal.tag}`: they go back too."
+                f"- `{goal.tag}` is a pre-release and scope `{stage}` is `{criticality}`: it takes stable and hotfix releases only, so `rollback` will refuse it. Pick an earlier stable release from the table."
             )
 
         if spec.observed:
             out.append(
-                f"- `{spec.name}` is run by {spec.run_by}, which the platform does not start: a platform deploy does not move it."
+                f"- `{spec.name}` is run by {spec.run_by}, which the platform does not start: `rollback` does not move it."
             )
 
         if not stage:
             out.append(
-                "- No scope is recorded on these deployments; `deploy` without `stage` picks one from the branch. Always pass it."
+                "- No scope is recorded on these deployments; `rollback` needs `stage`: name one from `list_scopes`."
             )
 
         return out
@@ -588,11 +558,11 @@ class RollbackPrompt:
                     + ": only when there is no row; follow the job with `job_status`, then read `release_readiness` again.",
                 ),
                 (
-                    "deploy",
-                    f"`id={id}`, {scope}, `version={goal.tag}`, `dry_run=true`: the preflight. Show its result to the user and wait for an explicit yes.",
+                    "rollback",
+                    f"`id={id}`, `target={spec.name}`, {scope}, `version={goal.tag}`, `dry_run=true`: the preflight of this target alone. Show its result to the user and wait for an explicit yes.",
                 ),
                 (
-                    "deploy",
+                    "rollback",
                     "the same call with `dry_run=false`, `background=true`.",
                 ),
                 ("job_status", "the job id it answers, until `done` or `failed`."),
@@ -646,6 +616,6 @@ class RollbackPrompt:
             "Migrations checked; no downgrade run without a backup and an explicit yes",
             "Readiness `ok` for the scope",
             "Dry run shown to the user and approved",
-            "Deploy finished and the target verified",
+            "Rollback finished and the target verified",
             "Nothing committed, tagged or pushed",
         )
