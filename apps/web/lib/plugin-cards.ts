@@ -7,7 +7,7 @@ import { v1 } from "@/lib/v1";
 export type PluginGroup = "ci" | "deploy" | "observability" | "notifications" | "access" | "other";
 
 const GROUPS: [PluginGroup, RegExp][] = [
-  ["deploy", /lambda|cloud-run|dokploy|kubernetes|fly|vercel|render/],
+  ["deploy", /lambda|amplify|cloud-run|dokploy|kubernetes|fly|vercel|render/],
   ["observability", /sentry|datadog|grafana|prometheus|loki|tempo|pyroscope|newrelic|honeycomb|betterstack|uptime/],
   ["notifications", /notify|slack|discord|teams|mail/],
   ["ci", /jenkins|circleci|buildkite|drone/],
