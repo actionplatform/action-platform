@@ -1,3 +1,8 @@
+## v0.69.0 — 2026-11-29
+
+### Features
+- **ai:** Fix with AI works on an existing open fix pull request, commits on its branch and opens no issue or pull request (#1217, #1219)
+
 ## v0.68.0 — 2026-11-29
 
 ### Features

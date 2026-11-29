@@ -2,7 +2,7 @@
 
 [[package]]
 name = "action-platform"
-version = "0.52.0"
+version = "0.53.0"
 description = "Your platform team, as a CLI."
 optional = false
 python-versions = ">=3.10.0"
@@ -4572,4 +4572,4 @@ propcache = ">=0.2.1"
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "207f1a15671cedf5a38a659c749e0eec9687f399fe61cb3e4f53fe638efe4780"
+content-hash = "8b871b4f35eb18372e3145c9a0c54ea71dfe6d45da98e0ce265f44835100a67f"
