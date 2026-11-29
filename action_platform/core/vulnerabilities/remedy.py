@@ -900,8 +900,13 @@ def align_parents(
 
 
 def _without_paths(line: str, root: Path) -> str:
-    for base in dict.fromkeys((str(root.resolve()), str(root))):
-        line = line.replace(base + "/", "").replace(base, ".")
+    bases = (str(root.resolve()), str(root), root.resolve().as_posix(), root.as_posix())
+
+    for base in dict.fromkeys(bases):
+        for sep in ("/", "\\"):
+            line = line.replace(base + sep, "")
+
+        line = line.replace(base, ".")
 
     return _WORKER_PATH.sub("<path>", line)
 
