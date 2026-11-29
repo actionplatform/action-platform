@@ -52,6 +52,8 @@ export const projects = {
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/deployments", { params: { path: { project_id: projectId, app_id: appId } } })),
   syncDeployments: async (projectId: string, appId: string) =>
     unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/deployments/sync", { params: { path: { project_id: projectId, app_id: appId } } })),
+  rollbackPrompt: async (projectId: string, appId: string, target: string, stage: string | null) =>
+    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets/{name}/rollback-prompt", { params: { path: { project_id: projectId, app_id: appId, name: target }, query: { stage } }, headers: { Accept: "application/json" } })) as Schemas["RollbackPromptView"],
   recordDeployment: async (projectId: string, appId: string, body: Schemas["RecordDeploymentRequest"]) =>
     unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/deployments", { params: { path: { project_id: projectId, app_id: appId } }, body })),
   scopes: async (projectId: string, appId: string) =>

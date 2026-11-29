@@ -37,6 +37,16 @@ export async function deployJob(projectId: string, id: string): Promise<Result<{
   }
 }
 
+export async function rollbackPrompt(projectId: string, appId: string, target: string, stage: string | null): Promise<Result<string>> {
+  await requireOrg();
+  try {
+    const { markdown } = await v1.rollbackPrompt(projectId, appId, target, stage);
+    return { ok: true, data: markdown };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
 export async function strategyCatalog(): Promise<Result<{ strategies: StrategyDef[]; safety: JsonSchema }>> {
   await requireOrg();
   try {
