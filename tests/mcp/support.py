@@ -22,7 +22,7 @@ class McpCase(TempCase):
         super().setUp()
         from action_platform.mcp import build
 
-        (self.tmp_path / "index.json").write_text(INDEX)
+        (self.tmp_path / "index.json").write_text(INDEX, encoding="utf-8")
         self.setenv("ACTION_PLATFORM_TEMPLATES", str(self.tmp_path))
         self.server = build()
 

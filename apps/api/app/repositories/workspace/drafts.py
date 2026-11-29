@@ -56,7 +56,7 @@ class DraftStore:
 
             if path.is_file():
                 try:
-                    files[relative] = path.read_text()
+                    files[relative] = path.read_text(encoding="utf-8")
                 except UnicodeDecodeError:
                     continue
             else:
@@ -80,6 +80,6 @@ class DraftStore:
                 continue
 
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(content)
+            path.write_text(content, encoding="utf-8")
 
         return sorted(files)

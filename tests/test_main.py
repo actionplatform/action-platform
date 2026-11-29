@@ -9,7 +9,7 @@ from tests.support import TempCase
 
 class MainTest(TempCase):
     def test_a_dotenv_in_the_working_directory_is_loaded_before_the_command_runs(self):
-        (self.tmp_path / ".env").write_text("AP_PROBE=from-dotenv\n")
+        (self.tmp_path / ".env").write_text("AP_PROBE=from-dotenv\n", encoding="utf-8")
         self.delenv("AP_PROBE")
         seen = {}
         self.patch(

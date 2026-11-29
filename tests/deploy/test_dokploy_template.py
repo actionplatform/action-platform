@@ -11,8 +11,8 @@ DOKPLOY = Path(__file__).resolve().parents[2] / "deploy" / "dokploy"
 
 class DokployTemplateTest(unittest.TestCase):
     def setUp(self):
-        self.compose = (DOKPLOY / "docker-compose.yml").read_text()
-        self.toml = (DOKPLOY / "template.toml").read_text()
+        self.compose = (DOKPLOY / "docker-compose.yml").read_text(encoding="utf-8")
+        self.toml = (DOKPLOY / "template.toml").read_text(encoding="utf-8")
 
     def test_every_service_has_a_prefixed_name(self):
         services = re.findall(
@@ -49,10 +49,13 @@ class DokployTemplateTest(unittest.TestCase):
             self.assertRegex(self.toml, rf'(?m)^{key} = ""$')
 
     def test_template_b64_is_built_from_the_current_files(self):
-        packed = json.loads(base64.b64decode((DOKPLOY / "template.b64").read_text()))
+        packed = json.loads(
+            base64.b64decode((DOKPLOY / "template.b64").read_text(encoding="utf-8"))
+        )
 
         self.assertEqual(packed["compose"], self.compose)
         self.assertEqual(packed["config"], self.toml)
         self.assertEqual(
-            (DOKPLOY.parent / "docker-compose.dokploy.yml").read_text(), self.compose
+            (DOKPLOY.parent / "docker-compose.dokploy.yml").read_text(encoding="utf-8"),
+            self.compose,
         )

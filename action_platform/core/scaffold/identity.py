@@ -50,7 +50,8 @@ def account(kind: str, tokens: SourceTokens | None = None) -> str:
                 ["gh", "api", "user", "--jq", ".login"],
                 check=False,
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=30,
             )
 
@@ -81,7 +82,8 @@ def git_author() -> str:
             ["git", "config", "user.name"],
             check=False,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=10,
         )
     except (OSError, subprocess.SubprocessError):

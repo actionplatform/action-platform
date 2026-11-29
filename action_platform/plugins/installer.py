@@ -83,7 +83,8 @@ class PipInstaller:
         result = subprocess.run(
             [sys.executable, "-m", "pip", *args, "--disable-pip-version-check"],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
 
         if result.returncode != 0:
@@ -122,7 +123,11 @@ class PipInstaller:
 
             record = info / "RECORD"
 
-            for line in record.read_text().splitlines() if record.exists() else []:
+            for line in (
+                record.read_text(encoding="utf-8").splitlines()
+                if record.exists()
+                else []
+            ):
                 rel = line.split(",", 1)[0]
                 file = root / rel
 

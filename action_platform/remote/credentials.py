@@ -32,7 +32,7 @@ def load() -> Credentials | None:
     if not file.exists():
         return None
 
-    data = json.loads(file.read_text() or "{}")
+    data = json.loads(file.read_text(encoding="utf-8") or "{}")
 
     if not data.get("server") or not data.get("token"):
         return None
@@ -46,7 +46,7 @@ def save(creds: Credentials) -> None:
     file.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(file, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 
-    with os.fdopen(fd, "w") as handle:
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
         handle.write(json.dumps(asdict(creds), indent=2) + "\n")
 
     file.chmod(0o600)

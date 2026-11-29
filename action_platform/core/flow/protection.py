@@ -208,7 +208,7 @@ class ProtectionState:
 
 def enforce_by_default(file: Path) -> bool:
     """A new project's platform.toml gets `[gitflow.protection] enforce = true` unless it already says; answers whether it was added."""
-    text = file.read_text() if file.exists() else ""
+    text = file.read_text(encoding="utf-8") if file.exists() else ""
 
     if re.search(r"^\s*\[gitflow(\.protection)?\]", text, re.M):
         return False
@@ -216,7 +216,8 @@ def enforce_by_default(file: Path) -> bool:
     file.write_text(
         text.rstrip("\n")
         + ("\n\n" if text.strip() else "")
-        + "[gitflow.protection]\nenforce = true\n"
+        + "[gitflow.protection]\nenforce = true\n",
+        encoding="utf-8",
     )
 
     return True
@@ -277,7 +278,7 @@ def _github(workflows: Path) -> set[str]:
         if file.suffix not in (".yml", ".yaml"):
             continue
 
-        text = file.read_text(errors="replace")
+        text = file.read_text(errors="replace", encoding="utf-8")
 
         if "pull_request" not in text:
             continue
@@ -333,7 +334,7 @@ def _gitlab(file: Path) -> set[str]:
 
     return {
         m.group(1)
-        for line in file.read_text(errors="replace").splitlines()
+        for line in file.read_text(errors="replace", encoding="utf-8").splitlines()
         if (m := GITLAB_JOB.match(line))
     } & set(PLATFORM_CHECKS)
 
@@ -342,7 +343,7 @@ def _bitbucket(file: Path) -> set[str]:
     if not file.is_file():
         return set()
 
-    text = file.read_text(errors="replace")
+    text = file.read_text(errors="replace", encoding="utf-8")
 
     if "pull-requests" not in text:
         return set()

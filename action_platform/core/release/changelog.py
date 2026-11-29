@@ -60,7 +60,7 @@ HEADER = "# Changelog\n"
 
 def prepend(path: Path, entry: str) -> None:
     """Insert the release entry at the top; older releases stay below."""
-    previous = path.read_text() if path.exists() else ""
+    previous = path.read_text(encoding="utf-8") if path.exists() else ""
 
     if previous.startswith(HEADER):
         previous = previous[len(HEADER) :].lstrip("\n")
@@ -70,4 +70,4 @@ def prepend(path: Path, entry: str) -> None:
     if previous.strip():
         body += "\n" + previous.rstrip("\n") + "\n"
 
-    path.write_text(HEADER + "\n" + body)
+    path.write_text(HEADER + "\n" + body, encoding="utf-8")

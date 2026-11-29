@@ -28,7 +28,7 @@ def secret(*names: str, env: Env | None = None) -> str:
 
         if path:
             try:
-                return Path(path).read_text().strip()
+                return Path(path).read_text(encoding="utf-8").strip()
             except OSError:
                 pass
 

@@ -174,7 +174,7 @@ class Registry:
         known = {row["id"] for row in self.store.rows()}
         adopted = []
 
-        for row in json.loads(self.file.read_text() or "[]"):
+        for row in json.loads(self.file.read_text(encoding="utf-8") or "[]"):
             if row["id"] in known:
                 continue
 

@@ -66,7 +66,7 @@ def imports(path: Path) -> list[tuple[str, int, bool]]:
     """(module imported, line, inside a function) for every import of the package in `path`."""
     name = module_name(path)
     package = name if path.name == "__init__.py" else name.rpartition(".")[0]
-    tree = ast.parse(path.read_text())
+    tree = ast.parse(path.read_text(encoding="utf-8"))
     nested = {
         id(node)
         for scope in ast.walk(tree)

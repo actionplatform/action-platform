@@ -20,7 +20,7 @@ def service(text: str, name: str) -> str:
 class WorkerHealthcheckTest(unittest.TestCase):
     def test_each_worker_checks_its_own_name(self):
         for path, workers in FILES.items():
-            text = path.read_text()
+            text = path.read_text(encoding="utf-8")
 
             for name, worker in workers.items():
                 body = service(text, name)
@@ -36,7 +36,9 @@ class WorkerHealthcheckTest(unittest.TestCase):
         sweeps = '"sync,sync_sweep,protection_sweep"'
 
         for path, workers in FILES.items():
-            worker, sync = (service(path.read_text(), name) for name in workers)
+            worker, sync = (
+                service(path.read_text(encoding="utf-8"), name) for name in workers
+            )
 
             self.assertIn(f'"--exclude-kinds", {sweeps}', worker, path)
             self.assertNotIn('"--kinds"', worker, path)

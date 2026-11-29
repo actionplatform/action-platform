@@ -56,7 +56,8 @@ class PullRequestTest(TempCase):
 
     def test_open_pushes_and_calls_host(self):
         (self.repo / "platform.toml").write_text(
-            '[project]\nname = "x"\n[source_host]\nkind = "github"\nrepo = "acme/x"\n'
+            '[project]\nname = "x"\n[source_host]\nkind = "github"\nrepo = "acme/x"\n',
+            encoding="utf-8",
         )
         git(self.repo, "add", "platform.toml")
         git(self.repo, "commit", "-q", "-m", "chore(platform): install")

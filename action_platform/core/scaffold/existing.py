@@ -42,7 +42,10 @@ def declared_ci(root: Path) -> str | None:
         return None
 
     try:
-        return tomllib.loads(path.read_text()).get("project", {}).get("ci") or None
+        return (
+            tomllib.loads(path.read_text(encoding="utf-8")).get("project", {}).get("ci")
+            or None
+        )
     except tomllib.TOMLDecodeError:
         return None
 
@@ -54,7 +57,7 @@ def declared_components(root: Path) -> dict:
         return {}
 
     try:
-        return tomllib.loads(path.read_text()).get("components", {})
+        return tomllib.loads(path.read_text(encoding="utf-8")).get("components", {})
     except tomllib.TOMLDecodeError:
         return {}
 

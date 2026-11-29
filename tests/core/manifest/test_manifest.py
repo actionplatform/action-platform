@@ -26,36 +26,38 @@ BASE = '[project]\nname = "x"\ntype = "web"\nlanguage = "python"\n'
 class DeployTargetTest(TempCase):
     def test_appends_deploy_section(self):
         path = self.tmp_path / "platform.toml"
-        path.write_text(BASE)
+        path.write_text(BASE, encoding="utf-8")
 
         write_deploy_target(path, "aws/lambda")
 
         self.assertTrue(
-            path.read_text().endswith('\n[deploy]\ntarget = "aws/lambda"\n')
+            path.read_text(encoding="utf-8").endswith(
+                '\n[deploy]\ntarget = "aws/lambda"\n'
+            )
         )
         self.assertEqual(read_platform(self.tmp_path)["language"], "python")
 
     def test_replaces_existing_target(self):
         path = self.tmp_path / "platform.toml"
-        path.write_text(BASE + '\n[deploy]\ntarget = "docker"\n')
+        path.write_text(BASE + '\n[deploy]\ntarget = "docker"\n', encoding="utf-8")
 
         write_deploy_target(path, "aws/lambda")
 
-        self.assertEqual(path.read_text().count("[deploy]"), 1)
-        self.assertIn('target = "aws/lambda"', path.read_text())
-        self.assertNotIn('target = "docker"', path.read_text())
+        self.assertEqual(path.read_text(encoding="utf-8").count("[deploy]"), 1)
+        self.assertIn('target = "aws/lambda"', path.read_text(encoding="utf-8"))
+        self.assertNotIn('target = "docker"', path.read_text(encoding="utf-8"))
 
 
 class ServicesTest(TempCase):
     def test_upserts_within_the_table(self):
         path = self.tmp_path / "platform.toml"
-        path.write_text(BASE + '\n[deploy]\ntarget = "docker"\n')
+        path.write_text(BASE + '\n[deploy]\ntarget = "docker"\n', encoding="utf-8")
 
         write_service(path, "postgres", "docker")
         write_service(path, "redis", "docker")
         write_service(path, "postgres", "aws-rds")
 
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         self.assertEqual(text.count("[services]"), 1)
         self.assertIn('postgres = "aws-rds"', text)
         self.assertNotIn('postgres = "docker"', text)
@@ -68,12 +70,13 @@ class SourceHostTest(TempCase):
         path = self.tmp_path / "platform.toml"
         path.write_text(
             BASE
-            + '\n[source_host]\nkind = "github"\nrepo = "a/b"\n\n[release]\nstrategy = "semver"\n'
+            + '\n[source_host]\nkind = "github"\nrepo = "a/b"\n\n[release]\nstrategy = "semver"\n',
+            encoding="utf-8",
         )
 
         write_source_host(path, "gitlab", "grp/b", "https://gitlab.example.com")
 
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         self.assertEqual(text.count("[source_host]"), 1)
         self.assertIn('kind = "gitlab"', text)
         self.assertIn('repo = "grp/b"', text)
@@ -82,10 +85,10 @@ class SourceHostTest(TempCase):
         self.assertIn('[release]\nstrategy = "semver"', text)
 
         plain = self.tmp_path / "plain.toml"
-        plain.write_text(BASE)
+        plain.write_text(BASE, encoding="utf-8")
         write_source_host(plain, "bitbucket", "ws/x")
         self.assertTrue(
-            plain.read_text().endswith(
+            plain.read_text(encoding="utf-8").endswith(
                 '\n[source_host]\nkind = "bitbucket"\nrepo = "ws/x"\n'
             )
         )
@@ -98,7 +101,7 @@ class IdentityTest(TempCase):
         self.manifest = Manifest(self.path)
 
     def test_rename_escapes_the_new_name(self):
-        self.path.write_text(BASE)
+        self.path.write_text(BASE, encoding="utf-8")
 
         self.manifest.rename('my "shop"')
 
@@ -106,32 +109,38 @@ class IdentityTest(TempCase):
         self.assertEqual(self.manifest.project["language"], "python")
 
     def test_set_owner_keeps_the_repository_name(self):
-        self.path.write_text(BASE + '\n[source_host]\nkind = "github"\nrepo = "a/b"\n')
+        self.path.write_text(
+            BASE + '\n[source_host]\nkind = "github"\nrepo = "a/b"\n', encoding="utf-8"
+        )
 
         self.manifest.set_owner("acme")
 
         self.assertEqual(self.manifest.source_host["repo"], "acme/b")
 
     def test_set_owner_without_source_host_changes_nothing(self):
-        self.path.write_text(BASE)
+        self.path.write_text(BASE, encoding="utf-8")
 
         self.manifest.set_owner("acme")
 
-        self.assertEqual(self.path.read_text(), BASE)
+        self.assertEqual(self.path.read_text(encoding="utf-8"), BASE)
 
     def test_set_owner_is_validated(self):
-        self.path.write_text(BASE + '\n[source_host]\nkind = "github"\nrepo = "a/b"\n')
+        self.path.write_text(
+            BASE + '\n[source_host]\nkind = "github"\nrepo = "a/b"\n', encoding="utf-8"
+        )
 
         with self.assertRaises(TemplateError):
             self.manifest.set_owner('x"/')
 
     def test_set_description_goes_first_in_project(self):
-        self.path.write_text(BASE)
+        self.path.write_text(BASE, encoding="utf-8")
 
         self.manifest.set_description("line\nbreak")
 
         self.assertEqual(self.manifest.project["description"], "line\nbreak")
-        self.assertTrue(self.path.read_text().startswith("[project]\ndescription"))
+        self.assertTrue(
+            self.path.read_text(encoding="utf-8").startswith("[project]\ndescription")
+        )
 
 
 class EscapingTest(TempCase):
@@ -150,18 +159,18 @@ class EscapingTest(TempCase):
     def test_writers_cannot_inject_tables(self):
         evil = 'x"\n[deploy]\ntarget = "aws/lambda'
         path = self.tmp_path / "platform.toml"
-        path.write_text('[project]\nname = "demo"\n')
+        path.write_text('[project]\nname = "demo"\n', encoding="utf-8")
 
         write_source_host(path, "github", "acme/orders")
         write_deploy_target(path, evil)
 
-        data = tomllib.loads(path.read_text())
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
         self.assertEqual(data["deploy"]["target"], evil)
         self.assertEqual(data["source_host"]["repo"], "acme/orders")
 
     def test_owner_and_repo_are_validated(self):
         path = self.tmp_path / "p.toml"
-        path.write_text(BASE)
+        path.write_text(BASE, encoding="utf-8")
 
         with self.assertRaises(TemplateError):
             write_source_host(path, "github", 'acme/or"ders')

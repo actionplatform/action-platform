@@ -103,10 +103,14 @@ class VersionFiles:
         self.last = self.root / last_version_file
 
     def read(self) -> str:
-        return self.last.read_text().strip() if self.last.exists() else "0.0.0"
+        return (
+            self.last.read_text(encoding="utf-8").strip()
+            if self.last.exists()
+            else "0.0.0"
+        )
 
     def write(self, version: str) -> None:
-        self.last.write_text(f"{version}\n")
+        self.last.write_text(f"{version}\n", encoding="utf-8")
 
     def declared(self) -> tuple[str, str] | None:
         """The version the first manifest under the root declares, with the manifest's name; None when none declares one."""
@@ -116,7 +120,7 @@ class VersionFiles:
             if not path.is_file():
                 continue
 
-            found = pattern.search(path.read_text(errors="replace"))
+            found = pattern.search(path.read_text(errors="replace", encoding="utf-8"))
 
             if found:
                 value = found.group(0)[len(found.group(1)) : -len(found.group(2))]
@@ -158,13 +162,13 @@ class VersionFiles:
         if not path.exists():
             return False
 
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
         updated = pattern.sub(rf"\g<1>{version}\g<2>", text)
 
         if updated == text:
             return False
 
-        path.write_text(updated)
+        path.write_text(updated, encoding="utf-8")
 
         return True
 

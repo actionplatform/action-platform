@@ -263,9 +263,9 @@ def _source_leaf(repo: Path, matrix: Matrix, language: str) -> Path:
 
 def _language_of(leaf_dir: Path) -> str:
     try:
-        return json.loads((leaf_dir / "cookiecutter.json").read_text()).get(
-            "_language", ""
-        )
+        return json.loads(
+            (leaf_dir / "cookiecutter.json").read_text(encoding="utf-8")
+        ).get("_language", "")
     except (OSError, ValueError):
         return ""
 
@@ -297,7 +297,7 @@ def _write(plan: Plan, rel: str, content: str, dry_run: bool) -> None:
 
     if not dry_run:
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(content)
+        target.write_text(content, encoding="utf-8")
 
     plan.created.append(rel)
 

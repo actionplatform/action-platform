@@ -62,7 +62,7 @@ class StartBranchTest(TempCase):
         with self.assertRaisesRegex(BranchError, "already exists"):
             GitFlow(self.repo).start("feature", "9", push=False)
 
-        (self.repo / "README.md").write_text("dirty\n")
+        (self.repo / "README.md").write_text("dirty\n", encoding="utf-8")
 
         with self.assertRaisesRegex(BranchError, "dirty"):
             GitFlow(self.repo).start("feature", "10", push=False)

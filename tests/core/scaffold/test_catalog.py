@@ -48,7 +48,7 @@ class MatrixTest(TempCase):
     def setUp(self):
         super().setUp()
         path = self.tmp_path / "index.json"
-        path.write_text(INDEX)
+        path.write_text(INDEX, encoding="utf-8")
         self.matrix = Matrix.from_json(path)
 
     def test_types_and_stacks(self):
@@ -93,7 +93,7 @@ class MatrixTest(TempCase):
 
     def test_empty_sections(self):
         path = self.tmp_path / "empty.json"
-        path.write_text('{"projects": [], "clouds": []}')
+        path.write_text('{"projects": [], "clouds": []}', encoding="utf-8")
         matrix = Matrix.from_json(path)
         self.assertEqual(matrix.leaves, [])
         self.assertEqual(matrix.clouds, [])
@@ -104,7 +104,7 @@ class MatrixTest(TempCase):
             {"id": "postgres", "description": "db", "providers": ["docker", "aws-rds"]}
         ]
         path = self.tmp_path / "svc.json"
-        path.write_text(json.dumps(data))
+        path.write_text(json.dumps(data), encoding="utf-8")
         matrix = Matrix.from_json(path)
         svc = matrix.service("postgres")
         self.assertEqual(svc.directory, "service/postgres")
@@ -174,27 +174,29 @@ class PlainRepositoryTest(TempCase):
         self.assertEqual(TemplateSource.parse("https://x/y.git").label, "y")
 
     def test_language_detection_by_marker_then_by_extension(self):
-        (self.tmp_path / "go.mod").write_text("module x\n")
+        (self.tmp_path / "go.mod").write_text("module x\n", encoding="utf-8")
         self.assertEqual(detect_language(self.tmp_path), "go")
 
         src = self.tmp_path / "src"
         src.mkdir()
         (self.tmp_path / "go.mod").unlink()
         for name in ["a.ts", "b.ts", "c.py"]:
-            (src / name).write_text("")
+            (src / name).write_text("", encoding="utf-8")
         self.assertEqual(detect_language(self.tmp_path), "node")
 
-        (self.tmp_path / "README.md").write_text("only docs")
+        (self.tmp_path / "README.md").write_text("only docs", encoding="utf-8")
         for name in ["a.ts", "b.ts", "c.py"]:
             (src / name).unlink()
         self.assertEqual(detect_language(self.tmp_path), "")
 
     def test_ruby_detected_by_gemfile_then_by_extension(self):
-        (self.tmp_path / "Gemfile").write_text('source "https://rubygems.org"\n')
+        (self.tmp_path / "Gemfile").write_text(
+            'source "https://rubygems.org"\n', encoding="utf-8"
+        )
         self.assertEqual(detect_language(self.tmp_path), "ruby")
 
         (self.tmp_path / "Gemfile").unlink()
-        (self.tmp_path / "app.rb").write_text("")
+        (self.tmp_path / "app.rb").write_text("", encoding="utf-8")
         self.assertEqual(detect_language(self.tmp_path), "ruby")
 
     def test_new_languages_detected_by_manifest_then_by_extension(self):
@@ -208,40 +210,44 @@ class PlainRepositoryTest(TempCase):
 
         for manifest, (language, source) in cases.items():
             with self.subTest(language=language, manifest=manifest):
-                (self.tmp_path / manifest).write_text("")
+                (self.tmp_path / manifest).write_text("", encoding="utf-8")
                 self.assertEqual(detect_language(self.tmp_path), language)
 
                 (self.tmp_path / manifest).unlink()
-                (self.tmp_path / source).write_text("")
+                (self.tmp_path / source).write_text("", encoding="utf-8")
                 self.assertEqual(detect_language(self.tmp_path), language)
                 (self.tmp_path / source).unlink()
 
     def test_package_json_does_not_outweigh_another_languages_sources(self):
-        (self.tmp_path / "package.json").write_text('{"scripts": {"build": "gulp"}}')
+        (self.tmp_path / "package.json").write_text(
+            '{"scripts": {"build": "gulp"}}', encoding="utf-8"
+        )
         self.assertEqual(detect_language(self.tmp_path), "node")
 
-        (self.tmp_path / "composer.json").write_text("{}")
+        (self.tmp_path / "composer.json").write_text("{}", encoding="utf-8")
         self.assertEqual(detect_language(self.tmp_path), "php")
         (self.tmp_path / "composer.json").unlink()
 
-        (self.tmp_path / "App.csproj").write_text("")
+        (self.tmp_path / "App.csproj").write_text("", encoding="utf-8")
         self.assertEqual(detect_language(self.tmp_path), "csharp")
         (self.tmp_path / "App.csproj").unlink()
 
-        (self.tmp_path / "index.js").write_text("")
+        (self.tmp_path / "index.js").write_text("", encoding="utf-8")
         for name in ("a.php", "b.php"):
-            (self.tmp_path / name).write_text("")
+            (self.tmp_path / name).write_text("", encoding="utf-8")
         self.assertEqual(detect_language(self.tmp_path), "php")
 
     def test_package_json_still_wins_with_more_node_sources(self):
-        (self.tmp_path / "package.json").write_text("{}")
-        (self.tmp_path / "a.ts").write_text("")
-        (self.tmp_path / "b.ts").write_text("")
-        (self.tmp_path / "a.php").write_text("")
+        (self.tmp_path / "package.json").write_text("{}", encoding="utf-8")
+        (self.tmp_path / "a.ts").write_text("", encoding="utf-8")
+        (self.tmp_path / "b.ts").write_text("", encoding="utf-8")
+        (self.tmp_path / "a.php").write_text("", encoding="utf-8")
         self.assertEqual(detect_language(self.tmp_path), "node")
 
     def test_plain_repository_is_one_template_that_resolves_under_any_type(self):
-        (self.tmp_path / "pyproject.toml").write_text('[project]\nname = "x"\n')
+        (self.tmp_path / "pyproject.toml").write_text(
+            '[project]\nname = "x"\n', encoding="utf-8"
+        )
         matrix = plain_matrix(
             TemplateSource("https://x/starter.git", "main", "starter"), self.tmp_path
         )

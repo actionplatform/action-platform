@@ -192,7 +192,8 @@ class CatalogIndexTest(ApiCase):
                             }
                         ]
                     }
-                )
+                ),
+                encoding="utf-8",
             )
             self.patch(
                 extensions.current(), "overlay_roots", lambda: [("dokploy", root)]

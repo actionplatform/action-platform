@@ -481,7 +481,8 @@ class RegistryAdoptionTest(GateCase):
                         "default_branch": "main",
                     }
                 ]
-            )
+            ),
+            encoding="utf-8",
         )
         configure_registry(self.app.state.db)
         entry = get_registry().get("01old")

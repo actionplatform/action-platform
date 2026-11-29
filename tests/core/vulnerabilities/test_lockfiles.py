@@ -14,7 +14,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def read(name: str) -> str:
-    return (FIXTURES / f"{name}.fixture").read_text()
+    return (FIXTURES / f"{name}.fixture").read_text(encoding="utf-8")
 
 
 def by_name(packages):

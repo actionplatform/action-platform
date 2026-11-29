@@ -205,7 +205,7 @@ class Readiness:
             if not path.exists():
                 continue
 
-            found = pattern.search(path.read_text(errors="replace"))
+            found = pattern.search(path.read_text(errors="replace", encoding="utf-8"))
             declared = _between(found) if found else None
 
             if declared is None:

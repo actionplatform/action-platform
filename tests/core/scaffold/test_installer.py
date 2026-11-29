@@ -22,9 +22,13 @@ class InstallCase(TempCase):
         self.repo.mkdir()
         git(self.repo, "init", "-q", "-b", "master")
         git(self.repo, "remote", "add", "origin", "git@github.com:acme/existing.git")
-        (self.repo / "pyproject.toml").write_text("[project]\nname = 'x'\n")
+        (self.repo / "pyproject.toml").write_text(
+            "[project]\nname = 'x'\n", encoding="utf-8"
+        )
         (self.repo / ".github/workflows").mkdir(parents=True)
-        (self.repo / ".github/workflows/code-quality.yml").write_text("name: theirs\n")
+        (self.repo / ".github/workflows/code-quality.yml").write_text(
+            "name: theirs\n", encoding="utf-8"
+        )
 
 
 class InstallTest(InstallCase):
@@ -37,10 +41,12 @@ class InstallTest(InstallCase):
         self.assertIn(".github/workflows/gitflow.yml", plan.created)
         self.assertIn(".github/workflows/code-quality.yml", plan.skipped)
         self.assertEqual(
-            (self.repo / ".github/workflows/code-quality.yml").read_text(),
+            (self.repo / ".github/workflows/code-quality.yml").read_text(
+                encoding="utf-8"
+            ),
             "name: theirs\n",
         )
-        manifest = (self.repo / "platform.toml").read_text()
+        manifest = (self.repo / "platform.toml").read_text(encoding="utf-8")
         self.assertIn('repo = "acme/existing"', manifest)
         self.assertIn('ci = "github"', manifest)
         self.assertIn('name = "existing"', manifest)
@@ -61,7 +67,8 @@ class InstallTest(InstallCase):
         )
 
         (self.repo / "platform.toml").write_text(
-            '[project]\nname = "x"\nci = "gitlab"\nlanguage = "python"\n'
+            '[project]\nname = "x"\nci = "gitlab"\nlanguage = "python"\n',
+            encoding="utf-8",
         )
         plan = installer.install(self.repo)
         self.assertEqual(plan.ci, "gitlab")
@@ -82,7 +89,9 @@ class InstallTest(InstallCase):
         self.assertFalse((bare / ".code_quality").exists())
         self.assertFalse((bare / ".github/workflows/code-quality.yml").exists())
         self.assertTrue((bare / ".github/workflows/gitflow.yml").exists())
-        self.assertIn('language = ""', (bare / "platform.toml").read_text())
+        self.assertIn(
+            'language = ""', (bare / "platform.toml").read_text(encoding="utf-8")
+        )
 
     def test_ci_none_writes_no_pipeline(self):
         bare = self.tmp_path / "noci"
@@ -94,7 +103,9 @@ class InstallTest(InstallCase):
         self.assertEqual(plan.ci, "none")
         self.assertFalse((bare / ".github").exists())
         self.assertFalse((bare / ".gitlab-ci.yml").exists())
-        self.assertIn('ci = "none"', (bare / "platform.toml").read_text())
+        self.assertIn(
+            'ci = "none"', (bare / "platform.toml").read_text(encoding="utf-8")
+        )
         self.assertEqual(
             {f for f in plan.created if "/" in f or f.endswith(".yml")}, set()
         )
@@ -102,64 +113,81 @@ class InstallTest(InstallCase):
     def test_last_version_starts_at_zero_or_at_the_newest_tag(self):
         fresh = self.tmp_path / "fresh"
         fresh.mkdir()
-        (fresh / "pyproject.toml").write_text('[project]\nname = "fresh"\n')
+        (fresh / "pyproject.toml").write_text(
+            '[project]\nname = "fresh"\n', encoding="utf-8"
+        )
         git(fresh, "init", "-q")
         installer.install(fresh)
-        self.assertEqual((fresh / "LAST_VERSION").read_text(), "0.0.0\n")
+        self.assertEqual(
+            (fresh / "LAST_VERSION").read_text(encoding="utf-8"), "0.0.0\n"
+        )
 
         tagged = self.tmp_path / "tagged"
         tagged.mkdir()
-        (tagged / "pyproject.toml").write_text('[project]\nname = "tagged"\n')
+        (tagged / "pyproject.toml").write_text(
+            '[project]\nname = "tagged"\n', encoding="utf-8"
+        )
         git(tagged, "init", "-q")
         git(tagged, "commit", "-q", "--allow-empty", "-m", "chore: first")
         git(tagged, "tag", "v2.3.4")
         installer.install(tagged)
-        self.assertEqual((tagged / "LAST_VERSION").read_text(), "2.3.4\n")
+        self.assertEqual(
+            (tagged / "LAST_VERSION").read_text(encoding="utf-8"), "2.3.4\n"
+        )
 
 
 class HooksTest(InstallCase):
     def test_own_hooks_are_refreshed(self):
         installer.install(self.repo)
         (self.repo / ".git/hooks/pre-commit").write_text(
-            "# action-platform hook\nbroken"
+            "# action-platform hook\nbroken", encoding="utf-8"
         )
 
         installer.install(self.repo)
 
         self.assertIn(
-            "gitflow_check branch", (self.repo / ".git/hooks/pre-commit").read_text()
+            "gitflow_check branch",
+            (self.repo / ".git/hooks/pre-commit").read_text(encoding="utf-8"),
         )
 
     def test_existing_hooks_are_kept_and_chained(self):
         hooks = self.repo / ".git/hooks"
         hooks.mkdir(exist_ok=True)
-        (hooks / "pre-commit").write_text("#!/bin/sh\necho husky > .ran\n")
+        (hooks / "pre-commit").write_text(
+            "#!/bin/sh\necho husky > .ran\n", encoding="utf-8"
+        )
         (hooks / "pre-commit").chmod(0o755)
 
         plan = installer.install(self.repo)
 
         self.assertEqual(plan.hooks_preserved, ["pre-commit"])
-        self.assertIn("gitflow_check branch", (hooks / "pre-commit").read_text())
+        self.assertIn(
+            "gitflow_check branch", (hooks / "pre-commit").read_text(encoding="utf-8")
+        )
         self.assertTrue(
             (hooks / "pre-commit.pre-action-platform")
-            .read_text()
+            .read_text(encoding="utf-8")
             .startswith("#!/bin/sh")
         )
 
         git(self.repo, "checkout", "-q", "-b", "feature/9")
         subprocess.run([str(hooks / "pre-commit")], cwd=self.repo, check=True)
-        self.assertEqual((self.repo / ".ran").read_text().strip(), "husky")
+        self.assertEqual(
+            (self.repo / ".ran").read_text(encoding="utf-8").strip(), "husky"
+        )
 
         installer.install(self.repo)
         self.assertTrue(
             (hooks / "pre-commit.pre-action-platform")
-            .read_text()
+            .read_text(encoding="utf-8")
             .startswith("#!/bin/sh")
         )
 
     def test_versioned_hooks_path_is_left_alone(self):
         (self.repo / ".husky").mkdir()
-        (self.repo / ".husky" / "pre-commit").write_text("#!/bin/sh\n")
+        (self.repo / ".husky" / "pre-commit").write_text(
+            "#!/bin/sh\n", encoding="utf-8"
+        )
         git(self.repo, "add", ".husky")
         git(self.repo, "commit", "-q", "-m", "chore: husky")
         git(self.repo, "config", "core.hooksPath", ".husky")
@@ -169,7 +197,8 @@ class HooksTest(InstallCase):
         self.assertFalse(plan.hooks_installed)
         self.assertIn("versioned", plan.hooks_skipped or "")
         self.assertEqual(
-            (self.repo / ".husky" / "pre-commit").read_text(), "#!/bin/sh\n"
+            (self.repo / ".husky" / "pre-commit").read_text(encoding="utf-8"),
+            "#!/bin/sh\n",
         )
         self.assertFalse((self.repo / ".git/hooks/gitflow.sh").exists())
 
@@ -183,7 +212,9 @@ class CiFollowsTheRemoteTest(TempCase):
         )
         repo = self.tmp_path / "svc"
         repo.mkdir()
-        (repo / "pyproject.toml").write_text('[project]\nname = "svc"\n')
+        (repo / "pyproject.toml").write_text(
+            '[project]\nname = "svc"\n', encoding="utf-8"
+        )
         git(repo, "init", "-q", "-b", "main")
         git(repo, "remote", "add", "origin", "https://gitlab.com/acme/svc.git")
         git(repo, "add", "-A")
@@ -203,7 +234,9 @@ class CiFollowsTheRemoteTest(TempCase):
         )
         repo = self.tmp_path / "svc"
         repo.mkdir()
-        (repo / "pyproject.toml").write_text('[project]\nname = "svc"\n')
+        (repo / "pyproject.toml").write_text(
+            '[project]\nname = "svc"\n', encoding="utf-8"
+        )
         git(repo, "init", "-q", "-b", "main")
         git(repo, "remote", "add", "origin", "https://bitbucket.org/acme/svc.git")
         git(repo, "add", "-A")
@@ -223,18 +256,20 @@ class ExistingCiTest(InstallCase):
         (self.repo / ".github").rmdir()
 
     def test_a_jenkinsfile_keeps_github_workflows_out(self):
-        (self.repo / "Jenkinsfile").write_text("pipeline {}\n")
+        (self.repo / "Jenkinsfile").write_text("pipeline {}\n", encoding="utf-8")
 
         plan = installer.install(self.repo, dry_run=True)
 
         self.assertEqual(plan.ci, "jenkins")
         self.assertEqual(plan.detected_ci, ["jenkins"])
         self.assertEqual(plan.warnings, [])
-        self.assertEqual((self.repo / "Jenkinsfile").read_text(), "pipeline {}\n")
+        self.assertEqual(
+            (self.repo / "Jenkinsfile").read_text(encoding="utf-8"), "pipeline {}\n"
+        )
         self.assertFalse(any(".github" in f for f in plan.created))
 
     def test_a_kept_jenkinsfile_gets_the_stages_that_run_the_checks(self):
-        (self.repo / "Jenkinsfile").write_text("pipeline {}\n")
+        (self.repo / "Jenkinsfile").write_text("pipeline {}\n", encoding="utf-8")
 
         plan = installer.install(self.repo, dry_run=True)
 
@@ -247,17 +282,21 @@ class ExistingCiTest(InstallCase):
         )
 
     def test_gitlab_and_bitbucket_files_are_detected(self):
-        (self.repo / ".gitlab-ci.yml").write_text("stages: []\n")
+        (self.repo / ".gitlab-ci.yml").write_text("stages: []\n", encoding="utf-8")
         self.assertEqual(installer.install(self.repo, dry_run=True).ci, "gitlab")
 
         (self.repo / ".gitlab-ci.yml").unlink()
-        (self.repo / "bitbucket-pipelines.yml").write_text("pipelines: {}\n")
+        (self.repo / "bitbucket-pipelines.yml").write_text(
+            "pipelines: {}\n", encoding="utf-8"
+        )
         self.assertEqual(installer.install(self.repo, dry_run=True).ci, "bitbucket")
 
     def test_two_cis_need_a_choice(self):
-        (self.repo / "Jenkinsfile").write_text("pipeline {}\n")
+        (self.repo / "Jenkinsfile").write_text("pipeline {}\n", encoding="utf-8")
         (self.repo / ".github/workflows").mkdir(parents=True)
-        (self.repo / ".github/workflows/deploy.yaml").write_text("on: push\n")
+        (self.repo / ".github/workflows/deploy.yaml").write_text(
+            "on: push\n", encoding="utf-8"
+        )
 
         with self.assertRaisesRegex(InstallError, "Jenkinsfile, .github/workflows"):
             installer.install(self.repo, dry_run=True)
@@ -272,7 +311,7 @@ class ExistingCiTest(InstallCase):
         )
 
     def test_the_flag_wins_with_a_warning(self):
-        (self.repo / "Jenkinsfile").write_text("pipeline {}\n")
+        (self.repo / "Jenkinsfile").write_text("pipeline {}\n", encoding="utf-8")
 
         plan = installer.install(self.repo, ci="github", dry_run=True)
 
@@ -285,10 +324,13 @@ class ExistingCiTest(InstallCase):
 
     def test_platform_toml_ci_wins_over_files(self):
         (self.repo / ".github/workflows").mkdir(parents=True)
-        (self.repo / ".github/workflows/build.yml").write_text("on: push\n")
-        (self.repo / "Jenkinsfile").write_text("pipeline {}\n")
+        (self.repo / ".github/workflows/build.yml").write_text(
+            "on: push\n", encoding="utf-8"
+        )
+        (self.repo / "Jenkinsfile").write_text("pipeline {}\n", encoding="utf-8")
         (self.repo / "platform.toml").write_text(
-            '[project]\nname = "x"\nci = "jenkins"\nlanguage = "python"\n'
+            '[project]\nname = "x"\nci = "jenkins"\nlanguage = "python"\n',
+            encoding="utf-8",
         )
 
         plan = installer.install(self.repo, dry_run=True)
@@ -389,7 +431,7 @@ class SeedSourcesTest(TempCase):
 
     def test_a_manifest_seeds_when_there_are_no_tags(self):
         (self.repo / "pyproject.toml").write_text(
-            '[project]\nname = "x"\nversion = "3.4.2"\n'
+            '[project]\nname = "x"\nversion = "3.4.2"\n', encoding="utf-8"
         )
 
         found, warnings = self.seed()
@@ -399,19 +441,20 @@ class SeedSourcesTest(TempCase):
 
     def test_package_json_and_cargo_toml(self):
         (self.repo / "package.json").write_text(
-            '{\n  "name": "x",\n  "version": "1.0.4"\n}\n'
+            '{\n  "name": "x",\n  "version": "1.0.4"\n}\n', encoding="utf-8"
         )
         self.assertEqual(self.seed()[0].source, "package.json")
 
         (self.repo / "package.json").unlink()
         (self.repo / "Cargo.toml").write_text(
-            '[package]\nname = "x"\nversion = "0.9.1"\n'
+            '[package]\nname = "x"\nversion = "0.9.1"\n', encoding="utf-8"
         )
         self.assertEqual(self.seed()[0].version, "0.9.1")
 
     def test_a_changelog_heading_seeds_last(self):
         (self.repo / "CHANGELOG.md").write_text(
-            "# Changelog\n\n## [Unreleased]\n\n## [2.1.0] - 2026-01-01\n\n## [2.0.0]\n"
+            "# Changelog\n\n## [Unreleased]\n\n## [2.1.0] - 2026-01-01\n\n## [2.0.0]\n",
+            encoding="utf-8",
         )
 
         found, _ = self.seed()
@@ -420,7 +463,9 @@ class SeedSourcesTest(TempCase):
 
     def test_tags_and_manifest_disagreeing_take_the_higher_with_a_warning(self):
         git(self.repo, "tag", "v3.4.1")
-        (self.repo / "pyproject.toml").write_text('[project]\nversion = "3.4.2"\n')
+        (self.repo / "pyproject.toml").write_text(
+            '[project]\nversion = "3.4.2"\n', encoding="utf-8"
+        )
 
         found, warnings = self.seed()
 
@@ -430,7 +475,9 @@ class SeedSourcesTest(TempCase):
             warnings[0],
         )
 
-        (self.repo / "pyproject.toml").write_text('[project]\nversion = "3.4.1"\n')
+        (self.repo / "pyproject.toml").write_text(
+            '[project]\nversion = "3.4.1"\n', encoding="utf-8"
+        )
         self.assertEqual(self.seed(), (self.seed()[0], []))
         self.assertEqual(self.seed()[0].source, "tag v3.4.1")
 
@@ -461,10 +508,11 @@ class SeedSourcesTest(TempCase):
 class SeedInThePlanTest(InstallCase):
     def test_the_plan_names_each_seed_and_its_source(self):
         (self.repo / "pyproject.toml").write_text(
-            '[project]\nname = "x"\nversion = "3.4.2"\n'
+            '[project]\nname = "x"\nversion = "3.4.2"\n', encoding="utf-8"
         )
         (self.repo / "platform.toml").write_text(
-            '[project]\nname = "x"\nlanguage = "python"\n\n[components.web]\npath = "apps/web"\n'
+            '[project]\nname = "x"\nlanguage = "python"\n\n[components.web]\npath = "apps/web"\n',
+            encoding="utf-8",
         )
         git(self.repo, "commit", "-q", "--allow-empty", "-m", "chore: first")
         git(self.repo, "tag", "web/v0.5.0")
@@ -489,7 +537,7 @@ class SeedInThePlanTest(InstallCase):
 
     def test_a_changelog_in_another_style_is_named(self):
         (self.repo / "CHANGELOG.md").write_text(
-            "# Changelog\n\n## [Unreleased]\n\n## [1.0.0]\n"
+            "# Changelog\n\n## [Unreleased]\n\n## [1.0.0]\n", encoding="utf-8"
         )
 
         plan = installer.install(self.repo, dry_run=True)
@@ -501,6 +549,6 @@ class SeedInThePlanTest(InstallCase):
         self.assertEqual(str(plan.seeds[0]), "LAST_VERSION 1.0.0 from CHANGELOG.md")
 
         (self.repo / "CHANGELOG.md").write_text(
-            "# Changelog\n\n## v1.0.0 — 2026-01-01\n"
+            "# Changelog\n\n## v1.0.0 — 2026-01-01\n", encoding="utf-8"
         )
         self.assertEqual(installer.install(self.repo, dry_run=True).warnings, [])

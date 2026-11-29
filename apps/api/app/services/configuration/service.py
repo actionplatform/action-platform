@@ -88,7 +88,7 @@ class ConfigurationService:
         if not file.exists():
             return
 
-        data = tomllib.loads(file.read_text())
+        data = tomllib.loads(file.read_text(encoding="utf-8"))
         tables = {"services": data.get("services", {})}
 
         if deploy:

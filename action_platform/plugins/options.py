@@ -23,7 +23,7 @@ class FileOptions(Options):
 
     def _read(self) -> dict[str, Any]:
         try:
-            data = json.loads(self.file.read_text())
+            data = json.loads(self.file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return {}
 
@@ -31,7 +31,9 @@ class FileOptions(Options):
 
     def _write(self, data: dict[str, Any]) -> None:
         self.file.parent.mkdir(parents=True, exist_ok=True)
-        self.file.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n")
+        self.file.write_text(
+            json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
 
     def get(self, key: str, default: Any = None) -> Any:
         return self._read().get(key, default)

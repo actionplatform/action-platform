@@ -177,7 +177,11 @@ class LocalTemplateStore(TemplateStore):
     @staticmethod
     def _git(*args: str) -> None:
         result = subprocess.run(
-            ["git", *args], capture_output=True, text=True, env=git_env()
+            ["git", *args],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            env=git_env(),
         )
 
         if result.returncode != 0:
