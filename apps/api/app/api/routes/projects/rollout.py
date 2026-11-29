@@ -28,6 +28,7 @@ from app.services.deployments import (
     DeployEnv,
     DeploymentsService,
     Rollout,
+    traffic_for,
 )
 from app.services.scopes import ScopesService
 
@@ -151,8 +152,16 @@ def _control(
     if answer["queued"]:
         response.status_code = 202
 
+    deployment = schemas.DeploymentRow.model_validate(row, from_attributes=True)
+
+    with request.app.state.db.session() as db:
+        traffic = traffic_for(db, row)
+
+    if traffic is not None:
+        deployment.traffic = schemas.Traffic.model_validate(traffic)
+
     return schemas.DeploymentControl(
-        deployment=schemas.DeploymentRow.model_validate(row, from_attributes=True),
+        deployment=deployment,
         steps=[schemas.StepRow.model_validate(s, from_attributes=True) for s in steps],
         queued=answer["queued"],
         live=answer["live"],

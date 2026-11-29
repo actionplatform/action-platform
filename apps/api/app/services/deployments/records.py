@@ -24,7 +24,9 @@ from app.schemas.deployments import (
     Deployments,
     RecordDeploymentRequest,
     TargetRow,
+    Traffic,
 )
+from app.services.deployments.traffic import traffic_for
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.workspace.app_context import AppContext
 
@@ -84,12 +86,18 @@ class DeploymentRecords:
     def page(self, app: App, error: str | None = None) -> Deployments:
         return Deployments(
             targets=self.targets(app),
-            deployments=[
-                DeploymentRow.model_validate(r, from_attributes=True)
-                for r in self.list(app.id)
-            ],
+            deployments=[self.row(r) for r in self.list(app.id)],
             error=error,
         )
+
+    def row(self, found: Deployment) -> DeploymentRow:
+        row = DeploymentRow.model_validate(found, from_attributes=True)
+        traffic = traffic_for(self.db, found)
+
+        if traffic is not None:
+            row.traffic = Traffic.model_validate(traffic)
+
+        return row
 
     def sync(self, organization_id: str, app: App) -> dict[str, str | None]:
         ctx = self._context()
