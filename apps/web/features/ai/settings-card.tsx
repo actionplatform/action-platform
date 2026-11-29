@@ -91,6 +91,7 @@ export function AiSettingsCard({ initial, canManage }: { initial: AiSettingsRow 
             )}
           </p>
         )}
+        {view.sandbox?.network && <p className="text-[13px] text-secondary">Fix with AI network: <span className="text-foreground">{view.sandbox.network}</span>.</p>}
         {error && <p role="alert" className="text-[13px] text-status-bad">{error}</p>}
       </PanelBody>
     </Panel>

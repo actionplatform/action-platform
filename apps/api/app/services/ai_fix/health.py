@@ -21,6 +21,13 @@ JOB = "ai_fix"
 READY = "ready"
 UNAVAILABLE = "unavailable"
 CHECK_SECONDS = 10
+PROCESS_NETWORK = (
+    "not isolated: install, relock, build, test and lint all reach the open network"
+)
+
+
+def container_network(network: str) -> str:
+    return f"build, test and lint run with no network; install and relock reach the open network through the Docker network {network}, not only the package registries"
 
 
 @dataclass(frozen=True)
@@ -28,6 +35,7 @@ class SandboxHealth:
     status: str
     reason: str = ""
     isolation: str = ""
+    network: str = ""
 
     @property
     def ready(self) -> bool:
@@ -50,6 +58,7 @@ class SandboxHealth:
             str(data["status"]),
             str(data.get("reason") or ""),
             str(data.get("isolation") or ""),
+            str(data.get("network") or ""),
         )
 
 
@@ -60,12 +69,15 @@ def check_sandbox(
 ) -> SandboxHealth:
     """What this worker's sandbox can do now: `process` always runs; `container` needs the docker CLI and a daemon that answers."""
     if config.kind == PROCESS:
-        return SandboxHealth(READY, "", PROCESS_ISOLATION)
+        return SandboxHealth(READY, "", PROCESS_ISOLATION, PROCESS_NETWORK)
 
     isolation = f"{CONTAINER} (ghcr.io/actionplatform/build-<language>)"
+    network = container_network(config.network)
 
     if which("docker") is None:
-        return SandboxHealth(UNAVAILABLE, "the worker has no docker CLI", isolation)
+        return SandboxHealth(
+            UNAVAILABLE, "the worker has no docker CLI", isolation, network
+        )
 
     where = config.docker_host or "the worker's default Docker socket"
     env = {k: os.environ[k] for k in ("PATH", "HOME") if k in os.environ}
@@ -85,7 +97,7 @@ def check_sandbox(
         done = None
 
     if done is not None and done.returncode == 0:
-        return SandboxHealth(READY, "", isolation)
+        return SandboxHealth(READY, "", isolation, network)
 
     hint = (
         ""
@@ -94,7 +106,10 @@ def check_sandbox(
     )
 
     return SandboxHealth(
-        UNAVAILABLE, f"the Docker daemon at {where} does not answer{hint}", isolation
+        UNAVAILABLE,
+        f"the Docker daemon at {where} does not answer{hint}",
+        isolation,
+        network,
     )
 
 

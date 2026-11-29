@@ -25,6 +25,7 @@ class AiSandbox(BaseModel):
     status: Literal["ready", "unavailable"]
     reason: str = ""
     isolation: str = ""
+    network: str = ""
 
 
 class AiSettingsView(BaseModel):
