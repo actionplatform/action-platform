@@ -7,6 +7,7 @@ import { api, ApiError } from "@/lib/api";
 import { requireOrg } from "@/lib/session";
 import { v1 } from "@/lib/v1";
 import { projectContext } from "./context-api";
+import type { MoveOut, RemovalOut } from "@/lib/api/projects";
 
 export async function appContextPrompt(projectId: string, appId: string): Promise<Result<string>> {
   await requireOrg();
@@ -115,6 +116,37 @@ export async function contextPrompt(projectId: string): Promise<Result<string>> 
   try {
     const { markdown } = await projectContext.prompt(projectId);
     return { ok: true, data: markdown };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+export async function moveApp(appId: string, project: string): Promise<Result<MoveOut>> {
+  await requireOrg();
+  try {
+    const out = await v1.moveApp(appId, project);
+    revalidatePath("/projects", "layout");
+    return { ok: true, data: out };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+export async function moveApps(appIds: string[], project: string): Promise<Result<MoveOut>> {
+  await requireOrg();
+  try {
+    const out = await v1.moveApps(appIds, project);
+    revalidatePath("/projects", "layout");
+    return { ok: true, data: out };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+export async function appRemoval(projectId: string, appId: string): Promise<Result<RemovalOut>> {
+  await requireOrg();
+  try {
+    return { ok: true, data: await v1.appRemoval(projectId, appId) };
   } catch (e) {
     return failed(e);
   }

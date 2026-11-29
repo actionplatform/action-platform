@@ -1,13 +1,13 @@
 "use client";
 
 import { Cloud, Trash2 } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { siBitbucket, siGithub, siGitlab } from "simple-icons";
 import { BrandIcon } from "@/components/ui/brand-icon";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { TypeToConfirm } from "@/components/ui/type-to-confirm";
 import { DeleteRepositoryOption } from "./delete-repository-option";
-import { removeApp } from "@/features/projects/actions";
+import { appRemoval, removeApp } from "@/features/projects/actions";
 
 export function DeleteAppDialog({
   open,
@@ -32,7 +32,19 @@ export function DeleteAppDialog({
   const [cloud, setCloud] = useState(false);
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [removal, setRemoval] = useState<{ lost: string[]; warnings: string[] } | null>(null);
   const [pending, start] = useTransition();
+
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    appRemoval(projectId, appId).then((r) => {
+      if (live && r.ok) setRemoval({ lost: r.data.lost, warnings: r.data.warnings });
+    });
+    return () => {
+      live = false;
+    };
+  }, [open, projectId, appId]);
   const host = repositoryUrl ? hostOf(repositoryUrl) : null;
   const confirmed = typed.trim() === name;
 
@@ -76,6 +88,21 @@ export function DeleteAppDialog({
       }
     >
       <div className="space-y-3">
+        {removal && removal.lost.length > 0 && (
+          <div className="rounded-md border border-border px-3 py-2 text-sm">
+            <p className="mb-1 text-secondary">Removing this app loses:</p>
+            <ul className="list-disc space-y-0.5 pl-5">
+              {removal.lost.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {removal?.warnings.map((w) => (
+          <div key={w} role="alert" className="rounded-md border border-foreground px-3 py-2 text-sm">
+            {w}
+          </div>
+        ))}
         {host && (
           <DeleteRepositoryOption
             id={`delete-repo-${appId}`}

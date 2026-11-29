@@ -1,16 +1,18 @@
 "use client";
 
-import { ArrowUpRight, MoreHorizontal, Trash2, Users } from "lucide-react";
+import { ArrowUpRight, FolderInput, MoreHorizontal, Trash2, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Menu } from "@/components/ui/menu";
 import { AssignTeamDialog, DeleteProjectDialog } from "./project-dialogs";
+import { MoveAppsDialog } from "./move-apps-dialog";
 import type { ProjectItem, TeamOption } from "./project-card";
 
-export function ProjectActionsMenu({ project, teams, anyTeam }: { project: ProjectItem; teams: TeamOption[]; anyTeam: boolean }) {
+export function ProjectActionsMenu({ project, teams, anyTeam, targets }: { project: ProjectItem; teams: TeamOption[]; anyTeam: boolean; targets: ProjectItem[] }) {
   const router = useRouter();
   const [confirm, setConfirm] = useState(false);
   const [assigning, setAssigning] = useState(false);
+  const [moving, setMoving] = useState(false);
 
   return (
     <>
@@ -19,6 +21,7 @@ export function ProjectActionsMenu({ project, teams, anyTeam }: { project: Proje
         items={[
           { label: "Open project", icon: <ArrowUpRight className="size-4" strokeWidth={1.75} />, onSelect: () => router.push(`/projects/${project.id}`) },
           { label: "Assign to team", icon: <Users className="size-4" strokeWidth={1.75} />, onSelect: () => setAssigning(true) },
+          ...(project.apps > 0 && targets.length > 0 ? [{ label: "Move apps…", icon: <FolderInput className="size-4" strokeWidth={1.75} />, onSelect: () => setMoving(true) }] : []),
           "separator",
           { label: "Delete project", icon: <Trash2 className="size-4" strokeWidth={1.75} />, danger: true, onSelect: () => setConfirm(true) },
         ]}
@@ -38,6 +41,7 @@ export function ProjectActionsMenu({ project, teams, anyTeam }: { project: Proje
         )}
       />
       <AssignTeamDialog key={project.teamId ?? ""} project={project} teams={teams} allowNone={anyTeam} open={assigning} onClose={() => setAssigning(false)} />
+      <MoveAppsDialog open={moving} onClose={() => setMoving(false)} onMoved={() => { setMoving(false); router.refresh(); }} projectName={project.name} apps={project.appList} targets={targets} />
       <DeleteProjectDialog project={project} open={confirm} onClose={() => setConfirm(false)} onDeleted={() => router.refresh()} />
     </>
   );

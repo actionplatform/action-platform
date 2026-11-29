@@ -9,5 +9,6 @@ describe("eventHref", () => {
     expect(at("ci_run")).toBe("/projects/p1/apps/a1/pipelines");
     expect(at("pull_request")).toBe("/projects/p1/apps/a1");
     expect(at("protection")).toBe("/projects/p1/apps/a1/settings");
+    expect(at("move")).toBe("/projects/p1/apps/a1");
   });
 });
