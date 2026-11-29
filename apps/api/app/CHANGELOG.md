@@ -1,3 +1,15 @@
+## v0.63.0 — 2026-11-28
+
+### Features
+- **api:** release readiness and deploy read the release tag through the code host (RepoView, `ctx.files`), so neither needs the app's clone (#1005, #1010)
+
+### Bug Fixes
+- **ci:** a Jenkins run's ref comes from the target's version parameter or the app repository (#1007)
+
+### Dependencies
+- **deps:** lock apx-jenkins 0.2.2 (#1009)
+- **deps:** lock apx-aws-lambda 1.6.0 and apx-dokploy 0.7.2 (#1013)
+
 ## v0.62.0 — 2026-11-28
 
 ### Features
