@@ -7,6 +7,13 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from app.schemas.common import AppRef, Named, UtcDateTime
 
 
+class TeamRole(BaseModel):
+    id: str
+    name: str
+    role: str
+    role_label: str
+
+
 class OrganizationRow(BaseModel):
     id: str
     name: str
@@ -15,6 +22,7 @@ class OrganizationRow(BaseModel):
     role_label: str | None = None
     permissions: dict[str, bool]
     grantable_scopes: list[str]
+    teams: list[TeamRole] = []
 
 
 class Me(BaseModel):
@@ -29,6 +37,7 @@ class Me(BaseModel):
     project: Named | None = None
     app: AppRef | None = None
     min_client_version: str | None = None
+    teams: list[TeamRole] = []
 
 
 class RoleInfo(BaseModel):
@@ -80,6 +89,8 @@ class TeamMemberRow(BaseModel):
     userId: str
     name: str
     email: str
+    role: str
+    role_label: str
 
 
 class TeamRow(BaseModel):
@@ -97,6 +108,7 @@ class MemberRow(BaseModel):
     email: str
     role: str
     role_label: str
+    teams: list[TeamRole] = []
 
 
 class CreateTeamRequest(BaseModel):
@@ -113,6 +125,15 @@ class TeamMemberRequest(BaseModel):
 class TeamMemberAdd(BaseModel):
     user_id: str
     role: str = "developer"
+
+
+class TeamMemberRole(BaseModel):
+    role: str
+
+
+class TeamSeat(BaseModel):
+    team_id: str
+    role: str
 
 
 class MemberUpdate(BaseModel):
@@ -135,6 +156,7 @@ class InvitationRow(BaseModel):
     login: str | None = None
     host_kind: str | None = None
     teams: list[str] = []
+    team_roles: list[TeamRole] = []
     role: str | None = None
     status: str
     expires_at: UtcDateTime
@@ -148,6 +170,7 @@ class InvitationRow(BaseModel):
 class InviteRequest(BaseModel):
     email: str
     role: str
+    teams: list[TeamSeat] = []
     team_ids: list[str] = []
 
 

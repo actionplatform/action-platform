@@ -4,13 +4,20 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
+from action_platform.core.access import ROLE_LABELS
 from app.core.db.models import Organization, PullRequest, Release
 from app.repositories.projects import ProjectsRepository
 from app.repositories.releases import ReadinessStore
 from app.repositories.scopes import ScopeStore
-from app.schemas import integrations as hosts, projects
+from app.schemas import integrations as hosts, organization, projects
 from app.schemas.common import page_bounds
 from app.services.access.caller import Caller
+
+
+def team_role(team_id: str, name: str, role: str) -> organization.TeamRole:
+    return organization.TeamRole(
+        id=team_id, name=name, role=role, role_label=ROLE_LABELS.get(role, role)
+    )
 
 
 def org_dict(organization: Organization) -> dict:

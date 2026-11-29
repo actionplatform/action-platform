@@ -2,16 +2,17 @@
 
 from fastapi import APIRouter
 
-from action_platform.core.access import ADMIN_ROLES, TEAM_ROLES
+from action_platform.core.access import ADMIN_ROLES, ORG_ROLES, TEAM_ROLES
 from app.api.dependencies import (
     CallerDep,
     InvitationSenderDep,
     OrganizationRepoDep,
     OrgDep,
     allowed,
+    team_role,
 )
 from app.core.db.models import Invitation, User
-from app.core.errors import Conflict, Forbidden, NotFound
+from app.core.errors import Conflict, Forbidden, Invalid, NotFound
 from app.core.shared import people
 from app.repositories.organization import OrganizationRepository
 from app.repositories.organization.invitations import invitation_teams
@@ -26,13 +27,15 @@ def row(
     writes: OrganizationRepository, i: Invitation, inviter: User, enabled: bool
 ) -> schemas.InvitationRow:
     names = {t.id: t.name for t in writes.teams_of(i.organization_id)}
+    seats = invitation_teams(i)
 
     return schemas.InvitationRow(
         id=i.id,
         email=i.email,
         login=i.host_login,
         host_kind=i.host_kind,
-        teams=[names[t] for t in invitation_teams(i) if t in names],
+        teams=[names[t] for t in seats if t in names],
+        team_roles=[team_role(t, names[t], r) for t, r in seats.items() if t in names],
         role=i.role,
         status=i.status,
         expires_at=i.expires_at,
@@ -42,6 +45,37 @@ def row(
         email_error=i.email_error,
         email_state=email_state(i, enabled),
     )
+
+
+def seats_of(
+    writes: OrganizationRepository, org, body: schemas.InviteRequest
+) -> tuple[str, dict[str, str] | None]:
+    """The organization role and the teams an invitation names. `role` is owner, admin or member, and a member picks at least one team with a role in each; a team role as `role` (older clients) stands for a member with that role in `team_ids`, or in General."""
+    if body.role in TEAM_ROLES:
+        teams = {t: body.role for t in body.team_ids} or {
+            writes.general_team(org.id).id: body.role
+        }
+        role = "member"
+    else:
+        role = body.role
+        teams = {seat.team_id: seat.role for seat in body.teams} or {
+            t: "developer" for t in body.team_ids
+        }
+
+    for team_id in teams:
+        if writes.team(org.id, team_id) is None:
+            raise NotFound(f"team {team_id} not found")
+
+    if role in ADMIN_ROLES:
+        return role, teams or None
+
+    if role != "member":
+        raise Invalid(f"role must be one of {', '.join(ORG_ROLES)}")
+
+    if not teams:
+        raise Invalid("a member joins at least one team: pick a team and a role")
+
+    return role, teams
 
 
 @router.get("/invitations")
@@ -75,20 +109,7 @@ def invite(
     if body.role == "owner" and writes.role_in(caller.user.id, org.id) != "owner":
         raise Forbidden("only an owner may give or take the owner role")
 
-    for team_id in body.team_ids:
-        if writes.team(org.id, team_id) is None:
-            raise NotFound(f"team {team_id} not found")
-
-    role = body.role if body.role in ADMIN_ROLES else "member"
-    teams = None
-
-    if body.role in TEAM_ROLES:
-        teams = {t: body.role for t in body.team_ids} or {
-            writes.general_team(org.id).id: body.role
-        }
-    elif role == "member":
-        teams = {t: "developer" for t in body.team_ids}
-
+    role, teams = seats_of(writes, org, body)
     i = writes.create_invitation(org.id, caller.user.id, body.email, role, teams)
 
     if i.emailed_at is None:

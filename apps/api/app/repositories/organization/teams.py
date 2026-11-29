@@ -58,6 +58,20 @@ class TeamsReads(DirectoryBase):
             )
         )
 
+    def seats_of(self, organization_id: str) -> dict[str, list[tuple[Team, str]]]:
+        """user id → each team of the organization they are in, with their role there."""
+        seats: dict[str, list[tuple[Team, str]]] = {}
+
+        for team, user_id, role in self.db.execute(
+            select(Team, TeamMember.user_id, TeamMember.role)
+            .join(TeamMember, TeamMember.team_id == Team.id)
+            .where(Team.organization_id == organization_id)
+            .order_by(Team.name)
+        ).all():
+            seats.setdefault(user_id, []).append((team, role))
+
+        return seats
+
     def memberships_of(self, user_id: str) -> list[tuple[str, str, str]]:
         """(organization id, team id, role) for every team the user is in."""
         return [

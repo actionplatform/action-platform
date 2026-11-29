@@ -355,7 +355,7 @@ class TeamsAndMembersTest(GateCase):
         self.assertEqual(self_promotion.status_code, 403, self_promotion.text)
         demote_owner = self.client.post(
             "/api/v1/members/role",
-            json={"user_id": self.user_id, "role": "viewer"},
+            json={"user_id": self.user_id, "role": "member"},
             headers=bob_h,
         )
         self.assertEqual(demote_owner.status_code, 403)
