@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
+from action_platform.core.ai.masking import redact
 from action_platform.core.flow import gitflow
-from action_platform.core.security.redact import redact
 from app.core.db.models import App, Project
 from app.services.briefs import Brief, compact, day, plural, repo_of
 

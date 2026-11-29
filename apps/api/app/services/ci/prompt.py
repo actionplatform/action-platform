@@ -6,9 +6,9 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from action_platform.core.ai.masking import MASK, redact
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.flow import gitflow
-from action_platform.core.security.redact import MASK, redact
 from app.core.db.models import App, Project
 from app.core.errors import Invalid
 from app.schemas import SourceCredentials, ci as schemas

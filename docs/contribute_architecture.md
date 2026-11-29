@@ -43,6 +43,7 @@ action_platform/
     flow/         repository (Repository: every git command on one clone, composed from repo/ — runner (injectable GitRunner), branches, history, tags, remotes, sync: follow_remote, stashed), workflow (GitFlow: audit, start, propose, open_pr, install_hooks), gitflow (the rules as pure functions), git (ref/url policy, per-request credentials)
     release/      versioning (Version, VersionFiles), changelog, components, release (Releaser: plan → apply), deploy (Deployer), readiness (Readiness: can a release reach a scope)
     service_access/  access on the services a team uses: AccessProvider and Directory (the contracts), the mapping and the diff (policy), Access (who, audit, sync, grant, revoke, offboard), Http (the JSON client plugins share)
+    ai/           AITask (what a feature reads, its versioned prompt under prompts/<task>/, its schema and the deterministic check of the answer), AIRunner (collect → mask → budget → generate → check → one retry with what the check refused), SecretMasker (the one masking the briefs and every AI path use), ground (every item cites the inputs it came from)
     scopes.py     ScopeSpec (name, kind, criticality), release shapes, the acceptance policy, [[scopes]]
     config.py     Config.from_toml → source host (tokens from the machine unless given), deploy targets, components
     files.py      the fixed file names: platform.toml, LAST_VERSION, CHANGELOG.md, the hooks directory
@@ -52,8 +53,9 @@ action_platform/
   logging.py      the `action_platform` logger and the log sink: `capture(sink)` routes records and `emit(line)` to whoever follows the job
   providers/
     source/       rest (urllib helper), github, gitlab, bitbucket, generic; build_source_host(kind, …)
+    ai/           AI providers: GrokProvider (xAI, `xai-sdk`, the `ai` extra), FakeProvider for tests; build_ai_provider(kind, …), others from the `action_platform.ai_provider` entry-point group
     protection/   git-flow on the code host: github (rulesets), gitlab (protected branches, push rules), bitbucket (branch restrictions); build_branch_protection(kind, …)
-  abc/            SourceHost, CIRunner, DeployTarget, WorkingCopy, TemplateStore contracts
+  abc/            SourceHost, CIRunner, DeployTarget, WorkingCopy, TemplateStore, AIProvider contracts
   remote/         client (urllib): device-flow login, scoped token exchange, every /api/v1 call; credentials file
   mcp/            server (local or --remote), tools/{matrix,project,flow,lifecycle,ci,remote}, prompts, annotations
   cli/            Typer commands: init install branch gitflow pr release deploy rollback diagnose destroy cloud service ci mcp login logout whoami

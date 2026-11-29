@@ -8,7 +8,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from action_platform.abc import Plugin
-from action_platform.core.security.redact import MASK, redact
+from action_platform.core.ai.masking import MASK, redact
 from action_platform.plugins import registry
 from app.core.errors import NotFound
 from app.services.briefs import Brief, compact, day, fence

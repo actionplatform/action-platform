@@ -80,3 +80,27 @@ source_modules =
 forbidden_modules =
     action_platform.cli
     action_platform.mcp
+
+[importlinter:contract:ai-tasks-on-abc]
+name = AI tasks and the runner know providers only through abc.ai
+type = forbidden
+source_modules =
+    action_platform.core.ai
+forbidden_modules =
+    action_platform.providers
+    xai_sdk
+
+[importlinter:contract:ai-sdk-in-providers]
+name = only action_platform.providers.ai talks to a model's SDK
+type = forbidden
+source_modules =
+    action_platform.abc
+    action_platform.core
+    action_platform.cli
+    action_platform.mcp
+    action_platform.remote
+    action_platform.plugins
+    app
+forbidden_modules =
+    xai_sdk
+allow_indirect_imports = True
