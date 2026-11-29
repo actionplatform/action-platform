@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_REDIRECTS } from "./app-routes";
+import { APP_REDIRECTS, CONNECT_REDIRECTS } from "./app-routes";
 
 function redirect(path: string): string | null {
   for (const { source, destination } of APP_REDIRECTS) {
@@ -30,5 +30,11 @@ describe("app redirects", () => {
     for (const tab of ["", "/releases", "/scopes", "/scopes/new", "/deployments", "/settings", "/pull-requests/new"]) {
       expect(redirect(`/projects/p1/apps/a1${tab}`)).toBeNull();
     }
+  });
+});
+
+describe("connect redirects", () => {
+  it("sends the old Deploy page to Cloud permanently", () => {
+    expect(CONNECT_REDIRECTS).toContainEqual({ source: "/connect/deploy", destination: "/connect/cloud", permanent: true });
   });
 });

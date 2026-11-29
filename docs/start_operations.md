@@ -72,7 +72,7 @@ On Dokploy: stop `ap-web`, `ap-worker`, `ap-worker-sync` and `ap-api` with `dock
 - Sign in with an existing account; the organizations, projects and apps are there.
 - Connect → **Git**: a connected host lists its account; an app's **Sync** succeeds (the stored token opens).
 - Connect → **CI** → Servers: *Test* reaches the server.
-- Connect → **Deploy** (or the plugin's kind) → a plugin → **Configure** opens with its saved options.
+- Connect → **Cloud** (or the plugin's kind) → a plugin → **Configure** opens with its saved options.
 
 If those last three fail with a decryption error, the secret is not the one the backup was taken with: go back to step 2, or follow [losing the auth secret](#losing-the-auth-secret).
 

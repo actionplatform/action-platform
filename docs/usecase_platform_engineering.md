@@ -27,7 +27,7 @@ Building an internal platform means writing scaffolding, release tooling, deploy
 1. Install the platform and connect the code host.
 2. Import the organization's repositories (**Projects → Import**), then open the install pull requests from **Adoption**.
 3. Add template repositories under **Templates → Template repositories**.
-4. Install the plugins you need and fill their options under **Connect → Deploy**.
+4. Install the plugins you need and fill their options under **Connect → Cloud**.
 5. Map roles and teams to GitHub permissions with `access_sync`, review the plan, then apply it.
 
 ## Benefits

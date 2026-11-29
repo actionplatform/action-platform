@@ -101,7 +101,7 @@ class ConnectionChecksTest(GateCase):
         self.assertIn("org:acme:… is not trusted by", body["detail"])
         self.assertIn("ActionPlatformDeploy", body["detail"])
         self.assertIn("add acme to the connect stack's Organizations", body["detail"])
-        self.assertIn("/connect/deploy", body["detail"])
+        self.assertIn("/connect/cloud", body["detail"])
         self.assertNotIn("AccessDenied", body["detail"])
         self.assertEqual(
             self.client.get(

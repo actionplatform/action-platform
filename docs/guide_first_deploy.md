@@ -42,7 +42,7 @@ Many repositories at once: **Adoption** on the project page. [Adopting repositor
 
 ## 4. Configure a deploy target
 
-The platform runs a target itself through a plugin bundled in its image. First fill the plugin's options under **Connect → Deploy**, on the plugin's card, **Configure** ([Plugins › On the hosted platform](use_plugins.md#on-the-hosted-platform)).
+The platform runs a target itself through a plugin bundled in its image. First fill the plugin's options under **Connect → Cloud**, on the plugin's card, **Configure** ([Plugins › On the hosted platform](use_plugins.md#on-the-hosted-platform)).
 
 **AWS Lambda** (`aws/lambda`). Connect your AWS account once with the plugin's IAM-only stack, then paste its account ID (or the `DeployRoleArn` output) in the card. No cloud key reaches the platform. Step by step: [Deploy to AWS Lambda](guide_aws_lambda.md).
 

@@ -7,7 +7,7 @@ export type SubPage = { href: string; label: string; icon: LucideIcon; exact?: b
 export const CONNECT_PAGES: SubPage[] = [
   { href: "/connect/git", label: "Git", icon: GitBranch },
   { href: "/connect/ci", label: "CI", icon: Workflow },
-  { href: "/connect/deploy", label: "Deploy", icon: Cloud },
+  { href: "/connect/cloud", label: "Cloud", icon: Cloud },
   { href: "/connect/observability", label: "Observability", icon: Radar },
   { href: "/connect/notifications", label: "Notifications", icon: Bell },
 ];

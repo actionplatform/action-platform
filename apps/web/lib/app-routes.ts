@@ -19,3 +19,7 @@ export const APP_REDIRECTS: { source: string; destination: string; permanent: bo
   { source: `${APP}/activity`, destination: APP, permanent: true },
   { source: `${APP}/activity/new`, destination: `${APP}/pull-requests/new`, permanent: true },
 ];
+
+export const CONNECT_REDIRECTS: { source: string; destination: string; permanent: boolean }[] = [
+  { source: "/connect/deploy", destination: "/connect/cloud", permanent: true },
+];

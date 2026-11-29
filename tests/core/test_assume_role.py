@@ -40,14 +40,14 @@ class ExplainTest(unittest.TestCase):
 
         self.assertEqual(
             got,
-            f"the token's sub org:acme:… is not trusted by {ROLE}; add acme to the connect stack's Organizations. Connect page: https://ap.test/connect/deploy",
+            f"the token's sub org:acme:… is not trusted by {ROLE}; add acme to the connect stack's Organizations. Connect page: https://ap.test/connect/cloud",
         )
 
     def test_without_a_subject_it_still_points_at_the_connect_stack(self):
         got = explain(RAW)
 
         self.assertIn("add this organization to the connect stack's Organizations", got)
-        self.assertIn("/connect/deploy", got)
+        self.assertIn("/connect/cloud", got)
 
     def test_any_other_error_is_left_alone(self):
         other = "aws sts failed: ExpiredToken"
@@ -66,7 +66,7 @@ class ContextTest(unittest.TestCase):
         got = explain_in(context(AP_PUBLIC_URL="https://ap.test"), RAW)
 
         self.assertIn("org:acme:… is not trusted by the deploy role", got)
-        self.assertIn("https://ap.test/connect/deploy", got)
+        self.assertIn("https://ap.test/connect/cloud", got)
 
     def test_a_failed_check_is_rewritten_and_a_passing_one_is_not(self):
         ctx = context()

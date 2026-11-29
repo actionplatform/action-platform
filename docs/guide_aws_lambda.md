@@ -25,7 +25,7 @@ The connect stack creates three IAM resources in your account and nothing else: 
 
 ## 1. Connect the AWS account
 
-On the platform, go to **Connect → Deploy → AWS Lambda → Configure** and press **Connect AWS**. The button copies a command and opens AWS CloudShell. Sign in, paste the command and press Enter. It deploys the stack `action-platform-connect` in `us-east-1` with the platform's URL and the organization's slug, and prints the account ID.
+On the platform, go to **Connect → Cloud → AWS Lambda → Configure** and press **Connect AWS**. The button copies a command and opens AWS CloudShell. Sign in, paste the command and press Enter. It deploys the stack `action-platform-connect` in `us-east-1` with the platform's URL and the organization's slug, and prints the account ID.
 
 Without the button, from a machine signed in to the account:
 

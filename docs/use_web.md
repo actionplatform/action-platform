@@ -268,7 +268,7 @@ The **Password** card changes your own password: the current one and a new one o
 
 ## Connect
 
-What the organization works with outside the platform, one page per kind: Git, CI, Deploy, Observability, Notifications. Each page also shows the cards of the plugins of that kind.
+What the organization works with outside the platform, one page per kind: Git, CI, Cloud, Observability, Notifications. Each page also shows the cards of the plugins of that kind.
 
 ### Git
 
@@ -298,7 +298,7 @@ Build servers of their own, per organization: name, base URL, username and API t
 
 **Activity**: what the organization's CI servers are doing now, one panel per server: the **Queue** (since when each run waits, and why) and the **Executors** (busy or idle, and the run each one executes). A run of one of your apps links to its pipeline; any other job on the same server shows as *Another job on this server*, without its name.
 
-### Deploy
+### Cloud
 
 One card per plugin the platform runs, with its version: each kind's page under Connect shows its own, and **Admin → Plugins** lists every one (`org.manage`). **Configure** opens the settings the plugin declares, kept per organization; a plugin that failed to load shows the error. There is no marketplace: a plugin ships inside the platform's image ([plugins](use_plugins.md)).
 
@@ -348,7 +348,7 @@ The approval page (`/device`) names the client, shows the code to compare with t
 
 ## Old paths
 
-`/settings/people`, `/settings/members` → `/organization/members` · `/settings/people/teams`, `/teams` → `/organization/teams` · `/settings/access` → `/organization/access` · `/settings/instance` → `/admin?tab=instance` · `/settings/hosts`, `/settings/integrations` → `/connect/git` · `/integrations`, `/integrations/hosts`, `/settings/gitflow` → `/settings` · `/integrations/cloud`, `/plugins` → `/admin?tab=plugins` · `/settings/api`, `/settings/developers`, `/account` → `/organization/sessions` · `/organization/ci` → `/connect/ci?tab=activity`.
+`/settings/people`, `/settings/members` → `/organization/members` · `/settings/people/teams`, `/teams` → `/organization/teams` · `/settings/access` → `/organization/access` · `/settings/instance` → `/admin?tab=instance` · `/settings/hosts`, `/settings/integrations` → `/connect/git` · `/integrations`, `/integrations/hosts`, `/settings/gitflow` → `/settings` · `/integrations/cloud`, `/plugins` → `/admin?tab=plugins` · `/settings/api`, `/settings/developers`, `/account` → `/organization/sessions` · `/organization/ci` → `/connect/ci?tab=activity` · `/connect/deploy` → `/connect/cloud`.
 
 Inside an app: `…/settings/ci` and `…/ci/connect` → `…/settings?tab=ci` · `…/settings/scopes`, `…/settings/scopes/new`, `…/settings/scopes/<name>` → `…/scopes/…` · `…/settings/configuration` and `…/configuration` → `…/settings?tab=general` · `…/activity/new` → `…/pull-requests/new`.
 
