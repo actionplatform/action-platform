@@ -1,3 +1,15 @@
+## v0.58.0 — 2026-11-28
+
+### Features
+- **api:** tables for vulnerability findings, scans and accepted risks (#904)
+- **api:** a `security_scan` job per app and a daily `security_sweep` (#904)
+- **api:** project security: summary, apps, trend, scan and accepted risks under `/api/v1/projects/{project_id}/security` (#905)
+- **mcp:** `project_security` and `scan_project_security` tools (#905)
+- **api:** a deploy target's connection is checked per organization (#932)
+
+### Bug Fixes
+- **identity:** the AWS session prefix fits within Lambda's name limits (#924)
+
 ## v0.57.2 — 2026-11-28
 
 ### Bug Fixes
