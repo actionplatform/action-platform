@@ -35,6 +35,8 @@ export const integrations = {
   removeTemplateSource: async (id: string) => unwrap(await client.DELETE("/api/v1/template-sources/{id}", { params: { path: { id } } })),
   connectionChecks: async () => unwrap(await client.GET("/api/v1/connections/deploy")),
   checkConnection: async (plugin: string) => unwrap(await client.POST("/api/v1/connections/deploy/{plugin}/check", { params: { path: { plugin } } })),
+  connectionFixPrompt: async (plugin: string) =>
+    unwrap(await client.GET("/api/v1/connections/deploy/{plugin}/prompt", { params: { path: { plugin } }, headers: { Accept: "application/json" } })) as Schemas["ConnectionFixPromptView"],
   plugins: async () => unwrap(await client.GET("/api/v1/plugins")),
   pluginOptions: async (slug: string) => unwrap(await client.GET("/api/v1/plugins/{slug}/options", { params: { path: { slug } } })),
   setPluginOptions: async (slug: string, options: Record<string, unknown>) =>

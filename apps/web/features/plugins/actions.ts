@@ -39,3 +39,13 @@ export async function testPluginConnection(slug: string): Promise<Result<Connect
     return failed(e);
   }
 }
+
+export async function connectionFixPrompt(slug: string): Promise<Result<string>> {
+  await requireOrg();
+  try {
+    const { markdown } = await v1.connectionFixPrompt(slug);
+    return { ok: true, data: markdown };
+  } catch (e) {
+    return failed(e);
+  }
+}
