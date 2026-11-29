@@ -10,6 +10,7 @@ from unittest import mock
 from action_platform.abc.ci_runner import (
     LOG_WINDOW,
     Artifact,
+    Check,
     CIRunner,
     Executor,
     LogChunk,
@@ -697,3 +698,54 @@ class LogTailTest(PipelinesCase):
     def test_tail_and_before_are_one_or_the_other(self):
         self.assertEqual(self.read(Sized(), tail=True, before=10).status_code, 400)
         self.assertEqual(self.read(Sized(), before=-1).status_code, 400)
+
+
+class Checking(FakeRunner):
+    def checks(self, ref: str) -> list[Check]:
+        self.calls.append(("checks", ref))
+
+        return [
+            Check(name="test", status="failure", run=9001, job="12"),
+            Check(name="lint", status="success"),
+        ]
+
+
+@unittest.skipUnless(TestClient, "fastapi is not installed")
+class ChecksTest(PipelinesCase):
+    def read(self, runner: CIRunner, **params):
+        with mock.patch(
+            "app.services.ci.service.CiService.runner_for", return_value=runner
+        ):
+            return self.client.get(
+                "/api/v1/projects/p1/apps/a1/ci/checks",
+                params=params,
+                headers=self.h(),
+            )
+
+    def test_the_checks_of_a_ref_are_read_through_the_runner(self):
+        runner = Checking()
+        self.as_viewer()
+        res = self.read(runner, ref="feature/x")
+
+        self.assertEqual(res.status_code, 200, res.text)
+        body = res.json()
+        self.assertEqual((body["kind"], body["ref"]), ("jenkins", "feature/x"))
+        self.assertEqual(
+            [(c["name"], c["status"], c["run"], c["job"]) for c in body["checks"]],
+            [("test", "failure", 9001, "12"), ("lint", "success", None, None)],
+        )
+        self.assertIn(("checks", "feature/x"), runner.calls)
+
+    def test_without_a_ref_it_is_the_default_branch(self):
+        from app.core.db.models import App, RegistryEntry
+
+        with self.app.state.db.session() as s:
+            entry = s.get(RegistryEntry, s.get(App, "a1").registry_id)
+            entry.default_branch = "main"
+
+        self.assertEqual(self.read(Checking()).json()["ref"], "main")
+
+    def test_a_ci_without_checks_answers_not_found(self):
+        res = self.read(FakeRunner(), ref="main")
+
+        self.assertEqual(res.status_code, 404, res.text)

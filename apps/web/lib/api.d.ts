@@ -1311,6 +1311,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/ci/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pipeline_checks_api_v1_projects__project_id__apps__app_id__ci_checks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/apps/{app_id}/ci/runs/{number}": {
         parameters: {
             query?: never;
@@ -3429,6 +3445,20 @@ export interface components {
             author?: string | null;
             message: string;
         };
+        CiCheck: {
+            name: string;
+            status: string;
+            url?: string | null;
+            run?: number | null;
+            job?: string | null;
+            started_at?: string | null;
+            duration_ms?: number | null;
+        };
+        CiChecks: {
+            kind: string;
+            ref: string;
+            checks: components["schemas"]["CiCheck"][];
+        };
         CiDeployRun: {
             target: string;
             run: components["schemas"]["CiPipelineRun"];
@@ -3607,6 +3637,7 @@ export interface components {
             push: boolean;
             branch?: components["schemas"]["CommitBranch"] | null;
             pull_request: boolean;
+            direct: boolean;
             credentials?: components["schemas"]["SourceCredentials"] | null;
         };
         CommitResult: {
@@ -4707,6 +4738,7 @@ export interface components {
             branch: string;
             prerelease: boolean;
             dry_run: boolean;
+            pull_request?: string | null;
         };
         ReleaseRequest: {
             level: string;
@@ -8306,6 +8338,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CiDeployRuns"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pipeline_checks_api_v1_projects__project_id__apps__app_id__ci_checks_get: {
+        parameters: {
+            query?: {
+                ref?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiChecks"];
                 };
             };
             422: {

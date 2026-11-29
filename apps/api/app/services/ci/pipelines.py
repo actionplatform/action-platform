@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import datetime, timedelta, timezone
 from typing import TypeVar
 
@@ -12,7 +12,7 @@ from action_platform.core.context import Run
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.security.redact import redact
 from action_platform.core.targets import TargetSpec
-from app.core.db.models import App
+from app.core.db.models import App, RegistryEntry
 from app.core.errors import Invalid, NotFound, Upstream
 from app.schemas import ci as schemas
 from app.services.ci.service import CiService
@@ -387,6 +387,25 @@ class Pipelines:
         queue = optional(runner.queue) or []
 
         return next((q.why for q in queue if q.job == job and q.why), None)
+
+    def checks(
+        self, organization_id: str, app: App, ref: str | None = None
+    ) -> schemas.CiChecks:
+        entry = self.ci.db.get(RegistryEntry, app.registry_id)
+        ref = (ref or "").strip() or (entry.default_branch if entry else "")
+
+        if not ref:
+            raise Invalid("name a branch, a commit sha or a pull request number")
+
+        runner = self.runner(organization_id, app)
+
+        found = upstream(lambda: runner.checks(ref))
+
+        return schemas.CiChecks(
+            kind=runner.name,
+            ref=ref,
+            checks=[schemas.CiCheck(**asdict(c)) for c in found],
+        )
 
     def log(
         self,

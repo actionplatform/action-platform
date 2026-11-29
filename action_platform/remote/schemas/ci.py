@@ -86,6 +86,22 @@ class CiPipelines(Open):
     errors: list[CiJobError] = []
 
 
+class CiCheck(Open):
+    name: str
+    status: str
+    url: str | None = None
+    run: int | None = None
+    job: str | None = None
+    started_at: UtcDateTime | None = None
+    duration_ms: int | None = None
+
+
+class CiChecks(Open):
+    kind: str
+    ref: str
+    checks: list[CiCheck]
+
+
 class CiLogChunk(Open):
     text: str
     next_start: int

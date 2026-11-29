@@ -7,6 +7,7 @@ from action_platform.remote.resources.base import (
     _as,
 )
 from action_platform.remote.schemas import (
+    CiChecks,
     CiHostRow,
     CiHostTest,
     CiLink,
@@ -84,6 +85,24 @@ class CiAPI(Resource):
                 job=job,
                 status=status,
                 limit=limit,
+            ),
+        )
+
+    def ci_checks(
+        self,
+        project: str,
+        app: str,
+        ref: str | None = None,
+        organization: str | None = None,
+    ) -> CiChecks:
+        return _as(
+            CiChecks,
+            self._call(
+                "GET",
+                f"projects/{project}/apps/{app}/ci/checks",
+                None,
+                organization,
+                ref=ref,
             ),
         )
 

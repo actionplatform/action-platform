@@ -158,6 +158,21 @@ def deploy_runs(
     return pipelines.deploy_runs(org.id, app, stage, version, since, until, url)
 
 
+@router.get("/projects/{project_id}/apps/{app_id}/ci/checks")
+def pipeline_checks(
+    project_id: str,
+    app_id: str,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectsRepoDep,
+    pipelines: PipelinesDep,
+    ref: str | None = None,
+) -> schemas.CiChecks:
+    app = app_of(writes, caller, project_of(writes, org, project_id), app_id)
+
+    return pipelines.checks(org.id, app, ref)
+
+
 @router.get("/projects/{project_id}/apps/{app_id}/ci/runs/{number}")
 def pipeline_run(
     project_id: str,

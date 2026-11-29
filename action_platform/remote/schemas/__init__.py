@@ -26,6 +26,8 @@ from action_platform.remote.schemas.base import (
     UtcDateTime as UtcDateTime,
 )
 from action_platform.remote.schemas.ci import (
+    CiCheck,
+    CiChecks,
     CiHostRow,
     CiHostTest,
     CiJob,
@@ -185,6 +187,8 @@ __all__ = [
     "AppHost",
     "CiHostRow",
     "CiHostTest",
+    "CiCheck",
+    "CiChecks",
     "CiJob",
     "CiJobError",
     "CiLink",

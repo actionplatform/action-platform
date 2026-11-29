@@ -439,6 +439,18 @@ class RemoteClientTest(TempCase):
             "?job=app&start=10&node=build",
         )
 
+    def test_the_checks_of_a_ref_are_read_from_the_checks_route(self):
+        remote = client.Remote("https://p.example", "tok")
+        self.answer = {"kind": "github_actions", "ref": "7", "checks": []}
+
+        found = remote.ci_checks("p1", "a1", "7")
+
+        self.assertEqual(found.kind, "github_actions")
+        self.assertEqual(
+            self.seen["url"],
+            "https://p.example/api/v1/projects/p1/apps/a1/ci/checks?ref=7",
+        )
+
     def test_failed_ci_runs_are_listed_by_status(self):
         remote = client.Remote("https://p.example", "tok")
         self.answer = {"kind": "gitlab_ci", "jobs": [], "runs": []}

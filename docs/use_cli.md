@@ -92,7 +92,17 @@ action-platform ci log <job> <number> [--start n] [--node id] [-f]   # the log, 
 action-platform ci queue                                       # what waits and why
 ```
 
-`--kind` picks the CI server plugin; with one installed it can be left out.
+`--kind` picks the CI server plugin; with one installed it can be left out. These four read a CI server a plugin brings (Jenkins) from this machine.
+
+For an app on the platform the CLI is logged in to, the platform reads its CI with the credentials it holds (GitHub Actions, GitLab CI, Jenkins), with the account's role and scope:
+
+```bash
+action-platform ci pipelines <app> [--status failure] [--limit 20] [--job ci.yml]   # the app's runs, newest first
+action-platform ci checks <app> [--ref branch|sha|pr-number]                         # the checks of a ref, with the run and job of each
+action-platform ci run-log <app> [number] [--job j] [--node id] [--start n]          # a run's log, the latest failed run's when no number; a GitHub Actions job by --node
+```
+
+On GitHub Actions a run's log is its failed jobs (every job when none failed); `--node` takes a job id from `checks` or the run's stages.
 
 ## Platform services
 
