@@ -40,6 +40,7 @@ from app.services.projects.sync_sweep import SWEEP as SYNC_SWEEP, SyncSweep
 from app.services.protection import ProtectionSweep
 from app.services.protection.sweep import SWEEP
 from app.services.security import SWEEP as SECURITY_SWEEP, SecuritySweep
+from app.services.workspace.cleanup import remove_orphaned
 
 log = logging.getLogger("action_platform.worker")
 
@@ -116,6 +117,9 @@ class Worker:
                 "the worker takes no job kind: check --kinds and --exclude-kinds"
             )
 
+        if not once:
+            self._remove_orphaned_workspaces()
+
         if not once and SWEEP in wanted:
             self._schedule_sweep()
 
@@ -155,6 +159,12 @@ class Worker:
         return sorted(
             {k for names in lists for k in names or () if k not in self.handlers}
         )
+
+    def _remove_orphaned_workspaces(self) -> None:
+        try:
+            remove_orphaned(self.registry)
+        except Exception:
+            log.warning("orphaned workspaces not removed", exc_info=True)
 
     def _schedule_sweep(self) -> None:
         try:

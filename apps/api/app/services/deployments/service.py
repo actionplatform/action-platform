@@ -3,7 +3,6 @@
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
-from pathlib import Path
 
 from sqlalchemy import select
 
@@ -31,7 +30,7 @@ from app.schemas import DeployRequest, SourceCredentials
 from app.services.deployments.rollout import StepCall, perform, plan_of
 from app.services.integrations.plugins.connections import ConnectionGuard
 from app.services.scopes import ScopesService
-from app.services.workspace import Workspaces, git_auth as auth
+from app.services.workspace import git_auth as auth
 from app.services.workspace.views import ReleaseFiles
 
 
@@ -69,26 +68,32 @@ class DeploymentsService:
 
     @contextmanager
     def _shipping(self, id: str, version: str | None) -> Iterator[ActionPlatform]:
-        """The tool on the files of the release a deploy ships: its tag read through the code host when one is named, the archive unpacked into a temp dir only when a target asks for the directory, removed after; else the clone's HEAD."""
-        if not version:
-            yield self._tool(id)
+        """The tool on the files of the release a deploy ships, its tag read through the code host — the one named, else the release the head of the app's branch sits on; the archive is unpacked into a temp dir only when a target asks for the directory, removed after."""
+        files = ReleaseFiles(self.registry, self.credentials)
+        tag = version or self._head_release(files, id)
 
-            return
+        with files.at_tag(id, tag) as view:
+            yield self._tool(id, view)
 
-        with ReleaseFiles(self.registry, self.credentials).at_tag(id, version) as files:
-            yield self._tool(id, files=files)
+    @staticmethod
+    def _head_release(files: ReleaseFiles, id: str) -> str:
+        found = files.head_release(id)
 
-    def _tool(
-        self, id: str, root: Path | None = None, files: RepoView | None = None
-    ) -> ActionPlatform:
-        if files is not None:
-            config = self.configs.config_text(id, files.read_text(CONFIG_FILE))
-        else:
-            if root is None:
-                _, root = Workspaces(self.registry).checkout(id)
+        if found is None:
+            raise DeployError(
+                "a deploy ships a release: pass the version to deploy, or release the head of the branch first"
+            )
 
-            config = self.configs.config(id, root)
+        return found
 
+    @contextmanager
+    def _at_head(self, id: str) -> Iterator[ActionPlatform]:
+        """The tool on the files at the head of the app's branch, read through the code host, for what needs the configuration but ships nothing."""
+        with ReleaseFiles(self.registry, self.credentials).at_head(id) as view:
+            yield self._tool(id, view)
+
+    def _tool(self, id: str, files: RepoView) -> ActionPlatform:
+        config = self.configs.config_text(id, files.read_text(CONFIG_FILE))
         config = auth.apply(config, self.credentials)
         config.ci = [*config.ci, *self.ci]
         config._scopes_spec = self._scopes(id)
@@ -96,7 +101,6 @@ class DeploymentsService:
 
         return ActionPlatform(
             config=config,
-            repo_root=root,
             identity=self.identity,
             env=self.env,
             files=files,
@@ -255,29 +259,26 @@ class DeploymentsService:
             )
 
     def release_of(self, id: str, version: str | None) -> str | None:
-        """The version a deploy will ship: the one named, as its tag on the remote says it, else the release the clone's HEAD sits on; None when there is none to ship."""
-        if version:
-            try:
-                with ReleaseFiles(self.registry, self.credentials).at_tag(
-                    id, version
-                ) as files:
-                    return version_of(files.ref)
-            except Gone:
-                return version
-
-        deployer = self._tool(id).deployer
+        """The version a deploy will ship: the one named, as its tag on the remote says it, else the release the head of the app's branch sits on; None when there is none to ship."""
+        files = ReleaseFiles(self.registry, self.credentials)
 
         try:
-            return deployer.release_tag(version)[1]
-        except DeployError:
+            if not version:
+                found = files.head_release(id)
+
+                return version_of(found) if found else None
+
+            with files.at_tag(id, version) as view:
+                return version_of(view.ref)
+        except Gone:
             return version
 
     def destroy(self, id: str, stages: tuple[str, ...] | None = None) -> None:
         """Every scope's stack down — the app's scopes unless `stages` names them."""
-        tool = self._tool(id)
-
-        for stage in stages or tuple(s["name"] for s in self._scopes(id)):
-            tool.destroy(stage=stage)
+        with self._at_head(id) as tool:
+            for stage in stages or tuple(s["name"] for s in self._scopes(id)):
+                tool.destroy(stage=stage)
 
     def diagnose(self, id: str, stage: str | None) -> list[dict]:
-        return [asdict(r) for r in self._tool(id).diagnose(stage=stage)]
+        with self._at_head(id) as tool:
+            return [asdict(r) for r in tool.diagnose(stage=stage)]
