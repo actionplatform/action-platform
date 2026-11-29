@@ -965,6 +965,7 @@ class RemoteToolsTest(TempCase):
 
 CONCERNS = {
     "protection": {"protection_status", "apply_protection"},
+    "connections": {"connection_fix_prompt"},
     "security": {
         "project_security",
         "scan_project_security",

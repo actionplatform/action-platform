@@ -1015,4 +1015,39 @@ class DeployFixPromptToolTest(AppToolsCase):
             self.refused(
                 server, "deploy_fix_prompt", id=self.registry_id, deployment="nope"
             ),
+
+
+class ConnectionToolsTest(RemoteToolsCase):
+    def setUp(self):
+        super().setUp()
+        from unittest import mock
+
+        from action_platform.plugins import registry
+        from tests.test_connection_fix_prompt import Dokploy
+
+        registry.reset()
+        self.addCleanup(registry.reset)
+        found = [registry.Loaded(Dokploy(), "apx-dokploy", "1.0.0")]
+        patcher = mock.patch.object(
+            registry.Plugins, "find", staticmethod(lambda known=None: found)
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_the_fix_prompt_is_the_brief_of_the_card_without_the_key(self):
+        self.client.put(
+            "/api/v1/plugins/dokploy/options",
+            json={"options": {"url": "https://dok.test", "api_key": "sk-live-9"}},
+            headers=self.h(),
+        )
+        self.client.post("/api/v1/connections/deploy/dokploy/check", headers=self.h())
+        server = self.server("read")
+
+        text = self.call(server, "connection_fix_prompt", plugin="dokploy")
+
+        self.assertIn("# Fix the Dokploy connection", text)
+        self.assertIn("Not authorized for this organization", text)
+        self.assertNotIn("sk-live-9", text)
+        self.assertIn(
+            "404", self.refused(server, "connection_fix_prompt", plugin="nope")
         )

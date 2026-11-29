@@ -6,6 +6,7 @@ from action_platform.remote.resources.apps import AppsAPI
 from action_platform.remote.resources.base import Resource
 from action_platform.remote.resources.ci import CiAPI
 from action_platform.remote.resources.configuration import ConfigurationAPI
+from action_platform.remote.resources.connections import ConnectionsAPI
 from action_platform.remote.resources.deploy import DeployAPI
 from action_platform.remote.resources.directory import DirectoryAPI
 from action_platform.remote.resources.flow import FlowAPI
@@ -20,6 +21,7 @@ __all__ = [
     "AdoptionAPI",
     "AppsAPI",
     "CiAPI",
+    "ConnectionsAPI",
     "ConfigurationAPI",
     "DeployAPI",
     "DirectoryAPI",
