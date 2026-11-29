@@ -1,3 +1,12 @@
+## v0.68.0 — 2026-11-29
+
+### Features
+- **ai:** Fix with AI CI mode commits through the host API and waits for the app's CI (#1183, #1195)
+- **ai:** Fix with AI CI mode resumes on CI and retries up to 3 attempts, migration 0048 (#1184, #1198)
+
+### Bug Fixes
+- **runs:** a Jenkins run trigger decodes escaped entities and drops a PR label without a number (#1200, #1202)
+
 ## v0.67.0 — 2026-11-29
 
 ### Bug Fixes
