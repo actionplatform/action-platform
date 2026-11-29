@@ -7,6 +7,8 @@ import json
 from datetime import datetime
 from typing import Any
 
+from sqlalchemy.exc import IntegrityError
+
 from action_platform.core.rest import Cached, Limit
 from app.core.db.models import HostBudget, HostResponse, now
 
@@ -28,18 +30,12 @@ class ResponseStore:
             return Cached(row.etag, row.last_modified, json.loads(row.body))
 
     def store(self, url: str, cached: Cached) -> None:
-        with self.database.session() as s:
-            row = s.get(HostResponse, (self.app_id, _key(url)))
-
-            if row is None:
-                row = HostResponse(app_id=self.app_id, key=_key(url))
-                s.add(row)
-
-            row.etag = cached.etag
-            row.last_modified = cached.last_modified
-            row.body = json.dumps(cached.body)
-            row.stored_at = now()
-            s.commit()
+        values = {
+            "etag": cached.etag,
+            "last_modified": cached.last_modified,
+            "body": json.dumps(cached.body),
+        }
+        _upsert(self.database, HostResponse, (self.app_id, _key(url)), values)
 
 
 class QuotaMeter:
@@ -57,18 +53,16 @@ class QuotaMeter:
         if self.latest is None:
             return
 
-        with self.database.session() as s:
-            row = s.get(HostBudget, self.host_key)
-
-            if row is None:
-                row = HostBudget(host_key=self.host_key)
-                s.add(row)
-
-            row.remaining = self.latest.remaining
-            row.quota = self.latest.limit
-            row.reset_at = self.latest.reset_at
-            row.observed_at = now()
-            s.commit()
+        _upsert(
+            self.database,
+            HostBudget,
+            self.host_key,
+            {
+                "remaining": self.latest.remaining,
+                "quota": self.latest.limit,
+                "reset_at": self.latest.reset_at,
+            },
+        )
 
         self.latest = None
 
@@ -85,6 +79,46 @@ def blocked_until(database: Any, host_key: str, at: datetime) -> datetime | None
         return row.reset_at
 
     return None
+
+
+def _upsert(database: Any, model: Any, key: Any, values: dict[str, Any]) -> None:
+    """Write one row by primary key; a concurrent writer that inserted it first turns the insert into an update."""
+    for attempt in range(2):
+        with database.session() as s:
+            row = s.get(model, key)
+
+            if row is None:
+                ids = dict(
+                    zip(
+                        _primary_key(model),
+                        key if isinstance(key, tuple) else (key,),
+                        strict=True,
+                    )
+                )
+                row = model(**ids)
+                s.add(row)
+
+            for name, value in values.items():
+                setattr(row, name, value)
+
+            setattr(row, _stamp(model), now())
+
+            try:
+                s.commit()
+                return
+            except IntegrityError:
+                s.rollback()
+
+                if attempt:
+                    raise
+
+
+def _primary_key(model: Any) -> list[str]:
+    return [c.key for c in model.__mapper__.primary_key]
+
+
+def _stamp(model: Any) -> str:
+    return "stored_at" if model is HostResponse else "observed_at"
 
 
 def host_key_of(organization_id: str | None, source_host_id: str | None) -> str:

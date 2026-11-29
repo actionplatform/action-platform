@@ -223,3 +223,27 @@ class HostBudgetStoreTest(GateCase):
         meter.flush()
 
         self.assertIsNone(blocked_until(db, "h1", now()))
+
+    def test_a_row_inserted_meanwhile_is_updated(self):
+        from unittest.mock import patch
+
+        from sqlalchemy.orm import Session
+
+        from action_platform.core.rest import Cached
+        from app.repositories.integrations import ResponseStore
+
+        self.register()
+        store = ResponseStore(self.app.state.db, "a1")
+        store.store("https://api.github.com/x", Cached('"a"', None, {"v": 1}))
+        get = Session.get
+        calls = []
+
+        def stale(self, model, key, *args, **kwargs):
+            calls.append(key)
+            return None if len(calls) == 1 else get(self, model, key, *args, **kwargs)
+
+        with patch.object(Session, "get", stale):
+            store.store("https://api.github.com/x", Cached('"b"', None, {"v": 2}))
+
+        loaded = store.load("https://api.github.com/x")
+        self.assertEqual((loaded.etag, loaded.body), ('"b"', {"v": 2}))
