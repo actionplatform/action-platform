@@ -121,6 +121,24 @@ class DeployAPI(JobsAPI):
             ),
         )
 
+    def readiness_fix_prompt(
+        self,
+        project: str,
+        app: str,
+        tag: str,
+        stage: str | None = None,
+        organization: str | None = None,
+    ) -> str:
+        body = self._call(
+            "GET",
+            f"projects/{project}/apps/{app}/releases/{tag}/readiness/prompt",
+            None,
+            organization,
+            stage=stage,
+        )
+
+        return str((body or {}).get("markdown", ""))
+
     def check_readiness(
         self,
         project: str,
