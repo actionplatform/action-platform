@@ -27,6 +27,11 @@ class FlowAPI(JobsAPI):
     def gitflow(self, id: str) -> GitflowReport:
         return _as(GitflowReport, self._call("GET", f"projects/-/apps/{id}/gitflow"))
 
+    def gitflow_fix_prompt(self, id: str) -> str:
+        body = self._call("GET", f"projects/-/apps/{id}/gitflow/prompt")
+
+        return str((body or {}).get("markdown", ""))
+
     def commits(self, id: str, limit: int = 20) -> list[Commit]:
         return _as(
             list[Commit],

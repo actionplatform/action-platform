@@ -771,6 +771,36 @@ class LocalHostedToolsTest(AppToolsCase):
         self.assertEqual((logs["lines"], logs["finished"]), ([], False))
 
 
+class GitflowToolsTest(RemoteToolsCase):
+    def test_the_fix_prompt_is_the_markdown_of_the_audit(self):
+        from app.repositories.workspace.snapshots import SnapshotStore
+
+        registry_id = self.register()
+        self.client.get(f"/api/v1/apps/{registry_id}", headers=self.h())
+        store = SnapshotStore(self.app.state.db)
+        data, _ = store.get(registry_id)
+        data["gitflow"] = {
+            "branch": "login-fix",
+            "problems": [
+                "branch 'login-fix' is not git-flow: use <kind>/<code>[-slug]",
+                "not a conventional commit: 'Fix login'",
+            ],
+            "checked_commits": 1,
+            "ok": False,
+        }
+        store.set(registry_id, data)
+        server = self.server("read")
+
+        text = self.call(server, "gitflow_fix_prompt", id="a1")
+
+        self.assertIn("## Rename the branch", text)
+        self.assertIn("`gitflow_audit`", text)
+        self.assertIn("not a conventional commit", text)
+        self.assertIn(
+            "not found", self.refused(server, "gitflow_fix_prompt", id="nope")
+        )
+
+
 class SecurityToolsTest(RemoteToolsCase):
     def test_read_the_project_then_scan_it(self):
         self.register()

@@ -19,6 +19,11 @@ def register(mcp: Any, remote: Remote) -> None:
         return remote.gitflow(id)
 
     @tool(mcp, annotations=READ_ONLY)
+    def gitflow_fix_prompt(id: AppId) -> str:
+        """The Markdown brief that makes any coding agent fix a branch that fails gitflow_audit: which branch name and which commits break which rule, how to rename the branch (locally and on the remote, a pull request reopened from the new name) and reword the commits (interactive rebase, `--force-with-lease`, never on a protected branch), then the re-audit. Same data as the audit shown on the app page; paste it into any agent terminal or follow it yourself."""
+        return remote.gitflow_fix_prompt(id)
+
+    @tool(mcp, annotations=READ_ONLY)
     def app_commits(id: AppId, limit: int = 20) -> list[schemas.Commit]:
         """Recent commits: sha, subject, author, date."""
         return remote.commits(id, limit)
