@@ -85,6 +85,16 @@ export async function readCiLog(projectId: string, appId: string, job: string, n
   }
 }
 
+export async function ciFixPrompt(projectId: string, appId: string, job: string, number: number): Promise<Result<string>> {
+  await requireOrg();
+  try {
+    const { markdown } = await v1.pipelinePrompt(projectId, appId, job, number);
+    return { ok: true, data: markdown };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
 export async function readCiTests(projectId: string, appId: string, job: string, number: number): Promise<Result<CiTestReport | null>> {
   await requireOrg();
   try {
