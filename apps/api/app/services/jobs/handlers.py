@@ -32,11 +32,12 @@ from app.repositories.workspace.snapshots import SnapshotStore
 from app.schemas import (
     DeployRequest,
     MergeRequest,
+    PushBranchRequest,
     ReleaseRequest,
     SourceCredentials,
     SyncRequest,
 )
-from app.services.activity import ActivityService, MergeService
+from app.services.activity import ActivityService, MergeService, PushService
 from app.services.ci import CiService
 from app.services.deployments import (
     AppCiRunners,
@@ -238,6 +239,15 @@ class JobHandlers:
             if ctx.app is not None:
                 SyncSweep(self.database, JobQueue(self.database)).changed(ctx.app.id)
 
+        self.import_activity(payload)
+
+        return result
+
+    def push(self, payload: dict[str, Any]) -> Any:
+        ctx = self.context(payload)
+        result = PushService(self.registry, self.configs).push(
+            ctx.registry_id, PushBranchRequest(**ctx.body)
+        )
         self.import_activity(payload)
 
         return result
@@ -845,6 +855,7 @@ register("readiness", lambda s: JobHandlers.of(s).readiness)
 register("release", lambda s: JobHandlers.of(s).release, locks=(WORKSPACE,))
 register("deploy", lambda s: JobHandlers.of(s).deploy, locks=(DEPLOY,))
 register("merge", lambda s: JobHandlers.of(s).merge)
+register("push", lambda s: JobHandlers.of(s).push)
 register("deploy_step", lambda s: JobHandlers.of(s).deploy_step, locks=(DEPLOY,))
 register("destroy", lambda s: JobHandlers.of(s).destroy, locks=(WORKSPACE,))
 register("destroy_project", lambda s: JobHandlers.of(s).destroy_project)

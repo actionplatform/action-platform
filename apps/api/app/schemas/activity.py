@@ -79,3 +79,27 @@ class NewIssueRequest(BaseModel):
 class NewIssueResult(BaseModel):
     number: int
     url: str
+
+
+class PushBranchRequest(BaseModel):
+    branch: str
+    bundle: str = Field(max_length=1_900_000)
+    pull_request: bool = False
+    title: str | None = None
+    body: str | None = None
+    draft: bool = False
+    credentials: SourceCredentials | None = None
+
+
+class PushedPullRequest(BaseModel):
+    number: int
+    url: str
+    existing: bool = False
+    updated: bool = False
+
+
+class BranchPushed(BaseModel):
+    branch: str
+    created: bool
+    commits: list[str]
+    pull_request: PushedPullRequest | None = None

@@ -10,10 +10,12 @@ from app.schemas import (
     MergeRequest,
     NewIssueRequest,
     PullRequestRequest,
+    PushBranchRequest,
     StartBranchRequest,
 )
 from app.services.activity.issues import IssueService
 from app.services.activity.merge import MergeService
+from app.services.activity.push import PushService
 from app.services.workspace import Workspaces, git_auth as auth
 from app.services.workspace.snapshot import SnapshotService
 
@@ -101,3 +103,6 @@ class FlowService:
 
     def create_issue(self, id: str, body: NewIssueRequest) -> dict:
         return IssueService(self.registry).create(id, body)
+
+    def push(self, id: str, body: PushBranchRequest) -> dict:
+        return PushService(self.registry, self.configs).push(id, body)

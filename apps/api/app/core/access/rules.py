@@ -66,6 +66,13 @@ RULES = [
     ),
     Rule(
         "POST",
+        re.compile(r"^apps/[^/]+/push$"),
+        "app.flow",
+        credentials=True,
+        imports=True,
+    ),
+    Rule(
+        "POST",
         re.compile(r"^apps/[^/]+/issues$"),
         "app.flow",
         credentials=True,
