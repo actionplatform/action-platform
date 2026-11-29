@@ -275,6 +275,7 @@ class CloneFreeReleaseTest(CloneFreeCase):
                 merge_rules=mock.Mock(return_value=[]),
                 pull_request=mock.Mock(return_value=opened),
                 merge_pull_request=self.merged,
+                compare=mock.Mock(return_value=[]),
                 delete_branch=self.deleted,
             ),
         ]

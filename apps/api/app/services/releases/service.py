@@ -119,7 +119,7 @@ class ReleasesService:
                 config.source_host,
                 host,
                 repo,
-                Head(name, sha, dict(refs.tags)),
+                Head(name, sha, dict(refs.tags), refs),
                 files,
             )
 
