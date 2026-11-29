@@ -8,8 +8,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DbSession
 
+from action_platform.core.ai.masking import redact
 from action_platform.core.flow import gitflow
-from action_platform.core.security.redact import redact
 from app.core.db.models import App, Job, Organization, Project
 from app.core.errors import NotFound
 from app.services.briefs import Brief, compact, plural, repo_of
