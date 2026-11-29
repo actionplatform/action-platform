@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 import unittest
 from unittest import mock
 
@@ -150,6 +151,9 @@ class HooksTest(InstallCase):
             (self.repo / ".git/hooks/pre-commit").read_text(encoding="utf-8"),
         )
 
+    @unittest.skipIf(
+        sys.platform == "win32", "runs the hook script directly, which needs POSIX exec"
+    )
     def test_existing_hooks_are_kept_and_chained(self):
         hooks = self.repo / ".git/hooks"
         hooks.mkdir(exist_ok=True)

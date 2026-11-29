@@ -140,7 +140,7 @@ class VersionFiles:
 
         for init in sorted(self.root.glob("*/__init__.py")):
             if self._rewrite(init, INIT_RE, version):
-                touched.append(str(init.relative_to(self.root)))
+                touched.append(init.relative_to(self.root).as_posix())
 
         for glob, pattern in CONSTANT_PATTERNS.items():
             for path in sorted(self.root.glob(glob)):
@@ -153,7 +153,7 @@ class VersionFiles:
                     continue
 
                 if self._rewrite(path, pattern, version):
-                    touched.append(str(path.relative_to(self.root)))
+                    touched.append(path.relative_to(self.root).as_posix())
 
         return touched
 
