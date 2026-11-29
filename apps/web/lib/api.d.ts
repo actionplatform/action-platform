@@ -2415,6 +2415,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/security/fix-pr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["open_security_fix_pr_api_v1_projects__project_id__security_fix_pr_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/security/risks": {
         parameters: {
             query?: never;
@@ -4827,6 +4843,13 @@ export interface components {
             all: number;
             prod: number;
             fixable: number;
+        };
+        SecurityFixQueued: {
+            job_id?: string | null;
+            pull_request?: components["schemas"]["FixPullRequest"] | null;
+        };
+        SecurityFixRequest: {
+            app_id: string;
         };
         SecurityRef: {
             kind: "branch" | "scope";
@@ -10977,6 +11000,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SecurityScanQueued"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_security_fix_pr_api_v1_projects__project_id__security_fix_pr_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecurityFixRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecurityFixQueued"];
                 };
             };
             422: {
