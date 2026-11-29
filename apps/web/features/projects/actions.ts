@@ -19,6 +19,16 @@ export async function pullReleases(projectId: string, appId: string): Promise<{ 
 }
 
 
+export async function gitflowFixPrompt(projectId: string, registryId: string): Promise<Result<string>> {
+  await requireOrg();
+  try {
+    const { markdown } = await api.apps.gitflowPrompt(projectId, registryId);
+    return { ok: true, data: markdown };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
 export type InstallReport = { ci: string; detected_ci: string[]; warnings: string[]; ci_snippet: string };
 export type AddResult = { ok: true; appId: string; installed: string[] | null; report: InstallReport | null } | { ok: false; error: string; needsInstall?: boolean };
 

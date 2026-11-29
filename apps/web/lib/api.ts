@@ -83,6 +83,8 @@ export const api = {
       unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}", { params: { path: { project_id: projectId, app_id: id } } })),
     gitflow: async (projectId: string, id: string) =>
       unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/gitflow", { params: { path: { project_id: projectId, app_id: id } } })),
+    gitflowPrompt: async (projectId: string, id: string) =>
+      unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/gitflow/prompt", { params: { path: { project_id: projectId, app_id: id } }, headers: { Accept: "application/json" } })) as Schemas["BriefView"],
     commits: async (projectId: string, id: string, limit = 20) =>
       unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/commits", { params: { path: { project_id: projectId, app_id: id }, query: { limit } } })),
     tags: async (projectId: string, id: string) =>
