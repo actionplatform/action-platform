@@ -132,14 +132,14 @@ dev = ["action-platform[mcp]", "pytest (>=8)", "ruff (>=0.6)"]
 
 [[package]]
 name = "apx-jenkins"
-version = "0.2.2"
+version = "0.2.3"
 description = "Jenkins for Action Platform: the CI runner deploys and Run CI go through, access management through Role-based Authorization Strategy, and read-only tools for jobs."
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "apx_jenkins-0.2.2-py3-none-any.whl", hash = "sha256:5dcbd9dc6fbcb627b8f9e0296d1e1bb4aae74a7e19c5adbd7c0c9811358b23c8"},
-    {file = "apx_jenkins-0.2.2.tar.gz", hash = "sha256:c31939d43131c2ad309bc86605b76a09c6bc8938bfcee635ab75f2c154a41da3"},
+    {file = "apx_jenkins-0.2.3-py3-none-any.whl", hash = "sha256:f3726f627b55221a83067566cfa7fda5eeb769e2af2eeb2bfc60dad71c8fe41a"},
+    {file = "apx_jenkins-0.2.3.tar.gz", hash = "sha256:8f9771bc4666c0370e65f5e7c9b1ac4d9d3ebf754e81ab6c8dfbd3936025eb31"},
 ]
 
 [package.dependencies]
@@ -3566,4 +3566,4 @@ packaging = ">=24.0"
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "93bcfa79b3907e18431419a84b11b1cce78e75d40f6ec021b88709c4af846466"
+content-hash = "a9ad775f15ed02a978015018dd08dfbc2f94817b5c7ef5572853ca06c3be8e98"
