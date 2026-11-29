@@ -32,6 +32,8 @@ from app.services.auth.service import AuthService
 from app.services.integrations.hosts.github_permissions import explain
 from app.services.integrations.plugins import DbOptions, reseal
 from app.services.security import watch_deployments
+from app.services.workspace.credentials import EntryCredentials
+from app.services.workspace.git_auth import use_resolver
 
 log = logging.getLogger("action_platform.api")
 
@@ -82,6 +84,7 @@ def build(
     secret = settings.api.auth_secret if auth_secret is None else auth_secret
     app.state.secrets = Secrets(secret) if secret else None
     app.state.sealer = Sealer(app.state.secrets) if app.state.secrets else None
+    use_resolver(EntryCredentials(app.state.db, app.state.sealer))
     registry.use_options(
         lambda slug: DbOptions(app.state.db, slug, sealer=app.state.sealer)
     )

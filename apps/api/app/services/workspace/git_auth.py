@@ -8,7 +8,7 @@ same token through a credential helper injected via the environment.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 
@@ -26,6 +26,8 @@ GIT_USERNAMES = {
 CREDENTIALS: ContextVar[SourceCredentials | None] = ContextVar(
     "ap_source_credentials", default=None
 )
+Resolver = Callable[[str], SourceCredentials | None]
+RESOLVERS: list[Resolver] = []
 HELPER = '!f() { printf \'username=%s\\npassword=%s\\n\' "$AP_GIT_USER" "$AP_GIT_TOKEN"; }; f'
 
 
@@ -97,3 +99,22 @@ def git_auth(creds: SourceCredentials | None) -> Iterator[None]:
         git.AUTH_ORIGIN.reset(scope)
         git.AUTH_ENV.reset(token)
         CREDENTIALS.reset(held)
+
+
+def use_resolver(resolver: Resolver | None) -> None:
+    """The lookup `for_entry` falls back on: a registry entry's id to its app's source-host credentials."""
+    RESOLVERS.clear()
+
+    if resolver is not None:
+        RESOLVERS.append(resolver)
+
+
+@contextmanager
+def for_entry(registry_id: str) -> Iterator[None]:
+    """Run git under the credentials of the enclosing `git_auth` block, else under those of the app the registry entry belongs to."""
+    if current() is not None or not RESOLVERS:
+        yield
+        return
+
+    with git_auth(RESOLVERS[0](registry_id)):
+        yield
