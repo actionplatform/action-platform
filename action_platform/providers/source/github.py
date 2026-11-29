@@ -21,6 +21,7 @@ from action_platform.core import archive, rest
 from action_platform.core.context import (
     CommitRow,
     Context,
+    IssueRef,
     MergeRef,
     PRRef,
     PullRequestRow,
@@ -334,6 +335,17 @@ class SourceGithub(SourceHost):
             )
 
         return MergeRef(number=number, sha=data["sha"])
+
+    def create_issue(
+        self, repo: str, title: str, body: str, labels: list[str] | None = None
+    ) -> IssueRef:
+        data = self._rest(
+            "POST",
+            f"/repos/{repo}/issues",
+            {"title": title, "body": body, "labels": labels or []},
+        )
+
+        return IssueRef(number=data["number"], url=data["html_url"])
 
     def commit_files(
         self,
