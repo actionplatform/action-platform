@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 from action_platform.remote import credentials
 from tests.support import TempCase
 
@@ -19,7 +21,10 @@ class CredentialsTest(TempCase):
         credentials.save(credentials.Credentials("https://p.example", "tok"))
 
         file = self.tmp_path / "action-platform" / "credentials.json"
-        self.assertEqual(file.stat().st_mode & 0o777, 0o600)
+
+        if os.name != "nt":
+            self.assertEqual(file.stat().st_mode & 0o777, 0o600)
+
         self.assertEqual(
             credentials.load(), credentials.Credentials("https://p.example", "tok")
         )

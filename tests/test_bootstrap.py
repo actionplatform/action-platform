@@ -24,7 +24,9 @@ class BootstrapTest(TempCase):
 
     def test_loads_the_env_file_then_observes_with_what_it_set(self):
         env_file = self.tmp_path / "custom.env"
-        env_file.write_text("AP_SENTRY_DSN=https://k@o1.ingest.sentry.io/1\n")
+        env_file.write_text(
+            "AP_SENTRY_DSN=https://k@o1.ingest.sentry.io/1\n", encoding="utf-8"
+        )
         self.delenv("AP_SENTRY_DSN")
 
         returned = bootstrap.bootstrap("mcp", version="9.9.9", env_file=env_file)
@@ -36,7 +38,7 @@ class BootstrapTest(TempCase):
 
     def test_the_shell_wins_over_the_env_file(self):
         env_file = self.tmp_path / "custom.env"
-        env_file.write_text("AP_SENTRY_ENVIRONMENT=from-file\n")
+        env_file.write_text("AP_SENTRY_ENVIRONMENT=from-file\n", encoding="utf-8")
         self.setenv("AP_SENTRY_ENVIRONMENT", "from-shell")
 
         bootstrap.bootstrap("cli", env_file=env_file)
@@ -63,7 +65,8 @@ class ImportTest(TempCase):
         found = subprocess.run(
             [sys.executable, "-c", code],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             check=True,
             cwd=Path(__file__).resolve().parents[1],
         )

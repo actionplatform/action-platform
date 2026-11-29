@@ -60,7 +60,7 @@ def _copy_repository(
     manifest = Manifest.of(target)
 
     if not (target / LAST_VERSION_FILE).exists():
-        (target / LAST_VERSION_FILE).write_text("0.0.0\n")
+        (target / LAST_VERSION_FILE).write_text("0.0.0\n", encoding="utf-8")
 
     if manifest.exists:
         manifest.rename(slug)
@@ -74,9 +74,10 @@ def _copy_repository(
     else:
         manifest.path.write_text(
             f'[project]\nname = "{slug}"\ntype = "{leaf.type}"\nci = "{ci or "github"}"\n'
-            '\n[release]\nstrategy = "semver"\nchangelog = "conventional"\n'
+            '\n[release]\nstrategy = "semver"\nchangelog = "conventional"\n',
+            encoding="utf-8",
         )
-        (target / LAST_VERSION_FILE).write_text("0.0.0\n")
+        (target / LAST_VERSION_FILE).write_text("0.0.0\n", encoding="utf-8")
 
     shutil.rmtree(target / ".git", ignore_errors=True)
     _set_owner(manifest, context, slug)

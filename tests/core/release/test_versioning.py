@@ -32,25 +32,33 @@ class BumpTest(unittest.TestCase):
 class SyncFilesTest(TempCase):
     def test_manifests(self):
         (self.tmp_path / "pyproject.toml").write_text(
-            '[project]\nname = "x"\nversion = "0.1.0"\n\n[tool.poetry]\nversion = "0.1.0"\n'
+            '[project]\nname = "x"\nversion = "0.1.0"\n\n[tool.poetry]\nversion = "0.1.0"\n',
+            encoding="utf-8",
         )
         (self.tmp_path / "package.json").write_text(
-            '{\n  "name": "x",\n  "version": "0.1.0"\n}\n'
+            '{\n  "name": "x",\n  "version": "0.1.0"\n}\n', encoding="utf-8"
         )
         (self.tmp_path / "pkg").mkdir()
-        (self.tmp_path / "pkg" / "__init__.py").write_text('__version__ = "0.1.0"\n')
+        (self.tmp_path / "pkg" / "__init__.py").write_text(
+            '__version__ = "0.1.0"\n', encoding="utf-8"
+        )
 
         touched = versioning.sync_files(self.tmp_path, "0.2.0")
 
         self.assertEqual(touched, ["pyproject.toml", "package.json", "pkg/__init__.py"])
         self.assertEqual(
-            (self.tmp_path / "pyproject.toml").read_text().count('version = "0.2.0"'), 2
+            (self.tmp_path / "pyproject.toml")
+            .read_text(encoding="utf-8")
+            .count('version = "0.2.0"'),
+            2,
         )
         self.assertIn(
-            '"version": "0.2.0"', (self.tmp_path / "package.json").read_text()
+            '"version": "0.2.0"',
+            (self.tmp_path / "package.json").read_text(encoding="utf-8"),
         )
         self.assertIn(
-            '__version__ = "0.2.0"', (self.tmp_path / "pkg" / "__init__.py").read_text()
+            '__version__ = "0.2.0"',
+            (self.tmp_path / "pkg" / "__init__.py").read_text(encoding="utf-8"),
         )
         self.assertEqual(versioning.sync_files(self.tmp_path, "0.2.0"), [])
 
@@ -69,22 +77,23 @@ class SyncFilesTest(TempCase):
         for rel, text in files.items():
             path = self.tmp_path / rel
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            path.write_text(text, encoding="utf-8")
 
         touched = versioning.sync_files(self.tmp_path, "0.2.0")
 
         self.assertEqual(set(touched), set(files))
         for rel in files:
-            self.assertIn("0.2.0", (self.tmp_path / rel).read_text())
-            self.assertNotIn("0.1.0", (self.tmp_path / rel).read_text())
+            self.assertIn("0.2.0", (self.tmp_path / rel).read_text(encoding="utf-8"))
+            self.assertNotIn("0.1.0", (self.tmp_path / rel).read_text(encoding="utf-8"))
         self.assertIn(
-            "<version>5.0.0</version>", (self.tmp_path / "pom.xml").read_text()
+            "<version>5.0.0</version>",
+            (self.tmp_path / "pom.xml").read_text(encoding="utf-8"),
         )
 
     def test_version_constants_inside_templates_are_left_alone(self):
         path = self.tmp_path / "projects" / "{{cookiecutter.project_slug}}" / "app.go"
         path.parent.mkdir(parents=True)
-        path.write_text('package app\n\nconst Version = "0.0.0"\n')
+        path.write_text('package app\n\nconst Version = "0.0.0"\n', encoding="utf-8")
 
         self.assertEqual(versioning.sync_files(self.tmp_path, "0.2.0"), [])
-        self.assertIn('"0.0.0"', path.read_text())
+        self.assertIn('"0.0.0"', path.read_text(encoding="utf-8"))

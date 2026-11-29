@@ -219,7 +219,9 @@ class Config:
         if not path.exists():
             raise ConfigError(f"platform.toml not found at {path}")
 
-        return cls.from_dict(tomllib.loads(path.read_text()), tokens=tokens)
+        return cls.from_dict(
+            tomllib.loads(path.read_text(encoding="utf-8")), tokens=tokens
+        )
 
     @classmethod
     def from_dict(cls, data: dict, tokens: SourceTokens | None = None) -> Config:

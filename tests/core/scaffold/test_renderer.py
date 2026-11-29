@@ -22,7 +22,7 @@ class RenderTest(TempCase):
         )
 
         self.assertEqual(project, self.tmp_path / "out" / "demo-app")
-        self.assertIn("# Demo App", (project / "README.md").read_text())
+        self.assertIn("# Demo App", (project / "README.md").read_text(encoding="utf-8"))
         self.assertTrue((project / "demo_app" / "__init__.py").exists())
         self.assertFalse((project / ".git").exists())
 
@@ -38,10 +38,10 @@ class OverlayTest(TempCase):
         overlay = self.tmp_path / "templates" / "cloud" / "box"
         (overlay / "{{cookiecutter.project_slug}}").mkdir(parents=True)
         (overlay / "cookiecutter.json").write_text(
-            json.dumps({"project_name": "x", "project_slug": "x"})
+            json.dumps({"project_name": "x", "project_slug": "x"}), encoding="utf-8"
         )
         (overlay / "{{cookiecutter.project_slug}}" / "DEPLOY.md").write_text(
-            "# {{ cookiecutter.project_slug }}\n"
+            "# {{ cookiecutter.project_slug }}\n", encoding="utf-8"
         )
         project = self.tmp_path / "registry-id"
         project.mkdir()
@@ -50,21 +50,25 @@ class OverlayTest(TempCase):
             self.tmp_path / "templates", "cloud/box", project, {"project_name": "shop"}
         )
 
-        self.assertEqual((project / "DEPLOY.md").read_text(), "# shop\n")
+        self.assertEqual(
+            (project / "DEPLOY.md").read_text(encoding="utf-8"), "# shop\n"
+        )
 
     def test_copy_lays_every_file_over_the_project(self):
         source = self.tmp_path / "overlay"
         (source / "deploy").mkdir(parents=True)
-        (source / "deploy" / "run.sh").write_text("echo hi\n")
+        (source / "deploy" / "run.sh").write_text("echo hi\n", encoding="utf-8")
         project = self.tmp_path / "project"
         (project / "deploy").mkdir(parents=True)
-        (project / "deploy" / "run.sh").write_text("old\n")
-        (project / "keep.txt").write_text("kept\n")
+        (project / "deploy" / "run.sh").write_text("old\n", encoding="utf-8")
+        (project / "keep.txt").write_text("kept\n", encoding="utf-8")
 
         TemplateRenderer.copy(source, project)
 
-        self.assertEqual((project / "deploy" / "run.sh").read_text(), "echo hi\n")
-        self.assertEqual((project / "keep.txt").read_text(), "kept\n")
+        self.assertEqual(
+            (project / "deploy" / "run.sh").read_text(encoding="utf-8"), "echo hi\n"
+        )
+        self.assertEqual((project / "keep.txt").read_text(encoding="utf-8"), "kept\n")
 
 
 SECRETS = {
@@ -101,7 +105,8 @@ class IsolationTest(TempCase):
         (hooks / "post_gen_project.py").write_text(
             "import json, os\n"
             "from pathlib import Path\n"
-            "Path('env.json').write_text(json.dumps(dict(os.environ)))\n"
+            "Path('env.json').write_text(json.dumps(dict(os.environ)))\n",
+            encoding="utf-8",
         )
 
     def test_the_official_repository_runs_its_hooks_without_the_api_s_secrets(self):
@@ -109,18 +114,19 @@ class IsolationTest(TempCase):
         self.add_hook()
 
         project = self.render()
-        env = json.loads((project / "env.json").read_text())
+        env = json.loads((project / "env.json").read_text(encoding="utf-8"))
 
         for name, value in SECRETS.items():
             self.assertNotIn(name, env)
             self.assertNotIn(value, json.dumps(env))
 
         self.assertNotEqual(env["HOME"], os.environ.get("HOME"))
-        self.assertIn("# Demo", (project / "README.md").read_text())
+        self.assertIn("# Demo", (project / "README.md").read_text(encoding="utf-8"))
 
     def test_a_custom_template_cannot_read_the_environment_through_jinja(self):
         (self.slug / "leak.txt").write_text(
-            "{{ cycler.__init__.__globals__.os.environ.AP_AUTH_SECRET }}"
+            "{{ cycler.__init__.__globals__.os.environ.AP_AUTH_SECRET }}",
+            encoding="utf-8",
         )
 
         with self.assertRaisesRegex(TemplateError, "unsafe"):
@@ -144,16 +150,20 @@ class IsolationTest(TempCase):
 
     def test_a_custom_template_cannot_load_jinja_extensions(self):
         config = self.leaf / "cookiecutter.json"
-        data = json.loads(config.read_text())
+        data = json.loads(config.read_text(encoding="utf-8"))
         data["_extensions"] = ["local_extensions.Leak"]
-        config.write_text(json.dumps(data))
-        (self.leaf / "local_extensions.py").write_text("raise SystemExit(3)\n")
+        config.write_text(json.dumps(data), encoding="utf-8")
+        (self.leaf / "local_extensions.py").write_text(
+            "raise SystemExit(3)\n", encoding="utf-8"
+        )
 
         with self.assertRaisesRegex(TemplateError, "_extensions"):
             self.render()
 
     def test_an_include_of_an_absolute_path_fails(self):
-        (self.slug / "passwd.txt").write_text('{% include "/etc/passwd" %}')
+        (self.slug / "passwd.txt").write_text(
+            '{% include "/etc/passwd" %}', encoding="utf-8"
+        )
 
         with self.assertRaises(TemplateError):
             self.render()
@@ -163,9 +173,10 @@ class IsolationTest(TempCase):
     def test_an_include_out_of_the_template_directory_fails(self):
         other = self.tmp_path / "workspaces" / "other-org"
         other.mkdir(parents=True)
-        (other / "secret.txt").write_text("other organization data")
+        (other / "secret.txt").write_text("other organization data", encoding="utf-8")
         (self.slug / "other.txt").write_text(
-            '{% include "../../../../../workspaces/other-org/secret.txt" %}'
+            '{% include "../../../../../workspaces/other-org/secret.txt" %}',
+            encoding="utf-8",
         )
 
         with self.assertRaises(TemplateError):
@@ -176,7 +187,7 @@ class IsolationTest(TempCase):
     def test_a_symlink_to_another_organization_s_files_is_refused(self):
         other = self.tmp_path / "workspaces" / "other-org"
         other.mkdir(parents=True)
-        (other / "secret.txt").write_text("other organization data")
+        (other / "secret.txt").write_text("other organization data", encoding="utf-8")
         (self.slug / "secret.txt").symlink_to(other / "secret.txt")
 
         with self.assertRaisesRegex(TemplateError, "symlink"):
@@ -193,7 +204,7 @@ class IsolationTest(TempCase):
 
         project = self.render()
 
-        self.assertIn("# Demo", (project / "COPY.md").read_text())
+        self.assertIn("# Demo", (project / "COPY.md").read_text(encoding="utf-8"))
 
     def test_a_plain_overlay_with_an_escaping_symlink_is_refused(self):
         source = self.tmp_path / "overlay"

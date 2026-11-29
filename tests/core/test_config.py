@@ -24,7 +24,7 @@ class FakeTarget:
 class DeployConfigTest(TempCase):
     def config(self, deploy: str) -> Config:
         path = self.tmp_path / "platform.toml"
-        path.write_text(BASE + deploy)
+        path.write_text(BASE + deploy, encoding="utf-8")
         return Config.from_toml(path)
 
     def test_no_deploy_section(self):

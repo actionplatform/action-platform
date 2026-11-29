@@ -106,7 +106,7 @@ class ReleasePushTest(ApiCase):
         git(self.repo, "config", "receive.denyCurrentBranch", "updateInstead")
         id = self.add_app()
         root = self.workspaces / id
-        (self.repo / "b.txt").write_text("b")
+        (self.repo / "b.txt").write_text("b", encoding="utf-8")
         git(self.repo, "add", "b.txt")
         git(self.repo, "commit", "-qm", "feat: add b")
 

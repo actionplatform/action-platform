@@ -34,7 +34,8 @@ class EntryPointTest(TempCase):
             cwd=self.tmp_path,
             env=env,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             check=True,
         ).stdout.strip()
 
@@ -42,7 +43,7 @@ class EntryPointTest(TempCase):
 
     def test_a_dotenv_in_the_working_directory_is_loaded_before_the_command_runs(self):
         cli = importlib.import_module("app.cli.app")
-        (self.tmp_path / ".env").write_text("AP_PROBE=from-dotenv\n")
+        (self.tmp_path / ".env").write_text("AP_PROBE=from-dotenv\n", encoding="utf-8")
         self.delenv("AP_PROBE")
         seen = {}
         self.patch(

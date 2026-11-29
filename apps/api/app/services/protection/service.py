@@ -471,7 +471,7 @@ def ci_checks(
 
             target = base / name
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(text)
+            target.write_text(text, encoding="utf-8")
 
         return declared_checks(base, kind)
 

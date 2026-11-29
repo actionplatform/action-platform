@@ -103,7 +103,7 @@ def changelog_version(path: Path) -> tuple[str, str] | None:
     if not path.is_file():
         return None
 
-    found = HEADING.search(path.read_text(errors="replace"))
+    found = HEADING.search(path.read_text(errors="replace", encoding="utf-8"))
 
     return (found.group(1), path.name) if found else None
 
@@ -113,7 +113,7 @@ def changelog_style(path: Path) -> str | None:
     if not path.is_file():
         return None
 
-    first = ANY_HEADING.search(path.read_text(errors="replace"))
+    first = ANY_HEADING.search(path.read_text(errors="replace", encoding="utf-8"))
 
     if first is None or OWN_HEADING.match(first.group(0)):
         return None

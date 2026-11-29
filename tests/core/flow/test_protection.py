@@ -92,7 +92,7 @@ class DeclaredChecksTest(unittest.TestCase):
     def write(self, rel: str, text: str) -> None:
         path = self.root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
 
     def test_github_job_names(self):
         self.write(".github/workflows/gitflow.yml", GITHUB_GITFLOW)

@@ -52,8 +52,10 @@ class MergedMatrixTest(CatalogCase):
     def test_plain_repository_is_one_template_and_generates(self):
         plain = self.tmp_path / "starter"
         (plain / "app").mkdir(parents=True)
-        (plain / "app" / "main.py").write_text("print('hi')\n")
-        (plain / "pyproject.toml").write_text('[project]\nname = "starter"\n')
+        (plain / "app" / "main.py").write_text("print('hi')\n", encoding="utf-8")
+        (plain / "pyproject.toml").write_text(
+            '[project]\nname = "starter"\n', encoding="utf-8"
+        )
         self.committed(plain, branch="main")
         spec = {"name": "starter", "url": plain.as_uri(), "ref": "main"}
 
@@ -86,7 +88,8 @@ class MergedMatrixTest(CatalogCase):
         self.assertTrue((Path(created["path"]) / "app" / "main.py").exists())
         self.assertTrue((Path(created["path"]) / "platform.toml").exists())
         self.assertEqual(
-            (Path(created["path"]) / "LAST_VERSION").read_text(), "0.0.0\n"
+            (Path(created["path"]) / "LAST_VERSION").read_text(encoding="utf-8"),
+            "0.0.0\n",
         )
 
     def test_source_ref_is_validated(self):

@@ -124,7 +124,7 @@ class Matrix:
             raise TemplateError(f"index.json not found at {path}")
 
         try:
-            data = json.loads(path.read_text())
+            data = json.loads(path.read_text(encoding="utf-8"))
         except ValueError as e:
             raise TemplateError(f"{path} is not valid JSON: {e}") from e
 
@@ -289,7 +289,9 @@ def plain_matrix(source: TemplateSource, repo: Path) -> Matrix:
 
     if manifest.exists():
         try:
-            meta = tomllib.loads(manifest.read_text()).get("project", {})
+            meta = tomllib.loads(manifest.read_text(encoding="utf-8")).get(
+                "project", {}
+            )
         except tomllib.TOMLDecodeError:
             meta = {}
 

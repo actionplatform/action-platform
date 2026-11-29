@@ -58,7 +58,7 @@ class ConfigStore:
         """An overlay or a service wrote tables into the clone's platform.toml: the record takes them, and the file as it is now counts as seen."""
         data = {**self.resolve(registry_id, root), **tables}
         file = root / CONFIG_FILE
-        digest = _digest(file.read_text()) if file.exists() else None
+        digest = _digest(file.read_text(encoding="utf-8")) if file.exists() else None
 
         return self.set(registry_id, data, digest)
 
@@ -66,7 +66,9 @@ class ConfigStore:
         """On sync: when the clone's platform.toml differs from the one last imported or exported, it replaces what the platform keeps. Returns whether it did."""
         file = root / CONFIG_FILE
 
-        return self.adopt_text(registry_id, file.read_text() if file.exists() else None)
+        return self.adopt_text(
+            registry_id, file.read_text(encoding="utf-8") if file.exists() else None
+        )
 
     def adopt_text(self, registry_id: str, text: str | None) -> bool:
         """`adopt` for a platform.toml read from the host instead of a clone."""
@@ -107,7 +109,7 @@ class ConfigStore:
         file = root / CONFIG_FILE
 
         return self.resolve_text(
-            registry_id, file.read_text() if file.exists() else None
+            registry_id, file.read_text(encoding="utf-8") if file.exists() else None
         )
 
     def resolve_text(self, registry_id: str, text: str | None) -> dict:
@@ -136,7 +138,7 @@ class ConfigStore:
         """Write the mirror: platform.toml in the clone from what the platform keeps; the file written is the one the next sync compares against."""
         file = root / CONFIG_FILE
         text = self.render(registry_id, root)
-        file.write_text(text)
+        file.write_text(text, encoding="utf-8")
 
         with self.database.session() as s:
             row = s.get(AppConfig, registry_id)

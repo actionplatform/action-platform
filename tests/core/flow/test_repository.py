@@ -62,7 +62,7 @@ class RunnerSeamTest(unittest.TestCase):
                     "1",
                     "--end-of-options",
                     "https://example.com/a.git",
-                    "/work/a",
+                    str(Path("/work/a")),
                 ],
                 None,
             ),
@@ -70,7 +70,13 @@ class RunnerSeamTest(unittest.TestCase):
         self.assertEqual(fake.calls[1], (["init", "-q", "-b", "main"], Path("/work/b")))
 
     def test_clone_failure_raises(self):
-        args = ("clone", "--quiet", "--end-of-options", "https://x/a.git", "/w")
+        args = (
+            "clone",
+            "--quiet",
+            "--end-of-options",
+            "https://x/a.git",
+            str(Path("/w")),
+        )
         fake = FakeGit({args: (128, "", "not found")})
 
         with self.assertRaises(subprocess.CalledProcessError):

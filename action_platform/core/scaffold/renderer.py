@@ -73,7 +73,7 @@ def check_untrusted(template: Path) -> None:
     config = template / "cookiecutter.json"
 
     try:
-        data = json.loads(config.read_text())
+        data = json.loads(config.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise TemplateError(f"cannot read {config.name}: {e}") from e
 
@@ -154,14 +154,15 @@ class TemplateRenderer:
                 cwd=work,
                 env=isolated_env(work),
                 capture_output=True,
-                text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=TIMEOUT,
             )
         except subprocess.TimeoutExpired as e:
             raise TemplateError(f"rendering took longer than {TIMEOUT}s") from e
 
         try:
-            outcome = json.loads(result.read_text())
+            outcome = json.loads(result.read_text(encoding="utf-8"))
         except (OSError, ValueError) as e:
             last = process.stderr.strip().splitlines()[-1:] or ["no output"]
             raise TemplateError(

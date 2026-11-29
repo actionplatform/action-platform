@@ -51,10 +51,10 @@ class AuditOnProtectedTest(TempCase):
             self.tmp_path / "legacy", {"README.md": "# x\n"}, "📦 PyPI: 0.1.0"
         )
         git(repo, "tag", "v0.1.0")
-        (repo / "README.md").write_text("# y\n")
+        (repo / "README.md").write_text("# y\n", encoding="utf-8")
         git(repo, "commit", "-qam", "📦 PyPI: Update version to 0.2.0")
         git(repo, "checkout", "-qb", "chore/1-configuration", "v0.1.0")
-        (repo / "platform.toml").write_text("[project]\nname = 'x'\n")
+        (repo / "platform.toml").write_text("[project]\nname = 'x'\n", encoding="utf-8")
         git(repo, "add", "platform.toml")
         git(repo, "commit", "-qm", "chore(platform): install")
         git(repo, "checkout", "-q", "main")
@@ -73,7 +73,7 @@ class AuditOnProtectedTest(TempCase):
         self.assertEqual(report.problems, [])
         self.assertEqual(report.checked_commits, 1)
 
-        (repo / "README.md").write_text("# z\n")
+        (repo / "README.md").write_text("# z\n", encoding="utf-8")
         git(repo, "commit", "-qam", "bad message")
 
         self.assertEqual(len(GitFlow(repo).audit().problems), 1)
@@ -81,9 +81,9 @@ class AuditOnProtectedTest(TempCase):
     def test_without_platform_commit_audits_since_the_last_tag(self):
         repo = git_repo(self.tmp_path / "plain", {"README.md": "# x\n"}, "chore: init")
         git(repo, "tag", "v1.0.0")
-        (repo / "README.md").write_text("# y\n")
+        (repo / "README.md").write_text("# y\n", encoding="utf-8")
         git(repo, "commit", "-qam", "feat: y")
-        (repo / "README.md").write_text("# z\n")
+        (repo / "README.md").write_text("# z\n", encoding="utf-8")
         git(repo, "commit", "-qam", "nope")
 
         report = GitFlow(repo).audit()

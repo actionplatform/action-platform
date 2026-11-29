@@ -21,8 +21,10 @@ class TemplateIsolationCase(GateCase):
         self.private = self.tmp_path / "private-templates"
         self.private.mkdir()
         git(self.private, "init", "-q", "-b", "main")
-        (self.private / "pyproject.toml").write_text('[project]\nname = "secret"\n')
-        (self.private / "SECRET.md").write_text("org a only\n")
+        (self.private / "pyproject.toml").write_text(
+            '[project]\nname = "secret"\n', encoding="utf-8"
+        )
+        (self.private / "SECRET.md").write_text("org a only\n", encoding="utf-8")
         git(self.private, "add", "-A")
         git(
             self.private,

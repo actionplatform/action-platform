@@ -42,7 +42,7 @@ class PluginState:
             return cls(file=file)
 
         try:
-            data = json.loads(file.read_text())
+            data = json.loads(file.read_text(encoding="utf-8"))
         except ValueError:
             data = {}
 
@@ -70,7 +70,8 @@ class PluginState:
                 },
                 indent=2,
             )
-            + "\n"
+            + "\n",
+            encoding="utf-8",
         )
 
     def enabled(self, slug: str) -> bool:

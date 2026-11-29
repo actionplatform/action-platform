@@ -114,7 +114,9 @@ class PluginsTest(TempCase):
         self.assertEqual(self.plugins.rows()[0]["enabled"], False)
         self.assertEqual(self.plugins.disabled_packages(), {"apx-example"})
         self.assertEqual(
-            json.loads(self.state.file.read_text())["plugins"]["example"]["enabled"],
+            json.loads(self.state.file.read_text(encoding="utf-8"))["plugins"][
+                "example"
+            ]["enabled"],
             False,
         )
         self.assertEqual(PluginState.load(self.state.file).enabled("example"), False)
@@ -173,7 +175,8 @@ class PluginsTest(TempCase):
         (root / "index.json").write_text(
             json.dumps(
                 {"clouds": [{"id": "fly", "description": "Fly.io", "types": ["web"]}]}
-            )
+            ),
+            encoding="utf-8",
         )
         self.example.root = root
         matrix = Matrix.from_dict(
@@ -235,19 +238,28 @@ class PlainOverlayTest(TempCase):
 
         root = Path(self.tmp_path) / "overlays"
         (root / "cloud" / "plain" / "deploy").mkdir(parents=True)
-        (root / "cloud" / "plain" / "DEPLOY.md").write_text("# plain\n")
-        (root / "cloud" / "plain" / "deploy" / "run.sh").write_text("echo hi\n")
+        (root / "cloud" / "plain" / "DEPLOY.md").write_text(
+            "# plain\n", encoding="utf-8"
+        )
+        (root / "cloud" / "plain" / "deploy" / "run.sh").write_text(
+            "echo hi\n", encoding="utf-8"
+        )
         project = Path(self.tmp_path) / "proj"
         project.mkdir()
         (project / "platform.toml").write_text(
-            '[project]\nname = "proj"\ntype = "web"\nlanguage = "python"\n'
+            '[project]\nname = "proj"\ntype = "web"\nlanguage = "python"\n',
+            encoding="utf-8",
         )
 
         apply_cloud(root, Cloud("plain", root=root), project)
 
-        self.assertEqual((project / "DEPLOY.md").read_text(), "# plain\n")
+        self.assertEqual(
+            (project / "DEPLOY.md").read_text(encoding="utf-8"), "# plain\n"
+        )
         self.assertTrue((project / "deploy" / "run.sh").exists())
-        self.assertIn('target = "plain"', (project / "platform.toml").read_text())
+        self.assertIn(
+            'target = "plain"', (project / "platform.toml").read_text(encoding="utf-8")
+        )
 
     def test_an_overlay_can_leave_the_deploy_table_alone(self):
         from action_platform.core.scaffold.catalog import Cloud
@@ -255,16 +267,20 @@ class PlainOverlayTest(TempCase):
 
         root = Path(self.tmp_path) / "overlays"
         (root / "cloud" / "plain").mkdir(parents=True)
-        (root / "cloud" / "plain" / "DEPLOY.md").write_text("# plain\n")
+        (root / "cloud" / "plain" / "DEPLOY.md").write_text(
+            "# plain\n", encoding="utf-8"
+        )
         project = Path(self.tmp_path) / "proj"
         project.mkdir()
         manifest = '[project]\nname = "proj"\ntype = "web"\nlanguage = "python"\n'
-        (project / "platform.toml").write_text(manifest)
+        (project / "platform.toml").write_text(manifest, encoding="utf-8")
 
         apply_cloud(root, Cloud("plain", root=root), project, record=False)
 
         self.assertTrue((project / "DEPLOY.md").exists())
-        self.assertEqual((project / "platform.toml").read_text(), manifest)
+        self.assertEqual(
+            (project / "platform.toml").read_text(encoding="utf-8"), manifest
+        )
 
 
 class OptionsTest(TempCase):

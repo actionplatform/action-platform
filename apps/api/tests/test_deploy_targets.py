@@ -61,9 +61,13 @@ class DeployTargetsTest(GateCase):
         )
         self.overlays = Path(self.tmp_path) / "overlays"
         (self.overlays / "cloud" / "aws" / "lambda").mkdir(parents=True)
-        (self.overlays / "cloud" / "aws" / "lambda" / "LAMBDA.md").write_text("x\n")
+        (self.overlays / "cloud" / "aws" / "lambda" / "LAMBDA.md").write_text(
+            "x\n", encoding="utf-8"
+        )
         (self.overlays / "cloud" / "vault").mkdir(parents=True)
-        (self.overlays / "cloud" / "vault" / "VAULT.md").write_text("x\n")
+        (self.overlays / "cloud" / "vault" / "VAULT.md").write_text(
+            "x\n", encoding="utf-8"
+        )
         matrix = Matrix(
             clouds=[
                 Cloud("aws/lambda", "AWS Lambda", root=self.overlays),

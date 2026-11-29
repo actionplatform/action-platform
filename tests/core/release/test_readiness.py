@@ -71,7 +71,9 @@ class ReadinessTest(TempCase):
         )
 
     def test_a_manifest_off_the_tag_blocks(self):
-        (self.repo / "pyproject.toml").write_text('[project]\nversion = "1.2.2"\n')
+        (self.repo / "pyproject.toml").write_text(
+            '[project]\nversion = "1.2.2"\n', encoding="utf-8"
+        )
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-q", "-m", "chore: manifest")
         git(self.repo, "tag", "v1.3.0")
@@ -83,7 +85,9 @@ class ReadinessTest(TempCase):
         self.assertTrue(checks["manifest.pyproject.toml"].blocking)
 
     def test_a_missing_lockfile_warns_without_blocking(self):
-        (self.repo / "package.json").write_text('{\n  "version": "1.3.0"\n}\n')
+        (self.repo / "package.json").write_text(
+            '{\n  "version": "1.3.0"\n}\n', encoding="utf-8"
+        )
         git(self.repo, "add", "-A")
         git(self.repo, "commit", "-q", "-m", "chore: manifest")
         git(self.repo, "tag", "v1.3.0")

@@ -262,7 +262,9 @@ class GitFlow:
         for name in HOOK_NAMES:
             dest = target / name
 
-            if dest.exists() and HOOK_MARK not in dest.read_text(errors="replace"):
+            if dest.exists() and HOOK_MARK not in dest.read_text(
+                errors="replace", encoding="utf-8"
+            ):
                 keep = target / f"{name}.pre-action-platform"
 
                 if not keep.exists():

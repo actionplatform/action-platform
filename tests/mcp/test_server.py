@@ -70,7 +70,8 @@ class ToolSurfaceTest(McpCase):
         overlays = self.tmp_path / "overlays"
         overlays.mkdir()
         (overlays / "index.json").write_text(
-            json.dumps({"clouds": [{"id": "dokploy", "description": "Dokploy"}]})
+            json.dumps({"clouds": [{"id": "dokploy", "description": "Dokploy"}]}),
+            encoding="utf-8",
         )
         plugins = mock.Mock()
         plugins.overlay_roots.return_value = [("dokploy", overlays)]
@@ -151,7 +152,8 @@ class ReadOnlyToolsTest(McpCase):
         project = self.tmp_path / "p"
         project.mkdir()
         (project / "platform.toml").write_text(
-            '[project]\nname = "x"\ntype = "web"\nlanguage = "python"\n[source_host]\nkind = "github"\nrepo = "acme/x"\n'
+            '[project]\nname = "x"\ntype = "web"\nlanguage = "python"\n[source_host]\nkind = "github"\nrepo = "acme/x"\n',
+            encoding="utf-8",
         )
 
         data = self.call("project_info", project=str(project))
@@ -164,7 +166,8 @@ class ReadOnlyToolsTest(McpCase):
         project.mkdir()
         (project / "platform.toml").write_text(
             '[project]\nname = "x"\n\n[[scopes]]\nname = "dev"\ncriticality = "test"\n\n'
-            '[[scopes]]\nname = "prod"\nkind = "job"\ncriticality = "high"\n'
+            '[[scopes]]\nname = "prod"\nkind = "job"\ncriticality = "high"\n',
+            encoding="utf-8",
         )
 
         data = self.call("list_scopes", project=str(project))
@@ -184,7 +187,9 @@ class ReadOnlyToolsTest(McpCase):
 
         project = self.tmp_path / "p"
         project.mkdir()
-        (project / "platform.toml").write_text('[project]\nname = "x"\n')
+        (project / "platform.toml").write_text(
+            '[project]\nname = "x"\n', encoding="utf-8"
+        )
         checks = [
             Check("aws.credentials", True, "ok"),
             Check("aws.permissions", False, "may not deploy", fix="grant it"),
@@ -224,7 +229,9 @@ class ReadOnlyToolsTest(McpCase):
         repo = self.tmp_path / "existing"
         repo.mkdir()
         git(repo, "init", "-q")
-        (repo / "pyproject.toml").write_text("[project]\nname = 'x'\n")
+        (repo / "pyproject.toml").write_text(
+            "[project]\nname = 'x'\n", encoding="utf-8"
+        )
 
         data = self.call("install_platform", project=str(repo))
 
@@ -261,7 +268,8 @@ class ReadOnlyToolsTest(McpCase):
             (data["owner"], data["author"], data["license"]), ("", "", "none")
         )
         self.assertNotIn(
-            "source_host", tomllib.loads((out / "demo/platform.toml").read_text())
+            "source_host",
+            tomllib.loads((out / "demo/platform.toml").read_text(encoding="utf-8")),
         )
 
         with self.assertRaisesRegex(Exception, "has no owner"):
@@ -276,9 +284,9 @@ class ReadOnlyToolsTest(McpCase):
 
         self.assertEqual(data["owner"], "alice")
         self.assertEqual(
-            tomllib.loads((out / "two/platform.toml").read_text())["source_host"][
-                "repo"
-            ],
+            tomllib.loads((out / "two/platform.toml").read_text(encoding="utf-8"))[
+                "source_host"
+            ]["repo"],
             "alice/two",
         )
 

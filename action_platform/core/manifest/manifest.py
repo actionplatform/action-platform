@@ -123,13 +123,13 @@ class Manifest:
         return self.path.exists()
 
     def text(self) -> str:
-        return self.path.read_text()
+        return self.path.read_text(encoding="utf-8")
 
     def data(self) -> dict:
         if not self.path.exists():
             raise TemplateError(f"{CONFIG_FILE} not found in {self.path.parent}")
 
-        return tomllib.loads(self.path.read_text())
+        return tomllib.loads(self.path.read_text(encoding="utf-8"))
 
     @property
     def project(self) -> dict:
@@ -158,7 +158,8 @@ class Manifest:
                 lambda _: f"name = {toml_str(name)}",
                 self.text(),
                 count=1,
-            )
+            ),
+            encoding="utf-8",
         )
 
     def set_owner(self, owner: str) -> None:
@@ -175,7 +176,8 @@ class Manifest:
                 lambda _: f'repo = "{owner}/',
                 text,
                 count=1,
-            )
+            ),
+            encoding="utf-8",
         )
 
     def set_description(self, description: str) -> None:
@@ -185,7 +187,8 @@ class Manifest:
                 "[project]\n",
                 f"[project]\ndescription = {toml_str(description)}\n",
                 1,
-            )
+            ),
+            encoding="utf-8",
         )
 
     def set_source_host(
@@ -203,14 +206,16 @@ class Manifest:
         else:
             text = text.rstrip("\n") + "\n\n" + block
 
-        self.path.write_text(text)
+        self.path.write_text(text, encoding="utf-8")
 
     def set_deploy_target(self, target: str) -> None:
         text = self.text()
         line = f"target = {toml_str(target)}"
 
         if "[deploy]" not in text:
-            self.path.write_text(text.rstrip("\n") + f"\n\n[deploy]\n{line}\n")
+            self.path.write_text(
+                text.rstrip("\n") + f"\n\n[deploy]\n{line}\n", encoding="utf-8"
+            )
             return
 
         lines = text.splitlines()
@@ -222,14 +227,16 @@ class Manifest:
         else:
             lines.insert(lines.index("[deploy]") + 1, line)
 
-        self.path.write_text("\n".join(lines) + "\n")
+        self.path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
     def set_service(self, name: str, provider: str) -> None:
         text = self.text()
         line = f"{name} = {toml_str(provider)}"
 
         if "[services]" not in text:
-            self.path.write_text(text.rstrip("\n") + f"\n\n[services]\n{line}\n")
+            self.path.write_text(
+                text.rstrip("\n") + f"\n\n[services]\n{line}\n", encoding="utf-8"
+            )
             return
 
         lines = text.splitlines()
@@ -246,7 +253,7 @@ class Manifest:
         else:
             lines.insert(end, line)
 
-        self.path.write_text("\n".join(lines) + "\n")
+        self.path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def write_source_host(

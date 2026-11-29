@@ -137,10 +137,17 @@ class InitTest(ApiCase):
         path = Path(body["path"])
         self.assertTrue(path.is_relative_to(self.workspaces))
         self.assertTrue((path / "orders" / "__init__.py").exists())
-        self.assertIn("orders", (path / "README.md").read_text())
-        self.assertIn('ci = "gitlab"', (path / "platform.toml").read_text())
-        self.assertIn('repo = "acme/orders-api"', (path / "platform.toml").read_text())
-        self.assertEqual((path / "LICENSE").read_text(), "none Orders Api\n")
+        self.assertIn("orders", (path / "README.md").read_text(encoding="utf-8"))
+        self.assertIn(
+            'ci = "gitlab"', (path / "platform.toml").read_text(encoding="utf-8")
+        )
+        self.assertIn(
+            'repo = "acme/orders-api"',
+            (path / "platform.toml").read_text(encoding="utf-8"),
+        )
+        self.assertEqual(
+            (path / "LICENSE").read_text(encoding="utf-8"), "none Orders Api\n"
+        )
         self.assertFalse(
             any(p.name.startswith(".init-") for p in path.parent.iterdir())
         )
@@ -168,8 +175,12 @@ class InitTest(ApiCase):
 
         self.assertEqual(res.status_code, 201, res.text)
         path = Path(res.json()["path"])
-        self.assertEqual((path / "LICENSE").read_text(), "mit Acme Inc\n")
-        self.assertIn('kind = "gitlab"', (path / "platform.toml").read_text())
+        self.assertEqual(
+            (path / "LICENSE").read_text(encoding="utf-8"), "mit Acme Inc\n"
+        )
+        self.assertIn(
+            'kind = "gitlab"', (path / "platform.toml").read_text(encoding="utf-8")
+        )
         self.assertEqual(self.pushed_private, [True])
 
     def test_an_unknown_licence_is_refused(self):
@@ -213,7 +224,9 @@ class LegacyImportCase(ApiCase):
         )
         self.bare = self.tmp_path / "legacy"
         self.bare.mkdir()
-        (self.bare / "pyproject.toml").write_text('[project]\nname = "legacy"\n')
+        (self.bare / "pyproject.toml").write_text(
+            '[project]\nname = "legacy"\n', encoding="utf-8"
+        )
         git(self.bare, "init", "-q", "-b", "main")
         git(self.bare, "add", "-A")
         git(self.bare, "commit", "-q", "-m", "chore: legacy")
@@ -221,7 +234,7 @@ class LegacyImportCase(ApiCase):
 
 class ImportWithInstallTest(LegacyImportCase):
     def test_a_kept_jenkinsfile_is_reported_with_its_stages(self):
-        (self.bare / "Jenkinsfile").write_text("pipeline {}\n")
+        (self.bare / "Jenkinsfile").write_text("pipeline {}\n", encoding="utf-8")
         git(self.bare, "add", "-A")
         git(self.bare, "commit", "-q", "-m", "ci: jenkins")
 
@@ -322,7 +335,9 @@ class DraftsSurviveSyncTest(LegacyImportCase):
         root = self.workspaces / id
         for rel in ("platform.toml", ".last_version"):
             if (root / rel).exists():
-                (self.bare / rel).write_text((root / rel).read_text())
+                (self.bare / rel).write_text(
+                    (root / rel).read_text(encoding="utf-8"), encoding="utf-8"
+                )
         git(self.bare, "add", "-A")
         git(self.bare, "commit", "-q", "-m", "chore: install platform")
 
@@ -347,7 +362,7 @@ class DraftsSurviveSyncTest(LegacyImportCase):
             },
         )
         self.client.post(f"/api/apps/{id}/manifest/export")
-        (self.bare / "README.md").write_text("# legacy\n")
+        (self.bare / "README.md").write_text("# legacy\n", encoding="utf-8")
         git(self.bare, "add", "-A")
         git(self.bare, "commit", "-q", "-m", "docs: readme")
 
@@ -355,7 +370,9 @@ class DraftsSurviveSyncTest(LegacyImportCase):
 
         self.assertEqual(res.status_code, 200, res.text)
         self.assertTrue((root / "README.md").exists())
-        self.assertIn("legacy-local", (root / "platform.toml").read_text())
+        self.assertIn(
+            "legacy-local", (root / "platform.toml").read_text(encoding="utf-8")
+        )
 
         shutil.rmtree(root)
 
@@ -369,10 +386,10 @@ class SyncDivergedTest(ApiCase):
     def test_a_local_commit_the_remote_lacks_is_dropped_for_the_remote(self):
         id = self.add_app(on_main=True)
         root = self.workspaces / id
-        (root / "local.txt").write_text("x\n")
+        (root / "local.txt").write_text("x\n", encoding="utf-8")
         git(root, "add", "local.txt")
         git(root, "commit", "-qm", "feat: local only")
-        (self.repo / "remote.txt").write_text("y\n")
+        (self.repo / "remote.txt").write_text("y\n", encoding="utf-8")
         git(self.repo, "add", "remote.txt")
         git(self.repo, "commit", "-qm", "feat: remote only")
 

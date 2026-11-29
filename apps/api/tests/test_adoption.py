@@ -24,7 +24,7 @@ def remote(root: Path, name: str, files: dict[str, str], tag: str = "") -> Path:
     work.mkdir(parents=True)
 
     for rel, text in files.items():
-        (work / rel).write_text(text)
+        (work / rel).write_text(text, encoding="utf-8")
 
     git(work, "init", "-q", "-b", "main")
     git(work, "add", "-A")
@@ -66,7 +66,7 @@ class AdoptionTest(GateCase):
             "vault": remote(self.tmp_path, "vault", {"main.py": "print(1)\n"}),
         }
         hook = self.remotes["vault"] / "hooks" / "pre-receive"
-        hook.write_text(ARCHIVED)
+        hook.write_text(ARCHIVED, encoding="utf-8")
         hook.chmod(0o755)
 
         with self.app.state.db.session() as s:
@@ -128,7 +128,8 @@ class AdoptionTest(GateCase):
         return subprocess.run(
             ["git", "ls-remote", "--heads", str(self.remotes[name])],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             check=True,
         ).stdout
 
@@ -190,7 +191,8 @@ class AdoptionTest(GateCase):
             ["git", "show", "chore/platform:platform.toml"],
             cwd=self.remotes["shop"],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             check=True,
         ).stdout
         self.assertIn('name = "shop"', shown)

@@ -42,7 +42,7 @@ class AppManifest:
         if self.data is not None:
             data = self.data
         elif self.path.exists():
-            data = tomllib.loads(self.path.read_text())
+            data = tomllib.loads(self.path.read_text(encoding="utf-8"))
         else:
             raise Invalid(f"{CONFIG_FILE} not found in {self.root}")
 
@@ -61,4 +61,4 @@ class AppManifest:
             else True
         )
 
-        return last.read_text().strip() if tagged else "0.0.0"
+        return last.read_text(encoding="utf-8").strip() if tagged else "0.0.0"

@@ -12,7 +12,7 @@ CORE = Path(action_platform.core.__file__).parent
 def imported_modules(path: Path) -> set[str]:
     names = set()
 
-    for node in ast.walk(ast.parse(path.read_text())):
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.ImportFrom) and node.module:
             names.add(node.module)
         elif isinstance(node, ast.Import):

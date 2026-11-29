@@ -24,16 +24,24 @@ class ReleaseAssetsTest(unittest.TestCase):
         self.repo = Path(self.tmp.name) / "repo"
         self.out = Path(self.tmp.name) / "dist"
         (self.repo / "deploy" / "dokploy").mkdir(parents=True)
-        (self.repo / "deploy" / "docker-compose.yml").write_text(COMPOSE)
-        (self.repo / "deploy" / "dokploy" / "docker-compose.yml").write_text(COMPOSE)
-        (self.repo / "deploy" / ".env.example").write_text(ENV_EXAMPLE)
-        (self.repo / "deploy" / "dokploy" / "template.toml").write_text(TOML)
+        (self.repo / "deploy" / "docker-compose.yml").write_text(
+            COMPOSE, encoding="utf-8"
+        )
+        (self.repo / "deploy" / "dokploy" / "docker-compose.yml").write_text(
+            COMPOSE, encoding="utf-8"
+        )
+        (self.repo / "deploy" / ".env.example").write_text(
+            ENV_EXAMPLE, encoding="utf-8"
+        )
+        (self.repo / "deploy" / "dokploy" / "template.toml").write_text(
+            TOML, encoding="utf-8"
+        )
         self.git("init", "-q")
         self.git("add", ".")
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init")
         self.git("tag", "api/v1.2.3")
         (self.repo / "deploy" / "docker-compose.yml").write_text(
-            "changed after the tag\n"
+            "changed after the tag\n", encoding="utf-8"
         )
 
     def git(self, *args):
@@ -48,7 +56,8 @@ class ReleaseAssetsTest(unittest.TestCase):
             ["sh", str(SCRIPT), *args],
             cwd=self.repo,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             env=env,
         )
 
@@ -56,17 +65,24 @@ class ReleaseAssetsTest(unittest.TestCase):
         result = self.run_script("1.2.3", "0.9.0", str(self.out))
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual((self.out / "docker-compose.yml").read_text(), COMPOSE)
-        self.assertEqual((self.out / "docker-compose.dokploy.yml").read_text(), COMPOSE)
         self.assertEqual(
-            (self.out / "env.example").read_text(),
+            (self.out / "docker-compose.yml").read_text(encoding="utf-8"), COMPOSE
+        )
+        self.assertEqual(
+            (self.out / "docker-compose.dokploy.yml").read_text(encoding="utf-8"),
+            COMPOSE,
+        )
+        self.assertEqual(
+            (self.out / "env.example").read_text(encoding="utf-8"),
             "PUBLIC_URL=http://127.0.0.1:3000\n"
             "AP_IMAGE_API=actionplatformio/action-platform-api:1.2.3\n"
             "AP_IMAGE_WORKER=actionplatformio/action-platform-worker:1.2.3\n"
             "AP_IMAGE_WEB=actionplatformio/action-platform-web:0.9.0\n",
         )
         template = json.loads(
-            base64.b64decode((self.out / "dokploy-template.b64").read_text())
+            base64.b64decode(
+                (self.out / "dokploy-template.b64").read_text(encoding="utf-8")
+            )
         )
         self.assertEqual(template["compose"], COMPOSE)
         self.assertTrue(
@@ -90,7 +106,8 @@ class ReleaseAssetsTest(unittest.TestCase):
     def test_replaces_pinned_lines_and_honours_the_registry_prefix(self):
         (self.repo / "deploy" / "dokploy" / "template.toml").write_text(
             TOML
-            + 'AP_IMAGE_API = "old"\nAP_IMAGE_WORKER = "old"\nAP_IMAGE_WEB = "old"\n'
+            + 'AP_IMAGE_API = "old"\nAP_IMAGE_WORKER = "old"\nAP_IMAGE_WEB = "old"\n',
+            encoding="utf-8",
         )
         self.git("add", ".")
         self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "pin")
@@ -100,7 +117,9 @@ class ReleaseAssetsTest(unittest.TestCase):
 
         self.assertEqual(result.returncode, 0, result.stderr)
         config = json.loads(
-            base64.b64decode((self.out / "dokploy-template.b64").read_text())
+            base64.b64decode(
+                (self.out / "dokploy-template.b64").read_text(encoding="utf-8")
+            )
         )["config"]
         self.assertNotIn('"old"', config)
         self.assertEqual(config.count("AP_IMAGE_"), 3)

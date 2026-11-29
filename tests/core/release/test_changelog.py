@@ -40,7 +40,7 @@ class PrependTest(TempCase):
         path = self.tmp_path / "CHANGELOG.md"
         changelog.prepend(path, changelog.render("0.1.0", ["feat: first"]))
         changelog.prepend(path, changelog.render("0.2.0", ["fix: second"]))
-        text = path.read_text()
+        text = path.read_text(encoding="utf-8")
 
         self.assertTrue(text.startswith("# Changelog\n"))
         self.assertEqual(text.count("# Changelog"), 1)

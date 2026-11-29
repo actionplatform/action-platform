@@ -124,7 +124,9 @@ extend-exclude = ["apps/web"]
 src = [".", "apps/api"]
 
 [tool.ruff.lint]
-extend-select = ["I", "B", "UP", "SIM"]
+preview = true
+explicit-preview-rules = true
+extend-select = ["I", "B", "UP", "SIM", "PLW1514"]
 
 [tool.ruff.lint.isort]
 combine-as-imports = true
@@ -145,6 +147,7 @@ extend-immutable-calls = [
 
 [tool.ruff.lint.per-file-ignores]
 "apps/api/app/core/db/database.py" = ["E402"]
+"apps/api/app/core/db/models/__init__.py" = ["F822"]
 "action_platform/abc/plugin.py" = ["B027"]
 "action_platform/abc/target_operations.py" = ["B024"]
 "action_platform/core/service_access/provider.py" = ["B027"]

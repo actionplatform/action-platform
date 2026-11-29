@@ -712,7 +712,9 @@ class LocalHostedToolsTest(AppToolsCase):
         self.local = build()
         self.checkout = self.tmp_path / "checkout"
         self.checkout.mkdir()
-        (self.checkout / "platform.toml").write_text('[project]\nname = "demo"\n')
+        (self.checkout / "platform.toml").write_text(
+            '[project]\nname = "demo"\n', encoding="utf-8"
+        )
 
     def test_record_deployment_finds_the_checkout_on_the_platform(self):
         row = self.call(

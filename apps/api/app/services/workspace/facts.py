@@ -47,6 +47,8 @@ class AppFacts:
         root = self.root(id)
         content = self.configs.render(id, root)
         file = root / CONFIG_FILE
-        mirrored = file.exists() and same_toml(file.read_text(), content)
+        mirrored = file.exists() and same_toml(
+            file.read_text(encoding="utf-8"), content
+        )
 
         return {"content": content, "mirrored": mirrored}

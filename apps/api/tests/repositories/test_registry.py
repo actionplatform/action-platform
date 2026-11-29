@@ -37,7 +37,7 @@ class RegistryTest(ApiCase):
         bare = self.tmp_path / "plain"
         bare.mkdir()
         git(bare, "init", "-q")
-        (bare / "x").write_text("x")
+        (bare / "x").write_text("x", encoding="utf-8")
         git(bare, "add", "x")
         git(bare, "commit", "-q", "-m", "chore: x")
 
@@ -53,7 +53,8 @@ class RegistryTest(ApiCase):
         evil = self.tmp_path / "evil"
         evil.mkdir()
         (evil / "platform.toml").write_text(
-            '[project]\nname = "evil"\ntype = "web"\nlanguage = "python"\n'
+            '[project]\nname = "evil"\ntype = "web"\nlanguage = "python"\n',
+            encoding="utf-8",
         )
         (evil / "secrets").symlink_to(self.tmp_path)
         (evil / "inside").symlink_to("platform.toml")

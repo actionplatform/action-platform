@@ -9,6 +9,6 @@ _LAST_VERSION = Path(__file__).with_name("LAST_VERSION")
 
 def api_version() -> str:
     try:
-        return _LAST_VERSION.read_text().strip() or __version__
+        return _LAST_VERSION.read_text(encoding="utf-8").strip() or __version__
     except OSError:
         return __version__

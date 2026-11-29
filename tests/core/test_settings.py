@@ -19,7 +19,7 @@ for key, read in list(s.SLICES.items()):
 
 def test_secret_prefers_file(tmp_path, monkeypatch):
     path = tmp_path / "token"
-    path.write_text("from-file\n")
+    path.write_text("from-file\n", encoding="utf-8")
     monkeypatch.setenv("AP_API_TOKEN_FILE", str(path))
     monkeypatch.setenv("AP_API_TOKEN", "from-env")
 
@@ -43,7 +43,7 @@ def test_secret_skips_missing_file(tmp_path, monkeypatch):
 
 def test_database_url_from_parts(tmp_path, monkeypatch):
     path = tmp_path / "pw"
-    path.write_text("p@ss:word")
+    path.write_text("p@ss:word", encoding="utf-8")
     monkeypatch.setenv("AP_DB_HOST", "db")
     monkeypatch.setenv("AP_DB_PASSWORD_FILE", str(path))
     monkeypatch.delenv("AP_DB_PASSWORD", raising=False)
@@ -70,12 +70,13 @@ class ImportIsPureTest(TempCase):
             cwd=self.tmp_path,
             env=env,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             check=True,
         ).stdout.strip()
 
     def test_importing_settings_leaves_a_dotenv_alone(self):
-        (self.tmp_path / ".env").write_text("AP_PROBE=from-dotenv\n")
+        (self.tmp_path / ".env").write_text("AP_PROBE=from-dotenv\n", encoding="utf-8")
 
         out = self.run_python(
             "import os, action_platform.runtime.settings; print(os.environ.get('AP_PROBE', '-'))"

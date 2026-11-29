@@ -24,7 +24,8 @@ def subprocess_git(
         ["git", *args],
         cwd=cwd,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         env={**git_env(), "LC_ALL": "C"},
     )
 

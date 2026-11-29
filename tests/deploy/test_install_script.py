@@ -27,7 +27,8 @@ def run(snippet, stdin="", cwd=None, env=None):
         ["sh", "-c", f'. "{SCRIPT}"; {snippet}'],
         input=stdin,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         cwd=cwd,
         env={**os.environ, "AP_INSTALL_SOURCE_ONLY": "1", **(env or {})},
     )
@@ -77,7 +78,8 @@ class EnvFileTest(unittest.TestCase):
     def test_reads_the_running_version_from_the_image_tag(self):
         self.env.write_text(
             "AP_IMAGE_API=actionplatformio/action-platform-api:0.41.2\n"
-            "AP_IMAGE_WEB=registry.local:5000/action-platform-web:0.33.0\n"
+            "AP_IMAGE_WEB=registry.local:5000/action-platform-web:0.33.0\n",
+            encoding="utf-8",
         )
 
         api = run("image_version AP_IMAGE_API", cwd=self.dir.name)
@@ -89,7 +91,9 @@ class EnvFileTest(unittest.TestCase):
         self.assertEqual(worker.stdout.strip(), "")
 
     def test_set_env_replaces_or_appends(self):
-        self.env.write_text("PUBLIC_URL=x\nAP_IMAGE_API=\n# AP_IMAGE_WEB=old\n")
+        self.env.write_text(
+            "PUBLIC_URL=x\nAP_IMAGE_API=\n# AP_IMAGE_WEB=old\n", encoding="utf-8"
+        )
 
         run(
             "set_env AP_IMAGE_API api:1; set_env AP_IMAGE_WEB web:2",
@@ -97,7 +101,7 @@ class EnvFileTest(unittest.TestCase):
         )
 
         self.assertEqual(
-            self.env.read_text(),
+            self.env.read_text(encoding="utf-8"),
             "PUBLIC_URL=x\nAP_IMAGE_API=api:1\n# AP_IMAGE_WEB=old\nAP_IMAGE_WEB=web:2\n",
         )
 
@@ -127,7 +131,10 @@ class SetupHintTest(unittest.TestCase):
 class SyntaxTest(unittest.TestCase):
     def test_parses_as_posix_sh(self):
         result = subprocess.run(
-            ["sh", "-n", str(SCRIPT)], capture_output=True, text=True
+            ["sh", "-n", str(SCRIPT)],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
         )
 
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -140,7 +147,7 @@ class ComposeTest(unittest.TestCase):
             deploy / "docker-compose.yml",
             deploy / "dokploy" / "docker-compose.yml",
         ):
-            text = path.read_text()
+            text = path.read_text(encoding="utf-8")
 
             self.assertNotIn("pull_policy", text, path)
             self.assertNotIn("action-platform-api:latest", text, path)

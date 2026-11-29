@@ -43,7 +43,7 @@ def render(request: dict[str, Any]) -> str:
 
 
 def main() -> int:
-    request = json.loads(sys.stdin.read())
+    request = json.loads(sys.stdin.buffer.read())
     result = Path(request["result"])
 
     try:
@@ -51,7 +51,7 @@ def main() -> int:
     except (CookiecutterException, TemplateError, OSError, ValueError) as e:
         outcome = {"error": str(e) or type(e).__name__}
 
-    result.write_text(json.dumps(outcome))
+    result.write_text(json.dumps(outcome), encoding="utf-8")
 
     return 0 if "project" in outcome else 1
 

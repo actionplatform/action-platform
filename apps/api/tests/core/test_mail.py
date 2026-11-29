@@ -42,7 +42,7 @@ class SmtpConfigTest(unittest.TestCase):
 class SmtpPasswordFileTest(TempCase):
     def test_reads_the_password_from_a_file(self):
         path = self.tmp_path / "smtp-password"
-        path.write_text("s3cret\n")
+        path.write_text("s3cret\n", encoding="utf-8")
 
         config = SmtpConfig.from_env(
             {"AP_SMTP_HOST": "smtp.example.com", "AP_SMTP_PASSWORD_FILE": str(path)}

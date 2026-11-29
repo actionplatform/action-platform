@@ -20,7 +20,8 @@ def git(cwd: Path, *args: str) -> str:
         cwd=cwd,
         check=True,
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
     )
 
     return result.stdout.strip()
@@ -77,7 +78,7 @@ def repo_with_origin(
     for rel, text in (files or {"README.md": "x\n"}).items():
         path = work / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
 
     git(work, "add", "-A")
     git(work, "commit", "-qm", message)
@@ -102,15 +103,15 @@ def platform_repo(root: Path) -> Path:
     """The API fixture: a platform project on main, tagged v1.2.3, with a feature/1 branch on top."""
     repo = root / "demo"
     repo.mkdir()
-    (repo / "platform.toml").write_text(PLATFORM)
-    (repo / "LAST_VERSION").write_text("1.2.3\n")
+    (repo / "platform.toml").write_text(PLATFORM, encoding="utf-8")
+    (repo / "LAST_VERSION").write_text("1.2.3\n", encoding="utf-8")
     git(repo, "init", "-q", "-b", "main")
     git(repo, "config", "receive.denyCurrentBranch", "updateInstead")
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "chore: bootstrap project")
     git(repo, "tag", "v1.2.3")
     git(repo, "checkout", "-q", "-b", "feature/1")
-    (repo / "a.txt").write_text("a")
+    (repo / "a.txt").write_text("a", encoding="utf-8")
     git(repo, "add", "a.txt")
     git(repo, "commit", "-q", "-m", "feat: add a")
 
@@ -128,7 +129,7 @@ def git_repo(
     for rel, text in files.items():
         path = root / rel
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
 
     git(root, "init", "-q", "-b", branch)
     git(root, "add", "-A")
@@ -179,17 +180,19 @@ def template_repo(
     slug = leaf / "{{cookiecutter.project_slug}}"
     slug.mkdir(parents=True)
     (leaf / "cookiecutter.json").write_text(
-        json.dumps({**COOKIECUTTER, "_language": stack})
+        json.dumps({**COOKIECUTTER, "_language": stack}), encoding="utf-8"
     )
     (slug / "platform.toml").write_text(
         '[project]\nname = "{{ cookiecutter.project_slug }}"\n'
         f'type = "{type_}"\nlanguage = "{stack}"\n'
         'ci = "{{ cookiecutter.ci }}"\n\n'
         '{% if cookiecutter.github_owner %}[source_host]\nkind = "{{ cookiecutter.source_host }}"\n'
-        'repo = "{{ cookiecutter.github_owner }}/{{ cookiecutter.project_slug }}"\n{% endif %}'
+        'repo = "{{ cookiecutter.github_owner }}/{{ cookiecutter.project_slug }}"\n{% endif %}',
+        encoding="utf-8",
     )
     (slug / "LICENSE").write_text(
-        "{{ cookiecutter.license }} {{ cookiecutter.author or cookiecutter.project_name }}\n"
+        "{{ cookiecutter.license }} {{ cookiecutter.author or cookiecutter.project_name }}\n",
+        encoding="utf-8",
     )
     (root / "index.json").write_text(
         json.dumps(
@@ -202,26 +205,32 @@ def template_repo(
                     }
                 ]
             }
-        )
+        ),
+        encoding="utf-8",
     )
 
     (slug / ".code_quality").mkdir()
-    (slug / ".code_quality" / "ruff.toml").write_text("line-length = 79\n")
+    (slug / ".code_quality" / "ruff.toml").write_text(
+        "line-length = 79\n", encoding="utf-8"
+    )
     (slug / ".github" / "workflows").mkdir(parents=True)
 
     for w in ["code-quality.yml", "gitflow.yml"]:
-        (slug / ".github" / "workflows" / w).write_text("name: x\n")
+        (slug / ".github" / "workflows" / w).write_text("name: x\n", encoding="utf-8")
 
-    (slug / ".gitlab-ci.yml").write_text("image: x\n")
-    (slug / "Jenkinsfile").write_text("pipeline {}\n")
-    (slug / "bitbucket-pipelines.yml").write_text("image: x\n")
+    (slug / ".gitlab-ci.yml").write_text("image: x\n", encoding="utf-8")
+    (slug / "Jenkinsfile").write_text("pipeline {}\n", encoding="utf-8")
+    (slug / "bitbucket-pipelines.yml").write_text("image: x\n", encoding="utf-8")
 
     if rendered:
         (slug / "README.md").write_text(
-            "# {{ cookiecutter.project_name }}\n{{ cookiecutter.description }}\n"
+            "# {{ cookiecutter.project_name }}\n{{ cookiecutter.description }}\n",
+            encoding="utf-8",
         )
         (slug / "{{cookiecutter.package_name}}").mkdir()
-        (slug / "{{cookiecutter.package_name}}" / "__init__.py").write_text("")
+        (slug / "{{cookiecutter.package_name}}" / "__init__.py").write_text(
+            "", encoding="utf-8"
+        )
 
     return root
 
@@ -231,15 +240,17 @@ def install_templates(root: Path) -> Path:
     leaf = root / "projects/web/python/fastapi"
     proj = leaf / "{{cookiecutter.project_slug}}"
     leaf.mkdir(parents=True)
-    (leaf / "cookiecutter.json").write_text('{"_language": "python"}')
+    (leaf / "cookiecutter.json").write_text('{"_language": "python"}', encoding="utf-8")
     (proj / ".code_quality").mkdir(parents=True)
-    (proj / ".code_quality/ruff.toml").write_text("line-length = 79\n")
+    (proj / ".code_quality/ruff.toml").write_text(
+        "line-length = 79\n", encoding="utf-8"
+    )
     (proj / ".github/workflows").mkdir(parents=True)
 
     for w in ["code-quality.yml", "gitflow.yml"]:
-        (proj / ".github/workflows" / w).write_text("name: x\n")
+        (proj / ".github/workflows" / w).write_text("name: x\n", encoding="utf-8")
 
-    (proj / ".gitlab-ci.yml").write_text("image: x\n")
+    (proj / ".gitlab-ci.yml").write_text("image: x\n", encoding="utf-8")
     (root / "index.json").write_text(
         json.dumps(
             {
@@ -247,7 +258,8 @@ def install_templates(root: Path) -> Path:
                     {"id": "web/python/fastapi", "default": True, "description": "x"}
                 ]
             }
-        )
+        ),
+        encoding="utf-8",
     )
 
     return root

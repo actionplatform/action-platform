@@ -85,7 +85,7 @@ def plan_view(plan: Plan, base: str, branch: str) -> dict[str, Any]:
     if seeded is not None:
         version, source = seeded.version, seeded.source
     elif kept.is_file():
-        version, source = kept.read_text().strip(), LAST_VERSION_FILE
+        version, source = kept.read_text(encoding="utf-8").strip(), LAST_VERSION_FILE
     else:
         version, source = "", ""
 

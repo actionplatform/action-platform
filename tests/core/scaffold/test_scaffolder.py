@@ -15,7 +15,7 @@ class PlainRepositoryTest(TempCase):
         super().setUp()
         self.source = self.tmp_path / "starter"
         self.source.mkdir()
-        (self.source / "README.md").write_text("# starter\n")
+        (self.source / "README.md").write_text("# starter\n", encoding="utf-8")
         (self.source / ".git").mkdir()
         self.output = self.tmp_path / "out"
         self.output.mkdir()
@@ -23,7 +23,8 @@ class PlainRepositoryTest(TempCase):
     def test_renames_the_manifest_and_moves_the_owner(self):
         (self.source / "platform.toml").write_text(
             '[project]\nname = "starter"\ntype = "web"\n\n'
-            '[source_host]\nkind = "github"\nrepo = "someone/starter"\n'
+            '[source_host]\nkind = "github"\nrepo = "someone/starter"\n',
+            encoding="utf-8",
         )
 
         project = generate_project(
@@ -34,16 +35,20 @@ class PlainRepositoryTest(TempCase):
             self.output,
             {"github_owner": "acme"},
         )
-        data = tomllib.loads((project / "platform.toml").read_text())
+        data = tomllib.loads((project / "platform.toml").read_text(encoding="utf-8"))
 
         self.assertEqual(project, self.output / "my-shop")
         self.assertEqual(data["project"]["name"], "my-shop")
         self.assertEqual(data["source_host"]["repo"], "acme/starter")
-        self.assertEqual((project / "LAST_VERSION").read_text(), "0.0.0\n")
+        self.assertEqual(
+            (project / "LAST_VERSION").read_text(encoding="utf-8"), "0.0.0\n"
+        )
         self.assertFalse((project / ".git").exists())
 
     def test_a_manifest_without_a_source_host_gets_the_owner_s(self):
-        (self.source / "platform.toml").write_text('[project]\nname = "starter"\n')
+        (self.source / "platform.toml").write_text(
+            '[project]\nname = "starter"\n', encoding="utf-8"
+        )
 
         project = generate_project(
             self.source,
@@ -53,7 +58,7 @@ class PlainRepositoryTest(TempCase):
             self.output,
             {"github_owner": "acme", "source_host": "gitlab"},
         )
-        data = tomllib.loads((project / "platform.toml").read_text())
+        data = tomllib.loads((project / "platform.toml").read_text(encoding="utf-8"))
 
         self.assertEqual(
             data["source_host"], {"kind": "gitlab", "repo": "acme/my-shop"}
@@ -68,7 +73,7 @@ class PlainRepositoryTest(TempCase):
             self.output,
             {"description": 'says "hi"'},
         )
-        data = tomllib.loads((project / "platform.toml").read_text())
+        data = tomllib.loads((project / "platform.toml").read_text(encoding="utf-8"))
 
         self.assertEqual(
             data["project"],
@@ -133,14 +138,18 @@ class RenderedOwnerTest(TempCase):
                 "license": "mit",
             }
         )
-        data = tomllib.loads((project / "platform.toml").read_text())
+        data = tomllib.loads((project / "platform.toml").read_text(encoding="utf-8"))
 
         self.assertEqual(data["source_host"], {"kind": "gitlab", "repo": "alice/demo"})
-        self.assertEqual((project / "LICENSE").read_text(), "mit Alice\n")
+        self.assertEqual(
+            (project / "LICENSE").read_text(encoding="utf-8"), "mit Alice\n"
+        )
 
     def test_without_an_owner_there_is_no_source_host_and_nobody_s_name(self):
         project = self.generate({})
-        data = tomllib.loads((project / "platform.toml").read_text())
+        data = tomllib.loads((project / "platform.toml").read_text(encoding="utf-8"))
 
         self.assertNotIn("source_host", data)
-        self.assertEqual((project / "LICENSE").read_text(), "none Demo\n")
+        self.assertEqual(
+            (project / "LICENSE").read_text(encoding="utf-8"), "none Demo\n"
+        )

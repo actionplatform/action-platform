@@ -11,7 +11,8 @@ class DotEnvTest(TempCase):
     def test_reads_quotes_exports_and_comments_and_never_overrides(self):
         path = Path(self.tmp_path) / ".env"
         path.write_text(
-            "# db\nexport AP_X=\"one two\"\nAP_Y=plain\nAP_Z='q'\nbroken line\n"
+            "# db\nexport AP_X=\"one two\"\nAP_Y=plain\nAP_Z='q'\nbroken line\n",
+            encoding="utf-8",
         )
         self.setenv("AP_Y", "shell")
 
@@ -27,7 +28,7 @@ class DotEnvTest(TempCase):
 
     def test_load_reads_the_path_it_is_given(self):
         path = Path(self.tmp_path) / "custom.env"
-        path.write_text("AP_LOADED=yes\n")
+        path.write_text("AP_LOADED=yes\n", encoding="utf-8")
         self.delenv("AP_LOADED")
 
         self.assertEqual(load(path), ["AP_LOADED"])

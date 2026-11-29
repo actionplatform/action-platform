@@ -136,7 +136,9 @@ class DiscardTest(ApiCase):
         )
         bare = self.tmp_path / "legacy"
         bare.mkdir()
-        (bare / "pyproject.toml").write_text('[project]\nname = "legacy"\n')
+        (bare / "pyproject.toml").write_text(
+            '[project]\nname = "legacy"\n', encoding="utf-8"
+        )
         git(bare, "init", "-q", "-b", "main")
         git(bare, "add", "-A")
         git(bare, "commit", "-q", "-m", "chore: legacy")
@@ -176,7 +178,9 @@ class InstallPlatformTest(ApiCase):
         )
         bare = self.tmp_path / "legacy"
         bare.mkdir()
-        (bare / "pyproject.toml").write_text('[project]\nname = "legacy"\n')
+        (bare / "pyproject.toml").write_text(
+            '[project]\nname = "legacy"\n', encoding="utf-8"
+        )
         git(bare, "init", "-q", "-b", "main")
         git(bare, "add", "-A")
         git(bare, "commit", "-q", "-m", "chore: legacy")
@@ -202,7 +206,9 @@ class InstallPlatformTest(ApiCase):
         )
         bare = self.tmp_path / "legacy"
         bare.mkdir()
-        (bare / "pyproject.toml").write_text('[project]\nname = "legacy"\n')
+        (bare / "pyproject.toml").write_text(
+            '[project]\nname = "legacy"\n', encoding="utf-8"
+        )
         git(bare, "init", "-q", "-b", "main")
         git(bare, "add", "-A")
         git(bare, "commit", "-q", "-m", "chore: legacy")

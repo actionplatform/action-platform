@@ -28,10 +28,9 @@ class InitOwnerTest(TempCase):
         self.patch(
             type(wired.scaffolder()),
             "push",
-            lambda _self, project, private=False, **kw: self.pushed.append(
-                (project.name, private)
-            )
-            or "url",
+            lambda _self, project, private=False, **kw: (
+                self.pushed.append((project.name, private)) or "url"
+            ),
         )
 
     def run_init(self, **options):
@@ -55,7 +54,9 @@ class InitOwnerTest(TempCase):
         )
         init.run(**{**defaults, **options})
 
-        return tomllib.loads((self.out / "demo" / "platform.toml").read_text())
+        return tomllib.loads(
+            (self.out / "demo" / "platform.toml").read_text(encoding="utf-8")
+        )
 
     def test_the_account_of_the_host_owns_a_private_repository(self):
         self.patch(identity, "account", lambda kind: "alice")
@@ -64,7 +65,10 @@ class InitOwnerTest(TempCase):
 
         self.assertEqual(data["source_host"], {"kind": "github", "repo": "alice/demo"})
         self.assertEqual(self.pushed, [("demo", True)])
-        self.assertEqual((self.out / "demo" / "LICENSE").read_text(), "none Ana Lima\n")
+        self.assertEqual(
+            (self.out / "demo" / "LICENSE").read_text(encoding="utf-8"),
+            "none Ana Lima\n",
+        )
 
     def test_without_an_owner_nothing_is_pushed(self):
         self.patch(identity, "account", lambda kind: "")
@@ -86,4 +90,7 @@ class InitOwnerTest(TempCase):
 
         self.assertEqual(data["source_host"], {"kind": "gitlab", "repo": "acme/demo"})
         self.assertEqual(self.pushed, [("demo", False)])
-        self.assertEqual((self.out / "demo" / "LICENSE").read_text(), "apache-2.0 Bo\n")
+        self.assertEqual(
+            (self.out / "demo" / "LICENSE").read_text(encoding="utf-8"),
+            "apache-2.0 Bo\n",
+        )

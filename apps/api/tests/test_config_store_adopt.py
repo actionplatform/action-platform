@@ -16,7 +16,7 @@ class ConfigStoreAdoptTest(GateCase):
         self.file = self.root / "platform.toml"
 
     def write(self, text: str) -> None:
-        self.file.write_text(text)
+        self.file.write_text(text, encoding="utf-8")
 
     def test_first_sight_imports_and_remembers_the_file(self):
         self.write('[project]\nname = "x"\n')

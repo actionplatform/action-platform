@@ -101,7 +101,8 @@ class SourceGithub(SourceHost):
             ["gh", *args, "--repo", self.repo],
             check=False,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         if result.returncode != 0:
             raise ProviderError(f"gh failed: {result.stderr.strip()}")
@@ -151,7 +152,9 @@ class SourceGithub(SourceHost):
 
         args += ["--", repo]
 
-        result = subprocess.run(args, check=False, capture_output=True, text=True)
+        result = subprocess.run(
+            args, check=False, capture_output=True, encoding="utf-8", errors="replace"
+        )
 
         if result.returncode != 0:
             raise ProviderError(f"gh repo create failed: {result.stderr.strip()}")

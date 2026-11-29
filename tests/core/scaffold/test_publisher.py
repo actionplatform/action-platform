@@ -24,9 +24,10 @@ class FakeHost:
 class PushProjectTest(TempCase):
     def test_bootstraps_git_and_creates_the_remote(self):
         (self.tmp_path / "platform.toml").write_text(
-            '[project]\nname = "demo"\nlanguage = "python"\n[source_host]\nkind = "github"\nrepo = "owner/demo"\n'
+            '[project]\nname = "demo"\nlanguage = "python"\n[source_host]\nkind = "github"\nrepo = "owner/demo"\n',
+            encoding="utf-8",
         )
-        (self.tmp_path / "README.md").write_text("# demo\n")
+        (self.tmp_path / "README.md").write_text("# demo\n", encoding="utf-8")
         host = FakeHost()
         pushed: dict = {}
         self.patch(
@@ -52,9 +53,10 @@ class PushProjectTest(TempCase):
 
     def test_a_host_that_cannot_create_repositories_is_refused(self):
         (self.tmp_path / "platform.toml").write_text(
-            '[project]\nname = "demo"\nlanguage = "python"\n[source_host]\nkind = "generic"\nrepo = "owner/demo"\n'
+            '[project]\nname = "demo"\nlanguage = "python"\n[source_host]\nkind = "generic"\nrepo = "owner/demo"\n',
+            encoding="utf-8",
         )
-        (self.tmp_path / "README.md").write_text("# demo\n")
+        (self.tmp_path / "README.md").write_text("# demo\n", encoding="utf-8")
         host = SourceGeneric(repo="owner/demo")
         self.patch(
             publisher.Config,
