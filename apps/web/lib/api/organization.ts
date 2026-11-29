@@ -2,7 +2,7 @@ import { client, type Schemas, unwrap } from "@/lib/api";
 import type { PageQuery, Paged } from "@/lib/page";
 
 export const organization = {
-  dashboard: async () => unwrap(await client.GET("/api/v1/dashboard")),
+  dashboard: async (tz?: string) => unwrap(await client.GET("/api/v1/dashboard", { params: { query: tz ? { tz } : {} } })),
   me: async () => unwrap(await client.GET("/api/v1/me")),
   access: async () => unwrap(await client.GET("/api/v1/access")),
   organizations: async () => unwrap(await client.GET("/api/v1/organizations")),

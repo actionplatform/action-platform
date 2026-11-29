@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any
 
 from sqlalchemy import and_, func, or_, select
@@ -19,7 +19,7 @@ from app.core.db.models import (
     Release,
     SourceHost,
 )
-from app.core.shared.clock import now
+from app.core.shared.clock import day_start, now
 
 EMBEDDED_CI_HOSTS = ("github", "gitlab", "bitbucket")
 ACTIVE_DEPLOYMENT = (
@@ -63,6 +63,7 @@ class Insights:
         organization_id: str,
         project_id: str | None = None,
         app_id: str | None = None,
+        zone: tzinfo = timezone.utc,
     ) -> dict[str, Any]:
         apps = self._apps(organization_id, project_id, app_id)
         ids = [a[0] for a in apps]
@@ -71,7 +72,7 @@ class Insights:
             for a in apps
         }
         moment = now()
-        today = moment.replace(hour=0, minute=0, second=0, microsecond=0)
+        today = day_start(moment, zone)
         week = moment - timedelta(days=7)
 
         if not ids:

@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.errors import Invalid, NotFound
+from app.core.shared.clock import zone_of
 from app.repositories.insights import EVENT_KINDS, Insights
 
 TTL = 30.0
@@ -26,8 +27,10 @@ class InsightsService:
         project_id: str | None = None,
         app_id: str | None = None,
         fresh: bool = False,
+        tz: str | None = None,
     ) -> dict[str, Any]:
-        key = f"{organization_id}:{project_id or ''}:{app_id or ''}"
+        zone = zone_of(tz)
+        key = f"{organization_id}:{project_id or ''}:{app_id or ''}:{zone}"
 
         with _lock:
             hit = _cache.get(key)
@@ -35,7 +38,7 @@ class InsightsService:
             cached = hit[1] if hit and time.monotonic() - hit[0] < TTL else None
 
         if cached is None or fresh:
-            cached = self.insights.dashboard(organization_id, project_id, app_id)
+            cached = self.insights.dashboard(organization_id, project_id, app_id, zone)
 
             with _lock:
                 _cache[key] = (time.monotonic(), cached)
