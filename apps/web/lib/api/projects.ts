@@ -82,6 +82,8 @@ export const projects = {
     unwrap(await client.GET("/api/v1/projects/{project_id}/adoption", { params: { path: { project_id: projectId } } })),
   installApps: async (projectId: string, body: Schemas["ProjectInstallRequest"]) =>
     unwrap(await client.POST("/api/v1/projects/{project_id}/install", { params: { path: { project_id: projectId } }, body })),
+  adoptionPrompt: async (projectId: string, appId: string, job: string) =>
+    unwrap(await client.GET("/api/v1/projects/{project_id}/adoption/{app_id}/prompt", { params: { path: { project_id: projectId, app_id: appId }, query: { job } }, headers: { Accept: "application/json" } })) as Schemas["BriefView"],
   importOrganizations: async (host: string) => unwrap(await client.GET("/api/v1/import/{host_id}/organizations", { params: { path: { host_id: host } } })),
   importPreview: async (host: string, login: string) =>
     unwrap(await client.GET("/api/v1/import/{host_id}/organizations/{login}", { params: { path: { host_id: host, login } } })),

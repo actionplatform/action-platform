@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
+import { AdoptionPromptButton } from "./adoption-prompt";
 import { type AdoptionRow, type InstallResult, type InstallRun, plural, type Setting, stateLabel } from "./model";
 
 export const CI = [
@@ -83,15 +84,15 @@ export function Running({ children }: { children: string }) {
   return <p role="status" className="flex items-center gap-2 text-sm text-secondary"><RefreshCw className="size-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />{children}</p>;
 }
 
-export function ReviewStep({ run }: { run: InstallRun }) {
+export function ReviewStep({ projectId, jobId, run }: { projectId: string; jobId: string; run: InstallRun }) {
   return (
     <div className="grid gap-3 lg:grid-cols-2">
-      {run.apps.map((a) => <PlanCard key={a.app_id} result={a} />)}
+      {run.apps.map((a) => <PlanCard key={a.app_id} projectId={projectId} jobId={jobId} result={a} />)}
     </div>
   );
 }
 
-function PlanCard({ result }: { result: InstallResult }) {
+function PlanCard({ projectId, jobId, result }: { projectId: string; jobId: string; result: InstallResult }) {
   const state = stateLabel(result);
   const plan = result.plan;
   return (
@@ -100,6 +101,7 @@ function PlanCard({ result }: { result: InstallResult }) {
         <span className="min-w-0 truncate">{result.name}</span>
         {plan ? <Badge>{plan.type}</Badge> : <Badge tone={state.tone} className="max-w-full truncate" title={state.label}>{state.label}</Badge>}
         {result.skipped && <Badge>skipped</Badge>}
+        {plan && <span className="ml-auto"><AdoptionPromptButton projectId={projectId} appId={result.app_id} appName={result.name} job={jobId} /></span>}
       </header>
       {plan ? (
         <PanelBody className="space-y-3 text-sm">

@@ -99,7 +99,7 @@ export function AdoptionView({ projectId, rows, canManage, options, only }: { pr
       {step === 3 && (
         <>
           {running && job?.dryRun && <Running>Cloning each repository and planning the install… This page updates by itself.</Running>}
-          {preview && <ReviewStep run={preview} />}
+          {preview && job && <ReviewStep projectId={projectId} jobId={job.id} run={preview} />}
           {planned && opening.length === 0 && <Panel><PanelBody className="text-sm text-secondary">Nothing to open: no app has an install to plan. Go back and change the selection.</PanelBody></Panel>}
         </>
       )}
