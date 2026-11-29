@@ -114,6 +114,7 @@ class ActionPlatform:
         name: str | None = None,
         notes: str | None = None,
         latest: bool = True,
+        describe: Callable[[ReleasePlan], str | None] | None = None,
     ) -> Context:
         ctx = self.releaser.release(
             level,
@@ -123,6 +124,7 @@ class ActionPlatform:
             name=name,
             notes=notes,
             latest=latest,
+            describe=describe,
         )
 
         if not dry_run:

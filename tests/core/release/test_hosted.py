@@ -70,6 +70,7 @@ class Host:
         self.prs: list[dict] = []
         self.merged: list[tuple] = []
         self.deleted: list[str] = []
+        self.bodies: list[str] = []
         self.reader = Reader()
 
     def merge_rules(self, branch):
@@ -123,6 +124,7 @@ class Host:
 
     def open_pr(self, ctx, base, head, title, body, draft=False):
         self.prs.append({"base": base, "head": head, "title": title})
+        self.bodies.append(body)
 
         return PRRef(number=7, url="https://host/pr/7")
 
@@ -288,3 +290,38 @@ class HostReleaserTest(TempCase):
     def test_a_repository_with_components_is_left_to_a_checkout(self):
         with self.assertRaisesRegex(ReleaseError, "components"):
             self.releaser(Host(), components={"api": {"path": "api"}}).plan("patch")
+
+    def test_a_written_body_heads_the_pull_request_and_the_release_not_the_changelog(
+        self,
+    ):
+        host = Host()
+        seen = []
+
+        def describe(plan):
+            seen.append((plan.tag, plan.since))
+
+            return "## Better login"
+
+        self.releaser(host).release("patch", dry_run=False, describe=describe)
+
+        self.assertEqual(seen, [("v1.2.4", "v1.2.3")])
+        changelog = host.written[0][3]["CHANGELOG.md"]
+        self.assertNotIn("Better login", changelog)
+        for shown in (host.bodies[0], host.releases[0]["notes"]):
+            self.assertTrue(shown.startswith("## Better login"))
+            self.assertIn("### Features\n- b", shown.split("---", 1)[1])
+
+    def test_without_a_body_the_release_shows_the_changelog(self):
+        host = Host()
+        self.releaser(host).release("patch", dry_run=False, describe=lambda plan: None)
+
+        self.assertEqual(host.bodies[0], host.releases[0]["notes"])
+        self.assertTrue(host.releases[0]["notes"].startswith("## v1.2.4"))
+
+    def test_a_dry_run_never_asks_for_a_body(self):
+        called = []
+        self.releaser(Host()).release(
+            "patch", dry_run=True, describe=lambda plan: called.append(plan)
+        )
+
+        self.assertEqual(called, [])

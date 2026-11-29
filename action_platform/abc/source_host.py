@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from datetime import datetime
 
     from action_platform.core.context import (
+        ChangeText,
         CommitRow,
         Context,
         IssueRef,
@@ -137,6 +138,23 @@ class CreatesIssues(Protocol):
         self, repo: str, title: str, body: str, labels: list[str] | None = None
     ) -> "IssueRef":
         """Open an issue on `repo`; its number is the code a git-flow branch takes."""
+
+
+@runtime_checkable
+class DescribesChanges(Protocol):
+    """A host that describes a pull (merge) request and an issue by number, and reads and replaces the body of a published release."""
+
+    def change_request(self, repo: str, number: int) -> "ChangeText | None":
+        """Pull (merge) request `number`: title, body and page; None when there is none."""
+
+    def issue(self, repo: str, number: int) -> "ChangeText | None":
+        """Issue `number`: title, body and page; None when there is none."""
+
+    def release_of(self, repo: str, tag: str) -> "ReleaseRow | None":
+        """The release published for `tag`; None when the tag has none."""
+
+    def update_release(self, repo: str, tag: str, body: str) -> None:
+        """Replace the body of the release published for `tag`."""
 
 
 @runtime_checkable
