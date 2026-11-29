@@ -3,10 +3,10 @@
 import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 import { AcceptRiskDialog } from "./accept-risk-dialog";
 import { FixPromptButton } from "./fix-prompt";
+import { FixPrButton } from "./fix-pr";
 import { longDate, refLabel, versionLabel } from "./format";
 import { SeverityBadge } from "./severity-badge";
 import type { Finding } from "./types";
@@ -19,9 +19,10 @@ export function RiskAcceptedTag({ until, className }: { until?: string | null; c
   return <span className={cn("text-xs text-muted-foreground", className)}>Risk accepted{until ? ` until ${longDate(until)}` : ""}</span>;
 }
 
-export function DetailPanel({ projectId, finding, canAccept }: { projectId: string; finding: Finding; canAccept: boolean }) {
+export function DetailPanel({ projectId, finding, canAccept, canOpenPr = false }: { projectId: string; finding: Finding; canAccept: boolean; canOpenPr?: boolean }) {
   const [accepting, setAccepting] = useState(false);
   const prs = finding.apps.filter((a) => a.fix_pr);
+  const open = canOpenPr && finding.fixed_in && !finding.accepted_risk ? finding.apps.filter((a) => !a.fix_pr && a.refs.some((r) => r.kind === "branch")) : [];
   const paths = finding.apps.filter((a) => a.path.length > 0);
   const cvss = finding.cvss == null ? "CVSS —" : `CVSS ${finding.cvss.toFixed(1)}`;
 
@@ -74,11 +75,9 @@ export function DetailPanel({ projectId, finding, canAccept }: { projectId: stri
             <ExternalLink className="size-3.5" aria-hidden />
           </a>
         ))}
-        {prs.length === 0 && (
-          <Hint text="Coming next">
-            <Button aria-disabled="true" onClick={(e) => e.preventDefault()} className="cursor-not-allowed opacity-40 hover:bg-primary">Open fix PR</Button>
-          </Hint>
-        )}
+        {open.map((a) => (
+          <FixPrButton key={a.app_id} projectId={projectId} appId={a.app_id} appName={open.length > 1 || prs.length > 0 ? a.name : undefined} />
+        ))}
         <FixPromptButton projectId={projectId} filter="all" vuln={finding.id} />
         {canAccept && !finding.accepted_risk && <Button variant="outline" onClick={() => setAccepting(true)}>Accept risk…</Button>}
       </div>

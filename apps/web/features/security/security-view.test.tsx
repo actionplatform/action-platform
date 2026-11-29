@@ -61,12 +61,12 @@ describe("SecurityView", () => {
     expect(within(detail()).queryByText("Dependency path")).not.toBeInTheDocument();
   });
 
-  it("disables Open fix PR with a Coming next hint when no app has a PR", () => {
+  it("offers Open fix PR only to those who may open pull requests", () => {
     view();
-    const button = screen.getByRole("button", { name: "Open fix PR" });
-    expect(button).toHaveAttribute("aria-disabled", "true");
-    fireEvent.focus(button);
-    expect(screen.getByRole("tooltip")).toHaveTextContent("Coming next");
+    expect(screen.queryByRole("button", { name: /Open fix PR/ })).not.toBeInTheDocument();
+    cleanup();
+    view({ canOpenPr: true });
+    expect(screen.getByRole("button", { name: /Open fix PR/ })).toBeEnabled();
   });
 
   it("says no compatible fix and tags accepted risk", () => {

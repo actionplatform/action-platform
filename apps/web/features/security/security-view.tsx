@@ -25,11 +25,12 @@ type Props = {
   filter: Filter;
   canScan: boolean;
   canAccept: boolean;
+  canOpenPr?: boolean;
 };
 
 const DESCRIPTION = "Known vulnerabilities in the dependencies of every app in this project, on main and in what each scope runs.";
 
-export function SecurityView({ projectId, report, apps, weeks, accepted, filter, canScan, canAccept }: Props) {
+export function SecurityView({ projectId, report, apps, weeks, accepted, filter, canScan, canAccept, canOpenPr = false }: Props) {
   const [picked, setPicked] = useState<string | null>(null);
   const selected = report.items.find((f) => key(f) === picked) ?? report.items[0] ?? null;
   const never = !report.scanned_at;
@@ -100,7 +101,7 @@ export function SecurityView({ projectId, report, apps, weeks, accepted, filter,
               />
               <p className="text-[13px] text-secondary">Ordered by: running in production, then fix available, then severity, then age. One row per vulnerability, however many apps it affects.</p>
             </div>
-            {selected && <DetailPanel key={key(selected)} projectId={projectId} finding={selected} canAccept={canAccept} />}
+            {selected && <DetailPanel key={key(selected)} projectId={projectId} finding={selected} canAccept={canAccept} canOpenPr={canOpenPr} />}
           </section>
         </>
       )}

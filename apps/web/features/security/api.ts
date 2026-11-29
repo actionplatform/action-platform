@@ -11,5 +11,7 @@ export const security = {
   scan: async (projectId: string) => unwrap(await client.POST("/api/v1/projects/{project_id}/security/scan", { params: { path: root(projectId) } })),
   prompt: async (projectId: string, filter: Filter, vuln?: string) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/security/prompt", { params: { path: root(projectId), query: { filter, vuln } }, headers: { Accept: "application/json" } })) as Schemas["FixPromptView"],
+  openFix: async (projectId: string, appId: string) => unwrap(await client.POST("/api/v1/projects/{project_id}/security/fix-pr", { params: { path: root(projectId) }, body: { app_id: appId } })),
+  job: async (id: string) => unwrap(await client.GET("/api/v1/jobs/{id}", { params: { path: { id } } })),
   accept: async (projectId: string, body: RiskInput) => unwrap(await client.POST("/api/v1/projects/{project_id}/security/risks", { params: { path: root(projectId) }, body })),
 };

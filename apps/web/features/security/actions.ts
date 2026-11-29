@@ -3,9 +3,9 @@
 import { failed, type Result } from "@/lib/result";
 import { refreshProject } from "@/lib/revalidate";
 import { requireOrg } from "@/lib/session";
-import { canAcceptRisk, canScan } from "./access";
+import { canAcceptRisk, canOpenFixPr, canScan } from "./access";
 import { security } from "./api";
-import type { Filter, RiskInput } from "./types";
+import type { Filter, FixJob, FixQueued, RiskInput } from "./types";
 
 export async function scanProject(projectId: string): Promise<Result> {
   const { session } = await requireOrg();
@@ -37,6 +37,28 @@ export async function acceptRisk(projectId: string, input: RiskInput): Promise<R
     await security.accept(projectId, { ...input, reason: input.reason.trim() });
     refreshProject(projectId);
     return { ok: true, data: null };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+export async function openFixPr(projectId: string, appId: string): Promise<Result<FixQueued>> {
+  const { session } = await requireOrg();
+  if (!canOpenFixPr(session.grants)) return { ok: false, error: "You do not have permission to open a pull request." };
+  try {
+    return { ok: true, data: await security.openFix(projectId, appId) };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+export async function fixJob(projectId: string, jobId: string): Promise<Result<FixJob>> {
+  await requireOrg();
+  try {
+    const job = await security.job(jobId);
+    const result = (job.result ?? {}) as { pull_request?: FixJob["pull_request"]; skipped?: string; left?: FixJob["left"] };
+    if (result.pull_request) refreshProject(projectId);
+    return { ok: true, data: { status: job.status, error: job.error ?? null, pull_request: result.pull_request ?? null, skipped: result.skipped ?? null, left: result.left ?? [] } };
   } catch (e) {
     return failed(e);
   }
