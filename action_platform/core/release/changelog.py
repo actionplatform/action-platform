@@ -56,6 +56,32 @@ def render(version: str, commits: list[str]) -> str:
 
 
 HEADER = "# Changelog\n"
+MARK = "<!-- conventional changelog -->"
+
+
+def presented(body: str | None, entry: str) -> str:
+    """What a release pull request and a host release show: `body` above the conventional changelog `entry`, apart by a rule and a mark; `entry` alone without a body."""
+    if not (body and body.strip()):
+        return entry
+
+    return f"{body.strip()}\n\n---\n{MARK}\n\n{entry}"
+
+
+def entry_of(text: str) -> str:
+    """The conventional changelog of a body `presented` wrote: what follows the mark, the whole text when there is none."""
+    _, mark, after = text.partition(MARK)
+
+    return after.lstrip("\n") if mark else text
+
+
+def undated(entry: str) -> str:
+    """`entry` without its `## v<version> — <date>` heading, the same whatever day it is rendered."""
+    lines = entry.split("\n")
+
+    if lines and lines[0].startswith("## v"):
+        lines = lines[1:]
+
+    return "\n".join(lines).strip()
 
 
 def prepend(path: Path, entry: str) -> None:

@@ -15,7 +15,7 @@ from action_platform.abc.source_host import DescribesChanges, ReadsRepository
 from action_platform.core.ai.evidence import ground
 from action_platform.core.ai.task import AITask, Dropped, Validated
 from action_platform.core.context import CommitRow
-from action_platform.core.release.changelog import COMMIT_RE
+from action_platform.core.release.changelog import COMMIT_RE, undated
 from action_platform.core.release.versioning import Version
 
 NUMBER = re.compile(r"(?:\(#|Merge pull request #|See merge request \S*!)(\d+)\)?")
@@ -255,7 +255,7 @@ class ReleaseNotesTask(AITask[ReleaseInput, ReleaseNotes]):
                 ref="changelog",
                 name=f"conventional changelog of {source.tag}",
                 kind="changelog",
-                content=source.changelog,
+                content=undated(source.changelog),
             )
         ]
         inputs += [

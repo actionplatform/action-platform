@@ -88,7 +88,14 @@ class CollectTest(unittest.TestCase):
                 13: ChangeText(13, "Login loop", "", None),
             },
         )
-        found = gather(reader, "a/b", "v2.0.0", "## v2.0.0", "v1.0.0", "main")
+        found = gather(
+            reader,
+            "a/b",
+            "v2.0.0",
+            "## v2.0.0 — 2026-11-29\n\n### Fixes\n- x",
+            "v1.0.0",
+            "main",
+        )
 
         self.assertEqual(reader.compared, [("v1.0.0", "main")])
         self.assertEqual(
@@ -105,7 +112,7 @@ class CollectTest(unittest.TestCase):
         inputs = {i.ref: i for i in ReleaseNotesTask().collect(found)}
         self.assertEqual(inputs["pr:12"].content, "Drop v0\n\nCloses #4")
         self.assertIn("commit:aaaaaaa: drop the v0 routes", inputs["breaking"].content)
-        self.assertEqual(inputs["changelog"].content, "## v2.0.0")
+        self.assertEqual(inputs["changelog"].content, "### Fixes\n- x")
 
     def test_a_host_that_describes_nothing_leaves_the_commits(self):
         class Plain:

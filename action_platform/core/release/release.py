@@ -50,10 +50,7 @@ class ReleasePlan:
     @property
     def presented(self) -> str:
         """What the release pull request and the host release show: the body when one was written, with the changelog below it; the changelog alone otherwise. CHANGELOG.md always gets the changelog alone."""
-        if not (self.body and self.body.strip()):
-            return self.changelog
-
-        return f"{self.body.strip()}\n\n---\n\n{self.changelog}"
+        return changelog.presented(self.body, self.changelog)
 
     @property
     def steps(self) -> list[str]:
