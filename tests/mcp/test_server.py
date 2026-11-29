@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 
 from tests.mcp.support import HAS_MCP, McpCase
-from tests.support import TempCase, git, install_templates
+from tests.support import TempCase, git, install_templates, repo_with_origin
 
 if HAS_MCP:
     from action_platform.mcp import server
@@ -320,3 +320,53 @@ class EntryPointTest(TempCase):
 
         self.assertEqual(calls, ["mcp", ("build", None)])
         server_.run.assert_called_once_with()
+
+
+class StartBranchToolTest(McpCase):
+    def root(self):
+        path = self.tmp_path / "r"
+        path.mkdir()
+
+        return path
+
+    def test_passes_from_ref_and_worktree_through(self):
+        repo = repo_with_origin(self.root())
+        target = self.tmp_path / "wt"
+
+        data = self.call(
+            "start_branch",
+            kind="feature",
+            code="3",
+            project=str(repo),
+            push=False,
+            from_ref="origin/main",
+            worktree=str(target),
+        )
+
+        self.assertEqual(data["branch"], "feature/3")
+        self.assertEqual(data["worktree"], str(target.resolve()))
+        self.assertEqual(git(target, "rev-parse", "--abbrev-ref", "HEAD"), "feature/3")
+
+    def test_worktree_is_null_without_one(self):
+        repo = repo_with_origin(self.root())
+
+        data = self.call(
+            "start_branch", kind="feature", code="4", project=str(repo), push=False
+        )
+
+        self.assertIsNone(data["worktree"])
+
+    def test_refuses_a_ref_that_is_not_the_base(self):
+        repo = repo_with_origin(self.root())
+
+        with self.assertRaises(Exception) as ctx:
+            self.call(
+                "start_branch",
+                kind="feature",
+                code="5",
+                project=str(repo),
+                push=False,
+                from_ref="origin/elsewhere",
+            )
+
+        self.assertIn("origin/main", str(ctx.exception))

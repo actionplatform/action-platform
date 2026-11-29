@@ -34,6 +34,7 @@ class Branch:
     name: str
     base: str
     pushed: bool = False
+    path: Path | None = None
 
 
 @dataclass
@@ -140,27 +141,74 @@ class GitFlow:
         )
 
     def start(
-        self, kind: str, code: str, slug: str | None = None, push: bool = True
+        self,
+        kind: str,
+        code: str,
+        slug: str | None = None,
+        push: bool = True,
+        from_ref: str | None = None,
+        worktree: Path | None = None,
     ) -> Branch:
-        if not self.repo.is_clean():
+        """Start a work branch: from the checked-out base by default, from `from_ref` (the base or origin/<base>) without touching the base, or in a new worktree at `worktree`."""
+        if worktree is None and not self.repo.is_clean():
             raise BranchError("working tree is dirty — commit or stash first")
 
-        self.install_hooks()
         name = branch_name(kind, code, slug)
+        base = self.resolve_base(kind)
+        target = self._worktree_target(worktree)
+        self.install_hooks()
         self.repo.fetch(tags=False)
 
         if self.repo.remote_branch_exists(name) or self.repo.local_branch_exists(name):
             raise BranchError(f"branch {name} already exists")
 
-        base = self.resolve_base(kind)
-        self.repo.checkout(base)
-        self.repo.run(["pull", "--ff-only", "--end-of-options", "origin", base])
-        self.repo.checkout(name, create=True)
+        start = self._start_ref(base, from_ref, target is not None)
+
+        if start is None:
+            self.repo.checkout(base)
+            self.repo.run(["pull", "--ff-only", "--end-of-options", "origin", base])
+            self.repo.checkout(name, create=True)
+            home = self.repo
+        elif target is None:
+            self.repo.create_branch(name, start)
+            home = self.repo
+        else:
+            self.repo.add_worktree(target, name, start)
+            home = Repository(target, self.repo.runner)
 
         if push:
-            self.repo.push_upstream(name)
+            home.push_upstream(name)
 
-        return Branch(name=name, base=base, pushed=push)
+        return Branch(name=name, base=base, pushed=push, path=target)
+
+    def _worktree_target(self, worktree: Path | None) -> Path | None:
+        if worktree is None:
+            return None
+
+        target = Path(worktree).expanduser().resolve()
+
+        if target.exists() and (not target.is_dir() or any(target.iterdir())):
+            raise BranchError(f"worktree path {target} exists and is not empty")
+
+        return target
+
+    def _start_ref(
+        self, base: str, from_ref: str | None, in_worktree: bool
+    ) -> str | None:
+        if from_ref is None and not in_worktree:
+            return None
+
+        start = from_ref or f"origin/{base}"
+
+        if start not in (base, f"origin/{base}"):
+            raise BranchError(
+                f"cannot start from {start}: this kind starts from {base} or origin/{base}"
+            )
+
+        if not self.repo.ref_exists(start):
+            raise BranchError(f"ref {start} does not resolve")
+
+        return start
 
     def propose(self, base: str | None = None, title: str | None = None) -> Proposal:
         """Everything a pull request needs, computed from the branch."""
@@ -285,7 +333,7 @@ class GitFlow:
         custom = self.repo.attempt(["config", "--get", "core.hooksPath"]).stdout.strip()
 
         if not custom:
-            return self.repo.path / ".git" / "hooks", None
+            return self.repo.common_dir() / "hooks", None
 
         path = (
             Path(custom)

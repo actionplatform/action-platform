@@ -70,15 +70,40 @@ def register(mcp: Any) -> None:
         ] = None,
         project: ProjectDir = None,
         push: Annotated[bool, Field(description="Push the new branch upstream")] = True,
-    ) -> schemas.BranchStarted:
+        from_ref: Annotated[
+            str | None,
+            Field(
+                description="Create the branch from this ref (the base or origin/<base>) without checking out the base"
+            ),
+        ] = None,
+        worktree: Annotated[
+            str | None,
+            Field(description="Create the branch in a new git worktree at this path"),
+        ] = None,
+    ) -> schemas.LocalBranchStarted:
         """Start a git-flow branch: checkout the right base (develop or main), pull, create <kind>/<code>[-slug].
 
         Refuses a dirty working tree and an existing branch name. With push=true
-        the branch is created on origin too.
+        the branch is created on origin too. With from_ref the branch starts at
+        that ref and the base is not checked out; with worktree it is created
+        in a new worktree at that path, from origin/<base> unless from_ref says
+        otherwise, and the current checkout is left as it is.
         """
-        branch = wired.gitflow(_root(project)).start(kind, code, slug, push=push)
+        branch = wired.gitflow(_root(project)).start(
+            kind,
+            code,
+            slug,
+            push=push,
+            from_ref=from_ref,
+            worktree=Path(worktree) if worktree else None,
+        )
 
-        return {"branch": branch.name, "base": branch.base, "pushed": branch.pushed}
+        return {
+            "branch": branch.name,
+            "base": branch.base,
+            "pushed": branch.pushed,
+            "worktree": str(branch.path) if branch.path else None,
+        }
 
     @tool(mcp, annotations=READ_ONLY)
     def gitflow_audit(
