@@ -12,7 +12,8 @@ import type { DeployResult } from "@/lib/api";
 import type { JobRow } from "@/lib/v1";
 import { LiveLog } from "@/features/jobs";
 import { startDeploy } from "./actions";
-import { canRedeploy, elapsed, errorOf, releaseTag, rowsOf, statusOf, typeOf, versionOf, when } from "./job-state";
+import { DeployFixPromptButton } from "./fix-prompt";
+import { type FailedDeployment, canRedeploy, elapsed, errorOf, releaseTag, rowsOf, statusOf, typeOf, versionOf, when } from "./job-state";
 import { summarize } from "./run-alert";
 import { RolloutPanel, type RolloutView } from "./rollout-panel";
 import { ACTIVE_STATES, STATE_LABELS, STATE_TONES } from "./strategies";
@@ -103,7 +104,7 @@ function Results({ rows }: { rows: DeployResult[] }) {
   );
 }
 
-export function DeploymentView({ job, base, projectId, appId, registryId, canDeploy, rollouts = [], children }: { job: JobRow; base: string; projectId: string; appId: string; registryId: string; canDeploy: boolean; rollouts?: RolloutView[]; children?: ReactNode }) {
+export function DeploymentView({ job, base, projectId, appId, registryId, canDeploy, rollouts = [], failed = [], children }: { job: JobRow; base: string; projectId: string; appId: string; registryId: string; canDeploy: boolean; rollouts?: RolloutView[]; failed?: FailedDeployment[]; children?: ReactNode }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -136,10 +137,15 @@ export function DeploymentView({ job, base, projectId, appId, registryId, canDep
       <Panel>
         <PanelHeader
           title={<>{kind} <span className="font-mono font-normal text-secondary">{job.id.slice(0, 8)}</span><Badge tone={status.tone}>{status.label}</Badge></>}
-          aside={canRedeploy(job, canDeploy) ? (
-            <Button variant="outline" size="sm" onClick={redeploy} loading={pending} disabled={pending || live}>
-              <RotateCcw className="size-3.5" strokeWidth={1.75} /> {pending ? "Redeploying…" : job.dry_run ? "Run again" : "Redeploy"}
-            </Button>
+          aside={canRedeploy(job, canDeploy) || failed.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {failed.map((d) => <DeployFixPromptButton key={d.id} projectId={projectId} appId={appId} deployment={d} labelled={failed.length > 1} />)}
+              {canRedeploy(job, canDeploy) && (
+                <Button variant="outline" size="sm" onClick={redeploy} loading={pending} disabled={pending || live}>
+                  <RotateCcw className="size-3.5" strokeWidth={1.75} /> {pending ? "Redeploying…" : job.dry_run ? "Run again" : "Redeploy"}
+                </Button>
+              )}
+            </div>
           ) : undefined}
         />
         <PanelBody className="space-y-5 text-sm">

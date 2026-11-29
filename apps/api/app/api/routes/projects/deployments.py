@@ -1,21 +1,25 @@
 """The deployments of an app inside a project: its targets, what arrived at each, whoever executed it."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 
 from action_platform.core.exception import ActionPlatformError
 from app.api.dependencies import (
     CallerDep,
+    DbDep,
     DeploymentRecordsDep,
     OrgDep,
+    PipelinesDep,
     ProjectsRepoDep,
     allowed,
     app_of,
     project_of,
 )
+from app.api.dependencies.briefs import brief_answer
 from app.core.errors import Invalid
 from app.core.shared import people
 from app.schemas import deployments as schemas
 from app.schemas.common import page_bounds
+from app.services.deployments.prompt import DeployFixPrompt
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -95,3 +99,27 @@ def record_deployment(
         raise Invalid(str(e)) from e
 
     return schemas.DeploymentRow.model_validate(row, from_attributes=True)
+
+
+@router.get(
+    "/projects/{project_id}/apps/{app_id}/deployments/{deployment_id}/prompt",
+    response_model=schemas.DeployFixPromptView,
+    responses={200: {"content": {"text/markdown": {}}}},
+)
+def deploy_fix_prompt(
+    project_id: str,
+    app_id: str,
+    deployment_id: str,
+    request: Request,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectsRepoDep,
+    db: DbDep,
+    pipelines: PipelinesDep,
+):
+    """A self-contained Markdown brief a coding agent follows to fix one failed deployment: text/markdown, or `{markdown}` when the caller accepts JSON. A deployment that did not fail is described as it is."""
+    project = project_of(writes, org, project_id)
+    app = app_of(writes, caller, project, app_id)
+    markdown = DeployFixPrompt(db, pipelines).build(org.id, app, deployment_id)
+
+    return brief_answer(request, markdown, schemas.DeployFixPromptView)

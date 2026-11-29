@@ -5,6 +5,7 @@ from typing import Any
 
 from pydantic import BaseModel, field_validator
 
+from app.schemas.briefs import BriefView
 from app.schemas.common import UtcDateTime
 
 
@@ -165,3 +166,7 @@ class DeploymentControl(BaseModel):
     steps: list[StepRow]
     queued: bool = False
     live: str | None = None
+
+
+class DeployFixPromptView(BriefView):
+    pass

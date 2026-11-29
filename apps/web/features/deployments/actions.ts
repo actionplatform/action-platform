@@ -75,3 +75,13 @@ export async function controlDeployment(projectId: string, appId: string, deploy
     return failed(e);
   }
 }
+
+export async function deployFixPrompt(projectId: string, appId: string, deploymentId: string): Promise<Result<string>> {
+  await requireOrg();
+  try {
+    const { markdown } = await v1.deploymentPrompt(projectId, appId, deploymentId);
+    return { ok: true, data: markdown };
+  } catch (e) {
+    return failed(e);
+  }
+}

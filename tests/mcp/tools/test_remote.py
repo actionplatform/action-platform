@@ -1032,6 +1032,7 @@ CONCERNS = {
         "diagnose",
         "list_deployments",
         "record_deployment",
+        "deploy_fix_prompt",
     },
     "jobs": {"job_status", "job_logs"},
     "ci": {
