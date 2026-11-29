@@ -18,8 +18,6 @@ from app.schemas.projects import (
     AddAppRequest,
     InitRequest,
     InitResult,
-    PushRequest,
-    PushResult,
     SyncRequest,
 )
 
@@ -81,15 +79,6 @@ def sync_app(
     return apps.sync(
         id, body.credentials if body else None, reset=bool(body and body.reset)
     )
-
-
-@router.post("/{id}/push")
-def push_app(
-    id: str,
-    body: PushRequest,
-    apps: AppsDep,
-) -> PushResult:
-    return apps.push(id, body)
 
 
 @router.get("/{id}/gitflow")

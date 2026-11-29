@@ -31,7 +31,6 @@ from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.snapshots import SnapshotStore
 from app.schemas import (
     DeployRequest,
-    PushRequest,
     ReleaseRequest,
     SourceCredentials,
     SyncRequest,
@@ -757,21 +756,6 @@ class JobHandlers:
 
         return {"removed": removed, "repositories": repositories}
 
-    def push(self, payload: dict[str, Any]) -> Any:
-        ctx = self.context(payload)
-        result = AppService(self.registry).push(
-            ctx.registry_id, PushRequest(**ctx.body)
-        )
-
-        if ctx.app is not None:
-            SyncSweep(self.database, JobQueue(self.database)).changed(ctx.app.id)
-
-        self.import_activity(payload)
-
-        self._snapshot(ctx.registry_id)
-
-        return result
-
     def import_activity(self, payload: dict[str, Any]) -> dict[str, str | None]:
         """Releases and pull requests copied from the code host into the platform's tables."""
         if not payload.get("app_id") or not payload.get("organization_id"):
@@ -890,7 +874,6 @@ register("readiness", lambda s: JobHandlers.of(s).readiness)
 register("release", lambda s: JobHandlers.of(s).release, locks=(WORKSPACE,))
 register("deploy", lambda s: JobHandlers.of(s).deploy, locks=(DEPLOY,))
 register("deploy_step", lambda s: JobHandlers.of(s).deploy_step, locks=(DEPLOY,))
-register("push", lambda s: JobHandlers.of(s).push, locks=(WORKSPACE,))
 register("destroy", lambda s: JobHandlers.of(s).destroy, locks=(WORKSPACE,))
 register("destroy_project", lambda s: JobHandlers.of(s).destroy_project)
 register("import", lambda s: JobHandlers.of(s).import_activity)

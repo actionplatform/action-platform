@@ -48,7 +48,7 @@ def run(
         help="Exit 0 when the worker called --name wrote a heartbeat in the last minute, 1 otherwise; runs nothing",
     ),
 ) -> None:
-    """Run queued jobs — sync, release, deploy, push, imports — against the API's database and workspaces."""
+    """Run queued jobs — sync, release, deploy, imports — against the API's database and workspaces."""
 
     if not settings.database.url:
         raise ActionPlatformError("no database: set AP_DATABASE_URL")
