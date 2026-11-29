@@ -2,10 +2,10 @@
 
 from typing import Annotated
 
-from fastapi import Depends, Header, Query
+from fastapi import Depends, Header, Query, Request
 from sqlalchemy.orm import Session as DbSession
 
-from app.api.dependencies.access import get_caller, org_of
+from app.api.dependencies.access import get_caller, org_of, requested_org
 from app.api.dependencies.services import (
     get_app_service,
     get_auth,
@@ -101,9 +101,34 @@ LegacyOrganizationQuery = Annotated[
 
 
 def current_org(
-    caller: CallerDep, x_organization: OrganizationHeader = None
+    request: Request,
+    caller: CallerDep,
+    writes: ProjectsRepoDep,
+    x_organization: OrganizationHeader = None,
 ) -> Organization:
+    """The organization the header names, else the caller's own; for a token that spans every organization, the one holding the path's project when the header is absent."""
+    project_id = request.path_params.get("project_id")
+
+    if requested_org(caller, x_organization, None) is None and project_id:
+        found = holder_of(caller, writes, str(project_id))
+
+        if found is not None:
+            return found
+
     return org_of(caller, x_organization)
+
+
+def holder_of(
+    caller: Caller, writes: ProjectsRepository, project_id: str
+) -> Organization | None:
+    """The one organization of the caller with the project `project_id`; None when none or several have it."""
+    found = [
+        org
+        for org, _ in caller.organizations
+        if writes.project(org.id, project_id) is not None
+    ]
+
+    return found[0] if len(found) == 1 else None
 
 
 OrgDep = Annotated[Organization, Depends(current_org)]
