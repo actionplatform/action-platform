@@ -218,6 +218,52 @@ class PlainRepositoryTest(TempCase):
                 self.assertEqual(detect_language(self.tmp_path), language)
                 (self.tmp_path / source).unlink()
 
+    def test_kotlin_is_detected_from_sources_and_plugins(self):
+        cases = {
+            "main dir": ("src/main/kotlin/", ""),
+            "test dir": ("src/test/kotlin/", ""),
+            "nested module": ("svc/src/main/kotlin/", ""),
+            "kt file": ("src/App.kt", ""),
+            "gradle plugin": (
+                "build.gradle.kts",
+                'plugins { kotlin("jvm") version "2.0.21" }',
+            ),
+            "gradle id": ("build.gradle", "id 'org.jetbrains.kotlin.jvm'"),
+            "maven plugin": ("pom.xml", "<artifactId>kotlin-maven-plugin</artifactId>"),
+        }
+
+        for name, (rel, text) in cases.items():
+            with self.subTest(case=name):
+                root = self.tmp_path / name.replace(" ", "_")
+                path = root / rel
+
+                if rel.endswith("/"):
+                    path.mkdir(parents=True)
+                else:
+                    path.parent.mkdir(parents=True)
+                    path.write_text(text, encoding="utf-8")
+
+                if rel != "pom.xml" and not rel.startswith("build.gradle"):
+                    (root / "pom.xml").write_text("", encoding="utf-8")
+
+                self.assertEqual(detect_language(root), "kotlin")
+
+    def test_java_with_the_kotlin_dsl_stays_java(self):
+        for name in ("build.gradle.kts", "settings.gradle.kts"):
+            with self.subTest(name=name):
+                root = self.tmp_path / name
+                root.mkdir()
+                (root / name).write_text(
+                    'plugins { java }\nrootProject.name = "x"\n', encoding="utf-8"
+                )
+                (root / "A.java").write_text("", encoding="utf-8")
+
+                self.assertEqual(detect_language(root), "java")
+
+    def test_groovy_gradle_and_java_sources_stay_java(self):
+        (self.tmp_path / "build.gradle").write_text("", encoding="utf-8")
+        self.assertEqual(detect_language(self.tmp_path), "java")
+
     def test_package_json_does_not_outweigh_another_languages_sources(self):
         (self.tmp_path / "package.json").write_text(
             '{"scripts": {"build": "gulp"}}', encoding="utf-8"

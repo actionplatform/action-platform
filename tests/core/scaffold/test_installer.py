@@ -230,6 +230,59 @@ class CiFollowsTheRemoteTest(TempCase):
         self.assertIn(".gitlab-ci.yml", plan.created)
         self.assertFalse(any(".github" in f for f in plan.created))
 
+    def test_a_kotlin_repository_installs_as_kotlin_with_the_java_config(self):
+        from tests.support import template_repo
+
+        self.setenv(
+            "ACTION_PLATFORM_TEMPLATES",
+            str(
+                template_repo(
+                    self.tmp_path / "official", stack="java", template="spring"
+                )
+            ),
+        )
+        repo = self.tmp_path / "svc"
+        repo.mkdir()
+        (repo / "build.gradle.kts").write_text(
+            'plugins { kotlin("jvm") }', encoding="utf-8"
+        )
+        (repo / "Jenkinsfile").write_text("pipeline {}\n", encoding="utf-8")
+        git(repo, "init", "-q", "-b", "main")
+
+        plan = installer.install(repo, ci="jenkins")
+
+        self.assertEqual(plan.language, "kotlin")
+        self.assertIn(
+            'language = "kotlin"', (repo / "platform.toml").read_text(encoding="utf-8")
+        )
+        self.assertIn(".code_quality/", plan.created)
+        self.assertIn("apCheck(language: 'kotlin')", plan.ci_snippet)
+
+    def test_a_java_manifest_is_kept(self):
+        from tests.support import template_repo
+
+        self.setenv(
+            "ACTION_PLATFORM_TEMPLATES",
+            str(
+                template_repo(
+                    self.tmp_path / "official", stack="java", template="spring"
+                )
+            ),
+        )
+        repo = self.tmp_path / "svc"
+        repo.mkdir()
+        (repo / "build.gradle.kts").write_text("", encoding="utf-8")
+        (repo / "platform.toml").write_text(
+            '[project]\nname = "svc"\nlanguage = "java"\n', encoding="utf-8"
+        )
+        git(repo, "init", "-q", "-b", "main")
+
+        installer.install(repo)
+
+        self.assertIn(
+            'language = "java"', (repo / "platform.toml").read_text(encoding="utf-8")
+        )
+
     def test_a_bitbucket_remote_gets_bitbucket_pipelines(self):
         from tests.support import git, template_repo
 

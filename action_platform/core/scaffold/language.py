@@ -23,6 +23,7 @@ MARKERS = [
     ("Pipfile", "python"),
     ("build.gradle", "java"),
     ("build.gradle.kts", "java"),
+    ("settings.gradle.kts", "java"),
     ("tsconfig.json", "node"),
 ]
 
@@ -35,7 +36,7 @@ EXTENSIONS = {
     ".jsx": "node",
     ".php": "php",
     ".java": "java",
-    ".kt": "java",
+    ".kt": "kotlin",
     ".rs": "rust",
     ".rb": "ruby",
     ".cs": "csharp",
@@ -45,6 +46,12 @@ EXTENSIONS = {
     ".scala": "scala",
     ".sc": "scala",
 }
+
+KOTLIN_DIRS = ("src/main/kotlin", "src/test/kotlin")
+
+KOTLIN_BUILD_FILES = ("pom.xml", "build.gradle", "build.gradle.kts")
+
+KOTLIN_PLUGINS = ("kotlin(", "org.jetbrains.kotlin", "kotlin-maven-plugin")
 
 SKIP_DIRS = {
     ".git",
@@ -71,9 +78,31 @@ class LanguageDetector:
     def by_marker(self) -> str:
         for marker, language in MARKERS:
             if any(self.root.glob(marker)):
-                return language
+                return (
+                    "kotlin" if language == "java" and self.has_kotlin() else language
+                )
 
         return ""
+
+    def has_kotlin(self) -> bool:
+        for directory in KOTLIN_DIRS:
+            if any(self.root.glob(directory)) or any(self.root.glob(f"*/{directory}")):
+                return True
+
+        if self.extension_counts().get("kotlin"):
+            return True
+
+        for name in KOTLIN_BUILD_FILES:
+            for path in (self.root / name, *self.root.glob(f"*/{name}")):
+                try:
+                    text = path.read_text(encoding="utf-8", errors="ignore")
+                except OSError:
+                    continue
+
+                if any(plugin in text for plugin in KOTLIN_PLUGINS):
+                    return True
+
+        return False
 
     def by_extension(self) -> str:
         counts = self.extension_counts()
