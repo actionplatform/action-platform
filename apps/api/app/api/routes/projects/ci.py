@@ -186,10 +186,12 @@ def pipeline_log(
     job: str = "",
     start: int = 0,
     node: str | None = None,
+    tail: bool = False,
+    before: int | None = None,
 ) -> schemas.CiLogChunk:
     app = app_of(writes, caller, project_of(writes, org, project_id), app_id)
 
-    return pipelines.log(org.id, app, job, number, start, node)
+    return pipelines.log(org.id, app, job, number, start, node, tail, before)
 
 
 @router.get(

@@ -76,10 +76,10 @@ export async function startCi(projectId: string, appId: string, ref: string): Pr
   }
 }
 
-export async function readCiLog(projectId: string, appId: string, job: string, number: number, start: number, node: string | null): Promise<Result<CiLogChunk>> {
+export async function readCiLog(projectId: string, appId: string, job: string, number: number, read: { start?: number; tail?: boolean; before?: number }, node: string | null): Promise<Result<CiLogChunk>> {
   await requireOrg();
   try {
-    return { ok: true, data: logChunk(await v1.pipelineLog(projectId, appId, job, number, start, node)) };
+    return { ok: true, data: logChunk(await v1.pipelineLog(projectId, appId, job, number, read, node)) };
   } catch (e) {
     return failed(e);
   }

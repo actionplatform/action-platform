@@ -128,6 +128,8 @@ def log(
     """One window of a run's log, secrets masked."""
     found = plain(_ask(ci.log, job, number, start, node or None, limit))
     found["text"] = redact(found["text"])
+    found.pop("start", None)
+    found.pop("size", None)
 
     return found
 

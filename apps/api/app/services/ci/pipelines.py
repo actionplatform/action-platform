@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from typing import TypeVar
 
@@ -395,15 +396,39 @@ class Pipelines:
         number: int,
         start: int = 0,
         node: str | None = None,
+        tail: bool = False,
+        before: int | None = None,
     ) -> schemas.CiLogChunk:
         if start < 0:
             raise Invalid("start is an offset: 0 or more")
 
+        if before is not None and before < 0:
+            raise Invalid("before is an offset: 0 or more")
+
+        if tail and before is not None:
+            raise Invalid("read the tail or the window before an offset, not both")
+
         self.job_of(organization_id, app, job)
         runner = self.runner(organization_id, app)
-        chunk = upstream(
-            lambda: read_log(runner, job, number, start, node or None, MAX_LOG_BYTES)
-        )
+
+        if tail:
+            chunk = upstream(
+                lambda: runner.log_tail(job, number, node or None, MAX_LOG_BYTES)
+            )
+        elif before is not None:
+            chunk = upstream(
+                lambda: runner.log_before(
+                    job, number, before, node or None, MAX_LOG_BYTES
+                )
+            )
+        else:
+            chunk = upstream(
+                lambda: read_log(
+                    runner, job, number, start, node or None, MAX_LOG_BYTES
+                )
+            )
+            chunk = replace(chunk, start=start)
+
         text, truncated = capped(chunk.text)
 
         return schemas.CiLogChunk(
@@ -411,6 +436,8 @@ class Pipelines:
             next_start=chunk.next_start,
             more=chunk.more,
             truncated=truncated,
+            start=chunk.start,
+            size=chunk.size,
         )
 
     def log_download(

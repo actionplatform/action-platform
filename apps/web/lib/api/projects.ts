@@ -30,8 +30,8 @@ export const projects = {
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/ci/deploy-runs", { params: { path: { project_id: projectId, app_id: appId }, query: { stage: q.stage ?? undefined, version: q.version, since: q.since ?? undefined, until: q.until ?? undefined, url: q.urls } } })),
   pipelineRun: async (projectId: string, appId: string, job: string, number: number) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/ci/runs/{number}", { params: { path: { project_id: projectId, app_id: appId, number }, query: { job } } })),
-  pipelineLog: async (projectId: string, appId: string, job: string, number: number, start: number, node: string | null) =>
-    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/ci/runs/{number}/log", { params: { path: { project_id: projectId, app_id: appId, number }, query: { job, start, node: node ?? undefined } } })),
+  pipelineLog: async (projectId: string, appId: string, job: string, number: number, read: { start?: number; tail?: boolean; before?: number }, node: string | null) =>
+    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/ci/runs/{number}/log", { params: { path: { project_id: projectId, app_id: appId, number }, query: { job, start: read.start, tail: read.tail, before: read.before, node: node ?? undefined } } })),
   pipelineTests: async (projectId: string, appId: string, job: string, number: number) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/ci/runs/{number}/tests", { params: { path: { project_id: projectId, app_id: appId, number }, query: { job } } })),
   pipelineArtifacts: async (projectId: string, appId: string, job: string, number: number) =>

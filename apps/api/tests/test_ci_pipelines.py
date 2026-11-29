@@ -40,7 +40,7 @@ class FakeRunner(CIRunner):
 
     def __init__(self) -> None:
         self.calls: list[tuple] = []
-        self.log_size = len(LOG.encode())
+        self.console_size = len(LOG.encode())
 
     def runs(self, job: str, limit: int = 50) -> list[Run]:
         self.calls.append(("runs", job))
@@ -107,12 +107,12 @@ class FakeRunner(CIRunner):
         if node:
             return LogChunk(text=f"stage {node}\n", next_start=10, more=False)
 
-        if start >= self.log_size:
+        if start >= self.console_size:
             return LogChunk(text="", next_start=start, more=number == 8)
 
         return LogChunk(
             text=LOG.encode()[start:].decode(),
-            next_start=self.log_size,
+            next_start=self.console_size,
             more=number == 8,
         )
 
@@ -566,6 +566,11 @@ class Windowed(FakeRunner):
         )
 
 
+class Sized(Windowed):
+    def log_size(self, job: str, number: int, node: str | None = None) -> int:
+        return len(self.data)
+
+
 class Streamed(FakeRunner):
     def __init__(self) -> None:
         super().__init__()
@@ -637,3 +642,58 @@ class LargeLogTest(PipelinesCase):
         self.assertGreater(streamed.pieces, 10)
         self.assertEqual(res.text.replace("****", SECRET), BIG)
         self.assertNotIn(("log", CI_JOB, 7, 0, None), streamed.calls)
+
+
+@unittest.skipUnless(TestClient, "fastapi is not installed")
+class LogTailTest(PipelinesCase):
+    def read(self, runner: CIRunner, **params):
+        with mock.patch(
+            "app.services.ci.service.CiService.runner_for", return_value=runner
+        ):
+            return self.client.get(
+                f"{self.base}/7/log",
+                params={"job": CI_JOB, **params},
+                headers=self.h(),
+            )
+
+    def test_the_tail_reads_only_the_end_of_the_console(self):
+        sized = Sized()
+        body = self.read(sized, tail=True).json()
+        size = len(BIG.encode())
+
+        self.assertEqual(sized.reads, [(size - MAX_LOG_BYTES, MAX_LOG_BYTES)])
+        self.assertEqual(body["size"], size)
+        self.assertEqual(body["next_start"], size)
+        self.assertFalse(body["more"])
+        self.assertGreater(body["start"], size - MAX_LOG_BYTES)
+        self.assertTrue(body["text"].startswith("line "))
+        self.assertTrue(body["text"].endswith("token ****\n"))
+        self.assertEqual(
+            len(body["text"].replace("****", SECRET).encode()), size - body["start"]
+        )
+
+    def test_without_a_size_the_tail_is_the_first_window(self):
+        windowed = Windowed()
+        body = self.read(windowed, tail=True).json()
+
+        self.assertEqual(windowed.reads, [(0, MAX_LOG_BYTES)])
+        self.assertEqual((body["start"], body["size"]), (0, None))
+        self.assertTrue(body["more"])
+
+    def test_the_window_before_an_offset_ends_there(self):
+        sized = Sized()
+        body = self.read(sized, before=1_000_000).json()
+
+        self.assertEqual(sized.reads, [(1_000_000 - MAX_LOG_BYTES, MAX_LOG_BYTES)])
+        self.assertEqual(body["next_start"], 1_000_000)
+        self.assertTrue(body["text"].startswith("line "))
+        self.assertEqual(BIG.encode()[body["start"] : 1_000_000], body["text"].encode())
+
+    def test_a_read_from_an_offset_says_where_it_starts(self):
+        body = self.read(Windowed(), start=1000).json()
+
+        self.assertEqual(body["start"], 1000)
+
+    def test_tail_and_before_are_one_or_the_other(self):
+        self.assertEqual(self.read(Sized(), tail=True, before=10).status_code, 400)
+        self.assertEqual(self.read(Sized(), before=-1).status_code, 400)

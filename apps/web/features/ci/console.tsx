@@ -47,6 +47,8 @@ function Line({ line, query, times }: { line: LogLine; query: string; times: boo
 export function Console({ projectId, appId, job, number, node, live, downloadHref }: Props) {
   const [text, setText] = useState("");
   const [trimmed, setTrimmed] = useState(false);
+  const [earlierAt, setEarlierAt] = useState(0);
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [query, setQuery] = useState("");
@@ -64,16 +66,20 @@ export function Console({ projectId, appId, job, number, node, live, downloadHre
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let start = 0;
+    let first = true;
     setText("");
+    setEarlierAt(0);
     setTrimmed(false);
     setError(null);
     setDone(false);
 
     const step = async () => {
-      const r = await call(() => readCiLog(projectId, appId, job, number, start, node), (e) => ({ ok: false as const, error: e }), "Reload the page to read the log again.");
+      const r = await call(() => readCiLog(projectId, appId, job, number, first ? { tail: true } : { start }, node), (e) => ({ ok: false as const, error: e }), "Reload the page to read the log again.");
       if (cancelled) return;
       if (!r.ok) { setError(r.error); return; }
       start = r.data.nextStart;
+      if (first) setEarlierAt(r.data.start);
+      first = false;
       if (r.data.text) {
         setText((prev) => {
           const next = prev + r.data.text;
@@ -90,6 +96,15 @@ export function Console({ projectId, appId, job, number, node, live, downloadHre
 
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
   }, [projectId, appId, job, number, node]);
+
+  const loadEarlier = async () => {
+    setLoadingEarlier(true);
+    const r = await call(() => readCiLog(projectId, appId, job, number, { before: earlierAt }, node), (e) => ({ ok: false as const, error: e }), "Reload the page to read the log again.");
+    setLoadingEarlier(false);
+    if (!r.ok) { setError(r.error); return; }
+    setText((prev) => r.data.text + prev);
+    setEarlierAt(r.data.text ? r.data.start : 0);
+  };
 
   const lines = useMemo(() => parseLog(text), [text]);
   const needle = query.trim().toLowerCase();
@@ -124,6 +139,11 @@ export function Console({ projectId, appId, job, number, node, live, downloadHre
       </div>
       {error && <div className="rounded-md border border-border px-3 py-2 text-[13px] text-secondary">{error}</div>}
       <div role="log" aria-live={live && !done ? "polite" : "off"} className="max-h-[70vh] overflow-auto rounded-lg border border-border bg-zinc-950 py-2 font-mono text-[12px] leading-5 text-zinc-100">
+        {earlierAt > 0 && (
+          <div className="px-3 pb-1">
+            <button type="button" onClick={loadEarlier} disabled={loadingEarlier} className="text-zinc-300 underline underline-offset-2 hover:text-zinc-100 disabled:opacity-60">{loadingEarlier ? "Loading earlier lines…" : "Load earlier lines"}</button>
+          </div>
+        )}
         {trimmed && <div className="px-3 pb-1 text-zinc-400">Earlier lines are not kept on screen. Download the log to read all of it.</div>}
         {shown.map((l) => <Line key={l.number} line={l} query={needle} times={times && hasTimes} />)}
         {lines.length === 0 && !error && <div className="px-3 text-zinc-400">{done ? "The log is empty." : "Reading the log…"}</div>}
