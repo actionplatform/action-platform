@@ -43,6 +43,12 @@ def register(mcp: Any, remote: Remote) -> None:
                 description="github, gitlab, jenkins, bitbucket, or none for no pipeline files; default the CI the repository already has, else the one of its remote"
             ),
         ] = None,
+        install_language: Annotated[
+            str | None,
+            Field(
+                description="With install_type: python, go, node, php, java, kotlin, rust, ruby, csharp, elixir, swift, scala, shell, or none for no quality config; default detected from the repository"
+            ),
+        ] = None,
     ) -> schemas.AppAdded:
         """Register a repository as an app inside a project on the platform.
 
@@ -54,6 +60,10 @@ def register(mcp: Any, remote: Remote) -> None:
         repository, warnings, and the stages to paste into a kept Jenkinsfile.
         """
         install = {"type": install_type, "ci": install_ci} if install_type else None
+
+        if install is not None and install_language:
+            install["language"] = install_language
+
         row = project_of(remote, project)
 
         return remote.add_app(row.id, url, install, org_of(row))

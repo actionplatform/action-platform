@@ -68,7 +68,7 @@ export function AddForm({ projectId, types, stacks }: { projectId: string; types
             <Select value={type} onChange={setType} options={types.map((t) => ({ value: t.id, label: t.label, hint: t.description }))} />
           </label>
           <label className="block text-sm"><span className="mb-1 block text-xs text-secondary">Language</span>
-            <Select value={language} onChange={setLanguage} options={[{ value: "", label: "Detect automatically" }, ...stacks.map((m) => ({ value: m.id, label: m.label })), { value: "none", label: "None (config only)" }]} />
+            <Select value={language} onChange={setLanguage} options={[{ value: "", label: "Detect automatically" }, ...stacks.map((m) => ({ value: m.id, label: m.label })), { value: "shell", label: "Shell scripts" }, { value: "none", label: "None (config only)" }]} />
           </label>
           <label className="block text-sm"><span className="mb-1 block text-xs text-secondary">CI</span>
             <Select value={ci} onChange={setCi} options={CI} />
