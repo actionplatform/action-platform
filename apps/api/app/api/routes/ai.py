@@ -1,11 +1,28 @@
-"""AI settings of the organization: opt-in, provider, model, the write-only key and the monthly token limit."""
+"""AI: the organization's settings (opt-in, provider, model, the write-only key, the monthly token limit) and the AI tasks an app runs."""
 
-from fastapi import APIRouter, Request
+import json
 
-from app.api.dependencies import CallerDep, DbDep, OrgDep, allowed
+from fastapi import APIRouter, HTTPException, Request
+
+from app.api.dependencies import (
+    CallerDep,
+    DbDep,
+    OrgDep,
+    ProjectsRepoDep,
+    QueueDep,
+    allowed,
+    app_of,
+    project_of,
+)
 from app.repositories.ai import AiStore
 from app.schemas import ai as schemas
-from app.services.ai import AiSettingsService
+from app.services.ai import (
+    JOB_KIND,
+    AiSettingsService,
+    AiTasks,
+    payload_of,
+    task_spec,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -52,3 +69,72 @@ def remove_ai_key(
     db.commit()
 
     return schemas.AiSettingsView(**view)
+
+
+@router.post("/projects/{project_id}/apps/{app_id}/ai/{task}", status_code=202)
+def start_ai_task(
+    project_id: str,
+    app_id: str,
+    task: str,
+    body: schemas.AiTaskRequest,
+    request: Request,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectsRepoDep,
+    queue: QueueDep,
+) -> schemas.AiTaskStarted:
+    """Start an AI task on the app; the answer is a proposal read with the job id, never applied."""
+    spec = task_spec(task)
+    allowed(caller, org, spec.permission, whole_org=False)
+    project = project_of(writes, org, project_id)
+    app = app_of(writes, caller, project, app_id)
+    state = request.app.state
+
+    if not AiTasks(state.db, state.sealer, None).available(org.id):
+        raise HTTPException(
+            409, "AI is off for this organization: an admin turns it on in Settings, AI"
+        )
+
+    job = queue.enqueue(
+        JOB_KIND,
+        payload_of(org.id, app, spec.name, body.params, caller.user.id),
+        organization_id=org.id,
+        app_id=app.id,
+        dedupe_key=f"{spec.name}:{json.dumps(body.params, sort_keys=True)}"[:255],
+    )
+
+    return schemas.AiTaskStarted(job_id=job.id, task=spec.name)
+
+
+@router.get("/projects/{project_id}/apps/{app_id}/ai/jobs/{job_id}")
+def ai_task_job(
+    project_id: str,
+    app_id: str,
+    job_id: str,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectsRepoDep,
+    queue: QueueDep,
+) -> schemas.AiTaskJob:
+    project = project_of(writes, org, project_id)
+    app = app_of(writes, caller, project, app_id)
+    job = queue.get(job_id)
+
+    if (
+        job is None
+        or job.kind != JOB_KIND
+        or job.app_id != app.id
+        or job.organization_id != org.id
+    ):
+        raise HTTPException(404, "no such AI job on this app")
+
+    payload = json.loads(job.payload or "{}")
+    result = json.loads(job.result) if job.result and job.status == "done" else None
+
+    return schemas.AiTaskJob(
+        job_id=job.id,
+        task=payload.get("task") or "",
+        status=job.status,
+        error=job.error,
+        result=schemas.AiTaskOutcome(**result) if result else None,
+    )
