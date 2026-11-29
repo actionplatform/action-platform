@@ -191,7 +191,7 @@ class AdoptionPrompt:
             f"2. Preview: `{self._command(plan, True)}`. It prints what it would create and keep, and the warnings; it should match the plan above.",
             f"3. Install: `{self._command(plan, False)}`. It writes the files (never overwriting existing ones) and installs the git hooks into `.git/hooks`, which are not versioned.",
             "4. Read every created file. Resolve each warning above: a second CI next to an existing one, a version seed taken from a tag or changelog, a changelog style the release will respect. Remove files the repository does not want, change nothing else.",
-            f"5. `git add` the created files by name and commit once: `{MESSAGE}`. Push `{plan['branch']}`.",
+            f"5. `git add` the created files by name and commit once: `{MESSAGE}`. Push `{plan['branch']}` through the platform with `action-platform push` (or the `push_branch` tool): git-flow audited, never forced, recorded with who pushed.",
         ]
 
         if plan["ci"] == "jenkins":
@@ -203,6 +203,10 @@ class AdoptionPrompt:
 
     def _steps(self, plan: dict[str, Any]) -> list[tuple[str, str]]:
         return [
+            (
+                "push_branch",
+                f"push `{plan['branch']}` from your checkout, the same as `action-platform push`; ask before calling",
+            ),
             ("sync_app", "refresh the platform's clone of the repository"),
             (
                 "checkout_branch",

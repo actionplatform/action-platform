@@ -150,6 +150,9 @@ class CiPromptTest(ToolsExist, PipelinesCase):
         self.assertIn("`TOKEN=****`", text)
         self.assertIn("`STAGE=dev`", text)
         self.assertIn("## Ship the fix through the platform", text)
+        self.assertIn("`push_branch`", text)
+        self.assertIn("`action-platform push`", text)
+        self.assertNotIn("git push", text)
         self.assertIn("## Rules you must follow", text)
         self.assertNotIn("ghp_abcdefghij", text)
         self.assertNotIn("glpat-", text)
@@ -240,4 +243,5 @@ class CiPromptTest(ToolsExist, PipelinesCase):
         (builder,) = built
         self.assertIn("get_ci_run_log", builder.tools)
         self.assertIn("start_branch", builder.tools)
+        self.assertIn("push_branch", builder.tools)
         self.assertToolsExist(builder.tools)

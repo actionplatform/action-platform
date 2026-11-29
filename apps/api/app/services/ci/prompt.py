@@ -470,7 +470,11 @@ class CiFixPrompt:
                 ),
                 (
                     "start_branch",
-                    f"start the fix branch: kind `bugfix`, `code` the issue number; it branches from `{base}` and pushes it. Check it out in your working copy, commit the fix there and push to it.",
+                    f"start the fix branch: kind `bugfix`, `code` the issue number; it branches from `{base}` and pushes it. Check it out in your working copy and commit the fix there.",
+                ),
+                (
+                    "push_branch",
+                    f"push your commits through the platform: `id={app.registry_id}`, `project` your working copy; it audits git-flow, never forces and records who pushed (`app.flow`). From a terminal, `action-platform push` does the same. Ask before calling.",
                 ),
                 (
                     "write_manifest",
