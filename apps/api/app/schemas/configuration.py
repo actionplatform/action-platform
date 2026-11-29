@@ -42,6 +42,7 @@ class CommitRequest(BaseModel):
     push: bool = True
     branch: CommitBranch | None = None
     pull_request: bool = False
+    direct: bool = False
     credentials: SourceCredentials | None = None
 
 
