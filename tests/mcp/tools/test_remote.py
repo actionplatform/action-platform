@@ -76,6 +76,7 @@ SHAPES: dict[str, Any] = {
     "assign_project_team": {"ok": True},
     "set_member_role": {"ok": True},
     "matrix": {"projects": [], "clouds": [], "services": []},
+    "template_prompt": "# Create an app from the fastapi template\n",
     "invite": {
         "id": "i1",
         "email": "b@x.io",
@@ -351,6 +352,13 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         {},
     ),
     ("list_matrix", {}, "matrix", (), {}),
+    (
+        "template_prompt",
+        {"type": "web", "template": "fastapi", "stack": "python"},
+        "template_prompt",
+        ("web", "fastapi", "python"),
+        {},
+    ),
     (
         "deploy",
         {"id": "a1", "stage": "prod", "dry_run": False, "background": True},
@@ -988,7 +996,7 @@ CONCERNS = {
         "preview_organization_import",
         "import_organization",
     },
-    "matrix": {"list_matrix"},
+    "matrix": {"list_matrix", "template_prompt"},
     "access": {
         "access_audit",
         "access_who",
