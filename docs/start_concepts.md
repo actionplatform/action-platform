@@ -154,7 +154,7 @@ flowchart TB
 
 **Definition.** Queued work the platform's worker runs: sync, release, readiness, deploy, tear-down, import.
 
-**Responsibility.** Long operations never run on the request. The API answers with a job id and the worker writes the log you follow in the web app, the CLI (`action-platform logs <job> --follow`) or MCP (`job_logs`).
+**Responsibility.** Long operations never run on the request. The API answers with a job id and the worker writes the log you follow in the web app, the CLI (`action-platform jobs logs <job> --follow`) or MCP (`job_logs`).
 
 [Deployments › A deploy as a job](concept_deployments.md#a-deploy-as-a-job)
 

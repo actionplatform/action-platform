@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import click
 import pytest
-from typer.main import get_command
 from typer.testing import CliRunner
 
 from action_platform.cli.setup import app
@@ -12,15 +10,8 @@ PANELS = {
     "Project": ["init", "install", "cloud", "service", "app"],
     "Git-flow": ["issue", "branch", "push", "pr", "merge", "gitflow"],
     "Release & deploy": ["release", "readiness", "deploy", "rollback", "destroy"],
-    "Observe": [
-        "deployments",
-        "deploy-record",
-        "diagnose",
-        "logs",
-        "scopes",
-        "insights",
-    ],
-    "Code host & CI": ["ci", "github", "protection"],
+    "Observe": ["deployments", "diagnose", "jobs", "scopes", "insights"],
+    "Code host & CI": ["ci", "host"],
     "Organization": ["access", "connection"],
     "Extend": ["plugin", "mcp"],
 }
@@ -45,12 +36,22 @@ def test_every_command_sits_in_its_panel(panel, names):
     assert {name: found[name] for name in names} == {name: panel for name in names}
 
 
-def test_the_commands_are_listed_panel_by_panel_in_flow_order():
-    group = get_command(app)
-    listed = group.list_commands(click.Context(group))
-    wanted = [name for names in PANELS.values() for name in names]
+def lines_of(out: str) -> list[str]:
+    return [line.strip().strip("│|").strip() for line in out.splitlines()]
 
-    assert [name for name in listed if name in wanted] == wanted
+
+def test_the_help_lists_the_panels_and_their_commands_in_flow_order():
+    out = CliRunner().invoke(app, ["--help"], terminal_width=120).output
+    lines = lines_of(out)
+    at = 0
+
+    for panel, names in PANELS.items():
+        at = next(i for i in range(at, len(lines)) if f" {panel} " in f" {lines[i]} ")
+
+        for name in names:
+            at = next(
+                i for i in range(at + 1, len(lines)) if lines[i].split(" ")[0] == name
+            )
 
 
 def test_the_git_hook_check_stays_out_of_the_help():

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from typing import Any
 
 from action_platform.core.wiring import slot, wired
 
@@ -191,6 +192,32 @@ class Rules:
 
 def current() -> Rules:
     return wired.gitflow_rules()
+
+
+def summary() -> dict[str, Any]:
+    return {
+        "kinds": sorted(current().kinds),
+        "protected": sorted(current().protected),
+        "base": {
+            "develop (or default branch when no develop)": sorted(
+                current().develop_based
+            ),
+            "default branch (main/master)": sorted(current().main_based),
+        },
+        "merge_into": {
+            "feature, bugfix, chore, docs, refactor, test, ci, perf": "develop (or default)",
+            "release, hotfix": "main and develop",
+            "develop": "main",
+            "support": "nothing",
+        },
+        "branch_name": "<kind>/<code>[-slug], e.g. feature/42-login, hotfix/PROJ-7",
+        "commit": "Conventional Commits 1.0.0: type(scope)!: description, types "
+        + ", ".join(sorted(current().types)),
+        "exceptions_on_protected": [
+            "chore(release): X.Y.Z",
+            "chore: bootstrap ...",
+        ],
+    }
 
 
 def kind_of(branch: str) -> str | None:

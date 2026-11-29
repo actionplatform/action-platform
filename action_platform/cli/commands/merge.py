@@ -32,7 +32,7 @@ def run(
 
     if isinstance(answer, JobQueued):
         console.print(
-            f"merge of #{number} is {answer.status}: action-platform logs {answer.job} --follow"
+            f"merge of #{number} is {answer.status}: action-platform jobs logs {answer.job} --follow"
         )
         return
 

@@ -69,7 +69,7 @@ def run(
 
     if isinstance(answer, JobQueued):
         console.print(
-            f"push is {answer.status}: action-platform logs {answer.job} --follow"
+            f"push is {answer.status}: action-platform jobs logs {answer.job} --follow"
         )
         return
 

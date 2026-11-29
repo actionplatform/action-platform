@@ -6,6 +6,7 @@ import click
 import typer
 from typer.core import TyperGroup
 
+from action_platform.cli import alias
 from action_platform.cli.commands import (
     access as access_cmd,
     app as app_cmd,
@@ -14,12 +15,15 @@ from action_platform.cli.commands import (
     cloud as cloud_cmd,
     connection as connection_cmd,
     deploy as deploy_cmd,
+    deployments as deployments_cmd,
     gitflow as gitflow_cmd,
     github as github_cmd,
+    host as host_cmd,
     init as init_cmd,
     insights as insights_cmd,
     install as install_cmd,
     issue as issue_cmd,
+    jobs as jobs_cmd,
     login as login_cmd,
     mcp as mcp_cmd,
     merge as merge_cmd,
@@ -54,14 +58,12 @@ ORDER = [
     "rollback",
     "destroy",
     "deployments",
-    "deploy-record",
     "diagnose",
-    "logs",
+    "jobs",
     "scopes",
     "insights",
     "ci",
-    "github",
-    "protection",
+    "host",
     "access",
     "connection",
     "plugin",
@@ -123,7 +125,7 @@ app.command("branch", rich_help_panel=GITFLOW)(branch_cmd.run)
 app.command("push", rich_help_panel=GITFLOW)(push_cmd.run)
 app.command("pr", rich_help_panel=GITFLOW)(pr_cmd.run)
 app.command("merge", rich_help_panel=GITFLOW)(merge_cmd.run)
-app.command("gitflow", rich_help_panel=GITFLOW)(gitflow_cmd.run)
+app.add_typer(gitflow_cmd.app, name="gitflow", rich_help_panel=GITFLOW)
 app.command("gitflow-check", hidden=True)(gitflow_cmd.check)
 
 app.command("release", rich_help_panel=RELEASE)(release_cmd.run)
@@ -132,20 +134,30 @@ app.command("deploy", rich_help_panel=RELEASE)(deploy_cmd.run)
 app.command("rollback", rich_help_panel=RELEASE)(deploy_cmd.rollback)
 app.command("destroy", rich_help_panel=RELEASE)(deploy_cmd.destroy)
 
-app.command("deployments", rich_help_panel=OBSERVE)(deploy_cmd.deployments)
-app.command("deploy-record", rich_help_panel=OBSERVE)(deploy_cmd.record)
+app.add_typer(deployments_cmd.app, name="deployments", rich_help_panel=OBSERVE)
 app.command("diagnose", rich_help_panel=OBSERVE)(deploy_cmd.diagnose)
-app.command("logs", rich_help_panel=OBSERVE)(deploy_cmd.logs)
+app.add_typer(jobs_cmd.app, name="jobs", rich_help_panel=OBSERVE)
 app.command("scopes", rich_help_panel=OBSERVE)(deploy_cmd.scopes)
 app.command("insights", rich_help_panel=OBSERVE)(insights_cmd.insights)
 
 app.add_typer(ci_cmd.app, name="ci", rich_help_panel=HOST)
-app.add_typer(github_cmd.app, name="github", rich_help_panel=HOST)
-app.add_typer(protection_cmd.app, name="protection", rich_help_panel=HOST)
+app.add_typer(host_cmd.app, name="host", rich_help_panel=HOST)
 
 app.add_typer(access_cmd.app, name="access", rich_help_panel=ORGANIZATION)
 app.add_typer(connection_cmd.app, name="connection", rich_help_panel=ORGANIZATION)
 
 app.add_typer(plugin_cmd.app, name="plugin", rich_help_panel=EXTEND)
 app.command("mcp", rich_help_panel=EXTEND)(mcp_cmd.run)
+app.command("deploy-record", hidden=True)(
+    alias.command("deploy-record", "deployments record", deploy_cmd.record)
+)
+app.command("logs", hidden=True)(alias.command("logs", "jobs logs", jobs_cmd.logs))
+app.add_typer(
+    alias.group("github", "host settings", github_cmd.app), name="github", hidden=True
+)
+app.add_typer(
+    alias.group("protection", "host protection", protection_cmd.app),
+    name="protection",
+    hidden=True,
+)
 registry.installed().register(None, app)

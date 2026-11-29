@@ -27,7 +27,7 @@ Every app follows one git-flow, enforced in layers:
 
 1. `action-platform branch feature 42 login` starts `feature/42-login` from the right base and installs the hooks.
 2. Commits follow Conventional Commits; the hooks refuse the rest.
-3. `action-platform gitflow` audits the branch before the pull request.
+3. `action-platform gitflow audit` audits the branch before the pull request.
 4. `action-platform pr` opens the pull request to the target the rules allow, with a body built from the commits.
 5. The release changelog is generated from those same commit messages.
 
@@ -44,4 +44,4 @@ Every app follows one git-flow, enforced in layers:
 
 ## Getting started
 
-In an existing repository, run `action-platform install` to add `platform.toml`, the hooks, the quality config and the CI checks, then `action-platform gitflow --install-hooks` on every clone. On the hosted platform, use **Adoption** on the project page.
+In an existing repository, run `action-platform install` to add `platform.toml`, the hooks, the quality config and the CI checks, then `action-platform gitflow audit --install-hooks` on every clone. On the hosted platform, use **Adoption** on the project page.

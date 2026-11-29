@@ -72,7 +72,7 @@ The `commit-msg` hook refuses it. Commit again with a valid message:
 
 ```bash
 git commit -am "feat: say hello"
-action-platform gitflow
+action-platform gitflow audit
 ```
 
 `gitflow` audits the branch name and every commit since the branch left its base.

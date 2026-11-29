@@ -73,7 +73,7 @@ How a row is born depends on the executor:
 | `platform` | the worker writes it as the `deploy` job runs |
 | `github_actions`, `gitlab_ci`, `bitbucket_pipelines` | the worker writes it as the `deploy` job dispatches the workflow and follows the run; a run of the same workflow started outside the platform on a release tag is imported on **Sync** unless the platform already recorded that version; with `observe = true`, every run on a release tag is imported and none is dispatched |
 | `jenkins` | the builds of the target's `job` — version from the build's tag or parameter, scope from a parameter or the target's only stage ([below](#observed-builds)); with `observe = false`, the worker writes it as the `deploy` job starts the build and follows it |
-| `manual` | `POST /api/v1/projects/{p}/apps/{a}/deployments`, `action-platform deploy-record`, the `record_deployment` tool |
+| `manual` | `POST /api/v1/projects/{p}/apps/{a}/deployments`, `action-platform deployments record`, the `record_deployment` tool |
 
 ## Observed builds
 

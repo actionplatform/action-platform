@@ -1,4 +1,4 @@
-"""`action-platform github …` — read-only checks of the repositories of the GitHub organization the platform's GitHub connection manages, through the platform the CLI is logged in to; JSON on stdout."""
+"""`action-platform host settings …` — read-only checks of the repositories of the GitHub organization the platform's GitHub connection manages, through the platform the CLI is logged in to; JSON on stdout."""
 
 from __future__ import annotations
 

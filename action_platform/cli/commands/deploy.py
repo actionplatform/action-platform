@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import time
 from pathlib import Path
 
 import typer
@@ -28,6 +27,16 @@ STAGE = typer.Option(
     "--stage",
     "--scope",
     help="The scope to deploy to (default: prod on main/master, else dev)",
+)
+APP = typer.Option(
+    None,
+    "--app",
+    help="App id or name on the platform; default: this repository's project name",
+)
+SYNC = typer.Option(
+    False,
+    "--sync",
+    help="Ask the observed pipelines for new runs and verify versions first",
 )
 
 
@@ -171,18 +180,7 @@ def _remote_app(app: str | None) -> tuple[Remote, ProjectRow, AppRef]:
     )
 
 
-def deployments(
-    app: str | None = typer.Option(
-        None,
-        "--app",
-        help="App id or name on the platform; default: this repository's project name",
-    ),
-    sync: bool = typer.Option(
-        False,
-        "--sync",
-        help="Ask the observed pipelines for new runs and verify versions first",
-    ),
-) -> None:
+def deployments(app: str | None = APP, sync: bool = SYNC) -> None:
     """What arrived at each of the app's targets on the platform, whoever shipped it."""
     remote, project, row = _remote_app(app)
     body = (
@@ -207,33 +205,6 @@ def deployments(
         console.print(f"[yellow]{body.error}[/yellow]")
 
 
-def logs(
-    job: str = typer.Argument(..., help="The job id the platform answered with"),
-    follow: bool = typer.Option(
-        False, "--follow", "-f", help="Keep printing until the job finishes"
-    ),
-) -> None:
-    """What the worker wrote while running a job — a deploy, a release, a readiness check — on the hosted platform."""
-    remote = Remote.from_credentials()
-    after = 0
-
-    while True:
-        page = remote.job_logs(job, after=after)
-
-        for row in page.lines:
-            console.print(row.line, highlight=False, markup=False)
-
-        after = page.next
-
-        if page.finished or not follow:
-            if follow or page.finished:
-                console.print(f"[dim]job {page.status}[/dim]")
-
-            return
-
-        time.sleep(1.5)
-
-
 def record(
     target: str = typer.Argument(
         ..., help="A target name of [deploy] in platform.toml"
@@ -242,11 +213,7 @@ def record(
     stage: str | None = STAGE,
     url: str | None = typer.Option(None, "--url", help="Where it can be seen"),
     failed: bool = typer.Option(False, "--failed", help="Record a failed delivery"),
-    app: str | None = typer.Option(
-        None,
-        "--app",
-        help="App id or name on the platform; default: this repository's project name",
-    ),
+    app: str | None = APP,
 ) -> None:
     """Record on the platform a deployment made outside it. A deployment always references a release."""
     remote, project, row = _remote_app(app)
