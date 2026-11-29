@@ -858,6 +858,7 @@ class GitflowToolsTest(RemoteToolsCase):
         self.assertIn("not a conventional commit", text)
         self.assertIn(
             "not found", self.refused(server, "gitflow_fix_prompt", id="nope")
+        )
 
 
 class RollbackPromptToolTest(RemoteToolsCase):
