@@ -241,6 +241,111 @@ class DeploymentRecordsTest(GateCase):
         self.assertEqual(verify.call_count, 1)
         self.assertIn("ghcr: ", body["error"])
 
+    def test_an_unverified_deployment_becomes_verified_on_sync(self):
+        from app.core.db.models import App, Deployment
+        from app.repositories.configuration.config_store import ConfigStore
+        from app.services.deployments import DeploymentRecords
+
+        self.github()
+
+        with self.app.state.db.session() as s:
+            DeploymentRecords(s, self.app.state.sealer).record_platform(
+                s.get(App, "a1"),
+                ConfigStore(self.app.state.db).config_of(self.registry_id),
+                [
+                    DeployResult(
+                        ok=True,
+                        target="pypi",
+                        version="1.4.0",
+                        error="the run succeeded but 1.4.0 was not at pypi after 300s; sync asks again",
+                        verified=False,
+                    )
+                ],
+                "prod",
+                "job-9",
+                "Ana",
+                datetime(2026, 9, 17, 9, 0),
+            )
+            s.add(
+                Deployment(
+                    id="legacy",
+                    app_id="a1",
+                    target="pypi",
+                    kind="pypi",
+                    executor="platform",
+                    external_ref="job-8",
+                    stage="prod",
+                    version="1.3.0",
+                    status="failure",
+                    error="the run succeeded but 1.3.0 is not at pypi",
+                    started_at=datetime(2026, 9, 16, 9, 0),
+                )
+            )
+
+        body = self.client.get(self.base, headers=self.h()).json()
+        self.assertEqual(
+            [(d["version"], d["status"]) for d in body["deployments"]],
+            [("1.4.0", "unverified"), ("1.3.0", "failure")],
+        )
+
+        with (
+            mock.patch(
+                "action_platform.providers.ci.github_actions.CIGithubActions.runs",
+                return_value=[],
+            ),
+            mock.patch(
+                "action_platform.providers.deploy.pypi.DeployPypi.verify",
+                return_value=True,
+            ) as verify,
+        ):
+            res = self.client.post(f"{self.base}/sync", headers=self.h())
+
+        self.assertEqual(res.status_code, 200, res.text)
+        pypi = [d for d in res.json()["deployments"] if d["target"] == "pypi"]
+        self.assertEqual(
+            [(d["version"], d["status"], d["error"]) for d in pypi],
+            [("1.4.0", "verified", None), ("1.3.0", "verified", None)],
+        )
+        self.assertTrue(all(d["verified_at"] for d in pypi))
+        self.assertEqual(verify.call_count, 2)
+
+    def test_a_failure_of_the_run_itself_is_not_asked_again(self):
+        from app.core.db.models import Deployment
+
+        self.github()
+
+        with self.app.state.db.session() as s:
+            s.add(
+                Deployment(
+                    id="broken",
+                    app_id="a1",
+                    target="pypi",
+                    kind="pypi",
+                    executor="platform",
+                    external_ref="job-7",
+                    stage="prod",
+                    version="1.2.0",
+                    status="failure",
+                    error="github_actions run ended failure",
+                )
+            )
+
+        with (
+            mock.patch(
+                "action_platform.providers.ci.github_actions.CIGithubActions.runs",
+                return_value=[],
+            ),
+            mock.patch(
+                "action_platform.providers.deploy.pypi.DeployPypi.verify",
+                return_value=True,
+            ) as verify,
+        ):
+            res = self.client.post(f"{self.base}/sync", headers=self.h())
+
+        pypi = [d for d in res.json()["deployments"] if d["target"] == "pypi"]
+        self.assertEqual([d["status"] for d in pypi], ["failure"])
+        verify.assert_not_called()
+
     def test_component_tags_belong_to_their_target(self):
         self.github()
         self.jenkins()

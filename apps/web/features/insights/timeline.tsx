@@ -5,7 +5,7 @@ import { Panel, PanelHeader } from "@/components/ui/panel";
 import type { Timeline } from "@/lib/insights";
 import { relativeTime } from "@/lib/time";
 
-const TONE: Record<string, "success" | "danger" | "neutral" | "warning"> = { verified: "success", success: "success", failure: "danger", running: "warning", queued: "neutral", aborted: "neutral", unstable: "warning" };
+const TONE: Record<string, "success" | "danger" | "neutral" | "warning"> = { verified: "success", unverified: "warning", success: "success", failure: "danger", running: "warning", queued: "neutral", aborted: "neutral", unstable: "warning" };
 
 function Step({ icon: Icon, title, count, children }: { icon: typeof Tag; title: string; count: number; children: ReactNode }) {
   return (
