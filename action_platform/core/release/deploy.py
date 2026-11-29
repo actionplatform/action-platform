@@ -109,7 +109,7 @@ class Deployer:
                     f"no release {version!r}: the files read are {pinned}"
                 )
 
-            return pinned, _version_of(pinned)
+            return pinned, version_of(pinned)
 
         if version:
             candidates = [version, f"v{version.lstrip('v')}"]
@@ -127,7 +127,7 @@ class Deployer:
                     "a deploy ships a release: pass the version to deploy, or check out a release tag"
                 )
 
-        return tag, _version_of(tag)
+        return tag, version_of(tag)
 
     @contextmanager
     def at_release(self, tag: str) -> Iterator[None]:
@@ -236,7 +236,8 @@ def shared(
     return [replace(result, target=spec.name, stage=s) for s in stages]
 
 
-def _version_of(tag: str) -> str:
+def version_of(tag: str) -> str:
+    """The version a release tag names: `v1.2.3` and `api/v1.2.3` both give `1.2.3`."""
     found = re.search(r"v?(\d[^/]*)$", tag)
 
     return found.group(1) if found else tag

@@ -1,4 +1,4 @@
-"""App › Deployments: ship a release to the app's deploy target and read what is live — the core's deployer on the app's clone, with the identity and the environment the platform signs and fills."""
+"""App › Deployments: ship a release to the app's deploy target and read what is live — the core's deployer on the files of the release read through the code host, with the identity and the environment the platform signs and fills."""
 
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -8,8 +8,11 @@ from pathlib import Path
 from sqlalchemy import select
 
 from action_platform.abc.ci_runner import CIRunner
+from action_platform.abc.repo_view import RepoView
 from action_platform.core.exception import ActionPlatformError, DeployError
 from action_platform.core.facade import ActionPlatform
+from action_platform.core.files import CONFIG_FILE
+from action_platform.core.release.deploy import version_of
 from action_platform.core.rollout import (
     STRATEGIES,
     OperationContext,
@@ -20,6 +23,7 @@ from action_platform.core.rollout import (
     supports_all,
 )
 from app.core.db.models import App
+from app.core.errors import Gone
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.scopes import ScopeStore
 from app.repositories.workspace.registry import Registry
@@ -28,6 +32,7 @@ from app.services.deployments.rollout import StepCall, perform, plan_of
 from app.services.integrations.plugins.connections import ConnectionGuard
 from app.services.scopes import ScopesService
 from app.services.workspace import Workspaces, git_auth as auth
+from app.services.workspace.views import ReleaseFiles
 
 
 class DeploymentsService:
@@ -64,20 +69,27 @@ class DeploymentsService:
 
     @contextmanager
     def _shipping(self, id: str, version: str | None) -> Iterator[ActionPlatform]:
-        """The tool on the files of the release a deploy ships: a checkout of its tag when one is named, else the clone's HEAD."""
+        """The tool on the files of the release a deploy ships: its tag read through the code host when one is named, the archive unpacked into a temp dir only when a target asks for the directory, removed after; else the clone's HEAD."""
         if not version:
             yield self._tool(id)
 
             return
 
-        with Workspaces(self.registry).at_tag(id, version) as (_, root):
-            yield self._tool(id, root)
+        with ReleaseFiles(self.registry, self.credentials).at_tag(id, version) as files:
+            yield self._tool(id, files=files)
 
-    def _tool(self, id: str, root: Path | None = None) -> ActionPlatform:
-        if root is None:
-            _, root = Workspaces(self.registry).checkout(id)
+    def _tool(
+        self, id: str, root: Path | None = None, files: RepoView | None = None
+    ) -> ActionPlatform:
+        if files is not None:
+            config = self.configs.config_text(id, files.read_text(CONFIG_FILE))
+        else:
+            if root is None:
+                _, root = Workspaces(self.registry).checkout(id)
 
-        config = auth.apply(self.configs.config(id, root), self.credentials)
+            config = self.configs.config(id, root)
+
+        config = auth.apply(config, self.credentials)
         config.ci = [*config.ci, *self.ci]
         config._scopes_spec = self._scopes(id)
         self.guard.check(config.targets)
@@ -87,6 +99,7 @@ class DeploymentsService:
             repo_root=root,
             identity=self.identity,
             env=self.env,
+            files=files,
         )
 
     def deploy(self, id: str, body: DeployRequest) -> list[dict]:
@@ -123,12 +136,15 @@ class DeploymentsService:
     ) -> list[tuple[str, list[StepSpec], list[str]]]:
         """Per target the deploy runs on the scope: the steps of the chosen strategy and the operations the target offers; refused when one target cannot run it."""
         strategy = strategy_of(body.strategy).id
-        tool = self._tool(id)
 
-        return [
-            (target.name, *plan_of(target, strategy, body.strategy_config, body.safety))
-            for target in tool.deployer.targets(None, body.scope or body.stage)
-        ]
+        with self._shipping(id, body.version) as tool:
+            return [
+                (
+                    target.name,
+                    *plan_of(target, strategy, body.strategy_config, body.safety),
+                )
+                for target in tool.deployer.targets(None, body.scope or body.stage)
+            ]
 
     def strategies(self, id: str, stage: str) -> list[dict]:
         """Per strategy, whether every target the platform runs on `stage` can run it — natively or with the operations it offers — and why not."""
@@ -239,7 +255,16 @@ class DeploymentsService:
             )
 
     def release_of(self, id: str, version: str | None) -> str | None:
-        """The version a deploy will ship: the one named, else the release the clone's HEAD sits on; None when there is none to ship."""
+        """The version a deploy will ship: the one named, as its tag on the remote says it, else the release the clone's HEAD sits on; None when there is none to ship."""
+        if version:
+            try:
+                with ReleaseFiles(self.registry, self.credentials).at_tag(
+                    id, version
+                ) as files:
+                    return version_of(files.ref)
+            except Gone:
+                return version
+
         deployer = self._tool(id).deployer
 
         try:

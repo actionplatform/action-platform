@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import shutil
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
+from action_platform.core.config import Config
 from action_platform.core.context import Check
 from action_platform.core.remote_view import CloneView, HostView
 from action_platform.providers.source.github import SourceGithub
@@ -216,33 +219,64 @@ class ReleaseFilesTest(Case):
 
 
 class DeployAtTagTest(Case):
-    def test_the_deploy_builds_from_the_tag_contents(self):
-        self.commit("template.yaml", "tagged\n", "feat: template")
-        self.tag("v0.1.1")
-        self.commit("template.yaml", "head\n", "fix: template")
+    def built(self, service: DeploymentsService, version: str) -> list[str]:
         built: list[str] = []
 
-        service = DeploymentsService(self.registry, configs=mock.Mock())
-
-        def tool(id, root=None):
+        def tool(id, root=None, files=None):
             deployer = mock.Mock()
             deployer.deploy.side_effect = (
-                lambda **_: built.append((root / "template.yaml").read_text()) or []
+                lambda **_: built.append(
+                    (files.materialize() / "template.yaml").read_text()
+                )
+                or []
             )
 
             return mock.Mock(deploy=deployer.deploy, deployer=deployer)
 
-        with (
-            mock.patch(
-                "app.services.deployments.service.Workspaces",
-                return_value=self.workspaces,
-            ),
-            mock.patch.object(service, "_tool", tool),
-        ):
-            service.deploy("app1", DeployRequest(stage="test", version="0.1.1"))
+        with mock.patch.object(service, "_tool", tool):
+            service.deploy("app1", DeployRequest(stage="test", version=version))
+
+        return built
+
+    def test_the_deploy_builds_from_the_tag_contents_without_the_clone(self):
+        self.commit("template.yaml", "tagged\n", "feat: template")
+        self.tag("v0.1.1")
+        self.commit("template.yaml", "head\n", "fix: template")
+        shutil.rmtree(self.clone)
+        before = {p.name for p in Path(tempfile.gettempdir()).glob("ap-clone-*")}
+
+        built = self.built(
+            DeploymentsService(self.registry, configs=mock.Mock()), "0.1.1"
+        )
 
         self.assertEqual(built, ["tagged\n"])
-        self.assertEqual((self.clone / "template.yaml").read_text(), "head\n")
+        self.assertFalse(self.clone.exists())
+        self.assertEqual(
+            {p.name for p in Path(tempfile.gettempdir()).glob("ap-clone-*")}, before
+        )
+
+    def test_the_version_shipped_is_the_tag_on_the_remote(self):
+        self.tag("v0.1.1")
+        service = DeploymentsService(self.registry, configs=mock.Mock())
+
+        self.assertEqual(service.release_of("app1", "0.1.1"), "0.1.1")
+        self.assertEqual(service.release_of("app1", "v0.1.1"), "0.1.1")
+        self.assertEqual(service.release_of("app1", "9.9.9"), "9.9.9")
+
+    def test_the_tool_reads_platform_toml_at_the_tag(self):
+        self.tag("v0.1.1")
+        service = DeploymentsService(self.registry, configs=mock.Mock())
+        service.configs.config_text.return_value = Config.from_dict({})
+        service.guard = mock.Mock()
+
+        with (
+            mock.patch.object(service, "_scopes", return_value=[]),
+            mock.patch("app.services.deployments.service.auth.apply", lambda c, _: c),
+            service._shipping("app1", "0.1.1") as tool,
+        ):
+            self.assertEqual(tool.files.ref, "v0.1.1")
+
+        self.assertEqual(service.configs.config_text.call_args[0], ("app1", PLATFORM))
 
 
 if __name__ == "__main__":
