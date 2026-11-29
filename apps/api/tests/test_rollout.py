@@ -419,6 +419,31 @@ class RollbackTest(RolloutCase):
             ],
         )
 
+    def test_each_step_job_logs_its_step_and_outcome(self):
+        from app.core.db.models import Job
+        from app.services.jobs.logs import JobLogs
+
+        self.ops.answer("health", OperationResult(False, "5xx above threshold"))
+        self.deploy(strategy="canary", strategy_config=self.CONFIG)
+        self.work()
+
+        with self.app.state.db.session() as s:
+            ids = [
+                j.id
+                for j in s.query(Job)
+                .filter(Job.kind == "deploy_step")
+                .order_by(Job.created_at)
+            ]
+
+        logs = JobLogs(self.app.state.db)
+        text = "\n".join(row.line for id in ids for row in logs.after(id))
+
+        self.assertIn("step 1 of 4: deploy_new (weight 0) · 1.2.3 to dev on mock", text)
+        self.assertIn("step 2 of 4: shift (weight 100)", text)
+        self.assertIn("health failed: 5xx above threshold", text)
+        self.assertIn("rolls back (health): health failed: 5xx above threshold", text)
+        self.assertIn(": rolled_back", text)
+
     def test_without_auto_rollback_a_failed_health_check_fails(self):
         self.ops.answer("health", OperationResult(False, "5xx"))
 

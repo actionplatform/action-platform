@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -24,6 +25,7 @@ from app.core.shared.clock import now
 from app.repositories.deployments import RolloutStore, dumps, loads
 
 KIND = "deploy_step"
+log = logging.getLogger("action_platform.rollout")
 POLL = timedelta(seconds=15)
 ADVANCING = ("running", "rolling_back")
 FINISHED = (
@@ -238,6 +240,17 @@ class Rollout:
 
                 return {"deployment": id, "status": row.status}
 
+            log.info(
+                "step %s of %s: %s%s · %s to %s on %s",
+                step.position + 1,
+                len(store.steps(id)),
+                step.kind,
+                _params(loads(step.params, {})),
+                row.version,
+                row.stage,
+                row.target,
+            )
+
             if step.kind == "approval":
                 return self._approval(store, row, step)
 
@@ -245,6 +258,11 @@ class Rollout:
                 due = self._pause(store, row, step)
 
                 if due is not None:
+                    log.info(
+                        "waits until %s UTC (%ss left)",
+                        f"{due:%H:%M:%S}",
+                        max(0, int((due - now()).total_seconds())),
+                    )
                     self.schedule(id, payload, due)
 
                     return {"deployment": id, "status": row.status, "waits_until": due}
@@ -273,6 +291,7 @@ class Rollout:
             state = asked.state if asked.ok else None
 
             if state == "running":
+                log.info("still running: %s", asked.detail)
                 self.schedule(id, payload, now() + POLL)
 
                 return {"deployment": id, "status": "running", "step": call.position}
@@ -369,6 +388,14 @@ class Rollout:
                 again = self._failed(store, row, step, outcome)
 
             status = row.status
+
+        log.info(
+            "%s %s: %s%s",
+            call.kind,
+            "ok" if outcome.ok else "failed",
+            outcome.detail or "",
+            f" · deployment {status}" if status not in ADVANCING else "",
+        )
 
         if again is True:
             self.schedule(call.deployment_id, payload)
@@ -492,6 +519,7 @@ class Rollout:
         store.cancel_pending(row.id)
         store.append(row.id, "rollback", {"reason": reason})
         row.status = "rolling_back"
+        log.info("rolls back (%s): %s", reason, detail)
         row.error = detail
         store.event(
             row,
@@ -512,6 +540,9 @@ class Rollout:
         store.cancel_pending(row.id)
         row.status = status
         row.finished_at = now()
+        log.info(
+            "deployment %s: %s%s", row.id, status, f" ({error[:500]})" if error else ""
+        )
 
         if error:
             row.error = error[:4000]
@@ -710,3 +741,9 @@ def plan_of(
     return plan_for(target, strategy_of(strategy).id, config, safety), sorted(
         set(ops.supports()) if ops is not None else set()
     )
+
+
+def _params(params: dict[str, Any]) -> str:
+    shown = ", ".join(f"{k} {v}" for k, v in params.items())
+
+    return f" ({shown})" if shown else ""
