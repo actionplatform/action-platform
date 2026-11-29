@@ -1,3 +1,17 @@
+## v0.56.0 — 2026-11-29
+
+### Features
+- **cli:** the help groups the commands by context (#1290)
+- **cli:** commands renamed by context, the old names stay as aliases for one release (#1291)
+- **cli:** `action-platform app move <app> <project> [--dry-run]`; `app remove` lists what the app loses in its dry run (#1288)
+- **mcp:** `move_app` moves one or several apps between projects; `remove_app` is a dry run by default and lists what the app loses (#1288)
+- **remote:** login tokens are kept in the OS keyring (#1299)
+- **scaffold:** generated repositories carry `.gitattributes` and executable bits (#1301)
+
+### Fixes
+- **core:** external commands are resolved with `shutil.which` (#1295)
+- **core:** paths go through pathlib and `git add` gets forward-slash paths on Windows; a Windows install guide (#1300)
+
 ## v0.55.0 — 2026-11-29
 
 ### Features
