@@ -53,9 +53,9 @@ action_platform/
   logging.py      the `action_platform` logger and the log sink: `capture(sink)` routes records and `emit(line)` to whoever follows the job
   providers/
     source/       rest (urllib helper), github, gitlab, bitbucket, generic; build_source_host(kind, …)
-    ai/           AI providers: GrokProvider (xAI, `xai-sdk`, the `ai` extra), FakeProvider for tests; build_ai_provider(kind, …), others from the `action_platform.ai_provider` entry-point group
+    ai/           AI providers: GrokProvider (xAI, `xai-sdk`, the `ai` extra; `generate` for structured answers, `step` for one tool-calling turn), FakeProvider for tests (scripted answers and steps); build_ai_provider(kind, …), others from the `action_platform.ai_provider` entry-point group
     protection/   git-flow on the code host: github (rulesets), gitlab (protected branches, push rules), bitbucket (branch restrictions); build_branch_protection(kind, …)
-  abc/            SourceHost, CIRunner, DeployTarget, WorkingCopy, TemplateStore, AIProvider contracts
+  abc/            SourceHost, CIRunner, DeployTarget, WorkingCopy, TemplateStore, AIProvider (generate, step) contracts
   remote/         client (urllib): device-flow login, scoped token exchange, every /api/v1 call; credentials file
   mcp/            server (local or --remote), tools/{matrix,project,flow,lifecycle,ci,remote}, prompts, annotations
   cli/            Typer commands: init install branch gitflow pr release deploy rollback diagnose destroy cloud service ci mcp login logout whoami

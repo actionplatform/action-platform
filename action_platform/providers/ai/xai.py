@@ -3,18 +3,23 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any, ClassVar
 
 from pydantic import ValidationError
 
 from action_platform.abc.ai import (
     AIInput,
+    AIMessage,
     AIProvider,
     AIProviderError,
     AIRequest,
     AIResult,
+    AIStep,
+    AITool,
+    AIToolCall,
     AIUsage,
+    Effort,
     Reason,
     T,
 )
@@ -55,6 +60,60 @@ def sdk_chat() -> Any:
     import xai_sdk.chat
 
     return xai_sdk.chat
+
+
+def sdk_proto() -> Any:
+    sdk()
+    from xai_sdk.proto import chat_pb2
+
+    return chat_pb2
+
+
+def to_messages(conversation: Sequence[AIMessage]) -> list[Any]:
+    """`conversation` as xAI chat messages: an assistant turn keeps its tool calls, a tool result its call id."""
+    chat_roles = sdk_chat()
+    proto = sdk_proto()
+    out: list[Any] = []
+
+    for message in conversation:
+        if message.role == "system":
+            out.append(chat_roles.system(message.content))
+        elif message.role == "user":
+            out.append(chat_roles.user(message.content))
+        elif message.role == "tool":
+            out.append(chat_roles.tool_result(message.content, message.tool_call_id))
+        else:
+            turn = (
+                chat_roles.assistant(message.content)
+                if message.content
+                else proto.Message(role=proto.MessageRole.ROLE_ASSISTANT)
+            )
+            turn.tool_calls.extend(
+                proto.ToolCall(
+                    id=c.id,
+                    type=proto.ToolCallType.TOOL_CALL_TYPE_CLIENT_SIDE_TOOL,
+                    function=proto.FunctionCall(name=c.name, arguments=c.arguments),
+                )
+                for c in message.tool_calls
+            )
+            out.append(turn)
+
+    return out
+
+
+def calls_of(response: Any) -> tuple[AIToolCall, ...]:
+    """The client-side calls of a response; xAI runs its own server-side tools and the platform declares none."""
+    proto = sdk_proto()
+    client = (
+        proto.ToolCallType.TOOL_CALL_TYPE_INVALID,
+        proto.ToolCallType.TOOL_CALL_TYPE_CLIENT_SIDE_TOOL,
+    )
+
+    return tuple(
+        AIToolCall(str(c.id), str(c.function.name), str(c.function.arguments or "{}"))
+        for c in getattr(response, "tool_calls", None) or ()
+        if getattr(c, "type", 0) in client
+    )
 
 
 def reason_of(error: Exception) -> tuple[Reason, str]:
@@ -109,6 +168,66 @@ class GrokProvider(AIProvider):
                 self.sleep(min(2.0**attempt, 20.0))
 
         raise AIProviderError("no answer", "failed")
+
+    def step(
+        self,
+        conversation: Sequence[AIMessage],
+        tools: Sequence[AITool],
+        max_output: int = 4000,
+        effort: Effort = "medium",
+    ) -> AIStep:
+        for attempt in range(self.retries + 1):
+            try:
+                return self._turn(conversation, tools, max_output, effort)
+            except AIProviderError as e:
+                if not e.retryable or attempt == self.retries:
+                    raise
+
+                self.sleep(min(2.0**attempt, 20.0))
+
+        raise AIProviderError("no answer", "failed")
+
+    def _turn(
+        self,
+        conversation: Sequence[AIMessage],
+        tools: Sequence[AITool],
+        max_output: int,
+        effort: Effort,
+    ) -> AIStep:
+        chat_roles = sdk_chat()
+        options: dict[str, Any] = {"max_tokens": max_output}
+
+        if tools:
+            options["tools"] = [
+                chat_roles.tool(t.name, t.description, t.parameters) for t in tools
+            ]
+            options["tool_choice"] = "auto"
+
+        if self.model.startswith(EFFORT_MODELS):
+            options["reasoning_effort"] = effort
+
+        try:
+            chat = self.client.chat.create(
+                model=self.model, messages=to_messages(conversation), **options
+            )
+            response = chat.sample()
+        except AIProviderError:
+            raise
+        except Exception as e:
+            reason, message = reason_of(e)
+            raise AIProviderError(f"xAI refused the request: {message}", reason) from e
+
+        text = getattr(response, "content", "") or ""
+        calls = calls_of(response)
+        finish = str(getattr(response, "finish_reason", "") or "")
+
+        if not calls and not text.strip():
+            if finish in TRUNCATED:
+                raise AIProviderError(f"the turn was cut short ({finish})", "too_large")
+
+            raise AIProviderError("the model gave no answer", "refused")
+
+        return AIStep(text, calls, self.name, self.model, self._usage(response), finish)
 
     def _once(self, request: AIRequest, schema: type[T]) -> AIResult[T]:
         chat_roles = sdk_chat()
