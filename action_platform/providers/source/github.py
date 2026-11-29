@@ -21,8 +21,10 @@ from action_platform.core import archive, rest
 from action_platform.core.context import (
     CommitRow,
     Context,
+    MergeRef,
     PRRef,
     PullRequestRow,
+    PullRequestState,
     ReleaseRef,
     ReleaseRow,
     TagRow,
@@ -279,6 +281,59 @@ class SourceGithub(SourceHost):
         data = json.loads(view)
 
         return PRRef(number=data["number"], url=url)
+
+    def pull_request(self, repo: str, number: int) -> PullRequestState:
+        owner, name = repo.split("/", 1)
+        data = rest.call(
+            "POST",
+            self.graphql,
+            self._read_headers(),
+            {
+                "query": PULL_REQUEST_QUERY,
+                "variables": {"owner": owner, "name": name, "number": number},
+            },
+        )
+        found = (((data or {}).get("data") or {}).get("repository") or {}).get(
+            "pullRequest"
+        )
+
+        if not isinstance(data, dict) or data.get("errors") or not found:
+            raise ProviderError(
+                f"GitHub could not read pull request #{number} of {repo}: {(data or {}).get('errors')}"
+            )
+
+        nodes = (found.get("commits") or {}).get("nodes") or [{}]
+        rollup = ((nodes[-1].get("commit") or {}).get("statusCheckRollup") or {}).get(
+            "state"
+        )
+
+        return PullRequestState(
+            number=found["number"],
+            url=found["url"],
+            head=found["headRefName"],
+            base=found["baseRefName"],
+            sha=found["headRefOid"],
+            state=found["state"].lower(),
+            draft=bool(found.get("isDraft")),
+            checks=ROLLUP.get(rollup),
+            reviews=REVIEW_DECISION.get(found.get("reviewDecision")),
+        )
+
+    def merge_pull_request(
+        self, repo: str, number: int, method: str, sha: str
+    ) -> MergeRef:
+        data = self._rest(
+            "PUT",
+            f"/repos/{repo}/pulls/{number}/merge",
+            {"merge_method": method, "sha": sha},
+        )
+
+        if not (data or {}).get("merged"):
+            raise ProviderError(
+                f"GitHub did not merge #{number}: {(data or {}).get('message')}"
+            )
+
+        return MergeRef(number=number, sha=data["sha"])
 
     def commit_files(
         self,
@@ -548,6 +603,36 @@ query($owner: String!, $name: String!) {
   }
 }
 """
+
+PULL_REQUEST_QUERY = """
+query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      number
+      url
+      state
+      isDraft
+      headRefName
+      baseRefName
+      headRefOid
+      reviewDecision
+      commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+    }
+  }
+}
+"""
+ROLLUP = {
+    "SUCCESS": "success",
+    "PENDING": "pending",
+    "EXPECTED": "pending",
+    "FAILURE": "failure",
+    "ERROR": "failure",
+}
+REVIEW_DECISION = {
+    "APPROVED": "approved",
+    "REVIEW_REQUIRED": "required",
+    "CHANGES_REQUESTED": "changes_requested",
+}
 
 
 def _protected(error: str) -> bool:

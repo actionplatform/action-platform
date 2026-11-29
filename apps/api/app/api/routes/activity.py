@@ -60,3 +60,12 @@ def open_pull_request(
     flow: FlowDep,
 ) -> schemas.PullRequestResult:
     return flow.open_pr(id, body)
+
+
+@router.post("/{id}/merge")
+def merge_pull_request(
+    id: str,
+    body: schemas.MergeRequest,
+    flow: FlowDep,
+) -> schemas.MergeResult:
+    return flow.merge_pr(id, body)

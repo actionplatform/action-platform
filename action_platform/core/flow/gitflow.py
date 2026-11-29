@@ -34,6 +34,9 @@ TYPES = {
     "revert",
 }
 PROTECTED = {"main", "master", "develop"}
+MERGE_METHODS = ("merge", "squash", "rebase")
+DEFAULT_MERGE = "squash"
+PROMOTION_MERGE = "merge"
 
 BRANCH_RE = re.compile(r"^(?P<kind>[a-z]+)/[A-Za-z0-9][A-Za-z0-9._-]*$")
 COMMIT_RE = re.compile(r"^(?P<type>[a-z]+)(\([a-z0-9._/-]+\))?!?: .+")
@@ -134,6 +137,22 @@ class Rules:
 
         return f"'{head}' may not merge into '{base}' (allowed: {', '.join(sorted(allowed)) or 'none'})"
 
+    def promotes(self, head: str) -> bool:
+        return head == "develop" or self.kind_of(head) in {"release", "hotfix"}
+
+    def merge_methods(self) -> dict[str, str]:
+        """The method each branch kind (and develop) is merged with when `[gitflow.merge]` does not say."""
+        return {
+            kind: PROMOTION_MERGE if self.promotes(f"{kind}/x") else DEFAULT_MERGE
+            for kind in sorted(self.kinds)
+        } | {"develop": PROMOTION_MERGE}
+
+    def merge_method(self, head: str, configured: dict[str, str] | None = None) -> str:
+        methods = self.merge_methods() | (configured or {})
+        key = "develop" if head == "develop" else self.kind_of(head) or ""
+
+        return methods.get(key, DEFAULT_MERGE)
+
 
 def current() -> Rules:
     return wired.gitflow_rules()
@@ -161,3 +180,7 @@ def allowed_targets(head: str, default: str, has_develop: bool) -> set[str]:
 
 def check_target(head: str, base: str, default: str, has_develop: bool) -> str | None:
     return current().check_target(head, base, default, has_develop)
+
+
+def merge_method(head: str, configured: dict[str, str] | None = None) -> str:
+    return current().merge_method(head, configured)

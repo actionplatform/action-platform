@@ -3,6 +3,8 @@
 from app.schemas.activity import (
     BranchResult,
     CheckoutRequest,
+    MergeRequest,
+    MergeResult,
     PullRequestProposal,
     PullRequestRequest,
     PullRequestResult,
@@ -217,6 +219,8 @@ __all__ = [
     "ProjectRow",
     "ProjectTeamRequest",
     "PullRequestProposal",
+    "MergeRequest",
+    "MergeResult",
     "PullRequestRequest",
     "PullRequestResult",
     "PullRequestRow",

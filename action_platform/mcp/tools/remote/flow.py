@@ -107,3 +107,25 @@ def register(mcp: Any, remote: Remote) -> None:
     ) -> schemas.PullRequestOpened:
         """Open the pull request on the code host with the platform's credentials. Confirm with the user first."""
         return remote.open_pr(id, base, title, body, draft)
+
+    @tool(mcp, annotations=REACHES_OUT)
+    def merge_pull_request(
+        id: AppId,
+        number: Annotated[int, Field(description="The pull request number")],
+        dry_run: Annotated[
+            bool,
+            Field(description="true only checks the gates and names the method"),
+        ] = True,
+    ) -> schemas.MergePreview | schemas.JobQueued:
+        """Merge a pull request on the code host with the platform's credentials.
+
+        Gated: open, not a draft, CI green on its head, the reviews the base
+        requires present, git-flow on its branches and commits. The method
+        comes from the app's git-flow rules: merge for promotions (release,
+        hotfix, develop), squash otherwise, each kind overridable in
+        `[gitflow.merge]`. Needs app.release and the release scope, like a
+        release. Defaults to a dry run that lists `problems`: show it, then
+        call again with dry_run=false. The merge runs as a job on the worker.
+        GitHub and GitLab only.
+        """
+        return remote.merge_pr(id, number, dry_run)

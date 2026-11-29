@@ -1,0 +1,95 @@
+"""Whether a pull request may be merged, answered from its code host: open, not a draft, CI green on its head, the reviews it needs, git-flow on its branches and commits — and the method git-flow merges it with."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from action_platform.abc.source_host import ReadsRepository
+from action_platform.core.context import PullRequestState
+from action_platform.core.flow import gitflow as rules
+from action_platform.core.flow.hosted.remote import RemoteRefs
+
+CHECKS = {
+    "pending": "CI is still running on {sha}",
+    "failure": "CI failed on {sha}",
+    None: "no CI check reported on {sha}",
+}
+REVIEWS = {
+    "required": "the reviews the base branch requires are missing",
+    "changes_requested": "a reviewer requested changes",
+}
+
+
+@dataclass
+class MergePlan:
+    number: int
+    url: str
+    head: str
+    base: str
+    sha: str
+    method: str
+    checked_commits: int = 0
+    problems: list[str] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return not self.problems
+
+
+def plan(
+    reader: ReadsRepository,
+    repo: str,
+    pr: PullRequestState,
+    refs: RemoteRefs,
+    configured: dict[str, str] | None = None,
+) -> MergePlan:
+    found = MergePlan(
+        number=pr.number,
+        url=pr.url,
+        head=pr.head,
+        base=pr.base,
+        sha=pr.sha,
+        method=rules.merge_method(pr.head, configured),
+    )
+
+    if pr.state != "open":
+        found.problems.append(f"#{pr.number} is {pr.state}")
+
+    if pr.draft:
+        found.problems.append(f"#{pr.number} is a draft")
+
+    if pr.checks != "success":
+        found.problems.append(CHECKS[pr.checks].format(sha=pr.sha[:12]))
+
+    if pr.reviews in REVIEWS:
+        found.problems.append(REVIEWS[pr.reviews])
+
+    found.problems += _gitflow(reader, repo, pr, refs, found)
+
+    return found
+
+
+def _gitflow(
+    reader: ReadsRepository,
+    repo: str,
+    pr: PullRequestState,
+    refs: RemoteRefs,
+    found: MergePlan,
+) -> list[str]:
+    problems = [
+        p
+        for p in (
+            rules.check_branch(pr.head),
+            rules.check_target(
+                pr.head,
+                pr.base,
+                refs.default_branch or pr.base,
+                "develop" in refs.branches,
+            ),
+        )
+        if p
+    ]
+    commits = reader.compare(repo, pr.base, pr.sha)
+    found.checked_commits = len(commits)
+
+    return problems + [p for p in (rules.check_commit(c.subject) for c in commits) if p]

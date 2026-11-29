@@ -46,3 +46,24 @@ class PullRequestProposal(BaseModel):
 class PullRequestResult(BaseModel):
     number: int
     url: str
+
+
+class MergeRequest(BaseModel):
+    number: int
+    dry_run: bool = True
+    credentials: SourceCredentials | None = None
+
+
+class MergeResult(BaseModel):
+    number: int
+    url: str
+    head: str
+    base: str
+    sha: str
+    method: str
+    checked_commits: int
+    problems: list[str]
+    ok: bool
+    dry_run: bool
+    merged: bool
+    merge_sha: str | None = None

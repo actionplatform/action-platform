@@ -19,6 +19,7 @@ from .release_strategy import ReleaseStrategy
 from .repo_view import RepoView
 from .source_host import (
     ListsPullRequests,
+    MergesPullRequests,
     PublishesReleases,
     ReadsRepository,
     ReadsTree,
@@ -42,6 +43,7 @@ __all__ = [
     "Credential",
     "DeployTarget",
     "ListsPullRequests",
+    "MergesPullRequests",
     "Option",
     "Options",
     "Plugin",
