@@ -1,3 +1,11 @@
+## v0.59.1 — 2026-11-28
+
+### Features
+- **api:** an app is scanned after a push that changes its dependencies (#961)
+
+### Bug Fixes
+- **api:** deploy dry runs, previews, scope strategies and release previews sign identity tokens about the app, so a `role_arn` target no longer asks for a CLI login (#972)
+
 ## v0.59.0 — 2026-11-28
 
 ### Features
