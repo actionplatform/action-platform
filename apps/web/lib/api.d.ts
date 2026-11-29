@@ -703,6 +703,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/ai/{task}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["start_ai_task_api_v1_projects__project_id__apps__app_id__ai__task__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/ai/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ai_task_job_api_v1_projects__project_id__apps__app_id__ai_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/template-sources": {
         parameters: {
             query?: never;
@@ -3554,6 +3586,10 @@ export interface components {
             pull_request?: components["schemas"]["AdoptionPullRequest"] | null;
             checked_at?: string | null;
         };
+        AiDropped: {
+            field: string;
+            reason: string;
+        };
         AiProviderInfo: {
             name: string;
             models: string[];
@@ -3579,6 +3615,44 @@ export interface components {
             providers: components["schemas"]["AiProviderInfo"][];
             updated_by?: string | null;
             updated_at?: string | null;
+        };
+        AiTaskJob: {
+            job_id: string;
+            task: string;
+            status: string;
+            error?: string | null;
+            result?: components["schemas"]["AiTaskOutcome"] | null;
+        };
+        AiTaskOutcome: {
+            task: string;
+            value: {
+                [key: string]: unknown;
+            };
+            dropped: components["schemas"]["AiDropped"][];
+            evidence: string[];
+            usage: components["schemas"]["AiTaskUsage"];
+            provider: string;
+            model: string;
+            prompt_version: string;
+            digest: string;
+            attempts: number;
+            skipped: string[];
+            notices: string[];
+            reused: boolean;
+            result_id?: string | null;
+        };
+        AiTaskRequest: {
+            params: {
+                [key: string]: unknown;
+            };
+        };
+        AiTaskStarted: {
+            job_id: string;
+            task: string;
+        };
+        AiTaskUsage: {
+            input_tokens: number;
+            output_tokens: number;
         };
         AiUsageInfo: {
             month: string;
@@ -7230,6 +7304,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AiSettingsView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_ai_task_api_v1_projects__project_id__apps__app_id__ai__task__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                task: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiTaskRequest"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiTaskStarted"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ai_task_job_api_v1_projects__project_id__apps__app_id__ai_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiTaskJob"];
                 };
             };
             422: {
