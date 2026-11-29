@@ -997,8 +997,9 @@ class SecurityToolsTest(RemoteToolsCase):
             self.refused(server, "open_security_fix_pr", project="web", app="nope"),
         )
 
-    def test_fix_with_ai_needs_ai_enabled_then_queues_the_job(self):
+    def test_fix_with_ai_needs_ai_enabled_and_a_ready_sandbox(self):
         from app.repositories.ai import AiStore
+        from app.services.jobs.workers import Workers
 
         self.register()
         server = self.server()
@@ -1015,6 +1016,19 @@ class SecurityToolsTest(RemoteToolsCase):
                 self.org["id"], "t", True, "xai", "", 0, key="xai-test-key"
             )
             s.commit()
+
+        self.assertIn(
+            "Fix with AI cannot run now: no live worker takes ai_fix jobs",
+            self.refused(
+                server, "fix_with_ai", project="web", app="demo", kind="security"
+            ),
+        )
+        Workers(self.app.state.db).beat(
+            "w1",
+            ["ai_fix"],
+            "host",
+            sandbox=json.dumps({"status": "ready", "reason": "", "isolation": "test"}),
+        )
 
         queued = self.call(
             server, "fix_with_ai", project="web", app="demo", kind="security"

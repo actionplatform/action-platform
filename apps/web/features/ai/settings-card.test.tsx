@@ -69,4 +69,13 @@ describe("AiSettingsCard", () => {
     expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
     expect(screen.getByText("1,000")).toBeInTheDocument();
   });
+
+  it("shows whether Fix with AI's sandbox is ready and why not", () => {
+    render(<AiSettingsCard initial={settings({ sandbox: { status: "unavailable", reason: "the worker has no docker CLI", isolation: "container" } })} canManage={false} />);
+    expect(screen.getByText(/Unavailable — the worker has no docker CLI/)).toBeInTheDocument();
+    cleanup();
+
+    render(<AiSettingsCard initial={settings({ sandbox: { status: "ready", reason: "", isolation: "container" } })} canManage={false} />);
+    expect(screen.getByText(/Ready · container/)).toBeInTheDocument();
+  });
 });

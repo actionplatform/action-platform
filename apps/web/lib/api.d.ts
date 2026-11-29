@@ -3717,6 +3717,11 @@ export interface components {
             models: string[];
             default_model: string;
         };
+        AiSandbox: {
+            status: "ready" | "unavailable";
+            reason: string;
+            isolation: string;
+        };
         AiSettingsUpdate: {
             enabled: boolean;
             provider: string;
@@ -3737,6 +3742,7 @@ export interface components {
             providers: components["schemas"]["AiProviderInfo"][];
             updated_by?: string | null;
             updated_at?: string | null;
+            sandbox?: components["schemas"]["AiSandbox"] | null;
         };
         AiTaskJob: {
             job_id: string;

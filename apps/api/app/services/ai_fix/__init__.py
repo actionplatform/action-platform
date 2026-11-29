@@ -7,6 +7,7 @@ from app.services.ai_fix.runs import (
     queue_ai_fix,
     run_of,
     run_view,
+    sandbox_of,
     transcript_of,
 )
 from app.services.ai_fix.service import CI, KINDS, SECURITY, AiFix
@@ -22,5 +23,6 @@ __all__ = [
     "queue_ai_fix",
     "run_of",
     "run_view",
+    "sandbox_of",
     "transcript_of",
 ]

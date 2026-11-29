@@ -1,12 +1,13 @@
 """`action-platform-api worker`: takes queued jobs from the database and hands each to the handler its context registered — the same services the API uses."""
 
+import json
 import logging
 import os
 import socket
 import threading
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from contextlib import contextmanager
 from datetime import timedelta
@@ -23,6 +24,8 @@ from app.core.db.models import Job
 from app.core.shared.clock import now
 from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.source import configure_registry, get_registry
+from app.services.ai_fix.health import SandboxHealth, check_sandbox
+from app.services.ai_fix.sandbox import SandboxConfig
 from app.services.integrations import plugins
 from app.services.integrations.plugins import CHECK_SWEEP, ConnectionSweep
 from app.services.jobs import (  # noqa: F401 — registers the job kinds
@@ -58,6 +61,8 @@ FIRST_SWEEP = timedelta(minutes=5)
 FIRST_SYNC_SWEEP = timedelta(minutes=1)
 FIRST_SECURITY_SWEEP = timedelta(minutes=30)
 FIRST_CHECK_SWEEP = timedelta(minutes=10)
+SANDBOX_CHECK_EVERY = 60.0
+AI_FIX = "ai_fix"
 
 
 def worker_name() -> str:
@@ -83,6 +88,10 @@ class Worker:
         self.started_at = now()
         self.org_cap: int | None = ORG_CAP
         self.stopping = threading.Event()
+        self.check_sandbox: Callable[[], SandboxHealth] = lambda: check_sandbox(
+            SandboxConfig.from_env()
+        )
+        self.sandbox_checked: tuple[float, str] | None = None
 
         if registry is None:
             configure_registry(database)
@@ -193,9 +202,38 @@ class Worker:
 
     def beat(self, kinds: list[str]) -> None:
         try:
-            self.workers.beat(self.name, kinds, socket.gethostname(), self.started_at)
+            self.workers.beat(
+                self.name,
+                kinds,
+                socket.gethostname(),
+                self.started_at,
+                self.sandbox(kinds),
+            )
         except Exception:
             log.warning("worker heartbeat failed", exc_info=True)
+
+    def sandbox(self, kinds: list[str]) -> str | None:
+        """What this worker's Fix with AI sandbox can do, checked at most once a minute; None when it does not take `ai_fix`."""
+        if AI_FIX not in kinds:
+            return None
+
+        moment = time.monotonic()
+
+        if (
+            self.sandbox_checked
+            and moment - self.sandbox_checked[0] < SANDBOX_CHECK_EVERY
+        ):
+            return self.sandbox_checked[1]
+
+        try:
+            health = self.check_sandbox()
+        except Exception as e:
+            health = SandboxHealth("unavailable", f"the sandbox check failed: {e}")
+
+        report = json.dumps(health.as_dict())
+        self.sandbox_checked = (moment, report)
+
+        return report
 
     @contextmanager
     def beating(self, kinds: list[str]) -> Iterator[None]:

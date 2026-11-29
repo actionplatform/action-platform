@@ -43,7 +43,9 @@ class Workers:
         kinds: list[str],
         host: str,
         started_at: datetime | None = None,
+        sandbox: str | None = None,
     ) -> None:
+        """`sandbox` is the JSON a worker taking `ai_fix` reports of its sandbox; None leaves what it said last."""
         moment = now()
 
         with self.database.session() as s:
@@ -57,6 +59,7 @@ class Workers:
                         host=host,
                         started_at=started_at or moment,
                         last_seen=moment,
+                        sandbox=sandbox,
                     )
                 )
 
@@ -65,6 +68,9 @@ class Workers:
             row.kinds = ",".join(kinds)
             row.host = host
             row.last_seen = moment
+
+            if sandbox is not None:
+                row.sandbox = sandbox
 
             if started_at is not None:
                 row.started_at = started_at
@@ -96,6 +102,14 @@ class Workers:
             if self.alive(row, moment)
             for kind in split(row.kinds)
         }
+
+    def sandbox_reports(self) -> list[tuple[str, str | None]]:
+        """The kinds and the sandbox report of every live worker."""
+        moment = now()
+
+        return [
+            (row.kinds, row.sandbox) for row in self.all() if self.alive(row, moment)
+        ]
 
     def groups(self) -> dict[str, bool]:
         live = self.live_kinds()

@@ -11,13 +11,22 @@ from app.core.errors import Conflict, NotFound
 from app.repositories.ai import AiStore
 from app.repositories.ai_fix import AiFixRuns, transcript_of
 from app.services.ai.factory import ProviderFactory
+from app.services.ai_fix.health import SandboxHealth, sandbox_status
 from app.services.jobs.queue import USER
+from app.services.jobs.workers import Workers
 
 JOB = "ai_fix"
 
 
-def check_available(db: DbSession, sealer: Any, organization_id: str) -> None:
-    """Refuse when the organization has not opted in, has no key, or spent its monthly tokens."""
+def sandbox_of(database: Any) -> SandboxHealth:
+    """The Fix with AI sandbox as the live workers report it."""
+    return sandbox_status(Workers(database).sandbox_reports())
+
+
+def check_available(
+    db: DbSession, sealer: Any, organization_id: str, database: Any = None
+) -> None:
+    """Refuse when the organization has not opted in, has no key, spent its monthly tokens, or no worker's sandbox is ready."""
     factory = ProviderFactory(AiStore(db, sealer))
 
     if factory.for_organization(organization_id) is None:
@@ -26,6 +35,12 @@ def check_available(db: DbSession, sealer: Any, organization_id: str) -> None:
         )
 
     factory.check_budget(organization_id)
+
+    if database is not None:
+        sandbox = sandbox_of(database)
+
+        if not sandbox.ready:
+            raise Conflict(f"Fix with AI cannot run now: {sandbox.reason}")
 
 
 def queue_ai_fix(
@@ -120,6 +135,7 @@ __all__ = [
     "JOB",
     "cancel_run",
     "check_available",
+    "sandbox_of",
     "queue_ai_fix",
     "run_of",
     "run_view",

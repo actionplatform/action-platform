@@ -94,6 +94,22 @@ class AiFixCase(FixCase):
         host.start()
         self.addCleanup(host.stop)
 
+    def sandbox_ready(self, ready: bool = True) -> None:
+        from app.services.jobs.workers import Workers
+
+        report = (
+            {"status": "ready", "reason": "", "isolation": "test"}
+            if ready
+            else {
+                "status": "unavailable",
+                "reason": "the Docker daemon at tcp://sandbox:2375 does not answer",
+                "isolation": "container",
+            }
+        )
+        Workers(self.app.state.db).beat(
+            "w1", ["ai_fix"], "host", sandbox=json.dumps(report)
+        )
+
     def enable_ai(self, limit: int = 0) -> None:
         from app.repositories.ai import AiStore
 
@@ -102,6 +118,8 @@ class AiFixCase(FixCase):
                 self.org["id"], "t", True, "xai", "", limit, key="xai-test-key"
             )
             s.commit()
+
+        self.sandbox_ready()
 
     def open(self, root, folder, config) -> Box:
         box = Box(root, self.tests_pass)
@@ -172,6 +190,15 @@ class StartTest(AiFixCase):
             s.commit()
 
         self.assertEqual(self.start().status_code, 403)
+
+    def test_refused_with_the_reason_while_no_sandbox_is_ready(self):
+        self.enable_ai()
+        self.sandbox_ready(False)
+
+        res = self.start()
+
+        self.assertEqual(res.status_code, 409, res.text)
+        self.assertIn("tcp://sandbox:2375 does not answer", res.text)
 
     def test_viewers_may_not_start(self):
         self.enable_ai()

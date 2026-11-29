@@ -23,12 +23,19 @@ from app.services.ai import (
     payload_of,
     task_spec,
 )
+from app.services.ai_fix import sandbox_of
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
 
 def _service(request: Request, db: DbDep) -> AiSettingsService:
     return AiSettingsService(AiStore(db, request.app.state.sealer))
+
+
+def _view(request: Request, data: dict) -> schemas.AiSettingsView:
+    return schemas.AiSettingsView(
+        **data, sandbox=sandbox_of(request.app.state.db).as_dict()
+    )
 
 
 def _actor(caller: CallerDep) -> str:
@@ -40,7 +47,7 @@ def ai_settings(
     request: Request, org: OrgDep, caller: CallerDep, db: DbDep
 ) -> schemas.AiSettingsView:
     """Every member reads whether AI is on and which model answers; the key never leaves the platform."""
-    return schemas.AiSettingsView(**_service(request, db).view(org.id))
+    return _view(request, _service(request, db).view(org.id))
 
 
 @router.put("/settings/ai")
@@ -56,7 +63,7 @@ def set_ai_settings(
     view = _service(request, db).update(org.id, _actor(caller), body)
     db.commit()
 
-    return schemas.AiSettingsView(**view)
+    return _view(request, view)
 
 
 @router.delete("/settings/ai/key")
@@ -68,7 +75,7 @@ def remove_ai_key(
     view = _service(request, db).remove_key(org.id, _actor(caller))
     db.commit()
 
-    return schemas.AiSettingsView(**view)
+    return _view(request, view)
 
 
 @router.post("/projects/{project_id}/apps/{app_id}/ai/{task}", status_code=202)
