@@ -2095,6 +2095,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/apps/{id}/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create_issue_api_apps__id__issues_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/apps/{id}/manifest": {
         parameters: {
             query?: never;
@@ -3065,6 +3081,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["merge_pull_request_api_apps__id__merge_post_in_project"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/issues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create_issue_api_apps__id__issues_post_in_project"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4439,6 +4471,16 @@ export interface components {
         Named: {
             id: string;
             name: string;
+        };
+        NewIssueRequest: {
+            title: string;
+            body: string;
+            labels?: string[];
+            credentials?: components["schemas"]["SourceCredentials"] | null;
+        };
+        NewIssueResult: {
+            number: number;
+            url: string;
         };
         NextVersion: {
             current: string;
@@ -10375,6 +10417,39 @@ export interface operations {
             };
         };
     };
+    create_issue_api_apps__id__issues_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewIssueRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewIssueResult"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_manifest_api_apps__id__manifest_get: {
         parameters: {
             query?: never;
@@ -12517,6 +12592,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MergeResult"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_issue_api_apps__id__issues_post_in_project: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewIssueRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewIssueResult"];
                 };
             };
             422: {
