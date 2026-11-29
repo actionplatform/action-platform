@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import statistics
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -33,6 +34,7 @@ from app.services.security.sweep import SCAN
 PRODUCTION = ("high", "critical")
 PRODUCTION_NAMES = ("prod", "production")
 BOTS = ("dependabot", "renovate")
+FIX_BRANCH = re.compile(r"^bugfix/\d{8}-security-[A-Za-z0-9._-]+$")
 FILTERS = ("all", "prod", "fixable")
 
 
@@ -121,10 +123,27 @@ class SecurityView:
                 PullRequest.app_id.in_(ids), PullRequest.state == "open"
             )
         ):
-            if any(bot in (pr.author or "").lower() for bot in BOTS):
+            if FIX_BRANCH.match(pr.head) or any(
+                bot in (pr.author or "").lower() for bot in BOTS
+            ):
                 out.setdefault(pr.app_id, []).append(pr)
 
         return out
+
+    def platform_fix_pr(self, app_id: str) -> PullRequest | None:
+        """The open pull request the platform's `security_fix` job opened for the app, the newest when there are several."""
+        return next(
+            (
+                pr
+                for pr in self.db.scalars(
+                    select(PullRequest)
+                    .where(PullRequest.app_id == app_id, PullRequest.state == "open")
+                    .order_by(PullRequest.number.desc())
+                )
+                if FIX_BRANCH.match(pr.head)
+            ),
+            None,
+        )
 
     def collect(
         self, project: Project, apps: Sequence[App]
@@ -287,6 +306,7 @@ class SecurityView:
                 p
                 for p in sorted(prs.get(app_id, []), key=lambda p: -p.number)
                 if any(pkg in p.title.lower() for pkg in packages)
+                or (FIX_BRANCH.match(p.head) and any(r.fix for r in rows))
             ),
             None,
         )

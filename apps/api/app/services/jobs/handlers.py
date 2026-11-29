@@ -77,7 +77,7 @@ from app.services.releases import (
     tag_of,
 )
 from app.services.scopes import ScopesService
-from app.services.security import PushScan, SecurityScan, SecuritySweep
+from app.services.security import PushScan, SecurityFix, SecurityScan, SecuritySweep
 from app.services.security.sweep import SCAN, scan_payload
 from app.services.workspace import git_auth as auth
 from app.services.workspace.app_context import AppContext
@@ -325,6 +325,11 @@ class JobHandlers:
                 )
 
         return outcome.as_dict()
+
+    def security_fix(self, payload: dict[str, Any]) -> Any:
+        return SecurityFix(self.database, self.sealer, self.registry, self.configs).run(
+            payload["app_id"]
+        )
 
     def security_sweep(self, payload: dict[str, Any]) -> Any:
         return SecuritySweep(self.database, JobQueue(self.database)).run()
@@ -880,6 +885,7 @@ register("protection", lambda s: JobHandlers.of(s).protection, locks=(PROTECTION
 register("protection_sweep", lambda s: JobHandlers.of(s).protection_sweep)
 register("sync_sweep", lambda s: JobHandlers.of(s).sync_sweep)
 register("security_scan", lambda s: JobHandlers.of(s).security_scan, locks=(SECURITY,))
+register("security_fix", lambda s: JobHandlers.of(s).security_fix, locks=(SECURITY,))
 register("security_sweep", lambda s: JobHandlers.of(s).security_sweep)
 register("connection_check", lambda s: JobHandlers.of(s).connection_check)
 register("connection_sweep", lambda s: JobHandlers.of(s).connection_sweep)

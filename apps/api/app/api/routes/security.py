@@ -1,6 +1,6 @@
-"""Security of a project: known vulnerabilities across its apps, the per-app matrix, the weekly trend, scanning now and accepting a risk."""
+"""Security of a project: known vulnerabilities across its apps, the per-app matrix, the weekly trend, scanning now, the platform's fix pull request and accepting a risk."""
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from app.api.dependencies import (
     CallerDep,
@@ -12,7 +12,13 @@ from app.api.dependencies import (
     project_of,
 )
 from app.schemas import security as schemas
-from app.services.security import FixPrompt, SecurityView, queue_scans, risk_view
+from app.services.security import (
+    FixPrompt,
+    SecurityView,
+    queue_fix,
+    queue_scans,
+    risk_view,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -112,6 +118,36 @@ def scan_project_security(
 
     return schemas.SecurityScanQueued(
         jobs=queue_scans(queue, org.id, apps, user_id=caller.user.id)
+    )
+
+
+@router.post("/projects/{project_id}/security/fix-pr", status_code=202)
+def open_security_fix_pr(
+    project_id: str,
+    body: schemas.SecurityFixRequest,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectsRepoDep,
+    db: DbDep,
+    queue: QueueDep,
+) -> schemas.SecurityFixQueued:
+    """The platform's fix pull request for one app: the open one when there is one, otherwise a `security_fix` job that bumps the vulnerable dependencies of its default branch on the app's code host — follow it with the job's logs."""
+    allowed(caller, org, "app.flow", whole_org=False)
+    _, apps = _scope(writes, org, caller, project_id)
+    app = next((a for a in apps if a.id == body.app_id), None)
+
+    if app is None:
+        raise HTTPException(404, "app not found")
+
+    pr = SecurityView(db).platform_fix_pr(app.id)
+
+    if pr is not None:
+        return schemas.SecurityFixQueued(
+            pull_request=schemas.FixPullRequest(number=pr.number, url=pr.url)
+        )
+
+    return schemas.SecurityFixQueued(
+        job_id=queue_fix(queue, org.id, app, user_id=caller.user.id)
     )
 
 

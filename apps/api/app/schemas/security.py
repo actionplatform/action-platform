@@ -135,3 +135,14 @@ class AcceptedRisk(BaseModel):
 
 class FixPromptView(BaseModel):
     markdown: str
+
+
+class SecurityFixRequest(BaseModel):
+    app_id: str = Field(min_length=1, max_length=255)
+
+
+class SecurityFixQueued(BaseModel):
+    """A `security_fix` job to follow, or the fix pull request already open for the app."""
+
+    job_id: str | None = None
+    pull_request: FixPullRequest | None = None
