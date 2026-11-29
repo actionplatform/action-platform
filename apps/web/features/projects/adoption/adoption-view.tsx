@@ -17,7 +17,7 @@ type Job = { id: string; dryRun: boolean; status: string; result: InstallRun | n
 export function AdoptionView({ projectId, rows, canManage, options, only }: { projectId: string; rows: AdoptionRow[]; canManage: boolean; options: Options; only?: string }) {
   const router = useRouter();
   const candidates = useMemo(() => rows.filter(selectable), [rows]);
-  const hidden = rows.length - candidates.length;
+  const installed = useMemo(() => rows.filter((r) => !selectable(r)), [rows]);
   const defaultType = options.types.find((t) => t.id === "web")?.id ?? options.types[0]?.id ?? "web";
   const [step, setStep] = useState<Step>(1);
   const [picked, setPicked] = useState<Set<string>>(() => new Set(candidates.filter((r) => r.state !== "failed" && (!only || r.app_id === only)).map((r) => r.app_id)));
@@ -106,7 +106,7 @@ export function AdoptionView({ projectId, rows, canManage, options, only }: { pr
   if (!canManage) {
     return (
       <div className="space-y-4">
-        <ChooseStep projectId={projectId} rows={candidates} hidden={hidden} picked={picked} canManage={false} checking={false} onToggle={toggle} onAll={toggleAll} onCheck={runCheck} />
+        <ChooseStep projectId={projectId} rows={candidates} installed={installed} picked={picked} canManage={false} checking={false} onToggle={toggle} onAll={toggleAll} onCheck={runCheck} />
         <Panel><PanelBody className="text-sm text-secondary">Opening install pull requests needs a role that manages projects.</PanelBody></Panel>
       </div>
     );
@@ -116,7 +116,7 @@ export function AdoptionView({ projectId, rows, canManage, options, only }: { pr
     <div className="space-y-4">
       <Stepper step={step} counts={step >= 3 && opening.length > 0 ? opening.length : chosen.length} reachable={reachable} onGo={setStep} />
 
-      {step === 1 && <ChooseStep projectId={projectId} rows={candidates} hidden={hidden} picked={picked} canManage checking={checking || running} onToggle={toggle} onAll={toggleAll} onCheck={runCheck} />}
+      {step === 1 && <ChooseStep projectId={projectId} rows={candidates} installed={installed} picked={picked} canManage checking={checking || running} onToggle={toggle} onAll={toggleAll} onCheck={runCheck} />}
       {step === 1 && checking && <Running>Checking: cloning each repository and reading where it stands… This page updates by itself.</Running>}
       {step === 1 && check?.status === "done" && <p role="status" className="text-sm text-secondary">Check finished. The list shows what it found.</p>}
       {step === 1 && check?.status === "failed" && <div role="alert" className="rounded-md border border-foreground px-3 py-2 text-sm">The check failed{check.error ? `: ${check.error}` : "."}</div>}

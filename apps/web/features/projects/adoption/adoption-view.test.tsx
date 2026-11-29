@@ -69,13 +69,16 @@ describe("AdoptionView", () => {
     installJob.mockResolvedValue({ ok: true, data: { status: "queued", result: null, error: null } });
   });
 
-  it("lists only apps that can be installed and says how many are hidden", () => {
+  it("keeps installed and PR-open apps in their own section, each with a check", () => {
     view();
     expect(screen.getByText("shop")).toBeInTheDocument();
-    expect(screen.getByText("new")).toBeInTheDocument();
-    expect(screen.queryByText("site")).toBeNull();
-    expect(screen.queryByText("done")).toBeNull();
-    expect(screen.getByText(/2 apps already installed or with an install pull request open are not listed/)).toBeInTheDocument();
+    expect(screen.getByText("Already on the platform · 2")).toBeInTheDocument();
+    expect(screen.getByText("site")).toBeInTheDocument();
+    expect(screen.getByText("done")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /pull request/i })).toHaveAttribute("href", "https://code.example/pr/7");
+    expect(screen.queryByRole("checkbox", { name: "Select site" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Check done again" }));
+    expect(startInstall).toHaveBeenCalledWith("p1", { apps: [{ app_id: "a-done", type: "web" }], type: "web", code: "platform", dry_run: true });
   });
 
   it("shows failed apps disabled with their reason", () => {
