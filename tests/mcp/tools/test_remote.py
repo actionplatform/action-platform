@@ -384,6 +384,23 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         ("p1", "https://x/y.git", {"type": "web", "ci": "gitlab"}, None),
         {},
     ),
+    (
+        "add_app",
+        {
+            "project": "shop",
+            "url": "https://x/y.git",
+            "install_type": "automation",
+            "install_language": "shell",
+        },
+        "add_app",
+        (
+            "p1",
+            "https://x/y.git",
+            {"type": "automation", "ci": None, "language": "shell"},
+            None,
+        ),
+        {},
+    ),
     ("remove_app", {"id": "a1"}, "removal", ("p1", "d1", None), {}),
     (
         "remove_app",

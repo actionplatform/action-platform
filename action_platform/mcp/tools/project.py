@@ -219,7 +219,7 @@ def register(mcp: Any) -> None:
         language: Annotated[
             str | None,
             Field(
-                description="python, go, node, php, java, kotlin, rust, ruby, csharp, elixir, swift, scala; default detected from the repo"
+                description="python, go, node, php, java, kotlin, rust, ruby, csharp, elixir, swift, scala, shell, or none for no quality config; default detected from the repo"
             ),
         ] = None,
         ci: Annotated[
