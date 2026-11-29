@@ -18,6 +18,7 @@ from app.services.configuration.service import ConfigurationService
 from app.services.deployments import (
     AppCiRunners,
     AppHostCredentials,
+    AppIdentity,
     DeployEnv,
     DeploymentRecords,
     DeploymentsService,
@@ -148,10 +149,17 @@ def get_git_state(registry: Registry = Depends(get_registry)) -> GitStateService
 
 
 def get_releases(
+    request: Request,
     registry: Registry = Depends(get_registry),
     configs: ConfigStore = Depends(get_config_store),
 ) -> ReleasesService:
-    return ReleasesService(registry, configs=configs)
+    state = request.app.state
+
+    return ReleasesService(
+        registry,
+        configs=configs,
+        identities=AppIdentity(state.db, state.sealer, state.public_url),
+    )
 
 
 def get_deployments(
@@ -163,8 +171,11 @@ def get_deployments(
 ) -> DeploymentsService:
     guard = DeployEnv(request.app.state.db, request.app.state.sealer).of_registry(id)
 
+    state = request.app.state
+
     return DeploymentsService(
         registry,
+        identity=AppIdentity(state.db, state.sealer, state.public_url).of_registry(id),
         env=dict(guard.env),
         configs=configs,
         credentials=AppHostCredentials(

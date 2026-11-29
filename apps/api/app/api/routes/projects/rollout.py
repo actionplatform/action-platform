@@ -25,6 +25,7 @@ from app.schemas import deployments as schemas
 from app.services.deployments import (
     AppCiRunners,
     AppHostCredentials,
+    AppIdentity,
     DeployEnv,
     DeploymentsService,
     Rollout,
@@ -67,6 +68,9 @@ def scope_strategies(
     guard = DeployEnv(state.db, state.sealer).of_registry(app.registry_id)
     service = DeploymentsService(
         registry,
+        identity=AppIdentity(state.db, state.sealer, state.public_url).of_registry(
+            app.registry_id
+        ),
         env=dict(guard.env),
         configs=configs,
         credentials=AppHostCredentials(state.db, state.sealer).of_registry(

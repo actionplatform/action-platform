@@ -52,6 +52,19 @@ class AppIdentity:
 
         return mint
 
+    def of_registry(
+        self, registry_id: str, stage: str | None = None
+    ) -> Callable[[str], str] | None:
+        """The minter for the app the platform keeps under `registry_id`; None when it does not know the app."""
+        with self.database.session() as db:
+            app = db.scalar(select(App).where(App.registry_id == registry_id))
+            project = db.get(Project, app.project_id) if app else None
+            organization = (
+                db.get(Organization, project.organization_id) if project else None
+            )
+
+        return self.minter(organization, app, stage)
+
     def for_organization(
         self, organization: Organization
     ) -> Callable[[str], str] | None:
