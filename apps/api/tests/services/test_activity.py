@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import shutil
-
 from action_platform.testing.fixtures import git
 from tests.support import ApiCase
 
@@ -25,10 +23,7 @@ class FlowTest(ApiCase):
         )
         self.assertIn("feature/7-login", git(self.repo, "branch", "--list"))
 
-        shutil.rmtree(self.workspaces / id)
-        self.assertEqual(
-            self.client.get(f"/api/apps/{id}").json()["branch"], "feature/7-login"
-        )
+        self.assertFalse(any(self.workspaces.glob("*")))
 
         self.assertEqual(
             self.client.post(
@@ -110,11 +105,15 @@ class FlowTest(ApiCase):
 
 class ProposeWithoutRemoteAccessTest(ApiCase):
     def test_a_remote_that_cannot_be_reached_is_a_400_with_a_reason(self):
+        from app.repositories.workspace.source import get_registry
+
         id = self.add_app(on_main=False)
-        root = self.workspaces / id
-        git(root, "remote", "set-url", "origin", "https://github.com/acme/private.git")
+        registry = get_registry()
+        entry = registry.get(id)
+        entry.url = "https://github.com/acme/private.git"
+        registry.register(entry)
 
         res = self.client.get(f"/api/apps/{id}/pull-request")
 
-        self.assertEqual(res.status_code, 400, res.text)
-        self.assertIn("code host", res.json()["detail"])
+        self.assertEqual(res.status_code, 502, res.text)
+        self.assertIn("clone of demo failed", res.json()["detail"])

@@ -1,4 +1,4 @@
-"""Turning a clone's pending changes into a commit: on the current branch, or on a new git-flow branch when the current one is protected, pushed, with a pull request when asked."""
+"""Turning an app's pending changes into a commit, on a checkout made for it: on the current branch, or on a new git-flow branch when the current one is protected, pushed, with a pull request when asked."""
 
 from __future__ import annotations
 
@@ -21,18 +21,20 @@ class CommitService:
         self.configs = configs or ConfigStore(registry.store.database)
 
     def commit(self, id: str, body: CommitRequest) -> dict:
-        entry, root = Workspaces(self.registry).refresh(id)
-        repo = Repository(root)
-
-        if repo.is_clean():
-            raise Conflict("nothing to commit")
-
         problem = gitflow.check_commit(body.message)
 
         if problem:
             raise Invalid(problem)
 
-        with auth.git_auth(body.credentials):
+        with (
+            auth.git_auth(body.credentials),
+            Workspaces(self.registry).scratch(id) as (_, root),
+        ):
+            repo = Repository(root)
+
+            if repo.is_clean():
+                raise Conflict("nothing to commit")
+
             if body.branch:
                 branch = self._branch_with_changes(repo, body)
             else:
@@ -47,15 +49,13 @@ class CommitService:
             repo.add_all()
             repo.commit(body.message)
             sha = repo.short_head()
-            push = True
             repo.push_upstream(branch)
             self.registry.drafts.clear(id)
             self.registry.set_branch(id, branch)
-
             result = {
                 "sha": sha,
                 "branch": branch,
-                "pushed": push,
+                "pushed": True,
                 "pull_request": None,
             }
 
@@ -64,6 +64,7 @@ class CommitService:
                 auth.apply(config, body.credentials)
                 ref = wired.gitflow(repo).open_pr(config=config)
                 result["pull_request"] = {"number": ref.number, "url": ref.url}
+
         SnapshotService(self.registry, self.configs).take(id)
 
         return result

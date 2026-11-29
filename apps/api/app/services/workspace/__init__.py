@@ -1,5 +1,5 @@
-"""An app's disposable clone: checkout, adoption, and what the clone says (manifest, state)."""
+"""An app's repository checked out for one operation: checkout, adoption, and what it says (manifest, state)."""
 
-from app.services.workspace.checkout import CLONES, Clones, Workspaces
+from app.services.workspace.checkout import Workspaces
 
-__all__ = ["CLONES", "Clones", "Workspaces"]
+__all__ = ["Workspaces"]

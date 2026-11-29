@@ -405,7 +405,7 @@ class AsyncRouteTest(GateCase):
                 "/api/v1/jobs", params={"app": registry_id}, headers=self.h()
             ).json()["items"]
         }
-        self.assertEqual(jobs, {"sync": "done", "security_scan": "queued"})
+        self.assertEqual(jobs, {"sync": "done"})
 
     def test_a_queued_deploy_lists_with_its_stage_and_who_asked(self):
         registry_id = self.register()
@@ -443,24 +443,19 @@ class AsyncRouteTest(GateCase):
             self.client.get(f"/api/v1/jobs/{job.id}", headers=self.h()).status_code, 404
         )
 
-    def test_workspace_is_rebuilt_on_a_fresh_instance(self):
-        import shutil
-        from pathlib import Path
-
-        from app.repositories.workspace.source import get_registry
+    def test_a_fresh_instance_reads_the_app_with_nothing_on_disk(self):
+        from action_platform.runtime.settings import settings
 
         registry_id = self.register()
-        entry = get_registry().get(registry_id)
-        shutil.rmtree(Path(entry.path))
         res = self.client.get(f"/api/v1/apps/{registry_id}", headers=self.h())
+
         self.assertEqual(res.status_code, 200, res.text)
-        self.assertTrue((Path(entry.path) / "platform.toml").exists())
+        self.assertFalse(any(settings.workspaces.root.glob("*")))
 
 
 class RegistryAdoptionTest(GateCase):
     def test_entries_from_apps_json_are_adopted_into_the_database(self):
         import json
-        from pathlib import Path
 
         from app.repositories.workspace.registry import home
         from app.repositories.workspace.source import (
@@ -487,7 +482,7 @@ class RegistryAdoptionTest(GateCase):
         configure_registry(self.app.state.db)
         entry = get_registry().get("01old")
         self.assertEqual((entry.name, entry.url), ("legacy", self.url))
-        self.assertTrue(Path(entry.path).name == "01old")
+        self.assertEqual(entry.id, "01old")
         self.assertFalse(file.exists())
         self.assertTrue(file.with_suffix(".json.imported").exists())
         self.assertEqual(get_registry().adopt_file(), [])

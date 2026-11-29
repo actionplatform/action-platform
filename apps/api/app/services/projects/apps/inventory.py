@@ -5,7 +5,6 @@ from __future__ import annotations
 import logging
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict
-from pathlib import Path
 
 from action_platform.core import rest
 from action_platform.core.exception import ProviderError
@@ -21,19 +20,15 @@ from app.services.projects.apps.base import AppsBase
 from app.services.workspace import git_auth as auth
 from app.services.workspace.checkout import Workspaces
 from app.services.workspace.host import host_reader
-from app.services.workspace.manifest import AppManifest
-from app.services.workspace.remote_snapshot import RemoteSnapshot
+from app.services.workspace.remote_snapshot import RemoteSnapshot, branch_row
 from app.services.workspace.snapshot import SnapshotService
 
 log = logging.getLogger(__name__)
 
 
 class AppInventory(AppsBase):
-    def workspace(self, id: str) -> tuple[Entry, Path]:
-        return Workspaces(self.registry).checkout(id)
-
     def list(self, only: set[str] | None = None) -> list[dict]:
-        """Every app — or the ones in `only` — with what the platform knows about it: the snapshot taken after the last change, the clone when this instance has one and no snapshot exists yet. Listing clones nothing."""
+        """Every app — or the ones in `only` — with what the platform knows about it: the snapshot taken after the last change. Listing clones nothing."""
         snapshots = SnapshotStore(self.registry.store.database)
         rows = []
 
@@ -50,35 +45,18 @@ class AppInventory(AppsBase):
         return rows
 
     def _summary(self, entry: Entry, snapshot: tuple[dict, object] | None) -> dict:
-        if snapshot is not None:
-            detail = snapshot[0].get("detail") or {}
-            project = detail.get("project") or {}
-
-            deploy = detail.get("deploy") or {}
-
-            return {
-                "language": project.get("language"),
-                "type": project.get("type"),
-                "last_version": detail.get("last_version"),
-                "branch": detail.get("branch") or entry.checked_out,
-                "deploy_target": deploy.get("target")
-                if isinstance(deploy.get("target"), str)
-                else None,
-            }
-
-        root = Path(entry.path)
-
-        if not (root.is_dir() and (root / CONFIG_FILE).exists()):
+        if snapshot is None:
             return {}
 
-        info = AppManifest(root, self.configs.resolve(entry.id, root)).as_dict()
-
-        deploy = info.get("deploy") or {}
+        detail = snapshot[0].get("detail") or {}
+        project = detail.get("project") or {}
+        deploy = detail.get("deploy") or {}
 
         return {
-            "language": info["project"].get("language"),
-            "type": info["project"].get("type"),
-            "last_version": info["last_version"],
+            "language": project.get("language"),
+            "type": project.get("type"),
+            "last_version": detail.get("last_version"),
+            "branch": detail.get("branch") or entry.checked_out,
             "deploy_target": deploy.get("target")
             if isinstance(deploy.get("target"), str)
             else None,
@@ -101,34 +79,39 @@ class AppInventory(AppsBase):
             except MissingManifest as e:
                 raise NeedsInstall(str(e)) from e
 
-            if known is not None and install_spec is not None:
-                Workspaces(self.registry).clone_missing(entry)
+            result = asdict(entry)
 
-        result = asdict(entry)
-        root = Path(entry.path)
+            if install_spec is not None:
+                result.update(self._install(entry, install_spec, known is None))
 
-        if install_spec is not None and not (root / CONFIG_FILE).exists():
+            self._snapshot(entry.id)
+
+        return result
+
+    def _install(self, entry: Entry, spec: InstallSpec, new: bool) -> dict:
+        """The platform installed on a checkout of a repository that has none, kept as the app's pending edits; a refused install unregisters an app it just added."""
+        with Workspaces(self.registry).scratch(entry.id, ensure=False) as (_, root):
+            if (root / CONFIG_FILE).exists():
+                return {}
+
             try:
                 plan = install(
                     root,
-                    type_=install_spec.type,
-                    language=install_spec.language,
-                    ci=install_spec.ci,
+                    type_=spec.type,
+                    language=spec.language,
+                    ci=spec.ci,
                     name=entry.name,
                 )
             except InstallError as e:
-                if known is None:
+                if new:
                     self.registry.remove(entry.id)
 
                 raise Invalid(str(e)) from e
 
-            result["installed"] = plan.created
-            result["report"] = plan.report()
-
             if self.registry.drafts is not None:
                 self.registry.drafts.capture(entry.id, root)
 
-        return result
+            return {"installed": plan.created, "report": plan.report()}
 
     def sync(
         self,
@@ -137,7 +120,7 @@ class AppInventory(AppsBase):
         reset: bool = False,
         clone: AbstractContextManager | None = None,
     ) -> dict:
-        """`clone` is held around the clone, only when the host cannot answer without one."""
+        """Metadata only: the host's API when it reads the repository, else `git ls-remote` updating the branches and tags of the snapshot. An app seen for the first time without host access is read once from a temporary clone, with `clone` held around it."""
         if reset:
             self.registry.drafts.clear(id)
 
@@ -146,16 +129,51 @@ class AppInventory(AppsBase):
         if remote is not None:
             return remote
 
-        with clone or nullcontext():
-            with auth.git_auth(credentials):
-                entry, root = Workspaces(self.registry).refresh(id)
+        entry = self.registry.get(id)
 
+        with auth.git_auth(credentials):
+            refs = remote_refs(entry.url)
+
+        if entry.checked_out not in refs.branches:
+            entry.default_branch = (
+                entry.default_branch
+                if entry.default_branch in refs.branches
+                else refs.default_branch or entry.default_branch
+            )
+            entry.branch = ""
+            self.registry.register(entry)
+
+        snapshots = SnapshotStore(self.registry.store.database)
+        found = snapshots.get(id)
+
+        if found is not None:
+            data = found[0]
+
+            if data.get("refs_digest") != refs.digest:
+                data["branches"] = [branch_row(n, s) for n, s in refs.branches.items()]
+                data["tags"] = sorted(refs.tags, reverse=True)
+                data["refs_digest"] = refs.digest
+                detail = data.get("detail") or {}
+
+                if detail.get("branch") not in refs.branches:
+                    detail["branch"] = self.registry.get(id).checked_out
+                snapshots.set(id, data)
+
+            return asdict(self.registry.get(id))
+
+        with (
+            clone or nullcontext(),
+            auth.git_auth(credentials),
+            Workspaces(self.registry).scratch(id) as (_, root),
+        ):
             if self.configs.adopt(id, root):
                 log.info("configuration of %s taken from platform.toml", id)
 
-            self._snapshot(id)
+            snapshot = SnapshotService(self.registry, self.configs).take(id, root)
+            snapshot["refs_digest"] = refs.digest
+            snapshots.set(id, snapshot)
 
-        return asdict(entry)
+        return asdict(self.registry.get(id))
 
     def _remote(self, id: str, credentials: SourceCredentials | None) -> dict | None:
         """Sync without a clone when the host answers what one would; None leaves it to the clone."""
@@ -192,7 +210,5 @@ class AppInventory(AppsBase):
             log.warning("snapshot of %s failed", id, exc_info=True)
 
     def remove(self, id: str) -> None:
-        entry = self.registry.get(id)
         SnapshotService(self.registry, self.configs).forget(id)
         self.registry.remove(id)
-        Workspaces(self.registry).drop(id, Path(entry.path))

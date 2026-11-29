@@ -85,11 +85,13 @@ class MergedMatrixTest(CatalogCase):
         self.assertEqual(created["name"], "my-service")
         self.assertEqual(detail["project"]["language"], "python")
         self.assertEqual(detail["project"]["type"], "web")
-        self.assertTrue((Path(created["path"]) / "app" / "main.py").exists())
-        self.assertTrue((Path(created["path"]) / "platform.toml").exists())
+        remote = Path(created["url"].removeprefix("file://"))
+        files = git(remote, "ls-tree", "-r", "--name-only", "main").splitlines()
+        self.assertIn("app/main.py", files)
+        self.assertIn("platform.toml", files)
         self.assertEqual(
-            (Path(created["path"]) / "LAST_VERSION").read_text(encoding="utf-8"),
-            "0.0.0\n",
+            git(remote, "show", "main:LAST_VERSION"),
+            "0.0.0",
         )
 
     def test_source_ref_is_validated(self):

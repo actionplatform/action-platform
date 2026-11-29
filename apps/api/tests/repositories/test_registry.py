@@ -1,8 +1,6 @@
-"""app.repositories.workspace.registry keeps the rows; Workspaces.adopt clones into workspaces, refuses what it must, cleans up."""
+"""app.repositories.workspace.registry keeps the rows; Workspaces.adopt checks a temporary clone, refuses what it must, keeps nothing on disk."""
 
 from __future__ import annotations
-
-from pathlib import Path
 
 from action_platform.testing.fixtures import git
 from tests.support import ApiCase, migrated_url
@@ -16,22 +14,25 @@ class RegistryTest(ApiCase):
         from app.services.workspace.checkout import Workspaces
 
         database = Database(migrated_url(self.tmp_path / "registry.db"))
-        self.registry = Registry(DbStore(database), self.tmp_path / "home")
+        self.registry = Registry(DbStore(database), root=self.tmp_path / "home")
         self.adopter = Workspaces(self.registry)
 
-    def test_clones_into_workspace_and_removes(self):
+    def test_adopts_without_keeping_a_clone_and_removes(self):
         entry = self.adopter.adopt(self.url)
 
         self.assertEqual(entry.name, "demo")
         self.assertEqual(entry.default_branch, "feature/1")
-        self.assertTrue(Path(entry.path).is_relative_to(self.workspaces))
-        self.assertTrue((Path(entry.path) / "platform.toml").exists())
+        self.assertFalse(any(self.workspaces.glob("*")))
         self.assertEqual(self.adopter.adopt(self.url).id, entry.id)
+
+        with self.adopter.scratch(entry.id) as (_, root):
+            self.assertTrue((root / "platform.toml").exists())
+
+        self.assertFalse(root.exists())
 
         self.registry.remove(entry.id)
 
         self.assertEqual(self.registry.list(), [])
-        self.assertFalse(Path(entry.path).exists())
 
     def test_refuses_repo_without_platform(self):
         bare = self.tmp_path / "plain"

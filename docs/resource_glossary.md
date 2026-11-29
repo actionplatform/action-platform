@@ -13,7 +13,7 @@ One line per term. [Core concepts](start_concepts.md) explains how the main ones
 | webhook | the host's notification of pushes, pull requests, releases and pipeline runs; it syncs the app within seconds |
 | workspace | the platform's disposable clone of an app, rebuilt from the remote whenever a request needs its files |
 | sync | fetching the remote and importing releases, pull requests and pipeline runs |
-| pending changes | changes the platform holds for an app, written onto the clone until **Commit changes** or **Discard changes** |
+| pending changes | changes the platform holds for an app in the `draft` table, laid over a temporary checkout when it commits them (**Commit changes**) or dropped (**Discard changes**) |
 | manifest | `platform.toml`, the file that declares a project: type, language, git-flow rules, deploy targets, scopes |
 | `LAST_VERSION` | the file with the current version of a repository or component; `release` bumps it |
 | component | a part of a repository released on its own, with its own path, version and tag prefix (`api/v1.2.3`) |

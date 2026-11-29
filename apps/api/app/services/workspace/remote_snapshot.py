@@ -89,7 +89,7 @@ class RemoteSnapshot:
             "commits": [
                 _commit(c) for c in self.reader.commits(self.repo, branch, COMMITS)
             ],
-            "branches": [_branch(name, sha) for name, sha in refs.branches.items()],
+            "branches": [branch_row(name, sha) for name, sha in refs.branches.items()],
             "tags": [t.name for t in tags],
             "releases": [_release(t, i == 0) for i, t in enumerate(tags)],
             "manifest": {
@@ -149,7 +149,7 @@ def _commit(c: CommitRow) -> dict:
     }
 
 
-def _branch(name: str, sha: str) -> dict:
+def branch_row(name: str, sha: str) -> dict:
     return {
         "name": name,
         "date": "",

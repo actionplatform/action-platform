@@ -6,6 +6,7 @@ import shutil
 from pathlib import Path
 
 from action_platform.testing.fixtures import git, template_repo
+from app.services.workspace.checkout import Workspaces
 from tests.support import ApiCase
 
 
@@ -64,22 +65,13 @@ class AppsCrudTest(ApiCase):
         self.assertFalse(rows[0]["prerelease"])
         self.assertEqual(len(rows[0]["sha"]), 7)
 
-    def test_a_branch_made_by_hand_in_the_clone_does_not_survive(self):
+    def test_nothing_is_kept_on_disk(self):
         id = self.add_app()
-        workspace = next(self.workspaces.glob("*"))
-        git(workspace, "checkout", "-q", "-b", "chore/7-local-only")
 
-        self.assertEqual(self.client.post(f"/api/apps/{id}/sync").status_code, 200)
-        self.assertEqual(self.client.get(f"/api/apps/{id}").json()["branch"], "main")
+        self.client.get(f"/api/apps/{id}")
+        self.client.post(f"/api/apps/{id}/sync")
 
-    def test_the_clone_is_rebuilt_when_it_is_gone(self):
-        id = self.add_app()
-        shutil.rmtree(self.workspaces / id)
-
-        detail = self.client.get(f"/api/apps/{id}").json()
-
-        self.assertEqual(detail["branch"], "main")
-        self.assertTrue((self.workspaces / id / "platform.toml").exists())
+        self.assertFalse(any(self.workspaces.glob("*")))
 
 
 class UrlPolicyTest(ApiCase):
@@ -134,29 +126,20 @@ class InitTest(ApiCase):
         self.assertTrue(body["pushed"])
         self.assertTrue(body["url"].endswith(".git"))
 
-        path = Path(body["path"])
-        self.assertTrue(path.is_relative_to(self.workspaces))
-        self.assertTrue((path / "orders" / "__init__.py").exists())
-        self.assertIn("orders", (path / "README.md").read_text(encoding="utf-8"))
+        self.assertNotIn("path", body)
+        remote = Path(body["url"].removeprefix("file://"))
         self.assertIn(
-            'ci = "gitlab"', (path / "platform.toml").read_text(encoding="utf-8")
+            "orders/__init__.py", git(remote, "ls-tree", "-r", "--name-only", "main")
         )
-        self.assertIn(
-            'repo = "acme/orders-api"',
-            (path / "platform.toml").read_text(encoding="utf-8"),
-        )
-        self.assertEqual(
-            (path / "LICENSE").read_text(encoding="utf-8"), "none Orders Api\n"
-        )
-        self.assertFalse(
-            any(p.name.startswith(".init-") for p in path.parent.iterdir())
-        )
+        self.assertIn("orders", shown(remote, "README.md"))
+        self.assertIn('ci = "gitlab"', shown(remote, "platform.toml"))
+        self.assertIn('repo = "acme/orders-api"', shown(remote, "platform.toml"))
+        self.assertEqual(shown(remote, "LICENSE"), "none Orders Api")
+        self.assertFalse(any(self.workspaces.glob("*")))
 
-        shutil.rmtree(path)
         detail = self.client.get(f"/api/apps/{body['id']}").json()
         self.assertEqual(detail["branch"], "main")
         self.assertTrue(detail["clean"])
-        self.assertTrue((path / "orders" / "__init__.py").exists())
         self.assertEqual(self.client.get("/api/apps").json()[0]["name"], "orders-api")
 
     def test_licence_and_author_are_the_caller_s_and_the_repository_private(self):
@@ -174,13 +157,9 @@ class InitTest(ApiCase):
         )
 
         self.assertEqual(res.status_code, 201, res.text)
-        path = Path(res.json()["path"])
-        self.assertEqual(
-            (path / "LICENSE").read_text(encoding="utf-8"), "mit Acme Inc\n"
-        )
-        self.assertIn(
-            'kind = "gitlab"', (path / "platform.toml").read_text(encoding="utf-8")
-        )
+        remote = Path(res.json()["url"].removeprefix("file://"))
+        self.assertEqual(shown(remote, "LICENSE"), "mit Acme Inc")
+        self.assertIn('kind = "gitlab"', shown(remote, "platform.toml"))
         self.assertEqual(self.pushed_private, [True])
 
     def test_an_unknown_licence_is_refused(self):
@@ -281,7 +260,6 @@ class InstallOnRegisteredAppTest(LegacyImportCase):
     def setUp(self):
         super().setUp()
         from app.repositories.workspace.source import get_registry
-        from app.services.workspace.checkout import Workspaces
 
         self.entry = Workspaces(get_registry()).adopt(
             self.bare.as_uri(), "legacy", require_manifest=False
@@ -301,9 +279,7 @@ class InstallOnRegisteredAppTest(LegacyImportCase):
         self.assertEqual(res.status_code, 400, res.text)
         self.assertIn(self.entry.id, self.listed())
 
-    def test_installs_on_an_entry_whose_clone_this_process_lacks(self):
-        shutil.rmtree(self.entry.path)
-
+    def test_installs_on_an_entry_already_registered(self):
         res = self.install(self.bare.as_uri(), "github")
 
         self.assertEqual(res.status_code, 201, res.text)
@@ -324,7 +300,6 @@ class ImportedAppWithoutPlatformTest(LegacyImportCase):
     def setUp(self):
         super().setUp()
         from app.repositories.workspace.source import get_registry
-        from app.services.workspace.checkout import Workspaces
 
         self.registry = get_registry()
         self.entry = Workspaces(self.registry).adopt(
@@ -335,7 +310,6 @@ class ImportedAppWithoutPlatformTest(LegacyImportCase):
         changes = self.client.get(f"/api/apps/{self.entry.id}/changes").json()
 
         self.assertEqual(changes, {"files": [], "clean": True})
-        self.assertFalse((Path(self.entry.path) / "platform.toml").exists())
 
     def test_another_spelling_of_the_url_is_the_same_app(self):
         for spelling in (self.bare.as_uri() + "/", self.bare.as_uri() + "//"):
@@ -355,14 +329,17 @@ class ImportedAppWithoutPlatformTest(LegacyImportCase):
         self.assertEqual(
             [a["id"] for a in self.client.get("/api/apps").json()], [self.entry.id]
         )
-        manifest = (Path(self.entry.path) / "platform.toml").read_text(encoding="utf-8")
-        self.assertIn('type = "plugin"', manifest)
+        self.assertIn(
+            "platform.toml",
+            self.client.get(f"/api/apps/{self.entry.id}/changes").json()["files"],
+        )
+        manifest = self.client.get(f"/api/apps/{self.entry.id}/manifest").json()
+        self.assertIn('type = "plugin"', manifest["content"])
 
 
-class ManifestInTheRepositoryWinsTest(LegacyImportCase):
-    def test_a_branch_without_it_gets_the_one_of_the_default_branch(self):
+class BranchWithoutPlatformTest(LegacyImportCase):
+    def test_a_branch_without_platform_toml_gets_it_back_as_a_pending_edit(self):
         from app.repositories.workspace.source import get_registry
-        from app.services.workspace.checkout import Workspaces
 
         git(self.bare, "branch", "before")
         manifest = '[project]\nname = "legacy"\ntype = "plugin"\nlanguage = "python"\n'
@@ -374,11 +351,12 @@ class ManifestInTheRepositoryWinsTest(LegacyImportCase):
         entry = Workspaces(registry).adopt(self.bare.as_uri(), "legacy")
         registry.set_branch(entry.id, "before")
 
-        self.client.get(f"/api/apps/{entry.id}/changes")
+        self.client.get(f"/api/apps/{entry.id}/manifest")
 
-        written = (Path(entry.path) / "platform.toml").read_text(encoding="utf-8")
-        self.assertIn('type = "plugin"', written)
-        self.assertNotIn('type = "web"', written)
+        self.assertIn(
+            "platform.toml",
+            self.client.get(f"/api/apps/{entry.id}/changes").json()["files"],
+        )
 
 
 class DraftsSurviveSyncTest(LegacyImportCase):
@@ -391,30 +369,8 @@ class DraftsSurviveSyncTest(LegacyImportCase):
             },
         ).json()["id"]
 
-    def test_files_the_remote_now_has_leave_the_draft(self):
+    def test_a_draft_survives_a_sync(self):
         id = self._import()
-        root = self.workspaces / id
-        for rel in ("platform.toml", ".last_version"):
-            if (root / rel).exists():
-                (self.bare / rel).write_text(
-                    (root / rel).read_text(encoding="utf-8"), encoding="utf-8"
-                )
-        git(self.bare, "add", "-A")
-        git(self.bare, "commit", "-q", "-m", "chore: install platform")
-
-        res = self.client.post(f"/api/apps/{id}/sync")
-
-        self.assertEqual(res.status_code, 200, res.text)
-        self.assertEqual(
-            git(root, "log", "-1", "--format=%s"), "chore: install platform"
-        )
-        self.assertNotIn(
-            "platform.toml", self.client.get(f"/api/apps/{id}/changes").json()["files"]
-        )
-
-    def test_a_draft_survives_a_sync_and_a_lost_clone(self):
-        id = self._import()
-        root = self.workspaces / id
         manifest = self.client.get(f"/api/apps/{id}/manifest").json()["content"]
         self.client.put(
             f"/api/apps/{id}/manifest",
@@ -430,41 +386,34 @@ class DraftsSurviveSyncTest(LegacyImportCase):
         res = self.client.post(f"/api/apps/{id}/sync")
 
         self.assertEqual(res.status_code, 200, res.text)
-        self.assertTrue((root / "README.md").exists())
-        self.assertIn(
-            "legacy-local", (root / "platform.toml").read_text(encoding="utf-8")
-        )
-
-        shutil.rmtree(root)
-
         self.assertIn(
             "legacy-local",
             self.client.get(f"/api/apps/{id}/manifest").json()["content"],
         )
+        self.assertIn(
+            "platform.toml", self.client.get(f"/api/apps/{id}/changes").json()["files"]
+        )
 
 
-class SyncDivergedTest(ApiCase):
-    def test_a_local_commit_the_remote_lacks_is_dropped_for_the_remote(self):
-        id = self.add_app(on_main=True)
-        root = self.workspaces / id
-        (root / "local.txt").write_text("x\n", encoding="utf-8")
-        git(root, "add", "local.txt")
-        git(root, "commit", "-qm", "feat: local only")
-        (self.repo / "remote.txt").write_text("y\n", encoding="utf-8")
-        git(self.repo, "add", "remote.txt")
-        git(self.repo, "commit", "-qm", "feat: remote only")
+class SyncWithoutHostAccessTest(ApiCase):
+    def test_sync_reads_the_refs_and_fetches_nothing(self):
+        from unittest import mock
 
-        res = self.client.post(f"/api/apps/{id}/sync")
+        from action_platform.core.flow.local.repository import Repository
+
+        id = self.add_app(on_main=False)
+        git(self.repo, "checkout", "-q", "-b", "feature/2")
+
+        with mock.patch.object(Repository, "clone") as clone:
+            res = self.client.post(f"/api/apps/{id}/sync")
 
         self.assertEqual(res.status_code, 200, res.text)
-        self.assertTrue((root / "remote.txt").exists())
-        self.assertFalse((root / "local.txt").exists())
-        self.assertEqual(git(root, "log", "-1", "--format=%s"), "feat: remote only")
+        clone.assert_not_called()
+        names = {b["name"] for b in self.client.get(f"/api/apps/{id}/branches").json()}
+        self.assertIn("feature/2", names)
 
     def test_a_merged_branch_deleted_on_the_remote_returns_to_main(self):
         id = self.add_app(on_main=False)
-        root = self.workspaces / id
-        self.assertEqual(git(root, "rev-parse", "--abbrev-ref", "HEAD"), "feature/1")
         git(self.repo, "checkout", "-q", "main")
         git(
             self.repo,
@@ -480,18 +429,22 @@ class SyncDivergedTest(ApiCase):
         res = self.client.post(f"/api/apps/{id}/sync")
 
         self.assertEqual(res.status_code, 200, res.text)
-        self.assertEqual(git(root, "rev-parse", "--abbrev-ref", "HEAD"), "main")
-        self.assertEqual(git(root, "log", "-1", "--format=%s"), "Merge pull request #1")
         self.assertEqual(self.client.get(f"/api/apps/{id}").json()["branch"], "main")
 
+    def test_a_remote_that_refuses_the_refs_is_a_400_with_a_reason(self):
+        from app.repositories.workspace.source import get_registry
 
-class SyncWithoutAccessTest(ApiCase):
-    def test_a_fetch_the_host_refuses_is_a_400_with_a_reason(self):
         id = self.add_app()
-        root = self.workspaces / id
-        git(root, "remote", "set-url", "origin", "https://github.com/acme/private.git")
+        registry = get_registry()
+        entry = registry.get(id)
+        entry.url = "https://github.com/acme/private.git"
+        registry.register(entry)
 
         res = self.client.post(f"/api/apps/{id}/sync")
 
         self.assertEqual(res.status_code, 400, res.text)
         self.assertIn("code host", res.json()["detail"])
+
+
+def shown(remote: Path, path: str) -> str:
+    return git(remote, "show", f"main:{path}")

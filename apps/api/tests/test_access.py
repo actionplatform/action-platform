@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import unittest
 
-from action_platform.runtime.settings import settings
 from action_platform.testing.fixtures import TempCase, git
 from app.repositories.base import DirectoryError
 from tests.support import (
@@ -319,8 +318,6 @@ class AppsTest(GateCase):
         self.assertIsNotNone(listed[0]["apps"][0]["last_synced_at"])
 
     def test_get_routes_clone_with_the_organizations_credentials(self):
-        import shutil
-
         from action_platform.core.flow.local import git as core_git
         from action_platform.core.flow.local.repository import Repository
         from app.core.db.models import App, OrganizationSetting, SourceHost
@@ -354,7 +351,9 @@ class AppsTest(GateCase):
             return original(url, path, *args, **kwargs)
 
         self.patch(Repository, "clone", staticmethod(spy))
-        shutil.rmtree(settings.workspaces.root / registry_id, ignore_errors=True)
+        from app.repositories.workspace.snapshots import SnapshotStore
+
+        SnapshotStore(self.app.state.db).delete(registry_id)
 
         res = self.client.get(f"/api/v1/apps/{registry_id}", headers=self.h())
 

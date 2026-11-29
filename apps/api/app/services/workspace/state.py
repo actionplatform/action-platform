@@ -6,25 +6,23 @@ from action_platform.core.flow.local.repository import Repository
 from action_platform.core.release.release import STABLE_BRANCHES
 from action_platform.core.wiring import wired
 from app.repositories.workspace.registry import Registry
-from app.services.workspace.checkout import Workspaces
 
 
 class GitStateService:
+    """What a checkout's git says: the git-flow audit, commits, tags, releases and branches."""
+
     def __init__(self, registry: Registry) -> None:
         self.registry = registry
 
-    def _root(self, id: str) -> Path:
-        return Workspaces(self.registry).checkout(id)[1]
-
-    def gitflow(self, id: str) -> dict:
-        report = wired.gitflow(self._root(id)).audit()
+    def gitflow(self, root: Path) -> dict:
+        report = wired.gitflow(root).audit()
         data = asdict(report)
         data["ok"] = report.ok
 
         return data
 
-    def commits(self, id: str, limit: int) -> list[dict]:
-        out = Repository(self._root(id)).run(
+    def commits(self, root: Path, limit: int) -> list[dict]:
+        out = Repository(root).run(
             ["log", f"-{limit}", "--format=%h%x1f%s%x1f%an%x1f%ad", "--date=short"]
         )
 
@@ -40,11 +38,11 @@ class GitStateService:
             if line
         ]
 
-    def tags(self, id: str) -> list[str]:
-        return list(reversed(Repository(self._root(id)).tags()))
+    def tags(self, root: Path) -> list[str]:
+        return list(reversed(Repository(root).tags()))
 
-    def releases(self, id: str) -> list[dict]:
-        out = Repository(self._root(id)).run(
+    def releases(self, root: Path) -> list[dict]:
+        out = Repository(root).run(
             [
                 "for-each-ref",
                 "--sort=-creatordate",
@@ -71,8 +69,8 @@ class GitStateService:
 
         return releases
 
-    def branches(self, id: str) -> list[dict]:
-        out = Repository(self._root(id)).run(
+    def branches(self, root: Path) -> list[dict]:
+        out = Repository(root).run(
             [
                 "for-each-ref",
                 "--sort=-committerdate",

@@ -209,37 +209,10 @@ class InstallPlatformTest(ApiCase):
             ".gitlab-ci.yml", self.client.get(f"/api/apps/{id}/changes").json()["files"]
         )
 
-    def test_a_clone_that_lost_its_manifest_gets_it_back_on_the_next_request(self):
-        from action_platform.testing.fixtures import template_repo
-
-        self.setenv(
-            "ACTION_PLATFORM_TEMPLATES", str(template_repo(self.tmp_path / "official"))
-        )
-        bare = self.tmp_path / "legacy"
-        bare.mkdir()
-        (bare / "pyproject.toml").write_text(
-            '[project]\nname = "legacy"\n', encoding="utf-8"
-        )
-        git(bare, "init", "-q", "-b", "main")
-        git(bare, "add", "-A")
-        git(bare, "commit", "-q", "-m", "chore: legacy")
-        id = self.client.post(
-            "/api/apps",
-            json={"url": bare.as_uri(), "install": {"type": "web", "ci": "github"}},
-        ).json()["id"]
-        (self.workspaces / id / "platform.toml").unlink()
-
-        res = self.client.get(f"/api/apps/{id}/manifest")
-
-        self.assertEqual(res.status_code, 200, res.text)
-        self.assertIn("[project]", res.json()["content"])
-        self.assertTrue((self.workspaces / id / "platform.toml").exists())
-
 
 class IdentityWithoutTokenTest(ApiCase):
     def test_a_local_commit_carries_the_organization_identity(self):
         id = self.add_app(on_main=False)
-        root = self.workspaces / id
         manifest = self.client.get(f"/api/apps/{id}/manifest").json()["content"]
         self.client.put(
             f"/api/apps/{id}/manifest",
@@ -260,7 +233,8 @@ class IdentityWithoutTokenTest(ApiCase):
 
         self.assertEqual(res.status_code, 201, res.text)
         self.assertEqual(
-            git(root, "log", "-1", "--format=%an <%ae>"), "Ada <ada@example.com>"
+            git(self.repo, "log", "-1", "--format=%an <%ae>", "feature/1"),
+            "Ada <ada@example.com>",
         )
 
 

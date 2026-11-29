@@ -34,12 +34,10 @@ class Case(TempCase):
             id="app1",
             name="demo",
             url=str(origin),
-            path=str(self.clone),
             default_branch="main",
         )
         self.registry = mock.Mock(drafts=None)
         self.registry.get.return_value = entry
-        self.registry.workspaces = self.clone.parent
 
     def commit(self, name: str, text: str | None, message: str) -> None:
         path = self.work / name

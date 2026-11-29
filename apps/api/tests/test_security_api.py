@@ -381,19 +381,13 @@ class FixPromptTest(SecurityCase):
         self.assertNotIn("### 2.", text)
 
     def test_the_integration_branch_is_develop_when_the_repo_has_it(self):
-        from app.core.db.models import AppSnapshot
+        from app.repositories.workspace.snapshots import SnapshotStore
 
         self.prepared()
 
-        with self.app.state.db.session() as s:
-            s.add(
-                AppSnapshot(
-                    registry_id=self.registry_id,
-                    data=json.dumps(
-                        {"branches": [{"name": "develop"}, {"name": "main"}]}
-                    ),
-                )
-            )
+        SnapshotStore(self.app.state.db).set(
+            self.registry_id, {"branches": [{"name": "develop"}, {"name": "main"}]}
+        )
 
         text = self.prompt().text
 

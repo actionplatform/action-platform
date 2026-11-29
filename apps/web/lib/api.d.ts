@@ -3521,7 +3521,6 @@ export interface components {
             id: string;
             name: string;
             url: string;
-            path: string;
             default_branch: string;
             installed?: string[] | null;
             report?: components["schemas"]["InstallReport"] | null;
@@ -4401,7 +4400,6 @@ export interface components {
         InitResult: {
             id: string;
             name: string;
-            path: string;
             url: string;
             template: string;
             cloud?: string | null;

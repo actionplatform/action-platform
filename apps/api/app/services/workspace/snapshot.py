@@ -1,8 +1,9 @@
-"""What the app pages show, read from a row instead of a clone: taken from the workspace after every change the platform makes, and on first sight."""
+"""What the app pages show, read from a row instead of a clone: taken from a checkout made for it, after every change the platform makes and on first sight, when the host cannot answer."""
 
 from __future__ import annotations
 
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
@@ -11,6 +12,7 @@ from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.snapshots import SnapshotStore
 from app.services.workspace import git_auth as auth
+from app.services.workspace.checkout import Workspaces
 from app.services.workspace.facts import AppFacts
 from app.services.workspace.remote_snapshot import COMMITS, from_host
 from app.services.workspace.state import GitStateService
@@ -23,20 +25,23 @@ class SnapshotService:
         self.store = SnapshotStore(registry.store.database)
         self.state = GitStateService(registry)
 
-    def take(self, id: str) -> dict:
-        """Read everything from the clone once and keep it."""
+    def take(self, id: str, root: Path | None = None) -> dict:
+        """Read everything from `root`, or from one checkout made for it, and keep it."""
+        if root is None:
+            with Workspaces(self.registry).scratch(id) as (_, checkout):
+                return self.take(id, checkout)
+
         facts = AppFacts(self.registry, self.configs)
-        detail = facts.detail(id)
-        manifest = facts.manifest(id)
         data = {
-            "detail": detail,
-            "gitflow": self.state.gitflow(id),
-            "commits": self.state.commits(id, COMMITS),
-            "branches": self.state.branches(id),
-            "tags": self.state.tags(id),
-            "releases": self.state.releases(id),
-            "manifest": manifest,
+            "detail": facts.detail(id, root),
+            "gitflow": self.state.gitflow(root),
+            "commits": self.state.commits(root, COMMITS),
+            "branches": self.state.branches(root),
+            "tags": self.state.tags(root),
+            "releases": self.state.releases(root),
+            "manifest": facts.manifest(id, root),
         }
+
         self.store.set(id, data)
 
         return data

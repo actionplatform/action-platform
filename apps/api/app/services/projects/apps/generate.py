@@ -1,8 +1,10 @@
-"""Creating an app from a template: generated, pushed to the code host, registered."""
+"""Creating an app from a template: generated in a temporary folder, pushed to the code host, registered; the folder is deleted."""
 
 from __future__ import annotations
 
 import shutil
+import tempfile
+from pathlib import Path
 
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.flow.protection import enforce_by_default
@@ -30,8 +32,7 @@ class AppScaffolding(AppsBase):
             )
 
         identity.check(body.license, creds.kind)
-        staging = self.registry.workspaces / f".init-{id}"
-        staging.mkdir(parents=True, exist_ok=True)
+        staging = Path(tempfile.mkdtemp(prefix=f"ap-init-{id}-"))
 
         owner = body.github_owner or creds.owner
         extra = {
@@ -56,36 +57,28 @@ class AppScaffolding(AppsBase):
                 wired.scaffolder().apply_cloud(repo, m.cloud(body.cloud), generated)
 
             slug = generated.name
-            path = self.registry.workspaces / id
-            generated.rename(path)
+            write_source_host(
+                generated / CONFIG_FILE,
+                creds.kind,
+                f"{owner or 'me'}/{slug}",
+                creds.base_url,
+            )
+            enforce_by_default(generated / CONFIG_FILE)
+
+            with auth.git_auth(creds):
+                url = wired.scaffolder().push(
+                    generated, private=body.private, credentials=creds
+                )
         finally:
             shutil.rmtree(staging, ignore_errors=True)
 
-        write_source_host(
-            path / CONFIG_FILE,
-            creds.kind,
-            f"{owner or 'me'}/{slug}",
-            creds.base_url,
-        )
-        enforce_by_default(path / CONFIG_FILE)
-
-        try:
-            with auth.git_auth(creds):
-                url = wired.scaffolder().push(
-                    path, private=body.private, credentials=creds
-                )
-        except Exception:
-            shutil.rmtree(path, ignore_errors=True)
-            raise
-
         entry = self.registry.register(
-            Entry(id=id, name=slug, url=url, path=str(path), default_branch="main")
+            Entry(id=id, name=slug, url=url, default_branch="main")
         )
 
         return {
             "id": entry.id,
             "name": entry.name,
-            "path": entry.path,
             "url": url,
             "template": leaf.directory,
             "cloud": body.cloud,

@@ -1,11 +1,9 @@
 """Which apps (git repositories) the API manages.
 
-Each entry is a git URL plus the branch the app is checked out on. The clone
-itself is disposable: it lives under a temporary directory
-(`AP_WORKSPACES`, default the system temp dir) and is rebuilt from the URL
-and brought level with the remote whenever a request needs it — no instance
-or worker keeps state on disk. Edits not committed yet live in the `draft`
-table, not in the clone.
+Each entry is a git URL plus the branch the app is on. Nothing is kept on
+disk: an operation that needs the files reads them from the code host, or
+clones the repository into a temporary folder it deletes after. Edits not
+committed yet live in the `draft` table.
 
 Entries live in the database (`registry` table), so every instance and
 worker sees the same apps. An `apps.json` under the home from older
@@ -16,7 +14,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
@@ -24,7 +21,6 @@ from sqlalchemy import select
 from ulid import ULID
 
 from action_platform.core.exception import ActionPlatformError
-from action_platform.runtime.settings import settings
 from app.core.db.models import RegistryEntry
 from app.core.shared.urls import GitUrl
 
@@ -81,7 +77,6 @@ class Entry:
     id: str
     name: str
     url: str
-    path: str
     default_branch: str = ""
     branch: str = ""
 
@@ -145,7 +140,6 @@ class Registry:
     def __init__(self, store: DbStore, drafts=None, root: Path | None = None) -> None:
         self.root = root or home()
         self.file = self.root / "apps.json"
-        self.workspaces = settings.workspaces.root
         self.store = store
         self.drafts = drafts
 
@@ -154,7 +148,6 @@ class Registry:
             id=row["id"],
             name=row["name"],
             url=row.get("url", ""),
-            path=str(self.workspaces / row["id"]),
             default_branch=row.get("default_branch", ""),
             branch=row.get("branch", ""),
         )
@@ -163,9 +156,7 @@ class Registry:
         return [self._entry(row) for row in self.store.rows()]
 
     def _put(self, entry: Entry) -> None:
-        row = asdict(entry)
-        row.pop("path")
-        self.store.put(row)
+        self.store.put(asdict(entry))
 
     def adopt_file(self) -> list[str]:
         """An `apps.json` from before the registry lived in the database is imported once, ids kept, then renamed so it is never read again."""
@@ -227,14 +218,7 @@ class Registry:
 
     def remove(self, id: str) -> None:
         entry = self.get(id)
-        self.store.delete(id)
-
-        path = Path(entry.path)
-
-        if not path.is_symlink() and path.resolve().is_relative_to(
-            self.workspaces.resolve()
-        ):
-            shutil.rmtree(path, ignore_errors=True)
+        self.store.delete(entry.id)
 
 
 def name_from_url(url: str) -> str:

@@ -1,13 +1,14 @@
-"""A disposable clone per app: rebuilt from the remote when missing, brought level with it before every use, with the app's pending edits written on top.
+"""An app's repository checked out for one operation: cloned from the remote into a temporary folder, on the branch the app is on, with its pending edits written on top, and deleted when the operation ends.
 
-Nothing survives here that is not on the remote or in the database, so any
-API instance or worker can serve any app from an empty disk.
+Nothing is kept on disk between operations: the remote and the database hold
+everything, so any API instance or worker serves any app from an empty disk.
 """
 
 import shutil
 import subprocess
-import threading
-import time
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 from action_platform.core.exception import ActionPlatformError
@@ -17,20 +18,14 @@ from action_platform.core.flow.local.git import (
     check_remote_url,
     credential_scope_problem,
 )
-from action_platform.core.flow.local.repository import (
-    Repository,
-    SyncError,
-    _fetch_problem,
-)
+from action_platform.core.flow.local.repository import Repository
 from action_platform.core.scaffold.installer import InstallError, install
-from action_platform.runtime.settings import settings
 from app.core.errors import Gone, Upstream
 from app.core.shared.urls import GitUrl
 from app.repositories.workspace.registry import (
     Entry,
     MissingManifest,
     Registry,
-    UnsafeWorkspace,
     check_workspace,
     name_from_url,
 )
@@ -75,43 +70,14 @@ def clone_problem(url: str, stderr: str) -> str:
     return f"clone failed: {text.splitlines()[-1] if text else url}"
 
 
-class Clones:
-    """Per-process bookkeeping of the clones on disk: one lock per app, and when each was last leveled with its remote."""
-
-    def __init__(self) -> None:
-        self.locks: dict[str, threading.Lock] = {}
-        self.guard = threading.Lock()
-        self.fresh: dict[str, float] = {}
-
-    def lock(self, id: str) -> threading.Lock:
-        with self.guard:
-            return self.locks.setdefault(id, threading.Lock())
-
-    def leveled(self, id: str) -> None:
-        self.fresh[id] = time.monotonic()
-
-    def stale(self, id: str, ttl: float) -> bool:
-        return time.monotonic() - self.fresh.get(id, 0) > ttl
-
-    def forget(self, id: str) -> None:
-        with self.guard:
-            self.locks.pop(id, None)
-            self.fresh.pop(id, None)
-
-
-CLONES = Clones()
-
-
 class Workspaces:
-    def __init__(self, registry: Registry, ttl: float | None = None) -> None:
+    def __init__(self, registry: Registry) -> None:
         self.registry = registry
-        self.ttl = settings.workspaces.ttl if ttl is None else ttl
-        self.clones = CLONES
 
     def adopt(
         self, url: str, name: str | None = None, require_manifest: bool = True
     ) -> Entry:
-        """Bring a repository in: validate the url, clone it into a workspace, check the clone, register the entry. An already registered url answers its entry."""
+        """Bring a repository in: validate the url, check a temporary clone of it, register the entry. An already registered url answers its entry."""
         url = url.strip()
 
         if not url or any(c.isspace() for c in url):
@@ -127,145 +93,71 @@ class Workspaces:
         if known is not None:
             return known
 
-        id = self.registry.new_id()
-        path = self.registry.workspaces / id
-        path.parent.mkdir(parents=True, exist_ok=True)
+        with _cloned(url) as repo:
+            check_workspace(repo.path)
 
-        try:
-            repo = Repository.clone(url, path)
-        except subprocess.CalledProcessError as e:
-            raise ActionPlatformError(clone_problem(url, e.stderr or "")) from e
+            if require_manifest and not (repo.path / CONFIG_FILE).exists():
+                raise MissingManifest(
+                    f"{CONFIG_FILE} not found in {url} — install the platform on it first"
+                )
 
-        try:
-            check_workspace(path)
-        except UnsafeWorkspace:
-            shutil.rmtree(path, ignore_errors=True)
-            raise
-
-        if require_manifest and not (path / CONFIG_FILE).exists():
-            shutil.rmtree(path, ignore_errors=True)
-
-            raise MissingManifest(
-                f"{CONFIG_FILE} not found in {url} — install the platform on it first"
-            )
+            branch = repo.branch
 
         return self.registry.register(
             Entry(
-                id=id,
+                id=self.registry.new_id(),
                 name=name or name_from_url(url),
                 url=url,
-                path=str(path),
-                default_branch=repo.branch,
+                default_branch=branch,
             )
         )
 
-    def checkout(self, id: str, fresh: bool = False) -> tuple[Entry, Path]:
-        """The app's clone on the branch it is checked out on, level with the remote, drafts applied."""
+    @contextmanager
+    def scratch(self, id: str, ensure: bool = True) -> Iterator[tuple[Entry, Path]]:
+        """The app's repository on the branch it is on, with its pending edits written on top, in a temporary folder deleted when the block ends; `ensure` puts back the platform files a branch lacks."""
         entry = self.registry.get(id)
-        root = Path(entry.path)
 
-        with self.clones.lock(id):
-            if not root.is_dir():
-                self._clone(entry, root)
-                self.clones.forget(id)
-
-            repo = Repository(root)
-            leveled = fresh or self.clones.stale(id, self.ttl)
-
-            if leveled:
-                self._level(repo, entry)
-                self.clones.leveled(id)
-
-            installed = self.ensure_platform(entry, root)
-
-            if self.registry.drafts is not None:
-                drafted = self.registry.drafts.overlay(id, root)
-
-                if installed or (leveled and drafted):
-                    self.registry.drafts.capture(id, root)
-
-        return entry, root
-
-    def clone_missing(self, entry: Entry) -> Path:
-        """The clone of `entry`, made when this process has none, neither levelled nor installed on."""
-        root = Path(entry.path)
-
-        with self.clones.lock(entry.id):
-            if not root.is_dir():
-                self._clone(entry, root)
-                self.clones.forget(entry.id)
-
-        return root
-
-    def refresh(self, id: str) -> tuple[Entry, Path]:
-        return self.checkout(id, fresh=True)
-
-    def drop(self, id: str, root: Path) -> None:
-        self.clones.forget(id)
-
-        if not root.is_symlink() and root.resolve().is_relative_to(
-            self.registry.workspaces.resolve()
-        ):
-            shutil.rmtree(root, ignore_errors=True)
-
-    def _clone(self, entry: Entry, root: Path) -> None:
         if not entry.url:
             raise Gone(f"{entry.name} has no remote to clone from")
 
-        root.parent.mkdir(parents=True, exist_ok=True)
+        with _cloned(entry.url, upstream=f"clone of {entry.name} failed") as repo:
+            self._on_branch(repo, entry)
+            check_workspace(repo.path)
+            installed = self.ensure_platform(entry, repo.path) if ensure else []
 
-        try:
-            Repository.clone(entry.url, root)
-        except subprocess.CalledProcessError as e:
-            shutil.rmtree(root, ignore_errors=True)
+            if self.registry.drafts is not None:
+                self.registry.drafts.overlay(id, repo.path)
 
-            raise Upstream(
-                f"clone of {entry.name} failed: {(e.stderr or '').strip() or entry.url}",
-            ) from e
+                if installed:
+                    self.registry.drafts.capture(id, repo.path)
 
-        try:
-            check_workspace(root)
-        except UnsafeWorkspace:
-            shutil.rmtree(root, ignore_errors=True)
-            raise
+            yield entry, repo.path
 
-    def _level(self, repo: Repository, entry: Entry) -> None:
-        """Discard whatever the clone has and match the remote branch the app is on; the draft is the only local state, and it is written back afterwards."""
+    def _on_branch(self, repo: Repository, entry: Entry) -> None:
+        """Check out the branch the app is on; one gone from the remote falls back to its default branch, which the entry then records."""
         branch = entry.checked_out
-
-        try:
-            repo.run(["fetch", "--quiet", "--prune", "--force", "--tags", "origin"])
-        except subprocess.CalledProcessError as e:
-            raise SyncError(_fetch_problem(e.stderr or "")) from e
-
-        repo.reset_hard()
-        repo.clean()
 
         if not repo.tracking_branch_exists(branch):
             fallback = self.remote_default(repo, entry.default_branch)
 
-            if fallback and fallback != branch:
+            if not fallback:
+                raise Gone(
+                    f"branch {branch} no longer exists on the remote of {entry.name}"
+                )
+
+            if fallback != branch:
                 entry.default_branch = fallback
                 entry.branch = ""
                 self.registry.register(entry)
                 branch = fallback
 
-        if repo.tracking_branch_exists(branch):
+        if repo.branch != branch:
             repo.run(["checkout", "-q", "-B", branch, f"origin/{branch}"])
             repo.run(["branch", "-q", f"--set-upstream-to=origin/{branch}", branch])
-        elif repo.local_branch_exists(branch):
-            repo.run(["checkout", "-q", branch])
-        else:
-            raise SyncError(
-                f"branch {branch} no longer exists on the remote of {entry.name}"
-            )
-
-        check_workspace(Path(repo.path))
 
     @staticmethod
     def remote_default(repo: Repository, known: str) -> str:
         """The branch the remote points HEAD at, else the first of the known default, main and master that exists there."""
-        repo.attempt(["remote", "set-head", "origin", "--auto"])
         head = repo.attempt(
             ["symbolic-ref", "-q", "refs/remotes/origin/HEAD"]
         ).stdout.strip()
@@ -283,18 +175,9 @@ class Workspaces:
 
     @staticmethod
     def ensure_platform(entry: Entry, root: Path) -> list[str]:
-        """A clone that lost `platform.toml` (a branch from before the platform) gets it back, uncommitted — the manifest of the default branch when the repository has one, else a fresh install — so the app never shows an error for something the platform can fix itself."""
+        """A branch without `platform.toml` (from before the platform) gets the platform files back, uncommitted, so the app never shows an error for something the platform can fix itself."""
         if (root / CONFIG_FILE).exists() or not (root / ".git").exists():
             return []
-
-        shown = Repository(root).attempt(
-            ["show", f"origin/{entry.default_branch}:{CONFIG_FILE}"]
-        )
-
-        if shown.returncode == 0 and shown.stdout.strip():
-            (root / CONFIG_FILE).write_text(shown.stdout, encoding="utf-8")
-
-            return [CONFIG_FILE]
 
         try:
             plan = install(root, type_="web", name=entry.name)
@@ -307,3 +190,22 @@ class Workspaces:
                 )
 
         return plan.created
+
+
+@contextmanager
+def _cloned(url: str, upstream: str | None = None) -> Iterator[Repository]:
+    """`url` cloned without its blobs into a temporary folder, deleted when the block ends; a refused clone says what to fix, as `Upstream` when `upstream` prefixes it."""
+    folder = Path(tempfile.mkdtemp(prefix="ap-workspace-"))
+
+    try:
+        try:
+            repo = Repository.clone(url, folder / "repo", blobless=True)
+        except subprocess.CalledProcessError as e:
+            if upstream:
+                raise Upstream(f"{upstream}: {(e.stderr or '').strip() or url}") from e
+
+            raise ActionPlatformError(clone_problem(url, e.stderr or "")) from e
+
+        yield repo
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
