@@ -6,7 +6,7 @@ from app.core.db.models.ai_fix import AiFixRun
 from app.core.db.models.auth import Account, DeviceCode, Session, User, Verification
 from app.core.db.models.base import KEY, SHORT, Base, now
 from app.core.db.models.ci import CiHost, CiRun
-from app.core.db.models.configuration import AppConfig, AppSnapshot
+from app.core.db.models.configuration import AppConfig, AppSnapshot, ChangeRun
 from app.core.db.models.deployments import (
     Deployment,
     DeploymentEvent,
@@ -69,6 +69,7 @@ __all__ = [
     "AppConfig",
     "AppProtection",
     "AppSnapshot",
+    "ChangeRun",
     "CiHost",
     "CiRun",
     "Deployment",

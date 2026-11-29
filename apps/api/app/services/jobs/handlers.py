@@ -42,6 +42,8 @@ from app.services.ai import AiTasks
 from app.services.ai_fix import AiFix
 from app.services.ai_fix.watch import AiFixWatch
 from app.services.ci import CiService
+from app.services.configuration.change_flow import ChangeFlow
+from app.services.configuration.change_runs import ChangeRunWatch
 from app.services.deployments import (
     AppCiRunners,
     AppHostCredentials,
@@ -207,7 +209,11 @@ class JobHandlers:
         queue = JobQueue(self.database)
         done = SyncSweep(self.database, queue).run()
 
-        return {**done, "ai_fix_checks": AiFixWatch(self.database, queue).sweep()}
+        return {
+            **done,
+            "ai_fix_checks": AiFixWatch(self.database, queue).sweep(),
+            "change_run_checks": ChangeRunWatch(self.database, queue).sweep(),
+        }
 
     def _host_credentials(self, ctx: JobContext) -> SourceCredentials | None:
         """The app's source host token, for jobs nobody signed — a webhook's sync, a deploy or a tear-down whose clone is gone."""
@@ -872,6 +878,16 @@ class JobHandlers:
             dict(body.get("overrides") or {}),
         )
 
+    def change_run(self, payload: dict[str, Any]) -> Any:
+        """A change run's start, or a check of one waiting on CI, a release or a deploy."""
+        return ChangeFlow(
+            self.database,
+            self.sealer,
+            self.registry,
+            JobQueue(self.database),
+            self.configs,
+        ).run(payload)
+
     def ai_task(self, payload: dict[str, Any]) -> Any:
         """One AI task on one app: a proposal stored for review, never a change to the repository."""
         return AiTasks(self.database, self.sealer, self.registry).run(payload)
@@ -909,3 +925,4 @@ register("ai_fix", lambda s: JobHandlers.of(s).ai_fix)
 register("connection_check", lambda s: JobHandlers.of(s).connection_check)
 register("connection_sweep", lambda s: JobHandlers.of(s).connection_sweep)
 register("ai_task", lambda s: JobHandlers.of(s).ai_task)
+register("change_run", lambda s: JobHandlers.of(s).change_run)
