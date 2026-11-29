@@ -88,13 +88,15 @@ The home of an organization: four counters — apps, deployments today (and how 
 Lead time, its stages and the pull requests with review come from the review data each sync reads from the code host (GitHub, GitLab, Bitbucket): when each pull request's first commit was written, when someone other than its author first reviewed it and whether anyone approved it. Until a pull request merged in the period has been read, those figures say *Collecting since* and the date the platform started collecting, never a number.
 ## Projects
 
-The organization's projects: search, sort, **Import** ([Import](#import)) and **New project**. A card shows the project's apps and team, with a menu to open the project, assign a team or delete it; the list holds only the projects you can see. **New project** picks the team that owns it: an owner or admin picks any team or none, a member only a team they maintain. A member in no team sees *You are not in a team yet* instead of the list. A project being torn down on the cloud says *Tearing down* until it is gone.
+The organization's projects: search, sort, **Import** ([Import](#import)) and **New project**. A card shows the project's apps and team, with a menu to open the project, assign a team, move its apps or delete it; the list holds only the projects you can see. **New project** picks the team that owns it: an owner or admin picks any team or none, a member only a team they maintain. A member in no team sees *You are not in a team yet* instead of the list. A project being torn down on the cloud says *Tearing down* until it is gone.
 
 ### The project page
 
 Tabs: **Apps**, **Security**, and the [Dashboard](#dashboard)'s **Overview**, **Delivery** and **Risk** over this project alone (`/projects/<id>/insights?tab=risk&period=30`).
 
 *Owned by team X* names the team that owns the project; a project with no team tells an owner or admin to assign one. A table of the project's apps: name, type, language, branch, version and repository, with a remove action per row for who may manage the project. Buttons follow your permissions on this project, which come from your role in its team. The header has **Adoption**, which opens the install pull requests for many apps at once ([Adoption](#adoption)), **Settings** and **New app**, which opens the wizard; the New app page also takes a git URL under *Add an existing repository*.
+
+**Move apps…** in a card's menu shows when the project has apps, you may manage it and at least one other project you manage exists. The dialog, *Move apps out of <project>*, lists the project's apps as checkboxes and a **Target project** select; **Move app** (**Move N apps** for several) moves them all or none ([Moving an app](#moving-an-app)), shows a refusal in the dialog and refreshes the list.
 
 **Settings** (`project.manage`) has two panels: **Team**, with **Assign to team**, and **Danger zone**, with **Delete project** ([Deleting](#deleting)).
 
@@ -188,7 +190,7 @@ The dialog shows the run's timeline — Analyzing → PR #N opened (Working on P
 
 ### Activity
 
-What happened to the app, newest first, the same events as the organization's [activity](#dashboard) for this app alone. Nothing is opened or started from here. Filters: **All**, **Releases** and **Deployments** (the latest fifty events of the kind), and **Branch protection**: the rules applied on the code host, a drift put back by the hourly check (what differed and, when the host says, who changed it) or a refusal with its reason. CI runs are on [Pipelines](#pipelines); the page links there.
+What happened to the app, newest first, the same events as the organization's [activity](#dashboard) for this app alone. Nothing is opened or started from here. Filters: **All**, **Releases** and **Deployments** (the latest fifty events of the kind), and **Branch protection**: the rules applied on the code host, a drift put back by the hourly check (what differed and, when the host says, who changed it) or a refusal with its reason. Under **All**, a move between projects reads *Moved from X to Y* with who moved it. CI runs are on [Pipelines](#pipelines); the page links there.
 
 ### Settings
 
@@ -203,9 +205,15 @@ One page with four tabs at the top — **Git** (`?tab=git`), **Deploy** (`?tab=d
 
 A deploy always lands on a **scope**: a named destination of the app with a kind (`web`, `job`, `worker`, `static`, `library`) and a criticality (`test`, `low`, `medium`, `high`, `critical`). No scope, no deploy — an app starts with none. The page lists the app's scopes — name, kind, criticality, what each accepts; **New scope** opens its own page: Name, Kind, Criticality (a switch with the definition of each level). A scope's menu edits or deletes it (refused while a deploy to it is running). Criticality decides which releases a scope takes: `test` and `low` take candidates, stable and hotfix releases; `medium` and above take stable and hotfix. Where the release goes — target, region, credentials — stays in Settings › Deploy. The model: [scopes](concept_scopes.md).
 
+### Moving an app
+
+**Move to project…** in the app header's **More actions** (…) menu moves the app into another project of the same organization. It shows with `project.manage` on the app's project when at least one other project qualifies: the organization's other projects where you have `project.manage`, not being torn down. The dialog, *Move <app> to another project*, has a **Target project** select; **Move app** stays disabled until one is picked, says *Moving…* while it runs, shows the platform's refusal in the dialog, and on success opens the app under its new project (`/projects/<target>/apps/<app>`).
+
+Only the project changes: the app keeps its id, registry id, scopes, deployments, releases, readiness, jobs and logs, vulnerability scans, CI link, code host, protection, adoption state and pending edits. Nothing is cloned and `platform.toml` is not checked. It needs `project.manage` on both projects — an owner or admin anywhere, a maintainer only between projects owned by teams they maintain — and both in one organization. The move shows in the app's [Activity](#activity) (*Moved from X to Y*, with who moved it). The app follows the target project's team: whoever cannot see that project no longer sees the app.
+
 ### Deleting
 
-Deleting an app or a project removes it from the platform. The dialog asks for the name and offers:
+Deleting an app or a project removes it from the platform. The app's dialog first lists, under *Removing this app loses:*, what goes with it — its scopes, deployments, readiness checks, vulnerability scans, jobs and logs, CI link, code host, protection settings, adoption state and pending edits, each that it has — and warns, when the repository has no `platform.toml`, that *this app can't be registered again without installing the platform on the repository*; to reorganize without losing any of it, [move the app](#moving-an-app). The dialog asks for the name and offers:
 
 - **Delete repository on GitHub** (GitLab, Bitbucket) — deleted on the host first; when the host refuses, nothing is removed and the dialog says why. Branches, tags, releases and pull requests go with it; it cannot be undone.
 - **Also tear down `<target>`** (app) / **Delete stacks on the cloud** (project) — the stacks are deleted through the target first, then the app or project leaves the platform; a failure leaves it in place with the error on Deployments.
