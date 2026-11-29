@@ -306,15 +306,35 @@ typing_extensions = {version = ">=4.16.0", markers = "python_version < \"3.15\""
 trio = ["trio (>=0.32.0)"]
 
 [[package]]
+name = "apx-aws-amplify"
+version = "1.0.0"
+description = "AWS Amplify Hosting for Action Platform: the aws/amplify deploy target, built on the platform and published as a manual deployment per scope."
+optional = false
+python-versions = ">=3.11"
+groups = ["main"]
+files = [
+    {file = "apx_aws_amplify-1.0.0-py3-none-any.whl", hash = "sha256:aade28e77f283a3b0175e6be3b1e839f6570e94fb1230b37a60fc9c2a8b720a1"},
+    {file = "apx_aws_amplify-1.0.0.tar.gz", hash = "sha256:efeb4aee1f40e924f891ea2dad90bbfca792594cbf8b8e025f79e2ccc0fb4aa4"},
+]
+
+[package.dependencies]
+action-platform = ">=0.53.0"
+apx-aws-lambda = ">=1.8.0"
+pyyaml = ">=6"
+
+[package.extras]
+dev = ["pytest (>=8)", "ruff (>=0.6)"]
+
+[[package]]
 name = "apx-aws-lambda"
-version = "1.7.1"
+version = "1.9.0"
 description = "AWS Lambda for Action Platform: the aws/lambda deploy target (SAM) with its overlay, and tools to read stacks and functions."
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "apx_aws_lambda-1.7.1-py3-none-any.whl", hash = "sha256:5a2de5b00a04be8f35fc44d3a49397d238945939aec9191143cd31ee68fed723"},
-    {file = "apx_aws_lambda-1.7.1.tar.gz", hash = "sha256:2357aeeefe4672ede6edb195c2b08b62e8d2ea4bb758953fdbbe1eb351cbd690"},
+    {file = "apx_aws_lambda-1.9.0-py3-none-any.whl", hash = "sha256:05eec5f217c65f020c90547ad480cbec053d0d5f17bea40ed44cc77632c13e9d"},
+    {file = "apx_aws_lambda-1.9.0.tar.gz", hash = "sha256:751b7131b5121d73c75d5d24d19c79d6210b0d04402e11ba3a78b792570306f3"},
 ]
 
 [package.dependencies]
@@ -363,14 +383,14 @@ dev = ["action-platform[mcp]", "pytest (>=8)", "ruff (>=0.6)"]
 
 [[package]]
 name = "apx-sentry"
-version = "0.2.0"
+version = "0.2.1"
 description = "Sentry for Action Platform: organization and team access, and read-only tools for a release's new issues and the errors after a deploy."
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "apx_sentry-0.2.0-py3-none-any.whl", hash = "sha256:c38d24734f71cd8dd3353f48ecc19d1d05e7deeb0728b55775733c645a0f754b"},
-    {file = "apx_sentry-0.2.0.tar.gz", hash = "sha256:38afa44d43b3767151550a490fa39c365c022b4c24b69b614492d3c690850a8e"},
+    {file = "apx_sentry-0.2.1-py3-none-any.whl", hash = "sha256:f6504505711ced8d1a67c79051709fdc0c51e772f451f3c1ea28a903c6a2c811"},
+    {file = "apx_sentry-0.2.1.tar.gz", hash = "sha256:7787824495f1791d6ab24799e71189d8c13577a84443da44d210cb924e63de8c"},
 ]
 
 [package.dependencies]
@@ -4572,4 +4592,4 @@ propcache = ">=0.2.1"
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "219684d7e3a74fad39c3857d3de54d84675e20998f15142d530412aafcc3a859"
+content-hash = "cde2ab9911bfa45f7d69d4eea287ac4374c57af79d1d2d523d9e7bebfa439b4b"
