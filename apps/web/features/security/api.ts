@@ -8,6 +8,7 @@ export const security = {
     unwrap(await client.GET("/api/v1/projects/{project_id}/security", { params: { path: root(projectId), query: { filter, page, per_page: perPage } } })),
   apps: async (projectId: string) => unwrap(await client.GET("/api/v1/projects/{project_id}/security/apps", { params: { path: root(projectId) } })),
   trend: async (projectId: string, weeks = 5) => unwrap(await client.GET("/api/v1/projects/{project_id}/security/trend", { params: { path: root(projectId), query: { weeks } } })),
+  scanState: async (projectId: string) => unwrap(await client.GET("/api/v1/projects/{project_id}/security/scan", { params: { path: root(projectId) } })),
   scan: async (projectId: string) => unwrap(await client.POST("/api/v1/projects/{project_id}/security/scan", { params: { path: root(projectId) } })),
   prompt: async (projectId: string, filter: Filter, vuln?: string) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/security/prompt", { params: { path: root(projectId), query: { filter, vuln } }, headers: { Accept: "application/json" } })) as Schemas["FixPromptView"],

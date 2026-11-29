@@ -3,16 +3,22 @@
 import { Check, Circle, CircleDot, ExternalLink, GitMerge, Minus, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import type { Grants } from "@/lib/permissions";
 import type { ChangeRunRow } from "@/lib/v1";
+import { useStatusPoll } from "@/lib/use-poll";
 import { cn } from "@/lib/utils";
-import { mergeChangeRun } from "./actions";
+import { changeRunStatus, mergeChangeRun } from "./actions";
 import { isActive, mergeBlocker, type StageState, timelineOf } from "./change-runs";
 
+const POLL_MS = 10000;
+
+function runSignature(run: ChangeRunRow): string {
+  return JSON.stringify(run);
+}
 const ICON: Record<StageState, typeof Check> = { done: Check, current: CircleDot, stopped: X, skipped: Minus, todo: Circle };
 const STATUS: Record<string, { label: string; tone: "neutral" | "ok" | "bad" | "inverse" }> = {
   queued: { label: "Queued", tone: "neutral" },
@@ -41,11 +47,8 @@ export function ChangeRunCard({ projectId, appId, can, run }: Props) {
   const base = `/projects/${projectId}/apps/${appId}`;
   const merged = stages.some((s) => s.id === "merged" && s.state === "done");
 
-  useEffect(() => {
-    if (!active) return;
-    const timer = setInterval(() => router.refresh(), 10000);
-    return () => clearInterval(timer);
-  }, [active, router]);
+  const read = useCallback(() => changeRunStatus(projectId, appId, run.id), [projectId, appId, run.id]);
+  useStatusPoll({ enabled: active, ms: POLL_MS, read, signature: runSignature, current: runSignature(run) });
 
   useEffect(() => {
     if (!canPlan) return;

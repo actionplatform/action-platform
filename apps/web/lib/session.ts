@@ -21,6 +21,13 @@ export async function requireSession(): Promise<Session> {
   return session;
 }
 
+export async function requireSignedIn(): Promise<Session> {
+  const session = await getSession();
+  if (!session) redirect(await loginUrl());
+
+  return session;
+}
+
 export async function requireOrg(): Promise<{ session: Session; org: Org }> {
   const session = await requireSession();
   const org = session.organization;

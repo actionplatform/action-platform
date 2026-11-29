@@ -4,7 +4,8 @@ import { failed, type Result } from "@/lib/result";
 import { revalidatePath } from "next/cache";
 import { refreshProject } from "@/lib/revalidate";
 import { api, ApiError } from "@/lib/api";
-import { requireOrg } from "@/lib/session";
+import { requireOrg, requireSignedIn } from "@/lib/session";
+import { appsOf } from "@/lib/projects";
 import { v1 } from "@/lib/v1";
 import { projectContext } from "./context-api";
 import type { MoveOut, RemovalOut } from "@/lib/api/projects";
@@ -135,6 +136,20 @@ export async function appRemoval(projectId: string, appId: string): Promise<Resu
   await requireOrg();
   try {
     return { ok: true, data: await v1.appRemoval(projectId, appId) };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+export async function tearingDown(projectId: string | null): Promise<Result<string[]>> {
+  const session = await requireSignedIn();
+  try {
+    if (!projectId) {
+      return { ok: true, data: (await v1.projects(session.organization?.id ?? null)).filter((p) => p.tearing_down).map((p) => p.id) };
+    }
+    const apps = await appsOf(projectId);
+    const tearing = await Promise.all(apps.map(async (a) => ((await v1.jobs(a.registryId, "destroy").catch(() => [])).some((j) => j.status === "queued" || j.status === "running") ? a.id : null)));
+    return { ok: true, data: tearing.filter((id): id is string => id !== null) };
   } catch (e) {
     return failed(e);
   }

@@ -3,8 +3,10 @@
 import { failed, type Result } from "@/lib/result";
 import { refreshProject } from "@/lib/revalidate";
 import { api, type DeployResult, type Rollout } from "@/lib/api";
-import { requireOrg } from "@/lib/session";
+import { requireOrg, requireSignedIn } from "@/lib/session";
 import { v1 } from "@/lib/v1";
+import { rolloutsOf, runRolloutsOf } from "./load";
+import type { RunsStatus, RunStatus } from "./poll";
 import type { Control, DeploymentStep, StrategyDef, StrategySupport, JsonSchema } from "./strategies";
 
 export async function startDeploy(projectId: string, registryId: string, stage: string, dryRun: boolean, version: string, force = false, rollout: Rollout = {}): Promise<Result<{ job: string } | { dryRun: true; rows: DeployResult[] }>> {
@@ -91,6 +93,27 @@ export async function deployFixPrompt(projectId: string, appId: string, deployme
   try {
     const { markdown } = await v1.deploymentPrompt(projectId, appId, deploymentId);
     return { ok: true, data: markdown };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+
+export async function runStatus(projectId: string, appId: string, jobId: string): Promise<Result<RunStatus>> {
+  await requireSignedIn();
+  try {
+    const [job, rollouts] = await Promise.all([v1.job(jobId), rolloutsOf(projectId, appId, jobId)]);
+    return { ok: true, data: { jobStatus: job.status, rollouts } };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+export async function runsStatus(projectId: string, appId: string, registryId: string, page: number, per: number): Promise<Result<RunsStatus>> {
+  await requireSignedIn();
+  try {
+    const [jobs, rollouts] = await Promise.all([v1.jobsPage(registryId, "deploy,destroy", page, per), runRolloutsOf(projectId, appId)]);
+    return { ok: true, data: { jobs: jobs.items.map((j) => ({ id: j.id, status: j.status })), rollouts } };
   } catch (e) {
     return failed(e);
   }

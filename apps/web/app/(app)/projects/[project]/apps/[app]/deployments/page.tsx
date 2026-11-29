@@ -16,7 +16,7 @@ export default async function DeploymentsPage({ params, searchParams }: { params
   const canDeploy = !!view.can["app.release"] && !!view.repositoryUrl;
   return (
     <div className="flex flex-col gap-4">
-      <DeploymentsTable page={jobs} projectId={view.projectId} registryId={view.registryId} canDeploy={canDeploy} base={base} newHref={`${base}/deployments/new`} rollouts={rollouts} />
+      <DeploymentsTable page={jobs} projectId={view.projectId} appId={view.appId} registryId={view.registryId} canDeploy={canDeploy} base={base} newHref={`${base}/deployments/new`} rollouts={rollouts} />
       <RollbackPrompts projectId={view.projectId} appId={view.appId} pairs={pairs} />
     </div>
   );

@@ -6,10 +6,13 @@ import type { ActiveDeployment, Dashboard, DashboardEvent } from "@/lib/insights
 import { DashboardView } from "./dashboard";
 import { DashboardError } from "./dashboard-error";
 import { grouped } from "./events";
-import { REFRESH_MS } from "./in-progress";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
+const actions = vi.hoisted(() => ({ inProgress: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/dashboard" }));
+vi.mock("./actions", () => actions);
+
+const POLL_MS = 4000;
 
 const NOW = Date.UTC(2026, 10, 24, 15, 0, 0);
 
@@ -34,6 +37,7 @@ function view(d: Dashboard, orgId = "o1") {
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+  actions.inProgress.mockReset();
   vi.setSystemTime(NOW);
   router.push.mockClear();
   router.refresh.mockClear();
@@ -83,19 +87,33 @@ describe("deployments in progress", () => {
     expect(within(screen.getByTestId("in-progress-row")).getAllByText("—")).toHaveLength(2);
   });
 
-  it("ticks the elapsed time and refreshes while a deployment is active", () => {
+  it("ticks the elapsed time and refreshes only when the list changes", async () => {
+    actions.inProgress.mockResolvedValue({ ok: true, data: [active("d1")] });
     view(data({ in_progress: [active("d1")] }));
     act(() => { vi.advanceTimersByTime(1000); });
     expect(screen.getByText("2m 15s")).toBeInTheDocument();
-    act(() => { vi.advanceTimersByTime(REFRESH_MS); });
-    expect(router.refresh).toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS); });
+    expect(actions.inProgress).toHaveBeenCalled();
+    expect(router.refresh).not.toHaveBeenCalled();
+    actions.inProgress.mockResolvedValue({ ok: true, data: [] });
+    await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS); });
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("backs off while every deployment is paused", async () => {
+    actions.inProgress.mockResolvedValue({ ok: true, data: [active("d1", { status: "paused" })] });
+    view(data({ in_progress: [active("d1", { status: "paused" })] }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(29000); });
+    expect(actions.inProgress).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(actions.inProgress).toHaveBeenCalledTimes(1);
   });
 
   it("says so when nothing is in progress and does not poll", () => {
     view(data());
     expect(screen.getByText("No deployments in progress")).toBeInTheDocument();
     expect(screen.queryByTestId("in-progress-count")).not.toBeInTheDocument();
-    act(() => { vi.advanceTimersByTime(REFRESH_MS * 2); });
+    act(() => { vi.advanceTimersByTime(POLL_MS * 2); });
     expect(router.refresh).not.toHaveBeenCalled();
   });
 

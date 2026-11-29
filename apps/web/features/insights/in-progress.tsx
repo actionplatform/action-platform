@@ -2,14 +2,13 @@
 
 import { Cloud } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Panel, PanelHeader } from "@/components/ui/panel";
 import type { ActiveDeployment } from "@/lib/insights";
+import { rolloutPollMs } from "@/lib/rollout-poll";
 import { elapsed } from "@/lib/time";
-
-export const REFRESH_MS = 4000;
+import { useNow, useStatusPoll } from "@/lib/use-poll";
+import { inProgress } from "./actions";
 
 const COLUMNS = "@2xl:grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_96px]";
 
@@ -18,17 +17,14 @@ function count(rows: ActiveDeployment[]): string {
   return `${rows.length} ${running ? "running" : "in progress"}`;
 }
 
-export function InProgressPanel({ deployments }: { deployments: ActiveDeployment[] }) {
-  const router = useRouter();
-  const [now, setNow] = useState(() => Date.now());
-  const live = deployments.length > 0;
+function signature(rows: ActiveDeployment[]): string {
+  return JSON.stringify(rows.map((d) => [d.id, d.status]));
+}
 
-  useEffect(() => {
-    if (!live) return;
-    const tick = setInterval(() => setNow(Date.now()), 1000);
-    const refresh = setInterval(() => router.refresh(), REFRESH_MS);
-    return () => { clearInterval(tick); clearInterval(refresh); };
-  }, [live, router]);
+export function InProgressPanel({ deployments }: { deployments: ActiveDeployment[] }) {
+  const live = deployments.length > 0;
+  const now = useNow(live, 1000);
+  useStatusPoll({ enabled: live, ms: rolloutPollMs(deployments.map((d) => d.status)), read: inProgress, signature, current: signature(deployments) });
 
   return (
     <Panel aria-labelledby="in-progress-title" className="@container rounded-[10px]">

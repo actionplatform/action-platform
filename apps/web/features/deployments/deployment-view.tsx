@@ -3,18 +3,21 @@
 import { Check, Copy, ExternalLink, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ReactNode, useEffect, useState, useTransition } from "react";
+import { type ReactNode, useCallback, useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CopyButton, LogBox } from "@/components/ui/copy-button";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import type { DeployResult } from "@/lib/api";
+import { FAST_POLL_MS, rolloutPollMs } from "@/lib/rollout-poll";
+import { useNow, useStatusPoll } from "@/lib/use-poll";
 import type { JobRow } from "@/lib/v1";
 import { LiveLog } from "@/features/jobs";
-import { startDeploy } from "./actions";
+import { runStatus, startDeploy } from "./actions";
 import { DeployFixPromptButton } from "./fix-prompt";
 import { type FailedDeployment, canRedeploy, elapsed, errorOf, releaseTag, rowsOf, statusOf, typeOf, versionOf, when } from "./job-state";
 import { summarize } from "./run-alert";
+import { runSignature } from "./poll";
 import { RolloutPanel, type RolloutView } from "./rollout-panel";
 import { ACTIVE_STATES, STATE_LABELS, STATE_TONES } from "./strategies";
 
@@ -108,7 +111,6 @@ export function DeploymentView({ job, base, projectId, appId, registryId, canDep
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [now, setNow] = useState(() => Date.now());
   const rows = rowsOf(job);
   const headline = rollouts.find((r) => ACTIVE_STATES.includes(r.status)) ?? rollouts[0] ?? null;
   const status = headline ? { tone: STATE_TONES[headline.status] ?? "neutral", label: STATE_LABELS[headline.status] ?? headline.status } : statusOf(job);
@@ -118,11 +120,11 @@ export function DeploymentView({ job, base, projectId, appId, registryId, canDep
   const live = job.status === "queued" || job.status === "running" || rollouts.some((r) => ACTIVE_STATES.includes(r.status));
   const first = rows[0] ?? null;
 
-  useEffect(() => {
-    if (!live) return;
-    const timer = setInterval(() => { setNow(Date.now()); router.refresh(); }, 4000);
-    return () => clearInterval(timer);
-  }, [live, router]);
+  const activeStates = rollouts.filter((r) => ACTIVE_STATES.includes(r.status)).map((r) => r.status);
+  const ms = rolloutPollMs(activeStates);
+  const now = useNow(live, FAST_POLL_MS);
+  const read = useCallback(() => runStatus(projectId, appId, job.id), [projectId, appId, job.id]);
+  useStatusPoll({ enabled: live, ms, read, signature: runSignature, current: runSignature({ jobStatus: job.status, rollouts }) });
 
   const redeploy = () =>
     start(async () => {

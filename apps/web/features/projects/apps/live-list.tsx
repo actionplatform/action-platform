@@ -1,16 +1,18 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useCallback } from "react";
+import { useStatusPoll } from "@/lib/use-poll";
+import { tearingDown } from "../actions";
 
-export function LiveList({ active }: { active: boolean }) {
-  const router = useRouter();
+const POLL_MS = 4000;
 
-  useEffect(() => {
-    if (!active) return;
-    const timer = setInterval(() => router.refresh(), 4000);
-    return () => clearInterval(timer);
-  }, [active, router]);
+function signature(ids: string[]): string {
+  return JSON.stringify([...ids].sort());
+}
+
+export function LiveList({ tearing, projectId = null }: { tearing: string[]; projectId?: string | null }) {
+  const read = useCallback(() => tearingDown(projectId), [projectId]);
+  useStatusPoll({ enabled: tearing.length > 0, ms: POLL_MS, read, signature, current: signature(tearing) });
 
   return null;
 }

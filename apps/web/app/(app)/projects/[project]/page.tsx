@@ -46,7 +46,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
       <ProjectOwner projectId={project.id} team={project.teamId && project.teamName ? { id: project.teamId, name: project.teamName } : null} isAdmin={isAdmin(session.role)} />
 
-      <LiveList active={tearing.size > 0} />
+      <LiveList tearing={[...tearing]} projectId={project.id} />
 
       <AppsTable
         projectId={project.id}

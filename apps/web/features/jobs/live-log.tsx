@@ -3,70 +3,78 @@
 import { ArrowDownToLine, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { usePoll } from "@/lib/use-poll";
 import { jobLogs } from "./actions";
+import { LogBuffer } from "./log-buffer";
 import { cn } from "@/lib/utils";
 import { CopyButton } from "@/components/ui/copy-button";
 
-const INTERVAL = 1500;
-
-type Line = { seq: number; line: string };
+const INTERVAL = 3000;
+const WINDOW = 300;
 
 export function useJobLog(jobId: string | null, live: boolean) {
-  const [lines, setLines] = useState<Line[]>([]);
+  const buffer = useRef(new LogBuffer());
+  const [revision, setRevision] = useState(0);
   const [finished, setFinished] = useState(!live);
   const [status, setStatus] = useState<string>("unknown");
   const [noWorker, setNoWorker] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<string | null>(null);
   const next = useRef(0);
   const id = useRef<string | null>(null);
+  const reading = useRef(false);
 
   useEffect(() => {
     if (id.current !== jobId) {
       id.current = jobId;
       next.current = 0;
-      setLines([]);
+      buffer.current.reset();
+      setRevision((r) => r + 1);
       setFinished(!live);
     }
   }, [jobId, live]);
 
   const pull = useCallback(async () => {
-    if (!jobId) return;
-    const r = await jobLogs(jobId, next.current);
-    if (!r.ok || id.current !== jobId) return;
-    if (r.data.lines.length > 0) {
-      setLines((prev) => [...prev, ...r.data.lines.map((l) => ({ seq: l.seq, line: l.line }))]);
-      next.current = r.data.next;
+    if (!jobId || reading.current) return;
+    reading.current = true;
+    try {
+      const r = await jobLogs(jobId, next.current);
+      if (!r.ok || id.current !== jobId) return;
+      if (r.data.lines.length > 0) {
+        buffer.current.append(r.data.lines.map((l) => ({ seq: l.seq, line: l.line })));
+        next.current = r.data.next;
+        setRevision((v) => v + 1);
+      }
+      setStatus(r.data.status);
+      setNoWorker(r.data.no_worker ? r.data.kind : null);
+      setWaiting(r.data.status === "queued" ? (r.data.waiting ?? null) : null);
+      if (r.data.finished) setFinished(true);
+    } finally {
+      reading.current = false;
     }
-    setStatus(r.data.status);
-    setNoWorker(r.data.no_worker ? r.data.kind : null);
-    setWaiting(r.data.status === "queued" ? (r.data.waiting ?? null) : null);
-    if (r.data.finished) setFinished(true);
   }, [jobId]);
 
   useEffect(() => {
-    if (!jobId) return;
-    let alive = true;
-    const tick = async () => { if (alive) await pull(); };
-    tick();
-    if (finished && !live) return () => { alive = false; };
-    const timer = setInterval(tick, INTERVAL);
-    return () => { alive = false; clearInterval(timer); };
-  }, [jobId, live, finished, pull]);
+    pull();
+  }, [pull, live, finished]);
 
-  return { lines, finished, status, noWorker, waiting };
+  usePoll(pull, INTERVAL, !!jobId && (live || !finished));
+
+  return { lines: buffer.current.lines, total: buffer.current.total, revision, finished, status, noWorker, waiting };
 }
 
 export function LiveLog({ jobId, live, title = "Run log", className, maxHeight = "max-h-72" }: { jobId: string | null; live: boolean; title?: string; className?: string; maxHeight?: string }) {
-  const { lines, finished, noWorker, waiting } = useJobLog(jobId, live);
+  const { lines, total, revision, finished, noWorker, waiting } = useJobLog(jobId, live);
   const box = useRef<HTMLPreElement>(null);
   const [follow, setFollow] = useState(true);
+  const [shown, setShown] = useState(WINDOW);
   const text = lines.map((l) => l.line).join("\n");
+  const visible = lines.length > shown ? lines.slice(-shown) : lines;
   const running = live && !finished;
 
   useEffect(() => {
     if (!follow || !box.current) return;
     box.current.scrollTop = box.current.scrollHeight;
-  }, [lines.length, follow]);
+  }, [revision, follow]);
 
   const onScroll = () => {
     const el = box.current;
@@ -84,11 +92,17 @@ export function LiveLog({ jobId, live, title = "Run log", className, maxHeight =
           {text && <CopyButton text={text} label="Copy log" size="icon" />}
         </span>
       </div>
+      {total > visible.length && (
+        <div className="mb-1.5 flex items-center gap-2 text-xs text-secondary">
+          <span>Showing last {visible.length} of {total} lines</span>
+          {lines.length > visible.length && <Button size="sm" variant="ghost" onClick={() => setShown((n) => n + WINDOW)}>Show earlier</Button>}
+        </div>
+      )}
       <pre ref={box} onScroll={onScroll} tabIndex={0} className={cn("overflow-auto rounded-lg border border-border bg-background p-3 font-mono text-xs leading-5 text-secondary [overflow-wrap:anywhere] whitespace-pre-wrap focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground", maxHeight)}>
         {lines.length === 0 ? (
           <span className="text-muted-foreground">{noWorker ? `No worker is running for ${noWorker} jobs. Start one, or ask an owner to check Settings › Instance.` : waiting ? `Queued: ${waiting}.` : running ? "Waiting for the worker…" : "No output recorded."}</span>
         ) : (
-          lines.map((l) => <span key={l.seq} className={cn("block", l.line.startsWith("$ ") && "text-foreground")}>{l.line || " "}</span>)
+          visible.map((l) => <span key={l.seq} className={cn("block", l.line.startsWith("$ ") && "text-foreground")}>{l.line || " "}</span>)
         )}
       </pre>
     </section>

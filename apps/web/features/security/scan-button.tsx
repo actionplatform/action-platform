@@ -2,23 +2,25 @@
 
 import { RefreshCw } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { call } from "@/lib/call";
-import { scanProject } from "./actions";
+import { useStatusPoll } from "@/lib/use-poll";
+import { scanProject, scanState } from "./actions";
 
 const POLL_MS = 5000;
+
+function scanSignature({ scanning }: { scanning: boolean }): string {
+  return String(scanning);
+}
 
 export function ScanButton({ projectId, scanning, variant = "outline" }: { projectId: string; scanning: boolean; variant?: "outline" | "default" }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!scanning) return;
-    const timer = setInterval(() => router.refresh(), POLL_MS);
-    return () => clearInterval(timer);
-  }, [scanning, router]);
+  const read = useCallback(() => scanState(projectId), [projectId]);
+  useStatusPoll({ enabled: scanning, ms: POLL_MS, read, signature: scanSignature, current: scanSignature({ scanning }) });
 
   const run = () =>
     start(async () => {

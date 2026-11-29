@@ -3,7 +3,7 @@ import { ApiError } from "@/lib/api";
 
 const v1 = vi.hoisted(() => ({ jobLogs: vi.fn() }));
 
-vi.mock("@/lib/session", () => ({ requireOrg: vi.fn() }));
+vi.mock("@/lib/session", () => ({ requireSignedIn: vi.fn() }));
 vi.mock("@/lib/v1", () => ({ v1 }));
 
 import { jobLogs } from "./actions";

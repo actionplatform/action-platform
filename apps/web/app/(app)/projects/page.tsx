@@ -22,7 +22,7 @@ export default async function ProjectsPage() {
   return (
     <>
       <PageHeader title="Projects" description="Manage your projects and the apps that ship together." shortDescription="Manage the apps you ship." actions={canCreate ? <div className="grid grid-cols-1 gap-2 min-[340px]:grid-cols-[1fr_1.25fr] md:flex md:items-center"><Link href="/import" className="min-w-0"><Button size="lg" variant="outline" className="h-12 w-full whitespace-nowrap md:h-[42px] md:w-auto"><Download className="size-4" strokeWidth={2} /> Import</Button></Link><NewProjectForm teams={owning.teams.map((t) => ({ id: t.id, name: t.name }))} anyTeam={owning.anyTeam} /></div> : undefined} />
-      <LiveList active={projects.some((p) => p.tearingDown)} />
+      <LiveList tearing={projects.filter((p) => p.tearingDown).map((p) => p.id)} />
       <ProjectsView
         projects={projects.map((p) => ({ id: p.id, name: p.name, slug: p.slug, description: p.description, apps: p.apps, appList: p.appList, teamId: p.teamId, teamName: p.teamName, updatedAt: p.updatedAt, tearingDown: p.tearingDown, canManage: !!p.permissions["project.manage"] }))}
         teams={owning.teams.map((t) => ({ id: t.id, name: t.name }))}

@@ -3,31 +3,34 @@
 import { Cloud, MoreHorizontal, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Menu } from "@/components/ui/menu";
 import { Cell, DataTable } from "@/components/ui/data-table";
 import type { Paged } from "@/lib/page";
+import { FAST_POLL_MS, rolloutPollMs } from "@/lib/rollout-poll";
+import { useNow, useStatusPoll } from "@/lib/use-poll";
 import type { JobRow } from "@/lib/v1";
-import { startDeploy } from "@/features/deployments/actions";
+import { runsStatus, startDeploy } from "@/features/deployments/actions";
 import { ACTIVE_STATES, STATE_LABELS, STATE_TONES, labelOf } from "./strategies";
 import type { RunRollout } from "./load";
+import { runsSignature } from "./poll";
 import { canRedeploy, deploymentHref, elapsed, statusOf, typeOf, versionOf, when } from "./job-state";
 
-export function DeploymentsTable({ page, projectId, registryId, canDeploy, base, newHref, rollouts = {} }: { page: Paged<JobRow>; projectId: string; registryId: string; canDeploy: boolean; base: string; newHref?: string | null; rollouts?: Record<string, RunRollout> }) {
+export function DeploymentsTable({ page, projectId, appId, registryId, canDeploy, base, newHref, rollouts = {} }: { page: Paged<JobRow>; projectId: string; appId: string; registryId: string; canDeploy: boolean; base: string; newHref?: string | null; rollouts?: Record<string, RunRollout> }) {
   const jobs = page.items;
   const router = useRouter();
-  const [now, setNow] = useState(() => Date.now());
   const [pending, start] = useTransition();
-  const live = jobs.some((j) => j.status === "running" || j.status === "queued" || ACTIVE_STATES.includes(rollouts[j.id]?.status ?? ""));
+  const phaseOf = (job: JobRow) => (ACTIVE_STATES.includes(rollouts[job.id]?.status ?? "") ? rollouts[job.id].status : job.status);
+  const phases = jobs.map(phaseOf).filter((s) => s === "running" || s === "queued" || ACTIVE_STATES.includes(s));
+  const live = phases.length > 0;
   const stateOf = (job: JobRow) => { const r = rollouts[job.id]; return r && r.strategy !== "recreate" ? { tone: STATE_TONES[r.status] ?? "neutral", label: STATE_LABELS[r.status] ?? r.status } : statusOf(job); };
 
-  useEffect(() => {
-    if (!live) return;
-    const timer = setInterval(() => { setNow(Date.now()); router.refresh(); }, 4000);
-    return () => clearInterval(timer);
-  }, [live, router]);
+  const ms = rolloutPollMs(phases);
+  const now = useNow(live, FAST_POLL_MS);
+  const read = useCallback(() => runsStatus(projectId, appId, registryId, page.page, page.per), [projectId, appId, registryId, page.page, page.per]);
+  useStatusPoll({ enabled: live, ms, read, signature: runsSignature, current: runsSignature({ jobs, rollouts }) });
 
   const redeploy = (job: JobRow) => {
     if (pending) return;
