@@ -1,3 +1,16 @@
+## v0.66.0 — 2026-11-29
+
+### Features
+- **deployments:** Skip approval on first deploy in the deployment safety settings (#1336)
+- **adoption:** shell as a language in adoption and add app (#1337)
+- **cloud:** the Connect Deploy section is renamed Cloud (#1345)
+
+### Fixes
+- **plugins:** AWS Amplify is listed under the deploy plugins (#1343)
+
+### Refactoring
+- **web:** dead helpers and the unused GET imports route are dropped, and duration formatting is unified
+
 ## v0.65.0 — 2026-11-29
 
 ### Features
