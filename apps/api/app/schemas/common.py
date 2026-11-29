@@ -1,5 +1,6 @@
 """Shapes many routes share."""
 
+from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Annotated, Generic, TypeVar
 
@@ -85,6 +86,7 @@ def page_bounds(page: int, per: int) -> tuple[int, int, int]:
 
 
 T = TypeVar("T")
+U = TypeVar("U")
 
 
 class Page(BaseModel, Generic[T]):
@@ -92,6 +94,20 @@ class Page(BaseModel, Generic[T]):
     total: int
     page: int
     per: int
+
+    def map(self, row: Callable[[T], U]) -> "Page[U]":
+        """The same page with each item turned into `row(item)`."""
+        return Page[U](
+            items=[row(i) for i in self.items],
+            total=self.total,
+            page=self.page,
+            per=self.per,
+        )
+
+
+def answered(found: Page[T], page: int | None) -> list[T] | Page[T]:
+    """What a list route answers: the page when the caller asked for one, else its rows."""
+    return found if page is not None else found.items
 
 
 def paged(rows: list[T], page: int | None, per: int) -> list[T] | Page[T]:
