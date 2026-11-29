@@ -5,7 +5,8 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from action_platform.abc.source_host import LandsPullRequests
+from action_platform.abc.source_host import CreatesBranches, LandsPullRequests
+from action_platform.core.exception import ProviderError
 from action_platform.providers.source import rest
 from action_platform.providers.source.bitbucket import SourceBitbucket
 from action_platform.providers.source.github import SourceGithub
@@ -101,6 +102,29 @@ class GithubLandingTest(unittest.TestCase):
         )
 
 
+class GithubBranchTest(GithubLandingTest):
+    def test_a_branch_starts_at_a_commit(self):
+        self.assertIsInstance(self.host, CreatesBranches)
+
+        with mock.patch.object(rest, "call", self.call):
+            self.assertTrue(self.host.create_branch("chore/sync-main-1.0.0", "m1"))
+
+        self.assertEqual(
+            self.calls[-1],
+            (
+                "POST",
+                "/git/refs",
+                {"ref": "refs/heads/chore/sync-main-1.0.0", "sha": "m1"},
+            ),
+        )
+
+    def test_a_branch_already_there_is_left_as_it_is(self):
+        self.answers["/git/refs"] = ProviderError("→ 422: Reference already exists")
+
+        with mock.patch.object(rest, "call", self.call):
+            self.assertFalse(self.host.create_branch("chore/sync-main-1.0.0", "m1"))
+
+
 class GitlabLandingTest(unittest.TestCase):
     def setUp(self):
         self.host = SourceGitlab(repo="acme/x", token="glpat")
@@ -174,3 +198,30 @@ class GithubCliLoginTest(unittest.TestCase):
             SourceGithub(repo="acme/x", base_url="https://ghe.acme.io/api/v3")._bearer()
 
         self.assertEqual(ran.call_args.args[0][-1], "ghe.acme.io")
+
+
+class GitlabBranchTest(unittest.TestCase):
+    def test_a_branch_starts_at_a_commit(self):
+        host = SourceGitlab(repo="acme/x", token="glpat")
+        calls = []
+
+        def call(method, url, headers, body=None, ok=(200, 201, 204)):
+            calls.append((method, url.split("/projects/acme%2Fx")[1], body))
+
+            if len(calls) > 1:
+                raise ProviderError("→ 400: Branch already exists")
+
+            return {}
+
+        with mock.patch.object(rest, "call", call):
+            self.assertTrue(host.create_branch("chore/sync-main-1.0.0", "m1"))
+            self.assertFalse(host.create_branch("chore/sync-main-1.0.0", "m1"))
+
+        self.assertEqual(
+            calls[0],
+            (
+                "POST",
+                "/repository/branches",
+                {"branch": "chore/sync-main-1.0.0", "ref": "m1"},
+            ),
+        )

@@ -9,10 +9,12 @@ from action_platform.core.flow.sync import (
     BehindError,
     behind,
     behind_through,
+    conflicts,
     guard,
     listed,
     refusal,
     stable_of,
+    survey_through,
 )
 from tests.support import TempCase, git
 
@@ -190,3 +192,43 @@ class ListedTest(TempCase):
         self.assertEqual(stable_of(["develop", "master", "main"]), "main")
         self.assertEqual(stable_of(["develop", "master"]), "master")
         self.assertIsNone(stable_of(["develop"]))
+
+
+class ConflictsTest(BehindCase):
+    def test_the_files_both_sides_changed_conflict(self):
+        self.edit("line5", "MAIN5", "fix: five on main")
+        self.on("develop")
+        self.edit("line5", "DEV5", "feat: five on develop")
+
+        self.assertEqual(conflicts(self.repo, "develop", "main"), ["a.txt"])
+
+    def test_a_clean_merge_has_no_conflict(self):
+        self.edit("line5", "MAIN5", "fix: five on main")
+        self.on("develop")
+        self.edit("b", "bb", "feat: b", "b.txt")
+
+        self.assertEqual(conflicts(self.repo, "develop", "main"), [])
+
+
+class SurveyTest(TempCase):
+    def test_a_conflicting_hotfix_is_missing_and_conflicts(self):
+        origin = self.tmp_path / "origin"
+        origin.mkdir()
+        git(origin, "init", "-q", "-b", "main")
+        (origin / "a.txt").write_text(LINES, encoding="utf-8")
+        git(origin, "add", "-A")
+        git(origin, "commit", "-qm", "chore: bootstrap")
+        git(origin, "checkout", "-qb", "develop")
+        (origin / "a.txt").write_text(LINES.replace("line5", "DEV5"), encoding="utf-8")
+        git(origin, "commit", "-qam", "feat: five")
+        git(origin, "checkout", "-q", "main")
+        (origin / "a.txt").write_text(LINES.replace("line5", "MAIN5"), encoding="utf-8")
+        git(origin, "commit", "-qam", "fix: five")
+        row = CommitRow("x", "fix: five", None, None)
+
+        found = survey_through(Reader([row]), "acme/x", str(origin), "develop", "main")
+
+        self.assertEqual(
+            ([m.subject for m in found.missing], found.conflicts),
+            (["fix: five"], ["a.txt"]),
+        )

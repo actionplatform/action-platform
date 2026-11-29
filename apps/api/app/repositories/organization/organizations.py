@@ -22,6 +22,7 @@ from app.repositories.base import (
 
 MANUAL = "manual"
 CHANGE_FLOWS = (MANUAL, "automatic")
+BACK_MERGE_MODES = ("auto", "manual")
 
 
 class OrganizationsReads(DirectoryBase):
@@ -137,6 +138,11 @@ class OrganizationsReads(DirectoryBase):
 
         return row.change_flow if row and row.change_flow in CHANGE_FLOWS else MANUAL
 
+    def back_merge_of(self, organization_id: str) -> str:
+        row = self.db.get(OrganizationSetting, organization_id)
+
+        return row.back_merge if row and row.back_merge in BACK_MERGE_MODES else "auto"
+
 
 class OrganizationsWrites(OrganizationsReads):
     def remove_member(self, organization_id: str, user_id: str) -> None:
@@ -251,6 +257,29 @@ class OrganizationsWrites(OrganizationsReads):
             self.db.add(row)
 
         row.change_flow = mode
+        row.updated_at = now()
+        self.db.flush()
+
+        return mode
+
+    def set_back_merge(self, organization_id: str, mode: str) -> str:
+        if mode not in BACK_MERGE_MODES:
+            raise DirectoryError("back-merge mode is auto or manual")
+
+        row = self.db.get(OrganizationSetting, organization_id)
+
+        if row is None:
+            name, email = DEFAULT_GIT_AUTHOR
+            row = OrganizationSetting(
+                organization_id=organization_id,
+                git_author_name=name,
+                git_author_email=email,
+                back_merge=mode,
+            )
+            self.db.add(row)
+        else:
+            row.back_merge = mode
+
         row.updated_at = now()
         self.db.flush()
 

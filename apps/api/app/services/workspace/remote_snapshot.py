@@ -21,6 +21,7 @@ from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.snapshots import SnapshotStore
 from app.schemas import SourceCredentials
+from app.services.workspace.develop_sync import behind_on_host
 from app.services.workspace.facts import same_toml
 from app.services.workspace.host import host_reader, host_refs
 from app.services.workspace.manifest import describe
@@ -38,7 +39,9 @@ class RemoteSnapshot:
         reader: ReadsRepository,
         repo: str,
         configs: ConfigStore | None = None,
+        credentials: SourceCredentials | None = None,
     ) -> None:
+        self.credentials = credentials
         self.registry = registry
         self.reader = reader
         self.repo = repo
@@ -81,7 +84,16 @@ class RemoteSnapshot:
             latest_tag=tags[0].name if tags else None,
             clean=not drafts,
         )
-        report = audit(self.reader, self.repo, branch, refs, tags)
+        report = audit(
+            self.reader,
+            self.repo,
+            branch,
+            refs,
+            tags,
+            behind_on_host(self.reader, self.repo, entry.url, self.credentials)
+            if entry.url
+            else None,
+        )
         content = dump_toml(config)
         data = {
             "detail": detail,
@@ -127,7 +139,7 @@ def from_host(
         return None
 
     try:
-        return RemoteSnapshot(registry, reader, repo, configs).take(
+        return RemoteSnapshot(registry, reader, repo, configs, credentials).take(
             id, host_refs(url, credentials)
         )
     except rest.RateLimited:

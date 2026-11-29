@@ -38,6 +38,7 @@ from app.schemas import (
     SyncRequest,
 )
 from app.services.activity import ActivityService, MergeService, PushService
+from app.services.activity.back_merge import BackMergeService, BackMergeWatch
 from app.services.ai import AiTasks
 from app.services.ai_fix import AiFix
 from app.services.ai_fix.watch import AiFixWatch
@@ -213,7 +214,35 @@ class JobHandlers:
             **done,
             "ai_fix_checks": AiFixWatch(self.database, queue).sweep(),
             "change_run_checks": ChangeRunWatch(self.database, queue).sweep(),
+            "back_merge_checks": BackMergeWatch(self.database, queue).sweep(),
         }
+
+    def _back_merges(self, queue: Any = None) -> BackMergeService:
+        return BackMergeService(
+            self.database,
+            self.sealer,
+            self.registry,
+            queue or JobQueue(self.database),
+            self.configs,
+        )
+
+    def back_merge(self, payload: dict[str, Any]) -> Any:
+        return self._back_merges().run(payload)
+
+    def _after_stable(
+        self, ctx: JobContext, base: str, ref: str, trigger: str, user_id: Any
+    ) -> None:
+        try:
+            self._back_merges().after_stable(
+                ctx.organization.id if ctx.organization else None,
+                ctx.app.id if ctx.app else None,
+                base,
+                ref,
+                trigger,
+                user_id,
+            )
+        except Exception:
+            log.warning("back-merge after %s not queued", trigger, exc_info=True)
 
     def _host_credentials(self, ctx: JobContext) -> SourceCredentials | None:
         """The app's source host token, for jobs nobody signed — a webhook's sync, a deploy or a tear-down whose clone is gone."""
@@ -261,6 +290,15 @@ class JobHandlers:
         if not request.dry_run:
             self._snapshot(ctx.registry_id, request.credentials)
 
+            if not result.get("prerelease"):
+                self._after_stable(
+                    ctx,
+                    result.get("branch") or "",
+                    result.get("next") or "",
+                    f"release {result.get('next')}",
+                    payload.get("user_id"),
+                )
+
             if ctx.app is not None:
                 SyncSweep(self.database, JobQueue(self.database)).changed(ctx.app.id)
 
@@ -282,6 +320,16 @@ class JobHandlers:
         result = MergeService(self.registry, self.configs).merge(
             ctx.registry_id, MergeRequest(**ctx.body)
         )
+
+        if result.get("merged"):
+            self._after_stable(
+                ctx,
+                result.get("base") or "",
+                (result.get("merge_sha") or result.get("sha") or "")[:7],
+                f"merge #{result.get('number')}",
+                payload.get("user_id"),
+            )
+
         self.import_activity(payload)
 
         return result
@@ -922,6 +970,7 @@ register("security_scan", lambda s: JobHandlers.of(s).security_scan, locks=(SECU
 register("security_fix", lambda s: JobHandlers.of(s).security_fix, locks=(SECURITY,))
 register("security_sweep", lambda s: JobHandlers.of(s).security_sweep)
 register("ai_fix", lambda s: JobHandlers.of(s).ai_fix)
+register("back_merge", lambda s: JobHandlers.of(s).back_merge)
 register("connection_check", lambda s: JobHandlers.of(s).connection_check)
 register("connection_sweep", lambda s: JobHandlers.of(s).connection_sweep)
 register("ai_task", lambda s: JobHandlers.of(s).ai_task)

@@ -241,6 +241,14 @@ class WritesRepository(Protocol):
 
 
 @runtime_checkable
+class CreatesBranches(Protocol):
+    """A host that starts a branch at a commit through its API."""
+
+    def create_branch(self, branch: str, sha: str) -> bool:
+        """Start `branch` at `sha`; False when `branch` already exists, which is left as it is."""
+
+
+@runtime_checkable
 class LandsPullRequests(Protocol):
     """A host that says what its branch rules ask of a merge and deletes the branch a merged pull request leaves; with `MergesPullRequests` it lands a release."""
 

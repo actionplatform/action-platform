@@ -10,6 +10,7 @@ from action_platform.core.context import Context
 from action_platform.core.facade import ActionPlatform
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.flow.local import git
+from action_platform.core.flow.sync import BehindError
 from action_platform.core.release.components import resolve
 from action_platform.core.release.hosted import Head, HostReleaser
 from action_platform.core.release.release import STABLE_BRANCHES, ReleasePlan
@@ -19,7 +20,9 @@ from app.core.shared.urls import GitUrl
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
 from app.schemas import ReleaseRequest, SourceCredentials
+from app.services.activity.back_merge import pending_note
 from app.services.workspace import git_auth as auth
+from app.services.workspace.develop_sync import behind_on_host
 from app.services.workspace.host import host_reader, host_refs
 from app.services.workspace.scratch import scratch_clone
 
@@ -121,6 +124,7 @@ class ReleasesService:
                 repo,
                 Head(name, sha, dict(refs.tags), refs),
                 files,
+                behind_on_host(host, repo, entry.url, credentials),
             )
 
     def release(
@@ -129,7 +133,23 @@ class ReleasesService:
         body: ReleaseRequest,
         describe: Callable[[ReleasePlan], str | None] | None = None,
     ) -> dict:
-        """`describe` writes the body the release pull request and the host release show above the changelog; None keeps the changelog alone."""
+        """`describe` writes the body the release pull request and the host release show above the changelog; None keeps the changelog alone. A branch behind the stable branch is refused, naming the back-merge pull request already open."""
+        try:
+            return self._release(id, body, describe)
+        except BehindError as e:
+            note = pending_note(self.registry.store.database, id)
+
+            if not note:
+                raise
+
+            raise BehindError(e.base, e.stable, e.missing, note) from e
+
+    def _release(
+        self,
+        id: str,
+        body: ReleaseRequest,
+        describe: Callable[[ReleasePlan], str | None] | None,
+    ) -> dict:
         with auth.git_auth(body.credentials):
             if not body.component:
                 with self._hosted(id, body.branch, body.credentials) as hosted:

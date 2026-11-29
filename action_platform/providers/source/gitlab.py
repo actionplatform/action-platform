@@ -399,6 +399,21 @@ class SourceGitlab(SourceHost):
 
         return [f"{needed} approval(s)"] if needed else []
 
+    def create_branch(self, branch: str, sha: str) -> bool:
+        try:
+            self._rest(
+                "POST",
+                f"/projects/{self._id}/repository/branches",
+                {"branch": branch, "ref": sha},
+            )
+        except ProviderError as e:
+            if "already exists" in str(e):
+                return False
+
+            raise
+
+        return True
+
     def delete_branch(self, branch: str) -> None:
         name = urllib.parse.quote(branch, safe="")
 

@@ -188,7 +188,9 @@ class AppInventory(AppsBase):
             with auth.git_auth(credentials):
                 refs = remote_refs(entry.url)
 
-            snapshot = RemoteSnapshot(self.registry, reader, repo, self.configs)
+            snapshot = RemoteSnapshot(
+                self.registry, reader, repo, self.configs, credentials
+            )
 
             if not snapshot.unchanged(id, refs):
                 snapshot.take(id, refs)

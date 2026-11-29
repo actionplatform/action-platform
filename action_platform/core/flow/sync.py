@@ -5,6 +5,7 @@ from __future__ import annotations
 import subprocess
 import tempfile
 from collections.abc import Iterable
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from action_platform.abc.source_host import ReadsRepository
@@ -21,11 +22,13 @@ SHOWN = 20
 class BehindError(ReleaseError):
     """A release from `base` that lacks the `missing` commits of `stable`."""
 
-    def __init__(self, base: str, stable: str, missing: list[Missing]) -> None:
+    def __init__(
+        self, base: str, stable: str, missing: list[Missing], pending: str = ""
+    ) -> None:
         self.base = base
         self.stable = stable
         self.missing = missing
-        super().__init__(refusal(base, stable, missing))
+        super().__init__(refusal(base, stable, missing, pending))
 
 
 def stable_of(branches: Iterable[str]) -> str | None:
@@ -59,12 +62,32 @@ def listed(reader: ReadsRepository, repo: str, base: str, stable: str) -> list[M
     ]
 
 
-def behind_through(
-    reader: ReadsRepository, repo: str, url: str, base: str, stable: str
-) -> list[Missing]:
-    """`behind` for a repository known through its host: nothing when the compare lists no commit; otherwise answered on a blobless clone of both branches."""
-    if not listed(reader, repo, base, stable):
+@dataclass
+class Survey:
+    """What `stable` has that `base` lacks, and the files a merge of `stable` into `base` conflicts on."""
+
+    missing: list[Missing] = field(default_factory=list)
+    conflicts: list[str] = field(default_factory=list)
+
+
+def conflicts(repo: GitCommands, base: str, stable: str) -> list[str]:
+    """The files merging `stable` into `base` conflicts on; empty when it merges cleanly or this git cannot tell without a working tree."""
+    merged = repo.attempt(
+        ["merge-tree", "--write-tree", "--name-only", "--no-messages", base, stable]
+    )
+
+    if merged.returncode != 1:
         return []
+
+    return [line for line in merged.stdout.splitlines()[1:] if line.strip()]
+
+
+def survey_through(
+    reader: ReadsRepository, repo: str, url: str, base: str, stable: str
+) -> Survey:
+    """`behind` and `conflicts` for a repository known through its host: nothing when the compare lists no commit; otherwise answered on one blobless clone of both branches."""
+    if not listed(reader, repo, base, stable):
+        return Survey()
 
     with tempfile.TemporaryDirectory(prefix="ap-behind-") as tmp:
         clone = Repository.clone(url, Path(tmp) / "repo", branch=base, blobless=True)
@@ -77,8 +100,17 @@ def behind_through(
                 f"+refs/heads/{stable}:refs/remotes/origin/{stable}",
             ]
         )
+        refs = (f"origin/{base}", f"origin/{stable}")
+        missing = behind(clone, *refs)
 
-        return behind(clone, f"origin/{base}", f"origin/{stable}")
+        return Survey(missing, conflicts(clone, *refs) if missing else [])
+
+
+def behind_through(
+    reader: ReadsRepository, repo: str, url: str, base: str, stable: str
+) -> list[Missing]:
+    """`behind` for a repository known through its host, on a blobless clone only when the compare lists a commit."""
+    return survey_through(reader, repo, url, base, stable).missing
 
 
 def refusal(base: str, stable: str, missing: list[Missing], pending: str = "") -> str:

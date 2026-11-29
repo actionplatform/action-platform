@@ -165,6 +165,21 @@ class SourceGithub(SourceHost):
 
         return missing
 
+    def create_branch(self, branch: str, sha: str) -> bool:
+        try:
+            self._rest(
+                "POST",
+                f"/repos/{self.repo}/git/refs",
+                {"ref": f"refs/heads/{branch}", "sha": sha},
+            )
+        except ProviderError as e:
+            if "already exists" in str(e):
+                return False
+
+            raise
+
+        return True
+
     def delete_branch(self, branch: str) -> None:
         try:
             self._rest("DELETE", f"/repos/{self.repo}/git/refs/heads/{quote(branch)}")

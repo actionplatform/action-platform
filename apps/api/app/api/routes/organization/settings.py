@@ -13,7 +13,7 @@ from app.api.dependencies import (
 from app.core.errors import NotFound
 from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.source import get_registry
-from app.schemas import common, organization as schemas
+from app.schemas import back_merge, common, organization as schemas
 from app.services.access.job_dispatcher import JobDispatcher
 from app.services.organization.naming import OrganizationNaming
 from app.services.organization.removal import OrganizationRemoval
@@ -56,6 +56,28 @@ def set_git_author(
     name, email = writes.set_git_author(org.id, body.name, body.email)
 
     return schemas.GitAuthor(name=name, email=email)
+
+
+@router.get("/settings/back-merge")
+def back_merge_mode(
+    org: OrgDep,
+    caller: CallerDep,
+    writes: OrganizationRepoDep,
+) -> back_merge.BackMergeSetting:
+    return back_merge.BackMergeSetting(mode=writes.back_merge_of(org.id))
+
+
+@router.put("/settings/back-merge")
+def set_back_merge_mode(
+    body: back_merge.BackMergeSetting,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: OrganizationRepoDep,
+) -> back_merge.BackMergeSetting:
+    """`auto`: after the stable branch moves, the platform opens the sync pull request into develop and merges it once its gates pass. `manual`: it only opens the pull request and flags it pending."""
+    allowed(caller, org, "org.manage")
+
+    return back_merge.BackMergeSetting(mode=writes.set_back_merge(org.id, body.mode))
 
 
 @router.delete(
