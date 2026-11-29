@@ -18,6 +18,7 @@ from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
 from app.core.db.models import App, Organization, Project, Release
 from app.core.shared.clock import now
+from app.core.shared.credentials import Credentials
 from app.core.shared.urls import GitUrl
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.integrations.host_budget import (
@@ -43,7 +44,7 @@ from app.services.activity.back_merge import BackMergeService, BackMergeWatch
 from app.services.ai import AiTasks
 from app.services.ai_fix import AiFix
 from app.services.ai_fix.watch import AiFixWatch
-from app.services.ci import CiService
+from app.services.ci import sync_runs
 from app.services.configuration.change_flow import ChangeFlow
 from app.services.configuration.change_runs import ChangeRunWatch
 from app.services.deployments import (
@@ -53,6 +54,7 @@ from app.services.deployments import (
     DeploymentsService,
     Rollout,
     stepped,
+    sync_observed,
 )
 from app.services.deployments.identity import AppIdentity
 from app.services.integrations.hosts import AppHostCredentials
@@ -70,11 +72,11 @@ from app.services.jobs.locks import (
 from app.services.jobs.queue import LOWEST, MAX_ATTEMPTS, JobQueue
 from app.services.jobs.registry import JobServices, register
 from app.services.organization.removal import OrganizationRemoval
-from app.services.projects import ProjectService
 from app.services.projects.adoption import BulkInstall, InstallOptions
 from app.services.projects.apps import AppService
 from app.services.projects.organization_import import OrganizationImport
 from app.services.projects.organization_import.directory import ImportDirectory
+from app.services.projects.removal import ProjectRemoval
 from app.services.projects.sync_sweep import RATE_LIMIT_PAUSE, SyncSweep
 from app.services.protection import ProtectionService, ProtectionSweep
 from app.services.releases import (
@@ -155,6 +157,9 @@ class JobHandlers:
             return self._backed_off(ctx, key, e)
         finally:
             meter.flush()
+
+            if cache is not None:
+                cache.flush()
 
         return result
 
@@ -342,17 +347,16 @@ class JobHandlers:
         if ctx.app is None or ctx.organization is None:
             return {"skipped": "no app"}
 
-        with self.database.session() as db:
-            service = ProtectionService(
-                db, self.sealer, AppContext(self.registry, self.configs)
-            )
+        service = ProtectionService(
+            self.database.session, self.sealer, AppContext(self.registry, self.configs)
+        )
 
-            if ctx.body.get("action") == "apply":
-                state = service.apply(
-                    ctx.organization.id, ctx.app, payload.get("actor") or "platform"
-                )
-            else:
-                state = service.reconcile(ctx.organization.id, ctx.app)
+        if ctx.body.get("action") == "apply":
+            state = service.apply(
+                ctx.organization.id, ctx.app, payload.get("actor") or "platform"
+            )
+        else:
+            state = service.reconcile(ctx.organization.id, ctx.app)
 
         return state.as_dict() if state is not None else {"skipped": "not enforced"}
 
@@ -479,13 +483,12 @@ class JobHandlers:
                 ctx.app.source_host_id,
             ),
         )
+        cache = ResponseStore(self.database, ctx.app.id)
 
         try:
             with (
                 auth.git_auth(credentials),
-                rest.transport(
-                    cache=ResponseStore(self.database, ctx.app.id), meter=meter
-                ),
+                rest.transport(cache=cache, meter=meter),
             ):
                 checks = service.check(
                     ctx.registry_id,
@@ -507,6 +510,7 @@ class JobHandlers:
             raise
         finally:
             meter.flush()
+            cache.flush()
 
         with self.database.session() as db:
             row = ReadinessStore(db).done(
@@ -753,12 +757,10 @@ class JobHandlers:
 
         with self.database.session() as db:
             project = db.get(Project, ctx.app.project_id)
-            projects = ProjectService(
-                ImportDirectory(db, self.sealer), AppService(self.registry)
-            )
-            removed, repositories = projects.delete_app(
-                ctx.organization, project, ctx.app, bool(ctx.body.get("repository"))
-            )
+
+        removed, repositories = self._removal().app(
+            ctx.organization, project, ctx.app, bool(ctx.body.get("repository"))
+        )
 
         return {"removed": removed, "repositories": repositories}
 
@@ -812,71 +814,87 @@ class JobHandlers:
                     **self._deploy_env(organization, app),
                 ).destroy(app.registry_id)
 
-        with self.database.session() as db:
-            projects = ProjectService(
-                ImportDirectory(db, self.sealer), AppService(self.registry)
-            )
-            removed, repositories = projects.delete(
-                organization,
-                project,
-                bool((payload.get("body") or {}).get("repository")),
-            )
+        removed, repositories = self._removal().project(
+            organization, project, bool((payload.get("body") or {}).get("repository"))
+        )
 
         return {"removed": removed, "repositories": repositories}
 
+    def _removal(self) -> ProjectRemoval:
+        return ProjectRemoval(
+            self.database.session, self.sealer, AppService(self.registry)
+        )
+
     def import_activity(self, payload: dict[str, Any]) -> dict[str, str | None]:
-        """Releases and pull requests copied from the code host into the platform's tables."""
+        """Releases and pull requests copied from the code host into the platform's tables; each write takes a short session and none is open while the host answers."""
         if not payload.get("app_id") or not payload.get("organization_id"):
             return {}
 
-        try:
-            url = self.registry.get(payload["registry_id"]).url
-        except ActionPlatformError:
-            url = ""
+        organization_id, registry_id = (
+            payload["organization_id"],
+            payload["registry_id"],
+        )
+        repo = GitUrl(self._url_of(registry_id)).repo
 
         with self.database.session() as db:
-            directory = IntegrationsDirectory(db, self.sealer)
             app = db.get(App, payload["app_id"])
-            directory.relink_app_host(payload["organization_id"], app)
-            creds = directory.for_app(payload["organization_id"], app)
-            tags = None
-            problem = None
+            directory = IntegrationsDirectory(db, self.sealer)
+            directory.relink_app_host(organization_id, app)
+            creds = directory.for_app(organization_id, app)
 
-            with auth.git_auth(SourceCredentials(**creds.as_dict()) if creds else None):
-                try:
-                    tags = SnapshotService(self.registry, self.configs).releases(
-                        payload["registry_id"]
-                    )
-                except ActionPlatformError as e:
-                    problem = str(e)
+        tags, problem = self._tags(registry_id, creds)
+        errors = ActivityService(self.database.session).sync_all(
+            app.id, creds, repo, tags=tags
+        )
+        errors["tags"] = problem
+        errors["ci"] = self._import_ci(organization_id, app, repo)
+        errors["deployments"] = self._import_deployments(
+            organization_id, app, registry_id, repo
+        )
 
-            errors = ActivityService(db).sync_all(
-                payload["app_id"], creds, GitUrl(url).repo, tags=tags
+        return errors
+
+    def _url_of(self, registry_id: str) -> str:
+        try:
+            return self.registry.get(registry_id).url
+        except ActionPlatformError:
+            return ""
+
+    def _tags(
+        self, registry_id: str, creds: Credentials | None
+    ) -> tuple[list[dict[str, Any]] | None, str | None]:
+        with auth.git_auth(SourceCredentials(**creds.as_dict()) if creds else None):
+            try:
+                return SnapshotService(self.registry, self.configs).releases(
+                    registry_id
+                ), None
+            except ActionPlatformError as e:
+                return None, str(e)
+
+    def _import_ci(self, organization_id: str, app: App, repo: str) -> str | None:
+        try:
+            sync_runs(self.database.session, self.sealer, organization_id, app, repo)
+        except ActionPlatformError as e:
+            return str(e)
+
+        return None
+
+    def _import_deployments(
+        self, organization_id: str, app: App, registry_id: str, repo: str
+    ) -> str | None:
+        try:
+            observed = sync_observed(
+                self.database.session,
+                self.sealer,
+                organization_id,
+                app,
+                self.configs.config_of(registry_id),
+                repo,
             )
-            errors["tags"] = problem
+        except ActionPlatformError as e:
+            return str(e)
 
-            try:
-                CiService(db, self.sealer).sync_runs(
-                    payload["organization_id"], app, GitUrl(url).repo
-                )
-                errors["ci"] = None
-            except ActionPlatformError as e:
-                errors["ci"] = str(e)
-
-            try:
-                observed = DeploymentRecords(db, self.sealer).sync_observed(
-                    payload["organization_id"],
-                    app,
-                    self.configs.config_of(payload["registry_id"]),
-                    GitUrl(url).repo,
-                )
-                errors["deployments"] = (
-                    "; ".join(f"{k}: {v}" for k, v in observed.items() if v) or None
-                )
-            except ActionPlatformError as e:
-                errors["deployments"] = str(e)
-
-            return errors
+        return "; ".join(f"{k}: {v}" for k, v in observed.items() if v) or None
 
     def import_organization(self, payload: dict[str, Any]) -> Any:
         with self.database.session() as db:

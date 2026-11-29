@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import tempfile
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
-
-from sqlalchemy.orm import Session as DbSession
 
 from action_platform.abc.branch_protection import BranchProtection
 from action_platform.abc.source_host import ReadsRepository
@@ -26,6 +25,7 @@ from action_platform.providers.protection import (
     build_branch_protection,
 )
 from app.core.auth.crypto import Sealer
+from app.core.db.database import Sessions
 from app.core.db.models import App
 from app.core.errors import Invalid
 from app.core.shared.clock import now
@@ -51,17 +51,31 @@ PERMISSION_LABEL = {"administration": "Administration", "contents": "Contents"}
 Build = Callable[..., BranchProtection]
 
 
+@dataclass(frozen=True)
+class Access:
+    """What the database says about acting on one app's host, read once so the host is asked with no session open."""
+
+    creds: SourceCredentials | None
+    enforced: bool
+    github: GithubApp | None = None
+    oauth: bool = False
+    ci_url: str | None = None
+
+    @property
+    def kind(self) -> str:
+        return self.creds.kind if self.creds and self.creds.kind else ""
+
+
 class ProtectionService:
     def __init__(
         self,
-        db: DbSession,
+        sessions: Sessions,
         sealer: Sealer | None,
         context: AppContext,
         build: Build | None = None,
     ) -> None:
-        self.db = db
-        self.store = ProtectionStore(db)
-        self.directory = IntegrationsDirectory(db, sealer)
+        self.sessions = sessions
+        self.sealer = sealer
         self.context = context
         self.build = build or build_branch_protection
         self.fix: Fix | None = None
@@ -72,20 +86,28 @@ class ProtectionService:
         except ConfigError:
             return ProtectionSpec()
 
+    def organization_default(self, organization_id: str) -> bool:
+        with self.sessions() as db:
+            return ProtectionStore(db).default(organization_id)
+
     def enforced(self, organization_id: str, app: App) -> bool:
-        return self.spec(app).resolved(self.store.default(organization_id))
+        return self.spec(app).resolved(self.organization_default(organization_id))
 
     def view(self, organization_id: str, app: App) -> dict[str, Any]:
         spec = self.spec(app)
-        default = self.store.default(organization_id)
-        row = self.store.of(app.id)
+
+        with self.sessions() as db:
+            store = ProtectionStore(db)
+            default = store.default(organization_id)
+            row = store.of(app.id)
+            state = store.state(app.id)
 
         return {
             "enforce": spec.resolved(default),
             "source": "organization" if spec.enforce is None else "app",
             "organization_default": default,
             "branches": list(spec.branches),
-            "state": self.store.state(app.id),
+            "state": state,
             "checked_at": row.checked_at if row else None,
             "applied_at": row.applied_at if row else None,
         }
@@ -118,88 +140,123 @@ class ProtectionService:
 
         self.context.configs.set(app.registry_id, data)
         now_enforced = self.enforced(organization_id, app)
-        self.store.record(
-            app.id,
-            "enabled" if now_enforced else "disabled",
-            "Branch protection enforced"
-            if now_enforced
-            else "Branch protection no longer enforced",
-            None
-            if now_enforced
-            else "the platform stops reapplying the rules; what the host has stays until removed there",
-            actor,
-        )
+
+        with self.sessions() as db:
+            ProtectionStore(db).record(
+                app.id,
+                "enabled" if now_enforced else "disabled",
+                "Branch protection enforced"
+                if now_enforced
+                else "Branch protection no longer enforced",
+                None
+                if now_enforced
+                else "the platform stops reapplying the rules; what the host has stays until removed there",
+                actor,
+            )
 
         return self.view(organization_id, app)
 
     def set_default(self, organization_id: str, enforce: bool) -> None:
-        self.store.set_default(organization_id, enforce)
+        with self.sessions() as db:
+            ProtectionStore(db).set_default(organization_id, enforce)
 
     def check(self, organization_id: str, app: App) -> ProtectionState:
         """What the host enforces now; stored for the pages."""
-        provider, policy, reason = self.target(organization_id, app)
-        state = self._read(provider, policy, reason, app)
-        self.store.save(
-            app.id, self._stored(state), self.enforced(organization_id, app)
-        )
-
-        return state
+        return self._check(self.access(organization_id, app), app)
 
     def apply(
         self, organization_id: str, app: App, actor: str | None = None
     ) -> ProtectionState:
-        provider, policy, reason = self.target(organization_id, app)
-
-        if reason is not None or provider is None or policy is None:
-            state = ProtectionState(self._kind(organization_id, app)).refuse(
-                reason or "nothing to apply"
-            )
-        else:
-            state = provider.apply(policy)
-
-        self.store.save(
-            app.id,
-            self._stored(state),
-            self.enforced(organization_id, app),
-            applied=True,
-        )
-        self._record_apply(app, state, actor)
-
-        return state
+        return self._apply(self.access(organization_id, app), app, actor)
 
     def reconcile(self, organization_id: str, app: App) -> ProtectionState | None:
         """For an app whose rules are enforced: read the host, put the policy back when it drifted, and say so in the app's activity."""
-        if not self.enforced(organization_id, app):
+        access = self.access(organization_id, app)
+
+        if not access.enforced:
             return None
 
-        held = self._unavailable(organization_id, app)
+        held = self._unavailable(access, app)
 
         if held is not None:
             return held
 
-        current = self.check(organization_id, app)
-        row = self.store.of(app.id)
+        current = self._check(access, app)
+
+        with self.sessions() as db:
+            row = ProtectionStore(db).of(app.id)
 
         if row is None or row.applied_at is None:
-            return self.apply(organization_id, app, "platform")
+            return self._apply(access, app, "platform")
 
         if current.error is not None or not current.drift:
             return current
 
-        self.store.record(
-            app.id,
-            "drift",
-            "Branch protection changed on the host",
-            "; ".join(current.drift),
-            current.changed_by,
+        with self.sessions() as db:
+            ProtectionStore(db).record(
+                app.id,
+                "drift",
+                "Branch protection changed on the host",
+                "; ".join(current.drift),
+                current.changed_by,
+            )
+
+        return self._apply(access, app, "platform")
+
+    def access(self, organization_id: str, app: App) -> Access:
+        spec = self.spec(app)
+
+        with self.sessions() as db:
+            directory = IntegrationsDirectory(db, self.sealer)
+            creds = HostCredentials(directory).for_app(organization_id, app)
+            enforced = spec.resolved(ProtectionStore(db).default(organization_id))
+            github = creds is not None and creds.kind == "github"
+            key = directory.app_key("github") if github else None
+            oauth = github and directory.oauth_app("github") is not None
+            ci_host = (
+                directory.ci_host(organization_id, app.ci_host_id)
+                if app.ci_host_id
+                else None
+            )
+
+        return Access(
+            creds=creds,
+            enforced=enforced,
+            github=GithubApp.of(key) if key else None,
+            oauth=oauth,
+            ci_url=ci_host.base_url if ci_host else None,
         )
 
-        return self.apply(organization_id, app, "platform")
+    def _check(self, access: Access, app: App) -> ProtectionState:
+        provider, policy, reason = self.target(access, app)
+        state = self._read(provider, policy, reason)
 
-    def _unavailable(self, organization_id: str, app: App) -> ProtectionState | None:
+        with self.sessions() as db:
+            ProtectionStore(db).save(app.id, self._stored(state), access.enforced)
+
+        return state
+
+    def _apply(self, access: Access, app: App, actor: str | None) -> ProtectionState:
+        provider, policy, reason = self.target(access, app)
+
+        if reason is not None or provider is None or policy is None:
+            state = ProtectionState(access.kind).refuse(reason or "nothing to apply")
+        else:
+            state = provider.apply(policy)
+
+        with self.sessions() as db:
+            store = ProtectionStore(db)
+            store.save(app.id, self._stored(state), access.enforced, applied=True)
+            _record_apply(store, app, state, actor)
+
+        return state
+
+    def _unavailable(self, access: Access, app: App) -> ProtectionState | None:
         """The stored state when the host cannot have rules on this repository and nothing about the repository changed since: no rules are tried again."""
-        stored = self.store.state(app.id)
-        row = self.store.of(app.id)
+        with self.sessions() as db:
+            store = ProtectionStore(db)
+            stored = store.state(app.id)
+            row = store.of(app.id)
 
         if not stored or not stored.get("unavailable") or row is None:
             return None
@@ -209,15 +266,16 @@ class ProtectionService:
         if row.checked_at is not None and now() - row.checked_at < RECHECK_UNAVAILABLE:
             return state
 
-        if self._signature(organization_id, app) != stored.get("signature"):
+        if self._signature(access, app) != stored.get("signature"):
             return None
 
-        self.store.save(app.id, stored, True)
+        with self.sessions() as db:
+            ProtectionStore(db).save(app.id, stored, True)
 
         return state
 
-    def _signature(self, organization_id: str, app: App) -> str | None:
-        creds = self.credentials(organization_id, app)
+    def _signature(self, access: Access, app: App) -> str | None:
+        creds = access.creds
         repo = self.context.repo_of(app)
 
         if creds is None or not creds.token or not creds.kind or not repo:
@@ -234,25 +292,6 @@ class ProtectionService:
         except ActionPlatformError:
             return None
 
-    def _record_apply(
-        self, app: App, state: ProtectionState, actor: str | None
-    ) -> None:
-        if state.error is not None:
-            self.store.record(
-                app.id, "failed", "Branch protection not applied", state.error, actor
-            )
-
-            return
-
-        native = [r.rule for r in state.rules if r.mode == "native"]
-        self.store.record(
-            app.id,
-            "applied",
-            "Branch protection applied",
-            f"{', '.join(state.branches)}: {len(native)} rule(s) enforced by {state.host}",
-            actor,
-        )
-
     def _stored(self, state: ProtectionState) -> dict[str, Any]:
         data = state.as_dict()
 
@@ -261,17 +300,11 @@ class ProtectionService:
 
         return data
 
-    def _kind(self, organization_id: str, app: App) -> str:
-        creds = self.credentials(organization_id, app)
-
-        return creds.kind if creds and creds.kind else ""
-
+    @staticmethod
     def _read(
-        self,
         provider: BranchProtection | None,
         policy: Policy | None,
         reason: str | None,
-        app: App,
     ) -> ProtectionState:
         if provider is None or policy is None:
             return ProtectionState("").refuse(reason or "no code host")
@@ -284,15 +317,12 @@ class ProtectionService:
 
         return provider.status(policy)
 
-    def credentials(self, organization_id: str, app: App) -> SourceCredentials | None:
-        return HostCredentials(self.directory).for_app(organization_id, app)
-
     def target(
-        self, organization_id: str, app: App
+        self, access: Access, app: App
     ) -> tuple[BranchProtection | None, Policy | None, str | None]:
         """The host's provider, the policy for this repository, and why nothing may be applied (None when it may)."""
         self.fix = None
-        creds = self.credentials(organization_id, app)
+        creds = access.creds
 
         if creds is None or not creds.token:
             self.fix = Fix("Connect a code host", SETTINGS)
@@ -313,7 +343,7 @@ class ProtectionService:
         token, identity, reason = creds.token, None, None
 
         if creds.kind == "github":
-            acting, reason = self.github_access(repo)
+            acting, reason = self.github_access(access, repo)
 
             if acting is not None:
                 token, identity = acting
@@ -334,7 +364,7 @@ class ProtectionService:
             username=creds.username,
             app=identity,
         )
-        extra = self._ci_contexts(organization_id, app, provider)
+        extra = provider.contexts(access.ci_url) if access.ci_url else ()
         policy = Policy(
             branches=branches,
             checks=tuple(dict.fromkeys(declared + spec.checks + extra)),
@@ -343,19 +373,14 @@ class ProtectionService:
 
         return provider, policy, reason
 
-    def github_app(self) -> GithubApp | None:
-        key = self.directory.app_key("github")
-
-        return GithubApp.of(key) if key else None
-
     def github_access(
-        self, repo: str
+        self, access: Access, repo: str
     ) -> tuple[tuple[str, Identity] | None, str | None]:
         """The installation token and identity of the organization's GitHub App on `repo`, or why the platform cannot act as it there."""
-        github = self.github_app()
+        github = access.github
 
         if github is None:
-            if self.directory.oauth_app("github") is None:
+            if not access.oauth:
                 self.fix = Fix("Create the GitHub App", SETTINGS)
 
                 return None, (
@@ -427,19 +452,6 @@ class ProtectionService:
 
         return branches, checks, None
 
-    def _ci_contexts(
-        self, organization_id: str, app: App, provider: BranchProtection
-    ) -> tuple[str, ...]:
-        if not app.ci_host_id:
-            return ()
-
-        host = self.directory.ci_host(organization_id, app.ci_host_id)
-
-        if host is None or not host.base_url:
-            return ()
-
-        return provider.contexts(host.base_url)
-
 
 def ci_checks(
     reader: ReadsRepository, repo: str, branch: str, kind: str
@@ -487,4 +499,24 @@ def _missing_reason(
         "Contents: write. Open the installation on GitHub and accept the new "
         "permissions; if the app itself does not request them, add them under the "
         "app's Permissions & events first"
+    )
+
+
+def _record_apply(
+    store: ProtectionStore, app: App, state: ProtectionState, actor: str | None
+) -> None:
+    if state.error is not None:
+        store.record(
+            app.id, "failed", "Branch protection not applied", state.error, actor
+        )
+
+        return
+
+    native = [r.rule for r in state.rules if r.mode == "native"]
+    store.record(
+        app.id,
+        "applied",
+        "Branch protection applied",
+        f"{', '.join(state.branches)}: {len(native)} rule(s) enforced by {state.host}",
+        actor,
     )

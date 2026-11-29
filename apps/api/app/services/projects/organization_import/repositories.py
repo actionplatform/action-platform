@@ -36,6 +36,7 @@ class RepositoryImporter(ImportStep):
         known = self.ctx.known_repositories()
         credentials = self._credentials(creds)
         seen: set[str] = set()
+        self.ctx.checkpoint()
 
         for repo in self.host.repositories(login):
             key = repo["full_name"].lower()
@@ -69,7 +70,7 @@ class RepositoryImporter(ImportStep):
             else:
                 self.summary.apps.append(f"{repo['name']} → {project.name}")
 
-            self.ctx.db.commit()
+            self.ctx.checkpoint()
 
         for key in sorted(wanted - seen):
             self.summary.skip(
@@ -112,6 +113,8 @@ class RepositoryImporter(ImportStep):
         host_id: str,
         into: Project | None,
     ) -> Project:
+        self.ctx.checkpoint()
+
         with auth.git_auth(credentials):
             entry = Workspaces(self.ctx.registry).adopt(
                 repo["url"], repo["name"], require_manifest=False
@@ -125,10 +128,8 @@ class RepositoryImporter(ImportStep):
             )
         )
         app = self.writes.create_app(project.id, entry.id, entry.name, host_id)
-        ActivityService(self.ctx.db).sync_all(
-            app.id,
-            self.writes.credentials_for(self.organization_id, host_id),
-            repo["full_name"],
-        )
+        creds = self.writes.credentials_for(self.organization_id, host_id)
+        self.ctx.checkpoint()
+        ActivityService(self.ctx.step).sync_all(app.id, creds, repo["full_name"])
 
         return project

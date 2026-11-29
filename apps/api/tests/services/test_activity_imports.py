@@ -54,6 +54,7 @@ class ActivityImportTest(GateCase):
         self.register()
 
     def test_releases_and_pull_requests_are_stored_from_typed_rows(self):
+        from app.core.db.database import within
         from app.core.db.models import PullRequest
         from app.repositories.releases import ReleaseStore
         from app.services.activity import ActivityService
@@ -63,7 +64,7 @@ class ActivityImportTest(GateCase):
             mock.patch.object(SourceGithub, "pull_requests", return_value=[PULL]),
             self.app.state.db.session() as s,
         ):
-            errors = ActivityService(s).sync_all("a1", CREDS, "acme/x")
+            errors = ActivityService(within(s)).sync_all("a1", CREDS, "acme/x")
             release = ReleaseStore(s).get("a1", "v1.2.0")
             pull = s.query(PullRequest).filter_by(app_id="a1").one()
 

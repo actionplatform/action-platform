@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import contextlib
-import uuid
-from dataclasses import asdict
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
@@ -13,8 +11,9 @@ from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.exception import ProviderError
 from action_platform.providers.ci import build_ci_runner, embedded_ci_kind
 from app.core.auth.crypto import Sealer
+from app.core.db.database import Sessions, within
 from app.core.db.models import App, CiRun
-from app.core.shared.clock import now
+from app.repositories.ci import CiRunStore
 from app.schemas.ci import CiLink, CiRunRow, CiRuns
 from app.schemas.common import page_bounds
 from app.services.integrations.hosts.directory import IntegrationsDirectory
@@ -31,6 +30,7 @@ class CiService:
         context: AppContext | None = None,
     ) -> None:
         self.db = db
+        self.sealer = sealer
         self.directory = IntegrationsDirectory(db, sealer)
         self.context = context
 
@@ -131,29 +131,7 @@ class CiService:
         )
 
     def sync_runs(self, organization_id: str, app: App, repo: str) -> int:
-        runner = self.runner_for(organization_id, app, repo)
-        remote = runner.runs(app.ci_job, LIMIT)
-        by_number = {
-            (r.source, r.number): r
-            for r in self.db.scalars(select(CiRun).where(CiRun.app_id == app.id))
-        }
-        moment = now()
-
-        for item in remote:
-            row = by_number.get((runner.name, item.number))
-
-            if row is None:
-                row = CiRun(id=str(uuid.uuid4()), app_id=app.id, source=runner.name)
-                self.db.add(row)
-
-            for key, value in asdict(item).items():
-                setattr(row, key, value)
-
-            row.synced_at = moment
-
-        self.db.flush()
-
-        return len(remote)
+        return sync_runs(within(self.db), self.sealer, organization_id, app, repo)
 
     def runs(self, app_id: str, limit: int = LIMIT, offset: int = 0) -> list[CiRun]:
         return list(
@@ -173,3 +151,20 @@ class CiService:
             )
             or 0
         )
+
+
+def sync_runs(
+    sessions: Sessions,
+    sealer: Sealer | None,
+    organization_id: str,
+    app: App,
+    repo: str,
+) -> int:
+    """The CI server's latest runs of the app's job into `ci_run`; no session is open while the server answers."""
+    with sessions() as db:
+        runner = CiService(db, sealer).runner_for(organization_id, app, repo)
+
+    remote = runner.runs(app.ci_job, LIMIT)
+
+    with sessions() as db:
+        return CiRunStore(db).upsert(app.id, runner.name, remote)

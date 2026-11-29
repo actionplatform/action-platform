@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session as DbSession
 
+from app.core.db.database import within
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.organization import OrganizationRepository
 from app.repositories.projects import ProjectsRepository
@@ -224,7 +225,7 @@ def get_protection(
     db: DbSession = Depends(get_db),
     context: AppContext = Depends(get_app_context),
 ) -> ProtectionService:
-    return ProtectionService(db, request.app.state.sealer, context)
+    return ProtectionService(within(db), request.app.state.sealer, context)
 
 
 def get_deployment_records(

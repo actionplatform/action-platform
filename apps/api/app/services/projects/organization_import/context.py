@@ -1,9 +1,12 @@
 """What every step of an import shares: the platform organization, its directory and registry, and the summary being built."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.exception import ActionPlatformError
 from app.core.db.models import App, Invitation, Project, User
@@ -57,8 +60,17 @@ class ImportContext:
     invites: Any = None
 
     @property
-    def db(self):
+    def db(self) -> DbSession:
         return self.writes.db
+
+    def checkpoint(self) -> None:
+        """Commit what the import wrote so far: no transaction stays open while the host answers."""
+        self.db.commit()
+
+    @contextmanager
+    def step(self) -> Iterator[DbSession]:
+        yield self.db
+        self.checkpoint()
 
     def known_repositories(self) -> dict[str, str]:
         """owner/name (lowercase) → project name, for every app already in the organization."""

@@ -1,4 +1,4 @@
-"""Deployments: the steps a deployment's strategy runs and the events that happened to it."""
+"""Deployments: the steps a deployment's strategy runs, the events that happened to it and the ones still to be verified."""
 
 from app.repositories.deployments.rollout import (
     ACTIVE_STEP,
@@ -8,5 +8,14 @@ from app.repositories.deployments.rollout import (
     dumps,
     loads,
 )
+from app.repositories.deployments.verification import VerificationStore
 
-__all__ = ["ACTIVE_STEP", "DONE_STEP", "HELD", "RolloutStore", "dumps", "loads"]
+__all__ = [
+    "ACTIVE_STEP",
+    "DONE_STEP",
+    "HELD",
+    "RolloutStore",
+    "VerificationStore",
+    "dumps",
+    "loads",
+]

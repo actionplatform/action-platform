@@ -172,11 +172,10 @@ class SecurityScan:
             )
 
         meter = QuotaMeter(self.database, host_key)
+        cache = ResponseStore(self.database, app.id)
 
         try:
-            with rest.transport(
-                cache=ResponseStore(self.database, app.id), meter=meter
-            ):
+            with rest.transport(cache=cache, meter=meter):
                 if not branch:
                     branch = host_refs(url, credentials).default_branch or "main"
 
@@ -195,6 +194,7 @@ class SecurityScan:
             return self._failed(app.id, at, f"cannot read {repo}: {e}")
         finally:
             meter.flush()
+            cache.flush()
 
         lockfiles = sorted({f for _, inv in read for f in inv.lockfiles})
 

@@ -6,6 +6,7 @@ from fastapi import APIRouter
 
 from app.api.dependencies import (
     CallerDep,
+    DbDep,
     OrgDep,
     ProjectsRepoDep,
     ProtectionDep,
@@ -63,11 +64,12 @@ def set_protection(
     writes: ProjectsRepoDep,
     protection: ProtectionDep,
     queue: QueueDep,
+    db: DbDep,
 ) -> schemas.Protection:
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
     view = protection.set_enforce(org.id, app, body.enforce, _actor(caller))
-    protection.db.commit()
+    db.commit()
     job_id = (
         _queue_apply(queue, org.id, app, _actor(caller)) if view["enforce"] else None
     )
@@ -97,7 +99,7 @@ def apply_protection(
 def protection_default(
     org: OrgDep, caller: CallerDep, protection: ProtectionDep
 ) -> schemas.ProtectionDefault:
-    return schemas.ProtectionDefault(enforce=protection.store.default(org.id))
+    return schemas.ProtectionDefault(enforce=protection.organization_default(org.id))
 
 
 @router.put("/settings/protection")
@@ -107,10 +109,11 @@ def set_protection_default(
     caller: CallerDep,
     protection: ProtectionDep,
     queue: QueueDep,
+    db: DbDep,
 ) -> schemas.ProtectionDefault:
     allowed(caller, org, "org.manage")
     protection.set_default(org.id, body.enforce)
-    protection.db.commit()
+    db.commit()
 
     if body.enforce:
         queue.enqueue(SWEEP, {})

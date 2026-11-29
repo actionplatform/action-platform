@@ -1,11 +1,11 @@
 """What happens to a project's apps: added from a repository, generated from a template, deleted with or without their repositories, kept in step with their host."""
 
-import contextlib
 from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.security.origin import Origin
+from app.core.db.database import within
 from app.core.db.models import App, Organization, Project
 from app.core.errors import Conflict, Invalid
 from app.core.shared.urls import GitUrl
@@ -16,6 +16,7 @@ from app.services.activity import ActivityService
 from app.services.integrations.hosts import HostCredentials
 from app.services.projects.apps import AppService
 from app.services.projects.organization_import.directory import ImportDirectory
+from app.services.projects.removal import ProjectRemoval
 from app.services.workspace.app_context import AppContext
 from app.services.workspace.checkout import Workspaces
 from app.services.workspace.git_auth import git_auth
@@ -29,7 +30,7 @@ class ProjectService:
     def __init__(self, writes: ImportDirectory, apps: AppService) -> None:
         self.writes = writes
         self.apps = apps
-        self.activity = ActivityService(writes.db)
+        self.activity = ActivityService(within(writes.db))
         self.context = AppContext(apps.registry, apps.configs)
 
     def add_app(
@@ -127,34 +128,15 @@ class ProjectService:
         self, org: Organization, project: Project, repositories: bool
     ) -> tuple[list[str], list[str]]:
         """Remove the project and its apps from the platform; with `repositories`, delete their repositories on the host first."""
-        project_apps = self.writes.apps_of(project.id)
-        deleted = [
-            repo
-            for app in project_apps
-            if repositories
-            and (repo := self.apps.delete_through_host(self.writes, org.id, app))
-        ]
-        registry_ids = [a.registry_id for a in project_apps]
-
-        for registry_id in registry_ids:
-            self._forget(registry_id)
-
-        self.writes.delete_project(org.id, project.id)
-
-        return registry_ids, deleted
+        return self._removal().project(org, project, repositories)
 
     def delete_app(
         self, org: Organization, project: Project, app: App, repository: bool
     ) -> tuple[list[str], list[str]]:
-        deleted = (
-            self.apps.delete_through_host(self.writes, org.id, app)
-            if repository
-            else None
-        )
-        self._forget(app.registry_id)
-        self.writes.delete_app(project.id, app.id)
+        return self._removal().app(org, project, app, repository)
 
-        return [app.registry_id], [deleted] if deleted else []
+    def _removal(self) -> ProjectRemoval:
+        return ProjectRemoval(within(self.writes.db), self.writes.sealer, self.apps)
 
     def removal(self, org: Organization, app: App) -> dict[str, Any]:
         """What removing `app` loses, and whether its repository has platform.toml: without one it cannot be added again until the platform is installed on it."""
@@ -251,7 +233,3 @@ class ProjectService:
         )
 
         return {"tags": problem, **errors}
-
-    def _forget(self, registry_id: str) -> None:
-        with contextlib.suppress(ActionPlatformError):
-            self.apps.remove(registry_id)

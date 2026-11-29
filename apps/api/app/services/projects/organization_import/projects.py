@@ -15,6 +15,8 @@ class ProjectImporter(ImportStep):
         if not wanted:
             return targets
 
+        self.ctx.checkpoint()
+
         for remote in self.host.projects(login):
             if remote["number"] not in wanted:
                 continue
@@ -24,7 +26,7 @@ class ProjectImporter(ImportStep):
             for repo in remote["repositories"]:
                 targets.setdefault(repo.lower(), project)
 
-        self.ctx.db.commit()
+        self.ctx.checkpoint()
 
         return targets
 
