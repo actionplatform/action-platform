@@ -15,6 +15,7 @@ from typing import Any, Protocol
 
 import tomllib
 
+from action_platform.core.process import resolve
 from action_platform.core.vulnerabilities.engines import admits, version as semver
 from action_platform.core.vulnerabilities.lockfiles import lockfile_of, parse
 from action_platform.core.vulnerabilities.packages import (
@@ -928,7 +929,7 @@ def run_tool(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     env = {k: os.environ[k] for k in SAFE_ENV if k in os.environ} | TOOL_ENV
 
     return subprocess.run(
-        args,
+        resolve(args),
         cwd=cwd,
         capture_output=True,
         text=True,

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Protocol
 
 from action_platform.core.flow.local.git import git_env
+from action_platform.core.process import resolve
 
 
 class GitRunner(Protocol):
@@ -21,7 +22,7 @@ def subprocess_git(
     args: list[str], cwd: Path | None = None
 ) -> subprocess.CompletedProcess:
     return subprocess.run(
-        ["git", *args],
+        resolve(["git", *args]),
         cwd=cwd,
         capture_output=True,
         encoding="utf-8",

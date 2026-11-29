@@ -33,6 +33,7 @@ from action_platform.core.context import (
     TagRow,
 )
 from action_platform.core.exception import BranchProtected, ProviderError
+from action_platform.core.process import resolve
 
 REPO_NAME = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9._-]*)/[A-Za-z0-9._-]+$")
 COMPARE_FILES_CAP = 300
@@ -88,7 +89,7 @@ class SourceGithub(SourceHost):
             if shutil.which("gh"):
                 host = urlparse(self.web).hostname or "github.com"
                 result = subprocess.run(
-                    ["gh", "auth", "token", "--hostname", host],
+                    resolve(["gh", "auth", "token", "--hostname", host]),
                     check=False,
                     capture_output=True,
                     encoding="utf-8",
@@ -202,7 +203,7 @@ class SourceGithub(SourceHost):
     def _gh(self, *args: str) -> str:
         self._require_credentials()
         result = subprocess.run(
-            ["gh", *args, "--repo", self.repo],
+            resolve(["gh", *args, "--repo", self.repo]),
             check=False,
             capture_output=True,
             encoding="utf-8",
@@ -257,7 +258,11 @@ class SourceGithub(SourceHost):
         args += ["--", repo]
 
         result = subprocess.run(
-            args, check=False, capture_output=True, encoding="utf-8", errors="replace"
+            resolve(args),
+            check=False,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
         )
 
         if result.returncode != 0:

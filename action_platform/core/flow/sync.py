@@ -15,6 +15,7 @@ from action_platform.core.flow.gitflow import Missing
 from action_platform.core.flow.local.git import git_env
 from action_platform.core.flow.local.repo.runner import GitCommands
 from action_platform.core.flow.local.repository import Repository
+from action_platform.core.process import resolve
 
 SHOWN = 20
 
@@ -169,7 +170,7 @@ def _patch_ids(repo: GitCommands, args: list[str], by_commit: bool = False):
         return {} if by_commit else []
 
     ids = subprocess.run(
-        ["git", "patch-id", "--stable"],
+        resolve(["git", "patch-id", "--stable"]),
         input=log.stdout,
         cwd=repo.path,
         capture_output=True,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import subprocess
 from collections import deque
 from dataclasses import dataclass
@@ -22,6 +23,13 @@ class Completed:
         return self.returncode == 0
 
 
+def resolve(args: list[str]) -> list[str]:
+    """`args` with the program replaced by its full path from `shutil.which`, so `npm` finds `npm.cmd` on Windows; an unknown program keeps its name."""
+    found = shutil.which(args[0]) if args else None
+
+    return [found, *args[1:]] if found else list(args)
+
+
 def stream(
     args: list[str],
     cwd: Path | None = None,
@@ -30,7 +38,7 @@ def stream(
 ) -> Completed:
     emit("$ " + " ".join(_shown(a) for a in args))
     process = subprocess.Popen(
-        args,
+        resolve(args),
         cwd=cwd,
         env=env,
         stdout=subprocess.PIPE,
