@@ -852,6 +852,7 @@ class FixPrompt:
         brief.verification(
             f"- After the PR is merged, re-scan: press Scan now in the project's Security tab, or call the {brief.tool('scan_project_security')} tool of the `action-platform` MCP server.",
             "- A vulnerability leaves the list only when a release that contains the fix runs in every scope that ran a vulnerable version. After the merge it shows as fix merged (cut a release), then released (deploy that release to each scope listed); the scan after each deploy marks it fixed.",
+            "- A dev-only vulnerability (Scope: dev) ships in no release, so it needs no release or deploy: the scan after the merge marks it fixed once the default branch no longer has it. This holds for a library too.",
             "- If the vulnerability stays after a scan, the lockfile still resolves an affected version: look for a second copy of the package or a parent that pins it.",
         )
 

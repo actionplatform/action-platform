@@ -49,7 +49,7 @@ class AcceptedRiskView(BaseModel):
 
 
 class VulnerableApp(BaseModel):
-    """`status`: `open` while the default branch is vulnerable, `fix_merged` once it is not but no release has the fix, `released` once the newest release (`release`) has it while a scope (`deploy_to`) still runs a vulnerable one, `fixed` once every scope that ran a vulnerable version runs a fixed one."""
+    """`status`: `open` while the default branch is vulnerable, `fix_merged` once it is not but no release has the fix, `released` once the newest release (`release`) has it while a scope (`deploy_to`) still runs a vulnerable one, `fixed` once every scope that ran a vulnerable version runs a fixed one, or for a development dependency as soon as the default branch no longer has it."""
 
     app_id: str
     name: str

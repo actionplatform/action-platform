@@ -34,7 +34,7 @@ from app.repositories.integrations.host_budget import (
     ResponseStore,
     host_key_of,
 )
-from app.repositories.security import RELEASE, Place, SecurityStore, Seen
+from app.repositories.security import BRANCH, RELEASE, Place, SecurityStore, Seen
 from app.repositories.workspace.registry import Registry
 from app.schemas import SourceCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
@@ -219,12 +219,10 @@ class SecurityScan:
             by_key.setdefault(item.package.key, []).append(item)
 
         total = 0
-
-        with self.database.session() as db:
-            store = SecurityStore(db)
-
-            for place, inventory in read:
-                seen = [
+        places = [
+            (
+                place,
+                [
                     _seen(
                         pkg,
                         item,
@@ -232,7 +230,15 @@ class SecurityScan:
                     )
                     for pkg in inventory.packages
                     for item in by_key.get(pkg.key, ())
-                ]
+                ],
+            )
+            for place, inventory in read
+        ]
+
+        with self.database.session() as db:
+            store = SecurityStore(db)
+
+            for place, seen in merged_dev(places):
                 total += len(seen)
                 store.apply(app.id, place, seen, at)
 
@@ -383,6 +389,30 @@ class SecurityScan:
         log.info("security scan of %s: %s", app_id, error)
 
         return Outcome(places or [], [], 0, error, until)
+
+
+def merged_dev(
+    places: list[tuple[Place, list[Seen]]],
+) -> list[tuple[Place, list[Seen]]]:
+    """A development dependency ships in no release, so a scope or release does not keep it open once the default branch no longer has it."""
+    branch = {
+        (s.package, s.vuln_id)
+        for place, seen in places
+        if place.kind == BRANCH
+        for s in seen
+    }
+
+    return [
+        (
+            place,
+            seen
+            if place.kind == BRANCH
+            else [
+                s for s in seen if s.dev is not True or (s.package, s.vuln_id) in branch
+            ],
+        )
+        for place, seen in places
+    ]
 
 
 def _seen(pkg: Any, item: Finding, engines: dict[str, str] | None = None) -> Seen:
