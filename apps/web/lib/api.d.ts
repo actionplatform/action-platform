@@ -4419,6 +4419,7 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             operations?: string[] | null;
+            traffic?: components["schemas"]["Traffic"] | null;
         };
         Deployments: {
             targets: components["schemas"]["TargetRow"][];
@@ -5674,6 +5675,7 @@ export interface components {
             result?: {
                 [key: string]: unknown;
             } | null;
+            target_percent?: number | null;
         };
         StrategyRow: {
             id: string;
@@ -5790,6 +5792,17 @@ export interface components {
             expires_at: string;
             last_used_at?: string | null;
             clients: components["schemas"]["TokenClientOut"][];
+        };
+        Traffic: {
+            current_version?: string | null;
+            new_version?: string | null;
+            current_percent: number;
+            new_percent: number;
+            current_release?: string | null;
+            new_release?: string | null;
+            observed: boolean;
+            at?: string | null;
+            step?: number | null;
         };
         UserOut: {
             id: string;

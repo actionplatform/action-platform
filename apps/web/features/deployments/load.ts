@@ -16,7 +16,7 @@ export async function rolloutsOf(projectId: string, appId: string, jobId: string
   const found = await Promise.all(
     mine.map(async (d) => {
       const steps = (await v1.deploymentSteps(projectId, appId, d.id).catch(() => [])) as DeploymentStep[];
-      return { id: d.id, target: d.target, status: d.status, strategy: d.strategy, strategy_config: (d.strategy_config ?? null) as Config | null, safety: (d.safety ?? null) as Partial<Safety> | null, steps };
+      return { id: d.id, target: d.target, status: d.status, strategy: d.strategy, strategy_config: (d.strategy_config ?? null) as Config | null, safety: (d.safety ?? null) as Partial<Safety> | null, steps, traffic: d.traffic ?? null };
     }),
   );
   return found.filter((r) => r.steps.length > 0);

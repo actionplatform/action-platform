@@ -150,7 +150,7 @@ export function DeploymentView({ job, base, projectId, appId, registryId, canDep
         />
         <PanelBody className="space-y-5 text-sm">
           {error && <div className="rounded-md border border-border px-3 py-2 text-[13px] text-secondary">{error}</div>}
-          <dl className="grid grid-cols-1 gap-x-6 gap-y-3 min-[400px]:grid-cols-2 sm:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
             <Field label="Stage">{job.stage ?? "—"}</Field>
             <Field label="Type">{kind}</Field>
             <Field label="Version">{version ? <Link href={`${base}/releases/${encodeURIComponent(releaseTag(version))}`} className="font-mono hover:underline underline-offset-4">{version}</Link> : "—"}</Field>
@@ -171,11 +171,11 @@ export function DeploymentView({ job, base, projectId, appId, registryId, canDep
         </PanelBody>
       </Panel>
       {rollouts.map((r) => <RolloutPanel key={r.id} projectId={projectId} appId={appId} rollout={r} canDeploy={canDeploy} />)}
-      {rows.length > 0 && <Results rows={rows} />}
-      {children}
       <Panel>
         <PanelBody><LiveLog jobId={job.id} live={live} title="Platform log" maxHeight="max-h-[28rem]" /></PanelBody>
       </Panel>
+      {rows.length > 0 && <Results rows={rows} />}
+      {children}
       {rows.length > 0 && <Panel><PanelBody><Output rows={rows} /></PanelBody></Panel>}
     </div>
   );
