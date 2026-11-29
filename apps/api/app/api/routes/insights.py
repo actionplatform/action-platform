@@ -23,9 +23,10 @@ def dashboard(
     caller: CallerDep,
     db: DbDep,
     fresh: bool = False,
+    tz: str | None = None,
 ) -> schemas.Dashboard:
     data = InsightsService(db).dashboard(
-        org.id, caller.project_id, caller.app_id, fresh=fresh
+        org.id, caller.project_id, caller.app_id, fresh=fresh, tz=tz
     )
 
     return schemas.Dashboard(**data)

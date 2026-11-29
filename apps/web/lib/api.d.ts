@@ -11322,6 +11322,7 @@ export interface operations {
         parameters: {
             query?: {
                 fresh?: boolean;
+                tz?: string | null;
             };
             header?: {
                 "X-Organization"?: string | null;

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import unittest
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from tests.test_access import GateCase
 
@@ -140,6 +140,96 @@ class InsightsTest(GateCase):
         self.assertIn("release", kinds)
         self.assertIn("ci_run", kinds)
         self.assertEqual(body["events"][0]["kind"], "ci_run")
+
+    def seed_evening(self):
+        from app.core.db.models import CiRun, Deployment
+        from app.repositories import insights
+
+        moment = datetime(2026, 11, 28, 22, 0)
+        self.patch(insights, "now", lambda: moment)
+        with self.app.state.db.session() as s:
+            s.add(
+                Deployment(
+                    id="e1",
+                    app_id="a1",
+                    target="lambda",
+                    kind="aws/lambda",
+                    stage="prod",
+                    version="1.0.0",
+                    status="verified",
+                    executor="platform",
+                    external_ref="e1",
+                    started_at=datetime(2026, 11, 28, 4, 0),
+                )
+            )
+            s.add(
+                Deployment(
+                    id="e0",
+                    app_id="a1",
+                    target="lambda",
+                    kind="aws/lambda",
+                    stage="prod",
+                    version="0.9.0",
+                    status="success",
+                    executor="platform",
+                    external_ref="e0",
+                    started_at=datetime(2026, 11, 28, 2, 0),
+                )
+            )
+            s.add(
+                CiRun(
+                    id="ec",
+                    app_id="a1",
+                    source="github_actions",
+                    number=20,
+                    status="success",
+                    branch="main",
+                    started_at=datetime(2026, 11, 28, 2, 59),
+                )
+            )
+
+    def dashboard(self, query=""):
+        return self.client.get(
+            f"/api/v1/dashboard?fresh=true{query}", headers=self.h()
+        ).json()
+
+    def test_dashboard_counts_from_utc_midnight_without_a_zone(self):
+        self.register()
+        self.seed_evening()
+
+        body = self.dashboard()
+
+        self.assertEqual(body["deployments_today"], {"verified": 1, "success": 1})
+        self.assertEqual(body["ci_today"], {"success": 1})
+
+    def test_dashboard_counts_from_the_viewers_local_midnight(self):
+        self.register()
+        self.seed_evening()
+
+        body = self.dashboard("&tz=America/Sao_Paulo")
+
+        self.assertEqual(body["deployments_today"], {"verified": 1})
+        self.assertEqual(body["ci_today"], {})
+
+    def test_dashboard_ignores_an_invalid_zone(self):
+        self.register()
+        self.seed_evening()
+
+        body = self.dashboard("&tz=Mars/Olympus")
+
+        self.assertEqual(body["deployments_today"], {"verified": 1, "success": 1})
+
+    def test_dashboard_cache_is_kept_per_zone(self):
+        self.register()
+        self.seed_evening()
+
+        utc = self.client.get("/api/v1/dashboard", headers=self.h()).json()
+        local = self.client.get(
+            "/api/v1/dashboard?tz=America/Sao_Paulo", headers=self.h()
+        ).json()
+
+        self.assertEqual(utc["deployments_today"], {"verified": 1, "success": 1})
+        self.assertEqual(local["deployments_today"], {"verified": 1})
 
     def test_timeline_stitches_what_shipped_the_release(self):
         self.register()
