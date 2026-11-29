@@ -244,4 +244,3 @@ class DeployFixPromptTest(PipelinesCase, ToolsExist):
         self.assertEqual(
             self.client.get(f"{BASE}/d-fail/prompt", headers={}).status_code, 401
         )
-
