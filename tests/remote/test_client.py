@@ -402,6 +402,23 @@ class RemoteClientTest(TempCase):
             calls, [("POST", "projects/-/apps/a1/merge"), ("GET", "jobs/j1")]
         )
 
+    def test_sync_develop_runs_as_a_job_and_answers_the_back_merge(self):
+        calls = self.followed(
+            {
+                "status": "done",
+                "result": {"status": "waiting", "id": "b1", "pr_number": 20},
+            }
+        )
+
+        opened = client.Remote("https://p.example", "tok").sync_develop(
+            "a1", dry_run=False
+        )
+
+        self.assertEqual((opened.status, opened.pr_number), ("waiting", 20))
+        self.assertEqual(
+            calls, [("POST", "projects/-/apps/a1/sync-develop"), ("GET", "jobs/j1")]
+        )
+
     def test_a_push_sends_the_bundle_as_base64_and_follows_the_job(self):
         pushed = {
             "branch": "bugfix/9-x",

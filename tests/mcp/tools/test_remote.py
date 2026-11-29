@@ -66,6 +66,15 @@ SHAPES: dict[str, Any] = {
         "dry_run": True,
         "merged": False,
     },
+    "sync_develop": {
+        "dry_run": True,
+        "stable": "main",
+        "develop": True,
+        "mode": "auto",
+        "behind": [{"sha": "h1abcdef", "subject": "fix(auth): expiry"}],
+        "branch": "chore/sync-main-m1abcde",
+        "open": None,
+    },
     "create_issue": {"number": 42, "url": "https://x/issues/42"},
     "push_branch": {
         "branch": "bugfix/9-lockfile",
@@ -431,6 +440,14 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         {"id": "a1", "number": 7},
         "merge_pr",
         ("a1", 7, True),
+        {},
+    ),
+    ("sync_develop", {"id": "a1"}, "sync_develop", ("a1", True), {}),
+    (
+        "sync_develop",
+        {"id": "a1", "dry_run": False},
+        "sync_develop",
+        ("a1", False),
         {},
     ),
     (
@@ -1405,6 +1422,7 @@ CONCERNS = {
         "propose_pull_request",
         "open_pull_request",
         "merge_pull_request",
+        "sync_develop",
         "create_issue",
         "push_branch",
     },
