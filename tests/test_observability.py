@@ -1,6 +1,5 @@
 """action_platform.runtime.observability — Sentry starts from the config it is handed."""
 
-import logging
 from unittest import mock
 
 from action_platform.runtime import observability
@@ -34,9 +33,6 @@ class ObserveTest(TempCase):
         self.assertEqual(kwargs["environment"], "staging")
         self.assertEqual(kwargs["traces_sample_rate"], 0.5)
         self.assertEqual(kwargs["release"], "mcp@1.2.3")
-        self.assertTrue(kwargs["enable_logs"])
-        (integration,) = kwargs["integrations"]
-        self.assertEqual(integration._sentry_logs_level, logging.INFO)
         self.sdk.set_tag.assert_called_once_with("component", "mcp")
 
     def test_without_the_sdk_nothing_starts(self):

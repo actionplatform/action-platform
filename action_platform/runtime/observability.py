@@ -2,14 +2,10 @@
 
 from __future__ import annotations
 
-import logging
-
 try:
     import sentry_sdk
-    from sentry_sdk.integrations.logging import LoggingIntegration
 except ImportError:
     sentry_sdk = None
-    LoggingIntegration = None
 
 from action_platform import __version__
 from action_platform.runtime.options import ObservabilityConfig
@@ -31,7 +27,6 @@ def observe(
         environment=config.environment,
         send_default_pii=False,
         enable_logs=True,
-        integrations=[LoggingIntegration(sentry_logs_level=logging.INFO)],
         traces_sample_rate=config.traces_sample_rate,
     )
     sentry_sdk.set_tag("component", component)
