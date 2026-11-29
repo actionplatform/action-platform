@@ -314,6 +314,7 @@ class FixPrompt:
         for f in facts.values():
             out.append(f"### {f.app.name}")
             out.append(f"- Repository: {f.url or 'ask the platform for the URL'}")
+            out.append(f"- Platform app id: `{f.app.registry_id}`.")
             out.append(
                 f"- Default branch: `{f.default}`. Integration branch (base of your branch and PR): `{f.base}`."
             )
@@ -628,7 +629,7 @@ class FixPrompt:
     def _rules(self, brief: Brief, facts: dict[str, AppFacts]) -> None:
         bases = ", ".join(f"`{f.app.name}`: `{f.base}`" for f in facts.values())
         brief.gitflow(
-            issue="One issue per app on its GitHub or GitLab repository (or reference the platform issue if one exists). One branch and one pull request per app; never mix apps or concerns.",
+            issue=f"One issue per app on its GitHub or GitLab repository: open it with the {brief.tool('create_issue')} tool of the `action-platform` MCP server (the app id is listed under Apps), or reference the issue if one exists. Its number is the `code` you pass to {brief.tool('start_branch')}. One branch and one pull request per app; never mix apps or concerns.",
             kinds=("bugfix", "chore"),
             purpose="dependency fixes",
             example="bugfix/123-bump-axios",

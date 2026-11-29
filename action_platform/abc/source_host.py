@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from action_platform.core.context import (
         CommitRow,
         Context,
+        IssueRef,
         MergeRef,
         PRRef,
         PullRequestRow,
@@ -115,6 +116,16 @@ class MergesPullRequests(Protocol):
         self, repo: str, number: int, method: str, sha: str
     ) -> "MergeRef":
         """Merge `number` with `method` (merge, squash or rebase) only while its head is still `sha`."""
+
+
+@runtime_checkable
+class CreatesIssues(Protocol):
+    """A host whose repositories have an issue tracker the platform can write to."""
+
+    def create_issue(
+        self, repo: str, title: str, body: str, labels: list[str] | None = None
+    ) -> "IssueRef":
+        """Open an issue on `repo`; its number is the code a git-flow branch takes."""
 
 
 @runtime_checkable

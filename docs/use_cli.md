@@ -46,6 +46,7 @@ action-platform branch feature 42 login --worktree ../wt-42     # create it in a
 action-platform gitflow [--install-hooks]         # audit current branch + commits
 action-platform pr [--draft] [--dry-run]          # pull request: target from the rules, body from the commits
 action-platform merge 42 [--app id|name] [--merge] # on the hosted platform: the gates and the method; --merge merges
+action-platform issue "title" [--body] [--label]  # on the hosted platform: open an issue on the app's GitHub or GitLab repository; prints its number
 ```
 
 See [git-flow](concept_git_flow.md).

@@ -55,6 +55,7 @@ RULES = [
         credentials=True,
         imports=True,
     ),
+    Rule("POST", re.compile(r"^apps/[^/]+/issues$"), "app.flow", credentials=True),
     Rule("PUT", re.compile(r"^apps/[^/]+/(manifest|cloud)$"), "app.configure"),
     Rule(
         "POST",

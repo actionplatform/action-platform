@@ -18,6 +18,7 @@ from .plugin import (
 from .release_strategy import ReleaseStrategy
 from .repo_view import RepoView
 from .source_host import (
+    CreatesIssues,
     ListsPullRequests,
     MergesPullRequests,
     PublishesReleases,
@@ -40,6 +41,7 @@ __all__ = [
     "Connection",
     "ConnectionCheck",
     "ConnectionStatus",
+    "CreatesIssues",
     "Credential",
     "DeployTarget",
     "ListsPullRequests",

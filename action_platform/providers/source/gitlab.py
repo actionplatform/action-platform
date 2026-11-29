@@ -13,6 +13,7 @@ from action_platform.core import archive, rest
 from action_platform.core.context import (
     CommitRow,
     Context,
+    IssueRef,
     MergeRef,
     PRRef,
     PullRequestRow,
@@ -260,6 +261,17 @@ class SourceGitlab(SourceHost):
             or data.get("sha")
             or sha,
         )
+
+    def create_issue(
+        self, repo: str, title: str, body: str, labels: list[str] | None = None
+    ) -> IssueRef:
+        data = self._rest(
+            "POST",
+            f"/projects/{urllib.parse.quote(repo, safe='')}/issues",
+            {"title": title, "description": body, "labels": ",".join(labels or [])},
+        )
+
+        return IssueRef(number=data["iid"], url=data["web_url"])
 
     def commit_files(
         self,

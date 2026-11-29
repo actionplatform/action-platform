@@ -13,6 +13,7 @@ from action_platform.remote.schemas import (
     CheckedOut,
     Commit,
     GitflowReport,
+    IssueCreated,
     JobQueued,
     MergePreview,
     PullRequestOpened,
@@ -132,4 +133,16 @@ class FlowAPI(JobsAPI):
 
         return self._followed(
             self._queue(f"projects/-/apps/{id}/merge", body), MergePreview, wait
+        )
+
+    def create_issue(
+        self, id: str, title: str, body: str = "", labels: list[str] | None = None
+    ) -> IssueCreated:
+        return _as(
+            IssueCreated,
+            self._call(
+                "POST",
+                f"projects/-/apps/{id}/issues",
+                {"title": title, "body": body, "labels": labels or []},
+            ),
         )

@@ -46,6 +46,12 @@ class MergeRef:
 
 
 @dataclass
+class IssueRef:
+    number: int
+    url: str
+
+
+@dataclass
 class ReleaseRow:
     """One release a source host publishes, in the platform's shape."""
 

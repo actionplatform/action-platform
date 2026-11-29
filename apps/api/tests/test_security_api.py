@@ -325,6 +325,15 @@ class FixPromptTest(SecurityCase):
         self.assertIn("No attribution lines", text)
         self.assertLess(text.index("CVE-2026-31201"), text.index("GHSA-cxjh-pqwp-8mfp"))
 
+    def test_the_brief_opens_each_issue_through_the_platform(self):
+        self.prepared()
+
+        text = self.prompt().text
+
+        self.assertIn("open it with the `create_issue` tool", text)
+        self.assertIn("the `code` you pass to `start_branch`", text)
+        self.assertRegex(text, r"- Platform app id: `[^`]+`\.")
+
     def test_json_when_accepted(self):
         self.prepared()
 

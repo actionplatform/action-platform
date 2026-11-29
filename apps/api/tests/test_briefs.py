@@ -95,6 +95,13 @@ class BriefToolsTest(ToolsExist, unittest.TestCase):
         self.assertEqual(brief.tools, {"scan_project_security"})
         self.assertToolsExist(brief.tools)
 
+    def test_the_security_rules_name_registered_tools(self):
+        brief = Brief("x", gitflow.Rules())
+        FixPrompt(None)._rules(brief, {})
+
+        self.assertEqual(brief.tools, {"create_issue", "start_branch"})
+        self.assertToolsExist(brief.tools)
+
     def test_an_unknown_tool_is_caught(self):
         with self.assertRaises(AssertionError):
             self.assertToolsExist({"no_such_tool"})
