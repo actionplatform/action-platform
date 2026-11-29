@@ -183,6 +183,18 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.deployments(project.id, app.id)
 
+    @tool(mcp, annotations=READ_ONLY)
+    def deploy_fix_prompt(
+        id: AppId,
+        deployment: Annotated[
+            str, Field(description="A deployment id from list_deployments")
+        ],
+    ) -> str:
+        """The Markdown brief that makes any coding agent fix one failed deployment: the error, the tail of the platform job's log, target, kind, stage, version and tag, the release's readiness for the stage, the CI run and the tail of its failed stage's log when a CI runs the target, the last successful deploy of the target, and the next steps (diagnose, fix on a branch, release, redeploy) with the platform's git-flow rules. Secrets are masked. A deployment that did not fail is described as it is. Same brief as the Deployments screen's Copy prompt."""
+        project, app = app_in_project(remote, id)
+
+        return remote.deploy_fix_prompt(project.id, app.id, deployment, org_of(project))
+
     @tool(mcp, annotations=REACHES_OUT)
     def record_deployment(
         id: AppId,

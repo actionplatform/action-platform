@@ -934,3 +934,40 @@ class SecurityToolsTest(RemoteToolsCase):
         self.assertIn(
             "app.sync", self.refused(server, "scan_project_security", project="web")
         )
+
+
+class DeployFixPromptToolTest(AppToolsCase):
+    def test_the_brief_of_one_deployment_with_a_read_token(self):
+        from app.core.db.models import Deployment
+
+        with self.app.state.db.session() as s:
+            s.add(
+                Deployment(
+                    id="d1",
+                    app_id="a1",
+                    target="lambda",
+                    kind="aws/lambda",
+                    stage="prod",
+                    version="1.2.3",
+                    status="failure",
+                    executor="platform",
+                    external_ref="job-1",
+                    error="AccessDenied",
+                )
+            )
+
+        server = self.server("read")
+
+        text = self.call(
+            server, "deploy_fix_prompt", id=self.registry_id, deployment="d1"
+        )
+
+        self.assertIn("# Fix the failed deploy of demo v1.2.3 to prod", text)
+        self.assertIn("AccessDenied", text)
+        self.assertIn("## Next steps", text)
+        self.assertIn(
+            "not found",
+            self.refused(
+                server, "deploy_fix_prompt", id=self.registry_id, deployment="nope"
+            ),
+        )

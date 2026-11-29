@@ -142,6 +142,22 @@ class DeployAPI(JobsAPI):
             Deployments, self._call("GET", f"projects/{project}/apps/{app}/deployments")
         )
 
+    def deploy_fix_prompt(
+        self,
+        project: str,
+        app: str,
+        deployment: str,
+        organization: str | None = None,
+    ) -> str:
+        body = self._call(
+            "GET",
+            f"projects/{project}/apps/{app}/deployments/{deployment}/prompt",
+            None,
+            organization,
+        )
+
+        return str((body or {}).get("markdown", ""))
+
     def sync_deployments(self, project: str, app: str) -> Deployments:
         return _as(
             Deployments,
