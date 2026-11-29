@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
+from typing import Any
 
 from action_platform.core.context import PRRef
 from action_platform.core.flow.workflow import GitFlow
@@ -40,7 +41,7 @@ def remote(root: Path, name: str, files: dict[str, str], tag: str = "") -> Path:
     return bare
 
 
-class AdoptionTest(ToolsExist, GateCase):
+class AdoptionCase(ToolsExist, GateCase):
     def setUp(self):
         super().setUp()
         from app.core.db.models import App, RegistryEntry
@@ -134,6 +135,8 @@ class AdoptionTest(ToolsExist, GateCase):
             check=True,
         ).stdout
 
+
+class AdoptionTest(AdoptionCase):
     def test_every_app_is_unchecked_before_a_run(self):
         self.assertEqual(
             {n: r["state"] for n, r in self.states().items()},
@@ -539,6 +542,229 @@ class AdoptionTest(ToolsExist, GateCase):
         text = call("adoption_prompt", id="r-shop")
         self.assertIn("`preview_install`", text)
         self.assertIn("`install_plan`", text)
+
+
+SITE = """# kept as written
+[project]
+name = "site"
+type = "docs"
+ci = "none"
+language = "python"
+
+[source_host]
+kind = "github"
+repo = "acme/site"
+
+[release]
+strategy = "semver"
+changelog = "conventional"
+"""
+
+
+class UpdateTest(AdoptionCase):
+    def setUp(self):
+        super().setUp()
+        from app.core.db.models import App, RegistryEntry
+
+        self.remotes["site"] = remote(
+            self.tmp_path,
+            "site",
+            {
+                "platform.toml": SITE,
+                "pyproject.toml": '[project]\nname = "site"\n',
+                "LAST_VERSION": "0.3.0\n",
+                "README.md": "site\n",
+            },
+        )
+
+        with self.app.state.db.session() as s:
+            s.add(
+                RegistryEntry(
+                    id="r-site",
+                    name="site",
+                    url=self.remotes["site"].as_uri(),
+                    default_branch="main",
+                )
+            )
+            s.add(
+                App(
+                    id="a-site",
+                    project_id=self.project,
+                    registry_id="r-site",
+                    name="site",
+                )
+            )
+
+    def show(self, ref: str) -> str:
+        return subprocess.run(
+            ["git", "show", ref],
+            cwd=self.remotes["site"],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            check=True,
+        ).stdout
+
+    def prompt(self, app: str) -> Any:
+        return self.client.get(
+            f"/api/v1/projects/{self.project}/adoption/a-{app}/prompt",
+            headers=self.h(),
+        )
+
+    def test_a_check_reads_the_settings_and_keeps_it_installed(self):
+        result = self.install(apps=["a-site"])
+
+        site = result["site"]
+        self.assertEqual((site["state"], site["skipped"]), ("installed", True))
+        self.assertEqual(
+            site["settings"], {"type": "docs", "language": "python", "ci": "none"}
+        )
+        state = self.states()["site"]
+        self.assertEqual(
+            (state["state"], state["type"], state["language"], state["ci"]),
+            ("installed", "docs", "python", "none"),
+        )
+
+    def test_the_same_settings_or_only_defaults_change_nothing(self):
+        same = self.install(
+            apps=[
+                {"app_id": "a-site", "type": "docs", "language": "python", "ci": "none"}
+            ]
+        )
+        defaults = self.install(apps=[{"app_id": "a-site"}], ci=None)
+
+        self.assertEqual(same["site"]["state"], "installed")
+        self.assertEqual(defaults["site"]["state"], "installed")
+        self.assertIsNone(same["site"]["plan"])
+
+    def test_a_run_level_setting_named_explicitly_counts(self):
+        result = self.install(apps=["a-site"], type="web")
+
+        self.assertEqual(result["site"]["state"], "update")
+        self.assertEqual(
+            result["site"]["plan"]["changes"],
+            [{"field": "type", "from": "docs", "to": "web"}],
+        )
+
+    def test_a_dry_run_plans_the_changed_settings_and_pushes_nothing(self):
+        result = self.install(
+            apps=[{"app_id": "a-site", "type": "web", "ci": "github"}]
+        )
+
+        site = result["site"]
+        plan = site["plan"]
+        self.assertEqual((site["state"], site["skipped"]), ("update", False))
+        self.assertEqual(
+            plan["changes"],
+            [
+                {"field": "type", "from": "docs", "to": "web"},
+                {"field": "ci", "from": "none", "to": "github"},
+            ],
+        )
+        self.assertEqual((plan["type"], plan["ci"]), ("web", "github"))
+        self.assertIn("platform.toml", plan["kept"])
+        self.assertIn(".github/workflows/code-quality.yml", plan["created"])
+        self.assertNotIn("platform.toml", plan["created"])
+        self.assertEqual(self.opened, [])
+        self.assertNotIn("chore/platform", self.branches("site"))
+        self.assertEqual(self.states()["site"]["state"], "installed")
+        self.assertEqual(self.states()["site"]["type"], "docs")
+
+        plan_read = self.client.get(
+            f"/api/v1/projects/{self.project}/install/plan", headers=self.h()
+        ).json()
+        read = {r["name"]: r for r in plan_read["apps"]}["site"]
+        self.assertEqual(read["state"], "update")
+        self.assertEqual(read["settings"]["type"], "docs")
+
+        text = self.prompt("site").text
+        self.assertIn("# Update the platform settings of site", text)
+        self.assertIn("- `type`: `docs` → `web`", text)
+        self.assertIn("`chore(platform): update the platform settings`", text)
+
+    def test_confirm_rewrites_only_the_changed_keys_and_opens_one_pull_request(self):
+        result = self.install(
+            dry_run=False,
+            apps=[{"app_id": "a-site", "type": "web", "ci": "github"}],
+        )
+
+        site = result["site"]
+        self.assertEqual((site["state"], site["change"]), ("pr_open", "update"))
+        self.assertEqual(site["pull_request"]["number"], 1)
+        self.assertEqual(self.opened, ["chore/platform"])
+        self.assertEqual(
+            self.show("chore/platform:platform.toml"),
+            SITE.replace('type = "docs"', 'type = "web"').replace(
+                'ci = "none"', 'ci = "github"'
+            ),
+        )
+        self.assertEqual(self.show("chore/platform:README.md"), "site\n")
+        self.assertEqual(self.show("chore/platform:LAST_VERSION"), "0.3.0\n")
+        self.assertIn(
+            "name:", self.show("chore/platform:.github/workflows/gitflow.yml")
+        )
+        log = self.show("chore/platform").splitlines()
+        self.assertIn("    chore(platform): update the platform settings", log)
+
+        state = self.states()["site"]
+        self.assertEqual((state["state"], state["change"]), ("pr_open", "update"))
+        self.assertEqual(state["pull_request"]["number"], 1)
+
+        again = self.install(
+            dry_run=False,
+            apps=[{"app_id": "a-site", "type": "web", "ci": "github"}],
+        )
+        self.assertEqual(
+            (again["site"]["state"], again["site"]["skipped"]), ("pr_open", True)
+        )
+        self.assertEqual(self.opened, ["chore/platform"])
+        self.assertEqual(self.states()["site"]["change"], "update")
+
+    def test_a_closed_settings_pull_request_leaves_the_app_installed(self):
+        from datetime import datetime
+
+        from app.core.db.models import PullRequest
+
+        self.install(dry_run=False, apps=[{"app_id": "a-site", "type": "web"}])
+
+        with self.app.state.db.session() as s:
+            s.add(
+                PullRequest(
+                    id="pr1",
+                    app_id="a-site",
+                    number=1,
+                    title="chore(platform): update the platform settings",
+                    url="https://code.example/pr/1",
+                    head="chore/platform",
+                    base="main",
+                    state="closed",
+                    draft=False,
+                    created_at=datetime(2026, 1, 1),
+                    updated_at=datetime(2026, 1, 2),
+                    source="github",
+                )
+            )
+
+        state = self.states()["site"]
+        self.assertEqual(state["state"], "installed")
+        self.assertEqual(state["reason"], "settings pull request #1 was closed")
+
+    def test_language_none_matches_the_empty_language(self):
+        from app.services.projects.adoption.install import InstallOptions, changes_of
+
+        current = {"type": "docs", "language": "", "ci": "none"}
+
+        self.assertEqual(
+            changes_of(
+                current,
+                InstallOptions(language="none", chosen=frozenset({"language"})),
+            ),
+            [],
+        )
+        self.assertEqual(
+            changes_of(current, InstallOptions(type="web")),
+            [],
+        )
 
 
 class ReasonTest(GateCase):

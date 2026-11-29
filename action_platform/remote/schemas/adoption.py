@@ -94,6 +94,7 @@ class ProjectInstallPlanApp(Open):
     state: str
     reason: str | None = None
     skipped: bool = False
+    settings: dict[str, str] | None = None
     plan: dict | None = None
 
 

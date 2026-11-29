@@ -1,19 +1,22 @@
-"""The install job: per app, the installer's plan on a dry run, else a commit on `chore/<code>` and a pull request on its repository — each app on its own, so one failure never stops the others."""
+"""The install job: per app, the installer's plan on a dry run, else a commit on `chore/<code>` and a pull request on its repository — each app on its own, so one failure never stops the others. An app that already has platform.toml is left alone unless the settings chosen for it differ from its [project] table: then the plan, and the pull request, update those keys."""
 
 from __future__ import annotations
 
 import logging
 import subprocess
 import tempfile
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
+
+import tomllib
 
 from action_platform.core.config import Config
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.files import CONFIG_FILE, LAST_VERSION_FILE
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.flow.workflow import branch_name
+from action_platform.core.manifest import Manifest
 from action_platform.core.scaffold.installer import Plan
 from action_platform.core.scaffold.language import detect_language
 from action_platform.core.wiring import wired
@@ -28,6 +31,8 @@ from app.services.workspace import git_auth as auth
 log = logging.getLogger("action_platform.adoption")
 
 MESSAGE = "chore(platform): install the platform"
+UPDATE_MESSAGE = "chore(platform): update the platform settings"
+SETTINGS = ("type", "language", "ci")
 PERMISSION = ("permission", "denied", "403", "forbidden", "not granted")
 
 
@@ -42,6 +47,7 @@ class InstallOptions:
     language: str | None = None
     code: str = "platform"
     dry_run: bool = True
+    chosen: frozenset[str] = field(default_factory=frozenset)
 
     @property
     def branch(self) -> str:
@@ -76,6 +82,40 @@ def reason_of(error: BaseException) -> str:
         return f"no permission: {line}"
 
     return line
+
+
+def settings_of(text: str) -> dict[str, str]:
+    """The type, language and ci the [project] table of a platform.toml declares; an absent or unreadable one as empty."""
+    try:
+        project = tomllib.loads(text).get("project") or {}
+    except tomllib.TOMLDecodeError:
+        project = {}
+
+    return {
+        key: value if isinstance(value := project.get(key), str) else ""
+        for key in SETTINGS
+    }
+
+
+def changes_of(
+    current: dict[str, str], options: InstallOptions
+) -> list[dict[str, str]]:
+    """Each setting chosen for the app whose value differs from the manifest's; language `none` is the empty language the manifest writes."""
+    out = []
+
+    for key in SETTINGS:
+        if key not in options.chosen:
+            continue
+
+        wanted = getattr(options, key) or ""
+
+        if key == "language" and wanted == "none":
+            wanted = ""
+
+        if wanted != current[key]:
+            out.append({"field": key, "from": current[key], "to": wanted})
+
+    return out
 
 
 def plan_view(plan: Plan, base: str, branch: str) -> dict[str, Any]:
@@ -120,7 +160,7 @@ class BulkInstall:
     ) -> dict[str, Any]:
         overrides = overrides or {}
         results = [
-            self._one(target, replace(options, **overrides.get(target.id, {})))
+            self._one(target, self._options_of(options, overrides.get(target.id, {})))
             for target in self._targets(organization_id, project_id, app_ids, options)
         ]
 
@@ -134,6 +174,14 @@ class BulkInstall:
             "skipped": sum(1 for r in results if r["skipped"]),
             "failed": sum(1 for r in results if r["state"] == "failed"),
         }
+
+    @staticmethod
+    def _options_of(
+        options: InstallOptions, override: dict[str, str]
+    ) -> InstallOptions:
+        fields = {k: v for k, v in override.items() if k in SETTINGS}
+
+        return replace(options, **fields, chosen=options.chosen | set(fields))
 
     def _targets(
         self,
@@ -228,10 +276,12 @@ class BulkInstall:
             flow = wired.gitflow(repo)
             base = flow.resolve_base("chore")
 
-            manifest = repo.attempt(["cat-file", "-e", f"origin/{base}:{CONFIG_FILE}"])
+            manifest = repo.attempt(["show", f"origin/{base}:{CONFIG_FILE}"])
+            current = settings_of(manifest.stdout) if manifest.returncode == 0 else None
+            changes = changes_of(current, options) if current is not None else []
 
-            if manifest.returncode == 0:
-                return {"state": "installed", "skipped": True}
+            if current is not None and not changes:
+                return {"state": "installed", "skipped": True, "settings": current}
 
             if repo.remote_branch_exists(options.branch):
                 if target.pull_request:
@@ -246,6 +296,10 @@ class BulkInstall:
                 )
 
             repo.checkout_tracking(base)
+
+            if current is not None:
+                return self._update(target, options, repo, flow, base, current, changes)
+
             language = options.language or detect_language(root)
 
             if not language:
@@ -271,17 +325,73 @@ class BulkInstall:
             plan = installer.apply()
             repo.add_all()
             repo.commit(MESSAGE)
-            config = auth.apply(
-                Config.from_toml(root / CONFIG_FILE), target.credentials
-            )
-            ref = flow.open_pr(config=config)
-            self._follow(target.registry_id, options.branch)
 
+            return self._opened(target, options, flow, root, plan, base, "install")
+
+    def _update(
+        self,
+        target: Target,
+        options: InstallOptions,
+        repo: Repository,
+        flow: Any,
+        base: str,
+        current: dict[str, str],
+        changes: list[dict[str, str]],
+    ) -> dict[str, Any]:
+        """The app already has platform.toml: rewrite the changed [project] keys and let the installer add the files the new settings need, never overwriting one."""
+        root = repo.path
+        wanted = {**current, **{c["field"]: c["to"] for c in changes}}
+
+        if not options.dry_run:
+            flow.start("chore", options.code, push=False)
+
+        Manifest(root / CONFIG_FILE).set_project({c["field"]: c["to"] for c in changes})
+        installer = wired.installer(
+            root,
+            type_=wanted["type"] or options.type,
+            language=wanted["language"] or "none",
+            ci=wanted["ci"] or None,
+            name=target.name,
+        )
+
+        if options.dry_run:
             return {
-                "state": "pr_open",
-                "pull_request": {"number": ref.number, "url": ref.url},
-                "plan": plan_view(plan, base, options.branch),
+                "state": "update",
+                "settings": current,
+                "plan": {
+                    **plan_view(installer.plan(), base, options.branch),
+                    "changes": changes,
+                },
             }
+
+        plan = installer.apply()
+        repo.add_all()
+        repo.commit(UPDATE_MESSAGE)
+        opened = self._opened(target, options, flow, root, plan, base, "update")
+        opened["plan"]["changes"] = changes
+
+        return opened
+
+    def _opened(
+        self,
+        target: Target,
+        options: InstallOptions,
+        flow: Any,
+        root: Path,
+        plan: Plan,
+        base: str,
+        change: str,
+    ) -> dict[str, Any]:
+        config = auth.apply(Config.from_toml(root / CONFIG_FILE), target.credentials)
+        ref = flow.open_pr(config=config)
+        self._follow(target.registry_id, options.branch)
+
+        return {
+            "state": "pr_open",
+            "change": change,
+            "pull_request": {"number": ref.number, "url": ref.url},
+            "plan": plan_view(plan, base, options.branch),
+        }
 
     def _follow(self, registry_id: str, branch: str) -> None:
         """The app moves to the install branch, as after a commit from its page: its pending install files are in the pull request now."""
@@ -291,17 +401,22 @@ class BulkInstall:
         self.registry.set_branch(registry_id, branch)
 
     def _record(self, app_id: str, result: dict[str, Any]) -> None:
-        plan = result.get("plan") or {}
+        """An `update` dry run leaves the app `installed` with the settings its platform.toml declares now: nothing changed in the repository yet."""
+        settings = result.get("settings")
+        plan = {} if settings else result.get("plan") or {}
+        declared = settings or plan
         pull_request = result.get("pull_request") or {}
 
         with self.database.session() as db:
             AdoptionStore(db).record(
                 app_id,
-                keep=bool(result.get("skipped")),
-                state=result["state"],
+                keep=bool(result.get("skipped") or settings),
+                state="installed" if result["state"] == "update" else result["state"],
                 reason=result.get("reason"),
-                language=plan.get("language"),
-                ci=plan.get("ci"),
+                type=declared.get("type"),
+                language=declared.get("language"),
+                ci=declared.get("ci"),
+                change=result.get("change"),
                 version=plan.get("version"),
                 branch=plan.get("branch"),
                 pull_request_number=pull_request.get("number"),

@@ -94,6 +94,40 @@ class SourceHostTest(TempCase):
         )
 
 
+class ProjectTest(TempCase):
+    def test_replaces_and_adds_keys_of_project_only(self):
+        path = self.tmp_path / "platform.toml"
+        original = (
+            "# managed by the platform\n"
+            '[project]\nname = "docs"\ntype  =  "docs"\nci = "none"\n'
+            'language = "python"\n\n[source_host]\nkind = "github"\nrepo = "a/b"\n\n'
+            '[release]\nstrategy = "semver"\ntype = "keep"\n'
+        )
+        path.write_text(original, encoding="utf-8")
+
+        Manifest(path).set_project({"type": "web", "ci": "github", "stack": "next"})
+
+        text = path.read_text(encoding="utf-8")
+        self.assertEqual(
+            text,
+            "# managed by the platform\n"
+            '[project]\nname = "docs"\ntype = "web"\nci = "github"\n'
+            'language = "python"\nstack = "next"\n\n[source_host]\nkind = "github"\nrepo = "a/b"\n\n'
+            '[release]\nstrategy = "semver"\ntype = "keep"\n',
+        )
+        self.assertEqual(tomllib.loads(text)["release"]["type"], "keep")
+
+    def test_adds_the_table_when_missing(self):
+        path = self.tmp_path / "platform.toml"
+        path.write_text('[release]\nstrategy = "semver"\n', encoding="utf-8")
+
+        Manifest(path).set_project({"type": "worker"})
+
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(data["project"], {"type": "worker"})
+        self.assertEqual(data["release"], {"strategy": "semver"})
+
+
 class IdentityTest(TempCase):
     def setUp(self):
         super().setUp()

@@ -523,7 +523,7 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         "preview_install",
         {"project": "shop"},
         "preview_install",
-        ("p1", {"apps": [], "type": "web", "ci": None, "language": None}, None),
+        ("p1", {"apps": []}, None),
         {},
     ),
     (
@@ -551,9 +551,6 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
             "p1",
             {
                 "apps": [{"app_id": "d1", "type": "worker", "ci": "none"}],
-                "type": "web",
-                "ci": None,
-                "language": None,
             },
             None,
         ),

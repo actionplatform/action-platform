@@ -119,7 +119,12 @@ def register(mcp: Any, remote: Remote) -> None:
                 description="App ids from list_apps; default every app of the project"
             ),
         ] = None,
-        type: InstallType = "web",
+        type: Annotated[
+            str | None,
+            Field(
+                description=f"Project type: {project_types.names()}; default web for an app without platform.toml"
+            ),
+        ] = None,
         ci: Annotated[
             str | None,
             Field(
@@ -137,16 +142,15 @@ def register(mcp: Any, remote: Remote) -> None:
         ] = None,
         organization: OrgId = None,
     ) -> schemas.JobQueued:
-        """Start the project's install dry run (needs project.manage): on the worker, each app's repository is cloned fresh and the installer computes its plan — the files it would create and keep, the warnings, the CI, the starting version — without writing anything. Answers with the job id; follow it with job_status, then read the plan with install_plan and the brief with adoption_prompt."""
+        """Start the project's install dry run (needs project.manage): on the worker, each app's repository is cloned fresh and the installer computes its plan — the files it would create and keep, the warnings, the CI, the starting version — without writing anything. An app that already has platform.toml reads as `installed` with the type, language and ci it declares (`settings`), unless a type, language or ci passed here or in `overrides` differs from them: then it reads as `update`, and its plan lists each change (`changes`, field from → to) and the CI and quality files the new settings add. Answers with the job id; follow it with job_status, then read the plan with install_plan and the brief with adoption_prompt."""
         row = project_of(remote, project, organization)
+        chosen = {"type": type, "ci": ci, "language": language}
 
         return remote.preview_install(
             row.id,
             {
                 "apps": install_apps(row, apps, overrides),
-                "type": type,
-                "ci": ci,
-                "language": language,
+                **{k: v for k, v in chosen.items() if v is not None},
             },
             organization or org_of(row),
         )
@@ -162,7 +166,7 @@ def register(mcp: Any, remote: Remote) -> None:
         ] = None,
         organization: OrgId = None,
     ) -> schemas.ProjectInstallPlan:
-        """The plan of a finished install dry run of the project (needs project.manage), the newest unless `job` names one: per app its state and reason and, when it can be installed, the plan — type, language, ci, detected CI, files created and kept, warnings, version and its source, base and branch. Refused until a dry run finished: preview_install starts one."""
+        """The plan of a finished install dry run of the project (needs project.manage), the newest unless `job` names one: per app its state (`missing`, `installed`, `update`, `pr_open`, `failed`) and reason, the settings an installed app's platform.toml declares and, when it can be installed or updated, the plan — type, language, ci, detected CI, files created and kept, warnings, version and its source, base and branch, and for `update` the changed settings. Refused until a dry run finished: preview_install starts one."""
         row = project_of(remote, project, organization)
 
         return remote.install_plan(row.id, job, organization or org_of(row))
