@@ -32,6 +32,17 @@ modules =
     app.services.releases
     app.services.deployments
     app.services.templates
+    app.services.service_access
+    app.services.protection
+
+[importlinter:contract:leaf-contexts-independent]
+name = api: the leaf contexts import no sibling context and none imports another
+type = independence
+modules =
+    app.services.auth
+    app.services.briefs
+    app.services.identity
+    app.services.scopes
 
 [importlinter:contract:projects-thin]
 name = api: the projects context does not reach into ci or deployments
