@@ -11,7 +11,9 @@ from action_platform.core.context import (
     ReleaseRef,
 )
 from action_platform.core.exception import BranchProtected, ReleaseError
+from action_platform.core.flow.gitflow import Missing
 from action_platform.core.flow.hosted.remote import RemoteRefs
+from action_platform.core.flow.sync import BehindError
 from action_platform.core.release.hosted import Head, HostReleaser
 from action_platform.core.repo_view import LocalView
 from action_platform.testing.fixtures import TempCase
@@ -145,6 +147,7 @@ class HostReleaserTest(TempCase):
         components=None,
         refs=None,
         project=None,
+        behind=None,
     ):
         data = {"components": components} if components else {}
         config = Config.from_dict({**data, "project": project or {}})
@@ -162,6 +165,7 @@ class HostReleaserTest(TempCase):
                 refs,
             ),
             LocalView(self.tmp_path),
+            behind,
         )
 
     def test_plan_reads_the_version_and_the_commits_since_the_last_tag(self):
@@ -339,3 +343,45 @@ class HostReleaserTest(TempCase):
         )
 
         self.assertEqual(called, [])
+
+
+class BehindStableTest(HostReleaserTest):
+    REFS = RemoteRefs(branches={"main": "m", "develop": "d"})
+
+    def test_a_release_from_develop_missing_a_hotfix_is_refused(self):
+        asked = []
+
+        def behind(base, stable):
+            asked.append((base, stable))
+
+            return [Missing("abc1234", "fix(auth): expiry")]
+
+        releaser = self.releaser(
+            Host(), branch="develop", refs=self.REFS, behind=behind
+        )
+
+        with self.assertRaisesRegex(BehindError, "fix\\(auth\\): expiry"):
+            releaser.plan("patch")
+
+        self.assertEqual(asked, [("develop", "main")])
+
+    def test_without_behind_the_compare_less_merges_answers(self):
+        host = Host()
+        releaser = self.releaser(host, branch="develop", refs=self.REFS)
+
+        with self.assertRaises(BehindError) as raised:
+            releaser.plan("patch")
+
+        self.assertEqual(
+            [m.subject for m in raised.exception.missing], ["fix: a", "feat: b"]
+        )
+
+    def test_the_stable_branch_itself_is_not_guarded(self):
+        releaser = self.releaser(
+            Host(),
+            branch="main",
+            refs=self.REFS,
+            behind=lambda b, s: [Missing("x", "y")],
+        )
+
+        self.assertEqual(releaser.plan("patch").next, "1.2.4")

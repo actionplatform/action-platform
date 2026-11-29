@@ -11,9 +11,11 @@ from action_platform.core.config import Config
 from action_platform.core.context import Context
 from action_platform.core.exception import ReleaseError
 from action_platform.core.files import CHANGELOG_FILE, LAST_VERSION_FILE
+from action_platform.core.flow import gitflow
 from action_platform.core.flow.hosted.remote import RemoteRefs, remote_refs
 from action_platform.core.flow.local.repo.sync import SyncError
 from action_platform.core.flow.local.repository import Repository
+from action_platform.core.flow.sync import guard
 from action_platform.core.release import changelog
 from action_platform.core.release.components import Component, resolve
 from action_platform.core.release.landing import (
@@ -55,6 +57,15 @@ class ReleasePlan:
     @property
     def steps(self) -> list[str]:
         return steps(self.base, self.through, self.tag)
+
+
+def synced_from(branch: str) -> bool:
+    """Whether a release from `branch` must hold every commit of the stable branch: any branch but the stable ones and `support/*`, which leaves the stable line on purpose."""
+    return (
+        bool(branch)
+        and branch not in STABLE_BRANCHES
+        and gitflow.kind_of(branch) != "support"
+    )
 
 
 @slot("releaser")
@@ -104,6 +115,9 @@ class Releaser:
 
         if tag in self.repo.tags() or self.repo.remote_tag_exists(tag):
             raise ReleaseError(f"tag {tag} already exists")
+
+        if synced_from(ctx.branch):
+            self._synced(ctx.branch)
 
         since = self.repo.latest_tag(match=comp.tag_glob)
         commits = self.repo.commits_since(since, paths=comp.pathspecs())
@@ -189,6 +203,31 @@ class Releaser:
 
             if not result.ok:
                 raise ReleaseError(f"CI {runner.name} failed")
+
+    def _synced(self, base: str) -> None:
+        """Refuse when the stable branch on origin has commits `base` lacks."""
+        stable = next(
+            (b for b in gitflow.STABLE if self.repo.remote_branch_exists(b)), None
+        )
+
+        if stable is None:
+            return
+
+        tracking = f"refs/remotes/origin/{stable}"
+        self.repo.attempt(
+            [
+                "fetch",
+                "--quiet",
+                "--no-tags",
+                "origin",
+                f"+refs/heads/{stable}:{tracking}",
+            ]
+        )
+
+        if self.repo.attempt(["rev-parse", "--verify", "--quiet", tracking]).returncode:
+            return
+
+        guard(self.repo, base, stable, ("HEAD", tracking))
 
     def _refs(self) -> RemoteRefs | None:
         try:

@@ -16,6 +16,7 @@ from action_platform.core.context import (
 )
 from action_platform.core.exception import ReleaseError
 from action_platform.core.flow.local.repository import Repository
+from action_platform.core.flow.sync import BehindError
 from action_platform.core.release import release as releasing
 from tests.support import TempCase, git as run, repo_with_origin
 
@@ -426,3 +427,32 @@ class FailureTest(ReleaseCase):
             self.assertRaisesRegex(RuntimeError, "bug"),
         ):
             self.releaser.release("patch")
+
+
+class BehindStableTest(ReleaseCase):
+    def setUp(self):
+        super().setUp()
+        run(self.repo, "checkout", "-qb", "develop")
+        run(self.repo, "push", "-q", "origin", "develop")
+        run(self.repo, "checkout", "-q", "main")
+        (self.repo / "fix.txt").write_text("fixed\n", encoding="utf-8")
+        run(self.repo, "add", "fix.txt")
+        run(self.repo, "commit", "-qm", "fix(auth): expiry")
+        run(self.repo, "push", "-q", "origin", "main:hotfix/1")
+        run(self.origin, "update-ref", "refs/heads/main", "refs/heads/hotfix/1")
+        run(self.repo, "checkout", "-q", "develop")
+        self.releaser = releasing.Releaser(Config(), Repository(self.repo))
+
+    def test_a_release_from_develop_missing_a_hotfix_is_refused(self):
+        with self.assertRaises(BehindError) as raised:
+            self.releaser.plan("patch")
+
+        self.assertEqual(
+            [m.subject for m in raised.exception.missing], ["fix(auth): expiry"]
+        )
+        self.assertIn("Sync develop", str(raised.exception))
+
+    def test_a_develop_that_merged_main_back_is_released(self):
+        run(self.repo, "merge", "-q", "--no-ff", "-m", "Merge main", "main")
+
+        self.assertEqual(self.releaser.plan("patch").next, "0.3.2-rc.1")

@@ -27,11 +27,18 @@ class BranchStarted(BaseModel):
     pushed: bool
 
 
+class MissingCommit(BaseModel):
+    sha: str
+    subject: str
+
+
 class GitflowReport(BaseModel):
     branch: str
     ok: bool
     checked_commits: int
     problems: list[str]
+    stable: str | None = None
+    behind: list[MissingCommit] = []
 
 
 class PullRequestPlan(BaseModel):

@@ -118,7 +118,9 @@ def register(mcp: Any) -> None:
         """Check the current branch name and its commits against git-flow and Conventional Commits.
 
         Returns every problem found; an empty list means the branch can be
-        pushed and opened as a pull request.
+        pushed and opened as a pull request. With a develop branch on origin,
+        `behind` lists the commits of `stable` (main/master) develop lacks,
+        from the last fetch.
         """
         report = wired.gitflow(_root(project)).audit(since=since)
 
@@ -127,6 +129,8 @@ def register(mcp: Any) -> None:
             "ok": report.ok,
             "checked_commits": report.checked_commits,
             "problems": report.problems,
+            "stable": report.stable,
+            "behind": [{"sha": m.sha, "subject": m.subject} for m in report.behind],
         }
 
     @tool(mcp, annotations=READ_ONLY)

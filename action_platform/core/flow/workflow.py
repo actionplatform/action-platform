@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import shutil
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -15,6 +16,7 @@ from action_platform.core.exception import ActionPlatformError
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.flow import gitflow as rules
 from action_platform.core.flow.local.repository import Repository
+from action_platform.core.flow.sync import behind
 from action_platform.core.release import changelog
 from action_platform.core.wiring import Wiring, slot, wired
 
@@ -143,7 +145,26 @@ class GitFlow:
             if problem:
                 report.problems.append(problem)
 
+        report.stable, report.behind = self._behind()
+
         return report
+
+    def _behind(self) -> tuple[str | None, list[rules.Missing]]:
+        """The stable branch and the commits of it that origin/develop lacks, from the last fetch; nothing without a develop branch."""
+        if not self.repo.tracking_branch_exists("develop"):
+            return None, []
+
+        stable = next(
+            (b for b in rules.STABLE if self.repo.tracking_branch_exists(b)), None
+        )
+
+        if stable is None:
+            return None, []
+
+        try:
+            return stable, behind(self.repo, "origin/develop", f"origin/{stable}")
+        except (subprocess.CalledProcessError, OSError):
+            return stable, []
 
     def plan_branch(self, kind: str, code: str, slug: str | None = None) -> Branch:
         """Name and base a branch would get, without touching the repository."""
