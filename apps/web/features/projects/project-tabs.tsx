@@ -4,13 +4,16 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { id: "apps", label: "Apps", path: "" },
   { id: "security", label: "Security", path: "/security" },
+  { id: "overview", label: "Overview", path: "/insights?tab=overview" },
+  { id: "delivery", label: "Delivery", path: "/insights?tab=delivery" },
+  { id: "risk", label: "Risk", path: "/insights?tab=risk" },
 ] as const;
 
 export type ProjectTab = (typeof TABS)[number]["id"];
 
 export function ProjectTabs({ projectId, active }: { projectId: string; active: ProjectTab }) {
   return (
-    <nav aria-label="Project" className="mb-5 border-b border-border">
+    <nav aria-label="Project" className="-mx-4 mb-5 overflow-x-auto border-b border-border px-4 md:mx-0 md:px-0">
       <ul className="flex gap-1">
         {TABS.map((t) => (
           <li key={t.id} className="shrink-0">
