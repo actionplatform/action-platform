@@ -1,3 +1,30 @@
+## v0.49.0 — 2026-11-29
+
+### Features
+- **mcp:** copy-prompt briefs as remote tools on a shared builder: `gitflow_fix_prompt` (#1057, #1076), `template_prompt` (#1062, #1077), `adoption_prompt` (#1060, #1078), `project_context_prompt` (#1059, #1074), `deploy_fix_prompt` (#1053, #1081), `rollback_prompt` (#1063, #1082), `connection_fix_prompt` (#1058, #1083), `app_context_prompt` (#1055, #1075), `readiness_fix_prompt` (#1056, #1080) and a brief to fix a failed CI run (#1054, #1079) (#1049, #1052)
+- **flow:** merge a pull request through the platform, gated and audited, with `[gitflow.merge]` gates and a merge method per branch kind (#1037, #1050)
+- **flow:** create an issue on the app's code host through the platform: `create_issue` and `action-platform issue` (#1038, #1066)
+- **flow:** `pr` pushes new commits to the open pull request and `--body` updates it (#1061)
+- **flow:** commit named files and bundle the commits origin lacks; `action-platform push` and `push_branch` on the local and remote MCP (#1069)
+- **flow:** start a branch from origin/<base> or in a new worktree with `branch --from` and `--worktree` (#1035)
+- **ci:** read GitHub Actions jobs, logs and checks through the platform, MCP and CLI (#1034, #1046)
+- **ci:** read a finished run's log from its tail and load earlier lines on demand (#683, #1026)
+- **security:** mark each package runtime or dev, and fix a dev-only finding once the default branch is clean (#1040, #1051, #1044, #1088)
+- **security:** read the runtimes and package managers CI installs, offer the fix inside each installed major line first and flag fixes whose engines drop a Node the app runs (#1041, #1067, #1043, #1084, #1042, #1073)
+- **api:** audit record for issues, pull requests and commits opened through the platform (#1071, #1072)
+- **api:** deploy, destroy and diagnose without the app's clone (#993, #1045)
+- **api:** no persistent clones: every edit works on a checkout made for it and deleted after, adoption checks a temporary clone, sync is metadata only, the registry has no workspace path and the worker removes the clones older versions kept (#993, #1101)
+- **insights:** count the dashboard's today from the viewer's local midnight (#629, #1031)
+
+### Bug Fixes
+- **release:** a release lands through a pull request, never a direct push to a protected branch (#1047, #1070)
+- **release:** a resumed release continues from its release branch and pull request (#1086, #1091)
+- **security:** the fix PR bumps each installed major line to its own fix (#1093, #1096)
+- **source:** GitHub REST calls on the CLI use the gh login when no token is set (#1085, #1089)
+- **source:** GitLab's rebase refusal names `[gitflow.merge]` (#1065)
+- **api:** refuse a push without a branch or bundle before it is queued (#1069)
+- **mcp:** keep worktree off the model the hosted API shares (#1035)
+
 ## v0.48.0 — 2026-11-29
 
 ### Features
