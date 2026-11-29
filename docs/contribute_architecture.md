@@ -43,7 +43,7 @@ action_platform/
     flow/         repository (Repository: every git command on one clone, composed from repo/ — runner (injectable GitRunner), branches, history, tags, remotes, sync: follow_remote, stashed), workflow (GitFlow: audit, start, propose, open_pr, install_hooks), gitflow (the rules as pure functions), git (ref/url policy, per-request credentials)
     release/      versioning (Version, VersionFiles), changelog, components, release (Releaser: plan → apply), deploy (Deployer), readiness (Readiness: can a release reach a scope)
     service_access/  access on the services a team uses: AccessProvider and Directory (the contracts), the mapping and the diff (policy), Access (who, audit, sync, grant, revoke, offboard), Http (the JSON client plugins share)
-    ai/           AITask (what a feature reads, its versioned prompt under prompts/<task>/, its schema and the deterministic check of the answer), AIRunner (collect → mask → budget → generate → check → one retry with what the check refused), SecretMasker (the one masking the briefs and every AI path use), ground (every item cites the inputs it came from)
+    ai/           AITask (what a feature reads, its versioned prompt under prompts/<task>/, its schema and the deterministic check of the answer), AIRunner (collect → mask → budget → generate → check → one retry with what the check refused), SecretMasker (the one masking the briefs and every AI path use), ground (every item cites the inputs it came from), AIAgent (a tool-calling loop over `AIProvider.step` with a budget of turns, tokens and time, a stop check and a transcript), tools/ (the fix toolset bound to a Sandbox: list, read, search, write and patch files inside the checkout, the app's `ap-build` verbs, relock, git diff, finish), prompts/fix (the agent's system prompt)
     scopes.py     ScopeSpec (name, kind, criticality), release shapes, the acceptance policy, [[scopes]]
     config.py     Config.from_toml → source host (tokens from the machine unless given), deploy targets, components
     files.py      the fixed file names: platform.toml, LAST_VERSION, CHANGELOG.md, the hooks directory
@@ -55,7 +55,7 @@ action_platform/
     source/       rest (urllib helper), github, gitlab, bitbucket, generic; build_source_host(kind, …)
     ai/           AI providers: GrokProvider (xAI, `xai-sdk`, the `ai` extra; `generate` for structured answers, `step` for one tool-calling turn), FakeProvider for tests (scripted answers and steps); build_ai_provider(kind, …), others from the `action_platform.ai_provider` entry-point group
     protection/   git-flow on the code host: github (rulesets), gitlab (protected branches, push rules), bitbucket (branch restrictions); build_branch_protection(kind, …)
-  abc/            SourceHost, CIRunner, DeployTarget, WorkingCopy, TemplateStore, AIProvider (generate, step) contracts
+  abc/            SourceHost, CIRunner, DeployTarget, WorkingCopy, TemplateStore, AIProvider (generate, step), Sandbox (a checkout and the commands run in it) contracts
   remote/         client (urllib): device-flow login, scoped token exchange, every /api/v1 call; credentials file
   mcp/            server (local or --remote), tools/{matrix,project,flow,lifecycle,ci,remote}, prompts, annotations
   cli/            Typer commands: init install branch gitflow pr release deploy rollback diagnose destroy cloud service ci mcp login logout whoami
