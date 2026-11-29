@@ -129,6 +129,24 @@ class CiAPI(Resource):
             ),
         )
 
+    def ci_fix_prompt(
+        self,
+        project: str,
+        app: str,
+        number: int,
+        job: str = "",
+        organization: str | None = None,
+    ) -> str:
+        body = self._call(
+            "GET",
+            f"projects/{project}/apps/{app}/ci/runs/{number}/prompt",
+            None,
+            organization,
+            job=job,
+        )
+
+        return str((body or {}).get("markdown", ""))
+
     def ci_hosts(self, organization: str | None = None) -> list[CiHostRow]:
         return _as(list[CiHostRow], self._call("GET", "ci-hosts", None, organization))
 

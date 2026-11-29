@@ -492,6 +492,18 @@ class RemoteClientTest(TempCase):
             "?job=app&start=10&node=build",
         )
 
+    def test_a_failed_run_brief_is_read_from_the_runs_prompt_route(self):
+        remote = client.Remote("https://p.example", "tok")
+        self.answer = {"markdown": "# Fix it\n"}
+
+        text = remote.ci_fix_prompt("p1", "a1", 7, "app")
+
+        self.assertEqual(text, "# Fix it\n")
+        self.assertEqual(
+            self.seen["url"],
+            "https://p.example/api/v1/projects/p1/apps/a1/ci/runs/7/prompt?job=app",
+        )
+
     def test_the_checks_of_a_ref_are_read_from_the_checks_route(self):
         remote = client.Remote("https://p.example", "tok")
         self.answer = {"kind": "github_actions", "ref": "7", "checks": []}

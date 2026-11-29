@@ -3,7 +3,7 @@
 import re
 from datetime import datetime
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 
 from action_platform.core.exception import ActionPlatformError
@@ -18,8 +18,10 @@ from app.api.dependencies import (
     app_of,
     project_of,
 )
+from app.api.dependencies.briefs import brief_answer
 from app.core.errors import Invalid
 from app.schemas import ci as schemas
+from app.services.ci.prompt import CiFixPrompt
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -207,6 +209,29 @@ def pipeline_log(
     app = app_of(writes, caller, project_of(writes, org, project_id), app_id)
 
     return pipelines.log(org.id, app, job, number, start, node, tail, before)
+
+
+@router.get(
+    "/projects/{project_id}/apps/{app_id}/ci/runs/{number}/prompt",
+    response_model=schemas.CiFixPromptView,
+    responses={200: {"content": {"text/markdown": {}}}},
+)
+def pipeline_fix_prompt(
+    project_id: str,
+    app_id: str,
+    number: int,
+    request: Request,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectsRepoDep,
+    pipelines: PipelinesDep,
+    job: str = "",
+):
+    """A self-contained Markdown brief a coding agent follows to fix one failed run: text/markdown, or `{markdown}` when the caller accepts JSON."""
+    app = app_of(writes, caller, project_of(writes, org, project_id), app_id)
+    markdown = CiFixPrompt(pipelines).build(org.id, app, job, number)
+
+    return brief_answer(request, markdown, schemas.CiFixPromptView)
 
 
 @router.get(

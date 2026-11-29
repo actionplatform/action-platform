@@ -152,6 +152,10 @@ class CiRunDetail(BaseModel):
     supports: CiSupports
 
 
+class CiFixPromptView(BaseModel):
+    markdown: str
+
+
 class CiLogChunk(BaseModel):
     text: str
     next_start: int

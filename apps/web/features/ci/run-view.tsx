@@ -10,11 +10,13 @@ import { relativeTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { ArtifactsPanel } from "./artifacts-panel";
 import { Console } from "./console";
+import { CiFixPromptButton } from "./fix-prompt";
 import { RunBadge } from "./run-badge";
 import { StageGraph } from "./stage-graph";
 import { TestsPanel } from "./tests-panel";
 
 const REFRESH_MS = 5000;
+const FAILED = ["failure", "unstable"];
 const TAB = "-mb-px flex h-11 items-center border-b-2 px-3 text-sm";
 const TAB_ON = "border-foreground text-foreground";
 const TAB_OFF = "border-transparent text-secondary hover:text-foreground";
@@ -63,6 +65,7 @@ export function RunView({ projectId, appId, base, repositoryUrl, detail, tab: in
           title={<><RunBadge status={run.status} /><span className="font-mono">#{run.number}</span><span className="truncate font-normal text-secondary">{detail.job.label}{detail.job.name && <span className="font-mono"> · {detail.job.name}</span>}</span></>}
           aside={
             <div className="flex items-center gap-3">
+              {FAILED.includes(run.status) && <CiFixPromptButton projectId={projectId} appId={appId} job={run.job} number={run.number} />}
               {live && <span className="inline-flex items-center gap-1.5 text-xs text-secondary"><RefreshCw className="size-3.5 animate-spin" strokeWidth={2} /> Live</span>}
               {embedded && <Link href={runHref(base, run.job, run.number)} className="text-[13px] underline-offset-4 hover:underline">Open the run</Link>}
             </div>
