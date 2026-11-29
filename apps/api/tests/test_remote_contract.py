@@ -30,6 +30,8 @@ SHARED = {
     "BranchStarted": "BranchResult",
     "CheckedOut": "CheckedOut",
     "CiHostRow": "CiHostRow",
+    "CiCheck": "CiCheck",
+    "CiChecks": "CiChecks",
     "CiJob": "CiJob",
     "CiJobError": "CiJobError",
     "CiLink": "CiLink",

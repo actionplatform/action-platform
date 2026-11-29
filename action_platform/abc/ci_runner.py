@@ -30,6 +30,19 @@ class Stage:
 
 
 @dataclass(frozen=True)
+class Check:
+    """One check of a commit or pull request: `run` and `job` say where its log is read when the CI keeps one."""
+
+    name: str
+    status: str
+    url: str | None = None
+    run: int | None = None
+    job: str | None = None
+    started_at: datetime | None = None
+    duration_ms: int | None = None
+
+
+@dataclass(frozen=True)
 class LogChunk:
     """Log text from offset `start` on: `next_start` is where the next read resumes, `more` whether the run is still writing; `size` is the log's length when the read learnt it."""
 
@@ -141,6 +154,10 @@ class CIRunner(ABC):
     def stages(self, job: str, number: int) -> list[Stage]:
         """The stages of one run, parallel branches included, in order; `stage_tuples` gives the earlier `(name, status)` form."""
         raise NotImplementedError(f"{self.name} cannot read stages")
+
+    def checks(self, ref: str) -> list[Check]:
+        """The checks of a branch, a commit sha or a pull request number, newest state; NotImplementedError when the CI has none."""
+        raise NotImplementedError(f"{self.name} cannot read checks")
 
     def wait(self, ctx: Context, run: RunRef, timeout: int = 1800) -> RunResult:
         """Block until pipeline finishes or timeout."""

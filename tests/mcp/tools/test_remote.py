@@ -103,6 +103,11 @@ SHAPES.update(
         "link_app_ci": CI["link"],
         "run_ci": {"id": "7", "ref": "main"},
         "ci_log": {"text": "boom", "next_start": 4, "more": False},
+        "ci_checks": {
+            "kind": "github_actions",
+            "ref": "main",
+            "checks": [{"name": "test", "status": "failure", "run": 9, "job": "12"}],
+        },
         "ci_pipelines": {
             "kind": "gitlab_ci",
             "jobs": [],
@@ -392,6 +397,13 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         {},
     ),
     ("run_ci", {"id": "a1", "ref": "main"}, "run_ci", ("p1", "d1", "main", None), {}),
+    (
+        "get_ci_checks",
+        {"id": "a1", "ref": "7"},
+        "ci_checks",
+        ("p1", "d1", "7", None),
+        {},
+    ),
     (
         "get_ci_run_log",
         {"id": "a1", "number": 7, "job": "app", "start": 10, "node": "build"},
@@ -932,6 +944,7 @@ CONCERNS = {
     "ci": {
         "get_app_ci",
         "get_ci_run_log",
+        "get_ci_checks",
         "set_app_ci",
         "run_ci",
         "list_ci_hosts",

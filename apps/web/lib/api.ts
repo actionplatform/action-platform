@@ -111,7 +111,7 @@ export const api = {
     install: async (projectId: string, id: string, spec: { type: string; language?: string | null; ci?: string | null } = { type: "web" }) => unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/install", { params: { path: { project_id: projectId, app_id: id } }, body: spec })),
     discard: async (projectId: string, id: string) => unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/discard", { params: { path: { project_id: projectId, app_id: id } } })),
     commit: async (projectId: string, id: string, body: { message: string; push: boolean; branch: { kind: string; code: string; slug: string | null } | null; pull_request: boolean }) =>
-      unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/commit", { params: { path: { project_id: projectId, app_id: id } }, body })),
+      unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/commit", { params: { path: { project_id: projectId, app_id: id } }, body: { ...body, direct: false } })),
     releases: async (projectId: string, id: string) =>
       unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/versions", { params: { path: { project_id: projectId, app_id: id } } })),
     branches: async (projectId: string, id: string) =>

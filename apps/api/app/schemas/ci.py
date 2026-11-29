@@ -98,6 +98,22 @@ class CiPipelines(BaseModel):
     errors: list[CiJobError] = []
 
 
+class CiCheck(BaseModel):
+    name: str
+    status: str
+    url: str | None = None
+    run: int | None = None
+    job: str | None = None
+    started_at: UtcDateTime | None = None
+    duration_ms: int | None = None
+
+
+class CiChecks(BaseModel):
+    kind: str
+    ref: str
+    checks: list[CiCheck]
+
+
 class CiStage(BaseModel):
     id: str
     name: str
