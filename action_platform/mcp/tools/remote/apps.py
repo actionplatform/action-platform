@@ -67,11 +67,66 @@ def register(mcp: Any, remote: Remote) -> None:
                 description="Also delete the repository on the code host — irreversible; only with an explicit yes from the user"
             ),
         ] = False,
-    ) -> schemas.Removed:
-        """Remove an app from its project and drop the platform's clone. The repository on the code host stays unless `repository` is true."""
+        dry_run: Annotated[
+            bool,
+            Field(
+                description="true (default) lists what removing loses and warns when the repository has no platform.toml; false removes, only after the user's yes"
+            ),
+        ] = True,
+    ) -> schemas.Removed | schemas.AppRemoval:
+        """Remove an app from its project and drop the platform's clone. The repository on the code host stays unless `repository` is true.
+
+        The dry run (default) lists what goes with the app: its scopes,
+        deployments, readiness checks, vulnerability scans, jobs and logs, CI
+        link, code host, protection and adoption state. `warnings` says when the
+        repository has no platform.toml: the app can't be registered again
+        without installing the platform on the repository. To keep all of it
+        while reorganizing, use move_app instead.
+        """
         project, app = app_in_project(remote, id)
 
+        if dry_run:
+            return remote.removal(project.id, app.id, org_of(project))
+
         return remote.remove_app(project.id, app.id, repository, org_of(project))
+
+    @tool(mcp, annotations=REACHES_OUT)
+    def move_app(
+        project: Annotated[
+            str,
+            Field(
+                description="Target project id or slug from list_projects, in the app's organization"
+            ),
+        ],
+        id: Annotated[
+            str | None, Field(description="App id from list_apps; or pass `ids`")
+        ] = None,
+        ids: Annotated[
+            list[str] | None,
+            Field(description="Several app ids from list_apps, moved all or none"),
+        ] = None,
+        dry_run: Annotated[
+            bool,
+            Field(
+                description="true (default) shows what moves where; false moves, after the user's yes"
+            ),
+        ] = True,
+    ) -> schemas.AppsMoved:
+        """Move one app (`id`) or several (`ids`) into another project of the same organization without losing anything.
+
+        Only the project changes: the app id, registry id, scopes, deployments,
+        releases, readiness, jobs and logs, vulnerability scans, CI link, code
+        host, protection, adoption state and pending edits stay. Nothing is
+        cloned and platform.toml is not checked. Needs project.manage on the
+        source and the target project; the move is recorded in the app's
+        activity. Callers who do not see the target project lose sight of the app.
+        """
+        wanted = [*([id] if id else []), *(ids or [])]
+
+        if not wanted:
+            raise ActionPlatformError("pass `id` or `ids`: list_apps shows them")
+
+        return remote.move_apps(wanted, project, dry_run)
 
     @tool(mcp, annotations=DESTRUCTIVE)
     def delete_project(

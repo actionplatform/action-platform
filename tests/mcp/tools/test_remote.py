@@ -44,6 +44,32 @@ SHAPES: dict[str, Any] = {
     "add_app": {"id": "d1", "registry_id": "a1", "name": "orders"},
     "init": {"id": "d1", "registry_id": "a1", "name": "orders", "pushed": True},
     "remove_app": {"removed": ["d1"], "repositories": []},
+    "removal": {
+        "id": "d1",
+        "registry_id": "a1",
+        "name": "orders",
+        "scopes": 2,
+        "deployments": 3,
+        "manifest": False,
+        "lost": ["2 scopes", "3 deployments", "the CI link"],
+        "warnings": [
+            "this app can't be registered again without installing the platform on the repository"
+        ],
+    },
+    "move_apps": {
+        "dry_run": True,
+        "project": {"id": "p2", "name": "Ops", "slug": "ops"},
+        "apps": [
+            {
+                "id": "d1",
+                "registry_id": "a1",
+                "name": "orders",
+                "from_project": {"id": "p1", "name": "Shop", "slug": "shop"},
+                "to_project": {"id": "p2", "name": "Ops", "slug": "ops"},
+                "moved": True,
+            }
+        ],
+    },
     "delete_project": {"removed": ["d1"], "repositories": []},
     "sync_app": APP,
     "checkout": {"branch": "develop"},
@@ -358,10 +384,31 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         ("p1", "https://x/y.git", {"type": "web", "ci": "gitlab"}, None),
         {},
     ),
-    ("remove_app", {"id": "a1"}, "remove_app", ("p1", "d1", False, None), {}),
+    ("remove_app", {"id": "a1"}, "removal", ("p1", "d1", None), {}),
     (
         "remove_app",
-        {"id": "a1", "repository": True},
+        {"id": "a1", "dry_run": False},
+        "remove_app",
+        ("p1", "d1", False, None),
+        {},
+    ),
+    (
+        "move_app",
+        {"id": "a1", "project": "ops"},
+        "move_apps",
+        (["a1"], "ops", True),
+        {},
+    ),
+    (
+        "move_app",
+        {"ids": ["a1", "a2"], "project": "p2", "dry_run": False},
+        "move_apps",
+        (["a1", "a2"], "p2", False),
+        {},
+    ),
+    (
+        "remove_app",
+        {"id": "a1", "repository": True, "dry_run": False},
         "remove_app",
         ("p1", "d1", True, None),
         {},
@@ -1331,7 +1378,11 @@ class RemoteToolsTest(TempCase):
                 {"project": "shop", "url": "https://x/y.git"},
                 ("add_app", ("p1", "https://x/y.git", None, "o2"), {}),
             ),
-            ("remove_app", {"id": "a1"}, ("remove_app", ("p1", "d1", False, "o2"), {})),
+            (
+                "remove_app",
+                {"id": "a1", "dry_run": False},
+                ("remove_app", ("p1", "d1", False, "o2"), {}),
+            ),
             (
                 "delete_project",
                 {"project": "p1"},
@@ -1344,9 +1395,28 @@ class RemoteToolsTest(TempCase):
 
     def test_remove_app_answers_with_what_the_platform_removed(self):
         self.assertEqual(
-            self.call("remove_app", {"id": "a1"}),
+            self.call("remove_app", {"id": "a1", "dry_run": False}),
             {"removed": ["d1"], "repositories": []},
         )
+
+    def test_remove_app_dry_run_lists_what_is_lost_and_warns(self):
+        found = self.call("remove_app", {"id": "a1"})
+
+        self.assertEqual(found["lost"], ["2 scopes", "3 deployments", "the CI link"])
+        self.assertIn("installing the platform", found["warnings"][0])
+        self.assertNotIn("remove_app", [c[0] for c in self.fake.calls])
+
+    def test_move_app_dry_run_shows_what_moves(self):
+        found = self.call("move_app", {"id": "a1", "project": "ops"})
+
+        self.assertTrue(found["dry_run"])
+        self.assertEqual(found["apps"][0]["to_project"]["slug"], "ops")
+
+    def test_move_app_needs_an_app(self):
+        with self.assertRaises(ToolError) as caught:
+            asyncio.run(self.server.call_tool("move_app", {"project": "ops"}))
+
+        self.assertIn("list_apps", str(caught.exception))
 
     def test_remote_surface_excludes_local_only_tools(self):
         names = {t.name for t in asyncio.run(self.server.list_tools())}
@@ -1404,6 +1474,7 @@ CONCERNS = {
         "list_apps",
         "add_app",
         "remove_app",
+        "move_app",
         "delete_project",
         "sync_app",
         "app_info",
@@ -1575,7 +1646,7 @@ class RemoteToolsOverTheWireTest(TempCase):
 
     def test_tools_find_rows_through_the_real_client(self):
         self.assertEqual(
-            self.call("remove_app", {"id": "a1"}),
+            self.call("remove_app", {"id": "a1", "dry_run": False}),
             {"removed": ["d1"], "repositories": [], "job": "j1"},
         )
         self.assertEqual(

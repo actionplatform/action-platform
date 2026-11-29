@@ -6,6 +6,7 @@ import typer
 
 from action_platform.cli.commands import (
     access as access_cmd,
+    app as app_cmd,
     branch as branch_cmd,
     ci as ci_cmd,
     cloud as cloud_cmd,
@@ -76,6 +77,7 @@ app.command("login")(login_cmd.login)
 app.command("logout")(login_cmd.logout)
 app.command("whoami")(login_cmd.whoami)
 app.command("insights")(insights_cmd.insights)
+app.add_typer(app_cmd.app, name="app")
 app.add_typer(cloud_cmd.app, name="cloud")
 app.add_typer(service_cmd.app, name="service")
 app.add_typer(plugin_cmd.app, name="plugin")
