@@ -1,0 +1,129 @@
+"""action_platform.core.flow.hosted.merge — the gates a pull request passes before a merge and the method git-flow merges it with."""
+
+from __future__ import annotations
+
+import unittest
+
+from action_platform.core.config import Config
+from action_platform.core.context import CommitRow, PullRequestState
+from action_platform.core.exception import ConfigError
+from action_platform.core.flow import gitflow
+from action_platform.core.flow.hosted.merge import plan
+from action_platform.core.flow.hosted.remote import RemoteRefs
+
+REFS = RemoteRefs(
+    branches={"develop": "d", "main": "m", "feature/7-x": "f"}, default_branch="main"
+)
+
+
+def c(subject: str) -> CommitRow:
+    return CommitRow(sha=subject[:3], subject=subject, author=None, date=None)
+
+
+class Reader:
+    def __init__(self, commits=None):
+        self.commits_ = commits if commits is not None else [c("feat: x")]
+        self.asked = []
+
+    def compare(self, repo, base, head):
+        self.asked.append((base, head))
+
+        return self.commits_
+
+
+def pr(**changes) -> PullRequestState:
+    values = {
+        "number": 7,
+        "url": "https://x/pr/7",
+        "head": "feature/7-x",
+        "base": "develop",
+        "sha": "0123456789abcdef",
+        "state": "open",
+        "draft": False,
+        "checks": "success",
+        "reviews": "approved",
+    }
+
+    return PullRequestState(**{**values, **changes})
+
+
+class MergePlanTest(unittest.TestCase):
+    def test_a_green_reviewed_git_flow_pull_request_merges_by_squash(self):
+        reader = Reader()
+        found = plan(reader, "acme/x", pr(), REFS)
+
+        self.assertTrue(found.ok)
+        self.assertEqual((found.method, found.checked_commits), ("squash", 1))
+        self.assertEqual(reader.asked, [("develop", "0123456789abcdef")])
+
+    def test_no_review_required_is_not_a_problem(self):
+        self.assertTrue(plan(Reader(), "acme/x", pr(reviews=None), REFS).ok)
+
+    def test_each_gate_names_its_problem(self):
+        cases = {
+            "is a draft": {"draft": True},
+            "is merged": {"state": "merged"},
+            "CI is still running on 0123456789ab": {"checks": "pending"},
+            "CI failed": {"checks": "failure"},
+            "no CI check reported": {"checks": None},
+            "reviews the base branch requires are missing": {"reviews": "required"},
+            "requested changes": {"reviews": "changes_requested"},
+            "may not merge into 'main'": {"base": "main"},
+            "not git-flow": {"head": "wip"},
+        }
+
+        for problem, changes in cases.items():
+            with self.subTest(problem):
+                found = plan(Reader(), "acme/x", pr(**changes), REFS)
+
+                self.assertFalse(found.ok)
+                self.assertTrue(
+                    any(problem in p for p in found.problems), found.problems
+                )
+
+    def test_a_commit_that_is_not_conventional_blocks_the_merge(self):
+        found = plan(Reader([c("feat: a"), c("wip")]), "acme/x", pr(), REFS)
+
+        self.assertEqual(found.problems, ["not a conventional commit: 'wip'"])
+
+    def test_a_promotion_merges_with_a_merge_commit(self):
+        for head, base in (("release/1.2.0", "main"), ("develop", "main")):
+            with self.subTest(head):
+                found = plan(Reader(), "acme/x", pr(head=head, base=base), REFS)
+
+                self.assertEqual(found.method, "merge")
+                self.assertTrue(found.ok, found.problems)
+
+    def test_the_configured_method_wins_per_kind(self):
+        found = plan(Reader(), "acme/x", pr(), REFS, {"feature": "rebase"})
+
+        self.assertEqual(found.method, "rebase")
+
+
+class MergeMethodTest(unittest.TestCase):
+    def test_defaults_merge_promotions_and_squash_the_rest(self):
+        methods = gitflow.current().merge_methods()
+
+        self.assertEqual(
+            {
+                k: methods[k]
+                for k in ("release", "hotfix", "develop", "feature", "bugfix")
+            },
+            {
+                "release": "merge",
+                "hotfix": "merge",
+                "develop": "merge",
+                "feature": "squash",
+                "bugfix": "squash",
+            },
+        )
+
+    def test_gitflow_merge_table_is_read_and_checked(self):
+        config = Config.from_dict({"gitflow": {"merge": {"feature": "rebase"}}})
+
+        self.assertEqual(config.merge_methods, {"feature": "rebase"})
+        self.assertEqual(Config.from_dict({}).merge_methods, {})
+
+        for bad in ({"feature": "octopus"}, "rebase"):
+            with self.subTest(bad), self.assertRaises(ConfigError):
+                _ = Config.from_dict({"gitflow": {"merge": bad}}).merge_methods

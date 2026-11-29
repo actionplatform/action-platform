@@ -15,6 +15,7 @@ from action_platform.abc.release_strategy import ReleaseStrategy
 from action_platform.abc.source_host import SourceHost
 from action_platform.core import module, wiring
 from action_platform.core.exception import ConfigError
+from action_platform.core.flow.gitflow import MERGE_METHODS
 from action_platform.core.flow.protection import ProtectionSpec
 from action_platform.core.release import policies
 from action_platform.core.release.components import parse as parse_components
@@ -79,6 +80,23 @@ class Config:
     def protection(self) -> ProtectionSpec:
         """`[gitflow.protection]`: whether the code host enforces git-flow, and on which branches."""
         return ProtectionSpec.parse(self._gitflow_spec)
+
+    @property
+    def merge_methods(self) -> dict[str, str]:
+        """`[gitflow.merge]`: the method (merge, squash or rebase) a pull request is merged with, per branch kind or `develop`; what it does not name keeps the git-flow default."""
+        spec = self._gitflow_spec if isinstance(self._gitflow_spec, dict) else {}
+        table = spec.get("merge") or {}
+
+        if not isinstance(table, dict):
+            raise ConfigError("[gitflow.merge] must be a table of kind = method")
+
+        for kind, method in table.items():
+            if method not in MERGE_METHODS:
+                raise ConfigError(
+                    f"[gitflow.merge] {kind} must be one of {', '.join(MERGE_METHODS)}, not {method!r}"
+                )
+
+        return dict(table)
 
     @property
     def scopes(self) -> list[ScopeSpec]:
