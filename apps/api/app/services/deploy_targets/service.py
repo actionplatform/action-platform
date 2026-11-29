@@ -273,7 +273,27 @@ class DeployTargetsService:
                 }
             )
 
+        known = {row["kind"] for row in rows}
+
+        for kind, cloud in sorted(clouds.items()):
+            if kind not in known:
+                rows.append(self._unprovided(kind, cloud))
+
         return rows
+
+    @staticmethod
+    def _unprovided(kind: str, cloud: Cloud) -> dict:
+        return {
+            "kind": kind,
+            "label": kind,
+            "source": "overlay",
+            "plugin": None,
+            "connected": False,
+            "reason": f"No plugin deploys {kind} on this platform.",
+            "overlay": kind,
+            "icon": cloud.icon or None,
+            "description": cloud.description,
+        }
 
 
 __all__ = ["DeployTargetsService"]

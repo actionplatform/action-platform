@@ -14,7 +14,7 @@ from action_platform.abc.deploy_target import DeployTarget
 from action_platform.abc.release_strategy import ReleaseStrategy
 from action_platform.abc.source_host import SourceHost
 from action_platform.core import module, wiring
-from action_platform.core.exception import ConfigError
+from action_platform.core.exception import ConfigError, ProviderMissing
 from action_platform.core.flow.gitflow import MERGE_METHODS
 from action_platform.core.flow.protection import ProtectionSpec
 from action_platform.core.release import policies
@@ -297,10 +297,7 @@ def _build_target(spec: TargetSpec) -> DeployTarget:
     providers = _providers()
 
     if spec.kind not in providers:
-        installed = ", ".join(sorted(providers)) or "none"
-        raise ConfigError(
-            f"no provider installed for deploy target {spec.kind!r} (installed: {installed})"
-        )
+        raise ProviderMissing(spec.kind, sorted(providers))
 
     target = providers[spec.kind](**spec.options)
 

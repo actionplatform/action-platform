@@ -73,6 +73,7 @@ class DeployTargetsTest(GateCase):
             clouds=[
                 Cloud("aws/lambda", "AWS Lambda", root=self.overlays),
                 Cloud("vault", "Vault", root=self.overlays),
+                Cloud("aws/amplify", "AWS Amplify", root=self.overlays),
             ]
         )
         patcher = mock.patch(
@@ -136,6 +137,21 @@ class DeployTargetsTest(GateCase):
 
         self.assertTrue(kinds["vault"]["connected"])
         self.assertIsNone(kinds["vault"]["reason"])
+
+    def test_an_overlay_no_plugin_deploys_is_listed_disabled_with_the_reason(self):
+        kinds = {
+            k["kind"]: k
+            for k in self.client.get(BASE, headers=self.h()).json()["kinds"]
+        }
+
+        self.assertFalse(kinds["aws/amplify"]["connected"])
+        self.assertEqual(kinds["aws/amplify"]["source"], "overlay")
+        self.assertEqual(kinds["aws/amplify"]["overlay"], "aws/amplify")
+        self.assertEqual(
+            kinds["aws/amplify"]["reason"],
+            "No plugin deploys aws/amplify on this platform.",
+        )
+        self.assertTrue(kinds["pypi"]["connected"])
 
     def test_the_second_target_converts_the_legacy_one_and_runs_in_ci(self):
         res = self.post(

@@ -1,5 +1,7 @@
 """Action Platform exceptions."""
 
+import re
+
 
 class ActionPlatformError(Exception):
     """Base exception."""
@@ -7,6 +9,30 @@ class ActionPlatformError(Exception):
 
 class ConfigError(ActionPlatformError):
     """Invalid or missing configuration."""
+
+
+class ProviderMissing(ConfigError):
+    """A deploy target names a kind no installed provider deploys."""
+
+    def __init__(self, kind: str, installed: list[str]) -> None:
+        self.kind = kind
+        self.installed = installed
+        super().__init__(
+            f"no provider installed for deploy target {kind!r} "
+            f"(installed: {', '.join(installed) or 'none'})"
+        )
+
+    @property
+    def plugin(self) -> str:
+        """The slug a plugin offering this kind is named by."""
+        return re.sub(r"[^A-Za-z0-9]+", "-", self.kind).strip("-").lower()
+
+    @property
+    def fix(self) -> str:
+        return (
+            f"no plugin deploys {self.kind} on this platform; "
+            f"self-hosted: action-platform plugin install {self.plugin}"
+        )
 
 
 class ProviderError(ActionPlatformError):
