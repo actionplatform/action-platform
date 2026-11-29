@@ -1015,6 +1015,7 @@ class DeployFixPromptToolTest(AppToolsCase):
             self.refused(
                 server, "deploy_fix_prompt", id=self.registry_id, deployment="nope"
             ),
+        )
 
 
 class ConnectionToolsTest(RemoteToolsCase):
