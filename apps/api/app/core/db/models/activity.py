@@ -1,4 +1,4 @@
-"""Releases — the platform's own table, one row per tag whatever source named it — their readiness per stage, and pull requests imported from the code host."""
+"""Releases — the platform's own table, one row per tag whatever source named it — their readiness per stage, pull requests imported from the code host, and each back-merge of the stable branch into develop."""
 
 from datetime import datetime
 
@@ -99,3 +99,42 @@ class PullRequest(Base):
     merged_at: Mapped[datetime | None] = mapped_column(DateTime)
     source: Mapped[str] = mapped_column(SHORT, nullable=False)
     app: Mapped[App] = relationship(foreign_keys=[app_id])
+
+
+class BackMerge(Base):
+    """One pull request that brings the stable branch back into develop: what it was opened for, where it stands, and when the platform looks at it next."""
+
+    __tablename__ = "back_merge"
+    __table_args__ = (
+        Index("ix_back_merge_app_created", "app_id", "created_at"),
+        Index("ix_back_merge_due", "status", "next_check_at"),
+    )
+
+    id: Mapped[str] = mapped_column(KEY, primary_key=True)
+    organization_id: Mapped[str] = mapped_column(
+        KEY, ForeignKey("organization.id", ondelete="CASCADE"), nullable=False
+    )
+    app_id: Mapped[str] = mapped_column(
+        KEY, ForeignKey("app.id", ondelete="CASCADE"), nullable=False
+    )
+    mode: Mapped[str] = mapped_column(SHORT, nullable=False, default="auto")
+    trigger: Mapped[str] = mapped_column(SHORT, nullable=False, default="")
+    stable: Mapped[str] = mapped_column(SHORT, nullable=False)
+    ref: Mapped[str] = mapped_column(SHORT, nullable=False)
+    branch: Mapped[str] = mapped_column(SHORT, nullable=False)
+    status: Mapped[str] = mapped_column(SHORT, nullable=False, default="waiting")
+    reason: Mapped[str | None] = mapped_column(Text)
+    missing: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    pr_number: Mapped[int | None] = mapped_column(Integer)
+    pr_url: Mapped[str | None] = mapped_column(Text)
+    head_sha: Mapped[str | None] = mapped_column(SHORT)
+    merge_sha: Mapped[str | None] = mapped_column(SHORT)
+    user_id: Mapped[str | None] = mapped_column(KEY)
+    waiting_since: Mapped[datetime | None] = mapped_column(DateTime)
+    next_check_at: Mapped[datetime | None] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=now, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=now, onupdate=now, server_default=func.now()
+    )

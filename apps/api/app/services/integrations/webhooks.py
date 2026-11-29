@@ -17,6 +17,7 @@ from app.core.shared.clock import now
 from app.core.shared.urls import GitUrl
 from app.repositories.projects import ProjectsRepository
 from app.repositories.workspace.registry import Registry
+from app.services.activity.back_merge import BackMergeWatch
 from app.services.ai_fix.watch import CI_EVENTS, AiFixWatch
 from app.services.configuration.change_runs import ChangeRunWatch
 from app.services.integrations.hosts.directory import IntegrationsDirectory
@@ -105,6 +106,10 @@ class Webhooks:
             ChangeRunWatch(self.queue.database, self.queue).delivered(
                 [app.id for app, _ in apps]
             )
+
+        BackMergeWatch(self.queue.database, self.queue).delivered(
+            delivery.event, [app.id for app, _ in apps]
+        )
 
         if not delivery.accepted:
             return {"event": delivery.event, "repo": delivery.repo, "queued": []}

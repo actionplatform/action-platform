@@ -136,6 +136,9 @@ class OrganizationSetting(Base):
     change_flow: Mapped[str] = mapped_column(
         SHORT, nullable=False, default="manual", server_default="manual"
     )
+    back_merge: Mapped[str] = mapped_column(
+        SHORT, nullable=False, default="auto", server_default="auto"
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )

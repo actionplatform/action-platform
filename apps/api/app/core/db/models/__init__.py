@@ -1,6 +1,11 @@
 """Every table the API owns, one module per context; `TABLES` is the creation order."""
 
-from app.core.db.models.activity import PullRequest, Release, ReleaseReadiness
+from app.core.db.models.activity import (
+    BackMerge,
+    PullRequest,
+    Release,
+    ReleaseReadiness,
+)
 from app.core.db.models.ai import AiResult, AiSettings, AiUsage
 from app.core.db.models.ai_fix import AiFixRun
 from app.core.db.models.auth import Account, DeviceCode, Session, User, Verification
@@ -75,6 +80,7 @@ __all__ = [
     "Deployment",
     "DeploymentEvent",
     "DeploymentStep",
+    "BackMerge",
     "Base",
     "DeviceCode",
     "Draft",

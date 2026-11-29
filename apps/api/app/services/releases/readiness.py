@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+import logging
+import subprocess
 from collections.abc import Callable
 from typing import Any
 
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.context import Check
+from action_platform.core.exception import ActionPlatformError
 from action_platform.core.facade import ActionPlatform
 from action_platform.core.files import CONFIG_FILE
+from action_platform.core.flow.sync import listed, stable_of
 from app.core.db.database import Database
 from app.core.db.models import App, Release
 from app.core.errors import Conflict, NotFound
+from app.core.shared.urls import GitUrl
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.releases import ReadinessStore, ReleaseStore, tag_of, verdict
 from app.repositories.workspace.registry import Registry
@@ -19,7 +24,14 @@ from app.schemas import SourceCredentials
 from app.services.integrations.plugins.connections import ConnectionGuard
 from app.services.jobs import JobQueue
 from app.services.workspace import git_auth as auth
+from app.services.workspace.host import host_reader, host_refs
 from app.services.workspace.views import ReleaseFiles
+
+log = logging.getLogger(__name__)
+
+
+def is_prerelease(tag: str) -> bool:
+    return "-" in tag.rpartition("/")[2]
 
 
 class ReadinessService:
@@ -68,9 +80,49 @@ class ReadinessService:
                 env=self.env,
             )
 
-            return tool.check_readiness(
+            checks = tool.check_readiness(
                 stage, version=files.ref, shape=shape, strategy=strategy
             )
+
+        try:
+            synced = self._synced(id, tag)
+        except (ActionPlatformError, OSError, subprocess.CalledProcessError) as e:
+            log.info("readiness of %s: develop sync not checked: %s", tag, e)
+            synced = None
+
+        return checks + ([synced] if synced else [])
+
+    def _synced(self, id: str, tag: str) -> Check | None:
+        """For a pre-release: whether its tag holds every commit the host's compare shows on the stable branch, merge commits left out. A warning, never a block: deploying it to a stage undoes what it lacks there."""
+        entry = self.registry.get(id)
+        repo = GitUrl(entry.url).path if entry.url else ""
+        reader = host_reader(self.credentials, repo)
+
+        if reader is None or not entry.url:
+            return None
+
+        refs = host_refs(entry.url, self.credentials)
+        stable = stable_of(refs.branches)
+        name = next((n for n in (tag, f"v{tag.lstrip('v')}") if n in refs.tags), None)
+
+        if stable is None or name is None or not is_prerelease(name):
+            return None
+
+        missing = listed(reader, repo, refs.tags[name], stable)
+
+        return Check(
+            "synced",
+            not missing,
+            f"{name} lacks {len(missing)} commit(s) of {stable}: "
+            + "; ".join(f"{m.sha[:7]} {m.subject}" for m in missing[:5])
+            if missing
+            else f"{name} holds every commit of {stable}",
+            level="static",
+            severity="warning",
+            fix=f"Sync develop (merge {stable} into develop) and cut a new release"
+            if missing
+            else None,
+        )
 
 
 class ReadinessRequests:
