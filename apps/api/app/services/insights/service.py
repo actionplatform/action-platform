@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session as DbSession
 from app.core.db.models import App, Project
 from app.core.errors import Invalid, NotFound
 from app.core.shared.clock import zone_of
-from app.repositories.insights import EVENT_KINDS, Insights
+from app.repositories.insights import APP_EVENT_KINDS, Insights
 
 TTL = 30.0
 _cache: dict[str, tuple[float, dict]] = {}
@@ -65,14 +65,14 @@ class InsightsService:
         kind: str | None = None,
         limit: int = 50,
     ) -> list[dict[str, Any]]:
-        if kind and kind not in EVENT_KINDS:
-            raise Invalid(f"kind must be one of {', '.join(EVENT_KINDS)}")
+        if kind and kind not in APP_EVENT_KINDS:
+            raise Invalid(f"kind must be one of {', '.join(APP_EVENT_KINDS)}")
 
         return self.insights.app_events(
             organization_id,
             project_id,
             app_id,
-            (kind,) if kind else EVENT_KINDS,
+            (kind,) if kind else APP_EVENT_KINDS,
             max(1, min(int(limit), 100)),
         )
 

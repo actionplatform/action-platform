@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from app.core.db.models import (
     App,
@@ -35,6 +35,17 @@ class ProjectsReads(DirectoryBase):
         return self.db.scalar(
             select(Project).where(
                 Project.id == project_id, Project.organization_id == organization_id
+            )
+        )
+
+    def project_by_ref(self, organization_id: str, ref: str) -> list[Project]:
+        """The projects of the organization whose id or slug is `ref`."""
+        return list(
+            self.db.scalars(
+                select(Project).where(
+                    Project.organization_id == organization_id,
+                    or_(Project.id == ref, Project.slug == ref),
+                )
             )
         )
 
@@ -181,6 +192,11 @@ class ProjectsWrites(ProjectsReads):
         self.db.flush()
 
         return app
+
+    def move_app(self, app: App, project: Project) -> None:
+        app.project_id = project.id
+        app.project = project
+        self.db.flush()
 
     def set_app_host(self, app: App, source_host_id: str | None) -> None:
         app.source_host_id = source_host_id

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any
@@ -14,6 +15,7 @@ from app.core.db.models import (
     CiRun,
     Deployment,
     DeploymentEvent,
+    Job,
     Project,
     ProtectionEvent,
     PullRequest,
@@ -31,6 +33,7 @@ ACTIVE_DEPLOYMENT = (
     "rolling_back",
 )
 EVENT_KINDS = ("deployment", "release", "pull_request", "ci_run", "protection")
+APP_EVENT_KINDS = (*EVENT_KINDS, "move")
 
 
 class Insights:
@@ -189,7 +192,7 @@ class Insights:
         organization_id: str,
         project_id: str,
         app_id: str,
-        kinds: tuple[str, ...] = EVENT_KINDS,
+        kinds: tuple[str, ...] = APP_EVENT_KINDS,
         limit: int = 50,
     ) -> list[dict[str, Any]]:
         """The latest events of one app, newest first, only of `kinds`."""
@@ -350,6 +353,28 @@ class Insights:
                     }
                 )
 
+        if "move" in kinds:
+            for j in self.db.scalars(
+                select(Job)
+                .where(Job.app_id.in_(ids), Job.kind == "move")
+                .order_by(Job.created_at.desc())
+                .limit(limit)
+            ):
+                body = _json(j.payload).get("body") or {}
+                source = (body.get("from_project") or {}).get("name") or "?"
+                target = (body.get("to_project") or {}).get("name") or "?"
+                events.append(
+                    {
+                        **names[j.app_id],
+                        "kind": "move",
+                        "at": j.created_at,
+                        "title": f"Moved from {source} to {target}",
+                        "status": "moved",
+                        "detail": body.get("actor"),
+                        "url": None,
+                    }
+                )
+
         events.sort(key=lambda e: e["at"] or datetime.min, reverse=True)
 
         return events[:limit]
@@ -427,3 +452,12 @@ class Insights:
             "ci_runs": runs,
             "deployments": deployments,
         }
+
+
+def _json(text: str | None) -> dict[str, Any]:
+    try:
+        found = json.loads(text or "{}")
+    except ValueError:
+        return {}
+
+    return found if isinstance(found, dict) else {}

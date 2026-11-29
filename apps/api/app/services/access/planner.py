@@ -10,8 +10,8 @@ from typing import Any
 from action_platform.core.exception import ConfigError
 from action_platform.core.rollout import strategy as strategy_of, validate_safety
 from app.core.access.rules import (
-    DIRECTORY,
     WORKSPACE_ROOTS,
+    checks_itself,
     nested_app,
     project_listing,
 )
@@ -77,7 +77,7 @@ class Planner:
             if listed is not None:
                 path = "apps"
 
-            if path in DIRECTORY or path.split("/")[0] not in WORKSPACE_ROOTS:
+            if checks_itself(method, path) or path.split("/")[0] not in WORKSPACE_ROOTS:
                 return caller, None
 
             authorizer = Authorizer(directory)

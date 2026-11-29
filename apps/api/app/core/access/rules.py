@@ -109,6 +109,13 @@ DIRECTORY = {
     "dashboard",
 }
 
+MOVE = re.compile(r"^apps/(?:[^/]+/)?move$")
+
+
+def checks_itself(method: str, path: str) -> bool:
+    """Whether a /api/v1 path is a directory route that checks access itself."""
+    return path in DIRECTORY or (method == "POST" and MOVE.match(path) is not None)
+
 
 NESTED = re.compile(r"^projects/([^/]+)/apps/([^/]+)(?:/(.+))?$")
 PROJECT_APPS = re.compile(r"^projects/([^/]+)/apps$")

@@ -4,19 +4,25 @@ import contextlib
 from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.files import CONFIG_FILE
 from action_platform.core.security.origin import Origin
 from app.core.db.models import App, Organization, Project
 from app.core.errors import Conflict, Invalid
 from app.core.shared.urls import GitUrl
 from app.repositories.base import DEFAULT_GIT_AUTHOR
+from app.repositories.projects import AppFootprint
 from app.schemas import InitRequest, InstallSpec, SourceCredentials
 from app.services.access.enrich import credentials_for
 from app.services.activity import ActivityService
 from app.services.projects.apps import AppService
 from app.services.projects.organization_import.directory import ImportDirectory
 from app.services.workspace.app_context import AppContext
+from app.services.workspace.checkout import Workspaces
 from app.services.workspace.git_auth import git_auth
+from app.services.workspace.host import host_reader
 from app.services.workspace.snapshot import SnapshotService
+
+NO_MANIFEST = "this app can't be registered again without installing the platform on the repository"
 
 
 class ProjectService:
@@ -147,6 +153,82 @@ class ProjectService:
         self.writes.delete_app(project.id, app.id)
 
         return [app.registry_id], [deleted] if deleted else []
+
+    def removal(self, org: Organization, app: App) -> dict[str, Any]:
+        """What removing `app` loses, and whether its repository has platform.toml: without one it cannot be added again until the platform is installed on it."""
+        kept = AppFootprint(self.writes.db).of(app)
+        drafts = self.apps.registry.drafts
+        manifest = self._has_manifest(org, app)
+        lost = [
+            label
+            for label, there in (
+                (f"{kept['scopes']} scopes", kept["scopes"]),
+                (f"{kept['deployments']} deployments", kept["deployments"]),
+                (f"{kept['readiness']} readiness checks", kept["readiness"]),
+                (
+                    f"vulnerability scans ({kept['vulnerabilities']} findings)",
+                    kept["scanned"] or kept["vulnerabilities"],
+                ),
+                (f"{kept['jobs']} jobs and their logs", kept["jobs"]),
+                ("the CI link", kept["ci_link"]),
+                ("the code host", kept["code_host"]),
+                ("the protection settings", kept["protection"]),
+                ("the adoption state", kept["adoption"]),
+                (
+                    "pending edits",
+                    drafts is not None and drafts.paths(app.registry_id),
+                ),
+            )
+            if there
+        ]
+
+        return {
+            "id": app.id,
+            "registry_id": app.registry_id,
+            "name": app.name,
+            **kept,
+            "drafts": bool(drafts is not None and drafts.paths(app.registry_id)),
+            "manifest": manifest,
+            "lost": lost,
+            "warnings": [NO_MANIFEST] if manifest is False else [],
+        }
+
+    def _has_manifest(self, org: Organization, app: App) -> bool | None:
+        """Whether the repository has platform.toml, read from the host, else from a checkout; None when neither can tell."""
+        try:
+            entry = self.apps.registry.get(app.registry_id)
+        except ActionPlatformError:
+            return None
+
+        creds = self.writes.credentials_for(org.id, app.source_host_id)
+        credentials = SourceCredentials(**creds.as_dict()) if creds else None
+        repo = GitUrl(entry.url).repo if entry.url else None
+        reader = host_reader(credentials, repo) if repo else None
+
+        try:
+            if reader is not None and repo:
+                return (
+                    reader.file(repo, entry.default_branch or "main", CONFIG_FILE)
+                    is not None
+                )
+
+            drafts = self.apps.registry.drafts
+
+            if drafts is not None and CONFIG_FILE in drafts.paths(app.registry_id):
+                return None
+
+            with (
+                git_auth(credentials),
+                Workspaces(self.apps.registry).scratch(
+                    app.registry_id, ensure=False
+                ) as (
+                    _,
+                    root,
+                ),
+            ):
+                return (root / CONFIG_FILE).exists()
+        except ActionPlatformError:
+            return None
 
     def sync_activity(self, org: Organization, app: App) -> dict[str, str | None]:
         """Import releases and pull requests again, attaching a host to the app when its url says which. The tags come from the app's snapshot, built from the host when it has none; a failure to read them is reported with the others."""
