@@ -5,7 +5,7 @@ import { refreshProject } from "@/lib/revalidate";
 import { requireOrg } from "@/lib/session";
 import { canAcceptRisk, canScan } from "./access";
 import { security } from "./api";
-import type { RiskInput } from "./types";
+import type { Filter, RiskInput } from "./types";
 
 export async function scanProject(projectId: string): Promise<Result> {
   const { session } = await requireOrg();
@@ -14,6 +14,16 @@ export async function scanProject(projectId: string): Promise<Result> {
     await security.scan(projectId);
     refreshProject(projectId);
     return { ok: true, data: null };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+export async function fixPrompt(projectId: string, filter: Filter, vuln?: string): Promise<Result<string>> {
+  await requireOrg();
+  try {
+    const { markdown } = await security.prompt(projectId, filter, vuln);
+    return { ok: true, data: markdown };
   } catch (e) {
     return failed(e);
   }
