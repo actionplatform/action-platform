@@ -86,7 +86,9 @@ from action_platform.remote.schemas.directory import (
     OrganizationRow,
     PluginOptions,
     ProjectRow,
+    TeamRole,
     TeamRow,
+    TeamSeat,
     WhoAmI,
 )
 from action_platform.remote.schemas.flow import (
@@ -252,6 +254,8 @@ __all__ = [
     "Named",
     "AppRef",
     "ProjectRow",
+    "TeamRole",
+    "TeamSeat",
     "TeamRow",
     "MemberRow",
     "InvitationRow",

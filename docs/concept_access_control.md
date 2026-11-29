@@ -1,42 +1,86 @@
 # Access control
 
-Who may do what, in one place: **roles** say what a person can do in an organization, **token scopes** say what a token may do on that person's behalf, **reach** says where. A request through `/api/v1` passes only when all three agree; the web app checks the role alone (a browser session has no token).
+Who may do what, in one place: **roles** say what a person can do, **token scopes** say what a token may do on that person's behalf, **reach** says where. A request through `/api/v1` passes only when all three agree; the web app checks the role alone (a browser session has no token).
 
-## Roles
+A person has an **organization role** (`owner`, `admin` or `member`) and, in each team they belong to, a **team role** (`maintainer`, `deployer`, `developer` or `viewer`). Owners and admins run the organization and reach every project. A member reaches the projects of the teams they are in, with the role they hold in the team that owns each project.
 
-Assigned per organization under Team → **Members**.
+## Organization roles
 
-| Role | Permissions |
+| Role | What it is |
 |---|---|
-| `owner` | the six permissions of `admin`, plus what only an owner may do: give or take the `owner` role, invite or remove an owner, delete the organization, see the instance's health under Admin → Instance. At least one per organization; the last one cannot be demoted or removed |
-| `admin` | `org.manage`, `project.manage`, `app.release`, `app.configure`, `app.flow`, `app.sync` |
+| `owner` | everything an `admin` has, plus what only an owner may do: give or take the `owner` role, invite or remove an owner, delete the organization, see the instance's health under Admin → Instance. At least one per organization; the last one cannot be demoted or removed |
+| `admin` | every permission, on the organization and on every project and app |
+| `member` | no organization permission; what a member does on a project comes from their role in the team that owns it |
+
+## Team roles
+
+| Role | Permissions on the team's projects |
+|---|---|
+| `maintainer` | `project.manage`, `app.release`, `app.configure`, `app.flow`, `app.sync`, and `team.manage` on their team |
 | `deployer` | `app.release`, `app.configure`, `app.flow`, `app.sync` |
 | `developer` | `app.configure`, `app.flow`, `app.sync` |
 | `viewer` | read only |
 
-| Permission | Grants |
-|---|---|
-| `org.manage` | members, invitations, teams, source hosts, commit identity, settings |
-| `project.manage` | create and delete projects, add and remove apps |
-| `app.release` | create releases and deploy them |
-| `app.configure` | edit `platform.toml`, deploy target and services, install the platform files, commit the changes |
-| `app.flow` | start branches, check out, push, open pull requests |
-| `app.sync` | sync the workspace with the source host |
+## Permissions
 
-The rules are code in the library, applied by the API in front of every call, which answers 403 naming the missing permission. The web app holds no copy: it reads the table from the API to hide or disable what the role lacks.
+| Permission | Grants | Decided by |
+|---|---|---|
+| `org.manage` | members, invitations, creating, renaming and deleting teams, source hosts, commit identity, settings, plugin options, imports, [service access](concept_service_access.md) | the organization role: `owner`, `admin` |
+| `team.manage` | a team's members and their team role | the organization role (`owner`, `admin`), or the role in that team (`maintainer`) |
+| `project.manage` | create and delete projects, add and remove apps, install the platform files | the role on the project: `owner`, `admin`, `maintainer` |
+| `app.release` | create releases and deploy them, merge pull requests | the role on the project: `owner`, `admin`, `maintainer`, `deployer` |
+| `app.configure` | edit `platform.toml`, deploy target and services, commit the changes | the role on the project: the above, plus `developer` |
+| `app.flow` | start branches, check out, push, open pull requests | the role on the project: the above, plus `developer` |
+| `app.sync` | sync the workspace with the source host | the role on the project: the above, plus `developer` |
+
+Reading (lists, detail, logs, jobs, briefs) needs no permission, only a role on the project: `viewer` and above in the owning team, or `owner` / `admin`.
+
+The rules are code in the library (`action_platform/core/access.py`), applied by the API in front of every call, which answers 403 naming the missing permission. The web app holds no copy: it reads the table from the API (`GET /api/v1/access`) to hide or disable what the role lacks.
+
+## Projects and who sees them
+
+A project is owned by at most one team (`project.team_id`). The role on a project is:
+
+- `owner` or `admin`: for every project of the organization, owned by a team or not;
+- a member: their role in the team that owns the project;
+- a member whose teams do not own it, or a project with no team: no role at all.
+
+A project the caller has no role on **does not exist for them**: every route answers `404`, never `403`, so a name does not leak. `403` is for a project the caller reaches when their role (or the token) lacks the permission. This covers lists (`GET /projects`, `GET /apps`, `GET /projects/{id}/apps`, cross-organization listings, `GET /teams`' project lists), detail, releases, CI, security, adoption, AI tasks and fix runs, briefs and prompts, and the dashboard counts and events.
+
+- **A project without a team** is seen only by owners and admins until one is assigned.
+- **A member without a team** sees no project; they stay in the organization and see its teams and members.
+
+Jobs and their logs follow the project of the job's app (or project): the job exists for whoever reaches that project. A job about neither, or about a project already deleted, exists for owners, admins and whoever queued it.
+
+## Who manages what
+
+| Action | Who |
+|---|---|
+| create, rename and delete teams | `org.manage`: owner, admin |
+| add, remove and change the role of a team's members | `team.manage`: owner, admin, or a `maintainer` of that team; the token needs the `admin` scope and must not be limited to a project or app |
+| members, invitations, `PATCH members/{user}` (organization role), removing a member | `org.manage`: owner, admin (only an owner gives, takes or removes `owner`) |
+| create a project | `project.manage`; see below |
+| give a project to another team | `project.manage` on the project and, on the target team, a maintainer (an owner or admin may pick any team); clearing the team takes `org.manage` |
+| delete a project, add and remove apps | `project.manage` on the project |
+
+**Creating a project** (`POST /projects`, `team_id`): an owner or admin picks any team or none; a member must name the team that owns it and be its maintainer (`422` without a team, `403` when not a maintainer there). A token limited to one project or app cannot create or reassign projects.
+
+**Inviting.** `POST /invitations {email, role, teams: [{team_id, role}]}`: `role` is `owner`, `admin` or `member`; a `member` needs at least one team and a role in each (`400` otherwise, `404` for an unknown team). Accepting makes the person a member with that organization role and seats them in each team with the role named. A team role sent as `role` (older clients), with or without `team_ids`, becomes a `member` invitation with that role in `team_ids`, or in the General team. Likewise adding an account with a team role (`users create --role`, `POST /api/auth/members`, imports) seats a `member` in General with that role.
+
+**Setting roles.** `PATCH /members/{user}` takes only `owner`, `admin` or `member`; a team role is set on the team: `PUT /teams/{team}/members/{user} {role}`. `POST /teams/{team}/members {user_id, role}` takes `role` (default `developer`) and gives a member already in the team the new role.
 
 ## Token scopes
 
-A token's scope is unrelated to a deploy [scope](concept_scopes.md). It is chosen when a device code is approved — `action-platform login` asks for every scope unless `--scope` narrows it; the page pre-selects what the role allows — and stored on the token.
+A token's scope is unrelated to a deploy [scope](concept_scopes.md). It is chosen when a device code is approved — `action-platform login` asks for every scope unless `--scope` narrows it; the page pre-selects what the roles allow — and stored on the token.
 
 | Scope | Unlocks |
 |---|---|
 | `read` | always present: list projects, apps, releases, branches, activity |
 | `write` | `app.configure`, `app.flow`, `app.sync` |
 | `release` | `app.release` |
-| `admin` | `project.manage`, `org.manage` |
+| `admin` | `project.manage`, `team.manage`, `org.manage` |
 
-A scope never widens a role: a `developer` with a `release` token still cannot release, an `owner` with a `read` token can only look. The approval page offers only the scopes the role can grant in the chosen organization, and `POST /api/v1/tokens` clamps the request the same way.
+A scope never widens a role: a `developer` with a `release` token still cannot release, an `owner` with a `read` token can only look. On a project the effective permissions are the role on the project ∩ the token's scope ∩ the token's project or app. The scopes a token may carry are the union over the organization role and every team role the person holds, in the chosen organization (a `maintainer` of any team can grant `admin`); the approval page offers only those, and `POST /api/v1/tokens` clamps the request the same way. With every organization chosen, a scope is offered only when each organization's roles can grant it.
 
 ## Reach
 
@@ -46,7 +90,7 @@ Also chosen at approval.
 |---|---|
 | one organization | every call acts there; the role is that organization's |
 | **all organizations** | the role is checked in the organization each call touches — the app's own for app routes, `X-Organization: <id or slug>` for organization-level routes (`?organization=` on `GET teams`, `members` and `projects` still works, deprecated); `GET /apps` and `GET /projects` answer across all of them |
-| one project | only that project's apps are visible; the token cannot add apps or manage the organization |
+| one project | only that project's apps are visible, and only a project the person reaches can be picked; the token cannot add apps, create or reassign projects, or manage the organization or a team |
 | one app | only that app |
 
 ## Tokens
@@ -54,6 +98,20 @@ Also chosen at approval.
 `action-platform login` mints a signed token carrying user, organization, scope and reach. Valid 90 days, 30 with the `admin` scope; revoking it on the Sessions page invalidates it on the next request. The platform records which program used it — the MCP server reports its client (Claude Code, Codex, Cursor…) on every call.
 
 **Connected apps** (key icon next to your name) lists your tokens across organizations with scope, reach and the programs using them, plus your browser sessions; both can be revoked there. The rules on this page are applied by the API when it approves a device, issues a token or verifies one — the web app only displays them.
+
+## Identity tokens
+
+`POST /api/v1/identity/token` (what `action-platform deploy` hands to a cloud) needs `app.release`: on the project when the request names one, otherwise on at least one project the caller reaches (an organization-level `app.release`, held by owners and admins, also counts). A project the caller does not reach answers `404`.
+
+## Migration
+
+Migration `0049` moved an existing organization to this model without taking anything away:
+
+- owners and admins stay, and their team memberships become `maintainer`;
+- every other member's former role (`deployer`, `developer`, `viewer`; the older `member` meant `developer`; anything unknown meant read-only, so `viewer`) became their team role in **every** team of the organization, and their organization role became `member`. Before, a member's role applied to every project of the organization; seating them in every team is what keeps each project reachable. Admins can trim a person's teams afterwards;
+- an organization where a project had no team, or a non-admin member was in no team, got a **General** team (slug `general`, reused when it already exists); teamless projects went to it and those members were seated in it;
+- pending invitations of non-admins became `member` invitations carrying the invited role in every team, General included; `invitation.team_ids` became `invitation.teams`, `{team_id: role}`;
+- downgrading restores the organization role from the highest team role (`maintainer` becomes `deployer`, the closest role that did not manage the organization).
 
 ## Commit identity
 

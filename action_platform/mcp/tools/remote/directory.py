@@ -18,7 +18,8 @@ from action_platform.mcp.tools.remote.common import (
 from action_platform.mcp.tools.remote.since import outdated
 from action_platform.remote.client import Remote
 
-Role = Literal["owner", "admin", "deployer", "developer", "viewer"]
+OrgRole = Literal["owner", "admin", "member"]
+TeamRole = Literal["maintainer", "deployer", "developer", "viewer"]
 UserId = Annotated[str, Field(description="User id from list_members")]
 
 
@@ -30,7 +31,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(mcp, annotations=READ_ONLY)
     def whoami() -> schemas.WhoAmI:
-        """Who these tools act as and what they may do: account, organization, role, the token's scope and reach (project/app), and the permissions that result — call first when unsure whether an action is allowed. `client_version` is this MCP server's library version and `min_client_version` the lowest one whose tools cover what the platform's briefs name; `upgrade` says how to update when this server is older."""
+        """Who these tools act as and what they may do: account, organization, organization role (owner, admin or member), `teams` with the role in each (maintainer, deployer, developer or viewer; a member's permissions on a project come from their role in the team that owns it), the token's scope and reach (project/app), and the permissions that result — call first when unsure whether an action is allowed. `client_version` is this MCP server's library version and `min_client_version` the lowest one whose tools cover what the platform's briefs name; `upgrade` says how to update when this server is older."""
         who = remote.whoami()
 
         return {
@@ -40,6 +41,7 @@ def register(mcp: Any, remote: Remote) -> None:
             "organizations": who.organizations,
             "spans_every_organization": who.organization is None,
             "role": who.role_name,
+            "teams": [t.model_dump() for t in who.teams],
             "scope": who.scope,
             "limited_to": {"project": who.project, "app": who.app},
             "can": dict(who.permissions),
@@ -50,12 +52,12 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(mcp, annotations=READ_ONLY)
     def list_organizations() -> list[schemas.OrganizationRow]:
-        """Every organization the account belongs to, with the role there and what a token could be granted. The current token acts on one organization only (see whoami)."""
+        """Every organization the account belongs to, with the role there, the teams with the role in each, and what a token could be granted. The current token acts on one organization only (see whoami)."""
         return remote.organizations()
 
     @tool(mcp, annotations=READ_ONLY)
     def list_projects(organization: OrgId = None) -> list[schemas.ProjectRow]:
-        """Projects with their team and apps; limited to the token's project or app when it has one. A token that spans every organization lists them all (each with its organization) unless `organization` narrows it."""
+        """Projects with their team and apps; only the projects the account reaches (an admin sees every one, a member those of their teams); limited to the token's project or app when it has one. A token that spans every organization lists them all (each with its organization) unless `organization` narrows it."""
         return remote.projects(organization=organization)
 
     @tool(mcp, annotations=READ_ONLY)
@@ -67,22 +69,30 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(mcp, annotations=READ_ONLY)
     def list_teams(organization: OrgId = None) -> list[schemas.TeamRow]:
-        """Teams in the organization: members and the projects each team owns."""
+        """Teams in the organization: each member with their team role, and the projects each team owns that the account reaches."""
         return remote.teams(organization=organization)
 
     @tool(mcp, annotations=READ_ONLY)
     def list_members(organization: OrgId = None) -> list[schemas.MemberRow]:
-        """Members of the organization and their roles."""
+        """Members of the organization: organization role (owner, admin or member) and, for each team, the team role."""
         return remote.members(organization=organization)
 
     @tool(mcp, annotations=REACHES_OUT)
     def create_project(
         name: str,
         description: Annotated[str, Field(description="Optional description")] = "",
+        team_id: Annotated[
+            str | None,
+            Field(
+                description="Team that owns the project, from list_teams. Required for a maintainer (of that team); an owner or admin may pick any team or leave it out"
+            ),
+        ] = None,
         organization: OrgId = None,
     ) -> schemas.Created:
-        """Create a project in the organization (needs project.manage and an admin-scoped token)."""
-        return remote.create_project(name, description, organization=organization)
+        """Create a project owned by a team (needs project.manage and an admin-scoped token): an owner or admin picks any team or none, a maintainer only a team they maintain."""
+        return remote.create_project(
+            name, description, organization=organization, team_id=team_id
+        )
 
     @tool(mcp, annotations=REACHES_OUT)
     def create_team(
@@ -97,10 +107,25 @@ def register(mcp: Any, remote: Remote) -> None:
     def add_team_member(
         team_id: Annotated[str, Field(description="Team id from list_teams")],
         user_id: Annotated[str, Field(description="User id from list_members")],
+        role: Annotated[
+            TeamRole, Field(description="Their role in the team")
+        ] = "developer",
         organization: OrgId = None,
     ) -> schemas.Ok:
-        """Put an organization member on a team (needs org.manage)."""
-        return remote.add_team_member(team_id, user_id, organization=organization)
+        """Put an organization member on a team with a team role (needs team.manage: an owner, an admin or a maintainer of that team, and an admin-scoped token). A member already on the team takes the new role."""
+        return remote.add_team_member(team_id, user_id, role, organization=organization)
+
+    @tool(mcp, annotations=REACHES_OUT)
+    def set_team_member_role(
+        team_id: Annotated[str, Field(description="Team id from list_teams")],
+        user_id: UserId,
+        role: Annotated[TeamRole, Field(description="Their new role in the team")],
+        organization: OrgId = None,
+    ) -> schemas.Ok:
+        """Change a member's role in a team: maintainer, deployer, developer or viewer (needs team.manage: an owner, an admin or a maintainer of that team, and an admin-scoped token)."""
+        return remote.set_team_member_role(
+            team_id, user_id, role, organization=organization
+        )
 
     @tool(mcp, annotations=REACHES_OUT)
     def assign_project_team(
@@ -118,12 +143,10 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(mcp, annotations=REACHES_OUT)
     def set_member_role(
         user_id: Annotated[str, Field(description="User id from list_members")],
-        role: Annotated[
-            str, Field(description="owner, admin, deployer, developer or viewer")
-        ],
+        role: Annotated[OrgRole, Field(description="owner, admin or member")],
         organization: OrgId = None,
     ) -> schemas.Ok:
-        """Change a member's role in the organization (needs org.manage; the last owner cannot be demoted)."""
+        """Change a member's organization role: owner, admin or member (needs org.manage; only an owner gives or takes owner; the last owner cannot be demoted). A team role is set with set_team_member_role."""
         return remote.set_member_role(user_id, role, organization=organization)
 
     @tool(mcp, annotations=DESTRUCTIVE)
@@ -139,24 +162,34 @@ def register(mcp: Any, remote: Remote) -> None:
         user_id: UserId,
         organization: OrgId = None,
     ) -> schemas.Ok:
-        """Take a member off a team; they stay in the organization (needs org.manage)."""
+        """Take a member off a team; they stay in the organization and lose the team's projects (needs team.manage: an owner, an admin or a maintainer of that team)."""
         remote.remove_team_member(team_id, user_id, organization=organization)
 
         return schemas.Ok()
 
     @tool(mcp, annotations=READ_ONLY)
     def list_invitations(organization: OrgId = None) -> list[schemas.Invitation]:
-        """Pending invitations into the organization: email, or the code-host login for one an import made without an email, role, the teams joined on accepting, who invited, when it expires and the link that accepts it (needs org.manage)."""
+        """Pending invitations into the organization: email, or the code-host login for one an import made without an email, organization role, the teams joined on accepting (`team_roles` with the role in each), who invited, when it expires and the link that accepts it (needs org.manage)."""
         return [invitation(row) for row in remote.invitations(organization)]
 
     @tool(mcp, annotations=REACHES_OUT)
     def invite_member(
         email: Annotated[str, Field(description="The person's email")],
-        role: Annotated[Role, Field(description="The role they get on accepting")],
+        role: Annotated[
+            OrgRole, Field(description="Organization role: owner, admin or member")
+        ] = "member",
+        teams: Annotated[
+            list[schemas.TeamSeat] | None,
+            Field(
+                description="Teams joined on accepting, each with a role. A member needs at least one; an owner or admin may have none"
+            ),
+        ] = None,
         organization: OrgId = None,
     ) -> schemas.Invitation:
-        """Invite a person into the organization with a role (needs org.manage). The platform emails `link` when it has SMTP; otherwise hand it to them. There they sign in or sign up with that email to join. Inviting the same email again answers with the pending invitation."""
-        return invitation(remote.invite(email, role, organization))
+        """Invite a person into the organization (needs org.manage; only an owner invites an owner). A `member` joins the teams listed in `teams`, each with a role (maintainer, deployer, developer or viewer), and sees only those teams' projects. The platform emails `link` when it has SMTP; otherwise hand it to them. There they sign in or sign up with that email to join. Inviting the same email again answers with the pending invitation."""
+        seats = [seat.model_dump() for seat in teams or []]
+
+        return invitation(remote.invite(email, role, organization, seats))
 
     @tool(mcp, annotations=DESTRUCTIVE)
     def cancel_invitation(

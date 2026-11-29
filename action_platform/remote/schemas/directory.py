@@ -2,11 +2,25 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from action_platform.remote.schemas.base import Named, Open, UtcDateTime
+
+
+class TeamRole(Open):
+    id: str
+    name: str
+    role: str
+    role_label: str | None = None
+
+
+class TeamSeat(BaseModel):
+    team_id: str = Field(description="Team id from list_teams")
+    role: Literal["maintainer", "deployer", "developer", "viewer"] = Field(
+        description="The role in that team"
+    )
 
 
 class WhoAmI(BaseModel):
@@ -16,6 +30,7 @@ class WhoAmI(BaseModel):
     organizations: list[dict[str, Any]] | None = None
     spans_every_organization: bool
     role: str | None = None
+    teams: list[TeamRole] = Field(default_factory=list)
     scope: list[str] | None = None
     limited_to: dict[str, dict[str, Any] | None]
     can: dict[str, bool]
@@ -32,6 +47,7 @@ class OrganizationRow(Open):
     role_label: str | None = None
     permissions: dict[str, bool] = Field(default_factory=dict)
     grantable_scopes: list[str] = Field(default_factory=list)
+    teams: list[TeamRole] = Field(default_factory=list)
 
 
 class AppRef(Open):
@@ -65,6 +81,7 @@ class MemberRow(Open):
     email: str
     role: str
     role_label: str | None = None
+    teams: list[TeamRole] = Field(default_factory=list)
 
 
 class InvitationRow(Open):
@@ -73,6 +90,7 @@ class InvitationRow(Open):
     login: str | None = None
     host_kind: str | None = None
     teams: list[str] = Field(default_factory=list)
+    team_roles: list[TeamRole] = Field(default_factory=list)
     role: str | None = None
     status: str
     expires_at: UtcDateTime
@@ -102,6 +120,7 @@ class Me(Open):
     project: dict[str, Any] | None = None
     app: dict[str, Any] | None = None
     min_client_version: str | None = None
+    teams: list[TeamRole] = Field(default_factory=list)
 
     @property
     def role_name(self) -> str | None:

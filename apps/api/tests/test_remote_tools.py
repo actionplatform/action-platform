@@ -115,12 +115,21 @@ class RemoteToolsCase(GateCase):
 class InvitationToolsTest(RemoteToolsCase):
     def test_invite_list_and_cancel(self):
         server = self.server()
+        core = self.call(server, "create_team", name="Core")
 
         sent = self.call(
-            server, "invite_member", email="Bob@example.com", role="deployer"
+            server,
+            "invite_member",
+            email="Bob@example.com",
+            role="member",
+            teams=[{"team_id": core["id"], "role": "deployer"}],
         )
 
         self.assertEqual((sent["email"], sent["role"]), ("bob@example.com", "member"))
+        self.assertEqual(
+            [(t["name"], t["role"]) for t in sent["team_roles"]],
+            [("Core", "deployer")],
+        )
         self.assertEqual(sent["link"], f"{SERVER}/invite/{sent['id']}")
         (row,) = self.call(server, "list_invitations")
         self.assertEqual(row["id"], sent["id"])
@@ -138,12 +147,32 @@ class InvitationToolsTest(RemoteToolsCase):
         )
         self.assertEqual(self.call(server, "list_invitations"), [])
 
+    def test_a_team_role_is_not_an_invitation_role(self):
+        server = self.server()
+
+        self.assertIn(
+            "role", self.refused(server, "invite_member", email="b@x.io", role="viewer")
+        )
+        self.assertEqual(self.call(server, "list_invitations"), [])
+
+    def test_a_member_needs_a_team_and_an_admin_does_not(self):
+        server = self.server()
+
+        self.assertIn(
+            "team",
+            self.refused(server, "invite_member", email="b@x.io", role="member"),
+        )
+        self.assertEqual(
+            self.call(server, "invite_member", email="c@x.io", role="admin")["role"],
+            "admin",
+        )
+
     def test_a_token_without_admin_scope_is_refused(self):
         server = self.server("read,write,release")
 
         for tool, args in (
             ("list_invitations", {}),
-            ("invite_member", {"email": "b@x.io", "role": "viewer"}),
+            ("invite_member", {"email": "b@x.io", "role": "member"}),
             ("cancel_invitation", {"id": "nope"}),
         ):
             with self.subTest(tool=tool):
@@ -164,7 +193,215 @@ class InvitationToolsTest(RemoteToolsCase):
 
         self.assertIn(
             "lacks org.manage",
-            self.refused(server, "invite_member", email="c@x.io", role="viewer"),
+            self.refused(server, "invite_member", email="c@x.io", role="admin"),
+        )
+
+
+class TeamRoleToolsTest(RemoteToolsCase):
+    def setUp(self):
+        super().setUp()
+        self.admin = self.server()
+        self.core = self.call(self.admin, "create_team", name="Core")["id"]
+        self.web = self.call(self.admin, "create_team", name="Web")["id"]
+        self.bob = self.join_team("bob@example.com", self.core, "maintainer")
+
+    def join_team(self, email: str, team_id: str, role: str) -> str:
+        invited = self.call(
+            self.admin,
+            "invite_member",
+            email=email,
+            role="member",
+            teams=[{"team_id": team_id, "role": role}],
+        )
+        signed = self.client.post(
+            "/api/auth/sign-up",
+            json={
+                "name": email.split("@")[0],
+                "email": email,
+                "password": "password1",
+                "invitation_id": invited["id"],
+            },
+        ).json()
+        self.client.post(
+            f"/api/auth/invitations/{invited['id']}/accept",
+            headers={"X-Session-Token": signed["session"]["token"]},
+        )
+
+        return signed["user"]["id"]
+
+    def as_member(self, email: str):
+        session = self.client.post(
+            "/api/auth/sign-in", json={"email": email, "password": "password1"}
+        ).json()["session"]["token"]
+        minted = self.client.post(
+            "/api/v1/tokens", json={"scope": FULL, "name": "t"}, headers=self.h(session)
+        ).json()["token"]
+
+        return self.server(token=minted)
+
+    def test_whoami_shows_the_organization_role_and_each_team_role(self):
+        who = self.call(self.as_member("bob@example.com"), "whoami")
+
+        self.assertEqual(who["role"], "Member")
+        self.assertEqual(
+            [(t["name"], t["role"]) for t in who["teams"]], [("Core", "maintainer")]
+        )
+        self.assertEqual(self.call(self.admin, "whoami")["teams"], [])
+
+    def test_list_members_and_teams_carry_the_team_roles(self):
+        bob = next(
+            m
+            for m in self.call(self.admin, "list_members")
+            if m["email"] == "bob@example.com"
+        )
+        core = next(
+            t for t in self.call(self.admin, "list_teams") if t["id"] == self.core
+        )
+
+        self.assertEqual(bob["role"], "member")
+        self.assertEqual(
+            [(t["name"], t["role"]) for t in bob["teams"]], [("Core", "maintainer")]
+        )
+        self.assertEqual(
+            [(m["email"], m["role"]) for m in core["members"]],
+            [("bob@example.com", "maintainer")],
+        )
+
+    def test_set_team_member_role_changes_the_role_in_that_team_only(self):
+        self.call(
+            self.admin,
+            "add_team_member",
+            team_id=self.web,
+            user_id=self.bob,
+            role="viewer",
+        )
+
+        self.assertEqual(
+            self.call(
+                self.admin,
+                "set_team_member_role",
+                team_id=self.core,
+                user_id=self.bob,
+                role="developer",
+            ),
+            {"ok": True},
+        )
+
+        bob = next(
+            m for m in self.call(self.admin, "list_members") if m["user_id"] == self.bob
+        )
+        self.assertEqual(
+            {t["name"]: t["role"] for t in bob["teams"]},
+            {"Core": "developer", "Web": "viewer"},
+        )
+
+    def test_a_maintainer_manages_their_own_team_only(self):
+        carol = self.join_team("carol@example.com", self.core, "viewer")
+        server = self.as_member("bob@example.com")
+
+        self.assertEqual(
+            self.call(
+                server,
+                "set_team_member_role",
+                team_id=self.core,
+                user_id=carol,
+                role="deployer",
+            ),
+            {"ok": True},
+        )
+        self.assertEqual(
+            self.call(
+                server,
+                "add_team_member",
+                team_id=self.core,
+                user_id=carol,
+                role="developer",
+            ),
+            {"ok": True},
+        )
+        self.assertIn(
+            "maintainer of the team",
+            self.refused(
+                server,
+                "set_team_member_role",
+                team_id=self.web,
+                user_id=carol,
+                role="viewer",
+            ),
+        )
+        self.assertIn(
+            "lacks org.manage",
+            self.refused(server, "invite_member", email="d@x.io", role="admin"),
+        )
+
+    def test_a_developer_cannot_manage_a_team(self):
+        carol = self.join_team("carol@example.com", self.core, "developer")
+        server = self.as_member("carol@example.com")
+
+        self.assertIn(
+            "maintainer of the team",
+            self.refused(
+                server,
+                "set_team_member_role",
+                team_id=self.core,
+                user_id=carol,
+                role="maintainer",
+            ),
+        )
+
+    def test_an_organization_role_is_not_a_team_role(self):
+        self.assertIn(
+            "role",
+            self.refused(
+                self.admin,
+                "set_team_member_role",
+                team_id=self.core,
+                user_id=self.bob,
+                role="admin",
+            ),
+        )
+        self.assertIn(
+            "'admin' or 'member'",
+            self.refused(
+                self.admin, "set_member_role", user_id=self.bob, role="deployer"
+            ),
+        )
+
+    def test_a_token_without_admin_scope_cannot_change_a_team_role(self):
+        server = self.server("read,write,release")
+
+        self.assertIn(
+            "team.manage",
+            self.refused(
+                server,
+                "set_team_member_role",
+                team_id=self.core,
+                user_id=self.bob,
+                role="viewer",
+            ),
+        )
+
+    def test_create_project_names_the_owning_team(self):
+        owned = self.call(self.admin, "create_project", name="Shop", team_id=self.web)
+        loose = self.call(self.admin, "create_project", name="Loose")
+
+        rows = {p["id"]: p for p in self.call(self.admin, "list_projects")}
+        self.assertEqual(rows[owned["id"]]["team"]["name"], "Web")
+        self.assertIsNone(rows[loose["id"]]["team"])
+
+    def test_a_maintainer_creates_projects_for_their_team_and_sees_only_theirs(self):
+        self.call(self.admin, "create_project", name="Other", team_id=self.web)
+        server = self.as_member("bob@example.com")
+
+        self.assertIn("team", self.refused(server, "create_project", name="NoTeam"))
+        self.assertIn(
+            "maintainer of the team",
+            self.refused(server, "create_project", name="Wrong", team_id=self.web),
+        )
+        made = self.call(server, "create_project", name="Mine", team_id=self.core)
+
+        self.assertEqual(
+            [p["id"] for p in self.call(server, "list_projects")], [made["id"]]
         )
 
 

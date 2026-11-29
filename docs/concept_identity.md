@@ -25,7 +25,7 @@ Both are open, served through the web app's domain, and what a cloud reads when 
 | Who asks | Subject | Extra claims |
 |---|---|---|
 | the worker, for a deploy job | `org:<org>:project:<project>:app:<app>` | `organization`, `project`, `app`, `stage` (the scope's name); for `sts.amazonaws.com`, the session tag below, added only when the organization, project and app are all known |
-| `POST /api/v1/identity/token` — a caller with `app.release` (the CLI on a logged-in machine) | `org:<org>` (`:project:…:app:…` when the body names them) | `organization`, `project`, `app`, `actor` (the user's email), `scopes` (the caller's permissions in the organization) |
+| `POST /api/v1/identity/token` — a caller with `app.release` on the project the body names, or without one on at least one project they reach (the CLI on a logged-in machine) | `org:<org>` (`:project:…:app:…` when the body names them) | `organization`, `project`, `app`, `actor` (the user's email), `scopes` (the permissions the caller holds on that project, or on every project they reach, and in the organization) |
 
 `aud` is what the caller asks for (`sts.amazonaws.com`), `exp` five minutes out, `nbf` five seconds back, `jti` unique, and the header names the signing key (`kid`). A deploy target reaches the token through `ctx.identity_token(audience)` — None on a machine that is neither the platform nor logged in to one, and the target says so.
 

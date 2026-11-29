@@ -148,8 +148,8 @@ docker compose exec -T api action-platform-api tokens issue ci@example.com --sco
 
 | Command | What it does |
 |---|---|
-| `users list` | email, name, `active` or `disabled`, created, `organization:role` for each membership |
-| `users create EMAIL --name N [--org SLUG --role R] [--password-stdin]` | creates the account (role `developer` unless `--role`); without `--password-stdin` prints a single-use link to `/reset-password`, valid 24 hours, where the person chooses the password |
+| `users list` | email, name, `active` or `disabled`, created, `organization:role` for each membership (`owner`, `admin` or `member`; a member's team roles are on the platform's Members and Teams pages and `GET /api/v1/members`) |
+| `users create EMAIL --name N [--org SLUG --role R] [--password-stdin]` | creates the account (`--role` is `owner`, `admin`, `member` or a team role — `maintainer`, `deployer`, `developer`, `viewer` — which makes the account a `member` seated in the General team with that role; `developer` unless `--role`); without `--password-stdin` prints a single-use link to `/reset-password`, valid 24 hours, where the person chooses the password |
 | `users reset-password EMAIL [--password-stdin]` | replaces the password at once, ends every session and revokes every API token of the account, so the CLI and the MCP servers signed in as it have to log in again; without `--password-stdin` the old password stops working and a single-use reset link valid 24 hours is printed |
 | `users disable EMAIL` | the account cannot sign in, its sessions end and its API tokens are refused (`401`) until `users enable EMAIL` |
 | `tokens issue EMAIL [--scope …] [--org SLUG\|*] [--project ID] [--app ID] [--name N] [--days N]` | a bearer token on stdout (what it carries on stderr), narrowed to the account's role like a token approved in the browser: scope `read` unless `--scope`, all organizations unless `--org`, valid 90 days (30 with `admin`) or fewer with `--days` |

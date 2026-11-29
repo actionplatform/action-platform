@@ -95,4 +95,12 @@ def _describe(creds: credentials.Credentials, who: Me) -> str:
         _name(part) for part in (who.organization, who.project, who.app) if part
     )
 
-    return f"{email} — scope: {scope}" + (f" — on {reach}" if reach else "")
+    seats = ", ".join(f"{t.name}: {t.role_label or t.role}" for t in who.teams)
+
+    return (
+        email
+        + (f" — role: {who.role_name}" if who.role_name else "")
+        + (f" — teams: {seats}" if seats else "")
+        + f" — scope: {scope}"
+        + (f" — on {reach}" if reach else "")
+    )

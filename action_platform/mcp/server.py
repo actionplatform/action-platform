@@ -64,7 +64,9 @@ REMOTE_INSTRUCTIONS = """Operate apps on a hosted Action Platform.
 
 These tools act on the platform the CLI is logged in to (`action-platform
 login <server>`), not on files on this machine, and with the role the
-account has in its organization (viewer, developer, deployer, admin, owner)
+account has in its organization (owner, admin or member) and, for a member,
+in the team that owns each project (maintainer, deployer, developer or viewer;
+a project outside the member's teams does not exist for them)
 narrowed by the token's scope (read, write, release, admin, chosen at
 login) and reach (one organization or all of them, optionally one project
 or app — pass `organization` to organization-level tools when it spans
@@ -73,8 +75,8 @@ refused call names the missing permission or scope. Start with whoami (who,
 where, what is allowed) or current_context (which platform app the local
 checkout is); list_organizations, list_projects, list_teams and
 list_members describe the organization; create_project, create_team,
-add_team_member, assign_project_team, set_member_role, invite_member,
-cancel_invitation, remove_team_member and remove_member change it when the
+add_team_member, set_team_member_role, assign_project_team, set_member_role,
+invite_member, cancel_invitation, remove_team_member and remove_member change it when the
 role and the token's scope allow. invite_member emails the link when the
 platform has SMTP; otherwise hand the person its link. Every app is a repository the platform has cloned:
 sync_app before auditing, editing or releasing so the clone is current.
