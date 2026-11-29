@@ -6239,6 +6239,7 @@ export interface components {
             current_release?: string | null;
             new_release?: string | null;
             observed: boolean;
+            first_deploy: boolean;
             at?: string | null;
             step?: number | null;
         };

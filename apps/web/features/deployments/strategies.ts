@@ -151,6 +151,7 @@ export function stepTone(status: string): StepTone {
 
 export function stepDetail(step: DeploymentStep): string | null {
   const p = step.params ?? {};
+  if (step.status === "skipped" && step.result?.detail) return step.result.detail;
   if (step.kind === "pause" && typeof p.seconds === "number") return `${duration(p.seconds)}${typeof p.reason === "string" ? ` · ${p.reason.replace(/_/g, " ")}` : ""}`;
   if (step.kind === "replace" && typeof p.batch_percent === "number") return `${p.batch_percent}% per batch`;
   if (step.kind === "mirror") return p.on === false ? "off" : "on";
