@@ -1,10 +1,12 @@
 "use client";
 
-import { AlertCircle, Check, Settings2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, Check, Settings2, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { savePluginOptions } from "./actions";
+import { savePluginOptions, testPluginConnection } from "./actions";
+import { checkState, filled, insecureUrl, trustCondition, type ConnectionCheck, type Tone } from "./connection-status";
 import { Button } from "@/components/ui/button";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Hint } from "@/components/ui/hint";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
@@ -30,6 +32,17 @@ export type PluginCardData = {
   options: PluginOption[];
   values: Record<string, unknown>;
   secrets?: string[];
+  checks?: boolean;
+  latest?: string;
+  update_available?: boolean;
+  check?: ConnectionCheck | null;
+};
+
+const TONES: Record<Tone, string> = {
+  ok: "border-[#1f4d2b] bg-[#0f1f14] text-[#7fd08f]",
+  bad: "border-[#5a2a2a] bg-[#1a0f0f] text-[#e07070]",
+  warn: "border-[#5a4a1f] bg-[#1f1a0f] text-[#d6b25e]",
+  neutral: "border-border text-secondary",
 };
 
 function stored(plugin: PluginCardData, key: string): boolean {
@@ -49,26 +62,49 @@ function configured(plugin: PluginCardData): boolean {
 export function PluginCards({
   plugins,
   canManage,
+  organization = "",
+  issuerHost = "",
 }: {
   plugins: PluginCardData[];
   canManage: boolean;
+  organization?: string;
+  issuerHost?: string;
 }) {
   const [editing, setEditing] = useState<PluginCardData | null>(null);
+  const [tested, setTested] = useState<Record<string, ConnectionCheck>>({});
+  const [testing, setTesting] = useState<string | null>(null);
+  const [testError, setTestError] = useState<Record<string, string>>({});
   const router = useRouter();
+
+  const test = async (slug: string) => {
+    setTesting(slug);
+    setTestError((e) => ({ ...e, [slug]: "" }));
+    const r = await testPluginConnection(slug);
+    setTesting(null);
+    if (r.ok) {
+      setTested((t) => ({ ...t, [slug]: r.data }));
+      router.refresh();
+    } else {
+      setTestError((e) => ({ ...e, [slug]: r.error }));
+    }
+  };
 
   return (
     <>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {plugins.map((p) => {
-          const ok = p.error === null && configured(p);
+          const filledIn = p.error === null && configured(p);
+          const check = tested[p.slug] ?? p.check ?? null;
+          const verified = filledIn && !!p.checks;
+          const live = verified ? checkState(check) : null;
           const state =
             p.error !== null
-              ? "Failed to load"
+              ? { label: "Failed to load", tone: "bad" as Tone }
               : p.options.length === 0
-                ? "Installed"
-                : ok
-                  ? "Configured"
-                  : "Not configured";
+                ? { label: "Installed", tone: "ok" as Tone }
+                : live ?? (filledIn ? { label: "Configured", tone: "ok" as Tone } : { label: "Not configured", tone: "neutral" as Tone });
+          const warning = verified && check?.status === "connected" ? check.facts.warning : undefined;
+          const facts = verified && check?.status === "connected" ? [check.facts.version, check.facts.projects ? `${check.facts.projects} projects` : ""].filter(Boolean).join(" · ") : "";
           return (
             <section
               key={p.slug}
@@ -86,28 +122,24 @@ export function PluginCards({
                 <span
                   className={cn(
                     "ml-auto inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-[12px] font-medium",
-                    ok || (p.error === null && p.options.length === 0)
-                      ? "border-[#1f4d2b] bg-[#0f1f14] text-[#7fd08f]"
-                      : p.error !== null
-                        ? "border-[#5a2a2a] bg-[#1a0f0f] text-[#e07070]"
-                        : "border-border text-secondary",
+                    TONES[state.tone],
                   )}
                 >
-                  {(ok || (p.error === null && p.options.length === 0)) && (
+                  {state.tone === "ok" && (
                     <Check
                       className="size-3"
                       strokeWidth={2.5}
                       aria-hidden="true"
                     />
                   )}
-                  {p.error !== null && (
+                  {state.tone === "bad" && (
                     <AlertCircle
                       className="size-3"
                       strokeWidth={2.5}
                       aria-hidden="true"
                     />
                   )}
-                  {state}
+                  {state.label}
                 </span>
               </div>
               <p className="mt-2 font-mono text-[13px] text-secondary">
@@ -116,24 +148,56 @@ export function PluginCards({
               {p.error !== null && (
                 <p className="mt-2 text-[13px] text-[#e07070]">{p.error}</p>
               )}
+              {facts && <p className="mt-2 text-[13px] text-secondary">{facts}</p>}
+              {verified && check && (check.status === "unauthorized" || check.status === "error") && check.detail && (
+                <p className="mt-2 break-words text-[13px] text-[#e07070]">{check.detail}</p>
+              )}
+              {warning && (
+                <p className="mt-2 flex items-start gap-1.5 text-[13px] text-[#d6b25e]">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  {warning}
+                </p>
+              )}
+              {verified && check?.status === "unauthorized" && p.slug === "aws-lambda" && organization && (
+                <TrustPolicyHint organization={organization} host={issuerHost} />
+              )}
+              {testError[p.slug] && (
+                <p role="alert" className="mt-2 text-[13px] text-[#e07070]">{testError[p.slug]}</p>
+              )}
 
               <div className="mt-auto flex flex-col gap-2 pt-4">
                 {p.options.length > 0 && p.error === null && canManage && (
-                  <Button
-                    variant={ok ? "outline" : "default"}
-                    className="h-10 w-full"
-                    onClick={() => setEditing(p)}
-                  >
-                    <Settings2
-                      className="size-4"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />{" "}
-                    Configure
-                  </Button>
+                  <div className="flex gap-2">
+                    <Button
+                      variant={filledIn && (!p.checks || check?.status === "connected") ? "outline" : "default"}
+                      className="h-10 flex-1"
+                      onClick={() => setEditing(p)}
+                    >
+                      <Settings2
+                        className="size-4"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />{" "}
+                      Configure
+                    </Button>
+                    {p.checks && filledIn && (
+                      <Button
+                        variant="outline"
+                        className="h-10"
+                        disabled={testing === p.slug}
+                        onClick={() => test(p.slug)}
+                      >
+                        <Zap className="size-4" strokeWidth={1.75} aria-hidden="true" />{" "}
+                        {testing === p.slug ? "Testing…" : "Test"}
+                      </Button>
+                    )}
+                  </div>
                 )}
-                <div className="flex h-6 items-center text-[13px] text-muted-foreground">
+                <div className="flex h-6 items-center gap-2 text-[13px] text-muted-foreground">
                   {p.version ? `v${p.version}` : ""}
+                  {p.update_available && p.latest && (
+                    <span className="rounded-full border border-[#5a4a1f] px-2 text-[12px] text-[#d6b25e]">Update available · v{p.latest}</span>
+                  )}
                 </div>
               </div>
             </section>
@@ -152,6 +216,24 @@ export function PluginCards({
         />
       )}
     </>
+  );
+}
+
+function TrustPolicyHint({ organization, host }: { organization: string; host: string }) {
+  const condition = trustCondition(organization, host || "<issuer host>");
+  return (
+    <div className="mt-3 rounded-md border border-border-subtle bg-background p-3">
+      <p className="text-[13px] text-secondary">
+        The role&apos;s trust policy does not allow this organization. In its sts:AssumeRoleWithWebIdentity and sts:TagSession statements, add these values to the
+        StringLike conditions, or deploy the connect stack again for <span className="font-mono">{organization}</span>.
+      </p>
+      <div className="relative mt-2">
+        <div className="absolute right-1 top-1">
+          <CopyButton text={condition} label="Copy condition" size="icon" />
+        </div>
+        <pre className="overflow-x-auto p-2 pr-10 font-mono text-xs leading-5 text-secondary">{condition}</pre>
+      </div>
+    </div>
   );
 }
 
@@ -180,9 +262,11 @@ function PluginOptionsDialog({
     const copy = o.action_copy
       ? navigator.clipboard.writeText(o.action_copy)
       : null;
-    window.open(o.action_url, "_blank", "noopener,noreferrer");
+    const url = filled(o.action_url ?? "", values);
+    if (url) window.open(url, "_blank", "noopener,noreferrer");
     copy?.then(() => setCopied(o.key)).catch(() => undefined);
   };
+  const hasSecret = plugin.options.some((o) => o.kind === "secret");
   const missing = plugin.options.filter(
     (o) =>
       o.required &&
@@ -273,12 +357,19 @@ function PluginOptionsDialog({
                 }
                 autoComplete="off"
               />
+              {o.kind === "url" && hasSecret && insecureUrl(String(values[o.key] ?? "")) && (
+                <p className="mt-2 flex items-start gap-1.5 text-xs text-[#d6b25e]">
+                  <AlertTriangle className="mt-0.5 size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
+                  {insecureUrl(String(values[o.key] ?? ""))}
+                </p>
+              )}
               {o.action_url && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   className="mt-2"
+                  disabled={filled(o.action_url, values) === null}
                   onClick={() => act(o)}
                 >
                   {o.action_label || "Open"}

@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { PluginCards, type PluginCardData } from "./plugin-cards";
 
 const savePluginOptions = vi.fn(async () => ({ ok: true as const, data: null }));
-vi.mock("./actions", () => ({ savePluginOptions: (...args: unknown[]) => savePluginOptions(...(args as [])) }));
+const testPluginConnection = vi.fn();
+vi.mock("./actions", () => ({
+  savePluginOptions: (...args: unknown[]) => savePluginOptions(...(args as [])),
+  testPluginConnection: (...args: unknown[]) => testPluginConnection(...args),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 const lambda: PluginCardData = {
   slug: "aws-lambda",
@@ -80,5 +85,125 @@ describe("PluginCards", () => {
     render(<PluginCards plugins={[{ ...lambda, error: "ImportError: boto3" }]} canManage />);
     expect(screen.getByText("Failed to load")).toBeInTheDocument();
     expect(screen.getByText("ImportError: boto3")).toBeInTheDocument();
+  });
+
+  const configuredLambda: PluginCardData = { ...lambda, values: { role_arn: "123456789012" }, checks: true };
+  const fresh = new Date(Date.now() - 5 * 60_000).toISOString();
+
+  it("a target that can be checked is not green until the check says connected", () => {
+    render(<PluginCards plugins={[configuredLambda]} canManage />);
+    expect(screen.getByText("Not tested yet")).toBeInTheDocument();
+    expect(screen.queryByText("Configured")).toBeNull();
+    cleanup();
+
+    const check = { status: "connected", detail: "ok", facts: {}, checked_at: fresh };
+    render(<PluginCards plugins={[{ ...configuredLambda, check }]} canManage />);
+    expect(screen.getByText("Connected · checked 5 min ago")).toBeInTheDocument();
+  });
+
+  it("an unauthorized AWS role says so and shows the organization's trust condition to copy", () => {
+    const check = { status: "unauthorized", detail: "AccessDenied", facts: {}, checked_at: fresh };
+    render(<PluginCards plugins={[{ ...configuredLambda, check }]} canManage organization="acme" issuerHost="cloud.actionplatform.io" />);
+    expect(screen.getByText("Not authorized for this organization")).toBeInTheDocument();
+    expect(screen.getByText("AccessDenied")).toBeInTheDocument();
+    const condition = screen.getByText(/cloud\.actionplatform\.io:sub/);
+    expect(condition.textContent).toContain('"org:acme:*"');
+    expect(condition.textContent).toContain('"ap-acme-*"');
+    expect(screen.getByRole("button", { name: "Copy condition" })).toBeInTheDocument();
+  });
+
+  it("an error shows the reason and a plugin without checks keeps saying Configured", () => {
+    const check = { status: "error", detail: "dokploy unreachable", facts: {}, checked_at: fresh };
+    render(<PluginCards plugins={[{ ...configuredLambda, check }]} canManage />);
+    expect(screen.getByText("Error")).toBeInTheDocument();
+    expect(screen.getByText("dokploy unreachable")).toBeInTheDocument();
+    cleanup();
+
+    render(<PluginCards plugins={[{ ...lambda, values: { role_arn: "1" } }]} canManage />);
+    expect(screen.getByText("Configured")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Test" })).toBeNull();
+  });
+
+  it("Test asks for a new check and shows its answer", async () => {
+    testPluginConnection.mockResolvedValue({ ok: true, data: { status: "connected", detail: "ok", facts: { version: "v0.26.1", projects: "3" }, checked_at: new Date().toISOString() } });
+    render(<PluginCards plugins={[configuredLambda]} canManage />);
+    fireEvent.click(screen.getByRole("button", { name: "Test" }));
+
+    await waitFor(() => expect(testPluginConnection).toHaveBeenCalledWith("aws-lambda"));
+    expect(await screen.findByText(/^Connected · checked/)).toBeInTheDocument();
+    expect(screen.getByText("v0.26.1 · 3 projects")).toBeInTheDocument();
+  });
+
+  it("a failed Test says why and keeps the old state", async () => {
+    testPluginConnection.mockResolvedValue({ ok: false, error: "The platform took too long" });
+    render(<PluginCards plugins={[configuredLambda]} canManage />);
+    fireEvent.click(screen.getByRole("button", { name: "Test" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("took too long");
+  });
+
+  it("a member who cannot manage sees the status but no Test button", () => {
+    const check = { status: "connected", detail: "", facts: {}, checked_at: fresh };
+    render(<PluginCards plugins={[{ ...configuredLambda, check }]} canManage={false} />);
+    expect(screen.getByText(/^Connected/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Test" })).toBeNull();
+  });
+
+  it("the connection's own warning is shown on a connected card", () => {
+    const check = { status: "connected", detail: "", facts: { warning: "the key travels unencrypted over plain http" }, checked_at: fresh };
+    render(<PluginCards plugins={[{ ...configuredLambda, check }]} canManage />);
+    expect(screen.getByText(/travels unencrypted/)).toBeInTheDocument();
+  });
+
+  it("says an update is available only when the index has a newer version", () => {
+    render(<PluginCards plugins={[{ ...lambda, version: "1.3.1", latest: "1.5.1", update_available: true }]} canManage />);
+    expect(screen.getByText("Update available · v1.5.1")).toBeInTheDocument();
+    cleanup();
+
+    render(<PluginCards plugins={[{ ...lambda, version: "1.5.1", latest: "1.5.1", update_available: false }]} canManage />);
+    expect(screen.queryByText(/Update available/)).toBeNull();
+  });
+
+  const dokploy: PluginCardData = {
+    slug: "dokploy",
+    name: "Dokploy",
+    version: "0.7.0",
+    description: "",
+    error: null,
+    options: [
+      { key: "url", label: "Dokploy URL", kind: "url", help: "", required: true },
+      { key: "api_key", label: "API key", kind: "secret", help: "", required: true, action_label: "Generate key in Dokploy", action_url: "{url}/dashboard/settings/profile" },
+    ],
+    values: {},
+  };
+
+  it("Generate key opens the API keys page of the URL typed in the form", () => {
+    const open = vi.spyOn(window, "open").mockImplementation(() => null);
+    render(<PluginCards plugins={[dokploy]} canManage />);
+    fireEvent.click(screen.getByRole("button", { name: /configure/i }));
+    const generate = screen.getByRole("button", { name: "Generate key in Dokploy" });
+    expect(generate).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText("Dokploy URL"), { target: { value: "https://deploy.acme.dev/" } });
+    expect(generate).not.toBeDisabled();
+    fireEvent.click(generate);
+
+    expect(open).toHaveBeenCalledWith("https://deploy.acme.dev/dashboard/settings/profile", "_blank", "noopener,noreferrer");
+    open.mockRestore();
+  });
+
+  it("warns on a plain http URL and on an IP with a port, not on an https domain", () => {
+    render(<PluginCards plugins={[dokploy]} canManage />);
+    fireEvent.click(screen.getByRole("button", { name: /configure/i }));
+    const url = screen.getByLabelText("Dokploy URL");
+
+    fireEvent.change(url, { target: { value: "http://177.7.40.226:3000" } });
+    expect(screen.getByText(/unencrypted/)).toBeInTheDocument();
+
+    fireEvent.change(url, { target: { value: "https://177.7.40.226:3000" } });
+    expect(screen.getByText(/IP address with a port/)).toBeInTheDocument();
+
+    fireEvent.change(url, { target: { value: "https://deploy.acme.dev" } });
+    expect(screen.queryByText(/unencrypted|IP address/)).toBeNull();
   });
 });

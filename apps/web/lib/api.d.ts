@@ -2415,6 +2415,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/connections/deploy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["last_checks_api_v1_connections_deploy_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/connections/deploy/{plugin}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["last_check_api_v1_connections_deploy__plugin__check_get"];
+        put?: never;
+        post: operations["check_api_v1_connections_deploy__plugin__check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/.well-known/openid-configuration": {
         parameters: {
             query?: never;
@@ -3527,6 +3559,15 @@ export interface components {
             pushed: boolean;
             pull_request?: components["schemas"]["CommitPullRequest"] | null;
         };
+        ConnectionResult: {
+            plugin: string;
+            status?: string | null;
+            detail: string;
+            facts: {
+                [key: string]: string;
+            };
+            checked_at?: string | null;
+        };
         ConnectionRow: {
             kind: string;
             label: string;
@@ -4367,6 +4408,9 @@ export interface components {
             needs: string[];
             options: components["schemas"]["PluginOption"][];
             error?: string | null;
+            checks: boolean;
+            latest: string;
+            update_available: boolean;
         };
         Plugins: {
             plugins: components["schemas"]["PluginRow"][];
@@ -10770,6 +10814,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PluginOptions"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    last_checks_api_v1_connections_deploy_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionResult"][];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    last_check_api_v1_connections_deploy__plugin__check_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                plugin: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionResult"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_api_v1_connections_deploy__plugin__check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                plugin: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionResult"];
                 };
             };
             422: {

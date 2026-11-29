@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { failed, type Result } from "@/lib/result";
 import { requireOrg } from "@/lib/session";
 import { v1 } from "@/lib/v1";
+import type { ConnectionCheck } from "./connection-status";
 
 export async function savePluginOptions(slug: string, values: Record<string, unknown>): Promise<Result<null>> {
   const { session } = await requireOrg();
@@ -19,8 +20,21 @@ export async function savePluginOptions(slug: string, values: Record<string, unk
   }
   try {
     await v1.setPluginOptions(slug, options);
+    await v1.checkConnection(slug).catch(() => undefined);
     revalidatePath("/", "layout");
     return { ok: true, data: null };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+export async function testPluginConnection(slug: string): Promise<Result<ConnectionCheck>> {
+  const { session } = await requireOrg();
+  if (!session.grants["org.manage"]) return { ok: false, error: "Only org.manage can test integrations." };
+  try {
+    const check = await v1.checkConnection(slug);
+    revalidatePath("/", "layout");
+    return { ok: true, data: { status: check.status ?? null, detail: check.detail ?? "", facts: check.facts ?? {}, checked_at: check.checked_at ?? null } };
   } catch (e) {
     return failed(e);
   }

@@ -22,11 +22,12 @@ function filled(text: string, issuer: string, organization: string, encode: (v: 
   return text.replaceAll("{issuer}", encode(issuer)).replaceAll("{organization}", encode(organization));
 }
 
-export async function pluginCards(groups?: PluginGroup[]): Promise<{ plugins: PluginCardData[]; canManage: boolean }> {
+export async function pluginCards(groups?: PluginGroup[]): Promise<{ plugins: PluginCardData[]; canManage: boolean; organization: string; issuerHost: string }> {
   const { session, org } = await requireOrg();
   const canManage = !!session.grants["org.manage"];
   const issuer = publicOrigin(await headers());
   const catalog = await v1.plugins().catch(() => ({ plugins: [] }));
+  const checks = new Map((await v1.connectionChecks().catch(() => [])).map((c) => [c.plugin, { status: c.status ?? null, detail: c.detail ?? "", facts: c.facts ?? {}, checked_at: c.checked_at ?? null }]));
   const wanted = catalog.plugins.filter((p) => !groups || groups.includes(groupOf(p.slug)));
   const plugins = await Promise.all(
     wanted.map(async (p) => {
@@ -36,8 +37,8 @@ export async function pluginCards(groups?: PluginGroup[]): Promise<{ plugins: Pl
         action_copy: o.action_copy ? filled(o.action_copy, issuer, org.slug, (v) => v) : "",
       }));
       const stored = canManage && options.length > 0 ? await v1.pluginOptions(p.slug).catch(() => ({ options: {}, secrets: [] })) : { options: {}, secrets: [] };
-      return { slug: p.slug, name: p.name || p.slug, version: p.version, description: p.description, error: p.error ?? null, options, values: stored.options as Record<string, unknown>, secrets: stored.secrets ?? [] };
+      return { slug: p.slug, name: p.name || p.slug, version: p.version, description: p.description, error: p.error ?? null, options, values: stored.options as Record<string, unknown>, secrets: stored.secrets ?? [], checks: p.checks ?? false, check: checks.get(p.slug) ?? null, latest: p.latest ?? "", update_available: p.update_available ?? false };
     }),
   );
-  return { plugins, canManage };
+  return { plugins, canManage, organization: org.slug, issuerHost: new URL(issuer).host };
 }
