@@ -737,3 +737,37 @@ class AppUnderProjectTest(GateCase):
             ["project_id", "app_id"],
         )
         self.assertEqual(set(paths[nested]), {"get", "delete"})
+
+
+class OrganizationFromProjectTest(GateCase):
+    def setUp(self):
+        super().setUp()
+        self.register()
+        self.client.post(
+            "/api/auth/organizations",
+            json={"name": "Beta", "slug": "beta"},
+            headers=self.h(),
+        )
+        self.every = self.token("read write org:*")
+
+    def test_a_token_for_every_organization_reaches_an_app_route_without_the_header(
+        self,
+    ):
+        res = self.client.get(
+            "/api/v1/projects/p1/apps/a1/deployments", headers=self.h(self.every)
+        )
+
+        self.assertEqual(res.status_code, 200, res.text)
+
+    def test_a_project_no_organization_of_the_caller_has_stays_unknown(self):
+        res = self.client.get(
+            "/api/v1/projects/nope/apps/a1/deployments", headers=self.h(self.every)
+        )
+
+        self.assertEqual(res.status_code, 400)
+        self.assertIn("X-Organization", res.text)
+
+    def test_an_organization_route_still_needs_the_header(self):
+        res = self.client.get("/api/v1/teams", headers=self.h(self.every))
+
+        self.assertEqual(res.status_code, 400)

@@ -512,6 +512,8 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
     ),
     ("job_status", {"job_id": "j1"}, "job", ("j1",), {}),
     ("job_logs", {"job_id": "j1", "after": 5}, "job_logs", ("j1",), {"after": 5}),
+    ("job_status", {"id": "j1"}, "job", ("j1",), {}),
+    ("job_logs", {"id": "j1", "after": 5}, "job_logs", ("j1",), {"after": 5}),
     ("get_app_ci", {"id": "a1"}, "app_ci", ("p1", "d1", None), {}),
     ("get_app_ci", {"id": "a1", "sync": True}, "sync_app_ci", ("p1", "d1", None), {}),
     (
