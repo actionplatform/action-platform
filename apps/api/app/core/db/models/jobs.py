@@ -95,3 +95,4 @@ class Worker(Base):
     last_seen: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )
+    sandbox: Mapped[str | None] = mapped_column(Text)

@@ -28,6 +28,7 @@ PROCESS = "process"
 IMAGE = "ghcr.io/actionplatform/build-{language}:{tag}"
 IMAGE_LANGUAGES = {"kotlin": "java"}
 WORKDIR = "/tmp/w"
+PROCESS_ISOLATION = "process (no network or filesystem isolation)"
 KEPT_ENV = ("PATH", "LANG", "LC_ALL", "SSL_CERT_FILE", "SSL_CERT_DIR")
 Run = Callable[..., subprocess.CompletedProcess]
 
@@ -101,7 +102,7 @@ def image_of(root: Path, version: str = "") -> str:
 class ProcessSandbox(Sandbox):
     """Commands as child processes of the worker: scrubbed environment, CPU, data-memory and file-size limits, the whole process group killed on timeout. It cannot keep a command offline or away from files the worker's user can read; `isolation` says so."""
 
-    isolation = "process (no network or filesystem isolation)"
+    isolation = PROCESS_ISOLATION
 
     def __init__(self, root: Path, folder: Path, limits: Limits | None = None) -> None:
         self.root = Path(root)
@@ -346,6 +347,7 @@ def open_sandbox(
 
 __all__ = [
     "CONTAINER",
+    "PROCESS_ISOLATION",
     "PROCESS",
     "ContainerSandbox",
     "Limits",
