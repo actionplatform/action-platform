@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { FixWithAiButton } from "@/features/ai-fix";
 import { LiveLog } from "@/features/jobs";
 import { call } from "@/lib/call";
 import { fixJob, openFixPr } from "./actions";
@@ -13,9 +14,9 @@ import type { FixJob, FixPr } from "./types";
 const POLL_MS = 2000;
 const FINISHED = ["done", "failed"];
 
-type Props = { projectId: string; appId: string; appName?: string };
+type Props = { projectId: string; appId: string; appName?: string; aiFix?: boolean };
 
-export function FixPrButton({ projectId, appId, appName }: Props) {
+export function FixPrButton({ projectId, appId, appName, aiFix = false }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -97,6 +98,7 @@ export function FixPrButton({ projectId, appId, appName }: Props) {
               <ul className="flex flex-col gap-0.5 text-[13px]">
                 {job.left.map((l) => <li key={`${l.lockfile}:${l.package}`}><span className="font-mono">{l.package}</span> <span className="text-secondary">({l.lockfile})</span>: {l.reason}</li>)}
               </ul>
+              {aiFix && FINISHED.includes(job.status) && <div><FixWithAiButton projectId={projectId} appId={appId} kind="security_fix_ai" size="sm" /></div>}
             </div>
           )}
           {jobId && <LiveLog jobId={jobId} live={running} title="Fix job log" />}

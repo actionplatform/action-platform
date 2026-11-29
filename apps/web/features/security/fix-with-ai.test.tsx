@@ -1,0 +1,42 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { finding, report, APPS } from "./fixtures";
+import { SecurityView } from "./security-view";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => "/projects/p1/security",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("./actions", () => ({ scanProject: vi.fn(), acceptRisk: vi.fn(), fixPrompt: vi.fn(), openFixPr: vi.fn(), fixJob: vi.fn() }));
+vi.mock("@/features/ai-fix", () => ({ FixWithAiButton: ({ appId }: { appId: string }) => <button type="button">Fix with AI {appId}</button> }));
+vi.mock("@/features/jobs", () => ({ LiveLog: () => null }));
+
+function view(item: ReturnType<typeof finding>, aiFix = true) {
+  return render(<SecurityView projectId="p1" report={report({ items: [item] })} apps={APPS} weeks={[]} accepted={[]} filter="all" canScan={false} canAccept={false} canOpenPr aiFix={aiFix} />);
+}
+
+describe("Fix with AI on a finding", () => {
+  afterEach(cleanup);
+
+  it("is offered when no fixed version exists", () => {
+    view(finding({ fixed_in: null }));
+
+    expect(screen.getByRole("button", { name: "Fix with AI a1" })).toBeInTheDocument();
+  });
+
+  it("is offered for an ecosystem the dependency bump does not fix", () => {
+    view(finding({ ecosystem: "Go", fixed_in: "1.2.3" }));
+
+    expect(screen.getByRole("button", { name: "Fix with AI a1" })).toBeInTheDocument();
+  });
+
+  it("is not offered when the dependency bump can fix it, or AI is off", () => {
+    view(finding());
+    expect(screen.queryByRole("button", { name: /Fix with AI/ })).toBeNull();
+    cleanup();
+
+    view(finding({ fixed_in: null }), false);
+    expect(screen.queryByRole("button", { name: /Fix with AI/ })).toBeNull();
+  });
+});
