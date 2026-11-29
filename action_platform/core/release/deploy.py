@@ -8,9 +8,11 @@ import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 from action_platform.abc.deploy_target import DeployTarget
+from action_platform.core.assume_role import explained_result, explaining
 from action_platform.core.config import Config
 from action_platform.core.context import Context, Deferred, DeployResult, Diagnosis
 from action_platform.core.exception import DeployError
@@ -175,7 +177,7 @@ class Deployer:
                     shipped,
                     tag,
                 )
-                t.preflight(ctx)
+                explaining(ctx, partial(t.preflight, ctx))
 
                 if dry_run:
                     results.append(
@@ -183,7 +185,7 @@ class Deployer:
                     )
                     continue
 
-                result = t.deploy(ctx)
+                result = explained_result(ctx, explaining(ctx, partial(t.deploy, ctx)))
                 results.append(result)
 
                 for spec in self.config.runs_with(t.name):

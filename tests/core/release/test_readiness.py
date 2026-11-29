@@ -119,6 +119,24 @@ class ReadinessTest(TempCase):
         self.assertEqual(checks["target.readiness"].detail, "no credentials")
         self.assertEqual(checks["target.readiness"].target, "fake")
 
+    def test_an_aws_refusal_to_assume_the_role_says_what_to_change(self):
+        denied = "aws sts failed: An error occurred (AccessDenied) when calling the AssumeRoleWithWebIdentity operation"
+        raised = self.by_id(
+            self.readiness(Speaking(error=denied)).check("prod", version="1.2.3")
+        )
+        returned = self.by_id(
+            self.readiness(Speaking([Check("aws.credentials", False, denied)])).check(
+                "prod", version="1.2.3"
+            )
+        )
+
+        for checks, key in (
+            (raised, "target.readiness"),
+            (returned, "aws.credentials"),
+        ):
+            self.assertIn("connect stack's Organizations", checks[key].detail)
+            self.assertNotIn("AccessDenied", checks[key].detail)
+
     def test_an_unknown_stage_is_refused(self):
         checks = self.by_id(self.readiness(Speaking()).check("qa", version="1.2.3"))
 

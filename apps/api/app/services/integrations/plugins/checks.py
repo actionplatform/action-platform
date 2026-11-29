@@ -11,6 +11,7 @@ from typing import Any
 from sqlalchemy import select
 
 from action_platform.abc import ConnectionCheck, Plugin
+from action_platform.core.assume_role import explain
 from action_platform.plugins import registry
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
@@ -114,7 +115,13 @@ class ConnectionChecks:
         identity = self.identity.for_organization(organization)
         answer = self._ask(plugins, slug, options, identity)
 
-        self._store(organization.id, slug, answer.status, answer.detail, answer.facts)
+        detail = explain(
+            answer.detail,
+            answer.facts.get("subject", ""),
+            answer.facts.get("role", ""),
+            self.identity.issuer_url,
+        )
+        self._store(organization.id, slug, answer.status, detail, answer.facts)
 
         return self.last(organization.id, slug)
 

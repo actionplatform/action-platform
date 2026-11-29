@@ -40,6 +40,16 @@ class Vault(Plugin):
         if options.get("api_key") == "bad":
             return ConnectionCheck("unauthorized", "401", {"url": options.get("url")})
 
+        if options.get("api_key") == "denied":
+            return ConnectionCheck(
+                "unauthorized",
+                "aws sts failed: An error occurred (AccessDenied) when calling the AssumeRoleWithWebIdentity operation: Not authorized to perform sts:AssumeRoleWithWebIdentity",
+                {
+                    "role": "arn:aws:iam::123456789012:role/action-platform/ActionPlatformDeploy",
+                    "subject": "org:acme:project:web:app:demo",
+                },
+            )
+
         if options.get("api_key") == "boom":
             raise RuntimeError("down")
 
@@ -80,6 +90,24 @@ class ConnectionChecksTest(GateCase):
     def check(self, slug="vault"):
         return self.client.post(
             f"/api/v1/connections/deploy/{slug}/check", headers=self.h()
+        )
+
+    def test_an_aws_refusal_to_assume_the_role_says_what_to_change(self):
+        self.save(url="https://v.test", api_key="denied")
+
+        body = self.check().json()
+
+        self.assertEqual(body["status"], "unauthorized")
+        self.assertIn("org:acme:… is not trusted by", body["detail"])
+        self.assertIn("ActionPlatformDeploy", body["detail"])
+        self.assertIn("add acme to the connect stack's Organizations", body["detail"])
+        self.assertIn("/connect/deploy", body["detail"])
+        self.assertNotIn("AccessDenied", body["detail"])
+        self.assertEqual(
+            self.client.get(
+                "/api/v1/connections/deploy/vault/check", headers=self.h()
+            ).json()["detail"],
+            body["detail"],
         )
 
     def test_nothing_is_known_before_a_check(self):
