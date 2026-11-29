@@ -27,6 +27,7 @@ SHARED = {
     "AiTaskOutcome": "AiTaskOutcome",
     "AiTaskStarted": "AiTaskStarted",
     "AiTaskUsage": "AiTaskUsage",
+    "AiFixQueued": "AiFixQueued",
     "AppDetail": "AppDetail",
     "AppEntry": "AppEntry",
     "AppHost": "AppHostRequest",

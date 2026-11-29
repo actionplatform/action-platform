@@ -47,6 +47,7 @@ SINCE: dict[str, str] = {
     "deploy": "0.3.0",
     "deploy_fix_prompt": "0.49.0",
     "diagnose": "0.3.0",
+    "fix_with_ai": "0.50.0",
     "get_app_ci": "0.34.0",
     "get_ci_checks": "0.49.0",
     "get_ci_run_log": "0.48.0",

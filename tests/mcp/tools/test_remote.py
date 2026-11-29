@@ -112,6 +112,7 @@ CI = {"link": {"kind": "jenkins", "ci_host_id": "c1", "job": "app"}, "runs": []}
 QUEUED = {"job": "j1", "poll": "/api/v1/jobs/j1", "status": "queued"}
 SHAPES.update(
     {
+        "fix_with_ai": {"job_id": "j1"},
         "scopes": SCOPES,
         "create_scope": SCOPES,
         "update_scope": SCOPES,
@@ -240,6 +241,20 @@ class FakeRemote:
 
 CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
     ("list_apps", {}, "apps", (), {"organization": None}),
+    (
+        "fix_with_ai",
+        {"project": "shop", "app": "orders", "kind": "security"},
+        "fix_with_ai",
+        ("p1", "d1", "security_fix_ai", None, "", None),
+        {},
+    ),
+    (
+        "fix_with_ai",
+        {"project": "p1", "app": "a1", "kind": "ci", "run": 12, "job": "ci.yml"},
+        "fix_with_ai",
+        ("p1", "d1", "ci_fix_ai", 12, "ci.yml", None),
+        {},
+    ),
     (
         "add_app",
         {"project": "p1", "url": "https://x/y.git"},
@@ -645,6 +660,20 @@ class RemoteToolsTest(TempCase):
                 self.assertEqual(
                     self.fake.calls[-1], (method, expected_args, expected_kwargs)
                 )
+
+    def test_fix_with_ai_for_ci_names_the_run_and_the_app_exists(self):
+        for args, wanted in (
+            (
+                {"project": "shop", "app": "orders", "kind": "ci"},
+                "names the failed run",
+            ),
+            ({"project": "shop", "app": "nope", "kind": "security"}, "list_apps"),
+        ):
+            with self.subTest(args=args):
+                with self.assertRaises(ToolError) as caught:
+                    asyncio.run(self.server.call_tool("fix_with_ai", args))
+
+                self.assertIn(wanted, str(caught.exception))
 
     def test_ci_run_log_without_a_number_reads_the_latest_failed_run(self):
         log = self.call("get_ci_run_log", {"id": "a1"})
@@ -1158,6 +1187,7 @@ CONCERNS = {
         "security_fix_prompt",
         "open_security_fix_pr",
     },
+    "ai_fix": {"fix_with_ai"},
     "directory": {
         "whoami",
         "list_organizations",
