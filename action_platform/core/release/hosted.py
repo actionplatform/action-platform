@@ -12,6 +12,7 @@ from action_platform.core.config import Config
 from action_platform.core.context import Context, Deferred
 from action_platform.core.exception import BranchProtected, ReleaseError
 from action_platform.core.files import CHANGELOG_FILE, LAST_VERSION_FILE
+from action_platform.core.flow.hosted.remote import RemoteRefs
 from action_platform.core.release import changelog
 from action_platform.core.release.components import Component, resolve
 from action_platform.core.release.landing import Landing, protected, release_branch
@@ -26,11 +27,12 @@ from action_platform.core.repo_view import RepoView
 
 @dataclass
 class Head:
-    """The branch a release is cut from, the commit it points at, and every tag of the remote with the commit it points at."""
+    """The branch a release is cut from, the commit it points at, every tag of the remote with the commit it points at, and the remote's refs when they were read."""
 
     branch: str
     sha: str
     tags: dict[str, str]
+    refs: RemoteRefs | None = None
 
 
 class HostReleaser(Releaser):
@@ -186,7 +188,7 @@ class HostReleaser(Releaser):
 
     def _merged(self, ctx: Context, plan: ReleasePlan, message: str) -> str:
         """The bump committed on `release/<version>`, merged into the base through a pull request once its required checks pass; the merge commit."""
-        landing = Landing(self.source, self.config.merge_methods)
+        landing = Landing(self.source, self.config.merge_methods, self.head.refs)
         landing.check(plan.base)
         branch = plan.through or ""
         changed, added = self._bumped(plan)

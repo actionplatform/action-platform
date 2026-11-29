@@ -7,7 +7,13 @@ from pathlib import Path
 from unittest import mock
 
 from action_platform.core.config import Config
-from action_platform.core.context import MergeRef, PRRef, PullRequestState, ReleaseRef
+from action_platform.core.context import (
+    CommitRow,
+    MergeRef,
+    PRRef,
+    PullRequestState,
+    ReleaseRef,
+)
 from action_platform.core.exception import ReleaseError
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.release import release as releasing
@@ -98,6 +104,26 @@ class OriginHost:
     def delete_branch(self, branch):
         run(self.origin, "update-ref", "-d", f"refs/heads/{branch}")
 
+    def commits(self, repo, ref, limit=50, path=None):
+        return []
+
+    def compare(self, repo, base, head):
+        subjects = run(self.origin, "log", "--format=%s", f"{base}..{head}")
+
+        return [
+            CommitRow(sha=s, subject=s, author=None, date=None)
+            for s in subjects.splitlines()
+        ]
+
+    def file(self, repo, ref, path):
+        return None
+
+    def listing(self, repo, ref, path):
+        return []
+
+    def tags(self, repo):
+        return []
+
 
 class ReleaseCase(TempCase):
     def setUp(self):
@@ -176,7 +202,7 @@ class SingleProjectTest(ReleaseCase):
         self.host.checks = "failure"
         before = run(self.origin, "rev-parse", "main")
 
-        with self.assertRaisesRegex(ReleaseError, "checks failed"):
+        with self.assertRaisesRegex(ReleaseError, "CI failed"):
             self.release("patch")
 
         self.assertEqual(run(self.origin, "rev-parse", "main"), before)

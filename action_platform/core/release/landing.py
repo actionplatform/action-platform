@@ -1,23 +1,24 @@
-"""How a release reaches a protected branch: on `release/<version>`, through a pull request whose checks pass, merged by the host with the method git-flow gives a release branch (`[gitflow.merge]`); the tag goes on the merge commit. Nothing is ever pushed to the protected branch itself."""
+"""How a release reaches a protected branch: on `release/<version>`, through a pull request merged once the gates of `merge_pull_request` (`core.flow.hosted.merge`) pass, with the method git-flow gives a release branch (`[gitflow.merge]`); the tag goes on the merge commit. Nothing is ever pushed to the protected branch itself."""
 
 from __future__ import annotations
 
 import time
 from collections.abc import Callable
 
-from action_platform.abc.source_host import LandsPullRequests, MergesPullRequests
+from action_platform.abc.source_host import (
+    LandsPullRequests,
+    MergesPullRequests,
+    ReadsRepository,
+)
 from action_platform.core.exception import ReleaseError
 from action_platform.core.flow import gitflow
+from action_platform.core.flow.hosted import merge
+from action_platform.core.flow.hosted.remote import RemoteRefs
 from action_platform.runtime.logging import logger
 
 WAIT = 3600.0
 EVERY = 15.0
 SETTLE = 8
-REFUSED = {
-    "failure": "checks failed on the release pull request #{number}",
-    "required": "the release pull request #{number} needs approving reviews",
-    "changes_requested": "a reviewer requested changes on the release pull request #{number}",
-}
 
 
 def protected(branch: str) -> bool:
@@ -49,18 +50,21 @@ def steps(base: str, through: str | None, tag: str) -> list[str]:
 
 
 class Landing:
-    """Merges a release's pull request once the host lets it: waits for its checks, refuses a failed check or a rule the platform cannot meet, never bypasses one."""
+    """Merges a release's pull request through the gates every platform merge passes: waits while CI runs, refuses any other failed gate or a rule the platform cannot meet, never bypasses one."""
 
     def __init__(
         self,
         host: object,
         configured: dict[str, str] | None = None,
+        refs: RemoteRefs | None = None,
         wait: float = WAIT,
         every: float = EVERY,
         sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         if not (
-            isinstance(host, MergesPullRequests) and isinstance(host, LandsPullRequests)
+            isinstance(host, MergesPullRequests)
+            and isinstance(host, LandsPullRequests)
+            and isinstance(host, ReadsRepository)
         ):
             raise ReleaseError(
                 "a release reaches a protected branch through a pull request, and this code host cannot merge one through its API: release from another branch or merge by hand"
@@ -68,8 +72,10 @@ class Landing:
 
         self.host = host
         self.merges: MergesPullRequests = host
+        self.reader: ReadsRepository = host
         self.repo: str = getattr(host, "repo", "")
         self.configured = configured
+        self.refs = refs
         self.wait = wait
         self.every = every
         self.sleep = sleep
@@ -84,46 +90,43 @@ class Landing:
             )
 
     def land(self, number: int) -> str:
-        """The merge commit of pull request `number`, merged once its checks pass."""
+        """The merge commit of pull request `number`, merged once its gates pass; CI still running, or not reported yet, is waited for."""
         deadline = time.monotonic() + self.wait
         unreported = 0
 
         while True:
             pr = self.merges.pull_request(self.repo, number)
-
-            if pr.state != "open":
-                raise ReleaseError(
-                    f"the release pull request #{number} is {pr.state}: nothing was tagged"
-                )
-
-            if pr.draft:
-                raise ReleaseError(f"the release pull request #{number} is a draft")
-
-            refused = REFUSED.get(pr.checks or "") or REFUSED.get(pr.reviews or "")
-
-            if refused:
-                raise ReleaseError(refused.format(number=number))
+            refs = self.refs or RemoteRefs(
+                branches={pr.base: "", pr.head: pr.sha}, default_branch=pr.base
+            )
+            found = merge.plan(self.reader, self.repo, pr, refs, self.configured)
+            waiting = merge.CHECKS.get(pr.checks, "").format(sha=pr.sha[:12])
+            others = [p for p in found.problems if p != waiting]
 
             if pr.checks is None:
                 unreported += 1
 
-            if pr.checks == "success" or unreported >= SETTLE:
-                method = gitflow.merge_method(pr.head, self.configured)
+            if others or pr.checks == "failure":
+                raise ReleaseError(
+                    f"the release pull request #{number} cannot be merged: {'; '.join(found.problems)}"
+                )
+
+            if found.ok or (pr.checks is None and unreported >= SETTLE):
                 logger.info(
-                    "merging the release pull request #%s with %s", number, method
+                    "merging the release pull request #%s with %s",
+                    number,
+                    found.method,
                 )
 
                 return self.merges.merge_pull_request(
-                    self.repo, number, method, pr.sha
+                    self.repo, number, found.method, pr.sha
                 ).sha
 
-            logger.info(
-                "waiting for the checks of the release pull request #%s", number
-            )
+            logger.info("waiting for CI on the release pull request #%s", number)
 
             if time.monotonic() >= deadline:
                 raise ReleaseError(
-                    f"the checks of the release pull request #{number} did not pass within {int(self.wait)}s"
+                    f"CI on the release pull request #{number} did not pass within {int(self.wait)}s"
                 )
 
             self.sleep(self.every)

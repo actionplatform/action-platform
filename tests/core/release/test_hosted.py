@@ -81,6 +81,21 @@ class Host:
     def delete_branch(self, branch):
         self.deleted.append(branch)
 
+    def commits(self, repo, ref, limit=50, path=None):
+        return self.reader.commits(repo, ref, limit, path)
+
+    def compare(self, repo, base, head):
+        return []
+
+    def file(self, repo, ref, path):
+        return None
+
+    def listing(self, repo, ref, path):
+        return []
+
+    def tags(self, repo):
+        return []
+
     def commit_files(
         self, branch, parent, message, files, added=frozenset(), create=False
     ):
@@ -198,7 +213,7 @@ class HostReleaserTest(TempCase):
     def test_a_failed_required_check_publishes_nothing(self):
         host = Host(checks="failure")
 
-        with self.assertRaisesRegex(ReleaseError, "checks failed"):
+        with self.assertRaisesRegex(ReleaseError, "CI failed"):
             self.releaser(host).release("patch", dry_run=False)
 
         self.assertEqual((host.merged, host.tags, host.releases), ([], [], []))

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from action_platform.core.context import MergeRef, PullRequestState
+from action_platform.core.context import CommitRow, MergeRef, PullRequestState
 from action_platform.core.exception import ReleaseError
 from action_platform.core.release.landing import Landing, protected, release_branch
 
@@ -36,6 +36,21 @@ class Host:
 
     def delete_branch(self, branch):
         return None
+
+    def commits(self, repo, ref, limit=50, path=None):
+        return []
+
+    def compare(self, repo, base, head):
+        return []
+
+    def file(self, repo, ref, path):
+        return None
+
+    def listing(self, repo, ref, path):
+        return []
+
+    def tags(self, repo):
+        return []
 
     def pull_request(self, repo, number):
         return self.states.pop(0) if len(self.states) > 1 else self.states[0]
@@ -75,22 +90,33 @@ class LandingTest(unittest.TestCase):
     def test_a_failed_check_is_refused(self):
         host = Host([pr(checks="failure")])
 
-        with self.assertRaisesRegex(ReleaseError, "checks failed"):
+        with self.assertRaisesRegex(ReleaseError, "cannot be merged: CI failed"):
             self.landing(host).land(3)
 
         self.assertEqual(host.merged, [])
 
     def test_missing_reviews_are_refused(self):
-        with self.assertRaisesRegex(ReleaseError, "needs approving reviews"):
+        with self.assertRaisesRegex(ReleaseError, "reviews the base branch requires"):
             self.landing(Host([pr(reviews="required")])).land(3)
 
     def test_a_closed_pull_request_is_refused(self):
-        with self.assertRaisesRegex(ReleaseError, "is closed"):
+        with self.assertRaisesRegex(ReleaseError, "#3 is closed"):
             self.landing(Host([pr(state="closed")])).land(3)
 
     def test_a_draft_is_refused(self):
         with self.assertRaisesRegex(ReleaseError, "draft"):
             self.landing(Host([pr(draft=True)])).land(3)
+
+    def test_a_git_flow_gate_of_the_shared_merge_is_refused(self):
+        host = Host([pr(checks="pending")])
+        host.compare = lambda repo, base, head: [
+            CommitRow(sha="c1", subject="wip", author=None, date=None)
+        ]
+
+        with self.assertRaisesRegex(ReleaseError, "not a conventional commit"):
+            self.landing(host).land(3)
+
+        self.assertEqual(host.merged, [])
 
     def test_checks_that_never_finish_time_out(self):
         host = Host([pr(checks="pending")])

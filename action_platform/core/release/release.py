@@ -10,6 +10,8 @@ from action_platform.core.config import Config
 from action_platform.core.context import Context
 from action_platform.core.exception import ReleaseError
 from action_platform.core.files import CHANGELOG_FILE, LAST_VERSION_FILE
+from action_platform.core.flow.hosted.remote import RemoteRefs, remote_refs
+from action_platform.core.flow.local.repo.sync import SyncError
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.release import changelog
 from action_platform.core.release.components import Component, resolve
@@ -177,6 +179,12 @@ class Releaser:
             if not result.ok:
                 raise ReleaseError(f"CI {runner.name} failed")
 
+    def _refs(self) -> RemoteRefs | None:
+        try:
+            return remote_refs(self.repo.remote_url())
+        except SyncError:
+            return None
+
     def _land(self, plan: ReleasePlan) -> Context:
         """`plan` on `release/<version>`, pushed, merged into the base through a pull request once its required checks pass, the merge commit tagged; the base branch is never pushed."""
         source = self.config.source_host
@@ -186,7 +194,7 @@ class Releaser:
                 f"{plan.base} is protected: a release reaches it through a pull request, which needs [source_host] in platform.toml"
             )
 
-        landing = Landing(source, self.config.merge_methods)
+        landing = Landing(source, self.config.merge_methods, self._refs())
         landing.check(plan.base)
         branch = plan.through or ""
         comp = plan.component
