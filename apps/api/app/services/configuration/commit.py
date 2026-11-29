@@ -37,7 +37,9 @@ class CommitService:
                 branch = self._branch_with_changes(repo, body)
             else:
                 branch = repo.branch
-                problem = gitflow.check_protected(branch, body.message)
+                problem = gitflow.check_protected(
+                    branch, body.message if body.direct else ""
+                )
 
                 if problem:
                     raise Invalid(problem)

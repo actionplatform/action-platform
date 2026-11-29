@@ -72,10 +72,9 @@ def register(mcp: Any, remote: Remote) -> None:
     ) -> schemas.Committed:
         """Commit what write_manifest, set_cloud or add_service changed in the clone.
 
-        Protected branches (main, master, develop) refuse direct commits
-        except chore(platform): messages — pass branch_kind and branch_code
-        to move the changes onto a new branch, and pull_request=true to open
-        the PR in the same call.
+        Protected branches (main, master, develop) refuse direct commits —
+        pass branch_kind and branch_code to move the changes onto a new
+        branch, and pull_request=true to open the PR in the same call.
         """
         branch = (
             {"kind": branch_kind, "code": branch_code, "slug": branch_slug}

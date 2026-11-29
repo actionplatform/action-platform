@@ -48,9 +48,20 @@ class ManifestTest(ApiCase):
             400,
         )
 
+        self.assertEqual(
+            self.client.post(
+                f"/api/apps/{id}/commit",
+                json={"message": "chore(platform): set docker deploy target"},
+            ).status_code,
+            400,
+        )
+
         ok = self.client.post(
             f"/api/apps/{id}/commit",
-            json={"message": "chore(platform): set docker deploy target"},
+            json={
+                "message": "chore(platform): set docker deploy target",
+                "direct": True,
+            },
         )
         self.assertEqual(ok.status_code, 201, ok.text)
         self.assertTrue(self.client.get(f"/api/apps/{id}").json()["clean"])
