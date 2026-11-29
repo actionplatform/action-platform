@@ -1,12 +1,14 @@
-"""app.services.workspace.Workspaces.at_tag — readiness and deploy judge the files at the release tag, not whatever the clone holds."""
+"""Readiness and deploy judge the files at the release tag, not whatever the clone holds: `ReleaseFiles` reads the tag without the clone, `Workspaces.at_tag` checks it out beside it."""
 
 from __future__ import annotations
 
+import shutil
 import unittest
-from pathlib import Path
 from unittest import mock
 
 from action_platform.core.context import Check
+from action_platform.core.remote_view import CloneView, HostView
+from action_platform.providers.source.github import SourceGithub
 from action_platform.testing.fixtures import PLATFORM, TempCase, git, repo_with_origin
 from app.core.errors import Gone
 from app.repositories.workspace.registry import Entry
@@ -14,6 +16,7 @@ from app.schemas import DeployRequest
 from app.services.deployments import DeploymentsService
 from app.services.releases.readiness import ReadinessService
 from app.services.workspace import Workspaces
+from app.services.workspace.views import ReleaseFiles
 
 
 class Case(TempCase):
@@ -112,41 +115,37 @@ class AtTagTest(Case):
 
 
 class ReadinessAtTagTest(Case):
-    def seen(self) -> list[Path]:
-        roots: list[Path] = []
+    def seen(self) -> list:
+        views: list = []
 
         def factory(**kwargs):
-            roots.append(kwargs["repo_root"])
-            present = (kwargs["repo_root"] / "template.yaml").exists()
+            views.append(kwargs["files"])
+            present = kwargs["files"].exists("template.yaml")
             tool = mock.Mock()
             tool.check_readiness.return_value = [Check("template.present", present, "")]
 
             return tool
 
         service = ReadinessService(self.registry, configs=mock.Mock())
-        service.configs.config.return_value = mock.Mock(targets=[], ci=[])
+        service.configs.config_text.return_value = mock.Mock(targets=[], ci=[])
 
         with (
-            mock.patch(
-                "app.services.releases.readiness.Workspaces",
-                return_value=self.workspaces,
-            ),
             mock.patch("app.services.releases.readiness.auth.apply", lambda c, _: c),
             mock.patch("app.services.releases.readiness.ActionPlatform", factory),
         ):
             self.result = service.check("app1", "v0.1.1", "test")
 
-        return roots
+        return views
 
     def test_it_passes_when_the_file_exists_only_at_the_tag(self):
         self.commit("template.yaml", "stack\n", "feat: template")
         self.tag("v0.1.1")
         self.commit("template.yaml", None, "chore: drop template")
 
-        roots = self.seen()
+        views = self.seen()
 
         self.assertTrue(self.result[0].ok)
-        self.assertNotEqual(roots[0], self.clone)
+        self.assertEqual(views[0].ref, "v0.1.1")
 
     def test_it_fails_when_the_file_exists_only_on_head(self):
         self.tag("v0.1.1")
@@ -155,6 +154,65 @@ class ReadinessAtTagTest(Case):
         self.seen()
 
         self.assertFalse(self.result[0].ok)
+
+    def test_the_app_s_clone_is_never_touched(self):
+        self.tag("v0.1.1")
+        shutil.rmtree(self.clone)
+
+        self.seen()
+
+        self.assertFalse(self.clone.exists())
+        self.assertEqual(list(self.clone.parent.iterdir()), [])
+
+    def test_platform_toml_is_read_at_the_tag(self):
+        self.tag("v0.1.1")
+        service = ReadinessService(self.registry, configs=mock.Mock())
+        service.configs.config_text.return_value = mock.Mock(targets=[], ci=[])
+
+        with (
+            mock.patch("app.services.releases.readiness.auth.apply", lambda c, _: c),
+            mock.patch("app.services.releases.readiness.ActionPlatform"),
+        ):
+            service.check("app1", "0.1.1", "test")
+
+        self.assertEqual(service.configs.config_text.call_args[0], ("app1", PLATFORM))
+
+
+class ReleaseFilesTest(Case):
+    def test_an_unknown_release_is_refused(self):
+        with (
+            self.assertRaises(Gone),
+            ReleaseFiles(self.registry).at_tag("app1", "9.9.9"),
+        ):
+            pass
+
+    def test_without_a_host_that_reads_trees_the_tag_is_cloned_alone_and_removed(self):
+        self.commit("template.yaml", "tagged\n", "feat: template")
+        self.tag("v0.1.1")
+
+        with ReleaseFiles(self.registry).at_tag("app1", "0.1.1") as files:
+            self.assertIsInstance(files, CloneView)
+            self.assertEqual(files.read_text("template.yaml"), "tagged\n")
+            root = files.materialize()
+
+        self.assertFalse(root.exists())
+
+    def test_a_host_that_reads_trees_is_read_at_the_tag_s_commit(self):
+        self.tag("v0.1.1")
+        sha = git(self.work, "rev-parse", "v0.1.1^{commit}").strip()
+        self.registry.get.return_value.url = "https://github.com/acme/demo.git"
+        reader = SourceGithub(repo="acme/demo", token="ghp")
+        refs = mock.Mock(tags={"v0.1.1": sha})
+
+        with (
+            mock.patch("app.services.workspace.views.host_refs", return_value=refs),
+            mock.patch("app.services.workspace.views.host_reader", return_value=reader),
+            ReleaseFiles(self.registry).at_tag("app1", "0.1.1") as files,
+        ):
+            self.assertIsInstance(files, HostView)
+            self.assertEqual(
+                (files.repo, files.ref, files.at), ("acme/demo", "v0.1.1", sha)
+            )
 
 
 class DeployAtTagTest(Case):

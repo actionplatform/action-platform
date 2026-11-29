@@ -408,8 +408,21 @@ class JobHandlers:
             ci=self._ci_runners(ctx),
         )
 
+        meter = QuotaMeter(
+            self.database,
+            host_key_of(
+                ctx.organization.id if ctx.organization else None,
+                ctx.app.source_host_id,
+            ),
+        )
+
         try:
-            with auth.git_auth(credentials):
+            with (
+                auth.git_auth(credentials),
+                rest.transport(
+                    cache=ResponseStore(self.database, ctx.app.id), meter=meter
+                ),
+            ):
                 checks = service.check(
                     ctx.registry_id,
                     tag,
@@ -428,6 +441,8 @@ class JobHandlers:
                     store.failed(release, stage, str(e), payload.get("job_id"))
 
             raise
+        finally:
+            meter.flush()
 
         with self.database.session() as db:
             row = ReadinessStore(db).done(
