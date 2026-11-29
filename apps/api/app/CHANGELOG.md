@@ -1,7 +1,7 @@
 ## v0.65.0 — 2026-11-29
 
 ### Features
-- **api:** copy-prompt briefs on a shared builder: git-flow fix (#1057, #1076), template (#1062, #1077), adoption (#1060, #1078), project context (#1059, #1074), failed deploy (#1053, #1081), rollback per deploy target (#1063, #1082) and plugin connection fix (#1058, #1083) (#1049, #1052)
+- **api:** copy-prompt briefs on a shared builder: git-flow fix (#1057, #1076), template (#1062, #1077), adoption (#1060, #1078), project context (#1059, #1074), failed deploy (#1053, #1081), rollback per deploy target (#1063, #1082), plugin connection fix (#1058, #1083), app context (#1055, #1075) and blocked readiness fix (#1056, #1080) (#1049, #1052)
 - **security:** mark each finding runtime or dev, and fix a dev-only finding once the default branch is clean (#1040, #1051, #1044, #1088)
 - **security:** the fix brief states the package manager CI uses, offers the fix inside each installed major line first and flags fixes whose engines drop a Node the app runs (#1041, #1067, #1043, #1084, #1042, #1073)
 - **flow:** merge a pull request through the platform, gated and audited (#1037, #1050)
@@ -13,6 +13,7 @@
 - **ci:** read a finished run's log from its tail and load earlier lines on demand (#683, #1026)
 - **api:** audit record for issues, pull requests and commits opened through the platform (#1071, #1072)
 - **api:** deploy, destroy and diagnose without the app's clone; orphaned workspaces removed (#993, #1045)
+- **api:** no persistent clones: every edit works on a checkout made for it and deleted after, adoption checks a temporary clone, sync is metadata only, the registry has no workspace path and the worker removes the clones older versions kept (#993)
 - **insights:** count the dashboard's today from the viewer's local midnight (#629, #1031)
 
 ### Bug Fixes
