@@ -102,6 +102,7 @@ class AppMover:
                 {"moved": True},
                 organization_id=organization.id,
                 app_id=move.app.id,
+                session=self.writes.db,
             )
 
         self.writes.db.flush()
