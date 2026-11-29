@@ -12,7 +12,7 @@ if (meta) {
     release: config.release,
     sendDefaultPii: false,
     enableLogs: true,
-    integrations: [Sentry.browserTracingIntegration(), Sentry.replayIntegration({ maskAllText: true, blockAllMedia: true })],
+    integrations: [Sentry.browserTracingIntegration(), Sentry.consoleLoggingIntegration({ levels: ["warn", "error"] }), Sentry.replayIntegration({ maskAllText: true, blockAllMedia: true })],
     tracesSampleRate: config.tracesSampleRate,
     replaysSessionSampleRate: 0,
     replaysOnErrorSampleRate: 1.0,

@@ -112,6 +112,7 @@ services:
       ACTION_PLATFORM_TEMPLATES_REPO: ${ACTION_PLATFORM_TEMPLATES_REPO:-https://github.com/actionplatform/templates.git}
       ACTION_PLATFORM_GIT_HOSTS: ${ACTION_PLATFORM_GIT_HOSTS:-}
       AP_SENTRY_DSN: ${AP_SENTRY_DSN_API:-}
+      AP_SENTRY_ENVIRONMENT: ${AP_SENTRY_ENVIRONMENT:-production}
       AP_SMTP_HOST: ${AP_SMTP_HOST:-}
       AP_SMTP_PORT: ${AP_SMTP_PORT:-}
       AP_SMTP_USER: ${AP_SMTP_USER:-}
@@ -157,6 +158,7 @@ services:
       ACTION_PLATFORM_TEMPLATES_REPO: ${ACTION_PLATFORM_TEMPLATES_REPO:-https://github.com/actionplatform/templates.git}
       ACTION_PLATFORM_GIT_HOSTS: ${ACTION_PLATFORM_GIT_HOSTS:-}
       AP_SENTRY_DSN: ${AP_SENTRY_DSN_API:-}
+      AP_SENTRY_ENVIRONMENT: ${AP_SENTRY_ENVIRONMENT:-production}
       AP_SMTP_HOST: ${AP_SMTP_HOST:-}
       AP_SMTP_PORT: ${AP_SMTP_PORT:-}
       AP_SMTP_USER: ${AP_SMTP_USER:-}
@@ -202,6 +204,7 @@ services:
       ACTION_PLATFORM_TEMPLATES_REPO: ${ACTION_PLATFORM_TEMPLATES_REPO:-https://github.com/actionplatform/templates.git}
       ACTION_PLATFORM_GIT_HOSTS: ${ACTION_PLATFORM_GIT_HOSTS:-}
       AP_SENTRY_DSN: ${AP_SENTRY_DSN_API:-}
+      AP_SENTRY_ENVIRONMENT: ${AP_SENTRY_ENVIRONMENT:-production}
 
   ap-web:
     image: ${AP_IMAGE_WEB:?set AP_IMAGE_WEB in .env, e.g. actionplatformio/action-platform-web:X.Y.Z}
@@ -213,6 +216,7 @@ services:
     environment:
       AP_API: http://ap-api:7788
       SENTRY_DSN: ${AP_SENTRY_DSN_WEB:-}
+      SENTRY_ENVIRONMENT: ${AP_SENTRY_ENVIRONMENT:-production}
       PUBLIC_URL: ${PUBLIC_URL}
 
 volumes:

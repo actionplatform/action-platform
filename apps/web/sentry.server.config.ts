@@ -8,6 +8,7 @@ if (SENTRY_DSN) {
     release: SENTRY_RELEASE,
     sendDefaultPii: false,
     enableLogs: true,
+    integrations: [Sentry.consoleLoggingIntegration({ levels: ["warn", "error"] })],
     tracesSampleRate: SENTRY_TRACES_SAMPLE_RATE,
   });
 }

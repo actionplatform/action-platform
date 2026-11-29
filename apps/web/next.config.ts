@@ -1,7 +1,9 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import { APP_REDIRECTS } from "./lib/app-routes";
-import { version } from "./package.json";
+import { readFileSync } from "node:fs";
+
+const version = readFileSync(new URL("./LAST_VERSION", import.meta.url), "utf8").trim();
 
 
 const config: NextConfig = {
@@ -51,7 +53,7 @@ export default withSentryConfig(config, {
   project: process.env.SENTRY_PROJECT,
   authToken: process.env.SENTRY_AUTH_TOKEN,
   silent: !process.env.CI,
-  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN },
+  sourcemaps: { disable: !process.env.SENTRY_AUTH_TOKEN, deleteSourcemapsAfterUpload: true },
   telemetry: false,
   widenClientFileUpload: true,
   webpack: { treeshake: { removeDebugLogging: true } },

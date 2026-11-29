@@ -25,16 +25,28 @@ Workers write a heartbeat (table `worker`: name, kinds, host, started, last seen
 ## What is sent
 
 - Unhandled exceptions and HTTP 5xx, with the request route (never the body) and the release. In the web app every server action that answers `{ ok: false }` also reports the underlying error unless it is an expected API answer below 500 (`lib/result.ts`).
-- Python `logging` records at warning and above, as Sentry logs.
+- Python `logging` records at INFO and above, as Sentry logs; the browser, server and edge send `console.warn` and `console.error` as logs.
 - Traces for a sample of requests — `AP_SENTRY_TRACES_SAMPLE_RATE` / `SENTRY_TRACES_SAMPLE_RATE`, default `0.1`.
 - In the browser, a session replay only when an error happens, with all text masked and media blocked.
 
 `send_default_pii` / `sendDefaultPii` are off: no IPs, cookies, headers or user identifiers. Code-host tokens never enter a request body that Sentry could see — they travel in the `credentials` field of API requests, which the SDK does not capture.
 
-The environment defaults to `production`; set `AP_SENTRY_ENVIRONMENT` / `SENTRY_ENVIRONMENT` to tell staging apart.
+The environment defaults to `production`; set `AP_SENTRY_ENVIRONMENT` / `SENTRY_ENVIRONMENT` to tell staging apart. With the compose files and Dokploy, `AP_SENTRY_ENVIRONMENT` in `.env` reaches the api, worker, worker-sync and web.
 
 ## Web and CLI details
 
-The browser reads the DSN at runtime from the page, so no rebuild is needed to set or change it; server-side request errors are logged as JSON and forwarded. Source maps upload only when `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are present at build time; the published images do not upload them.
+The browser reads the DSN at runtime from the page, so no rebuild is needed to set or change it; server-side request errors are logged as JSON and forwarded. Source maps upload only when `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are present at build time; the published images build with them when the repository secret `SENTRY_AUTH_TOKEN` exists (see Releases below).
 
 The CLI reports only when the SDK is installed and `AP_SENTRY_DSN` is exported — never from a developer's machine by default.
+
+## Releases
+
+On each stable `api/vX.Y.Z` and `web/vX.Y.Z` tag the `Package Docker` workflow registers the Sentry release `api@X.Y.Z` or `web@X.Y.Z` in the `action-platform` organization, with its commits (`set_commits: auto`) and the `production` environment. The worker image reports as `api` and shares the `action-platform-api` project; web goes to `action-platform-web`, and its source maps are uploaded by the Sentry Next plugin during the image build. The release name comes from each component's `LAST_VERSION`, the same value the SDKs report.
+
+Add the repository Actions secret `SENTRY_AUTH_TOKEN` (an organization auth token or internal integration with the scopes `project:releases` and `org:read`); without it the steps are skipped and the workflow stays green. Link the GitHub repository under Sentry → Settings → Integrations so commits resolve, then add these code mappings:
+
+| Project | Stack trace root | Source root |
+|---|---|---|
+| `action-platform-api` | `/usr/local/lib/python3.12/site-packages/app/` | `apps/api/app/` |
+| `action-platform-api` | `/usr/local/lib/python3.12/site-packages/action_platform/` | `action_platform/` |
+| `action-platform-web` | `app:///` | `apps/web/` |
