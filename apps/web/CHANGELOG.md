@@ -1,3 +1,14 @@
+## v0.65.0 — 2026-11-29
+
+### Features
+- **observability:** INFO logs go to Sentry and the environment passes through the compose files
+
+### Fixes
+- **deployments:** a first deploy is labelled on the traffic bar and the rollout shows why steps were skipped (#1327)
+
+### CI
+- **sentry:** releases are registered with their commits and the web release is reported from `LAST_VERSION`
+
 ## v0.64.0 — 2026-11-29
 
 ### Features
