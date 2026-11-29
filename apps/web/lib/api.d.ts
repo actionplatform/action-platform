@@ -3694,6 +3694,7 @@ export interface components {
             kind: "security_fix_ai" | "ci_fix_ai";
             run?: number | null;
             job: string;
+            pull_request?: number | null;
         };
         AiFixRunView: {
             job_id: string;

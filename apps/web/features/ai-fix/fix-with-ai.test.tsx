@@ -31,7 +31,7 @@ describe("Fix with AI", () => {
     fireEvent.click(screen.getByRole("button", { name: /Fix with AI/ }));
 
     await waitFor(() => expect(within(dialog()).getByRole("link", { name: /Review PR #90/ })).toHaveAttribute("href", PR.url), { timeout: 5000 });
-    expect(mocks.startAiFix).toHaveBeenCalledWith("p1", "a1", "security_fix_ai", undefined, undefined);
+    expect(mocks.startAiFix).toHaveBeenCalledWith("p1", "a1", "security_fix_ai", undefined, undefined, undefined);
     expect(within(dialog()).getByLabelText("Agent log")).toHaveTextContent("j1");
     expect(dialog()).toHaveTextContent("add() subtracted.");
     expect(within(dialog()).getByRole("link", { name: "Transcript" })).toHaveAttribute("href", "/projects/p1/apps/a1/ai-fix/j1");
@@ -46,7 +46,7 @@ describe("Fix with AI", () => {
 
     await waitFor(() => expect(within(dialog()).getByRole("alert")).toHaveTextContent("tests fail"));
     expect(dialog()).toHaveTextContent("FAILED test_add");
-    expect(mocks.startAiFix).toHaveBeenCalledWith("p1", "a1", "ci_fix_ai", 12, "ci");
+    expect(mocks.startAiFix).toHaveBeenCalledWith("p1", "a1", "ci_fix_ai", 12, "ci", undefined);
     expect(within(dialog()).queryByRole("link", { name: /Review PR/ })).toBeNull();
   });
 

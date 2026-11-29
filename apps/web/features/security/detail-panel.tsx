@@ -22,16 +22,19 @@ export function RiskAcceptedTag({ until, className }: { until?: string | null; c
   return <span className={cn("text-xs text-muted-foreground", className)}>Risk accepted{until ? ` until ${longDate(until)}` : ""}</span>;
 }
 
-export const AUTO_FIXED = ["npm", "PyPI"];
-
 export function DetailPanel({ projectId, finding, canAccept, canOpenPr = false, aiFix = false, aiFixUnavailable }: { projectId: string; finding: Finding; canAccept: boolean; canOpenPr?: boolean; aiFix?: boolean; aiFixUnavailable?: string }) {
   const [accepting, setAccepting] = useState(false);
   const live = finding.apps.filter((a) => (a.status ?? "open") === "open");
   const prs = live.filter((a) => a.fix_pr);
   const open = canOpenPr && finding.fixed_in && !finding.accepted_risk ? live.filter((a) => !a.fix_pr && a.refs.some((r) => r.kind === "branch")) : [];
-  const beyond = !finding.fixed_in || !AUTO_FIXED.includes(finding.ecosystem);
-  const fixable = canOpenPr && beyond && !finding.accepted_risk ? live.filter((a) => !a.fix_pr && a.refs.some((r) => r.kind === "branch")) : [];
+  const branched = live.filter((a) => a.refs.some((r) => r.kind === "branch"));
+  const fixable = canOpenPr && !finding.accepted_risk ? branched : [];
   const agent = aiFix ? fixable : [];
+  const blocked = !canOpenPr || live.length === 0 ? null
+    : finding.accepted_risk ? "Fix with AI: the risk is accepted, so there is nothing to fix."
+    : branched.length === 0 ? "Fix with AI: the finding sits in a scope only; it needs a branch of the app to commit on."
+    : null;
+  const aiOff = canOpenPr && !finding.accepted_risk && branched.length > 0 && !aiFix && aiFixUnavailable ? `Fix with AI: ${aiFixUnavailable}` : null;
   const merged = finding.apps.filter((a) => a.status === "fix_merged");
   const released = finding.apps.filter((a) => a.status === "released");
   const steps = [...merged, ...released];
@@ -111,9 +114,10 @@ export function DetailPanel({ projectId, finding, canAccept, canOpenPr = false, 
           <FixPrButton key={a.app_id} projectId={projectId} appId={a.app_id} appName={open.length > 1 || prs.length > 0 ? a.name : undefined} aiFix={aiFix} />
         ))}
         {agent.map((a) => (
-          <FixWithAiButton key={a.app_id} projectId={projectId} appId={a.app_id} kind="security_fix_ai" appName={agent.length > 1 ? a.name : undefined} />
+          <FixWithAiButton key={a.app_id} projectId={projectId} appId={a.app_id} kind="security_fix_ai" pullRequest={a.fix_pr?.number} appName={agent.length > 1 ? a.name : undefined} />
         ))}
-        {!aiFix && aiFixUnavailable && fixable.length > 0 && <AiUnavailable reason={`Fix with AI: ${aiFixUnavailable}`} />}
+        {blocked && <p role="note" className="text-[13px] text-secondary">{blocked}</p>}
+        {aiOff && <AiUnavailable reason={aiOff} />}
         {finding.status !== "fixed" && <FixPromptButton projectId={projectId} filter="all" vuln={finding.id} />}
         {canAccept && !finding.accepted_risk && <Button variant="outline" onClick={() => setAccepting(true)}>Accept risk…</Button>}
       </div>

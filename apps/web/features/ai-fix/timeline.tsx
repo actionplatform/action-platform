@@ -21,6 +21,7 @@ export function stepLabel(step: Step, run: Pick<AiFixRun, "pull_request">): stri
   switch (step.step) {
     case "analyzing": return "Analyzing";
     case "pr_opened": return `${step.detail?.startsWith("#") ? `PR ${step.detail}` : pr} opened`;
+    case "on_pull_request": return `Working on PR ${step.detail ?? ""}`.trim();
     case "ci_running": return "CI running";
     case "attempt": return `Attempt ${(step.detail ?? "").split(":")[0] || "again"}`;
     case "ready": return "Ready for review";

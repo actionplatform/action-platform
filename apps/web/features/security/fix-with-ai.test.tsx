@@ -9,7 +9,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock("./actions", () => ({ scanProject: vi.fn(), acceptRisk: vi.fn(), fixPrompt: vi.fn(), openFixPr: vi.fn(), fixJob: vi.fn() }));
-vi.mock("@/features/ai-fix", () => ({ FixWithAiButton: ({ appId }: { appId: string }) => <button type="button">Fix with AI {appId}</button> }));
+vi.mock("@/features/ai-fix", () => ({ FixWithAiButton: ({ appId, pullRequest }: { appId: string; pullRequest?: number }) => <button type="button">Fix with AI {appId}{pullRequest ? ` on PR #${pullRequest}` : ""}</button> }));
 vi.mock("@/features/jobs", () => ({ LiveLog: () => null }));
 
 function view(item: ReturnType<typeof finding>, aiFix = true, aiFixUnavailable?: string) {
@@ -31,13 +31,30 @@ describe("Fix with AI on a finding", () => {
     expect(screen.getByRole("button", { name: "Fix with AI a1" })).toBeInTheDocument();
   });
 
-  it("is not offered when the dependency bump can fix it, or AI is off", () => {
+  it("is offered next to Open fix PR when the dependency bump can fix it", () => {
     view(finding());
-    expect(screen.queryByRole("button", { name: /Fix with AI/ })).toBeNull();
-    cleanup();
 
+    expect(screen.getByRole("button", { name: "Fix with AI a1" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Open fix PR/ })).toBeInTheDocument();
+  });
+
+  it("starts on the open fix pull request when the app has one", () => {
+    const item = finding();
+    view({ ...item, apps: item.apps.map((a) => ({ ...a, fix_pr: { number: 42, url: "https://github.com/acme/demo/pull/42" } })) });
+
+    expect(screen.getByRole("button", { name: "Fix with AI a1 on PR #42" })).toBeInTheDocument();
+  });
+
+  it("is not offered when AI is off, and says why when it knows", () => {
     view(finding({ fixed_in: null }), false);
     expect(screen.queryByRole("button", { name: /Fix with AI/ })).toBeNull();
+  });
+
+  it("says why when the risk is accepted", () => {
+    view(finding({ accepted_risk: { reason: "r", until: null } as never }));
+
+    expect(screen.queryByRole("button", { name: /Fix with AI/ })).toBeNull();
+    expect(screen.getByRole("note")).toHaveTextContent("the risk is accepted");
   });
 
   it("says why it is unavailable instead of hiding", () => {
