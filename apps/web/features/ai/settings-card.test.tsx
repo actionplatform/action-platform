@@ -71,11 +71,17 @@ describe("AiSettingsCard", () => {
   });
 
   it("shows whether Fix with AI's sandbox is ready and why not", () => {
-    render(<AiSettingsCard initial={settings({ sandbox: { status: "unavailable", reason: "the worker has no docker CLI", isolation: "container" } })} canManage={false} />);
+    render(<AiSettingsCard initial={settings({ sandbox: { status: "unavailable", reason: "the worker has no docker CLI", isolation: "container", network: "" } })} canManage={false} />);
     expect(screen.getByText(/Unavailable — the worker has no docker CLI/)).toBeInTheDocument();
     cleanup();
 
-    render(<AiSettingsCard initial={settings({ sandbox: { status: "ready", reason: "", isolation: "container" } })} canManage={false} />);
+    render(<AiSettingsCard initial={settings({ sandbox: { status: "ready", reason: "", isolation: "container", network: "" } })} canManage={false} />);
     expect(screen.getByText(/Ready · container/)).toBeInTheDocument();
+  });
+
+  it("says what network install and relock reach", () => {
+    const network = "build, test and lint run with no network; install and relock reach the open network through the Docker network bridge, not only the package registries";
+    render(<AiSettingsCard initial={settings({ sandbox: { status: "ready", reason: "", isolation: "container", network } })} canManage={false} />);
+    expect(screen.getByText(network)).toBeInTheDocument();
   });
 });
