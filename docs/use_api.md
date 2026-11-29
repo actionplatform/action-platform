@@ -57,6 +57,7 @@ A gate sits in front of `/api/v1/*` and, for every call:
 - finds the app's organization and checks the caller's role there against the route's permission, the token's scope against the same permission, and the token's reach (one project, one app). A token spanning every organization names one with `X-Organization: <id or slug>` on organization-level routes;
 - fills in what the workspace needs from the database: the source host's credentials (refreshed through the OAuth app when expired), the organization's commit identity, the template repositories it added;
 - after `sync`, `release`, `merge`, `push`, `branches`, `checkout`, `pull-request` and `commit`, copies releases and pull requests from the source host into the database;
+- records every successful `issues`, `pull-request` and `commit` as a finished job (kind `issue`, `pull_request`, `commit`) next to the releases, deploys and merges the worker runs: who asked, the app, the request without its credentials, the answer and when;
 - cuts `GET /apps` to the apps the caller may see.
 
 Routes that are not workspaces live directly under `/api/v1` and are what the web app's pages and server actions call:
