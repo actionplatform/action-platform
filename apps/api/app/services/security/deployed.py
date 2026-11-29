@@ -25,7 +25,11 @@ def deployed_apps(session: Any) -> set[str]:
     found = set()
 
     for row in [*session.new, *session.dirty]:
-        if not isinstance(row, Deployment) or row.status not in SHIPPED_STATUSES or not row.stage:
+        if (
+            not isinstance(row, Deployment)
+            or row.status not in SHIPPED_STATUSES
+            or not row.stage
+        ):
             continue
 
         if row in session.new or inspect(row).attrs.status.history.has_changes():
