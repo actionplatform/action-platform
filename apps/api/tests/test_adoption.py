@@ -365,6 +365,9 @@ class AdoptionTest(ToolsExist, GateCase):
         )
         self.assertIn("`chore/platform`", text)
         self.assertIn("`open_pull_request`", text)
+        self.assertIn("`push_branch`", text)
+        self.assertIn("with `action-platform push`", text)
+        self.assertNotIn("git push", text)
 
         with self.app.state.db.session() as s:
             from app.core.db.models import App, Organization, Project

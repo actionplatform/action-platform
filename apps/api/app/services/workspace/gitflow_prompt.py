@@ -207,22 +207,22 @@ class GitflowPrompt:
             "",
             f"A name that follows the rule for `{branch}`: `{new}` (replace `<issue>` with the number of the issue this work belongs to; do not invent one, ask if you do not know it).",
             "",
-            "Rename it locally and on the remote:",
+            "Rename it locally, then push the new name through the platform with `action-platform push` (or the `push_branch` tool), which audits git-flow and records who pushed:",
             "",
             *fence(
                 "\n".join(
                     [
                         f"git switch {branch}",
                         f"git branch -m {branch} {new}",
-                        f"git push -u origin {new}",
-                        f"git push origin --delete {branch}",
+                        "action-platform push",
                     ]
                 ),
                 "sh",
             ),
             "",
-            "Delete the old remote branch only after the new one is pushed"
-            + (", which carries the reworded history." if reworded else "."),
+            "No platform tool deletes a remote branch. Once the new one is pushed"
+            + (", carrying the reworded history," if reworded else "")
+            + f" and the user agreed, delete the old one with `git push origin --delete {branch}`.",
             "",
             f"A pull request that is open from `{branch}` keeps that head: the code host cannot rename the head of an open pull request, and deleting the branch can close it. Open a new pull request from `{new}` into `{repo.base}` (with the same title and body, naming the old one), close the old one with a comment that points to the new, then delete the old branch.",
         ]
@@ -260,11 +260,11 @@ class GitflowPrompt:
 
         if bad_branch:
             lines += [
-                f"8. Rename the branch as the next section says; `{new}` is a new branch on the remote, so a normal push is enough.",
+                f"8. Rename the branch as the next section says; `{new}` is a new branch on the remote, so `action-platform push` is enough.",
             ]
         else:
             lines += [
-                f"8. `git push --force-with-lease origin {branch}`. Never plain `--force`: `--force-with-lease` refuses when someone else pushed to the branch meanwhile; fetch, look at what they added and rebase again.",
+                f"8. `git push --force-with-lease origin {branch}`. The platform's push never forces, so a rewritten history goes with git, after the user agreed. Never plain `--force`: `--force-with-lease` refuses when someone else pushed to the branch meanwhile; fetch, look at what they added and rebase again.",
             ]
 
         return lines
@@ -305,7 +305,7 @@ class GitflowPrompt:
     def _verify(self, brief: Brief, app_id: str, branch: str, renamed: bool) -> None:
         audited = "the new branch name" if renamed else f"`{branch}`"
         brief.verification(
-            f"1. Push, then call {brief.tool('sync_app')} with `id={app_id}`.",
+            f"1. Push with {brief.tool('push_branch')} (or `action-platform push`), then call {brief.tool('sync_app')} with `id={app_id}`.",
             f"2. Call {brief.tool('checkout_branch')} with `id={app_id}` and {audited}.",
             f"3. Call {brief.tool('gitflow_audit')} with `id={app_id}`: it must answer `ok: true` with no problems. Fix what it still lists and repeat.",
             "4. Read `git log` once more: no commit may carry an attribution line, and the history must still hold the same changes as before.",
