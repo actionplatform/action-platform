@@ -1,3 +1,8 @@
+## v0.64.0 — 2026-11-29
+
+### Features
+- **projects:** Move to project on the app page, Move apps on the projects list (several at once, all or nothing), the remove dialog lists what the app loses and the activity shows the `move` kind (#1288)
+
 ## v0.63.0 — 2026-11-29
 
 ### Features
