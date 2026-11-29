@@ -4,6 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.briefs import BriefView
+
 OverlayState = Literal["not_needed", "missing", "pending", "applied"]
 
 
@@ -56,3 +58,7 @@ class DeployTargetList(BaseModel):
     runners: list[str]
     overlaps: dict[str, list[str]]
     pending: bool
+
+
+class RollbackPromptView(BriefView):
+    pass

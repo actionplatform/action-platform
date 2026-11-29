@@ -1,6 +1,6 @@
 """The deploy targets of an app: where its releases go, which scopes each serves, who runs it."""
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from app.api.dependencies import (
     CallerDep,
@@ -12,12 +12,19 @@ from app.api.dependencies import (
     app_of,
     project_of,
 )
-from app.api.dependencies.services import get_config_store
+from app.api.dependencies.briefs import brief_answer
+from app.api.dependencies.services import get_app_context, get_config_store
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.source import get_registry
-from app.schemas.deploy_targets import DeployTargetList, DeployTargetRequest
+from app.schemas.deploy_targets import (
+    DeployTargetList,
+    DeployTargetRequest,
+    RollbackPromptView,
+)
 from app.services.deploy_targets import DeployTargetsService
+from app.services.deployments.rollback_prompt import RollbackPrompt
+from app.services.workspace.app_context import AppContext
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -48,6 +55,33 @@ def deploy_targets(
     app = app_of(writes, caller, project, app_id)
 
     return DeployTargetList(**service.read(app, org.id))
+
+
+@router.get(
+    BASE + "/{name:path}/rollback-prompt",
+    response_model=RollbackPromptView,
+    responses={200: {"content": {"text/markdown": {}}}},
+)
+def rollback_prompt(
+    project_id: str,
+    app_id: str,
+    name: str,
+    request: Request,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectsRepoDep,
+    db: DbDep,
+    stage: str | None = Query(None, max_length=255),
+    context: AppContext = Depends(get_app_context),
+):
+    """A self-contained Markdown brief a coding agent follows to roll one deploy target back in one scope: text/markdown, or `{markdown}` when the caller accepts JSON."""
+    project = project_of(writes, org, project_id)
+    app = app_of(writes, caller, project, app_id)
+    markdown = RollbackPrompt(db, request.app.state.sealer, context).build(
+        org.id, app, name, stage
+    )
+
+    return brief_answer(request, markdown, RollbackPromptView)
 
 
 @router.post(BASE, status_code=201)
