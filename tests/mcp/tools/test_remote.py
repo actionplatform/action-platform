@@ -938,6 +938,7 @@ CONCERNS = {
     },
     "flow": {
         "gitflow_audit",
+        "gitflow_fix_prompt",
         "app_commits",
         "app_branches",
         "app_tags",

@@ -18,8 +18,14 @@ class Repo:
 
 
 def repo_of(db, app: App, rules: gitflow.Rules, head: str = "bugfix/0") -> Repo:
-    entry = db.get(RegistryEntry, app.registry_id)
-    snapshot = db.get(AppSnapshot, app.registry_id)
+    return repo_for(db, app.registry_id, rules, head)
+
+
+def repo_for(
+    db, registry_id: str, rules: gitflow.Rules, head: str = "bugfix/0"
+) -> Repo:
+    entry = db.get(RegistryEntry, registry_id)
+    snapshot = db.get(AppSnapshot, registry_id)
     branches = (
         {
             b.get("name")

@@ -21,7 +21,7 @@ RULES = [
     Rule(
         "GET",
         re.compile(
-            r"^apps/[^/]+/(gitflow|commits|branches|branches/plan|tags|releases|changes|manifest|diagnose|pull-request|next-version)$"
+            r"^apps/[^/]+/(gitflow|gitflow/prompt|commits|branches|branches/plan|tags|releases|changes|manifest|diagnose|pull-request|next-version)$"
         ),
         None,
     ),
