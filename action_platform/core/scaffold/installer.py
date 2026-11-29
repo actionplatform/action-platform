@@ -78,6 +78,11 @@ Git-flow: work on `<kind>/<code>[-slug]` started with `action-platform branch <k
 """
 
 
+EMPTY = "empty"
+
+TEMPLATELESS = ("shell",)
+
+
 class InstallError(ActionPlatformError):
     """Cannot install the platform in this directory."""
 
@@ -149,21 +154,14 @@ class Installer:
             )
 
         ci = ci or (detected[0] if detected else ci_for_remote(self.repo))
-        language = (
-            ""
-            if self.requested_language == "none"
-            else (self.requested_language or detect_language(self.root) or "")
-        )
+        language = self._language()
 
         if ci not in CI_FILES:
             raise InstallError(f"unknown ci: {ci} (available: {', '.join(CI_FILES)})")
 
         repo, matrix = load_matrix()
-        source = (
-            _source_leaf(repo, matrix, language, detect_stack(self.root, language))
-            if language
-            else _any_leaf(repo, matrix)
-        )
+        quality = self._quality_leaf(repo, matrix, language)
+        source = quality or _any_leaf(repo, matrix)
         plan = Plan(
             root=self.root,
             language=language,
@@ -177,6 +175,11 @@ class Installer:
             ],
         )
 
+        if language and quality is None:
+            plan.warnings.append(
+                f"no quality config for {language}: installed without .code_quality/ and the code-quality workflow"
+            )
+
         _write(
             plan,
             CONFIG_FILE,
@@ -189,11 +192,11 @@ class Installer:
         _write(plan, "AGENTS.md", AGENTS, dry_run)
         _write(plan, GITATTRIBUTES_FILE, GITATTRIBUTES, dry_run)
 
-        if language:
-            _copy_tree(plan, source / ".code_quality", ".code_quality", dry_run)
+        if quality is not None:
+            _copy_tree(plan, quality / ".code_quality", ".code_quality", dry_run)
 
         for rel in CI_FILES[ci]:
-            if not language and "code-quality" in rel:
+            if quality is None and "code-quality" in rel:
                 continue
 
             _copy_file(plan, source / rel, rel, dry_run)
@@ -208,6 +211,30 @@ class Installer:
             plan.hooks_skipped = report.skipped
 
         return plan
+
+    def _language(self) -> str:
+        """The requested language, `none` as no language; else the detected one, except for an `empty` project, which is never detected."""
+        if self.requested_language == "none":
+            return ""
+
+        if self.requested_language or self.type == EMPTY:
+            return self.requested_language or ""
+
+        return detect_language(self.root) or ""
+
+    def _quality_leaf(self, repo: Path, matrix: Matrix, language: str) -> Path | None:
+        """The template the quality config comes from; None for no language, an `empty` project, or a language no template has. A requested language no template has is refused, unless it installs without one (shell)."""
+        if not language or self.type == EMPTY:
+            return None
+
+        found = _source_leaf(repo, matrix, language, detect_stack(self.root, language))
+
+        if found is None and self.requested_language and language not in TEMPLATELESS:
+            raise InstallError(
+                f"no template with language {language!r} to borrow config from"
+            )
+
+        return found
 
     def _seed(self, plan: Plan, dry_run: bool) -> None:
         """LAST_VERSION of the root and of every component an existing platform.toml declares, each from its own tags, manifest or CHANGELOG."""
@@ -264,7 +291,9 @@ def _any_leaf(repo: Path, matrix: Matrix) -> Path:
 SAME_TOOLCHAIN = {"kotlin": "java"}
 
 
-def _source_leaf(repo: Path, matrix: Matrix, language: str, stack: str = "") -> Path:
+def _source_leaf(
+    repo: Path, matrix: Matrix, language: str, stack: str = ""
+) -> Path | None:
     for wanted in dict.fromkeys([language, SAME_TOOLCHAIN.get(language, language)]):
         found = []
 
@@ -280,7 +309,7 @@ def _source_leaf(repo: Path, matrix: Matrix, language: str, stack: str = "") -> 
                 (c for leaf, c in found if stack and leaf.stack == stack), found[0][1]
             )
 
-    raise InstallError(f"no template with language {language!r} to borrow config from")
+    return None
 
 
 def _language_of(leaf_dir: Path) -> str:

@@ -119,6 +119,77 @@ class InstallTest(InstallCase):
             'language = ""', (bare / "platform.toml").read_text(encoding="utf-8")
         )
 
+    def scripts_repository(self):
+        scripts = self.tmp_path / "scripts"
+        fixtures = scripts / "tests" / "fixtures" / "elixir"
+        fixtures.mkdir(parents=True)
+        git(scripts, "init", "-q")
+        (fixtures / "mix.exs").write_text("", encoding="utf-8")
+        (fixtures / "app.ex").write_text("", encoding="utf-8")
+        (scripts / "check.sh").write_text("#!/usr/bin/env bash\n", encoding="utf-8")
+
+        return scripts
+
+    def test_a_shell_repository_installs_without_a_language_template(self):
+        scripts = self.scripts_repository()
+
+        plan = installer.install(scripts, type_="automation")
+
+        self.assertEqual(plan.language, "shell")
+        self.assertEqual(plan.type, "automation")
+        self.assertIn(
+            "no quality config for shell: installed without .code_quality/ and the code-quality workflow",
+            plan.warnings,
+        )
+        self.assertFalse((scripts / ".code_quality").exists())
+        self.assertFalse((scripts / ".github/workflows/code-quality.yml").exists())
+        self.assertTrue((scripts / ".github/workflows/gitflow.yml").exists())
+        self.assertTrue(plan.hooks_installed)
+        manifest = (scripts / "platform.toml").read_text(encoding="utf-8")
+        self.assertIn('type = "automation"', manifest)
+        self.assertIn('language = "shell"', manifest)
+
+    def test_shell_requested_installs_without_a_language_template(self):
+        plan = installer.install(
+            self.scripts_repository(), language="shell", dry_run=True
+        )
+
+        self.assertEqual(plan.language, "shell")
+        self.assertNotIn(".code_quality/", plan.created)
+
+    def test_a_detected_language_without_a_template_installs_without_its_config(self):
+        scripts = self.scripts_repository()
+        (scripts / "check.sh").unlink()
+        (scripts / "lib.ex").write_text("", encoding="utf-8")
+
+        plan = installer.install(scripts, dry_run=True)
+
+        self.assertEqual(plan.language, "elixir")
+        self.assertNotIn(".code_quality/", plan.created)
+        self.assertIn(".github/workflows/gitflow.yml", plan.created)
+
+    def test_a_requested_language_without_a_template_is_refused(self):
+        with self.assertRaisesRegex(InstallError, "no template with language 'elixir'"):
+            installer.install(
+                self.scripts_repository(), language="elixir", dry_run=True
+            )
+
+    def test_type_empty_never_detects_nor_borrows_a_language(self):
+        with (
+            mock.patch.object(installer, "detect_language") as detected,
+            mock.patch.object(installer, "_source_leaf") as borrowed,
+        ):
+            plan = installer.install(self.repo, type_="empty", dry_run=True)
+
+        detected.assert_not_called()
+        borrowed.assert_not_called()
+        self.assertEqual(plan.language, "")
+        self.assertEqual(plan.type, "empty")
+        self.assertIn("platform.toml", plan.created)
+        self.assertIn(".github/workflows/gitflow.yml", plan.created)
+        self.assertNotIn(".code_quality/", plan.created)
+        self.assertEqual(plan.warnings, [])
+
     def test_ci_none_writes_no_pipeline(self):
         bare = self.tmp_path / "noci"
         bare.mkdir()
