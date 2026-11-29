@@ -1,6 +1,7 @@
 import { ExternalLink, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { AdoptionPromptButton } from "./adoption-prompt";
@@ -21,7 +22,7 @@ export const LANGUAGES = [
   { value: "none", label: "No language" },
 ];
 
-export function ChooseStep({ projectId, rows, hidden, picked, canManage, onToggle, onAll }: { projectId: string; rows: AdoptionRow[]; hidden: number; picked: Set<string>; canManage: boolean; onToggle: (id: string) => void; onAll: () => void }) {
+export function ChooseStep({ projectId, rows, hidden, picked, canManage, checking, onToggle, onAll, onCheck }: { projectId: string; rows: AdoptionRow[]; hidden: number; picked: Set<string>; canManage: boolean; checking: boolean; onToggle: (id: string) => void; onAll: () => void; onCheck: (ids: string[]) => void }) {
   const choosable = rows.filter((r) => r.state !== "failed");
   const all = choosable.length > 0 && choosable.every((r) => picked.has(r.app_id));
   return (
@@ -30,7 +31,12 @@ export function ChooseStep({ projectId, rows, hidden, picked, canManage, onToggl
         <PanelHeader
           title={`Apps · ${rows.length}`}
           description="Where each app stands, as the last check or install run found it."
-          aside={canManage && choosable.length > 0 && <button type="button" className="text-xs text-secondary hover:text-foreground" onClick={onAll}>{all ? "Clear" : "Select all"}</button>}
+          aside={canManage && (
+            <div className="flex items-center gap-3">
+              {choosable.length > 0 && <button type="button" className="text-xs text-secondary hover:text-foreground" onClick={onAll}>{all ? "Clear" : "Select all"}</button>}
+              <Button variant="outline" size="sm" disabled={checking} loading={checking} onClick={() => onCheck([])}>{!checking && <RefreshCw className="size-3.5" strokeWidth={1.75} />}Check all again</Button>
+            </div>
+          )}
         />
         <ul className="divide-y divide-border">
           {rows.length === 0 && <li className="px-4 py-6 text-center text-sm text-secondary">No apps to install on.</li>}
@@ -47,6 +53,7 @@ export function ChooseStep({ projectId, rows, hidden, picked, canManage, onToggl
                   </div>
                   <div className="mt-0.5 text-[13px] text-secondary">{[r.language && `language ${r.language}`, r.ci && `CI ${r.ci}`, r.version && `version ${r.version}`].filter(Boolean).join(" · ") || "Not checked yet"}</div>
                 </div>
+                {canManage && <Button variant="ghost" size="sm" disabled={checking} aria-label={`Check ${r.name} again`} onClick={() => onCheck([r.app_id])}>Check</Button>}
               </li>
             );
           })}

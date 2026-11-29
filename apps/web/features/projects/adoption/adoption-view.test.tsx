@@ -176,6 +176,45 @@ describe("AdoptionView", () => {
     expect(adoptionPrompt).toHaveBeenCalledWith(expect.any(String), "a-shop", "j1");
   }, 15000);
 
+  it("checks every app again with a dry run and says when it finished", async () => {
+    view();
+    done({ dry_run: true, branch: "chore/platform", opened: 0, skipped: 0, failed: 0, apps: [] });
+    fireEvent.click(screen.getByRole("button", { name: "Check all again" }));
+    await waitFor(() => expect(startInstall).toHaveBeenCalledTimes(1));
+    expect(startInstall).toHaveBeenLastCalledWith("p1", { apps: [], type: "web", code: "platform", dry_run: true });
+    expect(await screen.findByText("Check finished. The list shows what it found.", undefined, { timeout: 4000 })).toBeInTheDocument();
+  }, 15000);
+
+  it("checks one app again, including a failed one", async () => {
+    view();
+    installJob.mockResolvedValue({ ok: true, data: { status: "queued", result: null, error: null } });
+    fireEvent.click(screen.getByRole("button", { name: "Check docs again" }));
+    await waitFor(() => expect(startInstall).toHaveBeenCalledTimes(1));
+    expect(startInstall).toHaveBeenLastCalledWith("p1", { apps: [{ app_id: "a-docs", type: "web" }], type: "web", code: "platform", dry_run: true });
+    expect(screen.getByRole("status")).toHaveTextContent("Checking");
+    expect(screen.getByRole("button", { name: "Check all again" })).toBeDisabled();
+  });
+
+  it("shows why a check failed", async () => {
+    view();
+    installJob.mockResolvedValue({ ok: true, data: { status: "failed", result: null, error: "worker lost" } });
+    fireEvent.click(screen.getByRole("button", { name: "Check all again" }));
+    expect(await screen.findByText(/The check failed: worker lost/, undefined, { timeout: 4000 })).toBeInTheDocument();
+  }, 15000);
+
+  it("keeps settings working for an app that becomes installable after a check", () => {
+    const { rerender } = view();
+    rerender(<AdoptionView projectId="p1" rows={[...rows, row("late", "missing", { language: "go" })]} canManage options={{ types }} />);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select late" }));
+    fireEvent.click(screen.getByRole("button", { name: /continue to settings/i }));
+    expect(screen.getByRole("combobox", { name: "Language for late" })).toHaveTextContent("go");
+  });
+
+  it("hides the check buttons from a role that cannot manage projects", () => {
+    view({ canManage: false });
+    expect(screen.queryByRole("button", { name: "Check all again" })).toBeNull();
+  });
+
   it("picks only the app it was opened for", () => {
     view({ only: "a-shop" });
     expect(screen.getByRole("checkbox", { name: "Select shop" })).toBeChecked();
