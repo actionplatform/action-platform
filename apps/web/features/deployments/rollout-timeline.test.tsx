@@ -175,6 +175,19 @@ describe("rollout panel", () => {
     expect(screen.getByRole("region", { name: "Traffic split" })).toHaveTextContent("Estimated from completed steps");
   });
 
+  it("shows a target only on traffic shifts, never on deploy, retire or rollback", () => {
+    render(<StepTimeline steps={[
+      step(0, "deploy_new", "succeeded", { params: { weight: 0 }, target_percent: 0 }),
+      step(1, "shift", "running", { params: { weight: 10 }, target_percent: 10 }),
+      step(2, "rollback", "pending", { target_percent: 0 }),
+      step(3, "retire_old", "pending", { target_percent: 100 }),
+    ]} />);
+    expect(screen.getAllByText(/% target$/).map((t) => t.textContent)).toEqual(["10% target"]);
+    for (const name of ["Deploy new version", "Roll back", "Retire old version"]) {
+      expect(screen.getByText(name).parentElement).not.toHaveTextContent("target");
+    }
+  });
+
   it("prefers the step target the backend sends", () => {
     const found = active();
     found[1] = { ...found[1], target_percent: 15 };

@@ -131,8 +131,9 @@ export const STEP_LABELS: Record<string, string> = {
 export const stepLabel = (kind: string): string => STEP_LABELS[kind] ?? kind.replace(/_/g, " ");
 
 export function stepWeight(step: DeploymentStep): number | null {
-  const p = step.params ?? {};
+  if (step.kind !== "shift" && step.kind !== "replace") return null;
   if (typeof step.target_percent === "number") return step.target_percent;
+  const p = step.params ?? {};
   if (step.kind === "shift" && typeof p.weight === "number") return p.weight;
   if (step.kind === "replace" && typeof p.upto === "number") return p.upto;
   return null;
