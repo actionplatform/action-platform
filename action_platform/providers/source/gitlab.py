@@ -17,6 +17,7 @@ from action_platform.core.context import (
     IssueRef,
     MergeRef,
     PRRef,
+    PullRequestReview,
     PullRequestRow,
     PullRequestState,
     ReleaseRef,
@@ -529,6 +530,33 @@ class SourceGitlab(SourceHost):
                 enough=rest.older_than(since, "updated_at"),
             )
         ]
+
+    def pull_request_review(
+        self, repo: str, number: int, author: str | None = None
+    ) -> PullRequestReview:
+        base = f"{self.api}/projects/{urllib.parse.quote(repo, safe='')}/merge_requests/{number}"
+        headers = self._read_headers()
+        commits = rest.get_pages(f"{base}/commits", headers, 3)
+        notes = [
+            n
+            for n in rest.call(
+                "GET",
+                f"{base}/notes?sort=asc&order_by=created_at&per_page=100",
+                headers,
+            )
+            or []
+            if (n.get("author") or {}).get("username") != author
+        ]
+        approvals = rest.call("GET", f"{base}/approvals", headers) or {}
+
+        return PullRequestReview(
+            first_commit_at=rest.earliest(c.get("authored_date") for c in commits),
+            first_review_at=rest.earliest(n.get("created_at") for n in notes),
+            approved=any(
+                ((a.get("user") or {}).get("username")) != author
+                for a in approvals.get("approved_by") or []
+            ),
+        )
 
     def _read_headers(self) -> dict[str, str]:
         return {"authorization": f"Bearer {self.token}"} if self.token else {}

@@ -6,7 +6,7 @@ import json
 import shutil
 import urllib.error
 import urllib.request
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -373,6 +373,13 @@ def parse_utc(value: str | None) -> datetime | None:
         if parsed.tzinfo
         else parsed
     )
+
+
+def earliest(values: Iterable[str | None]) -> datetime | None:
+    """The earliest of provider timestamps, as naive UTC; None when there is none."""
+    found = [t for t in (parse_utc(v) for v in values) if t is not None]
+
+    return min(found) if found else None
 
 
 def older_than(
