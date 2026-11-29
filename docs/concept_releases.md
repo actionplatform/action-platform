@@ -60,6 +60,8 @@ path = "apps/api/app"
      4. The host merges the pull request with the method git-flow gives a `release/*` branch: `merge` by default, or what `[gitflow.merge] release` names.
      5. The release tags the merge commit, pushes the tag, publishes the release on the source host and deletes `release/X.Y.Z`.
 
+     A rerun of the same release, such as a job the worker restarts while it waits, may find `release/X.Y.Z` already on the remote. If that branch holds the bump just planned (the same `LAST_VERSION` and version files, and a `CHANGELOG.md` that names the version), the rerun continues from it and opens or reuses the pull request. A branch holding anything else is refused, and nothing is written.
+
      Any other failed gate stops the release before anything is tagged. A merge the host refuses (a conflict) also stops it. A host that cannot merge through its API (Bitbucket) is refused on these branches.
    - **On any other branch**, the release commits on the branch, tags, pushes both and publishes the release (pre-release when rc). A refused push (the branch moved on the remote meanwhile) deletes the tag and the commit again, so nothing half-published stays in the workspace.
 

@@ -11,6 +11,7 @@ from action_platform.core.context import (
     ReleaseRef,
 )
 from action_platform.core.exception import BranchProtected, ReleaseError
+from action_platform.core.flow.hosted.remote import RemoteRefs
 from action_platform.core.release.hosted import Head, HostReleaser
 from action_platform.core.repo_view import LocalView
 from action_platform.testing.fixtures import TempCase
@@ -23,6 +24,10 @@ def row(subject: str) -> CommitRow:
 class Reader:
     def __init__(self) -> None:
         self.compared: list[tuple] = []
+        self.left: dict[str, str] = {}
+
+    def file(self, repo, ref, path):
+        return self.left.get(path) if ref == "left-sha" else None
 
     def compare(self, repo, base, head):
         self.compared.append((base, head))
@@ -130,7 +135,9 @@ class HostReleaserTest(TempCase):
             '[project]\nname = "x"\nversion = "1.2.3"\n', encoding="utf-8"
         )
 
-    def releaser(self, host: Host, tags=None, branch="main", components=None):
+    def releaser(
+        self, host: Host, tags=None, branch="main", components=None, refs=None
+    ):
         config = Config.from_dict({"components": components} if components else {})
         config.source_host = host
 
@@ -139,7 +146,12 @@ class HostReleaserTest(TempCase):
             host,
             host.reader,
             "acme/x",
-            Head(branch, "head-sha", {"v1.2.3": "tag-sha"} if tags is None else tags),
+            Head(
+                branch,
+                "head-sha",
+                {"v1.2.3": "tag-sha"} if tags is None else tags,
+                refs,
+            ),
             LocalView(self.tmp_path),
         )
 
@@ -225,6 +237,37 @@ class HostReleaserTest(TempCase):
             self.releaser(host, branch="feature/1").release("patch", dry_run=False)
 
         self.assertEqual((host.tags, host.prs), ([], []))
+
+    def left(self, host: Host, version: str = "1.2.4"):
+        host.reader.left = {
+            "LAST_VERSION": f"{version}\n",
+            "pyproject.toml": f'[project]\nname = "x"\nversion = "{version}"\n',
+            "CHANGELOG.md": f"# Changelog\n\n## v{version}\n",
+        }
+
+        return RemoteRefs(
+            branches={"main": "head-sha", "release/1.2.4": "left-sha"},
+            default_branch="main",
+        )
+
+    def test_a_resumed_release_continues_from_the_branch_an_earlier_run_left(self):
+        host = Host()
+        ctx = self.releaser(host, refs=self.left(host)).release("patch", dry_run=False)
+
+        self.assertEqual(host.written, [])
+        self.assertEqual(host.prs[0]["head"], "release/1.2.4")
+        self.assertEqual(host.merged, [(7, "merge", "new-sha")])
+        self.assertEqual(host.tags, [("v1.2.4", "merge-sha")])
+        self.assertEqual(ctx.pull_request, "https://host/pr/7")
+
+    def test_a_branch_left_with_another_bump_is_refused(self):
+        host = Host()
+        refs = self.left(host, version="9.9.9")
+
+        with self.assertRaisesRegex(ReleaseError, "does not hold this release"):
+            self.releaser(host, refs=refs).release("patch", dry_run=False)
+
+        self.assertEqual((host.written, host.prs, host.tags), ([], [], []))
 
     def test_a_dry_run_lists_every_step(self):
         ctx = self.releaser(Host()).release("patch", dry_run=True)
