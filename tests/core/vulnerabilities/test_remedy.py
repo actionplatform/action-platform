@@ -11,6 +11,7 @@ from action_platform.core.vulnerabilities.remedy import (
     Remedy,
     Vulnerable,
     bumps,
+    failure_reason,
     lock_command,
     manager_of,
     pin_requirements,
@@ -534,6 +535,83 @@ class RemedyTest(unittest.TestCase):
             json.loads((self.root / "web/package.json").read_text(encoding="utf-8")),
         )
         self.assertIn("kept a version below", result.left[0].reason)
+
+    def test_a_failed_install_reports_the_error_lines_not_the_log_pointer(self):
+        clone = self.root.resolve()
+        stderr = "\n".join(
+            [
+                "npm warn ERESOLVE overriding peer dependency",
+                "npm error Cannot read properties of null (reading 'edgesOut')",
+                f"npm error path {clone}/web/node_modules/vitest",
+                "npm error A complete log of this run can be found in: /home/app/.npm/_logs/2026-11-29T05_00_00_000Z-debug-0.log",
+            ]
+        )
+
+        def run(args, cwd):
+            return subprocess.CompletedProcess(args, 1, "", stderr)
+
+        result = Remedy(self.root, run).apply(self.group)
+        reason = result.left[0].reason
+
+        self.assertEqual(
+            reason,
+            "npm install failed: npm error Cannot read properties of null (reading 'edgesOut'); npm error path web/node_modules/vitest",
+        )
+        self.assertNotIn("/home/app", reason)
+        self.assertNotIn(str(clone), reason)
+
+
+class FailureReasonTest(unittest.TestCase):
+    def test_error_lines_win_over_the_rest(self):
+        lines = [
+            "npm warn deprecated glob@7",
+            "npm ERR! code ERESOLVE",
+            "npm ERR! ERESOLVE unable to resolve dependency tree",
+            "npm ERR! A complete log of this run can be found in:",
+            "npm ERR!     /root/.npm/_logs/debug-0.log",
+        ]
+
+        self.assertEqual(
+            failure_reason(lines, Path("/tmp/x")),
+            "npm ERR! code ERESOLVE; npm ERR! ERESOLVE unable to resolve dependency tree",
+        )
+
+    def test_the_last_lines_when_none_is_marked_as_an_error(self):
+        lines = [
+            "Resolved 10 packages",
+            "  × No solution found when resolving dependencies:",
+            "  ╰─▶ Because django>=5 requires python>=3.10, we can conclude it is unusable.",
+        ]
+
+        self.assertEqual(
+            failure_reason(lines, Path("/tmp/x")),
+            "Resolved 10 packages; × No solution found when resolving dependencies:; ╰─▶ Because django>=5 requires python>=3.10, we can conclude it is unusable.",
+        )
+
+    def test_worker_paths_are_hidden_and_ranges_and_urls_kept(self):
+        lines = [
+            "ERR_PNPM_FETCH_404 GET https://registry.npmjs.org/@scope%2Fapp: Not Found",
+            "error at /tmp/ap-security-fix-1/repo/web/package.json and ~/.cache/pnpm/x",
+            "error wanted vitest@~4.1.12 from @vitest/mocker",
+        ]
+
+        self.assertEqual(
+            failure_reason(lines, Path("/tmp/ap-security-fix-1/repo")),
+            "ERR_PNPM_FETCH_404 GET https://registry.npmjs.org/@scope%2Fapp: Not Found; error at web/package.json and <path>; error wanted vitest@~4.1.12 from @vitest/mocker",
+        )
+
+    def test_a_long_answer_keeps_its_end(self):
+        lines = [f"npm error line {i} " + "x" * 200 for i in range(30)]
+        text = failure_reason(lines, Path("/tmp/x"))
+
+        self.assertLessEqual(len(text), 1500)
+        self.assertTrue(text.startswith("…"))
+        self.assertTrue(text.endswith("line 29 " + "x" * 200))
+
+    def test_nothing_said_answers_empty(self):
+        lines = ["", "npm error A complete log of this run can be found in: x"]
+
+        self.assertEqual(failure_reason(lines, Path("/tmp/x")), "")
 
 
 class PnpmWorkspaceTest(unittest.TestCase):

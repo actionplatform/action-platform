@@ -250,6 +250,33 @@ class FixJobTest(FixCase):
         )
         self.assertEqual(len(self.code_host.opened), 1)
 
+    def test_a_failed_install_answers_the_package_manager_error(self):
+        def failing(args, cwd):
+            self.runs.append((args, cwd))
+
+            return subprocess.CompletedProcess(
+                args,
+                1,
+                "",
+                "npm error Cannot read properties of null (reading 'edgesOut')\n"
+                f"npm error path {cwd}/node_modules/vitest\n"
+                "npm error A complete log of this run can be found in: /home/app/.npm/_logs/x-debug-0.log\n",
+            )
+
+        self.npm = failing
+        self.scan()
+
+        result = self.fix()
+        reasons = {x["reason"] for x in result["left"]}
+
+        self.assertEqual(result["skipped"], "no file changed")
+        self.assertEqual(
+            reasons,
+            {
+                "npm install failed: npm error Cannot read properties of null (reading 'edgesOut'); npm error path node_modules/vitest"
+            },
+        )
+
     def test_branches_from_develop_when_the_repository_has_it(self):
         git(self.repo, "branch", "develop", "main")
         self.branches["develop"] = "y"

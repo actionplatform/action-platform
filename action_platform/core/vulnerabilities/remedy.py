@@ -106,6 +106,17 @@ _PIN = re.compile(
     r"^(\s*)([A-Za-z0-9][A-Za-z0-9._-]*)(\s*\[[^\]]*\])?(\s*===?\s*)([^\s;\\#,]+)"
 )
 
+_LOG_POINTER = re.compile(
+    r"complete log of this run|verbose log|log files were not written|/_logs/",
+    re.IGNORECASE,
+)
+_ERROR_LINE = re.compile(r"npm (error|ERR!)|ERR_PNPM_\w+|\berror\b", re.IGNORECASE)
+_WORKER_PATH = re.compile(
+    r"(?<![\w/:.@-])(?:~/|/(?:home|root|tmp|var|private|Users|opt|app|srv|workspace)\b)[^\s'\"`:,;()]*"
+)
+REASON_LINES = 12
+REASON_CHARS = 1500
+
 Runner = Callable[[list[str], Path], "subprocess.CompletedProcess[str]"]
 log = logging.getLogger(__name__)
 
@@ -888,6 +899,25 @@ def align_parents(
     return out, covered
 
 
+def _without_paths(line: str, root: Path) -> str:
+    for base in dict.fromkeys((str(root.resolve()), str(root))):
+        line = line.replace(base + "/", "").replace(base, ".")
+
+    return _WORKER_PATH.sub("<path>", line)
+
+
+def failure_reason(lines: Sequence[str], root: Path) -> str:
+    """What a package manager said when it failed: its error lines (the last lines when none is marked as one), without the pointer to its log file and without the paths of the machine it ran on."""
+    said = [
+        line.strip() for line in lines if line.strip() and not _LOG_POINTER.search(line)
+    ]
+    errors = [line for line in said if _ERROR_LINE.search(line)]
+    kept = list(dict.fromkeys(_without_paths(x, root) for x in (errors or said)))
+    text = "; ".join(kept[-REASON_LINES:])
+
+    return text if len(text) <= REASON_CHARS else "…" + text[-REASON_CHARS + 1 :]
+
+
 def run_tool(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
     """`args` in `cwd` with only the environment a package manager needs: no worker secret reaches it."""
     env = {k: os.environ[k] for k in SAFE_ENV if k in os.environ} | TOOL_ENV
@@ -1180,8 +1210,9 @@ class Remedy:
             emit(line)
 
         shown = command[2:] if command[0] == "npx" else command
+        why = failure_reason(lines, self.root) or f"exit {done.returncode}"
 
-        return f"{' '.join(shown[:2])} failed: {lines[-1].strip() if lines else f'exit {done.returncode}'}"
+        return f"{' '.join(shown[:2])} failed: {why}"
 
     def _restore(self, before: dict[str, str | None]) -> None:
         for path, text in before.items():
