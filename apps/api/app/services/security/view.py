@@ -321,6 +321,7 @@ class SecurityView:
             "summary": sample.summary,
             "direct": any(r.direct for r in rows),
             "scope": scope_of(rows),
+            "fix_engines": _fix_engines(rows),
             "fixed_in": group.fixed_in,
             "in_production": any(self._in_production(r, production) for r in rows),
             "first_seen": group.first_seen,
@@ -518,6 +519,24 @@ class SecurityView:
     def revoke(self, project: Project, vuln_id: str, app_id: str | None) -> None:
         if not self.store.revoke(project.id, vuln_id, app_id):
             raise NotFound("no accepted risk for this vulnerability")
+
+
+def _fix_engines(rows: Sequence[VulnerabilityFinding]) -> dict[str, dict[str, str]]:
+    out: dict[str, dict[str, str]] = {}
+
+    for row in rows:
+        if not row.fix or not row.fix_engines:
+            continue
+
+        try:
+            value = json.loads(row.fix_engines)
+        except ValueError:
+            continue
+
+        if isinstance(value, dict):
+            out[row.fix] = value
+
+    return out
 
 
 def scope_of(rows: Sequence[VulnerabilityFinding]) -> str:

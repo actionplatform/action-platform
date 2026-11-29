@@ -60,6 +60,7 @@ class Seen:
     fix: str | None
     references: tuple[str, ...]
     dev: bool | None = None
+    fix_engines: dict[str, str] | None = None
 
     @property
     def key(self) -> tuple[str, str, str, str]:
@@ -127,6 +128,9 @@ class SecurityStore:
             row.manifest = found.manifest
             row.direct = found.direct
             row.dev = found.dev
+            row.fix_engines = (
+                json.dumps(found.fix_engines) if found.fix_engines is not None else None
+            )
             row.dep_path = json.dumps(list(found.path or ()))
             row.osv_id = found.osv_id
             row.aliases = json.dumps(list(found.aliases))
@@ -176,6 +180,26 @@ class SecurityStore:
         if toolchains is not None:
             row.toolchain = json.dumps([t.as_dict() for t in toolchains])
         row.error = error
+
+    def fix_engines(self, app_id: str) -> dict[tuple[str, str], dict[str, str]]:
+        """The `engines` kept per (package, fixed version) on the app's rows."""
+        out: dict[tuple[str, str], dict[str, str]] = {}
+
+        for row in self.db.scalars(
+            select(VulnerabilityFinding).where(
+                VulnerabilityFinding.app_id == app_id,
+                VulnerabilityFinding.fix_engines.is_not(None),
+            )
+        ):
+            try:
+                value = json.loads(row.fix_engines or "")
+            except ValueError:
+                continue
+
+            if row.fix and isinstance(value, dict):
+                out[(row.package, row.fix)] = value
+
+        return out
 
     def toolchains(self, scan: SecurityScan | None) -> list[Toolchain]:
         try:

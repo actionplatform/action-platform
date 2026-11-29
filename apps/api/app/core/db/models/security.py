@@ -71,6 +71,7 @@ class VulnerabilityFinding(Base):
     severity: Mapped[str] = mapped_column(SHORT, nullable=False)
     score: Mapped[float | None] = mapped_column(Float)
     fix: Mapped[str | None] = mapped_column(SHORT)
+    fix_engines: Mapped[str | None] = mapped_column(Text)
     references: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     first_seen_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
