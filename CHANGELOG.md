@@ -1,3 +1,26 @@
+## v0.57.0 — 2026-11-29
+
+### Features
+- **cli:** `python -m action_platform` runs the CLI, so it works on Windows without the `.exe` (#1311)
+- **gitflow:** the git hooks are a POSIX `sh` shim over `python -m action_platform hook`, so they run the same on Windows, macOS and Linux (#1314)
+- **observability:** INFO logs go to Sentry and the environment passes through the compose files
+
+### Fixes
+- **cli:** the console is UTF-8 on Windows and log records go to stderr (#1311)
+- **rollout:** an operation tells when a step left the new version serving alone, so a first deploy is told from a redeploy (#1327)
+- **observability:** the Dokploy template is rebuilt and the default logging integration is kept
+
+### Build
+- **mcp:** `mcp` is a regular dependency and the `[mcp]` extra is empty (#1311)
+
+### CI
+- **windows:** lib tests on Windows and macOS, and the CLI smoke and MCP stdio handshake on every OS (#1313)
+
+### Documentation
+- **mcp:** 26 local and 106 remote tools, and the remote families (#1325)
+- **gitflow:** the hooks are sh shims over `python -m action_platform hook` (#1314)
+- **install:** every install includes the MCP server, no `[mcp]` extra needed (#1333)
+
 ## v0.56.0 — 2026-11-29
 
 ### Features
