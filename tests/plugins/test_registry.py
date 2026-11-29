@@ -286,6 +286,45 @@ class PlainOverlayTest(TempCase):
             'target = "plain"', (project / "platform.toml").read_text(encoding="utf-8")
         )
 
+    def test_the_docker_overlay_records_the_image_and_its_workflow(self):
+        import tomllib
+
+        from action_platform.core.scaffold.catalog import Cloud
+        from action_platform.core.scaffold.scaffolder import apply_cloud
+
+        root = Path(self.tmp_path) / "overlays"
+        (root / "cloud" / "docker").mkdir(parents=True)
+        (root / "cloud" / "docker" / "Dockerfile").write_text(
+            "FROM scratch\n", encoding="utf-8"
+        )
+        project = Path(self.tmp_path) / "proj"
+        project.mkdir()
+        (project / "platform.toml").write_text(
+            '[project]\nname = "proj"\ntype = "web"\nci = "github"\nlanguage = "php"\n\n'
+            '[source_host]\nkind = "github"\nrepo = "acme/proj"\n\n'
+            '[deploy]\ntarget = "aws/lambda"\n',
+            encoding="utf-8",
+        )
+
+        apply_cloud(root, Cloud("docker", root=root), project)
+
+        deploy = tomllib.loads((project / "platform.toml").read_text(encoding="utf-8"))[
+            "deploy"
+        ]
+        self.assertEqual(
+            deploy["targets"],
+            [
+                {
+                    "name": "docker",
+                    "kind": "docker",
+                    "run_by": "github_actions",
+                    "image": "ghcr.io/acme/proj",
+                    "workflow": "deploy.yml",
+                    "overlay": True,
+                }
+            ],
+        )
+
     def test_an_overlay_can_leave_the_deploy_table_alone(self):
         from action_platform.core.scaffold.catalog import Cloud
         from action_platform.core.scaffold.scaffolder import apply_cloud
