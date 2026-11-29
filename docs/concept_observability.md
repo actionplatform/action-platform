@@ -31,7 +31,7 @@ Workers write a heartbeat (table `worker`: name, kinds, host, started, last seen
 
 `send_default_pii` / `sendDefaultPii` are off: no IPs, cookies, headers or user identifiers. Code-host tokens never enter a request body that Sentry could see — they travel in the `credentials` field of API requests, which the SDK does not capture.
 
-The environment defaults to `production`; set `AP_SENTRY_ENVIRONMENT` / `SENTRY_ENVIRONMENT` to tell another instance apart (an instance that is not the cloud, such as Stackin, reports as `stackin`). With the compose files and Dokploy, `AP_SENTRY_ENVIRONMENT` in `.env` reaches the api, worker, worker-sync and web.
+The environment defaults to `production`; set `AP_SENTRY_ENVIRONMENT` / `SENTRY_ENVIRONMENT` to tell staging apart. With the compose files and Dokploy, `AP_SENTRY_ENVIRONMENT` in `.env` reaches the api, worker, worker-sync and web.
 
 ## Web and CLI details
 
