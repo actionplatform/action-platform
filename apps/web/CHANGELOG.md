@@ -1,3 +1,11 @@
+## v0.60.0 — 2026-11-29
+
+### Features
+- **web:** Fix with AI CI mode run timeline, the Settings → AI mode selector and the reasons it is unavailable (#1185, #1203)
+
+### Bug Fixes
+- **web:** wrap the Pipelines filters inside the card header on mobile (#1199, #1201)
+
 ## v0.59.0 — 2026-11-29
 
 ### Bug Fixes
