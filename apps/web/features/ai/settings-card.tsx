@@ -81,6 +81,16 @@ export function AiSettingsCard({ initial, canManage }: { initial: AiSettingsRow 
           This month: <span className="text-foreground">{number.format(view.usage.total)}</span> tokens in {number.format(view.usage.calls)} call{view.usage.calls === 1 ? "" : "s"}
           {view.monthly_token_limit ? <> of {number.format(view.monthly_token_limit)}</> : null}.
         </p>
+        {view.sandbox && (
+          <p className="text-[13px] text-secondary">
+            Fix with AI sandbox:{" "}
+            {view.sandbox.status === "ready" ? (
+              <span className="text-foreground">Ready{view.sandbox.isolation && ` · ${view.sandbox.isolation}`}</span>
+            ) : (
+              <span className="text-foreground">Unavailable — {view.sandbox.reason}. The Fix with AI buttons stay hidden until a worker&apos;s sandbox is ready.</span>
+            )}
+          </p>
+        )}
         {error && <p role="alert" className="text-[13px] text-status-bad">{error}</p>}
       </PanelBody>
     </Panel>

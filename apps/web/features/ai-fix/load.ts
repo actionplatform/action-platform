@@ -2,7 +2,8 @@ import { v1 } from "@/lib/v1";
 
 export async function aiAvailable(): Promise<boolean> {
   try {
-    return (await v1.aiSettings()).available;
+    const settings = await v1.aiSettings();
+    return settings.available && settings.sandbox?.status === "ready";
   } catch {
     return false;
   }
