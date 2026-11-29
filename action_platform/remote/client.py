@@ -41,6 +41,7 @@ from action_platform.remote.resources import (
     JobsAPI,
     MatrixAPI,
     ProtectionAPI,
+    ReleaseNotesAPI,
     SecurityAPI,
 )
 from action_platform.remote.resources.base import (
@@ -146,6 +147,7 @@ class Remote(
     ProtectionAPI,
     SecurityAPI,
     AiFixAPI,
+    ReleaseNotesAPI,
     ConnectionsAPI,
     AdoptionAPI,
     AiAPI,

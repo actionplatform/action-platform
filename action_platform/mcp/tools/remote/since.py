@@ -88,6 +88,7 @@ SINCE: dict[str, str] = {
     "recheck_readiness": "0.34.0",
     "record_deployment": "0.19.0",
     "release": "0.3.0",
+    "release_notes": "0.50.0",
     "release_readiness": "0.34.0",
     "remove_app": "0.3.0",
     "remove_member": "0.34.0",

@@ -136,6 +136,10 @@ from action_platform.remote.schemas.protection import (
     ProtectionRule,
     ProtectionState,
 )
+from action_platform.remote.schemas.release_notes import (
+    ReleaseNotes,
+    ReleaseNotesDropped,
+)
 from action_platform.remote.schemas.security import (
     AcceptedRiskView,
     AppProduction,
@@ -166,6 +170,8 @@ __all__ = [
     "AppSecurityList",
     "FixPullRequest",
     "ProjectSecurity",
+    "ReleaseNotes",
+    "ReleaseNotesDropped",
     "SecurityFilters",
     "SecurityFixQueued",
     "SecurityRef",
