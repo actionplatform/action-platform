@@ -36,6 +36,16 @@ CI_FILES = {
 }
 
 
+GITATTRIBUTES_FILE = ".gitattributes"
+
+BINARY_EXTENSIONS = (
+    "png jpg jpeg gif ico webp pdf zip gz tgz jar woff woff2 ttf otf eot".split()
+)
+
+GITATTRIBUTES = "* text=auto eol=lf\n\n" + "".join(
+    f"*.{ext} binary\n" for ext in BINARY_EXTENSIONS
+)
+
 JENKINS_STAGES = """library identifier: 'ci-jenkins@v1',
         retriever: modernSCM([$class: 'GitSCMSource',
                               remote: 'https://github.com/actionplatform/ci-jenkins.git'])
@@ -100,7 +110,7 @@ class Plan:
 
 @slot("installer")
 class Installer:
-    """Bring an existing repository onto the platform: platform.toml, LAST_VERSION, AGENTS.md, the quality config and CI files borrowed from the closest template, the git hooks. `plan()` says what would happen; `apply()` does it."""
+    """Bring an existing repository onto the platform: platform.toml, LAST_VERSION, AGENTS.md, .gitattributes, the quality config and CI files borrowed from the closest template, the git hooks. `plan()` says what would happen; `apply()` does it."""
 
     def __init__(
         self,
@@ -177,6 +187,7 @@ class Installer:
         )
         self._seed(plan, dry_run)
         _write(plan, "AGENTS.md", AGENTS, dry_run)
+        _write(plan, GITATTRIBUTES_FILE, GITATTRIBUTES, dry_run)
 
         if language:
             _copy_tree(plan, source / ".code_quality", ".code_quality", dry_run)
