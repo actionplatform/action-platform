@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { type Dashboard, dashboardOf, type Insights, insightsOf } from "@/lib/insights";
 import { failed } from "@/lib/result";
+import { isAdmin } from "@/lib/permissions";
 import { requireOrg } from "@/lib/session";
 import { v1 } from "@/lib/v1";
 import { DASHBOARD_TABS, DashboardError, DashboardView, dashboardTabOf, defaultTab, InsightsTabs, ManagementView, pageOf, PeriodPicker, periodOf, ViewerZone, ZONE_COOKIE } from "@/features/insights";
@@ -29,7 +30,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const query = await searchParams;
   const { session, org } = await requireOrg();
   const first = session.user.name.trim().split(/\s+/)[0] || session.user.name;
-  const me = query.tab ? null : await v1.me().catch(() => null);
+  const me = query.tab || isAdmin(session.role) ? null : await v1.me().catch(() => null);
   const tab = dashboardTabOf(query.tab, defaultTab(session.role, (me?.teams ?? []).map((t) => t.role)));
   const period = periodOf(query.period);
   const zone = (await cookies()).get(ZONE_COOKIE)?.value;
