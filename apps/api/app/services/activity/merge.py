@@ -15,6 +15,10 @@ from app.schemas import MergeRequest, SourceCredentials
 from app.services.workspace.host import host_refs
 
 
+class PullRequestMoved(Conflict):
+    pass
+
+
 class MergeService:
     def __init__(self, registry: Registry, configs: ConfigStore | None = None) -> None:
         self.registry = registry
@@ -70,7 +74,14 @@ class MergeService:
             repo,
         )
 
-    def merge(self, id: str, body: MergeRequest) -> dict:
+    def merge(
+        self,
+        id: str,
+        body: MergeRequest,
+        sha: str | None = None,
+        base: str | None = None,
+    ) -> dict:
+        """`sha` and `base`, when given, are the head commit and the target the merge may land; a pull request that moved off them is refused with `PullRequestMoved`."""
         found, host, repo = self.plan(id, body.number, body.credentials)
         result = {
             **asdict(found),
@@ -86,6 +97,16 @@ class MergeService:
         if not found.ok:
             raise Conflict(
                 f"#{found.number} cannot be merged: " + "; ".join(found.problems)
+            )
+
+        if sha and found.sha != sha:
+            raise PullRequestMoved(
+                f"the head of #{found.number} is {found.sha[:7]} now, not {sha[:7]}"
+            )
+
+        if base and found.base != base:
+            raise PullRequestMoved(
+                f"#{found.number} targets {found.base} now, not {base}"
             )
 
         ref = host.merge_pull_request(repo, found.number, found.method, found.sha)

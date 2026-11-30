@@ -338,6 +338,10 @@ class ApprovalRequests:
 
         return service.resolve_on(held.organization_id, held.team_id, rule)
 
+    def pull_base(self, app_id: str, number: int) -> str | None:
+        with self.database.session() as db:
+            return RequestStore(db).pull_base(app_id, number)
+
     def track(self, request_id: str, job_id: str) -> None:
         with self.database.session() as db:
             row = RequestStore(db).lock(request_id)
