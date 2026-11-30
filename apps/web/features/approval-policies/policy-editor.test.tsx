@@ -63,6 +63,14 @@ describe("PolicyEditor", () => {
     expect(screen.getByRole("switch", { name: "Require approval: Deploy to critical scopes" })).toHaveAttribute("aria-checked", "true");
   });
 
+  it("keeps a group open while the rule it previews is edited", () => {
+    render(<PolicyEditor policy={policyOf()} preview={[previewOf(), previewOf({ project_id: "p2", project_name: "ops" })]} projects={projects} people={people} project={null} />);
+    const critical = row("Deploy to critical scopes");
+    fireEvent.click(critical.getByRole("button", { name: "2 projects · 1 eligible approver: Fernando" }));
+    fireEvent.click(critical.getByRole("button", { name: "More approvals" }));
+    expect(critical.getByRole("button", { name: /2 projects · 1 eligible approver: Fernando · 1 warning/ })).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("recomputes the preview of an unsaved change and saves it", async () => {
     savePolicies.mockImplementation(async (_p, change) => ({ ok: true, data: { ...policyOf(), actions: policyOf().actions.map((a) => ({ ...a, ...change.actions.find((c: { action: string }) => c.action === a.action) })) } }));
     render(<PolicyEditor policy={policyOf()} preview={[previewOf()]} projects={projects} people={people} project={null} />);

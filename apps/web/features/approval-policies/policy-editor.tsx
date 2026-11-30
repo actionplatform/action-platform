@@ -254,7 +254,7 @@ function Resolved({ groups }: { groups: ResolutionGroup[] }) {
   if (groups.length === 0) return <p className="text-xs text-secondary">No project you reach follows this policy, so it resolves to nobody yet.</p>;
   return (
     <ul className="divide-y divide-border-subtle rounded-md border border-border-subtle">
-      {groups.map((g) => <Group key={g.key} group={g} />)}
+      {groups.map((g) => <Group key={g.projects[0].id} group={g} />)}
     </ul>
   );
 }

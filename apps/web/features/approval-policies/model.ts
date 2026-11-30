@@ -148,7 +148,6 @@ export function soleText(resolution: Resolution): string | null {
 }
 
 export type ResolutionGroup = {
-  key: string;
   projects: { id: string; name: string }[];
   resolution: Resolution;
   summary: string;
@@ -181,10 +180,9 @@ export function groupResolutions(resolved: ProjectResolution[]): ResolutionGroup
     group.projects.push({ id: projectId, name: projectName });
     groups.set(key, group);
   }
-  return [...groups.entries()].map(([key, { projects, resolution }]) => {
+  return [...groups.values()].map(({ projects, resolution }) => {
     const problems = resolution.warnings.filter((w) => w.code !== "escalated" && w.code !== "required_exceeds");
     return {
-      key,
       projects,
       resolution,
       summary: groupSummary(projects.length, resolution),
