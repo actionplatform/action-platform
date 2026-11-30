@@ -11,7 +11,7 @@ const TONE: Record<string, "success" | "warning" | "danger" | "info" | "neutral"
 
 const link = "text-[13px] text-secondary hover:text-foreground focus-visible:outline-none focus-visible:text-foreground";
 
-export function EnvironmentsPanel({ environments, history, base, canAddScope }: { environments: Environment[]; history: boolean; base: string; canAddScope: boolean }) {
+export function EnvironmentsPanel({ environments, history, capped = false, base, canAddScope }: { environments: Environment[]; history: boolean; capped?: boolean; base: string; canAddScope: boolean }) {
   return (
     <Panel>
       <PanelHeader title="Environments" aside={<Link href={`${base}/scopes`} className={link}>Scopes</Link>} />
@@ -30,7 +30,7 @@ export function EnvironmentsPanel({ environments, history, base, canAddScope }: 
             <span>Last deployment</span>
           </div>
           <ul className="divide-y divide-border-subtle">
-            {environments.map((e) => <Row key={e.name} env={e} history={history} base={base} />)}
+            {environments.map((e) => <Row key={e.name} env={e} history={history} capped={capped} base={base} />)}
           </ul>
         </>
       )}
@@ -39,7 +39,7 @@ export function EnvironmentsPanel({ environments, history, base, canAddScope }: 
   );
 }
 
-function Row({ env, history, base }: { env: Environment; history: boolean; base: string }) {
+function Row({ env, history, capped, base }: { env: Environment; history: boolean; capped: boolean; base: string }) {
   return (
     <li className="grid grid-cols-1 gap-2 px-4 py-3 text-sm md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1.2fr)] md:items-center md:gap-4">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -52,7 +52,7 @@ function Row({ env, history, base }: { env: Environment; history: boolean; base:
         {!history ? (
           <span className="text-muted-foreground">—</span>
         ) : env.running.length === 0 ? (
-          <span className="text-secondary">Not deployed</span>
+          <span className="text-secondary">{capped ? "Not in recent history" : "Not deployed"}</span>
         ) : (
           <ul className="min-w-0 space-y-0.5">
             {env.running.map((r) => (
@@ -77,7 +77,7 @@ function Row({ env, history, base }: { env: Environment; history: boolean; base:
             {env.last.at && <span className="text-[13px] text-secondary tabular-nums" suppressHydrationWarning>{relativeTime(env.last.at)}</span>}
           </>
         ) : (
-          <span className="text-muted-foreground">{history ? "None" : "—"}</span>
+          <span className="text-muted-foreground">{history && !capped ? "None" : "—"}</span>
         )}
       </div>
     </li>

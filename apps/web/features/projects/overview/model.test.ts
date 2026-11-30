@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DashboardEvent } from "@/lib/insights";
 import type { ApprovalPolicies, DeploymentRow, FreezeRow } from "@/lib/v1";
 import { dependenciesOf } from "../model";
-import { deployApprovalsOf, environmentsOf, freezesReaching, recentActivity } from "./model";
+import { deployApprovalsOf, environmentsOf, freezesReaching, recentActivity, wallClock } from "./model";
 
 const scope = (name: string, criticality = "high") => ({ id: name, name, kind: "web", criticality, created_at: "2026-01-01T00:00:00Z" });
 
@@ -76,12 +76,21 @@ describe("freezesReaching", () => {
 
   it("keeps organization-wide, project and app freezes that reach the app", () => {
     const rows = [freeze({ id: "org" }), freeze({ id: "project", project_id: "p1" }), freeze({ id: "app", project_id: "p1", app_ids: ["a1"] })];
-    expect(freezesReaching(rows, "p1", "a1").map((f) => f.id)).toEqual(["org", "project", "app"]);
+    expect(freezesReaching(rows, "p1", "a1", "2026-12-01T00:00").map((f) => f.id)).toEqual(["org", "project", "app"]);
   });
 
   it("drops disabled freezes, other projects and other apps", () => {
     const rows = [freeze({ id: "off", enabled: false }), freeze({ id: "other", project_id: "p2" }), freeze({ id: "sibling", project_id: "p1", app_ids: ["a2"] })];
-    expect(freezesReaching(rows, "p1", "a1")).toEqual([]);
+    expect(freezesReaching(rows, "p1", "a1", "2026-12-01T00:00")).toEqual([]);
+  });
+
+  it("drops one-off freezes that already ended and keeps weekly ones", () => {
+    const rows = [freeze({ id: "past", ends_at: "2026-11-01T00:00" }), freeze({ id: "weekly", repeat: "weekly", ends_at: "2026-01-05T08:00" }), freeze({ id: "next", ends_at: "2026-12-27T00:00" })];
+    expect(freezesReaching(rows, "p1", "a1", "2026-12-01T00:00").map((f) => f.id)).toEqual(["weekly", "next"]);
+  });
+
+  it("reads the wall clock in the organization's zone", () => {
+    expect(wallClock(new Date("2026-12-01T02:30:00Z"), "America/Sao_Paulo")).toBe("2026-11-30T23:30");
   });
 });
 

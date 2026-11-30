@@ -30,7 +30,7 @@ function Check_({ icon: Icon, label, value }: { icon: LucideIcon; label: string;
   );
 }
 
-export function HealthCard({ view, footer, sync }: { view: AppView; footer?: ReactNode; sync?: ReactNode }) {
+export function HealthCard({ view, sync }: { view: AppView; sync?: ReactNode }) {
   const status = statusOf(view);
   const behind = view.health.behind ?? [];
   const tone = status === "ready" ? "ok" : status === "blocked" || status === "warning" ? "inverse" : "neutral";
@@ -67,7 +67,6 @@ export function HealthCard({ view, footer, sync }: { view: AppView; footer?: Rea
           {sync}
         </div>
       )}
-      {footer}
       <div className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground">Last check completed on <span className="font-mono">{view.branch || "—"}</span></div>
     </Panel>
   );

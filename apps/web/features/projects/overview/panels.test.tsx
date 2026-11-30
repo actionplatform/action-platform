@@ -31,6 +31,12 @@ describe("EnvironmentsPanel", () => {
     expect(screen.queryByRole("link", { name: "Add a scope" })).not.toBeInTheDocument();
   });
 
+  it("does not claim a scope is undeployed when the history is capped", () => {
+    render(<EnvironmentsPanel environments={[staging]} history capped base={base} canAddScope={false} />);
+    expect(screen.queryByText("Not deployed")).not.toBeInTheDocument();
+    expect(screen.getByText("Not in recent history")).toBeInTheDocument();
+  });
+
   it("does not claim a scope is undeployed when the history failed to load", () => {
     render(<EnvironmentsPanel environments={[staging]} history={false} base={base} canAddScope={false} />);
     expect(screen.queryByText("Not deployed")).not.toBeInTheDocument();
@@ -59,16 +65,17 @@ describe("ReadinessPanel", () => {
   const active = { enforce: true, source: "app", organization_default: false, branches: ["main"], state: { host: "github", active: true, branches: ["main"], checks: [], rules: [{ rule: "r", label: "r", mode: "native", detail: "" }], drift: [] } } as Protection;
 
   it("shows protection, deploy approvals and the freezes that reach the app", () => {
-    render(<ReadinessPanel data={{ protection: active, approvals: [{ label: "Deploy to critical scopes", required: 2 }], freezes: [{ id: "f1", name: "Black Friday", starts_at: "2026-11-27T00:00", ends_at: "2026-11-30T00:00", repeat: "none", criticalities: ["critical"], app_ids: [], project_id: null, enabled: true, can_edit: false, created_at: "", updated_at: "" }] }} {...links} />);
+    render(<ReadinessPanel data={{ protection: active, approvals: [{ label: "Deploy to critical scopes", required: 2 }], freezes: { timezone: "America/Sao_Paulo", items: [{ id: "f1", name: "Black Friday", starts_at: "2026-11-27T00:00", ends_at: "2026-11-30T00:00", repeat: "none", criticalities: ["critical"], app_ids: [], project_id: null, enabled: true, can_edit: false, created_at: "", updated_at: "" }] } }} {...links} />);
     expect(screen.getByText("Active")).toBeInTheDocument();
     expect(screen.getByText("Deploy to critical scopes")).toBeInTheDocument();
     expect(screen.getByText("· 2 approvals")).toBeInTheDocument();
     expect(screen.getByText("Black Friday")).toBeInTheDocument();
+    expect(screen.getByText("America/Sao_Paulo")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Policies" })).toHaveAttribute("href", "/policies?project=p1");
   });
 
   it("says when nothing is required or frozen", () => {
-    render(<ReadinessPanel data={{ protection: active, approvals: [], freezes: [] }} {...links} />);
+    render(<ReadinessPanel data={{ protection: active, approvals: [], freezes: { timezone: "UTC", items: [] } }} {...links} />);
     expect(screen.getByText("Not required")).toBeInTheDocument();
     expect(screen.getByText("None reach this app")).toBeInTheDocument();
   });

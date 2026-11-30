@@ -27,7 +27,7 @@ function Item({ icon: Icon, label, aside, children }: { icon: LucideIcon; label:
   );
 }
 
-export type ReadinessData = { protection: Protection | null; approvals: DeployApproval[] | null; freezes: FreezeRow[] | null };
+export type ReadinessData = { protection: Protection | null; approvals: DeployApproval[] | null; freezes: { items: FreezeRow[]; timezone: string } | null };
 
 export function ReadinessPanel({ data, settingsHref, policiesHref, calendarHref }: { data: ReadinessData; settingsHref: string; policiesHref: string; calendarHref: string }) {
   const protection = summaryOf(data.protection);
@@ -52,14 +52,14 @@ export function ReadinessPanel({ data, settingsHref, policiesHref, calendarHref 
         )}
         {data.freezes && (
           <Item icon={CalendarOff} label="Freeze windows" aside={<Link href={calendarHref} className={linkClass}>Calendar</Link>}>
-            {data.freezes.length === 0 ? (
+            {data.freezes.items.length === 0 ? (
               <span className="text-secondary">None reach this app</span>
             ) : (
               <ul className="space-y-1.5">
-                {data.freezes.map((f) => (
+                {data.freezes.items.map((f) => (
                   <li key={f.id} className="min-w-0">
                     <div className="break-words">{f.name}</div>
-                    <div className="font-mono text-xs text-secondary">{freezeWhen(f)}</div>
+                    <div className="font-mono text-xs text-secondary">{freezeWhen(f)} <span className="text-muted-foreground">{data.freezes?.timezone}</span></div>
                     <div className="text-xs text-muted-foreground">{f.criticalities.join(", ")} scopes</div>
                   </li>
                 ))}
