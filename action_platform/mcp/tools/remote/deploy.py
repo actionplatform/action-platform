@@ -72,8 +72,8 @@ def register(mcp: Any, remote: Remote) -> None:
         name: ScopeName,
         criticality: Criticality | None = None,
         kind: ScopeKind | None = None,
-    ) -> schemas.Scopes:
-        """Change a scope's criticality or kind; what is not given stays. Changing the criticality needs project.manage, the kind alone app.release. Raising the criticality narrows what the scope takes (medium and above refuse candidates). Show the change and ask first."""
+    ) -> schemas.Scopes | schemas.ApprovalHeld:
+        """Change a scope's criticality or kind; what is not given stays. Changing the criticality needs project.manage, the kind alone app.release. Raising the criticality narrows what the scope takes (medium and above refuse candidates). Show the change and ask first. When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (list_approvals, decide_approval)."""
         project, app = app_in_project(remote, id)
         organization = org_of(project)
         current = next(
@@ -101,8 +101,10 @@ def register(mcp: Any, remote: Remote) -> None:
         )
 
     @tool(mcp, annotations=DESTRUCTIVE)
-    def delete_scope(id: AppId, name: ScopeName) -> schemas.Scopes:
-        """Delete a scope, so deploy no longer accepts it; refused while a deploy to it is running. Needs project.manage. Ask first."""
+    def delete_scope(
+        id: AppId, name: ScopeName
+    ) -> schemas.Scopes | schemas.ApprovalHeld:
+        """Delete a scope, so deploy no longer accepts it; refused while a deploy to it is running. Needs project.manage. Ask first. When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (list_approvals, decide_approval)."""
         project, app = app_in_project(remote, id)
 
         return remote.delete_scope(project.id, app.id, name, org_of(project))
@@ -168,8 +170,8 @@ def register(mcp: Any, remote: Remote) -> None:
             ScopeKind | None,
             Field(description="Default: the kind of the app's project type"),
         ] = None,
-    ) -> schemas.Scopes:
-        """Create a scope for the app (needs project.manage). Show the user what will exist before calling."""
+    ) -> schemas.Scopes | schemas.ApprovalHeld:
+        """Create a scope for the app (needs project.manage). Show the user what will exist before calling. When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (list_approvals, decide_approval)."""
         project, app = app_in_project(remote, id)
         body = {"name": name, "criticality": criticality}
 

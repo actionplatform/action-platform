@@ -7,6 +7,13 @@ from typing import Any
 from action_platform.remote.schemas.base import Open, UtcDateTime
 
 
+class ApprovalHeld(Open):
+    """A call the approval policy holds: nothing ran yet; it runs once `approval` is approved (list_approvals, decide_approval)."""
+
+    approval: str
+    message: str
+
+
 class ApprovalApprover(Open):
     user_id: str
     name: str

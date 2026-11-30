@@ -36,7 +36,7 @@ def register(mcp: Any, remote: Remote) -> None:
         ] = None,
         organization: OrgId = None,
     ) -> schemas.Approvals:
-        """The approval requests the caller may decide or made: a deploy or rollback the scope's policy holds until the people it resolves to (team roles or members of the team owning the project; the organization's owners and admins for a project with no team) approve it. Each says who may decide, how many approvals it needs, when it expires, and what its approvers were shown (release, readiness, the deploy's dry run). `can_decide` and `why_not` answer for the caller; `counts.to_decide` is what waits for them."""
+        """The approval requests the caller may decide or made: a deploy, rollback, release, merge to the default branch, team membership change or app settings change the policy holds until the people it resolves to (team roles or members of the team owning the project, or of the team a change is about; the organization's owners and admins for a project with no team) approve it. Each says who may decide, how many approvals it needs, when it expires, and what its approvers were shown (`snapshot`: release, readiness and dry run of a deploy; branch, commit and next version of a release; number and head of a pull request; `before` and `after` of a change). `can_decide` and `why_not` answer for the caller; `counts.to_decide` is what waits for them."""
         project_id = None
 
         if project is not None:
@@ -60,7 +60,7 @@ def register(mcp: Any, remote: Remote) -> None:
         ] = None,
         organization: OrgId = None,
     ) -> schemas.ApprovalRequest:
-        """Approve or reject an approval request as the caller. Only the people the policy resolved to decide; the requester (an agent session counts as the person who owns it) cannot approve their own request while another approver exists. A request whose release, branch or readiness changed is cancelled instead, and an expired one runs nothing. Show the request (list_approvals) and ask the user before deciding."""
+        """Approve or reject an approval request as the caller. Only the people the policy resolved to decide; the requester (an agent session counts as the person who owns it) cannot approve their own request while another approver exists. A request whose release, branch, readiness, pull request head or changed value moved is cancelled instead, and an expired one runs nothing. Show the request (list_approvals) and ask the user before deciding."""
         if decision == "approve":
             return remote.approve(id, note, organization)
 

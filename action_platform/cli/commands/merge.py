@@ -30,6 +30,10 @@ def run(
     remote, _, row = _remote_app(app)
     answer = remote.merge_pr(row.registry_id, number, dry_run)
 
+    if isinstance(answer, JobQueued) and answer.approval:
+        console.print(f"#{number}: {escape(answer.message or answer.approval)}")
+        return
+
     if isinstance(answer, JobQueued):
         console.print(
             f"merge of #{number} is {answer.status}: action-platform jobs logs {answer.job} --follow"

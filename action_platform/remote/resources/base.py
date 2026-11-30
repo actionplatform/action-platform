@@ -8,6 +8,8 @@ from typing import Any
 
 from pydantic import TypeAdapter
 
+from action_platform.remote.schemas.approvals import ApprovalHeld
+
 JOB_FINISHED = ("done", "failed")
 JOB_POLL_SECONDS = 3.0
 JOB_WAIT_SECONDS = 900.0
@@ -31,6 +33,19 @@ def _adapter(kind: Any) -> TypeAdapter:
 def _as(kind: Any, payload: Any) -> Any:
     """The API's answer as the schema that describes it; a model names what is guaranteed and keeps the rest."""
     return _adapter(kind).validate_python(payload)
+
+
+def _held(payload: Any) -> Any:
+    """The answer of a call the approval policy held, as `ApprovalHeld`; None for any other answer."""
+    if isinstance(payload, dict) and payload.get("approval") and payload.get("message"):
+        return ApprovalHeld.model_validate(payload)
+
+    return None
+
+
+def _or_held(kind: Any, payload: Any) -> Any:
+    """The answer as `kind`, or as `ApprovalHeld` when the approval policy held the call."""
+    return _held(payload) or _as(kind, payload)
 
 
 class Resource:

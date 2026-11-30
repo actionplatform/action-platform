@@ -7,9 +7,12 @@ from typing import Any
 from action_platform.remote.resources.base import (
     Resource,
     _as,
+    _held,
+    _or_held,
     _segment,
 )
 from action_platform.remote.schemas import (
+    ApprovalHeld,
     Created,
     InvitationRow,
     MemberRow,
@@ -76,8 +79,8 @@ class DirectoryAPI(Resource):
         user_id: str,
         role: str = "developer",
         organization: str | None = None,
-    ) -> Ok:
-        return _as(
+    ) -> Ok | ApprovalHeld:
+        return _or_held(
             Ok,
             self._call(
                 "POST",
@@ -89,8 +92,8 @@ class DirectoryAPI(Resource):
 
     def set_team_member_role(
         self, team_id: str, user_id: str, role: str, organization: str | None = None
-    ) -> Ok:
-        return _as(
+    ) -> Ok | ApprovalHeld:
+        return _or_held(
             Ok,
             self._call(
                 "PUT",
@@ -105,8 +108,8 @@ class DirectoryAPI(Resource):
         project_id: str,
         team_id: str | None,
         organization: str | None = None,
-    ) -> Ok:
-        return _as(
+    ) -> Ok | ApprovalHeld:
+        return _or_held(
             Ok,
             self._call(
                 "PUT",
@@ -118,8 +121,13 @@ class DirectoryAPI(Resource):
 
     def remove_team_member(
         self, team_id: str, user_id: str, organization: str | None = None
-    ) -> None:
-        self._call("DELETE", f"teams/{team_id}/members/{user_id}", None, organization)
+    ) -> ApprovalHeld | None:
+        """None once the member is off the team; the held answer when the approval policy holds the change."""
+        return _held(
+            self._call(
+                "DELETE", f"teams/{team_id}/members/{user_id}", None, organization
+            )
+        )
 
     def remove_member(self, user_id: str, organization: str | None = None) -> None:
         self._call("DELETE", f"members/{user_id}", None, organization)

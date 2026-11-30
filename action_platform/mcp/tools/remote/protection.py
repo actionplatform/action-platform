@@ -35,8 +35,8 @@ def register(mcp: Any, remote: Remote) -> None:
                 description="true turns enforcement on for this app and queues a job that applies the rules (job_id; kept and reapplied when the host drifts), false off; null leaves the setting and queues a job that applies the rules once (job_id)"
             ),
         ] = None,
-    ) -> schemas.Protection:
-        """Apply the git-flow rules to the app's protected branches on the code host (needs app.configure): no direct push, force push or deletion, merges only through a pull request whose checks pass; only the platform's own account may push release commits. Changes who can push to the repository — ask first."""
+    ) -> schemas.Protection | schemas.ApprovalHeld:
+        """Apply the git-flow rules to the app's protected branches on the code host (needs app.configure): no direct push, force push or deletion, merges only through a pull request whose checks pass; only the platform's own account may push release commits. Changes who can push to the repository — ask first. When the approval policy holds app settings changes, setting `enforce` changes nothing yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once approved (list_approvals, decide_approval)."""
         project, app = app_in_project(remote, id)
         organization = org_of(project)
 
