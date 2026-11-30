@@ -53,7 +53,7 @@ export function ScopeForm({ projectId, appId, base, vocabulary, scope = null, ca
   return (
     <ActionForm
       title={editing ? `Edit scope ${scope!.name}` : "New scope"}
-      primary={{ label: editing ? "Save scope" : "Create scope", icon: editing ? Save : Target, onClick: save, disabled: !!blocker, busy: pending, busyLabel: "Saving…" }}
+      primary={{ label: editing ? "Save scope" : "Create scope", icon: editing ? Save : Target, onClick: save, disabled: !!blocker || !!held, busy: pending, busyLabel: "Saving…" }}
       blocker={error ? null : blocker}
       summary={[{ label: "Name", value: name || "—" }, { label: "Kind", value: kind }, { label: "Criticality", value: meta.label }, { label: "Accepts", value: ACCEPTS[criticality].join(", ") }]}
       alerts={error ? <RunAlert tone="danger" title="Could not save the scope" summary={summarize(error)} log={error} /> : held ? <HeldNotice held={held} /> : undefined}

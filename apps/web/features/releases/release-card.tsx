@@ -119,7 +119,7 @@ export function ReleaseCard({ view }: { view: AppView }) {
       summary={[{ label: "Current", value: current }, { label: "Next", value: next }, { label: "Tag", value: `${tagPrefix}${next}` }, { label: "Kind", value: stable ? "stable" : "pre-release (rc)" }]}
       alerts={
         <>
-          {held && <HeldNotice held={held} />}
+          {held && !action.error && <HeldNotice held={held} />}
           {action.step === "polling" && <Running label={held ? "Preparing the dry run for the approvers" : "Cutting the release"} detail={`${next} from ${branch}`} />}
           {action.job && <LiveLog jobId={action.job} live={action.step === "polling"} title="Release log" />}
           {action.result && !action.result.dry_run && <RunAlert tone="success" title={`Released ${action.result.next}`} summary={`Tag ${tagPrefix}${action.result.next} pushed and published from ${action.result.branch}.`} />}
