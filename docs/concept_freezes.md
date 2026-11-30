@@ -40,7 +40,7 @@ Where the web shows a freeze, it offers the way through it, to people who may de
 - a release's readiness: a scope the freeze holds for a hotfix release links **Request approval** to the deploy page with the release and the scope picked;
 - the app Overview, **Readiness**: a freeze that is on now reads **On now**, says which scopes are held and links **Request approval** to the deploy page.
 
-The MCP `deploy` and `rollback` tools take `reason`; their `409` (code `frozen`) names the same path.
+The MCP `deploy` and `rollback` tools take `reason`; their `409` (code `frozen`) names the same path. The CLI's `deploy` and `rollback` (`--reason`) and the local MCP server's `deploy` and `rollback` obey the freeze too on a [linked project](use_cli.md#on-a-linked-project): they run on the platform, so a freeze refuses them and a hotfix with a reason prints `waiting for approval: <id>`. An unlinked project (not logged in, or its git remote no app on the platform) deploys locally, with no freeze.
 
 ## Who manages freezes
 

@@ -10,8 +10,9 @@ from rich.markup import escape
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.flow.local.repository import Repository
-from action_platform.mcp.tools.remote.common import app_in_project, org_of, repo_key
+from action_platform.mcp.tools.remote.common import app_in_project, org_of
 from action_platform.remote.client import Remote
+from action_platform.remote.link import repo_key
 
 app = typer.Typer(
     help="An app on the platform: its details, moving it between projects, removing it.",

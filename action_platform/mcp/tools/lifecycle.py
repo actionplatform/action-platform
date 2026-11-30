@@ -16,6 +16,7 @@ from action_platform.core.scopes import CRITICALITIES, KINDS
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
 from action_platform.remote.client import Remote
+from action_platform.remote.link import linked
 
 ProjectDir = Annotated[
     str | None, Field(description="Project directory; default is the cwd.")
@@ -24,6 +25,12 @@ Stage = Annotated[
     str | None,
     Field(
         description="dev or prod; default comes from the branch (main/master → prod)."
+    ),
+]
+Reason = Annotated[
+    str | None,
+    Field(
+        description="Why it ships now. On a linked project the platform's approvers read it; a hotfix release deployed during a freeze needs one, and it opens an approval request"
     ),
 ]
 
@@ -68,7 +75,7 @@ def register(mcp: Any) -> None:
                 description="A [components.<name>] of platform.toml, e.g. web; default the repository"
             ),
         ] = None,
-    ) -> schemas.ReleasePlan:
+    ) -> schemas.ReleasePlan | schemas.ReleasePreview | schemas.JobQueued:
         """Bump version, write CHANGELOG, tag, push and publish a release.
 
         Defaults to a dry run. Show the user the next version, the changelog
@@ -80,7 +87,19 @@ def register(mcp: Any) -> None:
         refused with the reason. Off main/master the version becomes
         X.Y.Z-rc.N, committed on that branch, and the release is marked
         pre-release.
+
+        On a project linked to the platform the CLI is logged in to (its git
+        remote is an app there) the platform cuts it from the checkout's
+        branch with its approval policies: a held release answers with
+        `approval` and `message` (waiting for approval: <id>), and a platform
+        that cannot be reached refuses. Nothing runs on this machine then;
+        unlinked projects release here, with no platform rules.
         """
+        link = linked(_root(project))
+
+        if link:
+            return link.release(level, dry_run, component)
+
         ctx = _tool(project).release(level=level, dry_run=dry_run, component=component)
 
         return {
@@ -210,13 +229,28 @@ def register(mcp: Any) -> None:
                 description="Release to ship (its tag v<version>); default: the tag HEAD sits on. A deploy never ships an untagged tree"
             ),
         ] = None,
-    ) -> list[schemas.DeployResult]:
+        reason: Reason = None,
+    ) -> list[schemas.DeployResult] | schemas.JobQueued:
         """Ship a release to the [deploy] target of platform.toml.
 
         Defaults to a dry run (preflight). The release must exist — cut it
         with `release` first. Needs a deploy provider installed for the
         target; the error says which one is missing.
+
+        On a project linked to the platform the CLI is logged in to (its git
+        remote is an app there) the platform ships it, dry run included,
+        with its freezes and approval policies: a freeze refuses (code
+        `frozen`) unless a hotfix release names a `reason`, which opens an
+        approval request; a held deploy answers with `approval` and `message`
+        (waiting for approval: <id>); a platform that cannot be reached
+        refuses. Nothing runs on this machine then; unlinked projects deploy
+        here, with no platform rules.
         """
+        link = linked(_root(project))
+
+        if link:
+            return link.deploy(stage, dry_run, version, reason=reason)
+
         results = _tool(project).deploy(stage=stage, dry_run=dry_run, version=version)
 
         return [
@@ -239,9 +273,21 @@ def register(mcp: Any) -> None:
         ] = None,
         project: ProjectDir = None,
         stage: Stage = None,
-    ) -> schemas.RolledBack:
-        """Return the deployed target to a previous version. Confirm with the user first."""
-        _tool(project).rollback(to_version=to_version, stage=stage)
+        target: Annotated[
+            str | None,
+            Field(
+                description="Only this [deploy] target; default every one. On a linked project, with `stage`, it finds the previous version when none is given"
+            ),
+        ] = None,
+        reason: Reason = None,
+    ) -> schemas.RolledBack | list[schemas.DeployResult] | schemas.JobQueued:
+        """Return the deployed target to a previous version. Confirm with the user first. On a project linked to the platform the CLI is logged in to (its git remote is an app there) the platform deploys that earlier release with its freezes and approval policies, answering a refusal, or `approval` and `message` (waiting for approval: <id>) when held; a platform that cannot be reached refuses. Nothing runs on this machine then; unlinked projects roll back here, with no platform rules."""
+        link = linked(_root(project))
+
+        if link:
+            return link.rollback(to_version, target, stage, reason=reason)
+
+        _tool(project).rollback(target=target, to_version=to_version, stage=stage)
 
         return {"rolled_back_to": to_version or "previous"}
 

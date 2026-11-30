@@ -127,8 +127,8 @@ See [git-flow](concept_git_flow.md).
 ```bash
 action-platform release [patch|minor|major|X.Y.Z] [--dry-run] [--rc|--stable] [--component web]
 action-platform readiness [--version X.Y.Z] [--target name] [--stage|--scope name]
-action-platform deploy [--version X.Y.Z] [--target name] [--stage|--scope name] [--dry-run]   # a dispatched Jenkins target needs the app's connected server: deploy it from the platform
-action-platform rollback [X.Y.Z] [--target name] [--stage|--scope name]
+action-platform deploy [--version X.Y.Z] [--target name] [--stage|--scope name] [--dry-run] [--reason text]   # a dispatched Jenkins target needs the app's connected server: deploy it from the platform
+action-platform rollback [X.Y.Z] [--target name] [--stage|--scope name] [--reason text]
 action-platform destroy [--target name] [--stage|--scope name] [--yes]
 ```
 
@@ -139,6 +139,22 @@ action-platform destroy [--target name] [--stage|--scope name] [--yes]
 `readiness` says whether a release can reach a scope without building or changing anything: the static checks (stage, tag shape, manifests at the tag's version, lockfiles) and what the `[deploy]` targets can verify (credentials, permissions, the destination's state); one line per check with its fix, a verdict per scope, exit `1` when something blocks. The same checks the hosted platform runs after every release — see [deployments › readiness](concept_deployments.md#readiness).
 
 `deploy` ships a release, never a working tree: `--version X.Y.Z` names the tag `vX.Y.Z` (or pass the tag itself); without it, HEAD must sit on a release tag, otherwise the command refuses. The tag is checked out for the duration and the branch put back afterwards. It runs the `[deploy]` target's `preflight`, then `create` / `deploy` / `switch_traffic`; `--dry-run` stops after preflight.
+
+### On a linked project
+
+A project is **linked** when the CLI is logged in (`action-platform login`, or `AP_SERVER` + `AP_TOKEN`) and the checkout's git remote is an app on that platform. On a linked project `deploy`, `rollback` and `release` run on the platform, dry runs included, and nothing of them runs on this machine, so its [freezes](concept_freezes.md) and [approval policies](concept_approvals.md) apply:
+
+| The platform answers | The command |
+|---|---|
+| the deploy or release ran | prints each target's result (`<target> ok <version> <url>`), or the release's steps and next version; a job still running after fifteen minutes prints `action-platform jobs logs <job> --follow` |
+| `409`, code `frozen` | refuses with the freeze's reason and exits `1` |
+| a hotfix release deployed during a freeze with `--reason` | prints `waiting for approval: <id>`: the request is open, nothing ships before it is approved |
+| an approval policy holds it (`202` with `approval`) | prints `waiting for approval: <id>` |
+| it cannot be reached, or fails (`5xx`) | refuses, naming the server, and exits `1`; there is no flag to run it locally instead |
+
+`--reason` is what the approvers read; a hotfix release deployed during a freeze needs one. `rollback` deploys the earlier release on the platform: without a version it needs `--target` and `--scope` and takes the release the target ran there before the current one. `release` is cut from the checkout's current branch; the platform decides rc or stable from that branch, so `--rc` and `--stable` are refused. While logged in, a platform that cannot be reached refuses even before it is known whether the checkout is an app there.
+
+Not logged in, or logged in to a platform where the checkout's remote is no app, the commands run here as described above: an unlinked project has no platform rules.
 
 ## Observe
 

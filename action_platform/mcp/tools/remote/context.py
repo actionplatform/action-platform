@@ -10,8 +10,8 @@ from pydantic import Field
 from action_platform.core.flow.local.repository import Repository
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import READ_ONLY, tool
-from action_platform.mcp.tools.remote.common import repo_key
 from action_platform.remote.client import Remote
+from action_platform.remote.link import repo_key
 
 
 def register(mcp: Any, remote: Remote) -> None:
