@@ -28,6 +28,7 @@ from app.modules.governance import (
     FreezesService,
     Held,
     Requester,
+    RequestStore,
     approved_run,
     loads,
 )
@@ -957,7 +958,7 @@ class JobHandlers:
         stage: str | None,
         version: str | None,
     ) -> None:
-        """A deploy job that reaches a scope a freeze holds now ships nothing, whatever queued it and whenever; a hotfix release passes and waits for an approval."""
+        """A deploy job that reaches a scope a freeze holds now ships nothing, whatever queued it and whenever; a hotfix release passes and waits for an approval, and a job resumed after it began deploying finishes what it started."""
         if ctx.app is None or ctx.organization is None or not stage:
             return
 
@@ -967,7 +968,11 @@ class JobHandlers:
             freezes = FreezesService(db)
             hold = freezes.hold(app, ctx.organization.id, criticality)
 
-            if hold is None or freezes.is_hotfix(app, version):
+            if (
+                hold is None
+                or freezes.is_hotfix(app, version)
+                or RequestStore(db).deployments_of_job(payload.get("job_id"))
+            ):
                 return
 
             check = hold.check(stage)

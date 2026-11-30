@@ -97,6 +97,36 @@ class QueuedBeforeTheFreezeTest(FreezeAtRunCase):
         self.assertEqual(self.deploy_job()["status"], "failed")
         self.assertEqual(self.deployments(), [])
 
+    def test_a_deploy_resumed_after_it_began_finishes_what_it_started(self):
+        from sqlalchemy import select
+
+        from app.core.db.models import Deployment, Job
+        from app.services.jobs.kinds import Kind
+
+        self.assertEqual(self.deploy().status_code, 202)
+
+        with self.app.state.db.session() as s:
+            job = s.scalars(select(Job).where(Job.kind == Kind.DEPLOY)).one()
+            s.add(
+                Deployment(
+                    id="d-started",
+                    app_id="a1",
+                    target="mock",
+                    kind="mock",
+                    version="v1.2.3",
+                    stage="prod",
+                    status="running",
+                    executor="platform",
+                    external_ref="",
+                    job_id=job.id,
+                )
+            )
+
+        self.freeze()
+        self.work()
+
+        self.assertEqual(self.deploy_job()["status"], "done")
+
     def test_a_scope_the_freeze_does_not_hold_still_deploys(self):
         self.assertEqual(self.deploy().status_code, 202)
         self.freeze(("critical",))
