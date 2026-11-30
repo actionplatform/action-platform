@@ -49,6 +49,7 @@ A project the caller has no role on **does not exist for them**: every route ans
 
 - **A project without a team** is seen only by owners and admins until one is assigned.
 - **A member without a team** sees no project; they stay in the organization and see its teams and members.
+- **E-mail addresses** in the member and team listings are shown to owners and admins, to the member themself, and to the maintainers of a team the member is in; everyone else sees names and roles only.
 
 Jobs and their logs follow the project of the job's app (or project): the job exists for whoever reaches that project. A job about neither, or about a project already deleted, exists for owners, admins and whoever queued it. A job of no organization (the scheduled sweeps: `protection_sweep`, `retention_sweep`, `sync_sweep`…) exists only for those who see Admin → Instance: an `owner` of the organization they act in, with a token that may manage it and is not limited to a project or app; anyone else gets `404` for it and its logs.
 
