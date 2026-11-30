@@ -1,6 +1,6 @@
 import { approvalPath } from "@/lib/held";
 import { relativeTime, utc } from "@/lib/time";
-import type { ApprovalApprover, ApprovalCounts, ApprovalRow } from "@/lib/v1";
+import type { ApprovalApprover, ApprovalCounts, ApprovalEvent, ApprovalRow } from "@/lib/v1";
 
 export type Tone = "neutral" | "success" | "warning" | "danger" | "info";
 export type ApprovalTab = "pending" | "history";
@@ -325,6 +325,23 @@ export function runOutcomeOf(kind: ApprovalRow["kind"], raw: Record<string, unkn
     return { tone: "success", label: "Ran", detail: sha ? `Merged as ${sha}.` : "Merged.", job };
   }
   return { tone: "success", label: "Ran", detail: "Applied as shown.", job };
+}
+
+export type TimelineRow = { key: string; at: string; label: string; tone: Tone; job: string | null; detail: string | null };
+
+const EVENT_LABEL: Record<string, { label: string; tone: Tone }> = {
+  "approval.requested": { label: "Requested", tone: "info" },
+  "approval.expiring": { label: "Reminder sent", tone: "neutral" },
+};
+
+function eventOf(e: ApprovalEvent): { label: string; tone: Tone } {
+  if (e.kind === "approval.executed") return e.outcome === "ok" ? { label: "Ran", tone: "success" } : { label: "Run failed", tone: "danger" };
+  if (e.kind === "approval.decided" || e.kind === "approval.cancelled") return e.status && e.status in STATUS ? STATUS[e.status as ApprovalRow["status"]] : { label: "Decided", tone: "neutral" };
+  return EVENT_LABEL[e.kind] ?? { label: e.kind, tone: "neutral" };
+}
+
+export function timelineOf(events: ApprovalEvent[] | null | undefined): TimelineRow[] {
+  return (events ?? []).map((e, i) => ({ key: `${e.kind}-${i}`, at: e.at, ...eventOf(e), job: e.job ?? null, detail: e.detail ?? null }));
 }
 
 export function summaryOf(row: Pick<ApprovalRow, "kind" | "snapshot">): string | null {

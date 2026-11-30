@@ -5,7 +5,7 @@ import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
 import type { ApprovalRow } from "@/lib/v1";
 import { DecisionForm } from "./decision-form";
-import { type Check, type DiffRow, type Snapshot, approverNote, changeOf, checkTone, fromNow, isDeploy, kindEffect, kindLabel, mergeOf, policyText, progressText, releaseOf, requesterOf, ruleLabel, runOutcomeOf, shortSha, snapshotOf, stamp, statusOf, verdictText, whereOf } from "./model";
+import { type Check, type DiffRow, type Snapshot, approverNote, changeOf, checkTone, fromNow, isDeploy, kindEffect, kindLabel, mergeOf, policyText, progressText, releaseOf, requesterOf, ruleLabel, runOutcomeOf, shortSha, snapshotOf, stamp, statusOf, timelineOf, verdictText, whereOf } from "./model";
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -34,6 +34,7 @@ export function ApprovalDetail({ approval, now = Date.now() }: { approval: Appro
   const deploy = isDeploy(approval.kind);
   const where = whereOf(approval);
   const outcome = runOutcomeOf(approval.kind, approval.snapshot);
+  const timeline = timelineOf(approval.events);
 
   return (
     <div className="flex flex-wrap items-start gap-5">
@@ -138,6 +139,24 @@ export function ApprovalDetail({ approval, now = Date.now() }: { approval: Appro
             </ul>
           )}
         </Panel>
+
+        {timeline.length > 0 && (
+          <Panel aria-labelledby="approval-timeline">
+            <PanelHeader title={<span id="approval-timeline">Timeline</span>} />
+            <ol className="divide-y divide-border-subtle">
+              {timeline.map((e) => (
+                <li key={e.key} className="space-y-1 px-4 py-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone={e.tone}><span data-event>{e.label}</span></Badge>
+                    <span className="text-xs text-secondary"><When iso={e.at} now={now} /></span>
+                  </div>
+                  {e.detail && <p className="break-words text-secondary">{e.detail}</p>}
+                  {e.job && <p className="text-xs text-secondary">Job <span className="font-mono">{e.job}</span></p>}
+                </li>
+              ))}
+            </ol>
+          </Panel>
+        )}
       </div>
     </div>
   );

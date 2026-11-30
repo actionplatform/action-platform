@@ -12,6 +12,8 @@ type Payload = {
   counts?: Record<string, number>;
   error?: string;
   email?: string;
+  detail?: string;
+  job?: string;
 };
 
 const COUNTED = ["projects", "apps", "teams", "members", "invitations", "login_invitations"] as const;
@@ -52,6 +54,8 @@ export function auditSentence(e: AuditEventRow): string {
       return `${who} changed ${e.subject}'s role in ${team}: ${String(p.before)} → ${String(p.after)}`;
     case "protection.default_changed":
       return `${who} turned the default branch protection ${onOff(p.after)}`;
+    case "approval.executed":
+      return p.outcome === "failed" ? `${who}'s approved request ${e.subject} failed when it ran` : `${who}'s approved request ${e.subject} ran`;
     default:
       return `${who}: ${e.kind} ${e.subject}`;
   }
@@ -66,6 +70,7 @@ export function auditDetail(e: AuditEventRow): string {
   }
   if (e.kind.startsWith("invitation.") && p.teams?.length) return p.teams.map((t) => `${t.name} (${t.role})`).join(", ");
   if (e.kind === "member.removed" || e.kind === "member.left") return [p.email, p.role].filter(Boolean).join(" · ");
+  if (e.kind === "approval.executed") return [p.detail, p.job ? `job ${p.job}` : null].filter(Boolean).join(" · ");
   if (p.approved) return "through an approved request";
   return "";
 }
@@ -73,6 +78,7 @@ export function auditDetail(e: AuditEventRow): string {
 export function auditStatus(e: AuditEventRow): { label: string; tone: "success" | "danger" } | null {
   const p = payloadOf(e);
   if (p.approved) return { label: "approved", tone: "success" };
+  if (e.kind === "approval.executed") return p.outcome === "failed" ? { label: "failed", tone: "danger" } : { label: "ran", tone: "success" };
   if (e.kind === "organization.imported") return p.outcome === "failed" ? { label: "failed", tone: "danger" } : { label: "done", tone: "success" };
   return null;
 }

@@ -63,6 +63,7 @@ export type CalendarMonth = Schemas["Calendar"];
 export type CalendarDay = Schemas["CalendarDay"];
 export type CalendarBand = Schemas["CalendarBand"];
 export type ApprovalRow = Schemas["ApprovalRequestView"];
+export type ApprovalEvent = Schemas["RequestEvent"];
 export type ApprovalList = Schemas["ApprovalList"];
 export type ApprovalCounts = Schemas["ApprovalCounts"];
 export type ApprovalApprover = Schemas["RequestApprover"];

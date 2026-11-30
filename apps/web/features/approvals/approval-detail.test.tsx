@@ -68,4 +68,22 @@ describe("ApprovalDetail", () => {
     expect(outcome.getByText("Failed")).toBeInTheDocument();
     expect(outcome.getByText("scope prod is gone")).toBeInTheDocument();
   });
+
+  it("lists the request's timeline with the run's outcome and job", () => {
+    const events = [
+      { kind: "approval.requested", at: "2026-11-30T10:00:00Z", status: "pending" },
+      { kind: "approval.decided", at: "2026-11-30T10:05:00Z", status: "approved" },
+      { kind: "approval.executed", at: "2026-11-30T10:06:00Z", status: "approved", outcome: "failed" as const, job: "j7", detail: "mock: failure" },
+    ];
+    render(<ApprovalDetail approval={approvalRow({ status: "approved", events })} now={now} />);
+    const timeline = panel("Timeline");
+    expect(timeline.getAllByRole("listitem").map((r) => r.querySelector("[data-event]")?.textContent)).toEqual(["Requested", "Approved", "Run failed"]);
+    expect(timeline.getByText("mock: failure")).toBeInTheDocument();
+    expect(timeline.getByText("j7")).toBeInTheDocument();
+  });
+
+  it("shows no timeline when the request carries none", () => {
+    render(<ApprovalDetail approval={approvalRow({ events: null })} now={now} />);
+    expect(screen.queryByRole("region", { name: "Timeline" })).toBeNull();
+  });
 });

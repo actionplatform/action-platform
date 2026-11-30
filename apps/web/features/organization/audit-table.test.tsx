@@ -26,6 +26,12 @@ describe("audit sentences", () => {
     expect(auditSentence(event("organization.imported", "acme", { outcome: "failed", error: "refused" }))).toBe("Ana's import of acme failed");
   });
 
+  it("says how an approved request ran", () => {
+    expect(auditSentence(event("approval.executed", "demo 1.2.3 → prod", { outcome: "ok", job: "j1" }))).toBe("Ana's approved request demo 1.2.3 → prod ran");
+    expect(auditSentence(event("approval.executed", "demo 1.2.3 → prod", { outcome: "failed", job: "j1" }))).toBe("Ana's approved request demo 1.2.3 → prod failed when it ran");
+    expect(auditDetail(event("approval.executed", "demo", { outcome: "failed", job: "j1", detail: "mock: failure" }))).toBe("mock: failure · job j1");
+  });
+
   it("details an import's counts and an invitation's teams", () => {
     expect(auditDetail(event("organization.imported", "acme", { outcome: "succeeded", counts: { projects: 2, apps: 3, teams: 0 } }))).toBe("2 projects · 3 apps");
     expect(auditDetail(event("invitation.created", "carol@example.com", { teams: [{ name: "Core", role: "deployer" }] }))).toBe("Core (deployer)");

@@ -4507,6 +4507,7 @@ export interface components {
             };
             can_decide: boolean;
             why_not: string | null;
+            events?: components["schemas"]["RequestEvent"][] | null;
         };
         ApprovalRules: {
             email_approvers: boolean;
@@ -6564,6 +6565,14 @@ export interface components {
             note: string | null;
             via: string | null;
             at: string;
+        };
+        RequestEvent: {
+            kind: string;
+            at: string;
+            status?: string | null;
+            outcome?: ("ok" | "failed") | null;
+            job?: string | null;
+            detail?: string | null;
         };
         RequestPerson: {
             user_id: string;

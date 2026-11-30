@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { approvalRow, mergeRow, releaseRow, settingsRow, teamRow } from "./fixtures";
-import { approvalHref, approverNote, badgeCount, changeOf, decisionGate, diffRows, fromNow, mergeOf, outcomeText, pickApprovalTab, policyText, progressText, releaseOf, requesterOf, ruleLabel, runOutcomeOf, snapshotOf, summaryOf, tabCount, whereOf } from "./model";
+import { approvalHref, approverNote, badgeCount, changeOf, decisionGate, diffRows, fromNow, mergeOf, outcomeText, pickApprovalTab, policyText, progressText, releaseOf, requesterOf, ruleLabel, runOutcomeOf, snapshotOf, summaryOf, tabCount, timelineOf, whereOf } from "./model";
 
 describe("approval counts", () => {
   const counts = { pending: 4, history: 9, to_decide: 2 };
@@ -205,5 +205,25 @@ describe("run outcome", () => {
     expect(runOutcomeOf("merge", { outcome: { ok: true, merged: true, merge_sha: "abcdef123456" } })).toMatchObject({ tone: "success", detail: "Merged as abcdef1." });
     expect(runOutcomeOf("team_membership", { outcome: { ok: true, change: "team.role", now: "maintainer" } })).toMatchObject({ tone: "success", detail: "Applied as shown." });
     expect(runOutcomeOf("app_settings", { outcome: { job: "j2", ok: false, error: "scope prod is gone" } })).toMatchObject({ tone: "danger", label: "Failed", detail: "scope prod is gone" });
+  });
+});
+
+describe("timeline", () => {
+  it("is empty without events", () => {
+    expect(timelineOf(null)).toEqual([]);
+    expect(timelineOf(undefined)).toEqual([]);
+  });
+
+  it("names each event and the outcome of the run", () => {
+    const rows = timelineOf([
+      { kind: "approval.requested", at: "2026-11-30T10:00:00Z", status: "pending" },
+      { kind: "approval.decided", at: "2026-11-30T10:05:00Z", status: "approved" },
+      { kind: "approval.executed", at: "2026-11-30T10:06:00Z", status: "approved", outcome: "ok", job: "j1", detail: "mock: success" },
+      { kind: "approval.executed", at: "2026-11-30T10:07:00Z", status: "approved", outcome: "failed", job: "j2" },
+      { kind: "approval.cancelled", at: "2026-11-30T10:08:00Z", status: "expired" },
+    ]);
+    expect(rows.map((r) => r.label)).toEqual(["Requested", "Approved", "Ran", "Run failed", "Expired"]);
+    expect(rows[2]).toMatchObject({ tone: "success", job: "j1", detail: "mock: success" });
+    expect(rows[3]).toMatchObject({ tone: "danger", job: "j2" });
   });
 });
