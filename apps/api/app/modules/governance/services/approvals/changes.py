@@ -18,6 +18,7 @@ from app.modules.governance.services.approvals.requests import (
     Held,
     Requester,
 )
+from app.modules.governance.services.freezes import FreezesService
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.organization import OrganizationRepository
 from app.repositories.projects import ProjectsRepository
@@ -311,7 +312,9 @@ class ChangeRunner:
             db.expunge(app)
 
         if op in SCOPE_OPS:
-            self._scope(app, op, str(name), after, change.get("requester_id"))
+            self._scope(
+                organization_id, app, op, str(name), after, change.get("requester_id")
+            )
 
             return None
 
@@ -321,10 +324,27 @@ class ChangeRunner:
         return self._protection(organization_id, app, after, change)
 
     def _scope(
-        self, app: App, op: str, name: str, after: Any, user_id: str | None
+        self,
+        organization_id: str,
+        app: App,
+        op: str,
+        name: str,
+        after: Any,
+        user_id: str | None,
     ) -> None:
         with self.database.session() as db:
             scopes = ScopesService(db, self.configs)
+
+            if op != "scope.create":
+                FreezesService(db).keeps(
+                    app,
+                    organization_id,
+                    name,
+                    scopes.get(app, name).criticality,
+                    (dict(after or {}).get("criticality") or "low")
+                    if op == "scope.update"
+                    else None,
+                )
 
             if op == "scope.create":
                 scopes.create(app, dict(after or {}), user_id)

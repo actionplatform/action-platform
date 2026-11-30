@@ -13,7 +13,13 @@ from app.api.dependencies import (
     permitted,
     project_of,
 )
-from app.modules.governance.api import HELD, HeldChangesDep, requester, waiting
+from app.modules.governance.api import (
+    HELD,
+    FreezesDep,
+    HeldChangesDep,
+    requester,
+    waiting,
+)
 from app.schemas import projects as schemas
 from app.services.scopes import ScopesService
 
@@ -93,12 +99,20 @@ def update_scope(
     writes: ProjectDirectoryDep,
     service: ScopesDep,
     held: HeldChangesDep,
+    freezes: FreezesDep,
 ) -> schemas.Scopes | JSONResponse:
-    """Change a scope; 202 with `approval` when the project's policy holds app settings changes."""
+    """Change a scope; 202 with `approval` when the project's policy holds app settings changes; 409 (`frozen`) when it would take a scope out of a freeze on now."""
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
     permitted(caller, project, service.update_permission(app, name, body.model_dump()))
     service.check(app, body.model_dump(), name)
+    freezes.keeps(
+        app,
+        org.id,
+        name,
+        service.get(app, name).criticality,
+        body.model_dump().get("criticality") or "low",
+    )
     row = held.app_setting(
         org.id,
         app,
@@ -131,11 +145,12 @@ def delete_scope(
     service: ScopesDep,
     queue: QueueDep,
     held: HeldChangesDep,
+    freezes: FreezesDep,
 ) -> Response:
-    """Remove a scope; 202 with `approval` when the project's policy holds app settings changes."""
+    """Remove a scope; 202 with `approval` when the project's policy holds app settings changes; 409 (`frozen`) while a freeze holds it."""
     project = project_of(writes, caller, org, project_id, "project.manage")
     app = app_of(writes, caller, project, app_id)
-    service.get(app, name)
+    freezes.keeps(app, org.id, name, service.get(app, name).criticality, None)
     row = held.app_setting(org.id, app, "scope.delete", name, None, requester(caller))
 
     if row is not None:

@@ -12,3 +12,8 @@ export function invitationEmailNotice(state: string, error: string | null, email
   if (state === "failed") return `The email could not be sent (${error ?? "the mail server refused it"}). Share the link by hand or resend it from the list.`;
   return null;
 }
+
+export function existingAccountNotice(state: string, email: string): string {
+  if (state === "sent") return `${email} already has an account: invitation sent. They join once they accept it.`;
+  return `${email} already has an account: invitation created. Share the link below; they join once they accept it.`;
+}

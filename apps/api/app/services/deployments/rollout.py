@@ -392,6 +392,7 @@ class Rollout:
         self, call: StepCall, outcome: OperationResult, payload: dict[str, Any]
     ) -> dict[str, Any]:
         again: Any = False
+        skipped: str | None = None
 
         with self.database.session() as db:
             store = RolloutStore(db)
@@ -410,8 +411,8 @@ class Rollout:
                 step.status = "skipped" if outcome.data.get("skipped") else "succeeded"
                 step.finished_at = now()
 
-                if alone:
-                    self._skip_needless(store, row, step, alone)
+                if alone and self._skip_needless(store, row, step, alone):
+                    skipped = row.job_id
 
                 if outcome.data.get("url") and not row.url:
                     row.url = str(outcome.data["url"])
@@ -442,6 +443,11 @@ class Rollout:
             "kind": call.kind,
             "ok": outcome.ok,
             "detail": outcome.detail,
+            **(
+                {"approval_skipped": {"job_id": skipped, "reason": APPROVAL_SKIPPED}}
+                if skipped is not None
+                else {}
+            ),
         }
 
     @staticmethod
@@ -465,8 +471,8 @@ class Rollout:
     @staticmethod
     def _skip_needless(
         store: RolloutStore, row: Deployment, step: DeploymentStep, reason: str
-    ) -> None:
-        """Skip the steps left with nothing to move, and the approvals too on a first deploy whose safety says `skip_approval_on_first_deploy`."""
+    ) -> bool:
+        """Skip the steps left with nothing to move, and the approvals too on a first deploy whose safety says `skip_approval_on_first_deploy`; whether the approvals were skipped, so their request is cancelled."""
         steps = store.steps(step.deployment_id)
         left = [
             s for s in steps if s.position > step.position and s.status == "pending"
@@ -476,21 +482,21 @@ class Rollout:
         for i in needless([s.kind for s in left]):
             _skip(left[i], reason, moment)
 
-        if (
-            reason == FIRST_DEPLOY
-            and validate_safety(loads(row.safety, {}))["skip_approval_on_first_deploy"]
-        ):
-            for s in left:
-                if s.kind == "approval":
-                    _skip(s, APPROVAL_SKIPPED, moment)
-
-            requests = RequestStore(store.db)
-            request = requests.for_job(row.job_id)
-
-            if request is not None and request.status == "pending":
-                requests.settle(request, "cancelled", APPROVAL_SKIPPED)
-
         log.info("the new version serves alone (%s)", reason)
+
+        if (
+            reason != FIRST_DEPLOY
+            or not validate_safety(loads(row.safety, {}))[
+                "skip_approval_on_first_deploy"
+            ]
+        ):
+            return False
+
+        for s in left:
+            if s.kind == "approval":
+                _skip(s, APPROVAL_SKIPPED, moment)
+
+        return True
 
     def _failed(
         self,

@@ -77,7 +77,7 @@ export async function kickMember(userId: string): Promise<Result> {
 }
 
 
-export async function addMember(input: { name: string; email: string; password: string; role: Role }): Promise<Result<{ existed: boolean }>> {
+export async function addMember(input: { name: string; email: string; password: string; role: Role }): Promise<Result<{ existed: boolean; invitation: InvitationSent | null }>> {
   const { org } = await requireOrg();
   try {
     if (!ROLES.includes(input.role)) throw new Error("unknown role");
@@ -86,7 +86,8 @@ export async function addMember(input: { name: string; email: string; password: 
     const added = await authApi.addMember({ cookie }, { organization_id: org.id, name: input.name, email: input.email, password: input.password, role: input.role });
     revalidatePath("/", "layout");
     revalidatePath("/", "layout");
-    return { ok: true, data: { existed: added.existed } };
+    const invitation = added.invitation ? { id: added.invitation.id, emailState: added.invitation.email_state ?? "off", emailError: added.invitation.email_error ?? null } : null;
+    return { ok: true, data: { existed: added.existed, invitation } };
   } catch (e) {
     return failed(e);
   }

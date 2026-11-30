@@ -24,7 +24,13 @@ A weekly window crosses midnight and weekends as written: Friday 18:00 → Monda
 - a **hotfix** release (shape `hotfix`, cut from a `hotfix/*` branch) passes and opens an [approval request](concept_approvals.md) from the deploy policy of the scope's criticality, even when that row is off: the deployment waits in `awaiting_approval` until the policy's approvers approve it;
 - a forced deploy does not pass: `force: true` answers the same `409` (code `frozen`) for every role; only a hotfix release gets through a freeze.
 
+The deploy job checks the freeze again when it runs, whatever queued it — a deploy asked for before the freeze began, a change run in automatic mode, a name migration: while a freeze holds the scope it ships nothing and fails with the `scope.freeze` detail; a hotfix release passes and waits for its approval. A pending deploy request whose scope a freeze now holds, for a release that is no hotfix, is cancelled (its deployment is aborted): ask again once the freeze lifts.
+
 The check is decided when it is read, never stored with the release: a freeze that lifts unblocks the release without a re-check. The readiness of a release (`GET …/releases/{tag}/readiness`) adds the `scope.freeze` check to each checked scope a freeze holds now, blocking (the scope reads **Blocked**, and the deploy form offers no *Deploy anyway*), or as a warning for a hotfix release.
+
+## A scope stays held
+
+While a freeze holds a scope, the scope cannot leave it: `PUT …/scopes/{name}` with a criticality no freeze on now holds, and `DELETE …/scopes/{name}`, answer `409` (code `frozen`) for every role, and an approved [app settings](concept_approvals.md) request that would do it runs nothing. A criticality the freeze also holds, and every other scope, change as usual.
 
 ## Who manages freezes
 

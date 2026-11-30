@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends
 
 from app.api.dependencies import (
     AuthDep,
+    InvitationSenderDep,
+    OrganizationDirectoryDep,
 )
 from app.api.routes.auth.support import (
     current_session,
@@ -32,10 +34,25 @@ def create_organization(
 def add_member(
     body: schemas.AddMemberRequest,
     auth: AuthDep,
+    directory: OrganizationDirectoryDep,
+    sender: InvitationSenderDep,
     session: SessionRef = Depends(current_session),
 ) -> schemas.MemberAdded:
-    user, existed = auth.add_member_account(
+    """A new email gets an account at once; an account that already exists gets an invitation (emailed when SMTP is set up) and joins only by accepting it: `existed` and `invitation` say which."""
+    user, invitation = auth.add_member_account(
         session, body.organization_id, body.name, body.email, body.password, body.role
     )
 
-    return schemas.MemberAdded(user_id=user.id, existed=existed)
+    if invitation is None:
+        return schemas.MemberAdded(user_id=user.id, existed=False)
+
+    if invitation.emailed_at is None:
+        sender.send(directory, invitation.id)
+
+    return schemas.MemberAdded(
+        user_id=user.id,
+        existed=True,
+        invitation=directory.invitation_row(
+            invitation, invitation.inviter, sender.enabled
+        ),
+    )

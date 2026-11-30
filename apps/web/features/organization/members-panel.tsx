@@ -13,7 +13,7 @@ import { type RoleOption as TeamRoleOption } from "./team-role-select";
 import { type SeatTeam, type Seats, TeamSeats } from "./team-seats";
 import { addMember, changeRole, inviteMember, kickMember, resendInvitation, revokeInvitation, type InvitationSent } from "./actions";
 import { EmailCell } from "./email-cell";
-import { invitationEmail, invitationEmailNotice } from "./invitation-email";
+import { existingAccountNotice, invitationEmail, invitationEmailNotice } from "./invitation-email";
 
 type MemberTeam = { id: string; name: string; role: string; roleLabel: string };
 type Member = { id: string; userId: string; name: string; email: string | null; role: string; teams: MemberTeam[] };
@@ -87,7 +87,7 @@ export function MembersPanel({ org, members, paging, invitations, me, canManage,
         />
       )}
       <InviteDialog open={inviting} onClose={() => setInviting(false)} origin={origin} org={org} roles={roles} teams={teams} teamRoles={teamRoles} />
-      <AddMemberDialog open={adding} onClose={() => setAdding(false)} org={org} roles={roles} />
+      <AddMemberDialog open={adding} onClose={() => setAdding(false)} origin={origin} org={org} roles={roles} />
       <ConfirmDialog
         open={removing !== null}
         onClose={() => setRemoving(null)}
@@ -189,38 +189,49 @@ function InviteDialog({ open, onClose, origin, org, roles, teams, teamRoles }: {
   );
 }
 
-function AddMemberDialog({ open, onClose, org, roles }: { open: boolean; onClose: () => void; org: { name: string }; roles: RoleInfo[] }) {
+function AddMemberDialog({ open, onClose, origin, org, roles }: { open: boolean; onClose: () => void; origin: string; org: { name: string }; roles: RoleInfo[] }) {
   const ROLE_OPTIONS = roleOptions(roles);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<Role>("member");
+  const [invited, setInvited] = useState<InvitationSent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  const close = () => { if (pending) return; onClose(); setName(""); setEmail(""); setPassword(""); setRole("member"); setError(null); };
+  const close = () => { if (pending) return; onClose(); setName(""); setEmail(""); setPassword(""); setRole("member"); setInvited(null); setError(null); };
   const canSubmit = email.trim() && (name.trim() && password.length >= 8 || !name.trim() && !password);
+  const address = email.trim().toLowerCase();
 
   return (
     <Dialog
       open={open}
       onClose={close}
       title={`Add member to ${org.name}`}
-      description="Creates the account right away with a password you hand over. For someone who already has an account, only the email is needed."
-      footer={<><Button variant="ghost" onClick={close} disabled={pending}>Cancel</Button><Button disabled={pending || !canSubmit} onClick={() => start(async () => { setError(null); const r = await addMember({ name, email, password, role }); if (r.ok) close(); else setError(r.error); })}>{pending ? "Adding…" : "Add member"}</Button></>}
+      description="Creates the account right away with a password you hand over. Someone who already has an account is sent an invitation instead, and joins once they accept it."
+      footer={invited ? <Button onClick={close}>Done</Button> : <><Button variant="ghost" onClick={close} disabled={pending}>Cancel</Button><Button disabled={pending || !canSubmit} onClick={() => start(async () => { setError(null); const r = await addMember({ name, email, password, role }); if (!r.ok) setError(r.error); else if (r.data.invitation) setInvited(r.data.invitation); else close(); })}>{pending ? "Adding…" : "Add member"}</Button></>}
     >
-      <div className="space-y-3">
-        <Field label="Email"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="person@company.com" autoFocus /></Field>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Name" hint="new accounts only"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
-          <Field label="Password" hint="at least 8 characters"><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+      {invited ? (
+        <div className="space-y-3">
+          <p className="text-[13px]">{existingAccountNotice(invited.emailState, address)}</p>
+          <div className="flex items-center gap-2 rounded-md border border-border bg-background px-3 py-2"><Link2 className="size-4 shrink-0 text-secondary" strokeWidth={1.75} /><code className="min-w-0 flex-1 truncate font-mono text-xs">{inviteUrl(origin, invited.id)}</code></div>
+          <CopyLink url={inviteUrl(origin, invited.id)} />
+          {invited.emailState === "failed" && <p className="text-[13px]">{invitationEmailNotice(invited.emailState, invited.emailError, address)}</p>}
         </div>
-        <label className="block text-sm"><span className="mb-1 block text-xs text-secondary">Role</span>
-          <Select value={role} onChange={(v) => setRole(v as Role)} options={ROLE_OPTIONS} />
-        </label>
-        {role === "member" && <p className="text-xs text-muted-foreground">A member joins the General team as a developer. Change their team and role under Teams.</p>}
-        {error && <div className="rounded-md border border-foreground px-3 py-2 text-sm">{error}</div>}
-      </div>
+      ) : (
+        <div className="space-y-3">
+          <Field label="Email"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="person@company.com" autoFocus /></Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Name" hint="new accounts only"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
+            <Field label="Password" hint="at least 8 characters"><Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+          </div>
+          <label className="block text-sm"><span className="mb-1 block text-xs text-secondary">Role</span>
+            <Select value={role} onChange={(v) => setRole(v as Role)} options={ROLE_OPTIONS} />
+          </label>
+          {role === "member" && <p className="text-xs text-muted-foreground">A member joins the General team as a developer. Change their team and role under Teams.</p>}
+          {error && <div className="rounded-md border border-foreground px-3 py-2 text-sm">{error}</div>}
+        </div>
+      )}
     </Dialog>
   );
 }

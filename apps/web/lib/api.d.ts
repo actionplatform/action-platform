@@ -5879,6 +5879,7 @@ export interface components {
         MemberAdded: {
             user_id: string;
             existed: boolean;
+            invitation?: components["schemas"]["InvitationRow"] | null;
         };
         MemberRow: {
             user_id: string;

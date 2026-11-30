@@ -25,8 +25,10 @@ from app.core.shared.credentials import Credentials
 from app.core.shared.urls import GitUrl
 from app.modules.governance import (
     ApprovalRequests,
+    FreezesService,
     Held,
     Requester,
+    RequestStore,
     approved_run,
     loads,
 )
@@ -120,6 +122,16 @@ from app.services.workspace.host import host_refs
 from app.services.workspace.remote_snapshot import from_host
 from app.services.workspace.snapshot import SnapshotService
 
+HELD_RUN_KEYS = (
+    "path",
+    "method",
+    "registry_id",
+    "organization_id",
+    "app_id",
+    "user_id",
+    "via",
+    "agent",
+)
 log = logging.getLogger(__name__)
 
 
@@ -321,6 +333,12 @@ class JobHandlers:
             if stale is not None:
                 return stale
 
+        if not approval and not request.dry_run:
+            held = self._release_held(ctx, payload, request)
+
+            if held is not None:
+                return held
+
         if not approval:
             return self._release(ctx, payload, request)
 
@@ -331,6 +349,56 @@ class JobHandlers:
             return result
 
         return approved_run(self.database, approval, payload, run)
+
+    def _release_held(
+        self, ctx: JobContext, payload: dict[str, Any], request: ReleaseRequest
+    ) -> dict | None:
+        """A release queued without the gate (a change run, say) that the policy holds: the job opens its request with the dry run shown and releases nothing."""
+        app, organization = ctx.app, ctx.organization
+        approvals = ApprovalRequests(self.database, JobQueue(self.database))
+
+        if (
+            app is None
+            or organization is None
+            or not approvals.holds(organization.id, app.project_id, "release")
+        ):
+            return None
+
+        shown = self._release_plan(ctx, request)
+        user = payload.get("user_id")
+
+        with self.database.session() as db:
+            name = DeploymentRecords(db, self.sealer).actor_name(user)
+
+        row = approvals.hold(
+            Held(
+                "release",
+                organization.id,
+                f"{app.name} {shown['next']} from {shown['branch']}",
+                {
+                    "kind": Kind.RELEASE,
+                    "payload": {
+                        **{k: payload.get(k) for k in HELD_RUN_KEYS},
+                        "body": {**(payload.get("body") or {}), "dry_run": False},
+                    },
+                },
+                shown,
+                app.project_id,
+                app.id,
+            ),
+            Requester(
+                user or None,
+                name,
+                payload.get("via"),
+                bool(payload.get("agent")),
+            ),
+        )
+
+        return {
+            **shown["dry_run"],
+            "approval": row.id,
+            "message": f"waiting for approval: {row.id}",
+        }
 
     def _release_plan(self, ctx: JobContext, request: ReleaseRequest) -> dict:
         """The release's dry run and the commit its branch is at, which an approval holds on to."""
@@ -611,19 +679,7 @@ class JobHandlers:
                 {
                     "kind": Kind.MERGE,
                     "payload": {
-                        **{
-                            k: payload.get(k)
-                            for k in (
-                                "path",
-                                "method",
-                                "registry_id",
-                                "organization_id",
-                                "app_id",
-                                "user_id",
-                                "via",
-                                "agent",
-                            )
-                        },
+                        **{k: payload.get(k) for k in HELD_RUN_KEYS},
                         "body": {**(payload.get("body") or {}), "dry_run": False},
                     },
                 },
@@ -916,6 +972,7 @@ class JobHandlers:
         service = self._deploy_service(ctx, request.stage, credentials)
 
         if not request.dry_run:
+            self._frozen(ctx, payload, request.stage, request.version)
             request = self._held(ctx, payload, request)
 
         if not request.dry_run and stepped(request.strategy, request.safety):
@@ -947,6 +1004,43 @@ class JobHandlers:
             self._record_deploy(ctx, payload, request, started, results)
 
         return results
+
+    def _frozen(
+        self,
+        ctx: JobContext,
+        payload: dict[str, Any],
+        stage: str | None,
+        version: str | None,
+    ) -> None:
+        """A deploy job that reaches a scope a freeze holds now ships nothing, whatever queued it and whenever; a hotfix release passes and waits for an approval, and a job resumed after it began deploying finishes what it started."""
+        if ctx.app is None or ctx.organization is None or not stage:
+            return
+
+        with self.database.session() as db:
+            app = row_of(db, App, ctx.app.id)
+            criticality = ScopesService(db, self.configs).get(app, stage).criticality
+            freezes = FreezesService(db)
+            hold = freezes.hold(app, ctx.organization.id, criticality)
+
+            if (
+                hold is None
+                or freezes.is_hotfix(app, version)
+                or RequestStore(db).deployments_of_job(payload.get("job_id"))
+            ):
+                return
+
+            check = hold.check(stage)
+
+        reason = (
+            f"{check.id}: {check.detail}; only a hotfix release ships during a freeze"
+        )
+        ApprovalRequests(self.database, JobQueue(self.database)).fail(
+            payload.get("job_id"), reason
+        )
+
+        raise ActionPlatformError(
+            f"{version or 'this release'} is not deployable to {stage} — {reason}"
+        )
 
     def _held(
         self, ctx: JobContext, payload: dict[str, Any], request: DeployRequest
@@ -1124,6 +1218,7 @@ class JobHandlers:
         ctx = self.context(payload)
         app, organization = ctx.require_app(), ctx.require_organization()
         scope = str(ctx.body.get("stage") or "")
+        self._frozen(ctx, payload, scope, None)
         credentials = self._host_credentials(ctx)
         migration = NameMigration(
             self.database,
@@ -1160,7 +1255,16 @@ class JobHandlers:
         )
 
         with auth.git_auth(credentials):
-            return rollout.advance(payload)
+            result = rollout.advance(payload)
+
+        skipped = result.get("approval_skipped")
+
+        if skipped:
+            ApprovalRequests(self.database, JobQueue(self.database)).fail(
+                skipped["job_id"], skipped["reason"]
+            )
+
+        return result
 
     def _scopes(self, app: App | None) -> list[dict]:
         if app is None:

@@ -49,6 +49,7 @@ flowchart LR
 - The deployment uses the existing `approval` step and waits in `awaiting_approval`, for targets the platform runs and for those it dispatches to a pipeline (`run_by = "jenkins"` with `observe = false`, `run_by = "github_actions"`): the pipeline is not started before the approval.
 - The request keeps what the approvers see: the release's tag and commit, the newest release of its component, the newest commit of the app's branch, the readiness verdict and checks for the scope, the version live there, the deploy's dry run and its deployments. On approval the deploy runs exactly that, with `dry_run=false`.
 - A new release, a new commit on the app's branch, or a readiness verdict other than the one shown **cancels** the request: the deployment is aborted and the requester asks again. A readiness still being checked when the request opened is filled in when it finishes, without cancelling.
+- A freeze that starts holding the scope cancels the request of a release that is no hotfix, and its deployment is aborted.
 - A request expires when nobody decided it in time; its deployment is aborted.
 - `promote` on a deployment waiting for a request approves the request with the same rules; `abort` cancels it.
 
@@ -58,6 +59,7 @@ flowchart LR
 - The request opens when that job finishes. It keeps what the approvers see: the `branch`, the commit it is at (`sha`), the `current` and `next` versions and the release's `dry_run` (changelog and steps); its title is `<app> <next> from <branch>`.
 - On the last approval the release runs as a new job with `dry_run: false`, exactly as asked. That job plans it again first: a branch at another commit or another next version cancels the request and releases nothing. What it did lands on the request as `snapshot.outcome` (`ok`, `job`, `next` or `error`), and the request's `job_id` names it.
 - A new commit on the branch, as the app's last sync saw it, cancels a pending request.
+- A release job queued without the gate (a change run in automatic mode) is held by its job: it opens the request with the dry run shown and releases nothing; the change run stops there.
 
 ## A merge that waits
 
@@ -65,6 +67,7 @@ flowchart LR
 - The request keeps the pull request's `number`, `url`, `head` branch and its commit (`sha`), the `base`, the merge `method`, its `problems` and the `dry_run`; its title is `<app> #<number> → <base>`. A pull request that turns out to target another branch merges without a request.
 - On the last approval the merge runs as a new job with `dry_run: false` after planning it again: a head at another commit cancels the request and merges nothing. The code host merges only that commit. `snapshot.outcome` says whether it `merged` and the `merge_sha`.
 - A new commit on the pull request's head branch, as the app's last sync saw it, cancels a pending request.
+- A change run in automatic mode merging into the stable branch while the policy holds `merge` queues the merge job, which opens the request, and stops; it merges nothing itself. Merging a run's pull request by hand (`POST …/change-runs/{run_id}/merge`) into the stable branch answers `409` while the policy holds `merge`: merge it as a pull request, which opens the request.
 
 ## A team change that waits
 
@@ -81,7 +84,7 @@ flowchart LR
 - The call is checked first as it would be run: the permission it needs, a production scope's `app.release`, a scope that exists or is new, a target the configuration accepts. A refused change opens no request.
 - The request keeps the `change` (`scope.create`, `scope.update`, `scope.delete`, `target.add`, `target.update`, `target.remove`, `protection.set`), the `app`, the scope or target `name`, the value it replaces (`before`: the scope, the target as stored, or `enforce`) and the one it sets (`after`).
 - On the last approval an `approval_run` job applies it exactly as shown; a deploy target change takes a new snapshot of the app, and protection turned on queues its `protection` job. A current value other than `before`, while it waits or when it is about to run, cancels the request.
-- A change written straight into `platform.toml` (`PUT apps/{id}/manifest`, a configuration commit) is not held: it goes through a pull request, which `merge` holds when it targets the default branch.
+- While `app_settings` is on, no other route changes the deploy targets or branch protection: `PUT apps/{id}/manifest` whose `[deploy]` or `[gitflow.protection]` differs from the stored ones, `POST …/services` whose template rewrites `[deploy]`, `PUT`/`POST …/cloud` (it always writes a deploy target) and `PUT …/deploy-targets/{name}/overlay` (it rewrites the stored target) answer `409` naming the held route to use (a target change with `overlay: true` applies the overlay once approved). A `platform.toml` edit that leaves both alone is saved as before.
 
 ## Deciding
 
