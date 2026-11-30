@@ -61,6 +61,8 @@ SHARED = {
     "DeployResult": "DeployResult",
     "DeployTargetRow": "TargetRow",
     "Diagnosis": "Diagnosis",
+    "FreezeRow": "FreezeView",
+    "Freezes": "Freezes",
     "GitflowReport": "GitflowReport",
     "HostRow": "HostRow",
     "ImportOrganization": "ImportOrganization",
