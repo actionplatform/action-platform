@@ -26,12 +26,9 @@ class ManifestTest(ApiCase):
         )
         self.assertEqual(res.status_code, 200)
         self.assertFalse(res.json()["mirrored"])
-        (target,) = self.client.get(f"/api/apps/{id}").json()["deploy"]["targets"]
         self.assertEqual(
-            (target["kind"], target["run_by"], target["workflow"], target["overlay"]),
-            ("docker", "github_actions", "deploy.yml", True),
+            self.client.get(f"/api/apps/{id}").json()["deploy"], {"target": "docker"}
         )
-        self.assertTrue(target["image"].startswith("ghcr.io/"))
         self.assertTrue(self.client.get(f"/api/apps/{id}").json()["clean"])
 
         exported = self.client.post(f"/api/apps/{id}/manifest/export")
