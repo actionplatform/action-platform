@@ -225,6 +225,28 @@ layers =
     schemas
     models
 
+[importlinter:contract:modules-below-api]
+name = api: a module's services, repositories and schemas never import app.api; its repositories and schemas never import app.services
+type = forbidden
+source_modules =
+    app.modules.*.services
+    app.modules.*.repositories
+    app.modules.*.schemas
+    app.modules.*.models
+forbidden_modules =
+    app.api
+
+[importlinter:contract:modules-data-below-services]
+name = api: a module's repositories, schemas and models import no service
+type = forbidden
+source_modules =
+    app.modules.*.repositories
+    app.modules.*.schemas
+    app.modules.*.models
+forbidden_modules =
+    app.services
+allow_indirect_imports = True
+
 [importlinter:contract:shared-below-modules]
 name = api: core and shared hold no business rules and import no module
 type = forbidden
