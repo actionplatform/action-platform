@@ -46,6 +46,7 @@ class Config:
         project_type (str): `[project] type`, which picks the default scope kind.
         project_template (str): `[project]` `type/stack/template`, or "" when the manifest does not name all three.
         ci_kind (str): `[project] ci`, the pipeline the app declares; `none` means it has no CI.
+        runtime (str): `[project] runtime`, the language runtime the app runs on (`python3.12`), or "".
     """
 
     def __init__(
@@ -58,6 +59,7 @@ class Config:
         project_type: str = "",
         ci_kind: str = "",
         project_template: str = "",
+        runtime: str = "",
     ) -> None:
         self.source_host = source_host
         self.ci = ci or []
@@ -66,6 +68,7 @@ class Config:
         self.project_type = project_type
         self.project_template = project_template
         self.ci_kind = ci_kind
+        self.runtime = runtime
         self._deploy = deploy
         self._deploy_spec: dict = {}
         self._components_spec: dict = {}
@@ -269,6 +272,7 @@ class Config:
             project_type=project.get("type", ""),
             ci_kind=project.get("ci", ""),
             project_template=_template_id(project),
+            runtime=str(project.get("runtime") or ""),
         )
         config._deploy_spec = data.get("deploy", {})
         config._components_spec = data.get("components", {})

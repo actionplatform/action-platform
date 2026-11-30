@@ -7,11 +7,13 @@ target that cannot do one of them raises NotImplementedError and the CLI says so
 """
 
 from abc import ABC, abstractmethod
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from action_platform.abc.target_operations import TargetOperations
     from action_platform.core.context import Check, Context, DeployResult, Diagnosis
+    from action_platform.core.language_runtime import RuntimeVersion
 
 
 class DeployTarget(ABC):
@@ -23,6 +25,16 @@ class DeployTarget(ABC):
     def defaults(cls, manifest: dict[str, Any]) -> dict[str, Any]:
         """The fields of its `[deploy]` entry the kind's overlay sets, from the project's platform.toml: options for the provider and, when a pipeline publishes it, `run_by` and `workflow`. None by default."""
         return {}
+
+    @classmethod
+    def runtimes(cls, language: str) -> "list[RuntimeVersion] | None":
+        """The runtimes the target runs an app in `language` on, the `[project] runtime` values it accepts; None when it runs any, as a container that brings its own does."""
+        return None
+
+    @classmethod
+    def pin_runtime(cls, root: Path, runtime: str) -> list[str]:
+        """Rewrite the target's files in the checkout at `root` so they run `runtime`; the paths it changed, relative to `root`."""
+        return []
 
     @abstractmethod
     def preflight(self, ctx: "Context") -> None:

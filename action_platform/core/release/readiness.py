@@ -18,6 +18,7 @@ from action_platform.core.exception import (
     ProviderMissing,
     TargetOptionMissing,
 )
+from action_platform.core.language_runtime import runtime_status
 from action_platform.core.release.deploy import missing_target
 from action_platform.core.release.versioning import VERSION_PATTERNS
 from action_platform.core.repo_view import LocalView, RepoView
@@ -126,6 +127,7 @@ class Readiness:
             ctx.criticality = scope.criticality if scope else ""
 
             for t in targets:
+                checks.extend(self._runtime(t))
                 checks.extend(self._target(t, ctx))
 
             for spec in observed:
@@ -140,6 +142,21 @@ class Readiness:
             return strategy_check(targets, strategy)
         except ActionPlatformError as e:
             return Check("deploy.strategy", False, str(e), level="static")
+
+    def _runtime(self, target: DeployTarget) -> list[Check]:
+        """`[project] runtime` against the target's runtimes and what the repository declares at the release."""
+        found = runtime_status(
+            self.config.language,
+            self.config.runtime,
+            self.files,
+            type(target).runtimes(self.config.language),
+            target.name,
+        )
+
+        for check in found.checks:
+            check.level = "static"
+
+        return found.checks
 
     def _observed(self, spec: TargetSpec, ctx: Context) -> list[Check]:
         """An observed target's own checks, when its kind has a provider: they inform and never block, since the platform does not run it."""

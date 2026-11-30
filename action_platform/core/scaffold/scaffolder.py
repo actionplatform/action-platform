@@ -137,6 +137,7 @@ def apply_cloud(repo: Path, cloud: Cloud, project: Path, record: bool = True) ->
                 "language": language,
                 "type": type_,
                 "ci": meta.get("ci", "github"),
+                "runtime": meta.get("runtime", ""),
             },
         )
     else:

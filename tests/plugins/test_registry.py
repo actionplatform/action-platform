@@ -256,6 +256,39 @@ class ExcludedTemplateTest(TempCase):
         self.assertFalse((project / "DEPLOY.md").exists())
 
 
+class RuntimeOverlayTest(TempCase):
+    def test_the_overlay_renders_the_project_runtime(self):
+        import json
+
+        from action_platform.core.scaffold.catalog import Cloud
+        from action_platform.core.scaffold.scaffolder import apply_cloud
+
+        root = Path(self.tmp_path) / "overlays"
+        overlay = root / "cloud" / "lambda"
+        (overlay / "{{cookiecutter.project_slug}}").mkdir(parents=True)
+        (overlay / "cookiecutter.json").write_text(
+            json.dumps({"project_name": "x", "project_slug": "x", "runtime": ""}),
+            encoding="utf-8",
+        )
+        (overlay / "{{cookiecutter.project_slug}}" / "template.yaml").write_text(
+            "Runtime: {{ cookiecutter.runtime }}\n", encoding="utf-8"
+        )
+        project = Path(self.tmp_path) / "proj"
+        project.mkdir()
+        (project / "platform.toml").write_text(
+            '[project]\nname = "proj"\ntype = "web"\nlanguage = "python"\n'
+            'runtime = "python3.12"\n',
+            encoding="utf-8",
+        )
+
+        apply_cloud(root, Cloud("lambda", root=root), project, record=False)
+
+        self.assertEqual(
+            (project / "template.yaml").read_text(encoding="utf-8"),
+            "Runtime: python3.12\n",
+        )
+
+
 class PlainOverlayTest(TempCase):
     def test_an_overlay_without_cookiecutter_is_copied_as_is(self):
         from action_platform.core.scaffold.catalog import Cloud
