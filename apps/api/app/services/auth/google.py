@@ -18,7 +18,7 @@ from app.core.auth.secrets import Secrets
 from app.core.db.models import Account, Session, User
 from app.core.shared.http import HttpClient, http
 from app.services.auth.accounts import Accounts
-from app.services.auth.base import new_id, now
+from app.services.auth.base import INVITATION_GONE, new_id, now
 from app.services.auth.errors import AuthError, Forbidden
 
 GOOGLE = "google"
@@ -253,6 +253,9 @@ class GoogleAccounts(Accounts):
             raise Forbidden(
                 f"no account for {profile.email}: an owner has to invite you"
             )
+
+        if not self.store.invitation_holds(invited):
+            raise Forbidden(INVITATION_GONE)
 
         moment = now()
         user = User(

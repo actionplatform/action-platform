@@ -84,10 +84,10 @@ def resend_invitation(
     if found[0].role == "owner" and writes.role_in(caller.user.id, org.id) != "owner":
         raise Forbidden("only an owner may give or take the owner role")
 
-    i = writes.renew_invitation(org.id, id)
+    i = writes.renew_invitation(org.id, id, caller.user.id)
     sender.send(writes, id)
 
-    return writes.invitation_row(i, found[1], sender.enabled)
+    return writes.invitation_row(i, caller.user, sender.enabled)
 
 
 @router.delete("/invitations/{id}", status_code=204)

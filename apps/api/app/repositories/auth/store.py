@@ -25,6 +25,7 @@ from app.core.db.models import (
     Verification,
 )
 from app.repositories.base import affected
+from app.repositories.organization.invitations import inviter_holds
 
 NAMED: dict[str, type[Organization] | type[Project] | type[App]] = {
     "organization": Organization,
@@ -82,6 +83,17 @@ class AuthStore:
                 Invitation.expires_at > moment,
             )
         )
+
+    def invitation_holds(self, invitation: Invitation) -> bool:
+        """Whether whoever sent `invitation` may still issue it."""
+        role = self.db.scalar(
+            select(Member.role).where(
+                Member.user_id == invitation.inviter_id,
+                Member.organization_id == invitation.organization_id,
+            )
+        )
+
+        return inviter_holds(role, invitation.role)
 
     def team_roles(self, user_id: str, organization_id: str) -> list[str]:
         return [

@@ -9,6 +9,7 @@ from app.core.db.models import (
     User,
 )
 from app.services.auth.base import (
+    INVITATION_GONE,
     PASSWORD_MIN,
     PROVIDER,
     now,
@@ -66,6 +67,9 @@ class Accounts(Sessions):
                 or invitation.expires_at < now()
             ):
                 raise Forbidden("sign-up is closed: an owner has to invite you")
+
+            if not self.store.invitation_holds(invitation):
+                raise Forbidden(INVITATION_GONE)
 
             if invitation.email is not None and invitation.email.lower() != email:
                 raise Forbidden("this invitation was sent to another address")

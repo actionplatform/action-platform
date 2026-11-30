@@ -6,7 +6,7 @@ import json
 
 from sqlalchemy import select
 
-from action_platform.core.access import ADMIN_ROLES, ROLES, TEAM_ROLES
+from action_platform.core.access import ADMIN_ROLES, ROLES, TEAM_ROLES, can
 from app.core.db.models import (
     Invitation,
     Member,
@@ -70,6 +70,7 @@ class InvitationsWrites(InvitationsReads, TeamsWrites):
         for invitation, _ in self.invitations_of(organization_id):
             if invitation.email == email:
                 self.add_invitation_teams(invitation, teams or {})
+                invitation.inviter_id = inviter_id
 
                 return invitation
 
@@ -100,6 +101,7 @@ class InvitationsWrites(InvitationsReads, TeamsWrites):
                 and (invitation.host_login or "").lower() == login.lower()
             ):
                 self.add_invitation_teams(invitation, teams or {})
+                invitation.inviter_id = inviter_id
 
                 self.bind_invitation_host_user(invitation, host_user_id)
 
@@ -196,8 +198,10 @@ class InvitationsWrites(InvitationsReads, TeamsWrites):
 
         self.db.flush()
 
-    def renew_invitation(self, organization_id: str, id: str) -> Invitation:
-        """Same invitation, same link, a fresh expiry."""
+    def renew_invitation(
+        self, organization_id: str, id: str, inviter_id: str
+    ) -> Invitation:
+        """Same invitation, same link, a fresh expiry, issued again by `inviter_id`."""
         invitation = self.db.scalar(
             select(Invitation).where(
                 Invitation.id == id,
@@ -210,6 +214,7 @@ class InvitationsWrites(InvitationsReads, TeamsWrites):
             raise DirectoryError("invitation not found")
 
         invitation.expires_at = now() + INVITATION_TTL
+        invitation.inviter_id = inviter_id
         self.db.flush()
 
         return invitation
@@ -248,13 +253,15 @@ class InvitationsWrites(InvitationsReads, TeamsWrites):
         if found is None:
             raise DirectoryError("invitation not found")
 
-        invitation, _, organization = found
+        invitation, inviter, organization = found
 
         if invitation.status != "pending":
             raise DirectoryError(f"invitation {invitation.status}")
 
         if invitation.expires_at < now():
             raise DirectoryError("invitation expired")
+
+        self.check_inviter(invitation, inviter, organization)
 
         if invitation.host_login:
             if not verified_login:
@@ -301,6 +308,32 @@ class InvitationsWrites(InvitationsReads, TeamsWrites):
         self.db.flush()
 
         return organization
+
+    def check_inviter(
+        self, invitation: Invitation, inviter: User, organization: Organization
+    ) -> None:
+        """An invitation holds only while its inviter may still issue it: a member of the organization with org.manage, and an owner for an owner invitation."""
+        role = self.role_in(inviter.id, organization.id)
+        who = inviter.name or inviter.email
+
+        if role is None:
+            raise DirectoryError(
+                f"this invitation is no longer valid: {who} is no longer a member "
+                f"of {organization.name}; ask an owner or admin for a new one"
+            )
+
+        if not inviter_holds(role, invitation.role):
+            raise DirectoryError(
+                f"this invitation is no longer valid: {who} no longer may invite "
+                f"to {organization.name} with this role; ask an owner or admin for a new one"
+            )
+
+
+def inviter_holds(inviter_role: str | None, invited_role: str | None) -> bool:
+    """Whether an inviter holding `inviter_role` now may still issue an invitation of `invited_role`: org.manage, and the owner role for an owner invitation."""
+    return can(inviter_role, "org.manage") and (
+        invited_role != "owner" or inviter_role == "owner"
+    )
 
 
 def check_invitation(role: str, teams: dict[str, str] | None) -> None:

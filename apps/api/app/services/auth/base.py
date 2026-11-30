@@ -27,6 +27,7 @@ PASSWORD_MIN = 8
 USER_CODE_ALPHABET = string.ascii_uppercase + string.digits
 PROVIDER = "credential"
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+INVITATION_GONE = "this invitation is no longer valid: whoever sent it may no longer invite with this role; ask an owner or admin for a new one"
 
 
 def now() -> datetime:
