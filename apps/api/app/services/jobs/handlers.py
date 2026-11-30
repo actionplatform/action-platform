@@ -1160,7 +1160,16 @@ class JobHandlers:
         )
 
         with auth.git_auth(credentials):
-            return rollout.advance(payload)
+            result = rollout.advance(payload)
+
+        skipped = result.get("approval_skipped")
+
+        if skipped:
+            ApprovalRequests(self.database, JobQueue(self.database)).fail(
+                skipped["job_id"], skipped["reason"]
+            )
+
+        return result
 
     def _scopes(self, app: App | None) -> list[dict]:
         if app is None:
