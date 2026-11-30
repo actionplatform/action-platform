@@ -18,6 +18,7 @@ from app.services.configuration.commit import CommitService
 from app.services.configuration.service import ConfigurationService
 from app.services.deploy_targets import DeployTargetsService, RuntimeService
 from app.services.deployments import DeploymentRecords, DeploymentsService
+from app.services.freezes import CalendarService, FreezesService
 from app.services.integrations.connections import (
     ConnectionProviders,
     connection_providers,
@@ -320,3 +321,11 @@ def get_ai_fix(
     queue: JobQueue = Depends(get_queue), wiring: Wiring = Depends(get_wiring)
 ) -> AiFix:
     return wiring.ai_fix(queue)
+
+
+def get_freezes(db: DbSession = Depends(get_db)) -> FreezesService:
+    return FreezesService(db)
+
+
+def get_calendar(db: DbSession = Depends(get_db)) -> CalendarService:
+    return CalendarService(db)

@@ -1,4 +1,4 @@
-"""Freezes: which windows hold a deploy now, and the readiness check a held deploy fails."""
+"""Freezes: the windows an organization or a project keeps, which of them hold a deploy now, and the readiness check a held deploy fails."""
 
 from __future__ import annotations
 
@@ -8,13 +8,25 @@ from typing import Any
 
 from action_platform.core.context import Check
 from action_platform.core.rollout import validate_safety
+from action_platform.core.scopes import CRITICALITIES
 from app.core.db import DbSession
 from app.core.db.models import App, Freeze
+from app.core.errors import Invalid, NotFound
 from app.core.shared.clock import now, zone_of
 from app.repositories.freezes import FreezeStore
-from app.services.freezes.windows import Window, holding, local_of
+from app.services.freezes.windows import REPEATS, WEEK, Window, holding, local_of
 
 CHECK_ID = "scope.freeze"
+MAX_NAME = 120
+FIELDS = (
+    "name",
+    "starts_at",
+    "ends_at",
+    "repeat",
+    "criticalities",
+    "app_ids",
+    "enabled",
+)
 
 
 @dataclass(frozen=True)
@@ -105,3 +117,122 @@ class FreezesService:
             bool(version)
             and self.store.release_shape(app.id, version or "") == "hotfix"
         )
+
+    def of(self, organization_id: str) -> list[Freeze]:
+        return self.store.of_organization(organization_id)
+
+    def get(self, organization_id: str, freeze_id: str) -> Freeze:
+        row = self.store.get(organization_id, freeze_id)
+
+        if row is None:
+            raise NotFound("freeze not found")
+
+        return row
+
+    def create(
+        self,
+        organization_id: str,
+        project_id: str | None,
+        body: dict[str, Any],
+        user_id: str | None,
+    ) -> Freeze:
+        values = self._values(organization_id, project_id, body)
+
+        return self.store.create(
+            organization_id, {**values, "project_id": project_id}, user_id
+        )
+
+    def update(self, row: Freeze, changes: dict[str, Any]) -> Freeze:
+        current = {k: getattr(row, k) for k in FIELDS}
+        current["criticalities"] = FreezeStore.listed(row, "criticalities")
+        current["app_ids"] = FreezeStore.listed(row, "app_ids")
+        merged = {**current, **{k: v for k, v in changes.items() if k in FIELDS}}
+
+        return self.store.update(
+            row, self._values(row.organization_id, row.project_id, merged)
+        )
+
+    def delete(self, row: Freeze) -> None:
+        self.store.delete(row)
+
+    def view(self, row: Freeze) -> dict[str, Any]:
+        return {
+            "id": row.id,
+            "name": row.name,
+            "starts_at": row.starts_at,
+            "ends_at": row.ends_at,
+            "repeat": row.repeat,
+            "criticalities": FreezeStore.listed(row, "criticalities"),
+            "app_ids": FreezeStore.listed(row, "app_ids"),
+            "project_id": row.project_id,
+            "enabled": row.enabled,
+            "created_at": row.created_at,
+            "updated_at": row.updated_at,
+        }
+
+    def _values(
+        self, organization_id: str, project_id: str | None, body: dict[str, Any]
+    ) -> dict[str, Any]:
+        """The columns of a freeze from `body`, refused when they do not make a window: a name, an end after the start, a weekly window of at most seven days, a known criticality, apps of the organization (of the project, for a project's freeze)."""
+        name = str(body.get("name") or "").strip()
+
+        if not name or len(name) > MAX_NAME:
+            raise Invalid(f"a freeze has a name of 1 to {MAX_NAME} characters")
+
+        zone = self.zone(organization_id)
+        starts, ends = (self._wall(body.get(k), zone) for k in ("starts_at", "ends_at"))
+        repeat = body.get("repeat") or "none"
+
+        if repeat not in REPEATS:
+            raise Invalid(f"repeat is one of {', '.join(REPEATS)}")
+
+        if ends <= starts:
+            raise Invalid("a freeze ends after it starts")
+
+        if repeat == "weekly" and ends - starts > WEEK:
+            raise Invalid("a weekly freeze lasts at most seven days")
+
+        criticalities = sorted(set(body.get("criticalities") or []))
+        unknown = [c for c in criticalities if c not in CRITICALITIES]
+
+        if not criticalities or unknown:
+            raise Invalid(
+                f"a freeze holds at least one criticality of {', '.join(CRITICALITIES)}"
+            )
+
+        app_ids = sorted(set(body.get("app_ids") or []))
+        missing = set(app_ids) - self.store.apps_in(
+            organization_id, project_id, app_ids
+        )
+
+        if missing:
+            raise Invalid(
+                f"not an app of the {'project' if project_id else 'organization'}: {', '.join(sorted(missing))}"
+            )
+
+        return {
+            "name": name,
+            "starts_at": starts,
+            "ends_at": ends,
+            "repeat": repeat,
+            "criticalities": criticalities,
+            "app_ids": app_ids,
+            "enabled": bool(body.get("enabled", True)),
+        }
+
+    @staticmethod
+    def _wall(value: Any, zone: tzinfo) -> datetime:
+        """A wall-clock time in `zone`, to the minute; an instant with an offset is read in `zone`."""
+        if isinstance(value, str):
+            try:
+                value = datetime.fromisoformat(value)
+            except ValueError as e:
+                raise Invalid(f"not a date and time: {value}") from e
+
+        if not isinstance(value, datetime):
+            raise Invalid("a freeze has a start and an end")
+
+        if value.tzinfo is not None:
+            value = value.astimezone(zone).replace(tzinfo=None)
+
+        return value.replace(second=0, microsecond=0)

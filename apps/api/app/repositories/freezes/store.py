@@ -6,7 +6,7 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session as DbSession
 
-from app.core.db.models import Freeze, OrganizationSetting, Release
+from app.core.db.models import App, Freeze, OrganizationSetting, Project, Release
 from app.core.shared.clock import now
 from app.core.shared.ids import new_id
 
@@ -101,3 +101,21 @@ class FreezeStore:
                 Release.app_id == app_id, Release.tag.in_((version, bare, f"v{bare}"))
             )
         )
+
+    def apps_in(
+        self, organization_id: str, project_id: str | None, app_ids: list[str]
+    ) -> set[str]:
+        """Those of `app_ids` that are apps of `project_id`, or of the organization when it is None."""
+        if not app_ids:
+            return set()
+
+        query = (
+            select(App.id)
+            .join(Project, Project.id == App.project_id)
+            .where(Project.organization_id == organization_id, App.id.in_(app_ids))
+        )
+
+        if project_id is not None:
+            query = query.where(App.project_id == project_id)
+
+        return set(self.db.scalars(query))

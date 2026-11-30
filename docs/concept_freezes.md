@@ -25,3 +25,22 @@ A weekly window crosses midnight and weekends as written: Friday 18:00 → Monda
 - a forced deploy passes like any blocked readiness check: `force: true` with a `reason`, which takes `project.manage`.
 
 The check is decided when the deploy is asked for, never stored with the release: a freeze that lifts unblocks the release without a re-check.
+
+## Who manages freezes
+
+| Freeze | Read | Create, change, switch, delete |
+|---|---|---|
+| organization-wide (`project_id` empty) | every member of the organization | `org.manage`: owner, admin |
+| one project's | whoever reaches the project (`404` for anyone else) | `project.manage` on that project: owner, admin, the owning team's maintainer |
+
+The organization's time zone (`GET`/`PUT /api/v1/settings/timezone`) takes `org.manage` to change; changing it keeps every freeze at its wall-clock hours.
+
+## The calendar
+
+`GET /api/v1/calendar?month=YYYY-MM&app=<id>` is a month, Monday first, in the organization's time zone, over the projects the caller reaches:
+
+- **deploys**: per day and app, how many deployments shipped (`success`, `verified`, `unverified`) to a production scope — criticality `high` or `critical`, or a stage named `prod` or `production` the app keeps no scope for — and the last version, from the deployment records;
+- **freezes**: the bands of each enabled freeze on each day: `starts` (`from 18:00`), `ends` (`until 08:00`), or neither (`all day`); with `app`, only the freezes that would hold that app;
+- **held**: how many of the day's deploys an enabled freeze would have held, by the scope's criticality and the app, at the moment each one started.
+
+The API shapes are in [API](use_api.md).
