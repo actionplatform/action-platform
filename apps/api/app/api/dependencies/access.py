@@ -3,8 +3,8 @@
 from fastapi import HTTPException, Request, Response
 
 from action_platform.core.access import can
+from app.schemas.refs import OrganizationRef, ProjectRef
 from app.services.access.caller import Caller
-from app.services.entities import Organization, Project
 
 MANAGE = {
     "teams": "org.manage",
@@ -23,7 +23,7 @@ def get_caller(request: Request) -> Caller:
 
 def requested_org(
     caller: Caller, x_organization: str | None, organization: str | None
-) -> Organization | None:
+) -> OrganizationRef | None:
     wanted = (x_organization or organization or "").strip()
 
     if wanted and (caller.all_organizations or caller.scope is None):
@@ -37,7 +37,7 @@ def requested_org(
 
 def required_org(
     caller: Caller, x_organization: str | None, organization: str | None
-) -> Organization:
+) -> OrganizationRef:
     org = requested_org(caller, x_organization, organization)
 
     if org is None:
@@ -49,15 +49,15 @@ def required_org(
     return org
 
 
-def org_of(caller: Caller, x_organization: str | None) -> Organization:
+def org_of(caller: Caller, x_organization: str | None) -> OrganizationRef:
     return required_org(caller, x_organization, None)
 
 
-def allowed(caller: Caller, org: Organization, permission: str) -> None:
+def allowed(caller: Caller, org: OrganizationRef, permission: str) -> None:
     caller.require_org(org.id, permission)
 
 
-def permitted(caller: Caller, project: Project, permission: str) -> None:
+def permitted(caller: Caller, project: ProjectRef, permission: str) -> None:
     """A permission on a project the caller already reaches: their role on it ∩ the token's scope."""
     ok, why = caller.may(project, permission)
 
@@ -65,7 +65,7 @@ def permitted(caller: Caller, project: Project, permission: str) -> None:
         raise HTTPException(403, why)
 
 
-def team_managed(caller: Caller, org: Organization, team_id: str) -> None:
+def team_managed(caller: Caller, org: OrganizationRef, team_id: str) -> None:
     """Changing who is in a team and with what role: an owner or admin, or a maintainer of that team; the token needs the admin scope and must not be limited to one project or app."""
     if caller.is_admin(org.id):
         allowed(caller, org, "team.manage")
@@ -88,7 +88,7 @@ def team_managed(caller: Caller, org: Organization, team_id: str) -> None:
         )
 
 
-def manageable(caller: Caller, org: Organization, path: str) -> None:
+def manageable(caller: Caller, org: OrganizationRef, path: str) -> None:
     permission = MANAGE[path]
     ok, why = caller.allows(org.id, permission)
 

@@ -11,16 +11,11 @@ from app.api.ratelimit import RateLimiter
 from app.core.auth.cookies import SessionCookie
 from app.core.auth.jwt import looks_like_jwt
 from app.schemas import auth as schemas, common
+from app.schemas.refs import ApiTokenRef, DeviceCodeRef, OrganizationRef, SessionRef
 from app.services.auth.errors import Unauthenticated
 from app.services.auth.service import (
     AuthService,
     Identity,
-)
-from app.services.entities import (
-    ApiToken,
-    DeviceCode,
-    Organization,
-    Session,
 )
 
 LIMITS = {
@@ -80,7 +75,7 @@ def current_session(
     auth: AuthService = Depends(get_auth),
     x_session_token: str | None = Header(default=None),
     x_session_cookie: str | None = Header(default=None),
-) -> Session:
+) -> SessionRef:
     authorization = request.headers.get("authorization", "")
     bearer = (
         authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
@@ -113,7 +108,7 @@ def user_out(user) -> schemas.UserOut:
     )
 
 
-def session_out(auth: AuthService, session: Session) -> schemas.SessionOut:
+def session_out(auth: AuthService, session: SessionRef) -> schemas.SessionOut:
     return schemas.SessionOut(
         id=session.id,
         token=session.token,
@@ -127,7 +122,7 @@ def session_out(auth: AuthService, session: Session) -> schemas.SessionOut:
     )
 
 
-def organization_out(organization: Organization) -> schemas.OrganizationOut:
+def organization_out(organization: OrganizationRef) -> schemas.OrganizationOut:
     return schemas.OrganizationOut(
         id=organization.id, name=organization.name, slug=organization.slug
     )
@@ -148,7 +143,7 @@ def identity_out(auth: AuthService, identity: Identity) -> schemas.IdentityOut:
     )
 
 
-def signed(auth: AuthService, user, session: Session) -> schemas.Signed:
+def signed(auth: AuthService, user, session: SessionRef) -> schemas.Signed:
     return schemas.Signed(user=user_out(user), session=session_out(auth, session))
 
 
@@ -173,7 +168,9 @@ def grant_out(grant: Grant) -> schemas.GrantOut:
     )
 
 
-def device_request_out(auth: AuthService, code: DeviceCode) -> schemas.DeviceRequestOut:
+def device_request_out(
+    auth: AuthService, code: DeviceCodeRef
+) -> schemas.DeviceRequestOut:
     grant = Grant.parse(code.scope)
 
     return schemas.DeviceRequestOut(
@@ -185,7 +182,7 @@ def device_request_out(auth: AuthService, code: DeviceCode) -> schemas.DeviceReq
     )
 
 
-def token_out(auth: AuthService, token: ApiToken, clients) -> schemas.TokenOut:
+def token_out(auth: AuthService, token: ApiTokenRef, clients) -> schemas.TokenOut:
     def named(kind: str, id: str | None, fallback: str) -> common.Named | None:
         if not id:
             return None

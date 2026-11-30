@@ -2,11 +2,17 @@
 
 from action_platform.core.access import can
 from app.core.errors import Forbidden, NotFound, Unprocessable
+from app.core.shared import people
 from app.repositories.projects import ProjectsRepository
 from app.services.access.caller import Caller
 
 
 class ProjectDirectory(ProjectsRepository):
+    def user_labels(self, user_ids: set[str]) -> dict[str, str | None]:
+        return {
+            id: people.label(user) for id, user in self.users_by_id(user_ids).items()
+        }
+
     def owning_team(
         self, caller: Caller, organization_id: str, team_id: str | None
     ) -> str | None:

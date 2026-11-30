@@ -23,7 +23,6 @@ from app.core.auth.secrets import Secrets
 from app.core.db import Database
 from app.core.errors import ServiceError
 from app.core.shared.mail import Mailer, mailer_from_env
-from app.core.shared.urls import GitUrl
 from app.services.auth.errors import AuthError
 from app.services.auth.google import GoogleConfig
 from app.services.auth.service import AuthService
@@ -31,8 +30,8 @@ from app.services.integrations.hosts import AppHostCredentials
 from app.services.integrations.hosts.github_permissions import explain_for
 from app.services.integrations.plugins import DbOptions, reseal
 from app.services.security import watch_deployments
+from app.services.wiring import forget_registry, repository_of, start_registry
 from app.services.workspace.git_auth import use_resolver
-from app.services.workspace.registry import configure_registry, get_registry
 
 log = logging.getLogger("action_platform.api")
 
@@ -58,7 +57,7 @@ def build(
     google: GoogleConfig | None = None,
 ) -> FastAPI:
     app = FastAPI(title="action-platform", version=api_version())
-    get_registry.cache_clear()
+    forget_registry()
     app.state.db = None
     url = settings.database.url if database_url is None else database_url
 
@@ -75,7 +74,7 @@ def build(
         log.warning(
             "database behind head: run `action-platform-api db migrate` — /api/version reports ready=false until then"
         )
-    configure_registry(app.state.db)
+    start_registry(app.state.db)
     watch_deployments(app.state.db)
 
     secret = settings.api.auth_secret if auth_secret is None else auth_secret
@@ -185,13 +184,7 @@ def build(
     app.include_router(routes)
     openapi.install(app)
 
-    def repo_of(registry_id: str) -> str | None:
-        try:
-            return GitUrl(get_registry().get(registry_id).url).repo
-        except ActionPlatformError:
-            return None
-
-    app.add_middleware(AccessGate, state=app.state, repo_of=repo_of)
+    app.add_middleware(AccessGate, state=app.state, repo_of=repository_of)
 
     return app
 

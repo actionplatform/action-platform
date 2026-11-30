@@ -12,12 +12,10 @@ from app.api.routes.auth.support import (
     limited,
 )
 from app.schemas import auth as schemas
+from app.schemas.refs import SessionRef
 from app.services.auth.service import (
     DEVICE_TTL,
     SESSION_TTL,
-)
-from app.services.entities import (
-    Session,
 )
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -61,7 +59,7 @@ def device_token(
 def device_request(
     user_code: str,
     auth: AuthDep,
-    session: Session = Depends(current_session),
+    session: SessionRef = Depends(current_session),
 ) -> schemas.DeviceRequestOut:
     code = auth.device_request(user_code)
 
@@ -75,7 +73,7 @@ def device_request(
 def device_approve(
     body: schemas.DeviceDecision,
     auth: AuthDep,
-    session: Session = Depends(current_session),
+    session: SessionRef = Depends(current_session),
 ) -> schemas.DeviceDecisionOut:
     if body.grant is not None:
         auth.device_grant(session, body.user_code, grant_of(body.grant))
@@ -89,7 +87,7 @@ def device_approve(
 def device_deny(
     body: schemas.DeviceDecision,
     auth: AuthDep,
-    session: Session = Depends(current_session),
+    session: SessionRef = Depends(current_session),
 ) -> schemas.DeviceDecisionOut:
     return schemas.DeviceDecisionOut(
         status=auth.device_deny(session, body.user_code).status

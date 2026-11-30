@@ -12,11 +12,9 @@ from app.api.routes.auth.support import (
     organization_out,
 )
 from app.schemas import auth as schemas
+from app.schemas.refs import SessionRef
 from app.services.auth.service import (
     now,
-)
-from app.services.entities import (
-    Session,
 )
 from app.services.organization.invitations import InvitationProof
 
@@ -53,12 +51,11 @@ def accept_invitation(
     id: str,
     auth: AuthDep,
     directory: OrganizationDirectoryDep,
-    session: Session = Depends(current_session),
+    session: SessionRef = Depends(current_session),
 ) -> schemas.OrganizationOut:
     identity = auth.identity_of(session)
     organization = directory.accept_invitation(id, identity.user)
-    session.active_organization_id = organization.id
-    auth.db.flush()
+    auth.set_active_organization(session, organization.id)
 
     return organization_out(organization)
 
@@ -74,7 +71,7 @@ def verify_login(
     id: str,
     body: schemas.VerifyLoginStart,
     auth: AuthDep,
-    session: Session = Depends(current_session),
+    session: SessionRef = Depends(current_session),
     proofs: InvitationProof = Depends(proof),
 ) -> schemas.VerifyLoginStarted:
     identity = auth.identity_of(session)
@@ -89,14 +86,13 @@ def verify_login_callback(
     id: str,
     body: schemas.VerifyLoginCallback,
     auth: AuthDep,
-    session: Session = Depends(current_session),
+    session: SessionRef = Depends(current_session),
     proofs: InvitationProof = Depends(proof),
 ) -> schemas.OrganizationOut:
     identity = auth.identity_of(session)
     organization = proofs.finish(
         id, identity.user, body.origin.rstrip("/"), body.code, body.state
     )
-    session.active_organization_id = organization.id
-    auth.db.flush()
+    auth.set_active_organization(session, organization.id)
 
     return organization_out(organization)

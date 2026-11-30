@@ -49,6 +49,7 @@ from app.api.dependencies.services import (
     get_state_signer,
     get_webhooks,
 )
+from app.schemas.refs import OrganizationRef
 from app.services.access.caller import Caller
 from app.services.activity.back_merge import BackMergeService
 from app.services.activity.flow import FlowService
@@ -62,7 +63,6 @@ from app.services.configuration.commit import CommitService
 from app.services.configuration.service import ConfigurationService
 from app.services.deploy_targets import DeployTargetsService
 from app.services.deployments import DeploymentRecords, DeploymentsService
-from app.services.entities import Organization
 from app.services.integrations.connections import ConnectionProviders
 from app.services.integrations.hosts import HostProviders, OAuthState
 from app.services.integrations.hosts.directory import IntegrationsDirectory
@@ -141,7 +141,7 @@ def current_org(
     caller: CallerDep,
     writes: ProjectDirectoryDep,
     x_organization: OrganizationHeader = None,
-) -> Organization:
+) -> OrganizationRef:
     """The organization the header names, else the caller's own; for a token that spans every organization, the one holding the path's project when the header is absent."""
     project_id = request.path_params.get("project_id")
 
@@ -156,7 +156,7 @@ def current_org(
 
 def holder_of(
     caller: Caller, writes: ProjectDirectory, project_id: str
-) -> Organization | None:
+) -> OrganizationRef | None:
     """The one organization of the caller with the project `project_id`; None when none or several have it."""
     found = [
         org
@@ -167,4 +167,4 @@ def holder_of(
     return found[0] if len(found) == 1 else None
 
 
-OrgDep = Annotated[Organization, Depends(current_org)]
+OrgDep = Annotated[OrganizationRef, Depends(current_org)]

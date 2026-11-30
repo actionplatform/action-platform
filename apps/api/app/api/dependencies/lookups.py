@@ -2,20 +2,17 @@
 
 from fastapi import HTTPException
 
-from action_platform.core.access import ROLE_LABELS
 from app.schemas import integrations as hosts, organization
+from app.schemas.refs import OrganizationRef
 from app.services.access.caller import Caller
-from app.services.entities import Organization
 from app.services.projects.directory import ProjectDirectory
 
 
 def team_role(team_id: str, name: str, role: str) -> organization.TeamRole:
-    return organization.TeamRole(
-        id=team_id, name=name, role=role, role_label=ROLE_LABELS.get(role, role)
-    )
+    return organization.TeamRole.of(team_id, name, role)
 
 
-def org_dict(organization: Organization) -> dict:
+def org_dict(organization: OrganizationRef) -> dict:
     return {"id": organization.id, "name": organization.name, "slug": organization.slug}
 
 
@@ -36,7 +33,7 @@ def host_row(host) -> hosts.HostRow:
 def project_of(
     writes: ProjectDirectory,
     caller: Caller,
-    org: Organization,
+    org: OrganizationRef,
     project_id: str,
     permission: str | None = None,
     narrowed: bool = True,
