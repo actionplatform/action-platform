@@ -16,6 +16,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.modules.governance.models.schema import SCHEMA
 from app.shared.db import KEY, SHORT, Base, now
 
 
@@ -25,6 +26,7 @@ class ApprovalPolicySet(Base):
     __tablename__ = "approval_policy_set"
     __table_args__ = (
         Index("ix_approval_policy_set_org", "organization_id", "project_id"),
+        {"schema": SCHEMA},
     )
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)
@@ -50,11 +52,13 @@ class ApprovalPolicy(Base):
     """One action of a policy set: `roles` and `member_ids` are JSON lists; `expires_hours` None means the action's default."""
 
     __tablename__ = "approval_policy"
-    __table_args__ = (UniqueConstraint("set_id", "action"),)
+    __table_args__ = (UniqueConstraint("set_id", "action"), {"schema": SCHEMA})
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)
     set_id: Mapped[str] = mapped_column(
-        KEY, ForeignKey("approval_policy_set.id", ondelete="CASCADE"), nullable=False
+        KEY,
+        ForeignKey(f"{SCHEMA}.approval_policy_set.id", ondelete="CASCADE"),
+        nullable=False,
     )
     action: Mapped[str] = mapped_column(SHORT, nullable=False)
     enabled: Mapped[bool] = mapped_column(
@@ -76,6 +80,7 @@ class ApprovalRequest(Base):
         Index("ix_approval_request_org_status", "organization_id", "status"),
         Index("ix_approval_request_job", "job_id"),
         Index("ix_approval_request_status_expires", "status", "expires_at"),
+        {"schema": SCHEMA},
     )
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)
@@ -125,11 +130,13 @@ class ApprovalRequest(Base):
 
 class ApprovalDecision(Base):
     __tablename__ = "approval_decision"
-    __table_args__ = (UniqueConstraint("request_id", "user_id"),)
+    __table_args__ = (UniqueConstraint("request_id", "user_id"), {"schema": SCHEMA})
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)
     request_id: Mapped[str] = mapped_column(
-        KEY, ForeignKey("approval_request.id", ondelete="CASCADE"), nullable=False
+        KEY,
+        ForeignKey(f"{SCHEMA}.approval_request.id", ondelete="CASCADE"),
+        nullable=False,
     )
     user_id: Mapped[str] = mapped_column(KEY, nullable=False)
     name: Mapped[str | None] = mapped_column(Text)
@@ -148,6 +155,7 @@ class ApprovalEvent(Base):
     __table_args__ = (
         Index("ix_approval_event_org_at", "organization_id", "at"),
         Index("ix_approval_event_request", "request_id"),
+        {"schema": SCHEMA},
     )
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)
@@ -155,7 +163,9 @@ class ApprovalEvent(Base):
         KEY, ForeignKey("organization.id", ondelete="CASCADE"), nullable=False
     )
     request_id: Mapped[str] = mapped_column(
-        KEY, ForeignKey("approval_request.id", ondelete="CASCADE"), nullable=False
+        KEY,
+        ForeignKey(f"{SCHEMA}.approval_request.id", ondelete="CASCADE"),
+        nullable=False,
     )
     kind: Mapped[str] = mapped_column(SHORT, nullable=False)
     payload: Mapped[str] = mapped_column(Text, nullable=False, default="{}")

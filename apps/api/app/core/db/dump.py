@@ -8,12 +8,18 @@ from pathlib import Path
 from sqlalchemy.engine import make_url
 
 from action_platform.core.exception import ActionPlatformError
-from app.core.db.database import normalize_url
+from app.core.db.database import MODULE_SCHEMAS, normalize_url
 
 Run = Callable[..., subprocess.CompletedProcess]
 
-TABLES = "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"
-WIPE = b"DROP SCHEMA public CASCADE;\nCREATE SCHEMA public;\n"
+SCHEMAS = ("public", *MODULE_SCHEMAS)
+TABLES = "SELECT count(*) FROM pg_tables WHERE schemaname IN ({})".format(
+    ", ".join(f"'{schema}'" for schema in SCHEMAS)
+)
+WIPE = (
+    "".join(f"DROP SCHEMA IF EXISTS {schema} CASCADE;\n" for schema in MODULE_SCHEMAS)
+    + "DROP SCHEMA public CASCADE;\nCREATE SCHEMA public;\n"
+).encode()
 NEWER_SERVER_ONLY = (b"SET transaction_timeout = 0;",)
 
 
