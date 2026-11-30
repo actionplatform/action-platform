@@ -7,9 +7,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any, Protocol, TypeVar
 
-from sqlalchemy.orm import Session as DbSession
-
 from action_platform.core.flow import gitflow
+from app.core.db import DbSession
 from app.core.db.models import App, Project
 from app.core.errors import Invalid
 from app.core.shared.cache import TtlCache

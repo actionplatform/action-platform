@@ -7,8 +7,8 @@ from datetime import datetime, timedelta
 from typing import Any, Optional
 
 from sqlalchemy import func, or_, select, text, update
-from sqlalchemy.orm import Session as DbSession
 
+from app.core.db import DbSession
 from app.core.db.database import Database
 from app.core.db.models import Deployment, Job, Worker
 from app.core.shared.clock import now

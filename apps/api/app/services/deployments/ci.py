@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session as DbSession
 
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.providers.ci import build_ci_runner
 from app.core.auth.crypto import Sealer
+from app.core.db import DbSession
 from app.core.db.models import App, Project
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 

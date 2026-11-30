@@ -8,9 +8,9 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session as DbSession
 
 from app.core.auth.secrets import Secrets
+from app.core.db import DbSession
 from app.core.db.models import (
     Organization,
     Session,

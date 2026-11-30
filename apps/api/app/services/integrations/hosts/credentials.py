@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy.orm import Session as DbSession
-
 from action_platform.core.exception import ProviderError
 from app.core.auth.crypto import Sealer
+from app.core.db import DbSession
 from app.core.db.models import App, SourceHost
 from app.core.shared.clock import now
 from app.core.shared.credentials import Credentials, CredentialsError

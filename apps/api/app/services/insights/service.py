@@ -5,8 +5,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from sqlalchemy.orm import Session as DbSession
-
+from app.core.db import DbSession
 from app.core.db.models import App, Project
 from app.core.errors import Invalid, NotFound
 from app.core.shared.cache import TtlCache

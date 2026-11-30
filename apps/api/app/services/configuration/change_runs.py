@@ -5,8 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy.orm import Session as DbSession
-
+from app.core.db import DbSession
 from app.core.db.models import App, ChangeRun
 from app.core.errors import Conflict, Invalid, NotFound
 from app.core.shared.clock import now

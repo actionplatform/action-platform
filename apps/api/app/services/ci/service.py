@@ -5,12 +5,12 @@ from __future__ import annotations
 import contextlib
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session as DbSession
 
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.exception import ProviderError
 from action_platform.providers.ci import build_ci_runner, embedded_ci_kind
 from app.core.auth.crypto import Sealer
+from app.core.db import DbSession
 from app.core.db.database import Sessions, within
 from app.core.db.models import App, CiRun
 from app.repositories.ci import CiRunStore

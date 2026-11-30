@@ -4,12 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy.orm import Session as DbSession
-
 from action_platform.core.config import Config
 from action_platform.core.exception import ConfigError
 from action_platform.core.project_types import DEFAULT_SCOPE_KIND, scope_kind_for
 from action_platform.core.scopes import CRITICALITIES, KINDS, ScopeSpec, parse_scopes
+from app.core.db import DbSession
 from app.core.db.models import App, Scope
 from app.core.errors import Conflict, Invalid, NotFound
 from app.repositories.configuration.config_store import ConfigStore

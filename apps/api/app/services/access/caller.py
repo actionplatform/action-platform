@@ -1,8 +1,6 @@
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from sqlalchemy.orm import Session as DbSession
-
 from action_platform.core.access import (
     ADMIN_ROLES,
     PERMISSIONS,
@@ -13,6 +11,7 @@ from action_platform.core.access import (
 )
 from app.core.auth.cookies import SessionCookie
 from app.core.auth.jwt import looks_like_jwt
+from app.core.db import DbSession
 from app.core.db.models import Organization, Project, User
 from app.repositories.organization import OrganizationRepository
 from app.repositories.projects import ProjectReach

@@ -6,9 +6,9 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.exception import ActionPlatformError
+from app.core.db import DbSession
 from app.core.db.models import App, Invitation, Project, User
 from app.core.shared.urls import GitUrl
 from app.repositories.workspace.registry import Registry

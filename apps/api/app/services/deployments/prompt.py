@@ -6,12 +6,12 @@ from dataclasses import dataclass
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.ai.masking import redact
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.flow import gitflow
 from action_platform.core.targets import TargetSpec
+from app.core.db import DbSession
 from app.core.db.models import App, Deployment, Job, JobLog, Release
 from app.core.db.models.deployments import SHIPPED_STATUSES
 from app.core.errors import NotFound

@@ -8,9 +8,8 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy.orm import Session as DbSession
-
 from app.core.auth.crypto import Sealer
+from app.core.db import DbSession
 from app.core.db.models import App, SourceHost
 from app.core.errors import Forbidden, NotFound
 from app.core.shared.clock import now

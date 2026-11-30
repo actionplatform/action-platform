@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.exception import ProviderError
 from action_platform.plugins.options import Credential
 from app.core.auth.crypto import Sealer
+from app.core.db import DbSession
 from app.core.db.models import ServiceConnection
 from app.core.shared.clock import now
 from app.core.shared.credentials import CredentialsError
