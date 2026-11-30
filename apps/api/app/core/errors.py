@@ -14,6 +14,10 @@ class Invalid(ServiceError):
     status = 400
 
 
+class Unprocessable(ServiceError):
+    status = 422
+
+
 class Forbidden(ServiceError):
     status = 403
 

@@ -6,7 +6,7 @@ from app.api.dependencies import (
     CallerDep,
     DbDep,
     OrgDep,
-    ProjectsRepoDep,
+    ProjectDirectoryDep,
     QueueDep,
     brief_answer,
     project_of,
@@ -24,7 +24,7 @@ router = APIRouter(prefix="/api/v1", tags=["management"])
 
 
 def _scope(
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     org: OrgDep,
     caller: CallerDep,
     project_id: str,
@@ -41,7 +41,7 @@ def project_security(
     project_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     db: DbDep,
     filter: schemas.Filter = "all",
     page: int = Query(1, ge=1),
@@ -60,7 +60,7 @@ def project_security_apps(
     project_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     db: DbDep,
 ) -> schemas.AppSecurityList:
     _, apps = _scope(writes, org, caller, project_id)
@@ -73,7 +73,7 @@ def project_security_trend(
     project_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     db: DbDep,
     weeks: int = Query(5, ge=1, le=52),
 ) -> schemas.SecurityTrend:
@@ -92,7 +92,7 @@ def project_security_prompt(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     db: DbDep,
     filter: schemas.Filter = "all",
     vuln: str | None = Query(None, max_length=255),
@@ -110,7 +110,7 @@ def project_security_scan(
     project_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     db: DbDep,
 ) -> schemas.SecurityScanState:
     """Whether a scan of the project is queued or running, and when the last one finished."""
@@ -124,7 +124,7 @@ def scan_project_security(
     project_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     queue: QueueDep,
 ) -> schemas.SecurityScanQueued:
     """A `security_scan` job per app at user priority; an app already waiting joins its queued scan."""
@@ -141,7 +141,7 @@ def open_security_fix_pr(
     body: schemas.SecurityFixRequest,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     db: DbDep,
     queue: QueueDep,
 ) -> schemas.SecurityFixQueued:
@@ -170,7 +170,7 @@ def accept_risk(
     body: schemas.AcceptRiskRequest,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     db: DbDep,
 ) -> schemas.AcceptedRisk:
     """Accept a vulnerability for one app or, without `app_id`, every app of the project, until a date."""
@@ -196,7 +196,7 @@ def revoke_risk(
     vuln_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     db: DbDep,
     app_id: str | None = None,
 ) -> Response:

@@ -6,7 +6,7 @@ from app.api.dependencies import (
     CallerDep,
     DbDep,
     OrgDep,
-    ProjectsRepoDep,
+    ProjectDirectoryDep,
     QueueDep,
     app_of,
     project_of,
@@ -29,7 +29,7 @@ def adoption(
     project_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     queue: QueueDep,
 ) -> list[schemas.AdoptionRow]:
     project = project_of(writes, caller, org, project_id)
@@ -45,7 +45,7 @@ def install(
     body: schemas.ProjectInstallRequest,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     queue: QueueDep,
 ) -> schemas.InstallQueued:
     """A dry run (the default) answers each app's plan; `dry_run: false` commits on `chore/<code>` and opens a pull request per repository. Both run on the worker. An app that already has platform.toml reads as `installed`, unless a type, language or ci the request names (per app, or for the run) differs from its [project] table: then it reads as `update` with the changes, and the pull request updates those keys."""
@@ -70,7 +70,7 @@ def install_plan(
     project_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     queue: QueueDep,
     db: DbDep,
     job: str | None = Query(None, max_length=255),
@@ -110,7 +110,7 @@ def adoption_prompt(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     db: DbDep,
     job: str | None = Query(None, max_length=255),
 ):

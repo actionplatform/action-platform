@@ -6,8 +6,8 @@ from action_platform.core.access import ORG_ROLES, ROLE_LABELS
 from app.api.dependencies import (
     CallerDep,
     LegacyOrganizationQuery,
+    OrganizationDirectoryDep,
     OrganizationHeader,
-    OrganizationRepoDep,
     OrgDep,
     allowed,
     manageable,
@@ -26,7 +26,7 @@ router = APIRouter(prefix="/api/v1", tags=["management"])
 @router.get("/teams")
 def teams(
     caller: CallerDep,
-    directory: OrganizationRepoDep,
+    directory: OrganizationDirectoryDep,
     x_organization: OrganizationHeader = None,
     organization: LegacyOrganizationQuery = None,
     page: int | None = None,
@@ -40,7 +40,7 @@ def teams(
 @router.get("/members")
 def members(
     caller: CallerDep,
-    directory: OrganizationRepoDep,
+    directory: OrganizationDirectoryDep,
     x_organization: OrganizationHeader = None,
     organization: LegacyOrganizationQuery = None,
     page: int | None = None,
@@ -72,7 +72,7 @@ def members(
 def create_team(
     body: schemas.CreateTeamRequest,
     caller: CallerDep,
-    directory: OrganizationRepoDep,
+    directory: OrganizationDirectoryDep,
     x_organization: OrganizationHeader = None,
 ) -> common.Created:
     org = required_org(caller, x_organization, None)
@@ -87,7 +87,7 @@ def add_member_to_team(
     team_id: str,
     body: schemas.TeamMemberAdd,
     caller: CallerDep,
-    directory: OrganizationRepoDep,
+    directory: OrganizationDirectoryDep,
     x_organization: OrganizationHeader = None,
 ) -> common.Ok:
     org = required_org(caller, x_organization, None)
@@ -104,7 +104,7 @@ def set_team_member_role(
     body: schemas.TeamMemberRole,
     org: OrgDep,
     caller: CallerDep,
-    directory: OrganizationRepoDep,
+    directory: OrganizationDirectoryDep,
 ) -> common.Ok:
     """The member's role in the team: viewer, developer, deployer or maintainer. Owners, admins and the team's maintainers change it."""
     team_managed(caller, org, team_id)
@@ -117,7 +117,7 @@ def set_team_member_role(
 def add_team_member(
     body: schemas.TeamMemberRequest,
     caller: CallerDep,
-    directory: OrganizationRepoDep,
+    directory: OrganizationDirectoryDep,
     x_organization: OrganizationHeader = None,
 ) -> common.Ok:
     return add_member_to_team(
@@ -134,7 +134,7 @@ def update_member(
     user_id: str,
     body: schemas.MemberUpdate,
     caller: CallerDep,
-    directory: OrganizationRepoDep,
+    directory: OrganizationDirectoryDep,
     x_organization: OrganizationHeader = None,
 ) -> common.Ok:
     org = required_org(caller, x_organization, None)
@@ -162,7 +162,7 @@ def update_member(
 def set_member_role(
     body: schemas.MemberRoleRequest,
     caller: CallerDep,
-    directory: OrganizationRepoDep,
+    directory: OrganizationDirectoryDep,
     x_organization: OrganizationHeader = None,
 ) -> common.Ok:
     return update_member(
@@ -180,7 +180,7 @@ def update_team(
     body: schemas.TeamUpdate,
     org: OrgDep,
     caller: CallerDep,
-    writes: OrganizationRepoDep,
+    writes: OrganizationDirectoryDep,
 ) -> dict:
     allowed(caller, org, "org.manage")
     team = writes.update_team(org.id, team_id, body.name, body.description or "")
@@ -193,7 +193,7 @@ def delete_team(
     team_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: OrganizationRepoDep,
+    writes: OrganizationDirectoryDep,
 ) -> None:
     allowed(caller, org, "org.manage")
     writes.delete_team(org.id, team_id)
@@ -205,7 +205,7 @@ def remove_team_member(
     user_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: OrganizationRepoDep,
+    writes: OrganizationDirectoryDep,
 ) -> None:
     team_managed(caller, org, team_id)
     writes.remove_team_member(org.id, team_id, user_id)
@@ -216,7 +216,7 @@ def remove_member(
     user_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: OrganizationRepoDep,
+    writes: OrganizationDirectoryDep,
 ) -> None:
     allowed(caller, org, "org.manage")
 

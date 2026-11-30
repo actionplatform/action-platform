@@ -2,35 +2,23 @@
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Request, Response
 
 from action_platform.core.rollout import catalog
 from app.api.dependencies import (
     CallerDep,
-    DbDep,
+    DeploymentsOfDep,
     OrgDep,
-    ProjectsRepoDep,
+    ProjectDirectoryDep,
     QueueDep,
+    ScopesDep,
     app_of,
     project_of,
 )
-from app.api.dependencies.services import get_config_store
 from app.core.errors import NotFound
 from app.core.shared import people
-from app.repositories.configuration.config_store import ConfigStore
-from app.repositories.workspace.registry import Registry
-from app.repositories.workspace.source import get_registry
 from app.schemas import deployments as schemas
-from app.services.deployments import (
-    AppCiRunners,
-    AppIdentity,
-    DeployEnv,
-    DeploymentsService,
-    Rollout,
-    traffic_for,
-)
-from app.services.integrations.hosts import AppHostCredentials
-from app.services.scopes import ScopesService
+from app.services.deployments import Rollout, traffic_for
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 APP = "/projects/{project_id}/apps/{app_id}"
@@ -50,39 +38,21 @@ def scope_strategies(
     project_id: str,
     app_id: str,
     scope: str,
-    request: Request,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
-    db: DbDep,
-    registry: Registry = Depends(get_registry),
-    configs: ConfigStore = Depends(get_config_store),
+    writes: ProjectDirectoryDep,
+    scopes: ScopesDep,
+    deployments: DeploymentsOfDep,
 ) -> list[schemas.ScopeStrategy]:
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
-    if scope not in ScopesService(db, configs).names(app):
+    if scope not in scopes.names(app):
         raise NotFound(f"no scope {scope!r}")
-
-    state = request.app.state
-    guard = DeployEnv(state.db, state.sealer).of_registry(app.registry_id)
-    service = DeploymentsService(
-        registry,
-        identity=AppIdentity(state.db, state.sealer, state.public_url).of_registry(
-            app.registry_id
-        ),
-        env=dict(guard.env),
-        configs=configs,
-        credentials=AppHostCredentials(state.db, state.sealer).of_registry(
-            app.registry_id
-        ),
-        ci=AppCiRunners(db, state.sealer).of_registry(app.registry_id),
-        guard=guard,
-    )
 
     return [
         schemas.ScopeStrategy.model_validate(row)
-        for row in service.strategies(app.registry_id, scope)
+        for row in deployments(app.registry_id).strategies(app.registry_id, scope)
     ]
 
 
@@ -94,7 +64,7 @@ def deployment_steps(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     queue: QueueDep,
 ) -> list[schemas.StepRow]:
     project = project_of(writes, caller, org, project_id)
@@ -112,7 +82,7 @@ def deployment_events(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     queue: QueueDep,
 ) -> list[schemas.DeploymentEventRow]:
     project = project_of(writes, caller, org, project_id)
@@ -177,7 +147,7 @@ def promote_deployment(
     response: Response,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     queue: QueueDep,
 ) -> schemas.DeploymentControl:
     return _control(
@@ -203,7 +173,7 @@ def pause_deployment(
     response: Response,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     queue: QueueDep,
 ) -> schemas.DeploymentControl:
     return _control(
@@ -229,7 +199,7 @@ def resume_deployment(
     response: Response,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     queue: QueueDep,
 ) -> schemas.DeploymentControl:
     return _control(
@@ -255,7 +225,7 @@ def abort_deployment(
     response: Response,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     queue: QueueDep,
 ) -> schemas.DeploymentControl:
     return _control(

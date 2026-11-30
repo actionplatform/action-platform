@@ -1,0 +1,56 @@
+"""The organization's people on one session: members, teams and invitations, with the rules an invitation follows."""
+
+from collections.abc import Mapping, Sequence
+from typing import Protocol
+
+from action_platform.core.access import ADMIN_ROLES, ORG_ROLES, TEAM_ROLES
+from app.core.db.models import Invitation
+from app.core.errors import Invalid, NotFound
+from app.repositories.organization import OrganizationRepository
+from app.repositories.organization.invitations import invitation_teams
+
+
+class TeamSeat(Protocol):
+    team_id: str
+    role: str
+
+
+class OrganizationDirectory(OrganizationRepository):
+    def invitation_seats(
+        self,
+        organization_id: str,
+        role: str,
+        team_ids: Sequence[str],
+        seats: Sequence[TeamSeat],
+    ) -> tuple[str, dict[str, str] | None]:
+        """The organization role and the teams an invitation names. `role` is owner, admin or member, and a member picks at least one team with a role in each; a team role as `role` (older clients) stands for a member with that role in `team_ids`, or in General."""
+        if role in TEAM_ROLES:
+            teams = dict.fromkeys(team_ids, role) or {
+                self.general_team(organization_id).id: role
+            }
+            role = "member"
+        else:
+            teams = {seat.team_id: seat.role for seat in seats} or dict.fromkeys(
+                team_ids, "developer"
+            )
+
+        for team_id in teams:
+            if self.team(organization_id, team_id) is None:
+                raise NotFound(f"team {team_id} not found")
+
+        if role in ADMIN_ROLES:
+            return role, teams or None
+
+        if role != "member":
+            raise Invalid(f"role must be one of {', '.join(ORG_ROLES)}")
+
+        if not teams:
+            raise Invalid("a member joins at least one team: pick a team and a role")
+
+        return role, teams
+
+    def invitation_roles(self, invitation: Invitation) -> Mapping[str, str]:
+        return invitation_teams(invitation)
+
+
+__all__ = ["OrganizationDirectory"]

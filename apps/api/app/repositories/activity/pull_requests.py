@@ -80,3 +80,33 @@ class PullRequestStore:
             row.reviewed_at = at
 
         self.db.flush()
+
+    def page(self, app_id: str, offset: int, limit: int) -> list[PullRequest]:
+        return list(
+            self.db.scalars(
+                select(PullRequest)
+                .where(PullRequest.app_id == app_id)
+                .order_by(PullRequest.updated_at.desc())
+                .offset(offset)
+                .limit(limit)
+            )
+        )
+
+    def count(self, app_id: str) -> int:
+        return int(
+            self.db.scalar(
+                select(func.count())
+                .select_from(PullRequest)
+                .where(PullRequest.app_id == app_id)
+            )
+            or 0
+        )
+
+    def newest_first(self, app_id: str) -> list[PullRequest]:
+        return list(
+            self.db.scalars(
+                select(PullRequest)
+                .where(PullRequest.app_id == app_id)
+                .order_by(PullRequest.updated_at.desc())
+            )
+        )

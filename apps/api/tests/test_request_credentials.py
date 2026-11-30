@@ -41,7 +41,7 @@ class RequestCredentialsCase(GateCase):
             db.get(App, "a1").source_host_id = self.host_id
 
     def service(self):
-        from app.api.dependencies.services import get_deployments
+        from app.api.dependencies.services import DeploymentsOf, get_deployments
         from app.repositories.configuration.config_store import ConfigStore
         from app.repositories.workspace.source import get_registry
 
@@ -51,10 +51,12 @@ class RequestCredentialsCase(GateCase):
         with database.session() as db:
             return get_deployments(
                 self.registry_id,
-                SimpleNamespace(app=self.app),
-                db=db,
-                registry=registry,
-                configs=ConfigStore(database),
+                DeploymentsOf(
+                    SimpleNamespace(app=self.app),
+                    db,
+                    registry,
+                    ConfigStore(database),
+                ),
             )
 
     def test_dependency_carries_the_app_host_token(self):

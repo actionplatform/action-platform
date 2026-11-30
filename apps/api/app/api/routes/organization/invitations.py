@@ -2,32 +2,29 @@
 
 from fastapi import APIRouter
 
-from action_platform.core.access import ADMIN_ROLES, ORG_ROLES, TEAM_ROLES
 from app.api.dependencies import (
     CallerDep,
     InvitationSenderDep,
-    OrganizationRepoDep,
+    OrganizationDirectoryDep,
     OrgDep,
     allowed,
     team_role,
 )
-from app.core.db.models import Invitation, User
-from app.core.errors import Conflict, Forbidden, Invalid, NotFound
+from app.core.errors import Conflict, Forbidden, NotFound
 from app.core.shared import people
-from app.repositories.organization import OrganizationRepository
-from app.repositories.organization.invitations import invitation_teams
 from app.schemas import organization as schemas
 from app.schemas.common import Page, paged
-from app.services.organization import email_state
+from app.services.entities import Invitation, User
+from app.services.organization import OrganizationDirectory, email_state
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
 
 def row(
-    writes: OrganizationRepository, i: Invitation, inviter: User, enabled: bool
+    writes: OrganizationDirectory, i: Invitation, inviter: User, enabled: bool
 ) -> schemas.InvitationRow:
     names = {t.id: t.name for t in writes.teams_of(i.organization_id)}
-    seats = invitation_teams(i)
+    seats = writes.invitation_roles(i)
 
     return schemas.InvitationRow(
         id=i.id,
@@ -47,42 +44,11 @@ def row(
     )
 
 
-def seats_of(
-    writes: OrganizationRepository, org, body: schemas.InviteRequest
-) -> tuple[str, dict[str, str] | None]:
-    """The organization role and the teams an invitation names. `role` is owner, admin or member, and a member picks at least one team with a role in each; a team role as `role` (older clients) stands for a member with that role in `team_ids`, or in General."""
-    if body.role in TEAM_ROLES:
-        teams = dict.fromkeys(body.team_ids, body.role) or {
-            writes.general_team(org.id).id: body.role
-        }
-        role = "member"
-    else:
-        role = body.role
-        teams = {seat.team_id: seat.role for seat in body.teams} or dict.fromkeys(
-            body.team_ids, "developer"
-        )
-
-    for team_id in teams:
-        if writes.team(org.id, team_id) is None:
-            raise NotFound(f"team {team_id} not found")
-
-    if role in ADMIN_ROLES:
-        return role, teams or None
-
-    if role != "member":
-        raise Invalid(f"role must be one of {', '.join(ORG_ROLES)}")
-
-    if not teams:
-        raise Invalid("a member joins at least one team: pick a team and a role")
-
-    return role, teams
-
-
 @router.get("/invitations")
 def invitations(
     org: OrgDep,
     caller: CallerDep,
-    writes: OrganizationRepoDep,
+    writes: OrganizationDirectoryDep,
     sender: InvitationSenderDep,
     page: int | None = None,
     per: int = 10,
@@ -101,7 +67,7 @@ def invite(
     body: schemas.InviteRequest,
     org: OrgDep,
     caller: CallerDep,
-    writes: OrganizationRepoDep,
+    writes: OrganizationDirectoryDep,
     sender: InvitationSenderDep,
 ) -> schemas.InvitationRow:
     allowed(caller, org, "org.manage")
@@ -109,7 +75,7 @@ def invite(
     if body.role == "owner" and writes.role_in(caller.user.id, org.id) != "owner":
         raise Forbidden("only an owner may give or take the owner role")
 
-    role, teams = seats_of(writes, org, body)
+    role, teams = writes.invitation_seats(org.id, body.role, body.team_ids, body.teams)
     i = writes.create_invitation(org.id, caller.user.id, body.email, role, teams)
 
     if i.emailed_at is None:
@@ -123,7 +89,7 @@ def resend_invitation(
     id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: OrganizationRepoDep,
+    writes: OrganizationDirectoryDep,
     sender: InvitationSenderDep,
 ) -> schemas.InvitationRow:
     """Send the invitation email again: same id, expiry renewed. A failed send is recorded on the invitation, not raised."""
@@ -154,7 +120,7 @@ def cancel_invitation(
     id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: OrganizationRepoDep,
+    writes: OrganizationDirectoryDep,
 ) -> None:
     allowed(caller, org, "org.manage")
     writes.cancel_invitation(org.id, id)

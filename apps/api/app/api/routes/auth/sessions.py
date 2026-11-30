@@ -1,7 +1,6 @@
 """Sign up, sign in, sign out, the current session and the browser sessions of a user."""
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from sqlalchemy import func, select
 
 from app.api.dependencies import (
     AuthDep,
@@ -13,14 +12,13 @@ from app.api.routes.auth.support import (
     limited,
     signed,
 )
-from app.core.db.models import (
-    Organization,
-    Session,
-)
 from app.schemas import auth as schemas
 from app.schemas.common import Page, paged
 from app.services.auth.service import (
     AuthService,
+)
+from app.services.entities import (
+    Session,
 )
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -32,8 +30,9 @@ def status(
     db: DbDep,
 ) -> schemas.AuthStatus:
     configured = request.app.state.secrets is not None
-    users = AuthService(db, request.app.state.secrets).user_count() if configured else 0
-    organizations = db.scalar(select(func.count()).select_from(Organization)) or 0
+    accounts = AuthService(db, request.app.state.secrets)
+    users = accounts.user_count() if configured else 0
+    organizations = accounts.organization_count()
 
     return schemas.AuthStatus(
         configured=configured,

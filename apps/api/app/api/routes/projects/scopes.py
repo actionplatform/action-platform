@@ -1,20 +1,18 @@
 """The scopes of an app: where its releases are deployed, each with a kind and a criticality."""
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Response
 
 from app.api.dependencies import (
     CallerDep,
-    DbDep,
     OrgDep,
-    ProjectsRepoDep,
+    ProjectDirectoryDep,
     QueueDep,
+    ScopesDep,
     app_of,
     project_of,
 )
-from app.api.dependencies.services import get_config_store
-from app.core.db.models import Scope
-from app.repositories.configuration.config_store import ConfigStore
 from app.schemas import projects as schemas
+from app.services.entities import Scope
 from app.services.scopes import ScopesService
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
@@ -44,14 +42,13 @@ def scopes(
     app_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
-    db: DbDep,
-    configs: ConfigStore = Depends(get_config_store),
+    writes: ProjectDirectoryDep,
+    service: ScopesDep,
 ) -> schemas.Scopes:
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
-    return _page(ScopesService(db, configs), app)
+    return _page(service, app)
 
 
 @router.post("/projects/{project_id}/apps/{app_id}/scopes", status_code=201)
@@ -61,13 +58,11 @@ def create_scope(
     body: schemas.ScopeRequest,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
-    db: DbDep,
-    configs: ConfigStore = Depends(get_config_store),
+    writes: ProjectDirectoryDep,
+    service: ScopesDep,
 ) -> schemas.Scopes:
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
-    service = ScopesService(db, configs)
     service.create(app, body.model_dump(), caller.user.id)
 
     return _page(service, app)
@@ -81,13 +76,11 @@ def update_scope(
     body: schemas.ScopeRequest,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
-    db: DbDep,
-    configs: ConfigStore = Depends(get_config_store),
+    writes: ProjectDirectoryDep,
+    service: ScopesDep,
 ) -> schemas.Scopes:
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
-    service = ScopesService(db, configs)
     service.update(app, name, body.model_dump())
 
     return _page(service, app)
@@ -100,14 +93,12 @@ def delete_scope(
     name: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
-    db: DbDep,
+    writes: ProjectDirectoryDep,
+    service: ScopesDep,
     queue: QueueDep,
-    configs: ConfigStore = Depends(get_config_store),
 ) -> Response:
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
-    service = ScopesService(db, configs)
     service.delete(
         app,
         name,

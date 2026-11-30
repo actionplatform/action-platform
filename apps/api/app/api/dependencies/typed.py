@@ -7,8 +7,13 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.api.dependencies.access import get_caller, org_of, requested_org
 from app.api.dependencies.services import (
+    DeploymentsOf,
+    get_ai_fix,
+    get_ai_settings,
     get_app_service,
     get_auth,
+    get_back_merge,
+    get_change_runs,
     get_ci,
     get_ci_activity,
     get_commits,
@@ -16,58 +21,89 @@ from app.api.dependencies.services import (
     get_connection_checks,
     get_connection_providers,
     get_db,
+    get_deploy_targets,
     get_deployment_records,
     get_deployments,
+    get_deployments_of,
     get_flow,
     get_git_state,
     get_host_providers,
     get_import_gateway,
+    get_import_pages,
     get_integrations,
     get_invitation_sender,
-    get_organization_repository,
+    get_organization_directory,
+    get_organization_removal,
     get_pipelines,
     get_plugins,
+    get_project_context,
+    get_project_directory,
     get_project_view,
     get_projects,
-    get_projects_repository,
     get_protection,
     get_queue,
+    get_release_notes,
     get_releases,
+    get_scopes,
     get_snapshot,
     get_state_signer,
+    get_webhooks,
 )
-from app.core.db.models import Organization
-from app.repositories.organization import OrganizationRepository
-from app.repositories.projects import ProjectsRepository
 from app.services.access.caller import Caller
+from app.services.activity.back_merge import BackMergeService
 from app.services.activity.flow import FlowService
+from app.services.activity.imports import ImportPages
+from app.services.ai import AiSettingsService
+from app.services.ai_fix import AiFix
 from app.services.auth.service import AuthService
 from app.services.ci import CiActivity, CiService, Pipelines
+from app.services.configuration.change_runs import ChangeRunService
 from app.services.configuration.commit import CommitService
 from app.services.configuration.service import ConfigurationService
+from app.services.deploy_targets import DeployTargetsService
 from app.services.deployments import DeploymentRecords, DeploymentsService
+from app.services.entities import Organization
 from app.services.integrations.connections import ConnectionProviders
 from app.services.integrations.hosts import HostProviders, OAuthState
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.integrations.plugins import ConnectionChecks, PluginManager
+from app.services.integrations.webhooks import Webhooks
 from app.services.jobs import JobQueue
-from app.services.organization import InvitationSender
+from app.services.organization import InvitationSender, OrganizationDirectory
+from app.services.organization.removal import OrganizationRemoval
 from app.services.projects.apps import AppService
+from app.services.projects.context_prompt import ProjectContext
+from app.services.projects.directory import ProjectDirectory
 from app.services.projects.organization_import import ImportGateway
 from app.services.projects.service import ProjectService
 from app.services.projects.view import ProjectView
 from app.services.protection import ProtectionService
-from app.services.releases import ReleasesService
+from app.services.releases import ReleaseNotesService, ReleasesService
+from app.services.scopes import ScopesService
 from app.services.workspace.snapshot import SnapshotService
 from app.services.workspace.state import GitStateService
 
 CallerDep = Annotated[Caller, Depends(get_caller)]
 DbDep = Annotated[DbSession, Depends(get_db)]
 InvitationSenderDep = Annotated[InvitationSender, Depends(get_invitation_sender)]
-OrganizationRepoDep = Annotated[
-    OrganizationRepository, Depends(get_organization_repository)
+OrganizationDirectoryDep = Annotated[
+    OrganizationDirectory, Depends(get_organization_directory)
 ]
-ProjectsRepoDep = Annotated[ProjectsRepository, Depends(get_projects_repository)]
+ProjectDirectoryDep = Annotated[ProjectDirectory, Depends(get_project_directory)]
+ScopesDep = Annotated[ScopesService, Depends(get_scopes)]
+DeployTargetsDep = Annotated[DeployTargetsService, Depends(get_deploy_targets)]
+ChangeRunsDep = Annotated[ChangeRunService, Depends(get_change_runs)]
+BackMergeDep = Annotated[BackMergeService, Depends(get_back_merge)]
+ReleaseNotesDep = Annotated[ReleaseNotesService, Depends(get_release_notes)]
+OrganizationRemovalDep = Annotated[
+    OrganizationRemoval, Depends(get_organization_removal)
+]
+WebhooksDep = Annotated[Webhooks, Depends(get_webhooks)]
+ProjectContextDep = Annotated[ProjectContext, Depends(get_project_context)]
+AiFixDep = Annotated[AiFix, Depends(get_ai_fix)]
+AiSettingsDep = Annotated[AiSettingsService, Depends(get_ai_settings)]
+ImportPagesDep = Annotated[ImportPages, Depends(get_import_pages)]
+DeploymentsOfDep = Annotated[DeploymentsOf, Depends(get_deployments_of)]
 IntegrationsDep = Annotated[IntegrationsDirectory, Depends(get_integrations)]
 HostProvidersDep = Annotated[HostProviders, Depends(get_host_providers)]
 ConnectionProvidersDep = Annotated[
@@ -103,7 +139,7 @@ LegacyOrganizationQuery = Annotated[
 def current_org(
     request: Request,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     x_organization: OrganizationHeader = None,
 ) -> Organization:
     """The organization the header names, else the caller's own; for a token that spans every organization, the one holding the path's project when the header is absent."""
@@ -119,7 +155,7 @@ def current_org(
 
 
 def holder_of(
-    caller: Caller, writes: ProjectsRepository, project_id: str
+    caller: Caller, writes: ProjectDirectory, project_id: str
 ) -> Organization | None:
     """The one organization of the caller with the project `project_id`; None when none or several have it."""
     found = [

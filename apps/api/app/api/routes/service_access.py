@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Request
 
-from app.api.dependencies import CallerDep, OrganizationRepoDep, OrgDep, allowed
+from app.api.dependencies import CallerDep, OrganizationDirectoryDep, OrgDep, allowed
 from app.schemas import service_access as schemas
 from app.schemas.common import page_bounds
 from app.services.service_access import ServiceAccess
@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/v1/access", tags=["access"])
 
 
 def _service(
-    request: Request, org: OrgDep, caller: CallerDep, repo: OrganizationRepoDep
+    request: Request, org: OrgDep, caller: CallerDep, repo: OrganizationDirectoryDep
 ) -> ServiceAccess:
     allowed(caller, org, "org.manage")
 
@@ -25,7 +25,7 @@ def audit(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    repo: OrganizationRepoDep,
+    repo: OrganizationDirectoryDep,
     service: str | None = None,
     page: int | None = None,
     per: int = 10,
@@ -55,7 +55,7 @@ def grants(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    repo: OrganizationRepoDep,
+    repo: OrganizationDirectoryDep,
     person: str | None = None,
     service: str | None = None,
 ) -> schemas.Who:
@@ -68,7 +68,7 @@ def run_sync(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    repo: OrganizationRepoDep,
+    repo: OrganizationDirectoryDep,
 ) -> schemas.Plan:
     return _service(request, org, caller, repo).sync(body)
 
@@ -80,7 +80,7 @@ def grant_person(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    repo: OrganizationRepoDep,
+    repo: OrganizationDirectoryDep,
 ) -> schemas.Plan:
     return _service(request, org, caller, repo).grant(
         schemas.GrantRequest(person=person, **body.model_dump())
@@ -95,7 +95,7 @@ def revoke_person(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    repo: OrganizationRepoDep,
+    repo: OrganizationDirectoryDep,
     apply: bool = False,
 ) -> schemas.Plan:
     return _service(request, org, caller, repo).revoke(
@@ -111,7 +111,7 @@ def offboard_person(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    repo: OrganizationRepoDep,
+    repo: OrganizationDirectoryDep,
     apply: bool = False,
     remove_from_platform: bool = False,
 ) -> schemas.Plan:
@@ -127,7 +127,7 @@ def who(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    repo: OrganizationRepoDep,
+    repo: OrganizationDirectoryDep,
     person: str | None = None,
     service: str | None = None,
 ) -> schemas.Who:
@@ -140,7 +140,7 @@ def sync(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    repo: OrganizationRepoDep,
+    repo: OrganizationDirectoryDep,
 ) -> schemas.Plan:
     return _service(request, org, caller, repo).sync(body)
 
@@ -151,7 +151,7 @@ def grant(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    repo: OrganizationRepoDep,
+    repo: OrganizationDirectoryDep,
 ) -> schemas.Plan:
     return _service(request, org, caller, repo).grant(body)
 
@@ -162,7 +162,7 @@ def revoke(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    repo: OrganizationRepoDep,
+    repo: OrganizationDirectoryDep,
 ) -> schemas.Plan:
     return _service(request, org, caller, repo).revoke(body)
 
@@ -173,7 +173,7 @@ def offboard(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    repo: OrganizationRepoDep,
+    repo: OrganizationDirectoryDep,
 ) -> schemas.Plan:
     return _service(request, org, caller, repo).offboard(body)
 
@@ -183,7 +183,7 @@ def github_branch_protection(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    directory: OrganizationRepoDep,
+    directory: OrganizationDirectoryDep,
     repo: str | None = None,
 ) -> schemas.BranchProtection:
     return _service(request, org, caller, directory).github_branch_protection(repo)
@@ -194,7 +194,7 @@ def github_repo_settings(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    directory: OrganizationRepoDep,
+    directory: OrganizationDirectoryDep,
     repo: str | None = None,
 ) -> schemas.OrgSettings:
     return _service(request, org, caller, directory).github_repo_settings(repo)

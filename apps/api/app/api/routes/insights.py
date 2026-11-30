@@ -6,7 +6,7 @@ from app.api.dependencies import (
     CallerDep,
     DbDep,
     OrgDep,
-    ProjectsRepoDep,
+    ProjectDirectoryDep,
     app_of,
     project_of,
 )
@@ -17,7 +17,7 @@ router = APIRouter(prefix="/api/v1", tags=["management"])
 
 
 def _seen_projects(
-    org: OrgDep, caller: CallerDep, writes: ProjectsRepoDep
+    org: OrgDep, caller: CallerDep, writes: ProjectDirectoryDep
 ) -> list[str] | None:
     if caller.is_admin(org.id):
         return None
@@ -31,7 +31,7 @@ def dashboard(
     org: OrgDep,
     caller: CallerDep,
     db: DbDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     fresh: bool = False,
     tz: str | None = None,
 ) -> schemas.Dashboard:
@@ -49,7 +49,7 @@ def dashboard_in_progress(
     org: OrgDep,
     caller: CallerDep,
     db: DbDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
 ) -> list[schemas.ActiveDeployment]:
     """Only the deployments still queued, running or waiting, uncached."""
     rows = InsightsService(db).in_progress(
@@ -67,7 +67,7 @@ def insights(
     org: OrgDep,
     caller: CallerDep,
     db: DbDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     scope: str = "org",
     id: str | None = None,
     period: int = 30,
@@ -110,7 +110,7 @@ def app_activity(
     app_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     db: DbDep,
     kind: str | None = None,
     limit: int = 50,
@@ -129,7 +129,7 @@ def timeline(
     tag: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     db: DbDep,
 ) -> schemas.Timeline:
     project = project_of(writes, caller, org, project_id)

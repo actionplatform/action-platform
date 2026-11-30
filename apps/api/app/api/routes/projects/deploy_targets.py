@@ -5,23 +5,20 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from app.api.dependencies import (
     CallerDep,
     DbDep,
+    DeployTargetsDep,
     OrgDep,
-    ProjectsRepoDep,
+    ProjectDirectoryDep,
     SnapshotDep,
     app_of,
     project_of,
 )
 from app.api.dependencies.briefs import brief_answer
-from app.api.dependencies.services import get_app_context, get_config_store
-from app.repositories.configuration.config_store import ConfigStore
-from app.repositories.workspace.registry import Registry
-from app.repositories.workspace.source import get_registry
+from app.api.dependencies.services import get_app_context
 from app.schemas.deploy_targets import (
     DeployTargetList,
     DeployTargetRequest,
     RollbackPromptView,
 )
-from app.services.deploy_targets import DeployTargetsService
 from app.services.deployments.rollback_prompt import RollbackPrompt
 from app.services.workspace.app_context import AppContext
 
@@ -30,25 +27,14 @@ router = APIRouter(prefix="/api/v1", tags=["management"])
 BASE = "/projects/{project_id}/apps/{app_id}/deploy-targets"
 
 
-def _service(
-    db: DbDep,
-    registry: Registry = Depends(get_registry),
-    configs: ConfigStore = Depends(get_config_store),
-) -> DeployTargetsService:
-    return DeployTargetsService(registry, configs, db)
-
-
-ServiceDep = Depends(_service)
-
-
 @router.get(BASE)
 def deploy_targets(
     project_id: str,
     app_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
-    service: DeployTargetsService = ServiceDep,
+    writes: ProjectDirectoryDep,
+    service: DeployTargetsDep,
 ) -> DeployTargetList:
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
@@ -68,7 +54,7 @@ def rollback_prompt(
     request: Request,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     db: DbDep,
     stage: str | None = Query(None, max_length=255),
     context: AppContext = Depends(get_app_context),
@@ -90,9 +76,9 @@ def add_deploy_target(
     body: DeployTargetRequest,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     snapshot: SnapshotDep,
-    service: DeployTargetsService = ServiceDep,
+    service: DeployTargetsDep,
 ) -> DeployTargetList:
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
@@ -109,9 +95,9 @@ def apply_overlay(
     name: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     snapshot: SnapshotDep,
-    service: DeployTargetsService = ServiceDep,
+    service: DeployTargetsDep,
 ) -> DeployTargetList:
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
@@ -129,9 +115,9 @@ def update_deploy_target(
     body: DeployTargetRequest,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     snapshot: SnapshotDep,
-    service: DeployTargetsService = ServiceDep,
+    service: DeployTargetsDep,
 ) -> DeployTargetList:
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
@@ -148,9 +134,9 @@ def remove_deploy_target(
     name: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     snapshot: SnapshotDep,
-    service: DeployTargetsService = ServiceDep,
+    service: DeployTargetsDep,
 ) -> Response:
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
