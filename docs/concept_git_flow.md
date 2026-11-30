@@ -142,7 +142,7 @@ Each hook is a short POSIX `sh` script that runs `python -m action_platform hook
 
 Hooks you already had are kept: an existing `pre-commit`, `commit-msg` or `pre-push` that is not ours is renamed to `<name>.pre-action-platform` and still runs after the platform's check. When `core.hooksPath` points at an unversioned directory the hooks go there instead of `.git/hooks`; when it points at a versioned one (Husky's `.husky/`, lefthook) nothing is touched and git-flow is enforced by CI only — the CLI says so.
 
-Commits allowed on protected branches: `chore(release): …`, `chore(platform): …` and `chore: bootstrap …`. Merge and revert commits are exempt from the Conventional Commit check, not from this rule. The platform's commit endpoint (`commit_changes`) is stricter: it refuses every commit on a protected branch, `chore(platform):` included, unless the request sets `direct`; otherwise the changes go on a new branch with a pull request.
+Commits allowed on protected branches: `chore(release): …`, `chore(platform): …` and `chore: bootstrap …`. Merge and revert commits are exempt from the Conventional Commit check, not from this rule. The platform's commit endpoint (`commit_changes`) is stricter: it refuses every commit on a protected branch, `chore(platform):` included, unless the request sets `direct`, which needs `app.release`; otherwise the changes go on a new branch with a pull request.
 
 ## Enforced on the code host
 
