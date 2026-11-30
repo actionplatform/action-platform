@@ -63,3 +63,42 @@ class RoleCase(GateCase):
             return 404
 
         return ok if role in allowed else 403
+
+    def outsider(self) -> str:
+        """The session of Bob, owner of organization Beta and of no other: a user from another organization."""
+        from sqlalchemy import update
+
+        from app.core.db.models import User
+
+        beta = self.client.post(
+            "/api/auth/organizations",
+            json={"name": "Beta", "slug": "beta"},
+            headers=self.h(),
+        ).json()
+        added = self.client.post(
+            "/api/auth/members",
+            json={
+                "organization_id": beta["id"],
+                "name": "Bob",
+                "email": "bob@example.com",
+                "password": "password1",
+                "role": "owner",
+            },
+            headers=self.h(),
+        )
+        assert added.status_code == 201, added.text
+
+        with self.app.state.db.session() as s:
+            s.execute(
+                update(User)
+                .where(User.email == "bob@example.com")
+                .values(must_change_password=False)
+            )
+
+        signed = self.client.post(
+            "/api/auth/sign-in",
+            json={"email": "bob@example.com", "password": "password1"},
+        )
+        assert signed.status_code == 200, signed.text
+
+        return signed.json()["session"]["token"]
