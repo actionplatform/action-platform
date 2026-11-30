@@ -70,7 +70,7 @@ def limited(name: str):
     return check
 
 
-def current_session(
+def signed_in_session(
     request: Request,
     auth: AuthService = Depends(get_auth),
     x_session_token: str | None = Header(default=None),
@@ -102,9 +102,21 @@ def current_session(
     return session
 
 
+def current_session(
+    auth: AuthService = Depends(get_auth),
+    session: SessionRef = Depends(signed_in_session),
+) -> SessionRef:
+    """The signed-in session, refused while its user still has to replace a password someone else chose."""
+    return auth.settled(session)
+
+
 def user_out(user) -> schemas.UserOut:
     return schemas.UserOut(
-        id=user.id, name=user.name, email=user.email, image=user.image
+        id=user.id,
+        name=user.name,
+        email=user.email,
+        image=user.image,
+        must_change_password=user.must_change_password,
     )
 
 

@@ -25,6 +25,7 @@ class UserOut(BaseModel):
     name: str
     email: str
     image: str | None = None
+    must_change_password: bool = False
 
 
 class SessionOut(BaseModel):

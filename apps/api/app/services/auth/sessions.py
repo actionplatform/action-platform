@@ -4,6 +4,7 @@ from app.core.db.models import (
     Session,
     User,
 )
+from app.core.errors import PasswordChangeRequired
 from app.schemas.refs import SessionRef
 from app.services.auth.base import (
     SESSION_REFRESH_AFTER,
@@ -74,6 +75,15 @@ class Sessions(AuthBase):
             session.updated_at = moment
             session.expires_at = moment + SESSION_TTL
             self.db.flush()
+
+        return session
+
+    def settled(self, session: SessionRef) -> SessionRef:
+        """`session` when its user may use the platform; refused while the user still has to replace a password someone else chose."""
+        user = self.db.get(User, session.user_id)
+
+        if user is not None and user.must_change_password:
+            raise PasswordChangeRequired()
 
         return session
 

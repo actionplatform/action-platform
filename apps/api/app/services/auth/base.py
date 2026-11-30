@@ -7,9 +7,10 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
+from app.core.auth.passwords import hash_password
 from app.core.auth.secrets import Secrets
 from app.core.db import DbSession
-from app.core.db.models import Organization, Session, User
+from app.core.db.models import Account, Organization, Session, User
 from app.repositories.auth import AuthStore
 from app.schemas.refs import SessionRef
 from app.services.auth.errors import Unauthenticated
@@ -72,3 +73,37 @@ class AuthBase:
     def team_roles(self, user_id: str, organization_id: str) -> list[str]:
         """The user's role in each team of the organization."""
         return self.store.team_roles(user_id, organization_id)
+
+    def new_user(
+        self,
+        name: str,
+        email: str,
+        password: str,
+        must_change_password: bool = False,
+    ) -> User:
+        """A user with a password account; `must_change_password` when someone else chose the password."""
+        moment = now()
+        user = User(
+            id=new_id(),
+            name=name,
+            email=email,
+            email_verified=False,
+            must_change_password=must_change_password,
+            created_at=moment,
+            updated_at=moment,
+        )
+        self.db.add(user)
+        self.db.add(
+            Account(
+                id=new_id(),
+                account_id=user.id,
+                provider_id=PROVIDER,
+                user_id=user.id,
+                password=hash_password(password),
+                created_at=moment,
+                updated_at=moment,
+            )
+        )
+        self.db.flush()
+
+        return user

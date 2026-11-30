@@ -11,6 +11,7 @@ from app.api.routes.auth.support import (
     identity_out,
     limited,
     signed,
+    signed_in_session,
 )
 from app.schemas import auth as schemas
 from app.schemas.common import Page, paged
@@ -69,7 +70,7 @@ def sign_in(
 @router.post("/sign-out", status_code=204)
 def sign_out(
     auth: AuthDep,
-    session: SessionRef = Depends(current_session),
+    session: SessionRef = Depends(signed_in_session),
 ) -> Response:
     auth.sign_out(session.token)
 
@@ -79,7 +80,7 @@ def sign_out(
 @router.get("/session")
 def session(
     auth: AuthDep,
-    session: SessionRef = Depends(current_session),
+    session: SessionRef = Depends(signed_in_session),
 ) -> schemas.IdentityOut:
     return identity_out(auth, auth.identity_of(session))
 

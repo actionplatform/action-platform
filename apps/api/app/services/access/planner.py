@@ -16,7 +16,7 @@ from app.core.access.rules import (
     project_listing,
 )
 from app.core.db.models import Project
-from app.core.errors import Invalid, Refused
+from app.core.errors import Invalid, PasswordChangeRequired, Refused
 from app.repositories.configuration.config_store import ConfigStore
 from app.services.access.caller import Caller, resolve_caller
 from app.services.access.directory import AccessDirectory
@@ -63,6 +63,9 @@ class Planner:
 
             if caller is None:
                 raise Refused(401, "unauthorized")
+
+            if caller.session_token is not None and caller.user.must_change_password:
+                raise PasswordChangeRequired()
 
             if caller.organization is None and not caller.all_organizations:
                 raise Refused(403, "no organization")
