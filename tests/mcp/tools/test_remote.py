@@ -232,7 +232,12 @@ SHAPES.update(
         "install_plan": {"job": "j1", "apps": []},
     }
 )
-NOTHING = {"remove_member", "remove_team_member", "cancel_invitation"}
+NOTHING = {
+    "remove_member",
+    "remove_team_member",
+    "cancel_invitation",
+    "leave_organization",
+}
 
 
 class FakeRemote:
@@ -1006,6 +1011,11 @@ class RemoteToolsTest(TempCase):
                 ("remove_member", ("u1",), {"organization": "acme"}),
             ),
             (
+                "leave_organization",
+                {"organization": "acme"},
+                ("leave_organization", (), {"organization": "acme"}),
+            ),
+            (
                 "remove_team_member",
                 {"team_id": "t1", "user_id": "u1"},
                 ("remove_team_member", ("t1", "u1"), {"organization": None}),
@@ -1497,6 +1507,7 @@ CONCERNS = {
         "assign_project_team",
         "set_member_role",
         "remove_member",
+        "leave_organization",
         "remove_team_member",
         "list_invitations",
         "invite_member",
