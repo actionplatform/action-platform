@@ -137,7 +137,7 @@ function HostRow({ host, access, canManage }: { host: SourceHost; access?: HostA
         <button type="button" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded} className="mt-3 flex h-11 w-full items-center justify-center gap-1.5 rounded-[8px] border border-border text-sm text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground">
           View permissions <ChevronDown className={cn("size-4 transition-transform duration-150", expanded && "rotate-180")} strokeWidth={1.75} />
         </button>
-        {expanded && <HostDetails host={host} access={access} mobile />}
+        {expanded && <HostDetails host={host} access={access} canManage={canManage} mobile />}
       </div>
 
       <div className="hidden grid-cols-1 items-center gap-4 md:grid lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto]">
@@ -176,7 +176,7 @@ function HostRow({ host, access, canManage }: { host: SourceHost; access?: HostA
         </div>
       </div>
 
-      {expanded && <div className="hidden md:block"><HostDetails host={host} access={access} /></div>}
+      {expanded && <div className="hidden md:block"><HostDetails host={host} access={access} canManage={canManage} /></div>}
       {error && <div className="mt-3 rounded-md border border-foreground px-3 py-2 text-[13px]">{error}</div>}
 
       <ConfirmDialog
@@ -216,11 +216,11 @@ function HostRow({ host, access, canManage }: { host: SourceHost; access?: HostA
   );
 }
 
-function HostDetails({ host, access, mobile = false }: { host: SourceHost; access?: HostAccess; mobile?: boolean }) {
+function HostDetails({ host, access, canManage, mobile = false }: { host: SourceHost; access?: HostAccess; canManage: boolean; mobile?: boolean }) {
   return (
     <div className={cn("rounded-lg border border-border-subtle bg-background text-[13px]", mobile ? "mt-3 border-border bg-surface px-3 py-3" : "mt-4 px-4 py-3")}>
           {!access ? (
-            <div className="text-secondary">Permissions are checked for GitHub, GitLab and Bitbucket hosts.</div>
+            <div className="text-secondary">{canManage ? "Permissions are checked for GitHub, GitLab and Bitbucket hosts." : "Owners and admins check what this account may do on the host."}</div>
           ) : !access.ok ? (
             <div><span className="font-medium">Access check failed.</span> <span className="text-secondary">{access.error}</span></div>
           ) : (
