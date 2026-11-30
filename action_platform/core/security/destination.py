@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import contextlib
+import http.client
 import ipaddress
 import socket
+import ssl
 import urllib.request
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -78,15 +81,23 @@ class NetworkPolicy:
         except OriginError as e:
             raise DestinationError(str(e)) from e
 
-        if origin.host in self.hosts:
-            return
+        self.addresses(origin.host, origin.port)
 
-        for address in _resolve(origin.host, origin.port):
+    def addresses(self, host: str, port: int) -> list[Address]:
+        """The addresses `host` resolves to, refused when any of them is one this policy does not admit."""
+        found = _resolve(host, port)
+
+        if host in self.hosts:
+            return found
+
+        for address in found:
             if not self.admits(address):
                 raise DestinationError(
-                    f"{origin.host} resolves to {address}, a private or internal address; "
+                    f"{host} resolves to {address}, a private or internal address; "
                     "the operator allows such destinations with AP_ALLOW_PRIVATE_NETWORKS"
                 )
+
+        return found
 
 
 def _resolve(host: str, port: int) -> list[Address]:
@@ -148,11 +159,76 @@ class Redirects(urllib.request.HTTPRedirectHandler):
         return new
 
 
-OPENER = urllib.request.build_opener(Redirects)
+def connect(
+    address: tuple[str, int],
+    timeout: Any,
+    source_address: tuple[str, int] | None = None,
+) -> socket.socket:
+    """`socket.create_connection` that, under an enforcing policy, connects only to the addresses the policy admitted for this very lookup."""
+    policy = network_policy()
+
+    if not policy.enforce:
+        return socket.create_connection(address, timeout, source_address)
+
+    host, port = address
+    pinned = policy.addresses(host, port)
+
+    if not pinned:
+        raise OSError(f"{host} does not resolve")
+
+    return _first(pinned, port, timeout, source_address)
+
+
+def _first(
+    addresses: list[Address],
+    port: int,
+    timeout: Any,
+    source_address: tuple[str, int] | None,
+) -> socket.socket:
+    *rest, last = addresses
+
+    for address in rest:
+        with contextlib.suppress(OSError):
+            return socket.create_connection(
+                (str(address), port), timeout, source_address
+            )
+
+    return socket.create_connection((str(last), port), timeout, source_address)
+
+
+class PinnedHTTPConnection(http.client.HTTPConnection):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._create_connection = connect
+
+
+class PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """Connects to the admitted address while TLS keeps the host name for SNI and certificate verification."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._create_connection = connect
+
+
+class PinnedHTTPHandler(urllib.request.HTTPHandler):
+    def http_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
+        return self.do_open(PinnedHTTPConnection, req)
+
+
+class PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    def __init__(self, context: ssl.SSLContext | None = None) -> None:
+        super().__init__(context=context)
+        self.context = context
+
+    def https_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
+        return self.do_open(PinnedHTTPSConnection, req, context=self.context)
+
+
+OPENER = urllib.request.build_opener(Redirects, PinnedHTTPHandler, PinnedHTTPSHandler)
 
 
 def urlopen(request: urllib.request.Request, timeout: float | None = None) -> Any:
-    """`urllib.request.urlopen` for a request that may carry credentials: the destination is checked first and every redirect after."""
+    """`urllib.request.urlopen` for a request that may carry credentials: the destination is checked first and every redirect after, and the connection reaches only an address the check admitted."""
     network_policy().check(request.full_url)
 
     return OPENER.open(request, timeout=timeout)

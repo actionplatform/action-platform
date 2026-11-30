@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import socket
 import threading
 import unittest
 import urllib.request
+from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest import mock
 
 from action_platform.core.security import destination
 from action_platform.core.security.destination import (
@@ -205,3 +208,82 @@ class NetworkPolicyTest(unittest.TestCase):
 
         with self.assertRaises(DestinationError):
             destination.urlopen(request, timeout=1)
+
+
+PUBLIC = "93.184.215.14"
+LOOPBACK = "127.0.0.1"
+
+
+def answers(host: str, *addresses: str):
+    real = socket.getaddrinfo
+    queue: Iterator[str] = iter(addresses)
+
+    def getaddrinfo(name, port, *args, **kwargs):
+        if name != host:
+            return real(name, port, *args, **kwargs)
+
+        address = next(queue)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (address, port))]
+
+    return mock.patch.object(destination.socket, "getaddrinfo", getaddrinfo)
+
+
+class PinningTest(ServersCase):
+    def test_a_host_that_rebinds_to_loopback_after_the_check_is_refused(self):
+        guard_networks(NetworkPolicy.from_env({}))
+        port = self.a.httpd.server_address[1]
+        request = urllib.request.Request(f"http://rebind.test:{port}/x")
+
+        with (
+            answers("rebind.test", PUBLIC, LOOPBACK),
+            self.assertRaises(DestinationError),
+        ):
+            destination.urlopen(request, timeout=5)
+
+        self.assertEqual(self.a.seen, [])
+
+    def test_the_connection_goes_to_the_checked_address_with_the_host_header_kept(self):
+        guard_networks(
+            NetworkPolicy.from_env({"AP_ALLOW_PRIVATE_NETWORKS": "127.0.0.1/32"})
+        )
+        port = self.a.httpd.server_address[1]
+        self.a.json("/x", {"ok": True})
+        request = urllib.request.Request(f"http://pinned.test:{port}/x")
+
+        with (
+            answers("pinned.test", LOOPBACK, LOOPBACK),
+            destination.urlopen(request, timeout=5) as res,
+        ):
+            self.assertEqual(json.loads(res.read()), {"ok": True})
+
+        self.assertEqual(self.headers_at(self.a, "/x")["host"], f"pinned.test:{port}")
+
+    def test_tls_verifies_the_host_name_while_connecting_to_the_checked_address(self):
+        guard_networks(NetworkPolicy.from_env({}))
+        context = mock.MagicMock()
+        sock = mock.MagicMock()
+        connection = destination.PinnedHTTPSConnection(
+            "pinned.test", 443, timeout=5, context=context
+        )
+
+        with (
+            answers("pinned.test", PUBLIC),
+            mock.patch.object(
+                destination.socket, "create_connection", return_value=sock
+            ) as create,
+        ):
+            connection.connect()
+
+        self.assertEqual(create.call_args.args[0], (PUBLIC, 443))
+        context.wrap_socket.assert_called_once_with(sock, server_hostname="pinned.test")
+
+    def test_the_library_alone_connects_as_before(self):
+        port = self.a.httpd.server_address[1]
+        self.a.json("/x", {"ok": True})
+
+        with destination.urlopen(
+            urllib.request.Request(f"{self.a.url}/x"), timeout=5
+        ) as res:
+            self.assertEqual(json.loads(res.read()), {"ok": True})
+
+        self.assertEqual(self.headers_at(self.a, "/x")["host"], f"127.0.0.1:{port}")
