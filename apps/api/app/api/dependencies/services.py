@@ -11,6 +11,7 @@ from app.services.activity.flow import FlowService
 from app.services.activity.imports import ImportPages
 from app.services.ai import AiSettingsService
 from app.services.ai_fix import AiFix
+from app.services.approvals import PolicyService
 from app.services.auth.service import AuthService
 from app.services.ci import CiActivity, CiService, Pipelines
 from app.services.configuration.change_runs import ChangeRunService
@@ -321,6 +322,10 @@ def get_ai_fix(
     queue: JobQueue = Depends(get_queue), wiring: Wiring = Depends(get_wiring)
 ) -> AiFix:
     return wiring.ai_fix(queue)
+
+
+def get_approval_policies(db: DbSession = Depends(get_db)) -> PolicyService:
+    return PolicyService(db)
 
 
 def get_freezes(db: DbSession = Depends(get_db)) -> FreezesService:
