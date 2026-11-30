@@ -8,7 +8,7 @@ import { formatDuration } from "@/lib/time";
 import { controlDeployment } from "./actions";
 import { DeploymentControls } from "./deployment-controls";
 import { StepTimeline } from "./step-timeline";
-import { type Traffic, TrafficBar } from "./traffic-bar";
+import { type Traffic, RolloutProgress } from "./rollout-progress";
 import { type Config, type Control, type DeploymentStep, type Safety, STATE_LABELS, STATE_TONES, configSummary, currentWeight, labelOf } from "./strategies";
 
 export type RolloutView = {
@@ -66,7 +66,7 @@ export function RolloutPanel({ projectId, appId, rollout, canDeploy }: { project
           <Item label="Rollback">{safety.auto_rollback === false ? "Manual" : "Automatic"}</Item>
           <Item label="Approval">{`${safety.manual_approval ? (safety.skip_approval_on_first_deploy ? "Required, skipped on a first deploy" : "Required") : "Not required"} · ${formatDuration(safety.bake_seconds ?? 0)} bake`}</Item>
         </dl>
-        {split && <TrafficBar traffic={split} />}
+        <RolloutProgress steps={steps} status={status} traffic={split} />
         <StepTimeline steps={steps} />
       </PanelBody>
     </Panel>

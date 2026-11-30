@@ -8,7 +8,7 @@ vi.mock("@/features/jobs", () => ({
 import { DeploymentControls } from "./deployment-controls";
 import { type DeploymentStep, controlsFor, currentWeight } from "./strategies";
 import { StepTimeline } from "./step-timeline";
-import { TrafficBar } from "./traffic-bar";
+import { RolloutProgress, rolloutProgress } from "./rollout-progress";
 
 afterEach(cleanup);
 
@@ -95,22 +95,47 @@ describe("StepTimeline", () => {
   });
 });
 
-describe("TrafficBar", () => {
-  it("shows the share of the new version", () => {
-    render(<TrafficBar traffic={{ current_version: "7", new_version: "8", current_release: "1.4.0", new_release: "1.5.0", current_percent: 75, new_percent: 25, observed: true }} />);
-    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "25");
-    const split = screen.getByRole("region", { name: "Traffic split" });
-    expect(split).toHaveTextContent(/Current version\s*1\.4\.0\s*75%/);
-    expect(split).toHaveTextContent(/New version\s*1\.5\.0\s*25%/);
-    expect(split).not.toHaveTextContent("Estimated");
+describe("RolloutProgress", () => {
+  const five = [step(0, "deploy_new", "succeeded"), step(1, "shift", "skipped"), step(2, "pause", "succeeded"), step(3, "health", "pending"), step(4, "retire_old", "pending")];
+  const split = { current_version: "7", new_version: "8", current_release: "1.4.0", new_release: "1.5.0", current_percent: 90, new_percent: 10, observed: true };
+
+  it("counts succeeded and skipped steps and is full only on success", () => {
+    expect(rolloutProgress(five, "running")).toBe(60);
+    expect(rolloutProgress([], "running")).toBe(0);
+    expect(rolloutProgress(five.map((s) => ({ ...s, status: "succeeded" })), "running")).toBe(99);
+    expect(rolloutProgress(five, "success")).toBe(100);
   });
 
-  it("labels a first deploy without a current version", () => {
-    render(<TrafficBar traffic={{ current_version: null, new_version: "1", current_release: null, new_release: "0.2.1", current_percent: 0, new_percent: 100, observed: true, first_deploy: true }} />);
-    const split = screen.getByRole("region", { name: "Traffic split" });
-    expect(split).toHaveTextContent(/First deploy ·\s*New version\s*0\.2\.1\s*100%/);
-    expect(split).not.toHaveTextContent("Current version");
-    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-label", "First deploy: new version receives 100% of traffic");
+  it("shows the progress with the traffic split as text", () => {
+    render(<RolloutProgress steps={five} status="running" traffic={split} />);
+    const bar = screen.getByRole("progressbar");
+    expect(bar).toHaveAttribute("aria-valuenow", "60");
+    expect(bar).toHaveAttribute("aria-label", "Rollout 60% complete");
+    expect(screen.getByRole("region", { name: "Rollout progress" })).toHaveTextContent(/Traffic: new 10% · current 90%/);
+    expect(bar.firstElementChild).toHaveClass("bg-status-warn");
+  });
+
+  it("drops the traffic on a first deploy", () => {
+    render(<RolloutProgress steps={five} status="running" traffic={{ ...split, current_version: null, current_release: null, current_percent: 0, new_percent: 100, first_deploy: true }} />);
+    const region = screen.getByRole("region", { name: "Rollout progress" });
+    expect(region).toHaveTextContent(/First deploy ·\s*Rollout\s*1\.5\.0\s*60%/);
+    expect(region).not.toHaveTextContent("Traffic:");
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-label", "First deploy: Rollout 60% complete");
+  });
+
+  it("drops the traffic when the same version is on both sides", () => {
+    render(<RolloutProgress steps={five} status="running" traffic={{ ...split, current_release: "1.5.0", current_percent: 0, new_percent: 100 }} />);
+    expect(screen.getByRole("region", { name: "Rollout progress" })).not.toHaveTextContent("Traffic:");
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "60");
+  });
+
+  it("is full and green when the rollout succeeded, red when it failed", () => {
+    const { unmount } = render(<RolloutProgress steps={five} status="success" />);
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
+    expect(screen.getByRole("progressbar").firstElementChild).toHaveClass("bg-status-ok");
+    unmount();
+    render(<RolloutProgress steps={five} status="failure" />);
+    expect(screen.getByRole("progressbar").firstElementChild).toHaveClass("bg-status-bad");
   });
 
   it("follows the steps already shifted", () => {
