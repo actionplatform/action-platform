@@ -34,7 +34,27 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+const hotfix: ReadinessRow = {
+  stage: "prod",
+  status: "done",
+  verdict: "ok",
+  checks: [{ id: "scope.freeze", ok: false, detail: "Black Friday holds deploys to prod", level: "static", severity: "warning", fix: "a hotfix release passes" }],
+};
+
 describe("ReadinessPanel", () => {
+  it("offers to request approval for a hotfix a freeze holds", () => {
+    panel([hotfix]);
+    expect(screen.getByRole("link", { name: "Request approval" })).toHaveAttribute("href", "/projects/p1/apps/a1/deployments/new?release=v1.0.0&scope=prod");
+  });
+
+  it("offers no request without the right to deploy, nor for a release the freeze blocks", () => {
+    panel([hotfix], false);
+    expect(screen.queryByRole("link", { name: "Request approval" })).toBeNull();
+    cleanup();
+    panel([{ ...hotfix, verdict: "blocked", checks: [{ ...hotfix.checks[0], severity: "error" }] }]);
+    expect(screen.queryByRole("link", { name: "Request approval" })).toBeNull();
+  });
+
   it("says nothing was checked and offers the re-check", () => {
     panel([]);
     expect(screen.getByText(/Not checked yet/)).toBeInTheDocument();

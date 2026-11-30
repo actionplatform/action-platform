@@ -320,6 +320,29 @@ class RemoteClientTest(TempCase):
             self.seen["body"], {"stage": "prod", "dry_run": False, "version": "1.2.3"}
         )
 
+    def test_a_hotfix_during_a_freeze_sends_its_reason(self):
+        remote = client.Remote("https://p.example", "tok")
+        self.answer = {
+            "job": "j1",
+            "poll": "/api/v1/jobs/j1",
+            "status": "queued",
+            "approval": "r1",
+            "message": "waiting for approval: r1",
+        }
+
+        queued = remote.deploy("a1", "prod", False, "1.2.4", reason="checkout is down")
+
+        self.assertEqual(queued.approval, "r1")
+        self.assertEqual(
+            self.seen["body"],
+            {
+                "stage": "prod",
+                "dry_run": False,
+                "version": "1.2.4",
+                "reason": "checkout is down",
+            },
+        )
+
     def test_a_preflight_answers_inline(self):
         self.answer = [{"target": "api", "ok": True, "version": "1.2.3"}]
 

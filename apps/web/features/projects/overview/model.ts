@@ -24,3 +24,18 @@ export function wallClock(date: Date, timeZone: string): string {
 export function freezesReaching(freezes: FreezeRow[], projectId: string, appId: string, now: string): FreezeRow[] {
   return freezes.filter((f) => f.enabled && (f.repeat === "weekly" || f.ends_at.slice(0, 16) > now) && (f.project_id === null || f.project_id === projectId) && (f.app_ids.length === 0 || f.app_ids.includes(appId)));
 }
+
+const WEEK = 7 * 24 * 60 * 60 * 1000;
+
+function wallMs(value: string): number {
+  return Date.parse(`${value.slice(0, 16)}:00Z`);
+}
+
+export function freezeOnNow(freeze: FreezeRow, now: string): boolean {
+  const at = wallMs(now);
+  const start = wallMs(freeze.starts_at);
+  const length = wallMs(freeze.ends_at) - start;
+  if (!freeze.enabled || at < start) return false;
+  const since = freeze.repeat === "weekly" ? (at - start) % WEEK : at - start;
+  return since < length;
+}

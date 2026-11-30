@@ -1,6 +1,6 @@
 "use client";
 
-import { Cloud, ExternalLink, ListChecks, Rocket, ShieldCheck, Tag } from "lucide-react";
+import { Cloud, ExternalLink, ListChecks, Rocket, ShieldCheck, Tag, UserCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -13,33 +13,37 @@ import { Field, Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import type { DeployResult, Release } from "@/lib/api";
 import type { ReadinessRow } from "@/lib/releases";
+import type { ApprovalProjectPreview } from "@/lib/v1";
 import { ACCEPTS, CRITICALITY, type Criticality, type Scope, shapeOf } from "@/lib/scope-kinds";
 import { CriticalityBadge } from "@/features/scopes";
 import { relativeTime } from "@/lib/time";
 import { useAction } from "@/lib/use-action";
-import { deployJob, scopeStrategies, startDeploy, strategyCatalog } from "@/features/deployments/actions";
+import { deployApprovers, deployJob, scopeStrategies, startDeploy, strategyCatalog } from "@/features/deployments/actions";
 import type { AppView } from "@/features/projects";
 import { readiness as fetchReadiness } from "@/features/readiness/actions";
 import { LiveLog } from "@/features/jobs";
 import { RunAlert, summarize } from "./run-alert";
 import { FREEZE_CHECK, forceBlocker } from "./force";
+import { approverGap, freezePassOf, requestBlocker } from "./freeze-pass";
 import { deploymentHref } from "./job-state";
 import { type Config, type JsonSchema, type Safety, type StrategyDef, type StrategySupport, DEFAULT_STRATEGY, FALLBACK_SAFETY, FALLBACK_STRATEGIES, configError, defaultsOf, labelOf, rolloutOf, safetyDefaults, safetyError, supportOf } from "./strategies";
 import { SafetyFields, SchemaForm, StrategyPicker } from "./strategy-form";
 
 type Outcome = { dryRun: boolean; rows: DeployResult[] };
 
-export function DeployCard({ view, releases: published, liveStages = [], scopes = [] }: { view: AppView; releases: Release[]; liveStages?: string[]; scopes?: Scope[] }) {
+export function DeployCard({ view, releases: published, liveStages = [], scopes = [], initialTag, initialStage }: { view: AppView; releases: Release[]; liveStages?: string[]; scopes?: Scope[]; initialTag?: string; initialStage?: string }) {
   const router = useRouter();
   const releases = published.filter((r) => !r.component && /^\d/.test(r.version));
-  const [stage, setStage] = useState(scopes[0]?.name ?? "");
+  const [stage, setStage] = useState(scopes.find((s) => s.name === initialStage)?.name ?? scopes[0]?.name ?? "");
   const scope = scopes.find((s) => s.name === stage) ?? null;
   const target = targetsOf(view.deploy, stage);
-  const [tag, setTag] = useState(releases[0]?.tag ?? "");
+  const [tag, setTag] = useState(releases.find((r) => r.tag === initialTag)?.tag ?? releases[0]?.tag ?? "");
   const version = releases.find((r) => r.tag === tag)?.version ?? "";
   const [dryRun, setDryRun] = useState(false);
   const [force, setForce] = useState(false);
   const [reason, setReason] = useState("");
+  const [asked, setAsked] = useState("");
+  const [approvers, setApprovers] = useState<ApprovalProjectPreview | null>(null);
   const canForce = !!view.can["project.manage"];
   const [readiness, setReadiness] = useState<ReadinessRow[] | null>(null);
   const dry = useRef(false);
@@ -79,7 +83,13 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
     return () => { alive = false; };
   }, [tag, view.projectId, view.appId]);
 
-  useEffect(() => { setForce(false); setReason(""); }, [tag, stage]);
+  useEffect(() => {
+    let alive = true;
+    deployApprovers(view.projectId).then((r) => { if (alive) setApprovers(r.ok ? r.data : null); });
+    return () => { alive = false; };
+  }, [view.projectId]);
+
+  useEffect(() => { setForce(false); setReason(""); setAsked(""); }, [tag, stage]);
 
   const ready = readiness?.find((r) => r.stage === stage) ?? null;
   const blocked = ready?.verdict === "blocked";
@@ -87,6 +97,10 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
   const warnings = ready ? ready.checks.filter((c) => !c.ok && c.severity === "warning") : [];
   const frozen = blockers.some((c) => c.id === FREEZE_CHECK);
   const forceable = blocked && canForce && !frozen;
+  const requesting = freezePassOf(ready?.checks) === "hotfix";
+  const gap = requesting ? approverGap(approvers, scope?.criticality) : null;
+  const forcing = forceable && force;
+  const unrequestable = requesting ? requestBlocker({ canRelease: !!view.can["app.release"], gap, reason: forcing ? reason : asked }) : null;
 
   const poll = useCallback(
     async (job: string) => {
@@ -101,12 +115,15 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
   const action = useAction<never, Outcome>({
     run: async () => {
       approval.current = null;
-      const r = await startDeploy(view.projectId, view.registryId, stage, dry.current, version, force && !frozen ? reason.trim() : null, rollout);
+      const r = await startDeploy(view.projectId, view.registryId, stage, dry.current, version, force && !frozen ? reason.trim() : null, rollout, requesting && !dry.current && !forcing ? asked.trim() : null);
       if (r.ok && "approval" in r.data) approval.current = r.data.approval;
       return r;
     },
     poll,
-    onStarted: (job) => { if (!dry.current) router.push(deploymentHref(`/projects/${view.projectId}/apps/${view.appId}`, job, approval.current)); },
+    onStarted: (job) => {
+      if (dry.current) return;
+      router.push(requesting && approval.current ? `/approvals/${encodeURIComponent(approval.current)}` : deploymentHref(`/projects/${view.projectId}/apps/${view.appId}`, job, approval.current));
+    },
     onDone: () => router.refresh(),
   });
 
@@ -130,7 +147,7 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
   const refused = !!scope && !!shape && !ACCEPTS[scope.criticality as Criticality]?.includes(shape);
   const forced = forceBlocker({ tag, stage, blocked, frozen, canForce, force, reason });
   const canDeploy = !!target && !!scope && view.can["app.release"] && !!view.repositoryUrl && !!tag && !refused && !forced && !formError;
-  const blocker = scopes.length === 0 ? "No scope, no deploy: create one under Scopes." : !target ? "Pick a deploy target in the app Settings first." : !view.can["app.release"] ? "Your role cannot deploy." : !view.repositoryUrl ? "This app has no remote." : releases.length === 0 ? "A deploy ships a release: create one in Releases first." : refused ? `${tag} is a ${shape} release; ${stage} is ${scope!.criticality} and takes ${ACCEPTS[scope!.criticality as Criticality].join(", ")} only.` : formError ? formError : forced;
+  const blocker = scopes.length === 0 ? "No scope, no deploy: create one under Scopes." : !target ? "Pick a deploy target in the app Settings first." : !view.can["app.release"] ? "Your role cannot deploy." : !view.repositoryUrl ? "This app has no remote." : releases.length === 0 ? "A deploy ships a release: create one in Releases first." : refused ? `${tag} is a ${shape} release; ${stage} is ${scope!.criticality} and takes ${ACCEPTS[scope!.criticality as Criticality].join(", ")} only.` : formError ? formError : forced ?? unrequestable;
   const timelineHref = `/projects/${view.projectId}/apps/${view.appId}/releases/${encodeURIComponent(tag)}`;
 
   const launch = (asDryRun: boolean) => {
@@ -146,7 +163,7 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
     <ActionForm
       title="Deploy"
       aside={target ? <Badge className="font-mono">{target}</Badge> : <Badge>No target</Badge>}
-      primary={{ label: `Deploy to ${stage}`, icon: Rocket, onClick: () => launch(false), disabled: !canDeploy, busy: action.busy && !dryRun, busyLabel: "Deploying…" }}
+      primary={requesting ? { label: "Request approval", icon: UserCheck, onClick: () => launch(false), disabled: !canDeploy || !!unrequestable, busy: action.busy && !dryRun, busyLabel: "Requesting…" } : { label: `Deploy to ${stage}`, icon: Rocket, onClick: () => launch(false), disabled: !canDeploy, busy: action.busy && !dryRun, busyLabel: "Deploying…" }}
       secondary={{ label: "Run preflight", icon: ListChecks, onClick: () => launch(true), disabled: !canDeploy, busy: action.busy && dryRun, busyLabel: "Checking…" }}
       blocker={action.error ? null : blocker}
       summary={[{ label: "Target", value: target ?? "—" }, { label: "Release", value: tag ? `${tag} · ${shapeOf(tag)}` : "—" }, { label: "Scope", value: scope ? `${scope.name} · ${CRITICALITY[scope.criticality as Criticality]?.label ?? scope.criticality}` : "—" }, { label: "Version", value: version || "—" }, { label: "Strategy", value: labelOf(strategy) }]}
@@ -171,6 +188,20 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
                 <ul className="mt-2 space-y-1 text-status-warn">
                   {warnings.slice(0, 3).map((c, i) => <li key={`${c.id}-${i}`}><span className="font-mono text-xs">{c.id}</span> — {c.detail}</li>)}
                 </ul>
+              )}
+              {requesting && view.can["app.release"] && (
+                <div className="mt-2 space-y-2">
+                  <p className="text-[13px]">A freeze holds {stage}. {tag} is a hotfix release: it can ship once approved. Request approval opens the request and nothing ships until it is approved.</p>
+                  {gap ? (
+                    <p className="text-[13px] text-status-bad">{gap}</p>
+                  ) : forcing ? (
+                    <p className="text-[13px] text-secondary">The reason below goes to the approvers too.</p>
+                  ) : (
+                    <Field label="Reason" hint="Required. The approvers read it on the request.">
+                      <Input value={asked} onChange={(e) => setAsked(e.target.value)} maxLength={1000} placeholder="Checkout fails for every card payment since 14:10" />
+                    </Field>
+                  )}
+                </div>
               )}
               {forceable && (
                 <label className="mt-2 flex items-center gap-2 text-[13px]">
@@ -198,9 +229,9 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
         </>
       }
       dialogs={
-        <ConfirmDialog open={action.step === "confirming"} onClose={action.cancel} title={`Deploy ${view.name} ${version} to ${stage}?`} confirmLabel={`Deploy ${version}`} pending={action.busy} onConfirm={action.execute}>
+        <ConfirmDialog open={action.step === "confirming"} onClose={action.cancel} title={requesting ? `Request approval to deploy ${view.name} ${version} to ${stage}?` : `Deploy ${view.name} ${version} to ${stage}?`} confirmLabel={requesting ? "Request approval" : `Deploy ${version}`} pending={action.busy} onConfirm={action.execute}>
           <ActionSummary items={[{ label: "Target", value: target ?? "—" }, { label: "Scope", value: stage }, { label: "Release", value: tag }, { label: "Version", value: version }, { label: "Strategy", value: labelOf(strategy) }]} />
-          <p className="mt-4 text-sm text-secondary">Checks out the tag, builds and runs the target for real on the platform&apos;s worker. Run preflight first to check credentials and the template without changing anything.</p>
+          <p className="mt-4 text-sm text-secondary">{requesting ? "Opens an approval request: the deployment waits until the approvers decide. If the freeze has lifted by now, nothing holds it and it deploys like any other." : "Checks out the tag, builds and runs the target for real on the platform's worker. Run preflight first to check credentials and the template without changing anything."}</p>
         </ConfirmDialog>
       }
     >

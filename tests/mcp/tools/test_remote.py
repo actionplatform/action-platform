@@ -473,14 +473,14 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         ("a1", "minor", True, None, "api"),
         {},
     ),
-    ("deploy", {"id": "a1"}, "deploy", ("a1", None, True, None), {}),
+    ("deploy", {"id": "a1"}, "deploy", ("a1", None, True, None), {"reason": None}),
     ("diagnose", {"id": "a1"}, "diagnose", ("a1", None), {}),
     (
         "rollback",
         {"id": "a1", "target": "lambda", "stage": "prod", "version": "1.3.0"},
         "deploy",
         ("a1", "prod", True, "v1.3.0"),
-        {"target": "lambda"},
+        {"target": "lambda", "reason": None},
     ),
     (
         "rollback",
@@ -493,7 +493,7 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
             "background": True,
         },
         "deploy_later",
-        ("a1", "prod", "web/v1.3.0", "lambda"),
+        ("a1", "prod", "web/v1.3.0", "lambda", None),
         {},
     ),
     (
@@ -595,14 +595,14 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         {"id": "a1", "stage": "prod", "dry_run": False, "background": True},
         "deploy_later",
         ("a1", "prod", None),
-        {},
+        {"reason": None},
     ),
     (
         "deploy",
         {"id": "a1", "stage": "prod", "background": True},
         "deploy",
         ("a1", "prod", True, None),
-        {},
+        {"reason": None},
     ),
     ("list_scopes", {"id": "a1"}, "scopes", ("p1", "d1", None), {}),
     (
@@ -1134,7 +1134,11 @@ class RemoteToolsTest(TempCase):
 
         self.assertEqual(
             self.fake.calls[-1],
-            ("deploy", ("a1", "prod", True, "v1.3.0"), {"target": "lambda"}),
+            (
+                "deploy",
+                ("a1", "prod", True, "v1.3.0"),
+                {"target": "lambda", "reason": None},
+            ),
         )
 
     def test_rollback_without_an_earlier_release_says_so(self):

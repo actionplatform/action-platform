@@ -108,6 +108,8 @@ describe("snapshot", () => {
   it("copes with a request that has not opened yet", () => {
     expect(snapshotOf({ dry_run: null })).toMatchObject({ tag: null, readiness: null, dryRun: null });
     expect(snapshotOf(null).dryRun).toBeNull();
+    expect(snapshotOf({ reason: "checkout is down" }).reason).toBe("checkout is down");
+    expect(snapshotOf({}).reason).toBeNull();
   });
 });
 

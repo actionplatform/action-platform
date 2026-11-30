@@ -157,8 +157,10 @@ class Planner:
                     )
 
                 self._strategy(parsed)
+                asked = str(parsed.get("reason") or "").strip()
                 self._forced(caller, target, parsed)
-                self._frozen(target, parsed)
+
+                hotfix = self._frozen(target, parsed)
                 readiness = ReadinessRequests(self.state.db, JobQueue(self.state.db))
                 readiness.assert_deployable(
                     target.app,
@@ -178,6 +180,9 @@ class Planner:
                         parsed["stage"],
                         caller.user.id,
                     )
+
+                if hotfix:
+                    self._hotfix_reason(parsed, asked)
 
             need = (
                 self._approval(target, parsed)
@@ -462,10 +467,10 @@ class Planner:
 
         parsed["reason"] = reason[:MAX_REASON]
 
-    def _frozen(self, target: Target, parsed: dict) -> None:
-        """A deploy to a scope a freeze holds now fails the `scope.freeze` readiness check (409, code `frozen`), forced or not; a hotfix release passes, and `_approval` makes it wait for one."""
+    def _frozen(self, target: Target, parsed: dict) -> bool:
+        """A deploy to a scope a freeze holds now fails the `scope.freeze` readiness check (409, code `frozen`), forced or not; a hotfix release passes (True), and `_approval` makes it wait for one."""
         if target.app is None or target.organization is None:
-            return
+            return False
 
         stage = parsed["stage"]
 
@@ -475,12 +480,12 @@ class Planner:
             hold = freezes.hold(target.app, target.organization.id, scope.criticality)
 
             if hold is None:
-                return
+                return False
 
             hotfix = freezes.is_hotfix(target.app, parsed.get("version"))
 
         if hotfix:
-            return
+            return True
 
         check = hold.check(stage)
         forced = (
@@ -490,6 +495,19 @@ class Planner:
         raise Frozen(
             f"{parsed.get('version') or 'this release'} is not deployable to {stage} — {check.id}: {check.detail}. {check.fix}.{forced}"
         )
+
+    @staticmethod
+    def _hotfix_reason(parsed: dict, asked: str) -> None:
+        """A hotfix deployed during a freeze asks for an approval: it names the reason its approvers read, kept on the request."""
+        if parsed.get("dry_run") is not False:
+            return
+
+        if not asked:
+            raise Invalid(
+                "a hotfix deployed during a freeze asks for an approval: name its reason"
+            )
+
+        parsed["reason"] = asked[:MAX_REASON]
 
     def _approval(self, target: Target, parsed: dict) -> Requirement | None:
         """Whether a deploy waits for an approval, decided by the scope's policy, a freeze that lets only a hotfix through, or the request; when it does its safety gets the approval step, whatever the request sent."""

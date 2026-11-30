@@ -44,7 +44,7 @@ flowchart LR
 ```
 
 - The gate and the deploy job both read the policy of the scope's criticality, or the `rollback` row when the version is older than the one live on the scope. When it asks for an approval, the deploy's `safety` gets `manual_approval: true` and loses `skip_approval_on_first_deploy`, whatever the request sent; the request may add an approval (`manual_approval: true`), never remove one. A deploy queued without the gate (a change run in automatic mode) is held the same way by its job.
-- A [hotfix during a freeze](concept_freezes.md) waits for a request from the policy of the scope's criticality, even when that row is off.
+- A [hotfix during a freeze](concept_freezes.md) waits for a request from the policy of the scope's criticality, even when that row is off. It names a `reason`, which the request keeps as `snapshot.reason` for its approvers.
 - The deploy answers `202` with `approval` (the request id) and `message: "waiting for approval: <id>"`; the job's result carries both. Nothing ships until the request is approved.
 - The deployment uses the existing `approval` step and waits in `awaiting_approval`, for targets the platform runs and for those it dispatches to a pipeline (`run_by = "jenkins"` with `observe = false`, `run_by = "github_actions"`): the pipeline is not started before the approval.
 - The request keeps what the approvers see: the release's tag and commit, the newest release of its component, the newest commit of the app's branch, the readiness verdict and checks for the scope, the version live there, the deploy's dry run and its deployments. On approval the deploy runs exactly that, with `dry_run=false`.

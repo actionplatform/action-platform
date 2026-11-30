@@ -43,6 +43,21 @@ describe("ReadinessPanel", () => {
     expect(screen.getByRole("link", { name: "Policies" })).toHaveAttribute("href", "/policies?project=p1");
   });
 
+  it("offers to request approval while a freeze holds the app", () => {
+    const friday = { id: "f1", name: "Black Friday", starts_at: "2026-11-27T00:00", ends_at: "2026-11-30T00:00", repeat: "none" as const, criticalities: ["critical"], app_ids: [], project_id: null, enabled: true, can_edit: false, created_at: "", updated_at: "" };
+    render(<ReadinessPanel data={{ protection: active, approvals: [], freezes: { timezone: "UTC", items: [friday], now: "2026-11-28T10:00" } }} {...links} requestHref={`${base}/deployments/new`} />);
+    expect(screen.getByText("On now")).toBeInTheDocument();
+    expect(screen.getByText(/Only a hotfix release passes/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Request approval" })).toHaveAttribute("href", `${base}/deployments/new`);
+    cleanup();
+    render(<ReadinessPanel data={{ protection: active, approvals: [], freezes: { timezone: "UTC", items: [friday], now: "2026-11-28T10:00" } }} {...links} />);
+    expect(screen.queryByRole("link", { name: "Request approval" })).not.toBeInTheDocument();
+    cleanup();
+    render(<ReadinessPanel data={{ protection: active, approvals: [], freezes: { timezone: "UTC", items: [friday], now: "2026-12-01T10:00" } }} {...links} requestHref={`${base}/deployments/new`} />);
+    expect(screen.queryByText("On now")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Request approval" })).not.toBeInTheDocument();
+  });
+
   it("says when nothing is required or frozen", () => {
     render(<ReadinessPanel data={{ protection: active, approvals: [], freezes: { timezone: "UTC", items: [] } }} {...links} />);
     expect(screen.getByText("Not required")).toBeInTheDocument();

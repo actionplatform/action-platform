@@ -21,6 +21,12 @@ describe("ApprovalDetail", () => {
     expect(screen.getByText("Live now")).toBeInTheDocument();
   });
 
+  it("shows the reason a hotfix deployed during a freeze names", () => {
+    render(<ApprovalDetail approval={approvalRow({ snapshot: { ...approvalRow().snapshot, reason: "checkout is down" } })} now={now} />);
+    expect(screen.getByText("Hotfix reason")).toBeInTheDocument();
+    expect(screen.getByText("checkout is down")).toBeInTheDocument();
+  });
+
   it("shows a release with its versions, changelog and steps", () => {
     render(<ApprovalDetail approval={releaseRow()} now={now} />);
     const release = panel("Release");

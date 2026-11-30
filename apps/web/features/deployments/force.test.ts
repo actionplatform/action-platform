@@ -23,6 +23,7 @@ describe("forceBlocker", () => {
     for (const canForce of [true, false]) {
       const reply = forceBlocker({ ...base, frozen: true, canForce, force: true, reason: "incident 42" });
       expect(reply).toMatch(/a freeze holds it/);
+      expect(reply).toMatch(/Only a hotfix release can ask for an approval/);
       expect(reply).not.toMatch(/deploy anyway/);
     }
   });

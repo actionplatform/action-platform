@@ -2,13 +2,14 @@ import { Boxes, CalendarOff, ShieldCheck, UserCheck, Users, type LucideIcon } fr
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Panel, PanelHeader } from "@/components/ui/panel";
 import type { Protection } from "@/lib/protection";
 import type { FreezeRow } from "@/lib/v1";
 import { freezeWhen } from "@/features/freezes";
 import { summaryOf } from "@/features/protection";
 import type { Dependency } from "../model";
-import type { DeployApproval } from "./model";
+import { type DeployApproval, freezeOnNow } from "./model";
 
 const linkClass = "text-[13px] text-foreground underline-offset-4 hover:underline";
 
@@ -27,10 +28,12 @@ function Item({ icon: Icon, label, aside, children }: { icon: LucideIcon; label:
   );
 }
 
-export type ReadinessData = { protection: Protection | null; approvals: DeployApproval[] | null; freezes: { items: FreezeRow[]; timezone: string } | null };
+export type ReadinessData = { protection: Protection | null; approvals: DeployApproval[] | null; freezes: { items: FreezeRow[]; timezone: string; now?: string } | null };
 
-export function ReadinessPanel({ data, settingsHref, policiesHref, calendarHref }: { data: ReadinessData; settingsHref: string; policiesHref: string; calendarHref: string }) {
+export function ReadinessPanel({ data, settingsHref, policiesHref, calendarHref, requestHref = null }: { data: ReadinessData; settingsHref: string; policiesHref: string; calendarHref: string; requestHref?: string | null }) {
   const protection = summaryOf(data.protection);
+  const now = data.freezes?.now;
+  const frozen = now ? (data.freezes?.items ?? []).filter((f) => freezeOnNow(f, now)) : [];
   return (
     <Panel>
       <PanelHeader title="Readiness" />
@@ -58,12 +61,18 @@ export function ReadinessPanel({ data, settingsHref, policiesHref, calendarHref 
               <ul className="space-y-1.5">
                 {data.freezes.items.map((f) => (
                   <li key={f.id} className="min-w-0">
-                    <div className="break-words">{f.name}</div>
+                    <div className="flex flex-wrap items-center gap-2 break-words">{f.name}{frozen.includes(f) && <Badge tone="warning">On now</Badge>}</div>
                     <div className="font-mono text-xs text-secondary">{freezeWhen(f)} <span className="text-muted-foreground">{data.freezes?.timezone}</span></div>
                     <div className="text-xs text-muted-foreground">{f.criticalities.join(", ")} scopes</div>
                   </li>
                 ))}
               </ul>
+            )}
+            {frozen.length > 0 && (
+              <div className="mt-2 space-y-1.5">
+                <p className="text-[13px] text-secondary">Deploys to {[...new Set(frozen.flatMap((f) => f.criticalities))].join(", ")} scopes are held now. Only a hotfix release passes: deploying it with a reason opens an approval request.</p>
+                {requestHref && <Link href={requestHref} className={buttonVariants({ variant: "outline", size: "sm" })}><UserCheck className="size-3.5" strokeWidth={1.75} aria-hidden /> Request approval</Link>}
+              </div>
             )}
           </Item>
         )}

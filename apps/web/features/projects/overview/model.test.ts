@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DashboardEvent } from "@/lib/insights";
 import type { ApprovalPolicies, FreezeRow } from "@/lib/v1";
 import { dependenciesOf } from "../model";
-import { ACTIVITY_SHOWN, deployApprovalsOf, freezesReaching, recentActivity, wallClock } from "./model";
+import { ACTIVITY_SHOWN, deployApprovalsOf, freezeOnNow, freezesReaching, recentActivity, wallClock } from "./model";
 
 const event = (kind: string, at: string | null, title = kind): DashboardEvent => ({ app_id: "a1", app: "api", project_id: "p1", project: "shop", kind, at, title });
 
@@ -61,5 +61,23 @@ describe("freezesReaching", () => {
 describe("dependenciesOf", () => {
   it("reads each service with its provider", () => {
     expect(dependenciesOf({ db: "aws-rds", cache: "", queue: { provider: "x" } })).toEqual([{ name: "db", provider: "aws-rds" }, { name: "cache", provider: null }, { name: "queue", provider: null }]);
+  });
+});
+
+describe("freezeOnNow", () => {
+  const row = { id: "f", name: "f", starts_at: "2026-11-27T18:00", ends_at: "2026-11-30T08:00", repeat: "none" as const, criticalities: ["critical"], app_ids: [], project_id: null, enabled: true, can_edit: false, created_at: "", updated_at: "" };
+
+  it("holds from its start until its end, end excluded", () => {
+    expect(freezeOnNow(row, "2026-11-27T17:59")).toBe(false);
+    expect(freezeOnNow(row, "2026-11-27T18:00")).toBe(true);
+    expect(freezeOnNow(row, "2026-11-30T07:59")).toBe(true);
+    expect(freezeOnNow(row, "2026-11-30T08:00")).toBe(false);
+    expect(freezeOnNow({ ...row, enabled: false }, "2026-11-28T00:00")).toBe(false);
+  });
+
+  it("repeats a weekly window every seven days", () => {
+    const weekly = { ...row, repeat: "weekly" as const };
+    expect(freezeOnNow(weekly, "2026-12-05T20:00")).toBe(true);
+    expect(freezeOnNow(weekly, "2026-12-03T12:00")).toBe(false);
   });
 });
