@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import delete, select
-
 from app.core.db.database import Database
 from app.core.db.models import Worker
 from app.core.shared.clock import now
+from app.repositories.jobs import WorkerStore
 
 BEAT_EVERY = 15.0
 LIVE_WITHIN = timedelta(seconds=60)
@@ -77,13 +76,11 @@ class Workers:
 
     def forget_old(self) -> int:
         with self.database.session() as s:
-            return s.execute(
-                delete(Worker).where(Worker.last_seen < now() - FORGET_AFTER)
-            ).rowcount
+            return WorkerStore(s).forget_before(now() - FORGET_AFTER)
 
     def all(self) -> list[Worker]:
         with self.database.session() as s:
-            return list(s.scalars(select(Worker).order_by(Worker.name)))
+            return WorkerStore(s).every()
 
     def get(self, name: str) -> Worker | None:
         with self.database.session() as s:

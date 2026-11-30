@@ -8,12 +8,11 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
-from sqlalchemy import delete, func, select
-
 from action_platform.runtime.logging import attach, capture
 from app.core.db.database import Database
 from app.core.db.models import Job, JobLog
 from app.core.shared.clock import now
+from app.repositories.jobs import JobLogStore
 
 FLUSH_EVERY = 0.5
 FLUSH_AT = 50
@@ -101,29 +100,15 @@ class JobLogs:
         limit = max(1, min(PAGE, limit))
 
         with self.database.session() as s:
-            return list(
-                s.scalars(
-                    select(JobLog)
-                    .where(JobLog.job_id == job_id, JobLog.seq >= after)
-                    .order_by(JobLog.seq)
-                    .limit(limit)
-                )
-            )
+            return JobLogStore(s).after(job_id, after, limit)
 
     def count(self, job_id: str) -> int:
         with self.database.session() as s:
-            return int(
-                s.scalar(
-                    select(func.count())
-                    .select_from(JobLog)
-                    .where(JobLog.job_id == job_id)
-                )
-                or 0
-            )
+            return JobLogStore(s).count(job_id)
 
     def forget(self, job_id: str) -> None:
         with self.database.session() as s:
-            s.execute(delete(JobLog).where(JobLog.job_id == job_id))
+            JobLogStore(s).forget(job_id)
 
     @staticmethod
     def view(job: Job | None, rows: list[JobLog], after: int = 0) -> dict[str, Any]:

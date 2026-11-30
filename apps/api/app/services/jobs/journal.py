@@ -7,10 +7,9 @@ import threading
 import time
 from typing import Any
 
-from sqlalchemy import update
-
 from app.core.db.database import Database
-from app.core.db.models import Deployment, Job
+from app.core.db.models import Job
+from app.repositories.jobs import JobStore
 from app.services.jobs.queue import loads
 
 
@@ -53,15 +52,7 @@ class JobJournal:
             job.payload = json.dumps(payload)
 
             if run.get("number") and run.get("url"):
-                s.execute(
-                    update(Deployment)
-                    .where(
-                        Deployment.job_id == self.job_id,
-                        Deployment.target == target,
-                        Deployment.status == "running",
-                    )
-                    .values(url=run["url"])
-                )
+                JobStore(s).link_run(self.job_id, target, run["url"])
 
     def wait(self, seconds: float) -> bool:
         if self.following is not None:
