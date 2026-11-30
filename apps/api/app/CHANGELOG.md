@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.79.0 — 2026-11-30
+
+### Refactoring
+- **api:** move the governance tables to the Postgres schema governance (#1567)
+- **api:** move approvals, approval policies and freezes into modules/governance (#1562)
+
 ## v0.78.0 — 2026-11-30
 
 ### Features
