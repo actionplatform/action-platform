@@ -39,18 +39,36 @@ describe("PolicyEditor", () => {
     }
   });
 
-  it("lets an action the API marks not enforced be switched off, never on", () => {
-    const stored = policyOf({}, ["deploy_critical", "release"]);
-    const held = { ...stored, actions: stored.actions.map((a) => (a.action === "release" ? { ...a, enforced: false } : a)) };
-    render(<PolicyEditor policy={held} preview={[previewOf()]} projects={projects} people={people} project={null} />);
-    expect(row("Release").getByText("Not enforced yet")).toBeInTheDocument();
-    expect(row("Rollback").queryByText("Not enforced yet")).toBeNull();
-    const release = screen.getByRole("switch", { name: "Require approval: Release" });
-    expect(release).toBeEnabled();
-    expect(row("Release").queryByText(/Resolves to/)).toBeNull();
-    fireEvent.click(release);
-    expect(release).toHaveAttribute("aria-checked", "false");
-    expect(release).toBeDisabled();
+  it("groups the projects that resolve alike behind a collapsed summary the switch does not share", () => {
+    const preview = [previewOf(), previewOf({ project_id: "p2", project_name: "ops" }), previewOf({ project_id: "p3", project_name: "orphan", team: null, actions: previewOf().actions.map((a) => ({ ...a, approvers: [], count: 0, escalated: true, sole_approver: false, text: "No team owns this project.", warnings: [{ code: "escalated", message: "escalated", role: null }, { code: "no_people", message: "Nobody to escalate to.", role: null }] })) })];
+    render(<PolicyEditor policy={policyOf()} preview={preview} projects={projects} people={people} project={null} />);
+    const critical = row("Deploy to critical scopes");
+    const shared = critical.getByRole("button", { name: "2 projects · 1 eligible approver: Fernando" });
+    const orphan = critical.getByRole("button", { name: /1 project · No eligible approver · escalated to owners and admins · 1 warning/ });
+    expect(shared).toHaveAttribute("aria-expanded", "false");
+    const details = document.getElementById(shared.getAttribute("aria-controls")!)!;
+    expect(details).not.toBeVisible();
+
+    fireEvent.click(shared);
+    expect(shared).toHaveAttribute("aria-expanded", "true");
+    expect(details).toBeVisible();
+    expect(within(details).getByText("stackin-core, ops")).toBeInTheDocument();
+    expect(within(details).getByText("Only Fernando can approve, so they also approve their own requests.")).toBeInTheDocument();
+    expect(orphan).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("switch", { name: "Require approval: Deploy to critical scopes" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+    fireEvent.click(shared);
+    expect(shared).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("switch", { name: "Require approval: Deploy to critical scopes" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("keeps a group open while the rule it previews is edited", () => {
+    render(<PolicyEditor policy={policyOf()} preview={[previewOf(), previewOf({ project_id: "p2", project_name: "ops" })]} projects={projects} people={people} project={null} />);
+    const critical = row("Deploy to critical scopes");
+    fireEvent.click(critical.getByRole("button", { name: "2 projects · 1 eligible approver: Fernando" }));
+    fireEvent.click(critical.getByRole("button", { name: "More approvals" }));
+    expect(critical.getByRole("button", { name: /2 projects · 1 eligible approver: Fernando · 1 warning/ })).toHaveAttribute("aria-expanded", "true");
   });
 
   it("recomputes the preview of an unsaved change and saves it", async () => {

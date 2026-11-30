@@ -147,7 +147,53 @@ export function soleText(resolution: Resolution): string | null {
   return `Only ${resolution.approvers[0]?.name ?? "one person"} can approve, so they also approve their own requests.`;
 }
 
-export type ApproverOption = { value: string; label: string; hint: string };
+export type ResolutionGroup = {
+  projects: { id: string; name: string }[];
+  resolution: Resolution;
+  summary: string;
+  warn: boolean;
+  problems: ApprovalPreviewWarning[];
+  sole: string | null;
+};
+
+function counted(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function groupKey(r: Resolution): string {
+  const ids = r.approvers.map((a) => a.user_id).sort();
+  const warnings = r.warnings.map((w) => JSON.stringify([w.code, w.role ?? null, w.message])).sort();
+  return JSON.stringify([ids, r.count, r.escalated, r.sole_approver, warnings]);
+}
+
+export function groupSummary(projects: number, r: Resolution): string {
+  const who = r.count ? `${counted(r.count, "eligible approver", "eligible approvers")}: ${r.approvers.map((a) => a.name).join(", ")}` : "No eligible approver";
+  const notes = r.warnings.filter((w) => w.code !== "escalated").length;
+  return [counted(projects, "project", "projects"), who, r.escalated ? "escalated to owners and admins" : null, notes ? counted(notes, "warning", "warnings") : null].filter(Boolean).join(" · ");
+}
+
+export function groupResolutions(resolved: ProjectResolution[]): ResolutionGroup[] {
+  const groups = new Map<string, { projects: { id: string; name: string }[]; resolution: Resolution }>();
+  for (const { projectId, projectName, resolution } of resolved) {
+    const key = groupKey(resolution);
+    const group = groups.get(key) ?? { projects: [], resolution };
+    group.projects.push({ id: projectId, name: projectName });
+    groups.set(key, group);
+  }
+  return [...groups.values()].map(({ projects, resolution }) => {
+    const problems = resolution.warnings.filter((w) => w.code !== "escalated" && w.code !== "required_exceeds");
+    return {
+      projects,
+      resolution,
+      summary: groupSummary(projects.length, resolution),
+      warn: resolution.count === 0 || problems.length > 0 || resolution.warnings.some((w) => w.code === "required_exceeds"),
+      problems,
+      sole: soleText(resolution),
+    };
+  });
+}
+
+export type ApproverOption ={ value: string; label: string; hint: string };
 
 export function approverOptions(rule: RuleDraft, people: { user_id: string; name: string }[]): ApproverOption[] {
   const roles = APPROVER_ROLES.filter((r) => !rule.roles.includes(r)).map((r) => ({ value: `role:${r}`, label: ROLE_LABELS[r], hint: "Team role" }));
