@@ -1,3 +1,18 @@
+## v0.67.0 — 2026-11-30
+
+### Features
+- **deploy:** starting a deploy opens its deployment details; a preflight keeps the inline log (#1395)
+- **rollout:** the timeline groups the repeated traffic shifts under an expandable Traffic shifts group, one row per target (#1406)
+
+### Fixes
+- **rollout:** the bar shows the deploy's progress, finished steps over all steps, instead of the traffic split (#1397)
+- **polling:** pages poll small status reads and refresh only when the status changes, pause while the tab is hidden, and back off to 30 s on paused or awaiting-approval rollouts (#1352)
+
+### Performance
+- **apps:** an app page loads from one view call in parallel with the session, reads one project row instead of the project list, and streams the overview cards (#1357)
+- **pages:** page reads run in parallel, the session is cached per render, the API version streams in its own Suspense boundary and pages no longer remount (#1353)
+- **bundle:** the Sentry replay loads lazily, feature indexes are tree-shaken and dialogs load on demand (#1354)
+
 ## v0.66.0 — 2026-11-29
 
 ### Features
