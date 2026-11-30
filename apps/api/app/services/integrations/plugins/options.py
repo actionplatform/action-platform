@@ -9,14 +9,12 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from sqlalchemy import delete, select
-
 from action_platform.core.exception import ActionPlatformError
 from action_platform.plugins import Credential, Options, registry
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
-from app.core.db.models import PluginOption
 from app.repositories.base import HOST_KINDS
+from app.repositories.integrations import PluginOptionStore
 from app.services.integrations.connections.credentials import FreshConnections
 from app.services.integrations.hosts.credentials import FreshCredentials
 from app.services.integrations.plugins.connections import (
@@ -77,7 +75,7 @@ def reseal(database: Database, sealer: Sealer | None) -> int:
     sealed = 0
 
     with database.session() as s:
-        for row in s.scalars(select(PluginOption)).all():
+        for row in PluginOptionStore(s).every():
             if row.key in secret_keys(row.plugin) and not is_sealed(row.value):
                 row.value = encode(json.loads(row.value), True, sealer)
                 sealed += 1
@@ -102,13 +100,14 @@ class DbOptions(Options):
         self.sealer = sealer
         self.policy = policy
 
-    def _key(self, key: str, organization_id: str) -> tuple[str, str, str]:
-        return (organization_id, self.slug, key)
-
     def get(self, key: str, default: Any = None) -> Any:
         with self.database.session() as s:
             owner = owner_of(s, self.slug, self.organization_id, self.policy)
-            row = None if owner is None else s.get(PluginOption, self._key(key, owner))
+            row = (
+                None
+                if owner is None
+                else PluginOptionStore(s).get(owner, self.slug, key)
+            )
 
             return decode(row.value, self.sealer) if row else default
 
@@ -116,26 +115,12 @@ class DbOptions(Options):
         raw = encode(value, key in secret_keys(self.slug), self.sealer)
 
         with self.database.session() as s:
-            row = s.get(PluginOption, self._key(key, self.organization_id))
-
-            if row is None:
-                row = PluginOption(
-                    organization_id=self.organization_id, plugin=self.slug, key=key
-                )
-                s.add(row)
-
-            row.value = raw
+            PluginOptionStore(s).put(self.organization_id, self.slug, key, raw)
             s.commit()
 
     def delete(self, key: str) -> None:
         with self.database.session() as s:
-            s.execute(
-                delete(PluginOption).where(
-                    PluginOption.organization_id == self.organization_id,
-                    PluginOption.plugin == self.slug,
-                    PluginOption.key == key,
-                )
-            )
+            PluginOptionStore(s).remove(self.organization_id, self.slug, key)
             s.commit()
 
     def credential(self, kind: str) -> Credential | None:
@@ -191,13 +176,7 @@ class DbOptions(Options):
                 return {}
 
             return {
-                r.key: r.value
-                for r in s.scalars(
-                    select(PluginOption).where(
-                        PluginOption.plugin == self.slug,
-                        PluginOption.organization_id == owner,
-                    )
-                ).all()
+                r.key: r.value for r in PluginOptionStore(s).of_owner(self.slug, owner)
             }
 
     def all(self) -> dict[str, Any]:

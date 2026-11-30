@@ -8,16 +8,14 @@ from concurrent.futures import ThreadPoolExecutor, TimeoutError as Timeout
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import select
-
 from action_platform.abc import ConnectionCheck, Plugin
 from action_platform.core.assume_role import explain
 from action_platform.plugins import registry
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
-from app.core.db.models import Organization, PluginCheck, PluginOption
+from app.core.db.models import Organization, PluginCheck
 from app.core.errors import NotFound
-from app.core.shared.clock import now
+from app.repositories.integrations import PluginCheckStore, PluginOptionStore
 from app.services.deployments.identity import AppIdentity
 from app.services.integrations.plugins.connections import SharedConnections
 from app.services.integrations.plugins.options import DbOptions, secret_keys
@@ -68,17 +66,13 @@ class ConnectionChecks:
 
     def last(self, organization_id: str, slug: str) -> dict[str, Any]:
         with self.database.session() as s:
-            return row_of(s.get(PluginCheck, (organization_id, slug)), slug)
+            return row_of(PluginCheckStore(s).get(organization_id, slug), slug)
 
     def all(self, organization_id: str) -> list[dict[str, Any]]:
         with self.database.session() as s:
-            rows = s.scalars(
-                select(PluginCheck).where(
-                    PluginCheck.organization_id == organization_id
-                )
-            ).all()
-
-            return [row_of(r, r.plugin) for r in rows]
+            return [
+                row_of(r, r.plugin) for r in PluginCheckStore(s).of(organization_id)
+            ]
 
     def secrets(self, organization_id: str, slug: str) -> list[str]:
         """The secret values the plugin's connection uses for the organization, so a text built from its check can mask them."""
@@ -143,16 +137,9 @@ class ConnectionChecks:
         self, organization_id: str, slug: str, status: str, detail: str, facts: dict
     ) -> None:
         with self.database.session() as s:
-            row = s.get(PluginCheck, (organization_id, slug))
-
-            if row is None:
-                row = PluginCheck(organization_id=organization_id, plugin=slug)
-                s.add(row)
-
-            row.status = status
-            row.detail = detail
-            row.facts = json.dumps(facts)
-            row.checked_at = now()
+            PluginCheckStore(s).record(
+                organization_id, slug, status, detail, json.dumps(facts)
+            )
             s.commit()
 
 
@@ -171,13 +158,7 @@ class ConnectionSweep:
         wanted = {r.slug for r in registry.installed().enabled() if checkable(r.plugin)}
 
         with self.database.session() as s:
-            pairs = set(
-                s.execute(
-                    select(PluginOption.organization_id, PluginOption.plugin)
-                    .where(PluginOption.organization_id != "")
-                    .distinct()
-                ).all()
-            )
+            pairs = PluginOptionStore(s).organizations_with_options()
 
         queued = 0
 

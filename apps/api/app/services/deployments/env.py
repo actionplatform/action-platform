@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from sqlalchemy import select
-
 from action_platform.core.exception import ConfigError
 from action_platform.runtime.settings import settings
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
-from app.core.db.models import App, Organization, PluginOption, Project
+from app.core.db.models import App, Organization
+from app.repositories.integrations import PluginOptionStore
+from app.repositories.projects import ProjectsRepository
 from app.services.integrations.plugins.connections import (
     ConnectionGuard,
     SharedConnections,
@@ -36,13 +36,7 @@ class DeployEnv:
 
     def of_registry(self, registry_id: str) -> ConnectionGuard:
         with self.database.session() as db:
-            app = db.scalar(select(App).where(App.registry_id == registry_id))
-            project = db.get(Project, app.project_id) if app is not None else None
-            organization = (
-                db.get(Organization, project.organization_id)
-                if project is not None
-                else None
-            )
+            app, _, organization = ProjectsRepository(db).placement(registry_id)
 
         return self.connections(organization, app)
 
@@ -56,30 +50,22 @@ class DeployEnv:
             return ConnectionGuard({}, False)
 
         with self.database.session() as db:
-            project = db.get(Project, app.project_id)
+            project = ProjectsRepository(db).project_of(app)
 
             if project is None or project.organization_id != organization.id:
                 raise ConfigError(
                     f"app {app.name} does not belong to organization {organization.slug}"
                 )
 
-            slugs = db.scalars(
-                select(PluginOption.plugin)
-                .where(PluginOption.organization_id.in_({"", organization.id}))
-                .distinct()
-            ).all()
-            rows: list[PluginOption] = []
+            options = PluginOptionStore(db)
+            slugs = options.plugins_of({"", organization.id})
+            rows = []
 
             for slug in sorted(slugs):
                 owner = owner_of(db, slug, organization.id, policy)
 
                 if owner is not None:
-                    rows += db.scalars(
-                        select(PluginOption).where(
-                            PluginOption.plugin == slug,
-                            PluginOption.organization_id == owner,
-                        )
-                    ).all()
+                    rows += options.of_owner(slug, owner)
 
         env = {
             "AP_APP": f"{organization.slug}/{project.slug}/{app.name}",
