@@ -123,6 +123,13 @@ class SlicesFromEnvTest(unittest.TestCase):
             DatabaseConfig.from_env({"AP_DATABASE_PGBOUNCER": "0"}).pgbouncer
         )
 
+    def test_the_job_retention_comes_from_the_environment(self):
+        self.assertEqual(DatabaseConfig.from_env({}).job_retention_days, 30)
+        self.assertEqual(
+            DatabaseConfig.from_env({"AP_JOB_RETENTION_DAYS": "7"}).job_retention_days,
+            7,
+        )
+
     def test_platform_connections_are_a_list_of_slugs(self):
         self.assertEqual(
             ApiConfig.from_env(

@@ -100,6 +100,16 @@ class JobQueue:
         self.database = database
         self.settled: datetime | None = None
 
+    def enqueue_next(self, kind: str, after: timedelta, priority: int) -> None:
+        """Queue `kind` to run `after` from now unless one is already waiting: how a sweep schedules its next round."""
+        with self.database.session() as s:
+            waiting = s.scalar(
+                select(Job.id).where(Job.kind == kind, Job.status == "queued")
+            )
+
+        if waiting is None:
+            self.enqueue(kind, {}, run_after=now() + after, priority=priority)
+
     def enqueue(
         self,
         kind: str,

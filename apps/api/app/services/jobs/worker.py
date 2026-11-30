@@ -39,6 +39,7 @@ from app.services.jobs.locks import DEPLOY, Busy, JobLocks, keys_of
 from app.services.jobs.logs import JobLogs
 from app.services.jobs.queue import ORG_CAP, ROLLOUT_AGAIN, loads
 from app.services.jobs.registry import JobServices, handlers, locks_of
+from app.services.jobs.retention import RetentionSweep
 from app.services.jobs.workers import BEAT_EVERY, Workers
 from app.services.organization import InvitationSender
 from app.services.projects.sync_sweep import SyncSweep
@@ -63,6 +64,7 @@ FIRST_SWEEP = timedelta(minutes=5)
 FIRST_SYNC_SWEEP = timedelta(minutes=1)
 FIRST_SECURITY_SWEEP = timedelta(minutes=30)
 FIRST_CHECK_SWEEP = timedelta(minutes=10)
+FIRST_RETENTION_SWEEP = timedelta(hours=1)
 SANDBOX_CHECK_EVERY = 60.0
 FOLLOWERS = 16
 
@@ -146,6 +148,9 @@ class Worker:
         if not once and Kind.CONNECTION_SWEEP in wanted:
             self._schedule_check_sweep()
 
+        if not once and Kind.RETENTION_SWEEP in wanted:
+            self._schedule_retention_sweep()
+
         with self.beating(wanted):
             if concurrency <= 1:
                 return self._run_serial(interval, once, wanted)
@@ -203,6 +208,14 @@ class Worker:
             ConnectionSweep(self.database, self.queue).schedule(FIRST_CHECK_SWEEP)
         except Exception:
             log.warning("connection sweep not scheduled", exc_info=True)
+
+    def _schedule_retention_sweep(self) -> None:
+        try:
+            RetentionSweep(
+                self.database, self.queue, settings.database.job_retention_days
+            ).schedule(FIRST_RETENTION_SWEEP)
+        except Exception:
+            log.warning("retention sweep not scheduled", exc_info=True)
 
     def beat(self, kinds: list[str]) -> None:
         try:

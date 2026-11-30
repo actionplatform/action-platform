@@ -15,7 +15,7 @@ from action_platform.core.assume_role import explain
 from action_platform.plugins import registry
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
-from app.core.db.models import Job, Organization, PluginCheck, PluginOption
+from app.core.db.models import Organization, PluginCheck, PluginOption
 from app.core.errors import NotFound
 from app.core.shared.clock import now
 from app.services.deployments.identity import AppIdentity
@@ -164,17 +164,7 @@ class ConnectionSweep:
         self.queue = queue
 
     def schedule(self, after: timedelta = SWEEP_EVERY) -> None:
-        with self.database.session() as s:
-            waiting = s.scalar(
-                select(Job.id).where(
-                    Job.kind == Kind.CONNECTION_SWEEP, Job.status == "queued"
-                )
-            )
-
-        if waiting is None:
-            self.queue.enqueue(
-                Kind.CONNECTION_SWEEP, {}, run_after=now() + after, priority=SCHEDULED
-            )
+        self.queue.enqueue_next(Kind.CONNECTION_SWEEP, after, SCHEDULED)
 
     def run(self) -> dict[str, int]:
         self.schedule()

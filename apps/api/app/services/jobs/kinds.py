@@ -21,6 +21,7 @@ class Kind(StrEnum):
     PROTECTION = "protection"
     PROTECTION_SWEEP = "protection_sweep"
     SYNC_SWEEP = "sync_sweep"
+    RETENTION_SWEEP = "retention_sweep"
     SECURITY_SCAN = "security_scan"
     SECURITY_FIX = "security_fix"
     SECURITY_SWEEP = "security_sweep"

@@ -5,13 +5,9 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import select
-
 from action_platform.core.exception import ConfigError
 from action_platform.core.flow.protection import ProtectionSpec
 from app.core.db.database import Database
-from app.core.db.models import Job
-from app.core.shared.clock import now
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.protection import ProtectionStore
 from app.services.jobs.kinds import Kind
@@ -28,17 +24,7 @@ class ProtectionSweep:
 
     def schedule(self, after: timedelta = SWEEP_EVERY) -> None:
         """Queue the next sweep unless one is already waiting."""
-        with self.database.session() as s:
-            waiting = s.scalar(
-                select(Job.id).where(
-                    Job.kind == Kind.PROTECTION_SWEEP, Job.status == "queued"
-                )
-            )
-
-        if waiting is None:
-            self.queue.enqueue(
-                Kind.PROTECTION_SWEEP, {}, run_after=now() + after, priority=SCHEDULED
-            )
+        self.queue.enqueue_next(Kind.PROTECTION_SWEEP, after, SCHEDULED)
 
     def run(self) -> dict[str, int]:
         self.schedule()
