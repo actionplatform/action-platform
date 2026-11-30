@@ -93,6 +93,20 @@ class OrganizationDirectory(OrganizationRepository):
 
         super().cancel_invitation(organization_id, id)
 
+    def leave(self, organization_id: str, user_id: str) -> None:
+        """Take `user_id` out of the organization and every team of it at their own request; the last owner stays."""
+        role = self.role_in(user_id, organization_id)
+
+        if role is None:
+            raise NotFound("organization not found")
+
+        if role == "owner" and self.owner_count(organization_id) <= 1:
+            raise Conflict(
+                "the organization needs at least one owner: make someone else an owner before leaving"
+            )
+
+        self.remove_member(organization_id, user_id)
+
     def change_timezone(self, organization_id: str, zone: str) -> str:
         """The zone freezes and the calendar are read in: an IANA name such as `America/Sao_Paulo`, or `UTC`."""
         zone = zone.strip()

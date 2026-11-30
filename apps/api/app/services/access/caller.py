@@ -110,6 +110,19 @@ class Caller:
                 "a token limited to a project or app cannot manage the organization"
             )
 
+    def may_leave(self) -> tuple[bool, str]:
+        """Leaving an organization is the caller's own change: a session, or a token that may write and is not limited to a project or app."""
+        if self.project_id or self.app_id:
+            return (
+                False,
+                "a token limited to a project or app cannot leave the organization",
+            )
+
+        if self.scope is not None and not set(self.scope) - {"read"}:
+            return False, "a read-only token cannot leave the organization"
+
+        return True, ""
+
     def is_admin(self, organization_id: str | None) -> bool:
         return self.role_in(organization_id) in ADMIN_ROLES
 
