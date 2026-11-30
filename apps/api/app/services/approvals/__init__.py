@@ -7,6 +7,7 @@ from app.services.approvals.catalog import (
     deploy_action,
     expires_hours,
 )
+from app.services.approvals.changes import ChangeRunner, HeldChanges
 from app.services.approvals.notices import (
     EVENTS,
     ApprovalMail,
@@ -48,7 +49,9 @@ __all__ = [
     "PENDING",
     "STATUSES",
     "ApprovalRequests",
+    "ChangeRunner",
     "Held",
+    "HeldChanges",
     "Requester",
     "Requirement",
     "Approver",

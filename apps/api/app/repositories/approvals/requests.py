@@ -4,7 +4,7 @@ import json
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.db.models import (
@@ -19,6 +19,8 @@ from app.core.db.models import (
     PullRequest,
     Release,
     ReleaseReadiness,
+    Team,
+    TeamMember,
     User,
 )
 from app.core.db.models.deployments import SHIPPED_STATUSES
@@ -90,7 +92,9 @@ class RequestStore:
         project_ids: list[str] | None = None,
         kind: str | None = None,
         limit: int = 500,
+        unbound: bool = False,
     ) -> list[ApprovalRequest]:
+        """`unbound` adds the requests on no project (a change to a team) to those on `project_ids`."""
         query = select(ApprovalRequest).where(
             ApprovalRequest.organization_id == organization_id
         )
@@ -98,7 +102,14 @@ class RequestStore:
         if statuses:
             query = query.where(ApprovalRequest.status.in_(statuses))
 
-        if project_ids is not None:
+        if project_ids is not None and unbound:
+            query = query.where(
+                or_(
+                    ApprovalRequest.project_id.in_(project_ids),
+                    ApprovalRequest.project_id.is_(None),
+                )
+            )
+        elif project_ids is not None:
             query = query.where(ApprovalRequest.project_id.in_(project_ids))
 
         if kind:
@@ -281,6 +292,23 @@ class RequestStore:
                 ReleaseReadiness.stage == stage,
             )
         )
+
+    def team(self, organization_id: str, team_id: str | None) -> Team | None:
+        if not team_id:
+            return None
+
+        return self.db.scalar(
+            select(Team).where(
+                Team.id == team_id, Team.organization_id == organization_id
+            )
+        )
+
+    def team_role(self, team_id: str, user_id: str) -> str | None:
+        return self.db.scalars(
+            select(TeamMember.role)
+            .where(TeamMember.team_id == team_id, TeamMember.user_id == user_id)
+            .limit(1)
+        ).first()
 
     def pull_base(self, app_id: str, number: int) -> str | None:
         """The branch an imported pull request of the app targets."""

@@ -171,7 +171,7 @@ class ApprovalRequestView(BaseModel):
     action: ApprovalAction
     title: str
     status: ApprovalStatus
-    project: Named
+    project: Named | None
     team: Named | None
     app: Named | None
     scope: str | None
@@ -196,6 +196,13 @@ class ApprovalRequestView(BaseModel):
     snapshot: dict[str, Any]
     can_decide: bool
     why_not: str | None
+
+
+class ApprovalHeld(BaseModel):
+    """A call the approval policy holds: nothing ran; it runs once `approval` is approved."""
+
+    approval: str
+    message: str
 
 
 class ApprovalCounts(BaseModel):

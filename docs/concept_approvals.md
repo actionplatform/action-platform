@@ -2,7 +2,7 @@
 
 An **approval policy** says, per action, whether it waits for an approval, who approves it and how many approvals it needs. An **approval request** is one action waiting for that decision. The policy decides, never the request: a deploy cannot opt out of an approval its scope's policy asks for.
 
-Today the platform holds **deploys, rollbacks, releases and merges to the default branch** for an approval. Team membership changes and app settings changes have a row in the policy, marked `enforced: false`, and are not held yet.
+Today the platform holds **deploys, rollbacks, releases, merges to the default branch and team membership changes** for an approval. App settings changes have a row in the policy, marked `enforced: false`, and are not held yet.
 
 ## Policies
 
@@ -16,7 +16,7 @@ An organization has one policy; a project may keep its own, which replaces the o
 | `rollback` | deploy of a release older than the one the scope runs | yes | 24 h on `critical` and `high`, 48 h otherwise |
 | `release` | create a version and a tag | yes | 48 h |
 | `merge` | merge to the default branch (promotion and hotfix pull requests) | yes | 48 h |
-| `team_membership` | add a member, change a team role, remove a member | no | 7 days |
+| `team_membership` | add a member, change a team role, remove a member, assign a project's team | yes | 7 days |
 | `app_settings` | scopes, deploy targets, branch protection | no | 7 days |
 
 Each row: `enabled`, `roles` (`maintainer`, `deployer`, `developer` — never `viewer`), `member_ids` (members of the team that owns the project), `required` approvals (1 to 3), and `expires_hours` (1 to 720, empty for the default). The rules of a policy: `email_approvers` (the approvers get an e-mail when a request opens, and a reminder) and `no_self_approval` (the requester cannot approve their own request, unless they are its only approver).
@@ -65,6 +65,15 @@ flowchart LR
 - The request keeps the pull request's `number`, `url`, `head` branch and its commit (`sha`), the `base`, the merge `method`, its `problems` and the `dry_run`; its title is `<app> #<number> → <base>`. A pull request that turns out to target another branch merges without a request.
 - On the last approval the merge runs as a new job with `dry_run: false` after planning it again: a head at another commit cancels the request and merges nothing. The code host merges only that commit. `snapshot.outcome` says whether it `merged` and the `merge_sha`.
 - A new commit on the pull request's head branch, as the app's last sync saw it, cancels a pending request.
+
+## A team change that waits
+
+- `POST teams/{team}/members`, `PUT teams/{team}/members/{user}` and `DELETE teams/{team}/members/{user}` follow the **organization's** policy: a change to a team belongs to no project, so a project's override does not apply to it. The team being changed approves it, by the roles and members the row names.
+- `PUT projects/{project}/team` follows that project's policy; the team that owns the project now approves it, or the organization's owners and admins when it has none.
+- When the row is on, nothing changes: the call answers `202` with `approval` and `message: "waiting for approval: <id>"`. A call that would change nothing (the same role, a member already out) runs as before. Who may ask is unchanged: owners, admins and the team's maintainers for a team, `project.manage` for a project's team.
+- The request keeps the `change` (`team.add`, `team.role`, `team.remove`, `project.team`), the `team`, `member` or `project`, and the value it replaces (`before`) and sets (`after`).
+- A request on no project is listed for its approvers and requester through any token not limited to a project or app.
+- On the last approval the change runs as an `approval_run` job, exactly as shown. A current value other than `before`, while it waits or when it is about to run, cancels the request.
 
 ## Deciding
 

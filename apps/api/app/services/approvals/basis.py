@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 
 from app.core.db.models import ApprovalRequest
 from app.repositories.approvals import RequestStore, loads
@@ -45,9 +46,34 @@ def _merge(store: RequestStore, row: ApprovalRequest, shown: dict) -> str | None
     return None
 
 
+def current(store: RequestStore, change: dict) -> Any:
+    """The value a held change replaces, as it is now."""
+    op = change.get("op")
+
+    if op in ("team.add", "team.role", "team.remove"):
+        return store.team_role(change["team_id"], change["user_id"])
+
+    if op == "project.team":
+        project = store.project(change["project_id"])
+
+        return project.team_id if project is not None else None
+
+    return None
+
+
+def _change(store: RequestStore, row: ApprovalRequest, shown: dict) -> str | None:
+    change = (loads(row.body, {}).get("payload") or {}).get("change") or {}
+
+    if current(store, change) != shown.get("before"):
+        return "what it changes is not what it was when the request opened"
+
+    return None
+
+
 BASES: dict[str, Callable[[RequestStore, ApprovalRequest, dict], str | None]] = {
     "release": _release,
     "merge": _merge,
+    "team_membership": _change,
 }
 
 

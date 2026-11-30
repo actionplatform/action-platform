@@ -181,6 +181,54 @@ class DatabaseTest(TempCase):
         self.assertLessEqual(tables, set(inspect(db.engine).get_table_names()))
         self.assertEqual(db.current_revision(), db.head_revision())
 
+    def test_the_unbound_request_migration_downgrades_and_upgrades_again(self):
+        from alembic import command
+        from sqlalchemy import text
+
+        from app.core.db import Database
+
+        db = Database(self.url())
+        db.migrate()
+
+        def nullable() -> bool:
+            columns = inspect(db.engine).get_columns("approval_request")
+
+            return next(c for c in columns if c["name"] == "project_id")["nullable"]
+
+        self.assertTrue(nullable())
+
+        with db.engine.begin() as c:
+            c.execute(
+                text(
+                    "INSERT INTO organization (id, name, slug, created_at) VALUES ('o1', 'Acme', 'acme', CURRENT_TIMESTAMP)"
+                )
+            )
+            c.execute(
+                text(
+                    "INSERT INTO approval_request (id, organization_id, project_id, kind, action, title, status, agent, body, snapshot, policy, approvers, required, expires_at, created_at) VALUES ('r1', 'o1', NULL, 'team_membership', 'team_membership', 'Add', 'pending', 0, '{}', '{}', '{}', '[]', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"
+                )
+            )
+            c.execute(
+                text(
+                    "INSERT INTO approval_event (id, organization_id, request_id, kind, payload, at) VALUES ('e1', 'o1', 'r1', 'approval.requested', '{}', CURRENT_TIMESTAMP)"
+                )
+            )
+
+        command.downgrade(db.config(), "0058")
+        self.assertFalse(nullable())
+
+        with db.engine.begin() as c:
+            self.assertEqual(
+                c.execute(text("SELECT COUNT(*) FROM approval_request")).scalar(), 0
+            )
+            self.assertEqual(
+                c.execute(text("SELECT COUNT(*) FROM approval_event")).scalar(), 0
+            )
+
+        command.upgrade(db.config(), "head")
+        self.assertTrue(nullable())
+        self.assertEqual(db.current_revision(), db.head_revision())
+
     def test_scopes_shipped_to_aws_keep_the_prefix_their_resources_carry(self):
         from alembic import command
         from sqlalchemy.orm import Session

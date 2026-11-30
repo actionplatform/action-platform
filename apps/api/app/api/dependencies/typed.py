@@ -11,6 +11,7 @@ from app.api.dependencies.access import (
     org_of,
     requested_org,
 )
+from app.api.dependencies.held import get_held_changes
 from app.api.dependencies.services import (
     DeploymentsOf,
     get_ai_fix,
@@ -66,7 +67,7 @@ from app.services.activity.flow import FlowService
 from app.services.activity.imports import ImportPages
 from app.services.ai import AiSettingsService
 from app.services.ai_fix import AiFix
-from app.services.approvals import ApprovalRequests, PolicyService
+from app.services.approvals import ApprovalRequests, HeldChanges, PolicyService
 from app.services.auth.service import AuthService
 from app.services.ci import CiActivity, CiService, Pipelines
 from app.services.configuration.change_runs import ChangeRunService
@@ -107,6 +108,7 @@ ScopesDep = Annotated[ScopesService, Depends(get_scopes)]
 FreezesDep = Annotated[FreezesService, Depends(get_freezes)]
 ApprovalPoliciesDep = Annotated[PolicyService, Depends(get_approval_policies)]
 ApprovalRequestsDep = Annotated[ApprovalRequests, Depends(get_approval_requests)]
+HeldChangesDep = Annotated[HeldChanges, Depends(get_held_changes)]
 CalendarDep = Annotated[CalendarService, Depends(get_calendar)]
 DeployTargetsDep = Annotated[DeployTargetsService, Depends(get_deploy_targets)]
 ChangeRunsDep = Annotated[ChangeRunService, Depends(get_change_runs)]

@@ -338,6 +338,14 @@ class ApprovalRequests:
 
         return service.resolve_on(held.organization_id, held.team_id, rule)
 
+    def moved(self, request_id: str) -> str | None:
+        """Why what the request showed no longer holds; None while it does."""
+        with self.database.session() as db:
+            store = RequestStore(db)
+            row = store.get(request_id)
+
+            return moved(store, row) if row is not None else None
+
     def pull_base(self, app_id: str, number: int) -> str | None:
         with self.database.session() as db:
             return RequestStore(db).pull_base(app_id, number)
@@ -494,13 +502,14 @@ class ApprovalRequests:
         statuses: tuple[str, ...] | None,
         project_ids: list[str],
         kind: str | None = None,
+        unbound: bool = False,
     ) -> list[ApprovalRequest]:
-        """The requests the caller may decide or made, on the projects they reach; pending ones past their time or whose shown state changed are settled first."""
+        """The requests the caller may decide or made, on the projects they reach (and on no project with `unbound`); pending ones past their time or whose shown state changed are settled first."""
         with self.database.session() as db:
             pending = [
                 r.id
                 for r in RequestStore(db).of_organization(
-                    organization_id, (PENDING,), project_ids, kind
+                    organization_id, (PENDING,), project_ids, kind, unbound=unbound
                 )
             ]
 
@@ -511,7 +520,7 @@ class ApprovalRequests:
             rows = [
                 r
                 for r in RequestStore(db).of_organization(
-                    organization_id, statuses, project_ids, kind
+                    organization_id, statuses, project_ids, kind, unbound=unbound
                 )
                 if r.requested_by == user_id or user_id in self.approver_ids(r)
             ]
@@ -742,7 +751,7 @@ class ApprovalRequests:
         project = store.project(row.project_id)
         app = store.app(row.app_id)
         requester = store.user(row.requested_by)
-        team = self._team(db, project)
+        team = self._team(db, project, loads(row.policy, {}).get("team_id"))
         approvers = loads(row.approvers, [])
         policy = loads(row.policy, {})
         ids = [str(a.get("user_id")) for a in approvers]
@@ -757,7 +766,11 @@ class ApprovalRequests:
             "action": row.action,
             "title": row.title,
             "status": row.status,
-            "project": {"id": row.project_id, "name": project.name if project else ""},
+            "project": (
+                {"id": project.id, "name": project.name}
+                if project is not None
+                else None
+            ),
             "team": team,
             "app": {"id": app.id, "name": app.name} if app is not None else None,
             "scope": row.scope,
@@ -813,10 +826,14 @@ class ApprovalRequests:
         }
 
     @staticmethod
-    def _team(db: DbSession, project: Project | None) -> dict[str, str] | None:
-        if project is None or project.team_id is None:
+    def _team(
+        db: DbSession, project: Project | None, team_id: str | None
+    ) -> dict[str, str] | None:
+        found = project.team_id if project is not None else team_id
+
+        if found is None:
             return None
 
-        team = PolicyService(db).people.team(project.team_id)
+        team = PolicyService(db).people.team(found)
 
         return {"id": team.id, "name": team.name} if team is not None else None
