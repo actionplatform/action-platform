@@ -99,7 +99,8 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
   const forceable = blocked && canForce && !frozen;
   const requesting = freezePassOf(ready?.checks) === "hotfix";
   const gap = requesting ? approverGap(approvers, scope?.criticality) : null;
-  const unrequestable = requesting ? requestBlocker({ canRelease: !!view.can["app.release"], gap, reason: asked }) : null;
+  const forcing = forceable && force;
+  const unrequestable = requesting ? requestBlocker({ canRelease: !!view.can["app.release"], gap, reason: forcing ? reason : asked }) : null;
 
   const poll = useCallback(
     async (job: string) => {
@@ -114,7 +115,7 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
   const action = useAction<never, Outcome>({
     run: async () => {
       approval.current = null;
-      const r = await startDeploy(view.projectId, view.registryId, stage, dry.current, version, force && !frozen ? reason.trim() : null, rollout, requesting && !dry.current ? asked.trim() : null);
+      const r = await startDeploy(view.projectId, view.registryId, stage, dry.current, version, force && !frozen ? reason.trim() : null, rollout, requesting && !dry.current && !forcing ? asked.trim() : null);
       if (r.ok && "approval" in r.data) approval.current = r.data.approval;
       return r;
     },
@@ -153,7 +154,7 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
     dry.current = asDryRun;
     setDryRun(asDryRun);
     action.clearOutcome();
-    if (asDryRun || requesting) action.execute(); else action.confirm();
+    if (asDryRun) action.execute(); else action.confirm();
   };
   const kind = dryRun ? "Preflight" : "Deploy";
   const okRows = action.result?.rows ?? [];
@@ -193,6 +194,8 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
                   <p className="text-[13px]">A freeze holds {stage}. {tag} is a hotfix release: it can ship once approved. Request approval opens the request and nothing ships until it is approved.</p>
                   {gap ? (
                     <p className="text-[13px] text-status-bad">{gap}</p>
+                  ) : forcing ? (
+                    <p className="text-[13px] text-secondary">The reason below goes to the approvers too.</p>
                   ) : (
                     <Field label="Reason" hint="Required. The approvers read it on the request.">
                       <Input value={asked} onChange={(e) => setAsked(e.target.value)} maxLength={1000} placeholder="Checkout fails for every card payment since 14:10" />
@@ -226,9 +229,9 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
         </>
       }
       dialogs={
-        <ConfirmDialog open={action.step === "confirming"} onClose={action.cancel} title={`Deploy ${view.name} ${version} to ${stage}?`} confirmLabel={`Deploy ${version}`} pending={action.busy} onConfirm={action.execute}>
+        <ConfirmDialog open={action.step === "confirming"} onClose={action.cancel} title={requesting ? `Request approval to deploy ${view.name} ${version} to ${stage}?` : `Deploy ${view.name} ${version} to ${stage}?`} confirmLabel={requesting ? "Request approval" : `Deploy ${version}`} pending={action.busy} onConfirm={action.execute}>
           <ActionSummary items={[{ label: "Target", value: target ?? "—" }, { label: "Scope", value: stage }, { label: "Release", value: tag }, { label: "Version", value: version }, { label: "Strategy", value: labelOf(strategy) }]} />
-          <p className="mt-4 text-sm text-secondary">Checks out the tag, builds and runs the target for real on the platform&apos;s worker. Run preflight first to check credentials and the template without changing anything.</p>
+          <p className="mt-4 text-sm text-secondary">{requesting ? "Opens an approval request: the deployment waits until the approvers decide. If the freeze has lifted by now, nothing holds it and it deploys like any other." : "Checks out the tag, builds and runs the target for real on the platform's worker. Run preflight first to check credentials and the template without changing anything."}</p>
         </ConfirmDialog>
       }
     >
