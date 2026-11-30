@@ -15,8 +15,8 @@ const scopes: Scope[] = [
   { id: "s2", name: "sandbox", kind: "aws", criticality: "test", created_at: "2026-01-01T00:00:00Z" },
 ];
 
-function table(canEdit: boolean, rows = scopes) {
-  render(<ScopesTable scopes={rows} projectId="p1" appId="a1" canEdit={canEdit} newHref="/projects/p1/apps/a1/scopes/new" />);
+function table(canEdit: boolean, rows = scopes, canManage = canEdit) {
+  render(<ScopesTable scopes={rows} projectId="p1" appId="a1" canEdit={canEdit} canManage={canManage} newHref="/projects/p1/apps/a1/scopes/new" />);
   return within(screen.getAllByRole("table")[0]);
 }
 
@@ -40,8 +40,16 @@ describe("ScopesTable", () => {
     expect(screen.queryByText("New scope")).not.toBeInTheDocument();
   });
 
+  it("lets a deployer edit but leaves creating and deleting to maintainers", async () => {
+    const t = table(true, scopes, false);
+    expect(screen.queryByText("New scope")).not.toBeInTheDocument();
+    fireEvent.click(t.getByRole("button", { name: "Actions for prod" }));
+    expect(await screen.findByRole("menuitem", { name: "Edit" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Delete" })).toBeNull();
+  });
+
   it("explains an empty list", () => {
-    render(<ScopesTable scopes={[]} projectId="p1" appId="a1" canEdit newHref="/x/new" />);
+    render(<ScopesTable scopes={[]} projectId="p1" appId="a1" canEdit canManage newHref="/x/new" />);
     expect(screen.getAllByText("No scopes yet").length).toBeGreaterThan(0);
   });
 

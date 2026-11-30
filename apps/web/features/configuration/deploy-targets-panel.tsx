@@ -28,6 +28,7 @@ export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }
   const [error, setError] = useState<string | null>(null);
   const shared = overlaps(data);
   const reachable = data.kinds.some((k) => k.connected);
+  const release = !!grants["app.release"];
 
   const remove = async () => {
     if (!removing) return;
@@ -64,7 +65,7 @@ export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }
                   <div className="basis-40 text-[13px]"><span className="block text-xs text-secondary">Scopes</span>{scopesLabel(t.stages)}</div>
                   <div className="basis-48 text-[13px]"><span className="block text-xs text-secondary">Runs on</span>{runnerLabel(t)}</div>
                   <div className="basis-36"><Badge tone={overlay.tone}>{overlay.label}</Badge></div>
-                  {can && (
+                  {can && (release || !t.guarded) && (
                     <Menu
                       label={`Actions for ${t.name}`}
                       trigger={({ toggle, id }) => <Button size="sm" variant="ghost" aria-label={`Actions for ${t.name}`} aria-haspopup="menu" aria-controls={id} onClick={toggle}><MoreHorizontal className="size-4" strokeWidth={1.75} /></Button>}
@@ -97,6 +98,7 @@ export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }
           appId={appId}
           data={data}
           row={editing === "new" ? null : editing}
+          release={release}
           onSaved={() => { setEditing(null); setError(null); router.refresh(); }}
         />
       )}

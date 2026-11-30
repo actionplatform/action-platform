@@ -62,9 +62,15 @@ export function requestOf(form: Form, row: DeployTargetRow | null): DeployTarget
   };
 }
 
-export function refusal(form: Form, data: DeployTargetList, row: DeployTargetRow | null): string | null {
+export function guardedOf(data: DeployTargetList, stages: string[]): string[] {
+  return data.guarded_scopes.filter((s) => stages.length === 0 || stages.includes(s));
+}
+
+export function refusal(form: Form, data: DeployTargetList, row: DeployTargetRow | null, release = true): string | null {
   const name = form.name.trim() || form.kind;
   if (!form.kind) return "Pick a kind.";
+  const guarded = release ? [] : guardedOf(data, form.stages);
+  if (guarded.length > 0) return `${guarded.join(", ")} ${guarded.length === 1 ? "is" : "are"} of criticality medium or above: a target serving ${guarded.length === 1 ? "it" : "them"} needs release permission. Pick other scopes.`;
   if (data.targets.some((t) => t.name === name && t.name !== row?.name)) return `A target named ${name} already exists.`;
   if (form.runBy !== "platform" && (EMBEDDED as readonly string[]).includes(form.runBy) && !form.workflow.trim()) return "Name the workflow file the CI runs.";
   const clash = data.targets.find((t) => t.name !== row?.name && t.run_by === "platform" && form.runBy === "platform" && t.kind === form.kind && shared(t.stages, form.stages, data.scopes).length > 0);
