@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from typing import Any
 
 import tomllib
 
 from action_platform.core.exception import TemplateError
 from action_platform.core.files import CONFIG_FILE
+from action_platform.core.target_edit import entry_of, put_target
+from action_platform.core.targets import parse_targets
 
 _ESCAPES = {
     "\\": "\\\\",
@@ -21,6 +24,8 @@ _ESCAPES = {
 }
 
 OWNER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+TABLE_HEADER = re.compile(r"^\s*\[")
+DEPLOY_HEADER = re.compile(r"^\s*\[\[?\s*deploy\s*[\].]")
 REPO_RE = re.compile(
     r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}/[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
 )
@@ -208,7 +213,14 @@ class Manifest:
 
         self.path.write_text(text, encoding="utf-8")
 
-    def set_deploy_target(self, target: str) -> None:
+    def set_deploy_target(
+        self, target: str, fields: dict[str, Any] | None = None
+    ) -> None:
+        """`target` as the platform's deploy target. With `fields`, what its overlay sets (provider options, `run_by`, `workflow`), the whole entry replaces the target of that name, else the short-form one, and the other targets stay."""
+        if fields:
+            self.set_deploy(self._with_target(target, fields))
+            return
+
         text = self.text()
         line = f"target = {toml_str(target)}"
 
@@ -228,6 +240,50 @@ class Manifest:
             lines.insert(lines.index("[deploy]") + 1, line)
 
         self.path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def _with_target(self, target: str, fields: dict[str, Any]) -> dict:
+        current = dict(self.data().get("deploy") or {})
+        options = {k: v for k, v in fields.items() if k != "run_by"}
+        entry = {
+            **entry_of(
+                target, target, str(fields.get("run_by") or "platform"), options=options
+            ),
+            "overlay": True,
+        }
+        names = {spec.name for spec in parse_targets(current)}
+        short = str(current.get("target") or "") or None
+
+        return put_target(current, entry, target if target in names else short)
+
+    def set_deploy(self, deploy: dict) -> None:
+        """Replace `[deploy]` and its sub-tables with `deploy`, where the first of them stood; the rest of the file stays as written."""
+        kept: list[str] = []
+        at: int | None = None
+        skipping = False
+
+        for line in self.text().splitlines():
+            if TABLE_HEADER.match(line):
+                skipping = bool(DEPLOY_HEADER.match(line))
+
+                if skipping and at is None:
+                    at = len(kept)
+
+            if not skipping:
+                kept.append(line)
+
+        block = dump_toml({"deploy": deploy}).splitlines() if deploy else []
+
+        if at is None:
+            while kept and not kept[-1].strip():
+                kept.pop()
+
+            at = len(kept)
+            block = ["", *block] if kept and block else block
+        elif at < len(kept) and kept[at].strip() and block:
+            block = [*block, ""]
+
+        kept[at:at] = block
+        self.path.write_text("\n".join(kept) + "\n", encoding="utf-8")
 
     def set_project(self, fields: dict[str, str]) -> None:
         """Replace (or add) these string keys of [project], leaving its other keys, comments and the other tables as written."""

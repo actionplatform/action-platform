@@ -16,6 +16,7 @@ from action_platform.core.exception import (
     ActionPlatformError,
     DeployError,
     ProviderMissing,
+    TargetOptionMissing,
 )
 from action_platform.core.release.deploy import missing_target
 from action_platform.core.release.versioning import VERSION_PATTERNS
@@ -93,7 +94,7 @@ class Readiness:
                     level="static",
                     fix=(
                         e.fix
-                        if isinstance(e, ProviderMissing)
+                        if isinstance(e, ProviderMissing | TargetOptionMissing)
                         else "declare a target under [deploy] in platform.toml"
                     ),
                 )

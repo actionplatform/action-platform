@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
+from action_platform.core.config import target_defaults
 from action_platform.core.exception import TemplateError
 from action_platform.core.files import LAST_VERSION_FILE
 from action_platform.core.flow.local.repository import Repository
@@ -104,7 +105,7 @@ def _set_owner(manifest: Manifest, context: dict, slug: str) -> None:
 
 
 def apply_cloud(repo: Path, cloud: Cloud, project: Path, record: bool = True) -> Path:
-    """Overlay `cloud` onto an existing project directory and, unless `record` is off, record it as `[deploy] target` in platform.toml."""
+    """Overlay `cloud` onto an existing project directory and, unless `record` is off, record it as its deploy target in platform.toml, with what the target kind sets for this project (an image, the workflow that publishes it)."""
     meta = Manifest.of(project).project
     type_ = meta.get("type", "")
     language = meta.get("language", "")
@@ -142,7 +143,10 @@ def apply_cloud(repo: Path, cloud: Cloud, project: Path, record: bool = True) ->
         renderer.copy(root / cloud.directory, project)
 
     if record:
-        Manifest.of(project).set_deploy_target(cloud.name)
+        manifest = Manifest.of(project)
+        manifest.set_deploy_target(
+            cloud.name, target_defaults(cloud.name, manifest.data())
+        )
 
     return project
 

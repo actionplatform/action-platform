@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from action_platform.core.exception import ConfigError
+from action_platform.core.exception import TargetOptionMissing
 from action_platform.providers.deploy.pipeline_published import PipelinePublishedTarget
 
 
@@ -16,7 +16,12 @@ class DeployPackagist(PipelinePublishedTarget):
 
     def __init__(self, package: str = "", **_: object) -> None:
         if not package or "/" not in package:
-            raise ConfigError("packagist target needs a package as vendor/name")
+            raise TargetOptionMissing(
+                "packagist",
+                "package",
+                "vendor/name",
+                "the Composer package, as vendor/name",
+            )
 
         self.package = package.lower()
 

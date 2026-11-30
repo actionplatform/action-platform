@@ -47,6 +47,74 @@ class DeployTargetTest(TempCase):
         self.assertIn('target = "aws/lambda"', path.read_text(encoding="utf-8"))
         self.assertNotIn('target = "docker"', path.read_text(encoding="utf-8"))
 
+    def test_fields_replace_the_short_form_target_with_the_whole_entry(self):
+        path = self.tmp_path / "platform.toml"
+        path.write_text(
+            BASE
+            + '\n[deploy]\ntarget = "aws/lambda"\nregion = "us-east-1"\n\n[services]\n',
+            encoding="utf-8",
+        )
+
+        Manifest(path).set_deploy_target(
+            "docker",
+            {
+                "image": "ghcr.io/acme/app",
+                "run_by": "github_actions",
+                "workflow": "deploy.yml",
+            },
+        )
+
+        data = tomllib.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(
+            data["deploy"],
+            {
+                "targets": [
+                    {
+                        "name": "docker",
+                        "kind": "docker",
+                        "run_by": "github_actions",
+                        "image": "ghcr.io/acme/app",
+                        "workflow": "deploy.yml",
+                        "overlay": True,
+                    }
+                ]
+            },
+        )
+        self.assertEqual(data["services"], {})
+        self.assertEqual(data["project"]["language"], "python")
+        self.assertLess(
+            path.read_text(encoding="utf-8").index("[deploy]"),
+            path.read_text(encoding="utf-8").index("[services]"),
+        )
+
+    def test_fields_keep_the_other_targets(self):
+        path = self.tmp_path / "platform.toml"
+        path.write_text(
+            BASE
+            + '\n[[deploy.targets]]\nname = "pypi"\nkind = "pypi"\nrun_by = "github_actions"\n'
+            + 'workflow = "publish.yml"\npackage = "x"\n\n[[deploy.targets]]\n'
+            + 'name = "docker"\nkind = "docker"\n',
+            encoding="utf-8",
+        )
+
+        Manifest(path).set_deploy_target("docker", {"image": "ghcr.io/acme/x"})
+
+        targets = tomllib.loads(path.read_text(encoding="utf-8"))["deploy"]["targets"]
+        self.assertEqual([t["name"] for t in targets], ["pypi", "docker"])
+        self.assertEqual(targets[1]["image"], "ghcr.io/acme/x")
+        self.assertEqual(targets[0]["package"], "x")
+
+    def test_platform_run_fields_stay_in_the_short_form(self):
+        path = self.tmp_path / "platform.toml"
+        path.write_text(BASE, encoding="utf-8")
+
+        Manifest(path).set_deploy_target("docker", {"image": "ghcr.io/acme/x"})
+
+        self.assertEqual(
+            tomllib.loads(path.read_text(encoding="utf-8"))["deploy"],
+            {"target": "docker", "image": "ghcr.io/acme/x"},
+        )
+
 
 class ServicesTest(TempCase):
     def test_upserts_within_the_table(self):

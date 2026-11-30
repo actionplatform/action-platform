@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from action_platform.core.exception import ConfigError
+from action_platform.core.exception import TargetOptionMissing
 from action_platform.providers.deploy.pipeline_published import PipelinePublishedTarget
 
 TEST_INDEX = "https://test.pypi.org"
@@ -21,7 +21,12 @@ class DeployPypi(PipelinePublishedTarget):
         self, package: str = "", index_url: str | None = None, **_: object
     ) -> None:
         if not package:
-            raise ConfigError("pypi target needs a package")
+            raise TargetOptionMissing(
+                "pypi",
+                "package",
+                "my-package",
+                "the distribution the pipeline publishes",
+            )
 
         self.package = package
         self.index = (index_url or "https://pypi.org").rstrip("/")

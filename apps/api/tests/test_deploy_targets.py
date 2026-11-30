@@ -385,6 +385,77 @@ class DeployTargetsTest(GateCase):
         self.assertIn("no overlay", res.json()["detail"])
         self.assertEqual(self.deploy(), {"target": "aws/lambda", "region": "us-east-1"})
 
+    def docker_app(self, deploy: dict) -> None:
+        (self.overlays / "cloud" / "docker").mkdir(parents=True)
+        (self.overlays / "cloud" / "docker" / "Dockerfile").write_text(
+            "FROM scratch\n", encoding="utf-8"
+        )
+        self.matrix.clouds.append(Cloud("docker", "Docker", root=self.overlays))
+        self.configs.set(
+            self.registry_id,
+            {
+                "project": {"name": "demo", "ci": "github"},
+                "source_host": {"kind": "github", "repo": "Acme/Web-App"},
+                "deploy": deploy,
+            },
+        )
+
+    def test_a_docker_target_added_with_its_overlay_is_published_by_its_workflow(
+        self,
+    ):
+        self.docker_app({"target": "aws/lambda", "region": "us-east-1"})
+
+        res = self.post(name="docker", kind="docker", overlay=True)
+
+        self.assertEqual(res.status_code, 201, res.text)
+        self.assertEqual(
+            self.deploy()["targets"][1],
+            {
+                "name": "docker",
+                "kind": "docker",
+                "image": "ghcr.io/acme/web-app",
+                "run_by": "github_actions",
+                "workflow": "deploy.yml",
+                "overlay": True,
+            },
+        )
+
+    def test_applying_the_docker_overlay_later_completes_a_bare_target(self):
+        self.docker_app({"target": "docker"})
+
+        applied = self.client.put(f"{BASE}/docker/overlay", headers=self.h())
+
+        self.assertEqual(applied.status_code, 200, applied.text)
+        self.assertEqual(
+            self.deploy(),
+            {
+                "targets": [
+                    {
+                        "name": "docker",
+                        "kind": "docker",
+                        "overlay": True,
+                        "image": "ghcr.io/acme/web-app",
+                        "run_by": "github_actions",
+                        "workflow": "deploy.yml",
+                    }
+                ]
+            },
+        )
+
+    def test_what_the_form_sets_wins_over_what_the_overlay_would(self):
+        self.docker_app({"target": "aws/lambda"})
+
+        self.post(
+            name="docker",
+            kind="docker",
+            overlay=True,
+            options={"image": "registry.example.com/web"},
+        )
+
+        self.assertEqual(
+            self.deploy()["targets"][1]["image"], "registry.example.com/web"
+        )
+
     def test_viewers_read_but_cannot_change(self):
         with self.app.state.db.session() as s:
             seat_everywhere(s, "viewer")

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from action_platform.core.exception import ConfigError
+from action_platform.core.exception import TargetOptionMissing
 from action_platform.providers.deploy.pipeline_published import PipelinePublishedTarget
 
 
@@ -18,7 +18,12 @@ class DeployGo(PipelinePublishedTarget):
 
     def __init__(self, module: str = "", **_: object) -> None:
         if not module:
-            raise ConfigError("go target needs a module")
+            raise TargetOptionMissing(
+                "go",
+                "module",
+                "github.com/owner/repo",
+                "the module path the proxy serves",
+            )
 
         self.module = module.strip("/")
 
