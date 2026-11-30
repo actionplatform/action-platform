@@ -57,7 +57,7 @@ Jobs and their logs follow the project of the job's app (or project): the job ex
 
 Nothing an organization configures reaches another. Its OAuth apps (one per provider: GitHub, GitLab, Bitbucket, Sentry) and its GitHub App — client id and secret, the app id, private key and webhook secret kept from the manifest — are stored with the organization, read and changed only by its owners and admins (`org.manage`), and used only for its own hosts, connections, token refreshes, login invitations and branch protection. A GitHub App delivery reaches only the organizations whose stored secret signed it. An organization with no app of its own falls back to the one the deployment sets in the environment (`GITHUB_CLIENT_ID`…), which no organization can read or change.
 
-Migration `0061` moved the platform-wide apps there: each was copied to every organization that used it — one with a code host or a service connection of that provider, or a pending login invitation on it — or, when none did, to the oldest organization. Copies of one GitHub App keep sharing that app on GitHub (and its webhook secret) until an organization creates its own.
+Migration `0061` moved the platform-wide apps there: each was copied to every organization that used it — one with a code host or a service connection of that provider, or a pending login invitation on it — or, when none did, to the oldest organization. Copies of one GitHub App keep sharing that app on GitHub, and its webhook secret: none of them may rotate it (`409`) until the organization creates an app of its own.
 
 ## Who manages what
 
