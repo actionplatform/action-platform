@@ -110,6 +110,7 @@ An organization keeps a record of the changes to its people, its teams and its d
 | `team.deleted` | a team is deleted |
 | `team.member_added`, `team.member_removed`, `team.member_role_changed` | someone joins a team, leaves it or takes another role in it, with the role before and after; a change held for a [`team_membership` approval](concept_approvals.md) is recorded when it runs, as the requester's, marked approved with the request's id |
 | `protection.default_changed` | the organization's default branch protection is turned on or off |
+| `approval.executed` | an approved [request](concept_approvals.md) ran, with the request, its kind, the outcome (`ok` or `failed`) and the job; the actor is the requester |
 
 Invitation links and tokens are never stored in an event; e-mail addresses are. Only `org.manage` reads them — owners and admins, with a token that is not limited to a project or app: `GET /api/v1/audit-events?page=&per=` (newest first), and **Organization changes** under the organization's Activity. Maintainers, deployers, developers, viewers and members without a team get `403` and do not see the table; another organization's events are never listed. They are deleted with the organization.
 

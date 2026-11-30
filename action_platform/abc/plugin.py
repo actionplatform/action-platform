@@ -146,7 +146,7 @@ class Plugin(ABC):
         """Called once a pull request was opened."""
 
     def routes(self, event: Mapping[str, Any], options: "Options") -> list[str]:
-        """Where the plugin sends `event` (an approval event's envelope, `kind` among `approval.requested`, `approval.decided`, `approval.expiring`, `approval.cancelled`) under the organization's `options`: one name per destination (`slack`, `webhook`). The hosted platform queues one delivery for each and none when the list is empty. No I/O here."""
+        """Where the plugin sends `event` (an approval event's envelope, `kind` among `approval.requested`, `approval.decided`, `approval.expiring`, `approval.cancelled`, `approval.executed`) under the organization's `options`: one name per destination (`slack`, `webhook`). The hosted platform queues one delivery for each and none when the list is empty. No I/O here."""
         return []
 
     def deliver(self, event: Mapping[str, Any], route: str, options: "Options") -> None:

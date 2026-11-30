@@ -98,13 +98,15 @@ A request is listed (`GET /api/v1/approvals`) for the people who may decide it a
 
 ## Events and e-mail
 
-Each request records its events — `approval.requested` (when its deploy job opened it), `approval.decided` (approved or rejected), `approval.expiring` (two hours before it expires) and `approval.cancelled` (cancelled or expired; `request.status` says which) — with a payload naming the organization, project, app, request (id, kind, action, title, status, scope, criticality, version, required, approvals, expiry, reason, link), requester (agent session or not) and approvers. They are stored on the request, and the `approval_notify` job hands each one to the bundled plugins that take events ([apx-notify](https://github.com/actionplatform/apx-notify) posts them to Slack, Discord, Teams or a signed webhook): the envelope plus the event's `id`, one `plugin_event` job per plugin and destination its options route it to, retried with backoff. A plugin's message only links to the request; nothing is decided from it.
+Each request records its events — `approval.requested` (when its deploy job opened it), `approval.decided` (approved or rejected), `approval.expiring` (two hours before it expires), `approval.cancelled` (cancelled or expired; `request.status` says which) and `approval.executed` (an approved request ran: once its job applied the change, released or merged, or once every deployment of an approved deploy ended; `execution` carries `outcome` `ok` or `failed`, the `job` and a `detail`) — with a payload naming the organization, project, app, request (id, kind, action, title, status, scope, criticality, version, required, approvals, expiry, reason, link), requester (agent session or not) and approvers. They are stored on the request, and the `approval_notify` job hands each one to the bundled plugins that take events ([apx-notify](https://github.com/actionplatform/apx-notify) posts them to Slack, Discord, Teams or a signed webhook): the envelope plus the event's `id`, one `plugin_event` job per plugin and destination its options route it to, retried with backoff. A plugin's message only links to the request; nothing is decided from it.
 
 With SMTP configured (`AP_SMTP_*`), the worker sends:
 
 - to each approver who may decide, when a request opens (if the policy e-mails approvers): what will run, the release and the version live now, the readiness, the dry run, the expiry, and a link to the request;
 - to the same approvers who have not decided, once, two hours before it expires;
 - to the requester when it is approved, rejected, expires or is cancelled.
+
+`approval.executed` sends no e-mail. It is also recorded in the organization's [audit trail](concept_access_control.md) as `approval.executed` (the request, its kind, the outcome and the job), and `GET /api/v1/approvals/{id}` lists every event of the request as `events` (`kind`, `at`, the `status` it left, and the `outcome`, `job` and `detail` of a run), which the request page shows as its **Timeline**; the list (`GET /api/v1/approvals`) carries none.
 
 An e-mail only links to the request: approving or rejecting happens on the platform after signing in. The `approval_sweep` job (every five minutes) expires requests past their time, cancels those whose shown state changed and sends the reminders.
 

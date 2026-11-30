@@ -1,4 +1,4 @@
-"""What an approval request tells people: its events (`approval.requested`, `approval.decided`, `approval.expiring`, `approval.cancelled`), kept on the request, and the e-mails the worker sends for them. Every e-mail only links to the request; nothing is decided from it."""
+"""What an approval request tells people: its events (`approval.requested`, `approval.decided`, `approval.expiring`, `approval.cancelled`, `approval.executed`), kept on the request, and the e-mails the worker sends for them. Every e-mail only links to the request; nothing is decided from it."""
 
 from __future__ import annotations
 
@@ -27,7 +27,8 @@ REQUESTED = "approval.requested"
 DECIDED = "approval.decided"
 EXPIRING = "approval.expiring"
 CANCELLED = "approval.cancelled"
-EVENTS = (REQUESTED, DECIDED, EXPIRING, CANCELLED)
+EXECUTED = "approval.executed"
+EVENTS = (REQUESTED, DECIDED, EXPIRING, CANCELLED, EXECUTED)
 REMIND_BEFORE = timedelta(hours=2)
 
 
@@ -118,7 +119,9 @@ class ApprovalNotices:
             public_url if public_url is not None else settings.api.public_url
         )
 
-    def emit(self, request_id: str, kind: str) -> str | None:
+    def emit(
+        self, request_id: str, kind: str, extra: dict[str, Any] | None = None
+    ) -> str | None:
         with self.database.session() as db:
             store = RequestStore(db)
             row = store.get(request_id)
@@ -126,7 +129,11 @@ class ApprovalNotices:
             if row is None:
                 return None
 
-            event = store.event(row, kind, envelope(store, row, kind, self.public_url))
+            event = store.event(
+                row,
+                kind,
+                {**envelope(store, row, kind, self.public_url), **(extra or {})},
+            )
             found, organization_id = event.id, row.organization_id
 
         self.queue.enqueue(
@@ -197,6 +204,9 @@ class ApprovalMail:
         row: ApprovalRequest,
         event: ApprovalEvent,
     ) -> list[Mail]:
+        if event.kind == EXECUTED:
+            return []
+
         policy = loads(row.policy, {})
         approvers = [str(a.get("user_id")) for a in loads(row.approvers, [])]
         ids = eligible(
@@ -379,7 +389,7 @@ def _dry(found: Any) -> str:
 
 
 class ApprovalSweep:
-    """Every few minutes: pending requests past their time expire, those whose release, branch or readiness changed are cancelled, and the approvers of one about to expire get their reminder."""
+    """Every few minutes: pending requests past their time expire, those whose release, branch or readiness changed are cancelled, the approvers of one about to expire get their reminder, and an approved deploy whose deployments ended outside a step is reported executed."""
 
     def __init__(self, database: Database, queue: Any, requests: Any) -> None:
         self.database = database
@@ -403,7 +413,12 @@ class ApprovalSweep:
             elif self.requests.remind(id):
                 reminded += 1
 
-        return {"open": len(ids), "settled": settled, "reminded": reminded}
+        return {
+            "open": len(ids),
+            "settled": settled,
+            "reminded": reminded,
+            "executed": self.requests.unreported(),
+        }
 
 
 def _held_facts(

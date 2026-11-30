@@ -10,11 +10,18 @@ from app.services.deployments.migrate_name import (
     legacy_names,
 )
 from app.services.deployments.records import DeploymentRecords, sync_observed
-from app.services.deployments.rollout import Rollout, StepCall, live_of, stepped
+from app.services.deployments.rollout import (
+    FINISHED,
+    Rollout,
+    StepCall,
+    live_of,
+    stepped,
+)
 from app.services.deployments.service import DeploymentsService
 from app.services.deployments.traffic import traffic_for
 
 __all__ = [
+    "FINISHED",
     "AppCiRunners",
     "AppIdentity",
     "DeployEnv",

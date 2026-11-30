@@ -320,3 +320,4 @@ class MergesWhatWasShownTest(MergeCase):
         self.assertEqual(found["status"], "cancelled")
         self.assertIn("moved", found["reason"])
         self.assertEqual(self.merges.merged, [])
+        self.assertNotIn("approval.executed", [e["kind"] for e in found["events"]])
