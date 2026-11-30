@@ -8,6 +8,14 @@ from app.services.approvals.catalog import (
     expires_hours,
 )
 from app.services.approvals.policies import Effective, PolicyService
+from app.services.approvals.requests import (
+    HISTORY,
+    PENDING,
+    STATUSES,
+    ApprovalRequests,
+    Requester,
+    Requirement,
+)
 from app.services.approvals.resolver import (
     ESCALATION,
     Approver,
@@ -24,6 +32,12 @@ __all__ = [
     "ACTION_IDS",
     "APPROVER_ROLES",
     "ESCALATION",
+    "HISTORY",
+    "PENDING",
+    "STATUSES",
+    "ApprovalRequests",
+    "Requester",
+    "Requirement",
     "Approver",
     "Effective",
     "Person",

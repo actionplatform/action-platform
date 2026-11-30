@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query, Request, Response
 
 from action_platform.core.rollout import catalog
 from app.api.dependencies import (
+    ApprovalRequestsDep,
     CallerDep,
     DeploymentsOfDep,
     OrgDep,
@@ -127,18 +128,46 @@ def _control(
     caller: Any,
     writes: Any,
     queue: Any,
+    approvals: Any,
 ) -> schemas.DeploymentControl:
     project = project_of(writes, caller, org, project_id, "app.release")
     app = app_of(writes, caller, project, app_id)
     rollout = Rollout(request.app.state.db, queue)
-    answer = rollout.control(
-        app,
-        org.id,
-        deployment_id,
-        action,
-        user_id=caller.user.id,
-        actor=people.label(caller.user),
-    )
+    row, steps = rollout.state(app.id, deployment_id)
+    asked = approvals.for_deployment(row.job_id)
+    waiting = next((s for s in steps if s.status == "waiting"), None)
+
+    if (
+        asked is not None
+        and action == "promote"
+        and waiting is not None
+        and waiting.kind == "approval"
+    ):
+        decided = approvals.decide(
+            asked,
+            caller.user.id,
+            people.label(caller.user),
+            "approved",
+            None,
+            caller.client or ("token" if caller.token_id else "web"),
+        )
+        answer: dict[str, Any] = {
+            "queued": decided.status == "approved",
+            "live": None,
+        }
+    else:
+        answer = rollout.control(
+            app,
+            org.id,
+            deployment_id,
+            action,
+            user_id=caller.user.id,
+            actor=people.label(caller.user),
+        )
+
+    if asked is not None and action == "abort":
+        approvals.cancel(asked, "the deployment was aborted", people.label(caller.user))
+
     row, steps = rollout.state(app.id, deployment_id)
 
     if answer["queued"]:
@@ -171,6 +200,7 @@ def promote_deployment(
     caller: CallerDep,
     writes: ProjectDirectoryDep,
     queue: QueueDep,
+    approvals: ApprovalRequestsDep,
 ) -> schemas.DeploymentControl:
     return _control(
         "promote",
@@ -183,6 +213,7 @@ def promote_deployment(
         caller,
         writes,
         queue,
+        approvals,
     )
 
 
@@ -197,6 +228,7 @@ def pause_deployment(
     caller: CallerDep,
     writes: ProjectDirectoryDep,
     queue: QueueDep,
+    approvals: ApprovalRequestsDep,
 ) -> schemas.DeploymentControl:
     return _control(
         "pause",
@@ -209,6 +241,7 @@ def pause_deployment(
         caller,
         writes,
         queue,
+        approvals,
     )
 
 
@@ -223,6 +256,7 @@ def resume_deployment(
     caller: CallerDep,
     writes: ProjectDirectoryDep,
     queue: QueueDep,
+    approvals: ApprovalRequestsDep,
 ) -> schemas.DeploymentControl:
     return _control(
         "resume",
@@ -235,6 +269,7 @@ def resume_deployment(
         caller,
         writes,
         queue,
+        approvals,
     )
 
 
@@ -249,6 +284,7 @@ def abort_deployment(
     caller: CallerDep,
     writes: ProjectDirectoryDep,
     queue: QueueDep,
+    approvals: ApprovalRequestsDep,
 ) -> schemas.DeploymentControl:
     return _control(
         "abort",
@@ -261,4 +297,5 @@ def abort_deployment(
         caller,
         writes,
         queue,
+        approvals,
     )

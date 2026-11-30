@@ -34,6 +34,8 @@ CHECKS = {
 OPEN_RULES: dict[str, str] = {}
 
 CHECKED_ELSEWHERE = {
+    "POST /api/v1/approvals/{request_id}/approve": "ApprovalRequests.decide: only an approver the policy resolved to, and not the requester while another exists",
+    "POST /api/v1/approvals/{request_id}/reject": "ApprovalRequests.decide: only an approver the policy resolved to, and not the requester while another exists",
     "POST /api/v1/tokens": "TokenMinter clamps the scopes to what the caller's roles grant",
     "POST /api/v1/webhooks/github-app": "the code host calls it; the signature is the credential",
     "POST /api/v1/webhooks/{host_id}": "the code host calls it; its signature or token is the credential",
