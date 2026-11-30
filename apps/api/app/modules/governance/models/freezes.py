@@ -5,6 +5,7 @@ from datetime import datetime
 from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Text, func, true
 from sqlalchemy.orm import Mapped, mapped_column
 
+from app.modules.governance.models.schema import SCHEMA
 from app.shared.db import KEY, SHORT, Base, now
 
 
@@ -12,7 +13,10 @@ class Freeze(Base):
     """`starts_at` and `ends_at` are wall-clock times in the organization's time zone; `repeat` is `none` or `weekly`; `criticalities` and `app_ids` are JSON lists, no app meaning every app."""
 
     __tablename__ = "freeze"
-    __table_args__ = (Index("ix_freeze_organization", "organization_id"),)
+    __table_args__ = (
+        Index("ix_freeze_organization", "organization_id"),
+        {"schema": SCHEMA},
+    )
 
     id: Mapped[str] = mapped_column(KEY, primary_key=True)
     organization_id: Mapped[str] = mapped_column(

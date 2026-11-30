@@ -105,7 +105,10 @@ class RestoreTest(unittest.TestCase):
         (count, _), (load, kwargs) = run.calls
         self.assertEqual(
             count[-2:],
-            ["-tAc", "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'"],
+            [
+                "-tAc",
+                "SELECT count(*) FROM pg_tables WHERE schemaname IN ('public', 'governance')",
+            ],
         )
         self.assertEqual(load[0], "psql")
         self.assertIn("ON_ERROR_STOP=1", load)
@@ -130,7 +133,10 @@ class RestoreTest(unittest.TestCase):
 
         script = run.calls[1][1]["input"]
         self.assertTrue(
-            script.startswith(b"DROP SCHEMA public CASCADE;\nCREATE SCHEMA public;\n")
+            script.startswith(
+                b"DROP SCHEMA IF EXISTS governance CASCADE;\n"
+                b"DROP SCHEMA public CASCADE;\nCREATE SCHEMA public;\n"
+            )
         )
         self.assertTrue(script.endswith(b"CREATE TABLE t ();\n"))
 

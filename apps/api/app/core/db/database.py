@@ -33,6 +33,7 @@ LOCK_KEY = 7_788_001
 WEB_MANAGED_TABLE = "user"
 POOLER_PORT = 6432
 POOLER_HOSTS = ("pgbouncer", "pooler")
+MODULE_SCHEMAS = ("governance",)
 log = logging.getLogger("action_platform.db")
 
 Sessions = Callable[[], AbstractContextManager[Session]]
@@ -71,6 +72,14 @@ def behind_pgbouncer(url: str, options: DatabaseConfig) -> bool:
     return parsed.port == POOLER_PORT or any(word in host for word in POOLER_HOSTS)
 
 
+def unschemed(engine: Engine) -> Engine:
+    translate: dict[str | None, str | None] = {
+        schema: None for schema in MODULE_SCHEMAS
+    }
+
+    return engine.execution_options(schema_translate_map=translate)
+
+
 class Database:
     def __init__(self, url: str, options: DatabaseConfig | None = None) -> None:
         if not url:
@@ -88,6 +97,7 @@ class Database:
 
     @staticmethod
     def _engine(url: str, options: DatabaseConfig) -> Engine:
+        """PostgreSQL keeps each module's tables in its own schema; SQLite and MySQL keep them in the one database, the schema translated away."""
         if url.startswith("sqlite"):
             memory = url in ("sqlite://", "sqlite:///:memory:")
             engine = create_engine(
@@ -100,9 +110,9 @@ class Database:
             def _foreign_keys(connection, _):
                 connection.execute("PRAGMA foreign_keys=ON")
 
-            return engine
+            return unschemed(engine)
 
-        return create_engine(
+        engine = create_engine(
             url,
             pool_size=options.pool_size,
             max_overflow=options.max_overflow,
@@ -112,6 +122,8 @@ class Database:
                 {"prepare_threshold": None} if behind_pgbouncer(url, options) else {}
             ),
         )
+
+        return engine if engine.dialect.name == "postgresql" else unschemed(engine)
 
     @property
     def dialect(self) -> str:

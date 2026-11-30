@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest import mock
@@ -36,6 +37,25 @@ WEB_TABLES = {
     "api_token",
     "api_token_client",
 }
+
+
+GOVERNANCE_TABLES = (
+    "approval_policy_set",
+    "approval_policy",
+    "approval_request",
+    "approval_decision",
+    "approval_event",
+    "freeze",
+)
+GOVERNANCE_ROWS = (
+    "INSERT INTO organization (id, name, slug, created_at) VALUES ('o1', 'Acme', 'acme', CURRENT_TIMESTAMP)",
+    "INSERT INTO approval_policy_set (id, organization_id, email_approvers, no_self_approval, updated_at) VALUES ('s1', 'o1', true, true, CURRENT_TIMESTAMP)",
+    "INSERT INTO approval_policy (id, set_id, action, enabled, required, roles, member_ids) VALUES ('p1', 's1', 'deploy', true, 1, '[]', '[]')",
+    "INSERT INTO approval_request (id, organization_id, kind, action, title, status, agent, body, snapshot, policy, approvers, required, expires_at, created_at) VALUES ('r1', 'o1', 'team_membership', 'team_membership', 'Add', 'pending', false, '{}', '{}', '{}', '[]', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+    "INSERT INTO approval_decision (id, request_id, user_id, decision, at) VALUES ('d1', 'r1', 'u1', 'approve', CURRENT_TIMESTAMP)",
+    "INSERT INTO approval_event (id, organization_id, request_id, kind, payload, at) VALUES ('e1', 'o1', 'r1', 'approval.requested', '{}', CURRENT_TIMESTAMP)",
+    "INSERT INTO \"freeze\" (id, organization_id, name, starts_at, ends_at, repeat, criticalities, app_ids, enabled, created_at, updated_at) VALUES ('f1', 'o1', 'Holidays', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'none', '[]', '[]', true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)",
+)
 
 
 class DatabaseTest(TempCase):
@@ -228,6 +248,47 @@ class DatabaseTest(TempCase):
         command.upgrade(db.config(), "head")
         self.assertTrue(nullable())
         self.assertEqual(db.current_revision(), db.head_revision())
+
+    def test_the_module_schemas_are_the_ones_the_models_declare(self):
+        from app.core.db import Base
+        from app.core.db.database import MODULE_SCHEMAS
+        from app.modules.governance import models
+
+        declared = {t.schema for t in Base.metadata.tables.values()} - {None}
+
+        self.assertEqual(declared, set(MODULE_SCHEMAS))
+        self.assertEqual(models.Freeze.__table__.schema, "governance")
+
+    def test_the_governance_schema_migration_keeps_the_rows_both_ways(self):
+        from alembic import command
+        from sqlalchemy import text
+
+        from app.core.db import Database
+        from app.modules.governance.models import ApprovalRequest, Freeze
+
+        db = Database(self.url())
+        db.migrate()
+
+        with db.engine.begin() as c:
+            for statement in GOVERNANCE_ROWS:
+                c.execute(text(statement))
+
+        def rows() -> dict[str, int]:
+            with db.engine.connect() as c:
+                return {
+                    t: c.execute(text(f'SELECT COUNT(*) FROM "{t}"')).scalar_one()
+                    for t in GOVERNANCE_TABLES
+                }
+
+        self.assertEqual(rows(), dict.fromkeys(GOVERNANCE_TABLES, 1))
+        command.downgrade(db.config(), "0059")
+        self.assertEqual(rows(), dict.fromkeys(GOVERNANCE_TABLES, 1))
+        command.upgrade(db.config(), "head")
+        self.assertEqual(rows(), dict.fromkeys(GOVERNANCE_TABLES, 1))
+
+        with db.session() as s:
+            self.assertEqual(s.scalars(select(Freeze.name)).all(), ["Holidays"])
+            self.assertEqual(s.scalars(select(ApprovalRequest.id)).all(), ["r1"])
 
     def test_scopes_shipped_to_aws_keep_the_prefix_their_resources_carry(self):
         from alembic import command
@@ -515,6 +576,108 @@ class BootTest(TempCase):
 
         with self.assertRaisesRegex(ConfigError, "AP_DATABASE_URL"):
             build(database_url="")
+
+
+POSTGRES = os.environ.get("AP_TEST_POSTGRES_URL", "")
+
+
+@unittest.skipUnless(POSTGRES, "AP_TEST_POSTGRES_URL names no throwaway database")
+class PostgresSchemaTest(unittest.TestCase):
+    def setUp(self):
+        from sqlalchemy import text
+
+        from app.core.db import Database
+
+        self.db = Database(POSTGRES)
+        self.addCleanup(self.db.dispose)
+
+        with self.db.engine.begin() as c:
+            c.execute(text("DROP SCHEMA IF EXISTS governance CASCADE"))
+            c.execute(text("DROP SCHEMA public CASCADE"))
+            c.execute(text("CREATE SCHEMA public"))
+
+    def placed(self) -> dict[str, set[str]]:
+        inspector = inspect(self.db.engine)
+
+        return {
+            schema: set(inspector.get_table_names(schema=schema))
+            & set(GOVERNANCE_TABLES)
+            for schema in ("public", "governance")
+            if schema in inspector.get_schema_names()
+        }
+
+    def counts(self, schema: str) -> dict[str, int]:
+        from sqlalchemy import text
+
+        with self.db.engine.connect() as c:
+            return {
+                t: c.execute(text(f'SELECT COUNT(*) FROM {schema}."{t}"')).scalar_one()
+                for t in GOVERNANCE_TABLES
+            }
+
+    def test_the_governance_tables_move_and_come_back_with_their_rows(self):
+        from alembic import command
+        from sqlalchemy import text
+
+        from app.core.db import Base
+        from app.modules.governance.models import ApprovalEvent, Freeze
+
+        command.upgrade(self.db.config(), "0059")
+
+        with self.db.engine.begin() as c:
+            for statement in GOVERNANCE_ROWS:
+                c.execute(text(statement))
+
+        command.upgrade(self.db.config(), "head")
+        self.assertEqual(
+            self.placed(), {"public": set(), "governance": set(GOVERNANCE_TABLES)}
+        )
+        self.assertEqual(self.counts("governance"), dict.fromkeys(GOVERNANCE_TABLES, 1))
+
+        inspector = inspect(self.db.engine)
+
+        for model in Base.metadata.sorted_tables:
+            if model.schema == "governance":
+                self.assertEqual(
+                    {
+                        i["name"]
+                        for i in inspector.get_indexes(model.name, "governance")
+                        if not i.get("duplicates_constraint")
+                    },
+                    {i.name for i in model.indexes},
+                )
+
+        targets = {
+            (fk["referred_schema"], fk["referred_table"])
+            for t in GOVERNANCE_TABLES
+            for fk in inspector.get_foreign_keys(t, "governance")
+        }
+        self.assertLessEqual(
+            {
+                (None, "organization"),
+                (None, "project"),
+                (None, "app"),
+                (None, "user"),
+                ("governance", "approval_request"),
+                ("governance", "approval_policy_set"),
+            },
+            targets,
+        )
+
+        with self.db.session() as s:
+            self.assertEqual(s.scalars(select(Freeze.name)).all(), ["Holidays"])
+            self.assertEqual(s.scalars(select(ApprovalEvent.id)).all(), ["e1"])
+
+        command.downgrade(self.db.config(), "0059")
+        self.assertEqual(self.placed(), {"public": set(GOVERNANCE_TABLES)})
+        self.assertEqual(self.counts("public"), dict.fromkeys(GOVERNANCE_TABLES, 1))
+
+        command.upgrade(self.db.config(), "head")
+
+        with self.db.engine.begin() as c:
+            c.execute(text("DELETE FROM organization WHERE id = 'o1'"))
+
+        self.assertEqual(self.counts("governance"), dict.fromkeys(GOVERNANCE_TABLES, 0))
 
 
 class MigrationChainTest(unittest.TestCase):
