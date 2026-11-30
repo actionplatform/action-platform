@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.71.0 — 2026-11-30
+
+### Features
+- **web:** environments, activity, readiness, ownership and dependencies on the app overview (#1563) (#1571)
+- **web:** search apps on the project Apps tab (#1570)
+
 ## v0.70.0 — 2026-11-30
 
 ### Features
