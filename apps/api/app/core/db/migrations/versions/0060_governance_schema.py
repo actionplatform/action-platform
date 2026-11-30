@@ -45,7 +45,7 @@ def downgrade() -> None:
     if not _postgres():
         return
 
-    home = op.get_bind().execute(sa.select(sa.func.current_schema())).scalar_one()
+    home: str = op.get_bind().execute(sa.select(sa.func.current_schema())).scalar_one()
     op.execute(f"SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'")
 
     for table in TABLES:
