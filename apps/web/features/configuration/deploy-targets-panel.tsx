@@ -56,6 +56,7 @@ export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }
               const kind = kindOf(data, t.kind);
               const overlay = OVERLAY_LABEL[t.overlay];
               const legacy = t.legacy_names ?? [];
+              const edit = can && (release || !t.guarded);
               const migrate = release && legacy.length > 0 ? [{ label: "Migrate name", icon: <ArrowRightLeft className="size-4" strokeWidth={1.75} />, onSelect: () => setMigrating(t) }] : [];
               return (
                 <li key={t.name} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 text-sm">
@@ -72,15 +73,15 @@ export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }
                     <Badge tone={overlay.tone}>{overlay.label}</Badge>
                     {legacy.length > 0 && <Badge tone="warning">{`Old name in ${legacy.join(", ")}`}</Badge>}
                   </div>
-                  {(can || migrate.length > 0) && (
+                  {(edit || migrate.length > 0) && (
                     <Menu
                       label={`Actions for ${t.name}`}
                       trigger={({ toggle, id }) => <Button size="sm" variant="ghost" aria-label={`Actions for ${t.name}`} aria-haspopup="menu" aria-controls={id} onClick={toggle}><MoreHorizontal className="size-4" strokeWidth={1.75} /></Button>}
                       items={[
-                        ...(can ? [{ label: "Edit", icon: <Pencil className="size-4" strokeWidth={1.75} />, onSelect: () => setEditing(t) }] : []),
-                        ...(can && t.overlay === "missing" ? [{ label: "Apply overlay", icon: <Upload className="size-4" strokeWidth={1.75} />, onSelect: () => setApplying(t) }] : []),
+                        ...(edit ? [{ label: "Edit", icon: <Pencil className="size-4" strokeWidth={1.75} />, onSelect: () => setEditing(t) }] : []),
+                        ...(edit && t.overlay === "missing" ? [{ label: "Apply overlay", icon: <Upload className="size-4" strokeWidth={1.75} />, onSelect: () => setApplying(t) }] : []),
                         ...migrate,
-                        ...(can ? ["separator" as const, { label: "Remove", danger: true, icon: <Trash2 className="size-4" strokeWidth={1.75} />, onSelect: () => setRemoving(t) }] : []),
+                        ...(edit ? ["separator" as const, { label: "Remove", danger: true, icon: <Trash2 className="size-4" strokeWidth={1.75} />, onSelect: () => setRemoving(t) }] : []),
                       ]}
                     />
                   )}
@@ -105,6 +106,7 @@ export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }
           appId={appId}
           data={data}
           row={editing === "new" ? null : editing}
+          release={release}
           onSaved={() => { setEditing(null); setError(null); router.refresh(); }}
         />
       )}

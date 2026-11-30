@@ -9,6 +9,7 @@ from app.api.dependencies import (
     QueueDep,
     ScopesDep,
     app_of,
+    permitted,
     project_of,
 )
 from app.schemas import projects as schemas
@@ -53,7 +54,7 @@ def create_scope(
     writes: ProjectDirectoryDep,
     service: ScopesDep,
 ) -> schemas.Scopes:
-    project = project_of(writes, caller, org, project_id, "app.configure")
+    project = project_of(writes, caller, org, project_id, "project.manage")
     app = app_of(writes, caller, project, app_id)
     service.create(app, body.model_dump(), caller.user.id)
 
@@ -71,8 +72,9 @@ def update_scope(
     writes: ProjectDirectoryDep,
     service: ScopesDep,
 ) -> schemas.Scopes:
-    project = project_of(writes, caller, org, project_id, "app.configure")
+    project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
+    permitted(caller, project, service.update_permission(app, name, body.model_dump()))
     service.update(app, name, body.model_dump())
 
     return _page(service, app)
@@ -89,7 +91,7 @@ def delete_scope(
     service: ScopesDep,
     queue: QueueDep,
 ) -> Response:
-    project = project_of(writes, caller, org, project_id, "app.configure")
+    project = project_of(writes, caller, org, project_id, "project.manage")
     app = app_of(writes, caller, project, app_id)
     service.delete(
         app,

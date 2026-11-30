@@ -38,6 +38,7 @@ class DeployTargetRow(BaseModel):
     legacy_names: list[str] = Field(default_factory=list)
     overlay: OverlayState
     overlay_name: str | None = None
+    guarded: bool = False
 
 
 class DeployKindRow(BaseModel):
@@ -56,6 +57,7 @@ class DeployTargetList(BaseModel):
     targets: list[DeployTargetRow]
     kinds: list[DeployKindRow]
     scopes: list[str]
+    guarded_scopes: list[str]
     runners: list[str]
     overlaps: dict[str, list[str]]
     pending: bool

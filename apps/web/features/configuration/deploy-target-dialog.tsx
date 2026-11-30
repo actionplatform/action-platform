@@ -12,9 +12,9 @@ import type { DeployTargetList, DeployTargetRow } from "@/lib/v1";
 import { addDeployTarget, updateDeployTarget } from "./actions";
 import { EMBEDDED, type Form, formOf, kindOf, refusal, requestOf, runnerName } from "./deploy-targets";
 
-type Props = { open: boolean; onClose: () => void; projectId: string; appId: string; data: DeployTargetList; row: DeployTargetRow | null; onSaved: (data: DeployTargetList) => void };
+type Props = { open: boolean; onClose: () => void; projectId: string; appId: string; data: DeployTargetList; row: DeployTargetRow | null; onSaved: (data: DeployTargetList) => void; release?: boolean };
 
-export function DeployTargetDialog({ open, onClose, projectId, appId, data, row, onSaved }: Props) {
+export function DeployTargetDialog({ open, onClose, projectId, appId, data, row, onSaved, release = true }: Props) {
   const [form, setForm] = useState<Form>(() => formOf(data, row));
   const [named, setNamed] = useState(!!row);
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +23,7 @@ export function DeployTargetDialog({ open, onClose, projectId, appId, data, row,
   const ci = form.runBy !== "platform";
   const server = ci && !(EMBEDDED as readonly string[]).includes(form.runBy);
   const runners = Array.from(new Set([...data.runners, form.runBy]));
-  const blocked = refusal(form, data, row);
+  const blocked = refusal(form, data, row, release);
   const set = (patch: Partial<Form>) => { setForm((f) => ({ ...f, ...patch })); setError(null); };
 
   const pickKind = (value: string) => {
@@ -77,7 +77,7 @@ export function DeployTargetDialog({ open, onClose, projectId, appId, data, row,
           ) : (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Scopes">
               {data.scopes.map((s) => (
-                <button key={s} type="button" onClick={() => toggle(s)} aria-pressed={form.stages.includes(s)} disabled={pending} className={cn("h-8 rounded-md border px-2.5 font-mono text-xs", form.stages.includes(s) ? "border-foreground" : "border-border text-secondary hover:border-border-hover")}>{s}</button>
+                <button key={s} type="button" onClick={() => toggle(s)} aria-pressed={form.stages.includes(s)} disabled={pending || (!release && data.guarded_scopes.includes(s))} title={!release && data.guarded_scopes.includes(s) ? "Criticality medium or above: needs release permission" : undefined} className={cn("h-8 rounded-md border px-2.5 font-mono text-xs", form.stages.includes(s) ? "border-foreground" : "border-border text-secondary hover:border-border-hover")}>{s}</button>
               ))}
             </div>
           )}
