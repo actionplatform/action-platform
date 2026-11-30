@@ -1,15 +1,17 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import { APP_REDIRECTS, CONNECT_REDIRECTS } from "./lib/app-routes";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
 const version = readFileSync(new URL("./LAST_VERSION", import.meta.url), "utf8").trim();
+const features = readdirSync(new URL("./features", import.meta.url), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => `@/features/${d.name}`);
 
 
 const config: NextConfig = {
   reactStrictMode: true,
   output: "standalone",
   env: { WEB_VERSION: version },
+  experimental: { optimizePackageImports: features },
   async redirects() {
     return [
       { source: "/teams", destination: "/organization/teams", permanent: true },
