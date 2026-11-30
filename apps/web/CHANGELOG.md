@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.68.0 — 2026-11-30
+
+### Features
+- **web:** a Runtime card in the app's settings that changes it through a change run (#1470)
+- **web:** types and client for the runtime routes (#1470)
+- **web:** send a user who has to change the password to /change-password (#622)
+
+### Bug Fixes
+- **web:** deployments list shows a recreate rollout that still waits by its own state (#1468)
+
+### Refactoring
+- **web:** share the change flow's description between its dialogs (#1470)
+
 ## v0.67.1 — 2026-11-29
 
 ### Bug Fixes
