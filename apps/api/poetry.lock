@@ -309,19 +309,19 @@ trio = ["trio (>=0.32.0)"]
 
 [[package]]
 name = "apx-aws-amplify"
-version = "1.0.0"
+version = "1.1.1"
 description = "AWS Amplify Hosting for Action Platform: the aws/amplify deploy target, built on the platform and published as a manual deployment per scope."
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "apx_aws_amplify-1.0.0-py3-none-any.whl", hash = "sha256:aade28e77f283a3b0175e6be3b1e839f6570e94fb1230b37a60fc9c2a8b720a1"},
-    {file = "apx_aws_amplify-1.0.0.tar.gz", hash = "sha256:efeb4aee1f40e924f891ea2dad90bbfca792594cbf8b8e025f79e2ccc0fb4aa4"},
+    {file = "apx_aws_amplify-1.1.1-py3-none-any.whl", hash = "sha256:98dbb4b535c66730833f5733d325b1e665f006b4a784e84a5142d27d6b58992f"},
+    {file = "apx_aws_amplify-1.1.1.tar.gz", hash = "sha256:ece98c764d3b051e20689d91124db4a1683d32db159f276d6261916b32c43fbf"},
 ]
 
 [package.dependencies]
 action-platform = ">=0.53.0"
-apx-aws-lambda = ">=1.8.0"
+apx-aws-lambda = ">=1.11.0"
 pyyaml = ">=6"
 
 [package.extras]
@@ -329,14 +329,14 @@ dev = ["pytest (>=8)", "ruff (>=0.6)"]
 
 [[package]]
 name = "apx-aws-lambda"
-version = "1.10.1"
+version = "1.13.0"
 description = "AWS Lambda for Action Platform: the aws/lambda deploy target (SAM) with its overlay, and tools to read stacks and functions."
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "apx_aws_lambda-1.10.1-py3-none-any.whl", hash = "sha256:b183f3c3438a875b372c6a27f5d4e001a05d7fb5ef5d4ae82531b223cf3bd40d"},
-    {file = "apx_aws_lambda-1.10.1.tar.gz", hash = "sha256:2191b7a639c9103f706901122e17de51c6012ec78f786e36a160882cb41bee40"},
+    {file = "apx_aws_lambda-1.13.0-py3-none-any.whl", hash = "sha256:fd96da2cf40ff1ad206267ada06850b3f9d4ff5a0c3caeba1ea595f74779c511"},
+    {file = "apx_aws_lambda-1.13.0.tar.gz", hash = "sha256:db8daabbe0b29906852fb18edf5b73d91bed911a1b1f3a95275b8a4cbf774a8b"},
 ]
 
 [package.dependencies]
@@ -4922,4 +4922,4 @@ propcache = ">=0.2.1"
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "2baeb7321b5bf5efead6d411b47240788d142aa04393ec77271fef2b4269202a"
+content-hash = "b54512b25ed4667ed286800adec4a16997e9abd12101c2248ca4c435286fc34c"
