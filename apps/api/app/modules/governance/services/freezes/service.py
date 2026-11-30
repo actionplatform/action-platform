@@ -56,7 +56,7 @@ class Hold:
                 detail,
                 level="static",
                 severity="warning",
-                fix="a hotfix release passes and waits for an approval before it ships",
+                fix="a hotfix release passes: deploying it with a reason opens an approval request, and it ships once approved",
             )
 
         return Check(
@@ -64,7 +64,7 @@ class Hold:
             False,
             detail,
             level="static",
-            fix="deploy once the freeze lifts, or ship a hotfix release: it waits for an approval",
+            fix="deploy once the freeze lifts, or cut a hotfix release from a hotfix/* branch: deploying it with a reason opens an approval request",
         )
 
 

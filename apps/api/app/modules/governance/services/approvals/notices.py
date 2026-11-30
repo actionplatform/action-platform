@@ -257,6 +257,9 @@ class ApprovalMail:
             ),
         ]
 
+        if snapshot.get("reason"):
+            facts.append(f"Hotfix during a freeze: {snapshot['reason']}")
+
         if targets:
             facts.append(f"Targets: {targets}")
 

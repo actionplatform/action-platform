@@ -259,6 +259,9 @@ class ApprovalRequests:
                     "live_version": live,
                     "dry_run": None,
                     "deployments": [],
+                    "reason": (str(body.get("reason") or "").strip() or None)
+                    if need.held
+                    else None,
                 },
                 "policy": {
                     **policy.snapshot(need.action),

@@ -679,12 +679,20 @@ class FreezeTest(ApprovalCase):
                 )
             )
 
-        id = self.requested()
+        id = self.requested(reason="checkout is down")
         found = self.request(id, self.bea)
 
         self.assertTrue(found["policy"]["held_by_freeze"])
         self.assertFalse(found["policy"]["enabled"])
         self.assertEqual([a["user_id"] for a in found["approvers"]], ["bea"])
+        self.assertEqual(found["snapshot"]["reason"], "checkout is down")
+
+    def test_a_deploy_the_freeze_does_not_hold_keeps_no_reason(self):
+        self.policy("deploy_high_medium")
+
+        id = self.requested(reason="not asked for")
+
+        self.assertIsNone(self.request(id, self.bea)["snapshot"]["reason"])
 
 
 class FirstDeployTest(ApprovalCase):

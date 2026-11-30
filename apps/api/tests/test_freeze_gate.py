@@ -223,7 +223,10 @@ class HotfixThroughFreezeTest(FreezeGateCase):
             with self.subTest(role=role):
                 self.clear_deploys()
                 self.as_role(role)
-                res = self.deploy(safety={"skip_approval_on_first_deploy": True})
+                res = self.deploy(
+                    safety={"skip_approval_on_first_deploy": True},
+                    reason="checkout is down",
+                )
 
                 self.assertEqual(
                     res.status_code, self.expected(role, RELEASERS, 202), res.text
@@ -233,6 +236,47 @@ class HotfixThroughFreezeTest(FreezeGateCase):
                     [safety] = self.deploy_safety()
                     self.assertTrue(safety["manual_approval"])
                     self.assertFalse(safety["skip_approval_on_first_deploy"])
+
+    def test_a_hotfix_during_a_freeze_names_its_reason(self):
+        self.freeze()
+        self.hotfix()
+
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.clear_deploys()
+                self.as_role(role)
+                res = self.deploy(reason="  ")
+
+                self.assertEqual(
+                    res.status_code, self.expected(role, RELEASERS, 400), res.text
+                )
+
+                if res.status_code == 400:
+                    self.assertIn("name its reason", res.text)
+
+        self.assertEqual(self.deploy_jobs(), [])
+
+    def test_its_dry_run_needs_no_reason(self):
+        self.freeze()
+        self.hotfix()
+
+        self.assertNotIn("name its reason", self.deploy(dry_run=True).text)
+
+    def test_the_reason_reaches_the_deploy_job(self):
+        self.freeze()
+        self.hotfix()
+
+        from sqlalchemy import select
+
+        from app.core.db.models import Job
+
+        self.assertEqual(self.deploy(reason=" checkout is down ").status_code, 202)
+
+        with self.app.state.db.session() as s:
+            [job] = s.scalars(select(Job).where(Job.kind == Kind.DEPLOY)).all()
+            self.assertEqual(
+                json.loads(job.payload)["body"]["reason"], "checkout is down"
+            )
 
     def test_a_hotfix_outside_a_freeze_keeps_the_safety_it_asked_for(self):
         self.hotfix()
