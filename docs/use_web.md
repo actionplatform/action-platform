@@ -240,6 +240,14 @@ The preview starts with what the host cannot provide (the emails, the teams) so 
 
 Repositories already on the platform cannot be picked twice. On GitHub, teams and people need the GitHub App permission *Organization › Members (read)* or the `read:org` scope; the page says so when GitHub refuses. The import runs in the background and ends with what was created: projects, apps, teams, who joined, who was invited by email and by login, the teams waiting for each invitee, and what was skipped with the reason. When the repositories went into one project, **Open install pull requests for N repositories** leads to that project's [Adoption](#adoption); otherwise each imported project has its own.
 
+## Approvals
+
+Under **Governance** in the sidebar, with a badge counting the pending requests you may decide now. Two tabs, each with its count: **Pending** and **History** (approved, rejected, expired, cancelled). The list holds the requests you may decide and the ones you made, on projects you reach; each row shows the title (`<app> <version> → <scope>`), the kind, who asked (an agent session is named after the person who owns it), when, and how many approvals it has.
+
+A request opens on its own page, `/approvals/<id>` — the link the approval e-mails carry. It shows the project and its team, the app, the scope and its criticality, the version, tag and commit, what runs on the scope now, who asked and when, when it expires, whether the e-mail went out, the policy it opened with, the readiness checks and the dry run the approvers were shown, each approver with the rule that made them one and their answer, and every decision with its note. **Approve** and **Reject** take an optional note; they show only to someone who may decide the request, and anyone else reads why not (not an approver, the requester while another approver exists, already decided). A decided, expired or cancelled request shows its outcome and reason. See [approvals](concept_approvals.md).
+
+A deploy that waits for an approval opens its deployment page with **Waiting for approval** and a link to the request.
+
 ## Calendar
 
 Under **Governance** in the sidebar. A month, Monday first, in the organization's time zone (Settings → General → **Time zone**), with previous, next and **Today**:
