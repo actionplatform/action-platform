@@ -460,10 +460,9 @@ class Rollout:
         left = [
             s for s in steps if s.position > step.position and s.status == "pending"
         ]
-        checked = any(s.kind == "health" and s.status == "succeeded" for s in steps)
         moment = now()
 
-        for i in needless([s.kind for s in left], checked):
+        for i in needless([s.kind for s in left]):
             _skip(left[i], reason, moment)
 
         if (

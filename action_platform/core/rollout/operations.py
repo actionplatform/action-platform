@@ -22,7 +22,7 @@ FIRST_DEPLOY = "first deploy: no previous version to shift traffic from"
 APPROVAL_SKIPPED = "first deploy: approval skipped by the target's safety settings"
 ALREADY_LIVE = "the new version already serves all traffic: no previous version to shift traffic from"
 SPLITS = ("deploy_new", "shift", "replace")
-NEEDLESS = ("shift", "replace", "pause", "retire_old", "health")
+NEEDLESS = ("shift", "replace", "retire_old")
 
 
 @dataclass
@@ -107,18 +107,9 @@ def serves_alone(kind: str, params: dict[str, Any], result: OperationResult) -> 
     )
 
 
-def needless(kinds: list[str], checked: bool) -> list[int]:
-    """The indexes of the steps left to run that have nothing to do once the new version serves alone: every shift, wait and retire, and every health check but one, kept unless one already ran."""
-    keep = not checked
-    found: list[int] = []
-
-    for i, kind in enumerate(kinds):
-        if kind == "health" and keep:
-            keep = False
-        elif kind in NEEDLESS:
-            found.append(i)
-
-    return found
+def needless(kinds: list[str]) -> list[int]:
+    """The indexes of the steps left to run that have nothing to move once the new version serves alone: every shift, replace and retire."""
+    return [i for i, kind in enumerate(kinds) if kind in NEEDLESS]
 
 
 def _share(value: Any) -> float:
