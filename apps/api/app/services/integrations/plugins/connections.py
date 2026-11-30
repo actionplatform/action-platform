@@ -9,12 +9,12 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.exception import ConfigError
 from action_platform.core.targets import TargetSpec
 from action_platform.plugins import registry
 from action_platform.runtime.settings import settings
+from app.core.db import DbSession
 from app.core.db.models import Organization, PluginOption
 
 PLATFORM = ""

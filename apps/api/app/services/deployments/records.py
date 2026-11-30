@@ -7,7 +7,6 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import delete, select
-from sqlalchemy.orm import Session as DbSession
 
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.config import Config
@@ -16,6 +15,7 @@ from action_platform.core.exception import ActionPlatformError, ProviderError
 from action_platform.core.targets import TargetSpec, version_from_ref
 from action_platform.providers.ci import build_ci_runner
 from app.core.auth.crypto import Sealer
+from app.core.db import DbSession
 from app.core.db.database import Sessions, within
 from app.core.db.models import App, CiRun, Deployment, User
 from app.core.shared import people

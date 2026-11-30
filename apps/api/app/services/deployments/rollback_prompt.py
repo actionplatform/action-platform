@@ -8,7 +8,6 @@ from dataclasses import dataclass, field
 from functools import cmp_to_key
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session as DbSession
 
 from action_platform.abc.source_host import ListsChangedFiles
 from action_platform.core import rest
@@ -19,6 +18,7 @@ from action_platform.core.release.tags import join_tag
 from action_platform.core.targets import TargetSpec
 from action_platform.core.vulnerabilities.packages import compare
 from app.core.auth.crypto import Sealer
+from app.core.db import DbSession
 from app.core.db.models import App, Deployment, Release, Scope
 from app.core.db.models.deployments import SHIPPED_STATUSES
 from app.core.errors import NotFound

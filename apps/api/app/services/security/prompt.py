@@ -9,12 +9,11 @@ from datetime import datetime
 from functools import cmp_to_key
 from typing import Any
 
-from sqlalchemy.orm import Session as DbSession
-
 from action_platform.core.flow import gitflow
 from action_platform.core.vulnerabilities.engines import dropped
 from action_platform.core.vulnerabilities.packages import compare, major_line
 from action_platform.core.vulnerabilities.toolchain import Toolchain
+from app.core.db import DbSession
 from app.core.db.models import App, Project
 from app.core.errors import Invalid, NotFound
 from app.services.briefs import Brief, compact, day, plural, repo_of

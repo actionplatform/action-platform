@@ -2,11 +2,10 @@
 
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from sqlalchemy.orm import Session as DbSession
-
 from action_platform.core.exception import ActionPlatformError
 from app.core.auth.crypto import Sealer
 from app.core.auth.secrets import Secrets
+from app.core.db import DbSession
 from app.core.db.models import Invitation, Organization, User
 from app.core.errors import Forbidden, Invalid, NotFound, Upstream
 from app.repositories.organization import OrganizationRepository

@@ -5,8 +5,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from sqlalchemy.orm import Session as DbSession
-
+from app.core.db import DbSession
 from app.core.db.models import Deployment, DeploymentStep
 from app.core.shared.traffic import percent, target_percent
 from app.repositories.deployments import DeploymentHistory, RolloutStore

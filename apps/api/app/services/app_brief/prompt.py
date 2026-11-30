@@ -5,9 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.flow import gitflow
+from app.core.db import DbSession
 from app.core.db.models import App, Deployment, Project, Release, Scope
 from app.schemas.ci import CiLink
 from app.services.briefs import Brief, compact, day, plural, repo_of

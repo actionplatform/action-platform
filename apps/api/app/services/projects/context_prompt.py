@@ -6,11 +6,10 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy.orm import Session as DbSession
-
 from action_platform.core.exception import ConfigError
 from action_platform.core.flow import gitflow
 from action_platform.core.targets import parse_targets
+from app.core.db import DbSession
 from app.core.db.models import App, Project
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.scopes.store import ScopeStore

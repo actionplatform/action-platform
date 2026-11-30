@@ -6,8 +6,8 @@ from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session as DbSession
 
+from app.core.db import DbSession
 from app.core.db.models import (
     AcceptedRisk,
     AiFixRun,

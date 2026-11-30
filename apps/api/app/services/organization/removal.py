@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from sqlalchemy import delete, select, update
-from sqlalchemy.orm import Session as DbSession
 
 from app.core.auth.crypto import Sealer
+from app.core.db import DbSession
 from app.core.db.models import (
     ApiToken,
     ApiTokenClient,

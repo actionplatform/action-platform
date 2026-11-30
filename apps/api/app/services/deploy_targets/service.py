@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy.orm import Session as DbSession
-
 from action_platform.core import module
 from action_platform.core.config import target_defaults
 from action_platform.core.exception import ConfigError, TemplateError
@@ -20,6 +18,7 @@ from action_platform.core.target_edit import (
 from action_platform.core.targets import EMBEDDED_EXECUTORS, TargetSpec, parse_targets
 from action_platform.plugins import registry
 from action_platform.providers.deploy import BUILTIN_DEPLOY_TARGETS
+from app.core.db import DbSession
 from app.core.db.models import App
 from app.core.errors import Invalid, NotFound
 from app.repositories.configuration.config_store import ConfigStore

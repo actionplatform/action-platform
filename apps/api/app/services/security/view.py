@@ -12,10 +12,10 @@ from functools import cmp_to_key
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.vulnerabilities.advisory import LEVELS
 from action_platform.core.vulnerabilities.packages import compare
+from app.core.db import DbSession
 from app.core.db.models import (
     AcceptedRisk,
     App,
