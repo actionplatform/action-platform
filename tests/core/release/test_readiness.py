@@ -5,6 +5,7 @@ from action_platform.abc import DeployTarget
 from action_platform.core.config import Config
 from action_platform.core.context import Check, Context, DeployResult
 from action_platform.core.exception import DeployError, ProviderError
+from action_platform.core.language_runtime import RuntimeVersion
 from action_platform.core.release.deploy import Deployer
 from action_platform.core.release.readiness import Readiness
 from action_platform.core.remote_view import HostView
@@ -35,6 +36,12 @@ class Speaking(DeployTarget):
             raise DeployError(self.error)
 
         return list(self.checks)
+
+
+class Pinned(Speaking):
+    @classmethod
+    def runtimes(cls, language: str) -> list[RuntimeVersion] | None:
+        return [RuntimeVersion("python3.12", "python", "Python 3.12")]
 
 
 class ReadinessTest(TempCase):
@@ -100,6 +107,27 @@ class ReadinessTest(TempCase):
         self.assertFalse(checks["lockfile.package.json"].ok)
         self.assertFalse(checks["lockfile.package.json"].blocking)
         self.assertTrue(checks["manifest.package.json"].ok)
+
+    def test_the_runtime_is_checked_against_the_target_and_the_repository(self):
+        (self.repo / ".python-version").write_text("3.13\n", encoding="utf-8")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "chore: python")
+        git(self.repo, "tag", "v1.3.0")
+        readiness = self.readiness(Pinned())
+        readiness.config.language = "python"
+        readiness.config.runtime = "python3.12"
+
+        checks = self.by_id(readiness.check("dev", version="1.3.0"))
+
+        self.assertTrue(checks["runtime.supported"].ok)
+        self.assertTrue(checks["runtime.declared"].blocking)
+        self.assertEqual(checks["runtime.declared"].target, "fake")
+        self.assertEqual(checks["runtime.declared"].level, "static")
+
+    def test_no_runtime_setting_adds_no_check(self):
+        checks = self.by_id(self.readiness(Pinned()).check("prod", version="1.2.3"))
+
+        self.assertFalse([k for k in checks if k.startswith("runtime.")])
 
     def test_an_unknown_release_stops_at_the_tag(self):
         checks = self.readiness(Speaking()).check("prod", version="9.9.9")
