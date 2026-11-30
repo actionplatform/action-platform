@@ -248,6 +248,14 @@ A request opens on its own page, `/approvals/<id>` — the link the approval e-m
 
 A deploy that waits for an approval opens its deployment page with **Waiting for approval** and a link to the request.
 
+## Policies
+
+Under **Governance**. **Applies to** picks the organization's policy (every project without its own) or one project. A project that follows the organization's policy gets its own on its first save; **Delete override** (confirmed on the page) sends it back to the organization's.
+
+One row per action — deploy to critical, to high and medium, and to test and low scopes, rollback, release, merge to the default branch, team membership changes, app settings changes — each with a switch, its approvers as chips (the team roles `maintainer`, `deployer`, `developer` and named members, added from **Add approver** and removed with the cross), the approvals it needs (1 to 3), how long a request stays open, and who it resolves to on each project that follows the policy, with the warnings: no approver selected, a role nobody in the team holds, a named member outside the team, more approvals needed than people, a project with no team escalating to the owners and admins. Release, merge, team membership and app settings are marked **Not enforced yet** and cannot be switched on: the platform does not hold those actions for an approval yet.
+
+**Rules**: e-mail the approvers when a request opens, and the requester cannot approve their own request unless they are its only approver; the escalation rule is stated below them. A change shows **Unsaved changes** and its preview is recomputed on the page from the team and the escalation the preview returned; **Save** applies it to new requests (open ones keep the policy they opened with), **Discard** goes back. Without the right to change the policy (owners and admins for the organization's, managing the project for a project's) the page is read only. See [approvals](concept_approvals.md).
+
 ## Calendar
 
 Under **Governance** in the sidebar. A month, Monday first, in the organization's time zone (Settings → General → **Time zone**), with previous, next and **Today**:

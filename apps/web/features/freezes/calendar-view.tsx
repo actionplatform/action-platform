@@ -4,6 +4,7 @@ import { AlertCircle, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { type ReactNode, useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import type { CalendarDay, CalendarMonth, FreezeRow } from "@/lib/v1";
 import { loadCalendar, switchFreeze } from "./actions";
@@ -203,14 +204,6 @@ function FilterChip({ on, onClick, children }: { on: boolean; onClick: () => voi
   return (
     <button type="button" aria-pressed={on} onClick={onClick} className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground", on ? "border-foreground bg-primary text-primary-foreground" : "border-border text-secondary hover:text-foreground")}>
       {children}
-    </button>
-  );
-}
-
-function Switch({ on, label, disabled, busy, onClick }: { on: boolean; label: string; disabled: boolean; busy: boolean; onClick: () => void }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} aria-busy={busy || undefined} disabled={disabled} onClick={onClick} className={cn("relative h-6 w-10 shrink-0 rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground disabled:cursor-not-allowed disabled:opacity-50", on ? "border-foreground bg-primary" : "border-border-hover bg-surface-hover")}>
-      <span aria-hidden className={cn("absolute top-[3px] size-4 rounded-full transition-all", on ? "left-[19px] bg-primary-foreground" : "left-[3px] bg-muted-foreground")} />
     </button>
   );
 }
