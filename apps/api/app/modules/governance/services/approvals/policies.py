@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from action_platform.core.scopes import CRITICALITIES
 from app.core.db import DbSession
 from app.core.db.models import Project, User
-from app.core.errors import Invalid, NotFound
+from app.core.errors import Invalid, NotFound, Unprocessable
 from app.core.shared import people
 from app.modules.governance.models import ApprovalPolicy, ApprovalPolicySet
 from app.modules.governance.repositories.approvals import PeopleReads, PolicyStore
@@ -19,6 +20,7 @@ from app.modules.governance.services.approvals.catalog import (
     BY_ID,
     MAX_EXPIRES_HOURS,
     MAX_REQUIRED,
+    expires_hours,
 )
 from app.modules.governance.services.approvals.resolver import (
     Person,
@@ -29,11 +31,12 @@ from app.modules.governance.services.approvals.resolver import (
 
 DEFAULT_RULES = {"email_approvers": True, "no_self_approval": True}
 DEFAULT_ROLES = ("maintainer",)
+DEPLOY_KINDS = ("deploy", "rollback")
 
 
 @dataclass(frozen=True)
 class Effective:
-    """The policy that applies: `project`, `organization` or `default` (nothing saved), its rules and one row per action."""
+    """The policy that applies: `project`, `organization` or `default` (nothing saved), its rules and one row per action. A project's override is merged with the organization's policy, the stricter value of each field winning: `limits` holds every expiry a request must respect."""
 
     source: str
     email_approvers: bool
@@ -41,17 +44,23 @@ class Effective:
     rows: dict[str, tuple[Rule, int | None]]
     updated_at: datetime | None = None
     updated_by: str | None = None
+    limits: dict[str, tuple[int | None, ...]] = field(default_factory=dict)
 
     def rule(self, action: str) -> Rule:
         return self.rows[action][0]
 
     def expires_hours(self, action: str) -> int | None:
-        return self.rows[action][1]
+        """The shortest expiry a saved layer sets, None when none sets one (the action's default)."""
+        chosen = [h for h in self.expiries(action) if h is not None]
+
+        return min(chosen) if chosen else None
+
+    def expiries(self, action: str) -> tuple[int | None, ...]:
+        return self.limits.get(action) or (self.rows[action][1],)
 
     def snapshot(self, action: str) -> dict[str, Any]:
         rule = self.rule(action)
-
-        return {
+        found = {
             "source": self.source,
             "action": action,
             "enabled": rule.enabled,
@@ -61,6 +70,99 @@ class Effective:
             "email_approvers": self.email_approvers,
             "no_self_approval": self.no_self_approval,
         }
+
+        if rule.within is not None:
+            found["organization"] = {
+                "roles": list(rule.within.roles),
+                "member_ids": list(rule.within.member_ids),
+            }
+
+        return found
+
+
+def merged(organization: Effective, own: Effective) -> Effective:
+    """A project's override over the organization's policy, the stricter value of each field winning: an action on in either is on, the higher number of approvals, both expiries, either rule; approvers are the override's that the organization's row also resolves to, or the organization's alone when the override leaves the action off."""
+    rows: dict[str, tuple[Rule, int | None]] = {}
+    limits: dict[str, tuple[int | None, ...]] = {}
+
+    for action in ACTION_IDS:
+        org, org_hours = organization.rows[action]
+        mine, my_hours = own.rows[action]
+
+        if not org.enabled:
+            rows[action], limits[action] = (mine, my_hours), (my_hours,)
+        elif not mine.enabled:
+            rows[action], limits[action] = (org, org_hours), (org_hours,)
+        else:
+            rows[action] = (
+                Rule(
+                    True,
+                    max(org.required, mine.required),
+                    mine.roles,
+                    mine.member_ids,
+                    org,
+                ),
+                my_hours,
+            )
+            limits[action] = (my_hours, org_hours)
+
+    return Effective(
+        "project",
+        organization.email_approvers or own.email_approvers,
+        organization.no_self_approval or own.no_self_approval,
+        rows,
+        own.updated_at,
+        own.updated_by,
+        limits,
+    )
+
+
+def relaxing(
+    action: str,
+    organization: Rule,
+    hours: int | None,
+    row: dict[str, Any],
+    roster: dict[str, str],
+) -> list[str]:
+    """The fields of an override's `row` for `action` that would relax the organization's row: off where it is on, fewer approvals, a longer expiry on any scope, a role it does not name, or a member who is neither named by it nor holds one of its roles in the project's team (`roster`)."""
+    if not organization.enabled:
+        return []
+
+    if not row["enabled"]:
+        return [f"{action}.enabled: the organization's policy holds it"]
+
+    found = []
+
+    if row["required"] < organization.required:
+        found.append(f"{action}.required: at least {organization.required} approvals")
+
+    criticalities = CRITICALITIES if BY_ID[action].kind in DEPLOY_KINDS else (None,)
+
+    if any(
+        expires_hours(action, c, row["expires_hours"]) > expires_hours(action, c, hours)
+        for c in criticalities
+    ):
+        found.append(f"{action}.expires_hours: no longer than the organization's")
+
+    roles = [r for r in row["roles"] if r not in organization.roles]
+
+    if roles:
+        found.append(
+            f"{action}.roles: {', '.join(roles)} is not an approver role of the organization's policy"
+        )
+
+    members = [
+        m
+        for m in row["member_ids"]
+        if m not in organization.member_ids and roster.get(m) not in organization.roles
+    ]
+
+    if members:
+        found.append(
+            f"{action}.member_ids: {', '.join(members)} is not an approver of the organization's policy"
+        )
+
+    return found
 
 
 def default_rule() -> Rule:
@@ -74,16 +176,26 @@ class PolicyService:
         self.people = PeopleReads(db)
 
     def effective(self, organization_id: str, project_id: str | None) -> Effective:
-        """The project's own policy when it has one, else the organization's, else the defaults (nothing held); an action missing from a saved set takes its default."""
+        """The organization's policy, else the defaults (nothing held); for a project with its own, that one merged with the organization's, the stricter value of each field winning. An action missing from a saved set takes its default."""
+        organization = self._of(
+            self.store.policy_set(organization_id, None), "organization"
+        )
         found = (
             self.store.policy_set(organization_id, project_id) if project_id else None
         )
-        source = "project"
 
         if found is None:
-            found = self.store.policy_set(organization_id, None)
-            source = "organization"
+            return organization
 
+        return merged(organization, self._of(found, "project"))
+
+    def own(self, organization_id: str, project_id: str) -> Effective | None:
+        """A project's override as saved, before the organization's policy hardens it."""
+        found = self.store.policy_set(organization_id, project_id)
+
+        return self._of(found, "project") if found is not None else None
+
+    def _of(self, found: ApprovalPolicySet | None, source: str) -> Effective:
         if found is None:
             return Effective(
                 "default",
@@ -118,18 +230,14 @@ class PolicyService:
         )
 
     def view(self, organization_id: str, project_id: str | None) -> dict[str, Any]:
-        """The policy shown for the organization (`project_id` None) or for one project, with whether that project keeps its own."""
+        """The policy shown for the organization (`project_id` None) or for one project: what applies there, with whether that project keeps its own, the organization's policy it can only harden, and the fields of its saved override that would relax it and so do not apply."""
         policy = self.effective(organization_id, project_id)
         editor = self.people.users({policy.updated_by} if policy.updated_by else set())
-
-        return {
+        found = {
             "project_id": project_id,
             "source": policy.source,
             "overridden": policy.source == "project",
-            "rules": {
-                "email_approvers": policy.email_approvers,
-                "no_self_approval": policy.no_self_approval,
-            },
+            "rules": self._rules(policy),
             "actions": [
                 {
                     "action": a.id,
@@ -137,17 +245,77 @@ class PolicyService:
                     "label": a.label,
                     "hint": a.hint,
                     "enforced": a.enforced,
-                    "enabled": policy.rule(a.id).enabled,
-                    "required": policy.rule(a.id).required,
-                    "roles": list(policy.rule(a.id).roles),
-                    "member_ids": list(policy.rule(a.id).member_ids),
-                    "expires_hours": policy.expires_hours(a.id),
+                    **self._shown(policy, a.id),
                     "default_expires_hours": a.expires_hours,
                 }
                 for a in ACTIONS
             ],
             "updated_at": policy.updated_at,
             "updated_by": people.label(editor.get(policy.updated_by or "")),
+            "organization": None,
+            "ineffective": [],
+        }
+
+        if project_id is None:
+            return found
+
+        organization = self.effective(organization_id, None)
+        own = self.own(organization_id, project_id)
+        project = self.people.project(project_id)
+        roster = (
+            {user.id: role for user, role in self.people.roster(project.team_id)}
+            if project is not None and project.team_id
+            else {}
+        )
+
+        return {
+            **found,
+            "organization": {
+                "rules": self._rules(organization),
+                "actions": [
+                    {"action": a, **self._shown(organization, a)} for a in ACTION_IDS
+                ],
+            },
+            "ineffective": [
+                *(
+                    f"rules.{name}"
+                    for name in ("no_self_approval", "email_approvers")
+                    if own is not None
+                    and getattr(organization, name)
+                    and not getattr(own, name)
+                ),
+                *(
+                    field.split(":")[0]
+                    for a in ACTION_IDS
+                    if own is not None
+                    for field in relaxing(
+                        a,
+                        organization.rule(a),
+                        organization.expires_hours(a),
+                        self._shown(own, a),
+                        roster,
+                    )
+                ),
+            ],
+        }
+
+    @staticmethod
+    def _rules(policy: Effective) -> dict[str, bool]:
+        return {
+            "email_approvers": policy.email_approvers,
+            "no_self_approval": policy.no_self_approval,
+        }
+
+    @staticmethod
+    def _shown(policy: Effective, action: str) -> dict[str, Any]:
+        rule = policy.rule(action)
+
+        return {
+            "enabled": rule.enabled,
+            "required": rule.required,
+            "roles": list(rule.roles),
+            "member_ids": list(rule.member_ids),
+            "expires_hours": policy.expires_hours(action),
         }
 
     def save(
@@ -180,17 +348,58 @@ class PolicyService:
 
             merged[action] = self._checked(organization_id, project, action, row)
 
+        saved_rules = {
+            "email_approvers": current.email_approvers,
+            "no_self_approval": current.no_self_approval,
+            **(rules or {}),
+        }
+
+        if project is not None:
+            self._hardens(
+                organization_id,
+                project,
+                saved_rules,
+                {str(r.get("action")): merged[str(r.get("action"))] for r in actions},
+            )
+
         return self.store.save(
-            organization_id,
-            project_id,
-            {
-                "email_approvers": current.email_approvers,
-                "no_self_approval": current.no_self_approval,
-                **(rules or {}),
-            },
-            merged,
-            user_id,
+            organization_id, project_id, saved_rules, merged, user_id
         )
+
+    def _hardens(
+        self,
+        organization_id: str,
+        project: Project,
+        rules: dict[str, bool],
+        actions: dict[str, dict[str, Any]],
+    ) -> None:
+        """A project's override only hardens the organization's policy: 422 naming each field that would relax it."""
+        organization = self.effective(organization_id, None)
+        relaxed = [
+            f"rules.{name}: the organization's policy has it on"
+            for name in ("no_self_approval", "email_approvers")
+            if getattr(organization, name) and not rules.get(name)
+        ]
+        roster = (
+            {user.id: role for user, role in self.people.roster(project.team_id)}
+            if project.team_id
+            else {}
+        )
+
+        for action, row in actions.items():
+            relaxed += relaxing(
+                action,
+                organization.rule(action),
+                organization.expires_hours(action),
+                row,
+                roster,
+            )
+
+        if relaxed:
+            raise Unprocessable(
+                "a project's policy can only harden the organization's: "
+                + "; ".join(relaxed)
+            )
 
     def _checked(
         self,

@@ -44,8 +44,24 @@ class PolicyAction(BaseModel):
     default_expires_hours: int
 
 
+class FloorAction(BaseModel):
+    action: ApprovalAction
+    enabled: bool
+    required: int
+    roles: list[ApproverRole]
+    member_ids: list[str]
+    expires_hours: int | None
+
+
+class PolicyFloor(BaseModel):
+    """The organization's policy a project's override can only harden."""
+
+    rules: ApprovalRules
+    actions: list[FloorAction]
+
+
 class ApprovalPolicies(BaseModel):
-    """The policy that applies to the organization (`project_id` null) or to one project: its own (`source` project), the organization's, or the defaults when nothing is saved."""
+    """The policy that applies to the organization (`project_id` null) or to one project: the organization's, the defaults when nothing is saved, or (`source` project) the project's own merged with the organization's, the stricter value of each field winning. For a project, `organization` is the policy it can only harden and `ineffective` names the fields of its saved override that would relax it, which do not apply."""
 
     project_id: str | None
     source: PolicySource
@@ -55,6 +71,8 @@ class ApprovalPolicies(BaseModel):
     updated_at: UtcDateTime | None
     updated_by: str | None
     can_edit: bool
+    organization: PolicyFloor | None = None
+    ineffective: list[str] = []
 
 
 class PolicyActionChange(BaseModel):
@@ -87,6 +105,7 @@ class PreviewWarning(BaseModel):
         "required_exceeds",
         "escalated",
         "no_people",
+        "outside_organization",
     ]
     message: str
     role: str | None = None

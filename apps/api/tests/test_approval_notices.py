@@ -96,13 +96,12 @@ class OpenedTest(NoticeCase):
         self.assertIsNotNone(self.request(id, self.bea)["emailed_at"])
 
     def test_the_policy_can_keep_approvers_off_email(self):
-        from app.core.db.models import Project
         from app.modules.governance.services.approvals import PolicyService
 
         with self.app.state.db.session() as s:
             PolicyService(s).save(
                 self.org["id"],
-                s.get(Project, "p1"),
+                None,
                 {"email_approvers": False, "no_self_approval": True},
                 [
                     {

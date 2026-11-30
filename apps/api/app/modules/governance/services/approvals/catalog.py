@@ -105,12 +105,16 @@ def deploy_action(criticality: str, rollback: bool = False) -> str:
     return "deploy_test_low"
 
 
-def expires_hours(action: str, criticality: str | None, chosen: int | None) -> int:
-    """How long a request stays open: the policy's choice, else 24 h on a critical or high scope and the action's default otherwise."""
-    if chosen:
-        return chosen
-
+def default_hours(action: str, criticality: str | None) -> int:
+    """24 h on a critical or high scope for a deploy or rollback, the action's default otherwise."""
     if BY_ID[action].kind in ("deploy", "rollback") and criticality in SHORT_LIVED:
         return DAY
 
     return BY_ID[action].expires_hours
+
+
+def expires_hours(action: str, criticality: str | None, *chosen: int | None) -> int:
+    """How long a request stays open: the shortest of what each policy layer chose, a layer choosing nothing counting as the default."""
+    default = default_hours(action, criticality)
+
+    return min([c or default for c in chosen] or [default])
