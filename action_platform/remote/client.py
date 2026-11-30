@@ -30,6 +30,7 @@ from action_platform.remote.resources import (
     AdoptionAPI,
     AiAPI,
     AiFixAPI,
+    ApprovalsAPI,
     AppsAPI,
     ChangeRunsAPI,
     CiAPI,
@@ -38,6 +39,7 @@ from action_platform.remote.resources import (
     DeployAPI,
     DirectoryAPI,
     FlowAPI,
+    FreezesAPI,
     GithubAPI,
     InsightsAPI,
     JobsAPI,
@@ -122,6 +124,9 @@ def _request(
             payload = {"detail": raw.decode(errors="replace") or e.reason}
         if not isinstance(payload, dict):
             payload = {"detail": str(payload)}
+        coded = payload.get("detail")
+        if isinstance(coded, dict):
+            payload = {"detail": coded.get("detail"), "error": coded.get("code")}
         detail = redact(
             str(
                 payload.get("detail")
@@ -160,6 +165,8 @@ class Remote(
     AccessAPI,
     GithubAPI,
     JobsAPI,
+    ApprovalsAPI,
+    FreezesAPI,
 ):
     """The hosted platform as seen from one client. `client` names the program driving these calls (an MCP client such as Claude Code, Codex or Cursor; the CLI otherwise) so the platform can show which apps use a token."""
 

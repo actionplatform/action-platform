@@ -72,8 +72,8 @@ def register(mcp: Any, remote: Remote) -> None:
         name: ScopeName,
         criticality: Criticality | None = None,
         kind: ScopeKind | None = None,
-    ) -> schemas.Scopes:
-        """Change a scope's criticality or kind; what is not given stays. Changing the criticality needs project.manage, the kind alone app.release. Raising the criticality narrows what the scope takes (medium and above refuse candidates). Show the change and ask first."""
+    ) -> schemas.Scopes | schemas.ApprovalHeld:
+        """Change a scope's criticality or kind; what is not given stays. Changing the criticality needs project.manage, the kind alone app.release. Raising the criticality narrows what the scope takes (medium and above refuse candidates). Show the change and ask first. When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (list_approvals, decide_approval)."""
         project, app = app_in_project(remote, id)
         organization = org_of(project)
         current = next(
@@ -101,8 +101,10 @@ def register(mcp: Any, remote: Remote) -> None:
         )
 
     @tool(mcp, annotations=DESTRUCTIVE)
-    def delete_scope(id: AppId, name: ScopeName) -> schemas.Scopes:
-        """Delete a scope, so deploy no longer accepts it; refused while a deploy to it is running. Needs project.manage. Ask first."""
+    def delete_scope(
+        id: AppId, name: ScopeName
+    ) -> schemas.Scopes | schemas.ApprovalHeld:
+        """Delete a scope, so deploy no longer accepts it; refused while a deploy to it is running. Needs project.manage. Ask first. When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (list_approvals, decide_approval)."""
         project, app = app_in_project(remote, id)
 
         return remote.delete_scope(project.id, app.id, name, org_of(project))
@@ -168,8 +170,8 @@ def register(mcp: Any, remote: Remote) -> None:
             ScopeKind | None,
             Field(description="Default: the kind of the app's project type"),
         ] = None,
-    ) -> schemas.Scopes:
-        """Create a scope for the app (needs project.manage). Show the user what will exist before calling."""
+    ) -> schemas.Scopes | schemas.ApprovalHeld:
+        """Create a scope for the app (needs project.manage). Show the user what will exist before calling. When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (list_approvals, decide_approval)."""
         project, app = app_in_project(remote, id)
         body = {"name": name, "criticality": criticality}
 
@@ -201,7 +203,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = False,
     ) -> list[schemas.DeployResult] | schemas.JobQueued:
-        """Ship a release to one of the app's scopes. Defaults to preflight; call again with dry_run=false to deploy. Cut the release first (`release`) when none exists; the scope's criticality decides whether the release may go there, and, when `version` is given, a release whose readiness for the scope is blocked is refused (release_readiness says why). A deploy always runs as a job on the platform's worker: without background the tool follows it and answers with the results, or with the job id when it still runs after 15 minutes; with background=true it answers with the job id at once. Follow a job with job_logs and job_status."""
+        """Ship a release to one of the app's scopes. Defaults to preflight; call again with dry_run=false to deploy. Cut the release first (`release`) when none exists; the scope's criticality decides whether the release may go there, and, when `version` is given, a release whose readiness for the scope is blocked is refused (release_readiness says why). A deploy always runs as a job on the platform's worker: without background the tool follows it and answers with the results, or with the job id when it still runs after 15 minutes; with background=true it answers with the job id at once. When the scope's approval policy holds the deploy, it answers at once with the job, `approval` and `message` (waiting for approval: <id>): nothing ships until the people the policy names approve it (list_approvals, decide_approval). Follow a job with job_logs and job_status."""
         if background and not dry_run:
             return remote.deploy_later(id, stage, version)
 
@@ -231,7 +233,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = False,
     ) -> list[schemas.DeployResult] | schemas.JobQueued:
-        """Return one deploy target in one scope to an earlier release: a deploy of that existing tag to that target alone, so the other targets of the scope keep what they run. It goes through the platform's deploy path, so it needs what a deploy needs (app.release and a release-scoped token), is refused when the release's readiness for the scope is blocked or the scope's criticality refuses it, runs as a job on the worker and is recorded and audited like any deploy. Defaults to preflight; show it, then call again with dry_run=false. Follow a job with job_status and job_logs."""
+        """Return one deploy target in one scope to an earlier release: a deploy of that existing tag to that target alone, so the other targets of the scope keep what they run. It goes through the platform's deploy path, so it needs what a deploy needs (app.release and a release-scoped token), is refused when the release's readiness for the scope is blocked or the scope's criticality refuses it, runs as a job on the worker and is recorded and audited like any deploy. When the organization's rollback policy holds it, it answers with `approval` (waiting for approval: <id>) and ships once approved. Defaults to preflight; show it, then call again with dry_run=false. Follow a job with job_status and job_logs."""
         if version is None:
             project, app = app_in_project(remote, id)
             version = previous_release(

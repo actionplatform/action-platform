@@ -10,7 +10,10 @@ import { Select } from "@/components/ui/select";
 import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { Cell, DataTable, Inline, type PageState } from "@/components/ui/data-table";
+import { HeldNotice } from "@/components/ui/held-notice";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
+import type { HeldResult } from "@/lib/held";
+import type { Held } from "@/lib/types";
 import { addMemberToTeam, changeTeamRole, editTeam, removeMemberFromTeam, removeTeam, setProjectTeam } from "./teams-actions";
 import { EmailCell } from "./email-cell";
 import { type RoleOption, TeamRoleSelect } from "./team-role-select";
@@ -35,11 +38,21 @@ function MembersPanel({ team, members, paging, candidates, roles, canManage }: {
   const [role, setRole] = useState("developer");
   const [userId, setUserId] = useState(candidates[0]?.userId ?? "");
   const [error, setError] = useState<string | null>(null);
+  const [held, setHeld] = useState<Held | null>(null);
   const [pending, start] = useTransition();
+  const act = (call: () => Promise<HeldResult>, done?: () => void) => start(async () => {
+    setError(null);
+    setHeld(null);
+    const r = await call();
+    if (!r.ok) { setError(r.error); return; }
+    if ("held" in r) setHeld(r.held);
+    done?.();
+  });
 
   return (
     <div className="space-y-3">
       {error && <div className="rounded-md border border-border px-3 py-2 text-[13px] text-secondary">{error}</div>}
+      {held && <HeldNotice held={held} />}
       <DataTable
         title="Members"
         rows={members}
@@ -52,8 +65,8 @@ function MembersPanel({ team, members, paging, candidates, roles, canManage }: {
         columns={[
           { key: "name", label: "Member", width: 30, render: (m) => <Inline><span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border text-[11px] font-semibold uppercase">{m.name.slice(0, 2)}</span><Cell className="font-medium">{m.name}</Cell></Inline> },
           ...(members.some((m) => m.email) ? [{ key: "email", label: "Email", width: 30, hideBelow: "md" as const, render: (m: Member) => <EmailCell email={m.email} /> }] : []),
-          { key: "role", label: "Team role", width: 25, render: (m) => <TeamRoleSelect subject={m.name} value={m.role} roles={roles} disabled={!canManage || pending} onChange={(v) => start(async () => { setError(null); const r = await changeTeamRole(team.id, m.id, v); if (!r.ok) setError(r.error); })} /> },
-          { key: "actions", label: "Actions", width: 15, actions: true, render: (m) => canManage ? <button type="button" title="Remove from team" aria-label={`Remove ${m.name} from team`} disabled={pending} onClick={() => start(async () => { setError(null); const r = await removeMemberFromTeam(team.id, m.id); if (!r.ok) setError(r.error); })} className={buttonVariants({ variant: "ghost", size: "icon" })}><UserMinus className="size-4" strokeWidth={1.75} /></button> : null },
+          { key: "role", label: "Team role", width: 25, render: (m) => <TeamRoleSelect subject={m.name} value={m.role} roles={roles} disabled={!canManage || pending} onChange={(v) => act(() => changeTeamRole(team.id, m.id, v))} /> },
+          { key: "actions", label: "Actions", width: 15, actions: true, render: (m) => canManage ? <button type="button" title="Remove from team" aria-label={`Remove ${m.name} from team`} disabled={pending} onClick={() => act(() => removeMemberFromTeam(team.id, m.id))} className={buttonVariants({ variant: "ghost", size: "icon" })}><UserMinus className="size-4" strokeWidth={1.75} /></button> : null },
         ]}
       />
       <Dialog
@@ -61,7 +74,7 @@ function MembersPanel({ team, members, paging, candidates, roles, canManage }: {
         onClose={() => !pending && setAdding(false)}
         title="Add member"
         description="Only organization members can join a team. Invite people under Team → Members."
-        footer={<><Button variant="ghost" onClick={() => setAdding(false)} disabled={pending}>Cancel</Button><Button disabled={pending || !userId} onClick={() => start(async () => { setError(null); const r = await addMemberToTeam(team.id, userId, role); if (r.ok) setAdding(false); else setError(r.error); })}>{pending ? "Adding…" : "Add"}</Button></>}
+        footer={<><Button variant="ghost" onClick={() => setAdding(false)} disabled={pending}>Cancel</Button><Button disabled={pending || !userId} onClick={() => act(() => addMemberToTeam(team.id, userId, role), () => setAdding(false))}>{pending ? "Adding…" : "Add"}</Button></>}
       >
         <label className="block text-sm"><span className="mb-1 block text-xs text-secondary">Member</span>
           <Select autoFocus value={userId} onChange={setUserId} options={candidates.map((c) => ({ value: c.userId, label: c.name, hint: c.email ?? undefined }))} />
@@ -78,12 +91,22 @@ function ProjectsPanel({ team, projects, candidates, canAssign, canUnassign }: {
   const [adding, setAdding] = useState(false);
   const [projectId, setProjectId] = useState(candidates[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
+  const [held, setHeld] = useState<Held | null>(null);
   const [pending, start] = useTransition();
   const chosen = candidates.find((c) => c.id === projectId);
+  const assign = (id: string, on: boolean, done?: () => void) => start(async () => {
+    setError(null);
+    setHeld(null);
+    const r = await setProjectTeam(team.id, id, on);
+    if (!r.ok) { setError(r.error); return; }
+    if ("held" in r) setHeld(r.held);
+    done?.();
+  });
 
   return (
     <div className="space-y-3">
       {error && <div className="rounded-md border border-border px-3 py-2 text-[13px] text-secondary">{error}</div>}
+      {held && <HeldNotice held={held} />}
       <DataTable
         title="Projects"
         rows={projects}
@@ -94,7 +117,7 @@ function ProjectsPanel({ team, projects, candidates, canAssign, canUnassign }: {
         columns={[
           { key: "name", label: "Project", width: 45, render: (p) => <Inline><FolderGit2 className="size-4 shrink-0 text-secondary" strokeWidth={1.75} /><Link href={`/projects/${p.id}`} className="truncate font-medium hover:underline underline-offset-4" title={p.name}>{p.name}</Link></Inline> },
           { key: "slug", label: "Slug", width: 40, hideBelow: "md", render: (p) => <Cell mono muted>{p.slug}</Cell> },
-          { key: "actions", label: "Actions", width: 15, actions: true, render: (p) => <span className="inline-flex items-center gap-1"><Link href={`/projects/${p.id}`} title="Open project" aria-label={`Open ${p.name}`} className={buttonVariants({ variant: "ghost", size: "icon" })}><ArrowUpRight className="size-4" strokeWidth={1.75} /></Link>{canUnassign && <button type="button" title="Unassign" aria-label={`Unassign ${p.name}`} disabled={pending} onClick={() => start(async () => { setError(null); const r = await setProjectTeam(team.id, p.id, false); if (!r.ok) setError(r.error); })} className={buttonVariants({ variant: "ghost", size: "icon" })}><X className="size-4" strokeWidth={1.75} /></button>}</span> },
+          { key: "actions", label: "Actions", width: 15, actions: true, render: (p) => <span className="inline-flex items-center gap-1"><Link href={`/projects/${p.id}`} title="Open project" aria-label={`Open ${p.name}`} className={buttonVariants({ variant: "ghost", size: "icon" })}><ArrowUpRight className="size-4" strokeWidth={1.75} /></Link>{canUnassign && <button type="button" title="Unassign" aria-label={`Unassign ${p.name}`} disabled={pending} onClick={() => assign(p.id, false)} className={buttonVariants({ variant: "ghost", size: "icon" })}><X className="size-4" strokeWidth={1.75} /></button>}</span> },
         ]}
       />
       <Dialog
@@ -102,7 +125,7 @@ function ProjectsPanel({ team, projects, candidates, canAssign, canUnassign }: {
         onClose={() => !pending && setAdding(false)}
         title="Assign project"
         description="Moves the project under this team."
-        footer={<><Button variant="ghost" onClick={() => setAdding(false)} disabled={pending}>Cancel</Button><Button disabled={pending || !projectId} onClick={() => start(async () => { setError(null); const r = await setProjectTeam(team.id, projectId, true); if (r.ok) setAdding(false); else setError(r.error); })}>{pending ? "Assigning…" : "Assign"}</Button></>}
+        footer={<><Button variant="ghost" onClick={() => setAdding(false)} disabled={pending}>Cancel</Button><Button disabled={pending || !projectId} onClick={() => assign(projectId, true, () => setAdding(false))}>{pending ? "Assigning…" : "Assign"}</Button></>}
       >
         <div className="space-y-2">
           <label className="block text-sm"><span className="mb-1 block text-xs text-secondary">Project</span>

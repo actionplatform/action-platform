@@ -5,15 +5,24 @@ from typing import Annotated
 from fastapi import Depends, Header, Query, Request
 from sqlalchemy.orm import Session as DbSession
 
-from app.api.dependencies.access import get_caller, org_of, requested_org
+from app.api.dependencies.access import (
+    config_guard,
+    get_caller,
+    org_of,
+    requested_org,
+)
+from app.api.dependencies.held import get_held_changes
 from app.api.dependencies.services import (
     DeploymentsOf,
     NameMigrationsOf,
     get_ai_fix,
     get_ai_settings,
     get_app_service,
+    get_approval_policies,
+    get_approval_requests,
     get_auth,
     get_back_merge,
+    get_calendar,
     get_change_runs,
     get_ci,
     get_ci_activity,
@@ -27,6 +36,7 @@ from app.api.dependencies.services import (
     get_deployments,
     get_deployments_of,
     get_flow,
+    get_freezes,
     get_git_state,
     get_host_providers,
     get_import_gateway,
@@ -59,13 +69,15 @@ from app.services.activity.flow import FlowService
 from app.services.activity.imports import ImportPages
 from app.services.ai import AiSettingsService
 from app.services.ai_fix import AiFix
+from app.services.approvals import ApprovalRequests, HeldChanges, PolicyService
 from app.services.auth.service import AuthService
 from app.services.ci import CiActivity, CiService, Pipelines
 from app.services.configuration.change_runs import ChangeRunService
 from app.services.configuration.commit import CommitService
-from app.services.configuration.service import ConfigurationService
+from app.services.configuration.service import ConfigGuard, ConfigurationService
 from app.services.deploy_targets import DeployTargetsService, RuntimeService
 from app.services.deployments import DeploymentRecords, DeploymentsService
+from app.services.freezes import CalendarService, FreezesService
 from app.services.integrations.connections import ConnectionProviders
 from app.services.integrations.hosts import HostProviders, OAuthState
 from app.services.integrations.hosts.directory import IntegrationsDirectory
@@ -87,6 +99,7 @@ from app.services.workspace.snapshot import SnapshotService
 from app.services.workspace.state import GitStateService
 
 CallerDep = Annotated[Caller, Depends(get_caller)]
+ConfigGuardDep = Annotated[ConfigGuard | None, Depends(config_guard)]
 DbDep = Annotated[DbSession, Depends(get_db)]
 InvitationSenderDep = Annotated[InvitationSender, Depends(get_invitation_sender)]
 OrganizationDirectoryDep = Annotated[
@@ -94,6 +107,11 @@ OrganizationDirectoryDep = Annotated[
 ]
 ProjectDirectoryDep = Annotated[ProjectDirectory, Depends(get_project_directory)]
 ScopesDep = Annotated[ScopesService, Depends(get_scopes)]
+FreezesDep = Annotated[FreezesService, Depends(get_freezes)]
+ApprovalPoliciesDep = Annotated[PolicyService, Depends(get_approval_policies)]
+ApprovalRequestsDep = Annotated[ApprovalRequests, Depends(get_approval_requests)]
+HeldChangesDep = Annotated[HeldChanges, Depends(get_held_changes)]
+CalendarDep = Annotated[CalendarService, Depends(get_calendar)]
 DeployTargetsDep = Annotated[DeployTargetsService, Depends(get_deploy_targets)]
 ChangeRunsDep = Annotated[ChangeRunService, Depends(get_change_runs)]
 RuntimeDep = Annotated[RuntimeService, Depends(get_runtime)]

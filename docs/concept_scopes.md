@@ -126,7 +126,7 @@ The gate that refuses a deploy already exists — [readiness](concept_deployment
 |---|---|
 | `scope.release-shape` | a candidate aims at `medium`+; never for a stable release or a hotfix |
 
-They show on the release page like every other check, per scope, and the deploy form refuses the same way (`409`, unless the request sets `force`).
+They show on the release page like every other check, per scope, and the deploy form refuses the same way (`409`, unless a maintainer, an admin or an owner sets `force` with a `reason`).
 
 ## Relationship with the stage
 

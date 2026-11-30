@@ -4,6 +4,7 @@ from action_platform.remote.resources.access import AccessAPI
 from action_platform.remote.resources.adoption import AdoptionAPI
 from action_platform.remote.resources.ai import AiAPI
 from action_platform.remote.resources.ai_fix import AiFixAPI
+from action_platform.remote.resources.approvals import ApprovalsAPI
 from action_platform.remote.resources.apps import AppsAPI
 from action_platform.remote.resources.base import Resource
 from action_platform.remote.resources.change_runs import ChangeRunsAPI
@@ -13,6 +14,7 @@ from action_platform.remote.resources.connections import ConnectionsAPI
 from action_platform.remote.resources.deploy import DeployAPI
 from action_platform.remote.resources.directory import DirectoryAPI
 from action_platform.remote.resources.flow import FlowAPI
+from action_platform.remote.resources.freezes import FreezesAPI
 from action_platform.remote.resources.github import GithubAPI
 from action_platform.remote.resources.insights import InsightsAPI
 from action_platform.remote.resources.jobs import JobsAPI
@@ -26,6 +28,7 @@ __all__ = [
     "AdoptionAPI",
     "AiAPI",
     "AiFixAPI",
+    "ApprovalsAPI",
     "AppsAPI",
     "ChangeRunsAPI",
     "CiAPI",
@@ -34,6 +37,7 @@ __all__ = [
     "DeployAPI",
     "DirectoryAPI",
     "FlowAPI",
+    "FreezesAPI",
     "GithubAPI",
     "InsightsAPI",
     "JobsAPI",

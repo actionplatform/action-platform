@@ -21,6 +21,14 @@ from action_platform.remote.schemas.ai import (
     AiTaskUsage,
 )
 from action_platform.remote.schemas.ai_fix import AiFixQueued, AiFixRun
+from action_platform.remote.schemas.approvals import (
+    ApprovalApprover,
+    ApprovalCounts,
+    ApprovalDecision,
+    ApprovalHeld,
+    ApprovalRequest,
+    Approvals,
+)
 from action_platform.remote.schemas.apps import (
     AppAdded,
     AppDetail,
@@ -119,6 +127,7 @@ from action_platform.remote.schemas.flow import (
     ReleaseRow,
     SyncDevelopPreview,
 )
+from action_platform.remote.schemas.freezes import FreezeRow, Freezes
 from action_platform.remote.schemas.insights import Insights
 from action_platform.remote.schemas.jobs import (
     Job,
@@ -306,4 +315,12 @@ __all__ = [
     "LogLine",
     "JobLogs",
     "Version",
+    "FreezeRow",
+    "Freezes",
+    "ApprovalApprover",
+    "ApprovalCounts",
+    "ApprovalHeld",
+    "ApprovalDecision",
+    "ApprovalRequest",
+    "Approvals",
 ]

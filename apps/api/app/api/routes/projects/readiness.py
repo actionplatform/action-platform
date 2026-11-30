@@ -1,10 +1,13 @@
 """Whether a release of an app can reach a stage: what the worker last checked, and a new check on request."""
 
+from typing import Any
+
 from fastapi import APIRouter, Query, Request
 
 from app.api.dependencies import (
     CallerDep,
     DbDep,
+    FreezesDep,
     OrgDep,
     ProjectDirectoryDep,
     QueueDep,
@@ -15,9 +18,27 @@ from app.api.dependencies import (
 )
 from app.core.errors import Invalid
 from app.schemas import projects as schemas
+from app.services.freezes import FreezesService
 from app.services.releases import ReadinessPrompt, ReadinessRequests
+from app.services.scopes import ScopesService
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
+
+
+def _marked(
+    freezes: FreezesService,
+    scopes: ScopesService,
+    organization_id: str,
+    app: Any,
+    tag: str,
+    rows: list[dict[str, Any]],
+) -> list[schemas.ReadinessRow]:
+    criticalities = {s.name: s.criticality for s in scopes.of(app)}
+
+    return [
+        schemas.ReadinessRow.model_validate(row)
+        for row in freezes.marked(app, organization_id, tag, rows, criticalities)
+    ]
 
 
 @router.get("/projects/{project_id}/apps/{app_id}/releases/{tag:path}/readiness")
@@ -30,14 +51,15 @@ def readiness(
     caller: CallerDep,
     writes: ProjectDirectoryDep,
     queue: QueueDep,
+    freezes: FreezesDep,
+    scopes_of: ScopesDep,
 ) -> list[schemas.ReadinessRow]:
+    """What the worker last checked per stage, with the `scope.freeze` check of each stage a freeze holds now."""
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
+    rows = ReadinessRequests(request.app.state.db, queue).of(app, tag)
 
-    return [
-        schemas.ReadinessRow.model_validate(row)
-        for row in ReadinessRequests(request.app.state.db, queue).of(app, tag)
-    ]
+    return _marked(freezes, scopes_of, org.id, app, tag, rows)
 
 
 @router.get(
@@ -78,6 +100,7 @@ def check_readiness(
     writes: ProjectDirectoryDep,
     queue: QueueDep,
     scopes_of: ScopesDep,
+    freezes: FreezesDep,
 ) -> schemas.ReadinessQueued:
     project = project_of(writes, caller, org, project_id, "app.release")
     app = app_of(writes, caller, project, app_id)
@@ -106,7 +129,5 @@ def check_readiness(
 
     return schemas.ReadinessQueued(
         jobs=jobs,
-        readiness=[
-            schemas.ReadinessRow.model_validate(row) for row in requests.of(app, tag)
-        ],
+        readiness=_marked(freezes, scopes_of, org.id, app, tag, requests.of(app, tag)),
     )

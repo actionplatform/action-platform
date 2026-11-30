@@ -74,6 +74,14 @@ class AccessGate:
                     "job": e.job_id,
                     "status": "queued",
                     "poll": f"/api/v1/jobs/{e.job_id}",
+                    **(
+                        {
+                            "approval": e.approval,
+                            "message": f"waiting for approval: {e.approval}",
+                        }
+                        if e.approval
+                        else {}
+                    ),
                 },
                 DEPRECATION if legacy else [],
             )
@@ -98,6 +106,7 @@ class AccessGate:
 
         self._rewrite(scope, plan.path, plan)
         scope["state"]["nested"] = plan.nested
+        scope["state"]["config_guard"] = plan.guard
         creds = SourceCredentials(**plan.credentials) if plan.credentials else None
 
         answer: list[bytes] | None = [] if plan.target.rule.audit else None

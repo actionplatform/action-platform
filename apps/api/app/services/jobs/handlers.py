@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from dataclasses import asdict
 from typing import Any
 
@@ -10,6 +11,7 @@ from action_platform.abc.ci_runner import CIRunner
 from action_platform.core import rest
 from action_platform.core.context import DeployResult
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.flow.gitflow import STABLE as STABLE_BRANCHES
 from action_platform.core.release.tags import join_tag
 from action_platform.core.rollout import strategy as strategy_of, validate_safety
 from action_platform.core.scopes import shape_of
@@ -21,6 +23,7 @@ from app.core.db.models import App, Organization, Project, Release
 from app.core.shared.clock import now
 from app.core.shared.credentials import Credentials
 from app.core.shared.urls import GitUrl
+from app.repositories.approvals import loads
 from app.repositories.base import row_of
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.integrations.host_budget import (
@@ -41,11 +44,25 @@ from app.schemas import (
     SourceCredentials,
     SyncRequest,
 )
-from app.services.activity import ActivityService, MergeService, PushService
+from app.services.activity import (
+    ActivityService,
+    MergeService,
+    PullRequestMoved,
+    PushService,
+)
 from app.services.activity.back_merge import BackMergeService, BackMergeWatch
 from app.services.ai import AiTasks
 from app.services.ai_fix import AiFix
 from app.services.ai_fix.watch import AiFixWatch
+from app.services.approvals import (
+    ApprovalMail,
+    ApprovalRequests,
+    ApprovalSweep,
+    ChangeRunner,
+    Held,
+    Requester,
+    published,
+)
 from app.services.ci import sync_runs
 from app.services.configuration.change_flow import ChangeFlow
 from app.services.configuration.change_runs import ChangeRunWatch
@@ -63,7 +80,12 @@ from app.services.deployments import (
 from app.services.deployments.identity import AppIdentity
 from app.services.integrations.hosts import AppHostCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
-from app.services.integrations.plugins import ConnectionChecks, ConnectionSweep
+from app.services.integrations.plugins import (
+    ConnectionChecks,
+    ConnectionSweep,
+    PluginEvents,
+    deliver,
+)
 from app.services.jobs.context import JobContext
 from app.services.jobs.kinds import Kind
 from app.services.jobs.locks import (
@@ -97,6 +119,7 @@ from app.services.security import PushScan, SecurityFix, SecurityScan, SecurityS
 from app.services.security.sweep import scan_payload
 from app.services.workspace import git_auth as auth
 from app.services.workspace.app_context import AppContext
+from app.services.workspace.host import host_refs
 from app.services.workspace.remote_snapshot import from_host
 from app.services.workspace.snapshot import SnapshotService
 
@@ -214,6 +237,68 @@ class JobHandlers:
 
         return {"plugin": found["plugin"], "status": found["status"]}
 
+    def approval_notify(self, payload: dict[str, Any]) -> Any:
+        found = published(self.database, str(payload["event_id"]))
+        queued = (
+            PluginEvents(self.database, JobQueue(self.database), self.sealer).emit(
+                *found
+            )
+            if found is not None
+            else 0
+        )
+        mailer = getattr(self.invites, "mailer", None)
+        mail = (
+            ApprovalMail(self.database, mailer, settings.api.public_url)
+            if mailer is not None
+            else ApprovalMail.from_env(self.database, settings.api.public_url)
+        )
+
+        sent = mail.send(str(payload["request_id"]), str(payload["event_id"]))
+
+        return {**sent, "plugins": queued}
+
+    def plugin_event(self, payload: dict[str, Any]) -> Any:
+        return deliver(self.database, self.sealer, payload)
+
+    def approval_run(self, payload: dict[str, Any]) -> Any:
+        """The change an approved request holds, run once while what it replaces is still what was shown."""
+        approval = str(payload["approval"])
+        approvals = ApprovalRequests(self.database, JobQueue(self.database))
+
+        if approvals.approved(approval) is None:
+            return {"approval": approval, "skipped": "the request is not approved"}
+
+        reason = approvals.moved(approval)
+
+        if reason is not None:
+            reason = f"{reason} after it was approved; ask again"
+            approvals.void(approval, reason)
+
+            return {"approval": approval, "cancelled": reason}
+
+        runner = ChangeRunner(
+            self.database,
+            self.sealer,
+            self.registry,
+            self.configs,
+            JobQueue(self.database),
+        )
+
+        return self._approved_run(
+            approval,
+            payload,
+            lambda done: runner.apply(
+                str(payload["organization_id"]), payload["change"], done
+            ),
+        )
+
+    def approval_sweep(self, payload: dict[str, Any]) -> Any:
+        queue = JobQueue(self.database)
+
+        return ApprovalSweep(
+            self.database, queue, ApprovalRequests(self.database, queue)
+        ).run()
+
     def connection_sweep(self, payload: dict[str, Any]) -> Any:
         return ConnectionSweep(self.database, JobQueue(self.database)).run()
 
@@ -287,6 +372,135 @@ class JobHandlers:
     def release(self, payload: dict[str, Any]) -> Any:
         ctx = self.context(payload)
         request = ReleaseRequest(**ctx.body)
+        approval = payload.get("approval")
+
+        if approval and not payload.get("approved"):
+            return self._release_shown(ctx, payload, request, approval)
+
+        if approval:
+            stale = self._release_moved(ctx, request, approval)
+
+            if stale is not None:
+                return stale
+
+        if not approval:
+            return self._release(ctx, payload, request)
+
+        def run(done: Callable[[dict[str, Any]], None]) -> Any:
+            result = self._release(ctx, payload, request)
+            done({"next": result.get("next")})
+
+            return result
+
+        return self._approved_run(approval, payload, run)
+
+    def _approved_run(
+        self,
+        approval: str,
+        payload: dict[str, Any],
+        run: Callable[[Callable[[dict[str, Any]], None]], Any],
+    ) -> Any:
+        """Run an approved request's call once: marked running first, cleared when the worker tries again before the call took effect; `run` reports its outcome through `done` as soon as it took effect, and an error after that leaves it."""
+        approvals = ApprovalRequests(self.database, JobQueue(self.database))
+        job = payload.get("job_id")
+        approvals.ran(approval, {"job": job, "running": True})
+        finished: list[bool] = []
+
+        def done(summary: dict[str, Any]) -> None:
+            finished.append(True)
+            approvals.ran(approval, {"job": job, "ok": True, **summary})
+
+        try:
+            return run(done)
+        except Exception as e:
+            if not finished:
+                approvals.ran(
+                    approval,
+                    None
+                    if retried(e, payload)
+                    else {"job": job, "ok": False, "error": str(e)},
+                )
+
+            raise
+
+    def _release_plan(self, ctx: JobContext, request: ReleaseRequest) -> dict:
+        """The release's dry run and the commit its branch is at, which an approval holds on to."""
+        plan = ReleasesService(self.registry).release(
+            ctx.registry_id, request.model_copy(update={"dry_run": True})
+        )
+        refs = host_refs(self.registry.get(ctx.registry_id).url, request.credentials)
+
+        return {
+            "branch": plan.get("branch"),
+            "sha": refs.branches.get(plan.get("branch") or ""),
+            "next": plan.get("next"),
+            "current": plan.get("current"),
+            "prerelease": plan.get("prerelease"),
+            "dry_run": plan,
+        }
+
+    def _release_shown(
+        self,
+        ctx: JobContext,
+        payload: dict[str, Any],
+        request: ReleaseRequest,
+        approval: str,
+    ) -> dict:
+        """A release the policy holds: its dry run shown on the request, nothing released."""
+        approvals = ApprovalRequests(self.database, JobQueue(self.database))
+
+        try:
+            shown = self._release_plan(ctx, request)
+        except Exception as e:
+            if not retried(e, payload):
+                approvals.void(approval, f"the release could not be planned: {e}")
+
+            raise
+
+        name = ctx.app.name if ctx.app is not None else ctx.registry_id
+        approvals.show(
+            approval, shown, f"{name} {shown['next']} from {shown['branch']}"
+        )
+
+        return {
+            **shown["dry_run"],
+            "approval": approval,
+            "message": f"waiting for approval: {approval}",
+        }
+
+    def _release_moved(
+        self, ctx: JobContext, request: ReleaseRequest, approval: str
+    ) -> dict | None:
+        """An approved release runs only while its branch and next version are the ones shown; otherwise its request is cancelled."""
+        approvals = ApprovalRequests(self.database, JobQueue(self.database))
+        row = approvals.approved(approval)
+
+        if row is None:
+            return {"approval": approval, "skipped": "the request is not approved"}
+
+        shown = loads(row.snapshot, {})
+        now = self._release_plan(ctx, request)
+        reason = None
+
+        if not (shown.get("sha") and shown.get("next")):
+            reason = "it was approved before its dry run was shown; ask again"
+        elif now["sha"] != shown["sha"]:
+            reason = f"a new commit landed on {now['branch']} after it was approved; ask again"
+        elif now["next"] != shown["next"]:
+            reason = (
+                f"the next version is {now['next']} now, not {shown['next']}; ask again"
+            )
+
+        if reason is None:
+            return None
+
+        approvals.void(approval, reason)
+
+        return {"approval": approval, "cancelled": reason}
+
+    def _release(
+        self, ctx: JobContext, payload: dict[str, Any], request: ReleaseRequest
+    ) -> Any:
         identity = AppIdentity(self.database, self.sealer, settings.api.public_url)
         describe = (
             None
@@ -337,9 +551,236 @@ class JobHandlers:
 
     def merge(self, payload: dict[str, Any]) -> Any:
         ctx = self.context(payload)
-        result = MergeService(self.registry, self.configs).merge(
-            ctx.registry_id, MergeRequest(**ctx.body)
+        request = MergeRequest(**ctx.body)
+        approval = payload.get("approval")
+
+        if approval and not payload.get("approved"):
+            return self._merge_shown(ctx, payload, request, approval)
+
+        if approval:
+            shown, stale = self._merge_moved(ctx, request, approval)
+
+            if stale is not None:
+                return stale
+
+            return self._approved_merge(ctx, payload, request, approval, shown)
+
+        if not request.dry_run:
+            held = self._merge_held(ctx, payload, request)
+
+            if held is not None:
+                return held
+
+        return self._merge(ctx, payload, request)
+
+    def _approved_merge(
+        self,
+        ctx: JobContext,
+        payload: dict[str, Any],
+        request: MergeRequest,
+        approval: str,
+        shown: dict[str, Any],
+    ) -> Any:
+        """The merge an approval allows: only the head commit and base it showed; a pull request that moved since is cancelled, not merged."""
+        try:
+            return self._approved_run(
+                approval,
+                payload,
+                lambda done: self._merge(
+                    ctx,
+                    payload,
+                    request,
+                    shown,
+                    lambda result: done(
+                        {
+                            "merged": bool(result.get("merged")),
+                            "merge_sha": result.get("merge_sha"),
+                        }
+                    ),
+                ),
+            )
+        except PullRequestMoved as e:
+            reason = f"{e}; ask again"
+            ApprovalRequests(self.database, JobQueue(self.database)).void(
+                approval, reason
+            )
+
+            return {"approval": approval, "cancelled": reason}
+
+    def _merge_plan(self, ctx: JobContext, request: MergeRequest) -> dict:
+        """The merge's dry run: the pull request, the head commit an approval holds on to, and what would stop it."""
+        plan = MergeService(self.registry, self.configs).merge(
+            ctx.registry_id, request.model_copy(update={"dry_run": True})
         )
+
+        return {
+            "number": plan.get("number"),
+            "url": plan.get("url"),
+            "head": plan.get("head"),
+            "base": plan.get("base"),
+            "sha": plan.get("sha"),
+            "method": plan.get("method"),
+            "ok": plan.get("ok"),
+            "problems": plan.get("problems") or [],
+            "dry_run": plan,
+        }
+
+    def _merge_title(self, ctx: JobContext, shown: dict) -> str:
+        name = ctx.app.name if ctx.app is not None else ctx.registry_id
+
+        return f"{name} #{shown['number']} → {shown['base']}"
+
+    def _merge_shown(
+        self,
+        ctx: JobContext,
+        payload: dict[str, Any],
+        request: MergeRequest,
+        approval: str,
+    ) -> Any:
+        """A merge the policy holds: its dry run shown on the request, nothing merged; a pull request that turns out not to target the stable branch merges without one."""
+        approvals = ApprovalRequests(self.database, JobQueue(self.database))
+
+        try:
+            shown = self._merge_plan(ctx, request)
+        except Exception as e:
+            if not retried(e, payload):
+                approvals.void(approval, f"the merge could not be planned: {e}")
+
+            raise
+
+        if shown["base"] not in STABLE_BRANCHES:
+            approvals.void(
+                approval,
+                f"#{shown['number']} targets {shown['base']}, which needs no approval",
+            )
+
+            return self._merge(
+                ctx,
+                payload,
+                request.model_copy(update={"dry_run": False}),
+                {"base": shown["base"]},
+            )
+
+        approvals.show(approval, shown, self._merge_title(ctx, shown))
+
+        return {
+            **shown["dry_run"],
+            "approval": approval,
+            "message": f"waiting for approval: {approval}",
+        }
+
+    def _merge_held(
+        self, ctx: JobContext, payload: dict[str, Any], request: MergeRequest
+    ) -> dict | None:
+        """A merge into the stable branch of a pull request the gate could not place: the job opens its request and merges nothing."""
+        app, organization = ctx.app, ctx.organization
+        approvals = ApprovalRequests(self.database, JobQueue(self.database))
+
+        if (
+            app is None
+            or organization is None
+            or not approvals.holds(organization.id, app.project_id, "merge")
+        ):
+            return None
+
+        shown = self._merge_plan(ctx, request)
+
+        if shown["base"] not in STABLE_BRANCHES:
+            return None
+
+        user = payload.get("user_id")
+
+        with self.database.session() as db:
+            name = DeploymentRecords(db, self.sealer).actor_name(user)
+
+        row = approvals.hold(
+            Held(
+                "merge",
+                organization.id,
+                self._merge_title(ctx, shown),
+                {
+                    "kind": Kind.MERGE,
+                    "payload": {
+                        **{
+                            k: payload.get(k)
+                            for k in (
+                                "path",
+                                "method",
+                                "registry_id",
+                                "organization_id",
+                                "app_id",
+                                "user_id",
+                                "via",
+                                "agent",
+                            )
+                        },
+                        "body": {**(payload.get("body") or {}), "dry_run": False},
+                    },
+                },
+                shown,
+                app.project_id,
+                app.id,
+            ),
+            Requester(
+                user or None,
+                name,
+                payload.get("via"),
+                bool(payload.get("agent")),
+            ),
+        )
+
+        return {
+            **shown["dry_run"],
+            "approval": row.id,
+            "message": f"waiting for approval: {row.id}",
+        }
+
+    def _merge_moved(
+        self, ctx: JobContext, request: MergeRequest, approval: str
+    ) -> tuple[dict[str, Any], dict | None]:
+        """An approved merge runs only while the pull request's head is the commit shown; otherwise its request is cancelled."""
+        approvals = ApprovalRequests(self.database, JobQueue(self.database))
+        row = approvals.approved(approval)
+
+        if row is None:
+            return {}, {"approval": approval, "skipped": "the request is not approved"}
+
+        shown = loads(row.snapshot, {})
+        reason: str | None
+
+        if not shown.get("sha"):
+            reason = "it was approved before its dry run was shown; ask again"
+        else:
+            now = self._merge_plan(ctx, request)
+            reason = (
+                f"the head of #{now['number']} moved after it was approved; ask again"
+                if now["sha"] != shown["sha"]
+                else None
+            )
+
+        if reason is None:
+            return shown, None
+
+        approvals.void(approval, reason)
+
+        return shown, {"approval": approval, "cancelled": reason}
+
+    def _merge(
+        self,
+        ctx: JobContext,
+        payload: dict[str, Any],
+        request: MergeRequest,
+        expected: dict[str, Any] | None = None,
+        merged: Callable[[dict], None] | None = None,
+    ) -> Any:
+        """`expected` pins the head commit (`sha`) and the `base` the merge may land; `merged` hears of it as soon as the code host merged."""
+        pinned = expected or {}
+        result = MergeService(self.registry, self.configs).merge(
+            ctx.registry_id, request, pinned.get("sha"), pinned.get("base")
+        )
+
+        if merged is not None and result.get("merged"):
+            merged(result)
 
         if result.get("merged"):
             self._after_stable(
@@ -564,6 +1005,9 @@ class JobHandlers:
         credentials = self._host_credentials(ctx)
         service = self._deploy_service(ctx, request.stage, credentials)
 
+        if not request.dry_run:
+            request = self._held(ctx, payload, request)
+
         if not request.dry_run and stepped(request.strategy, request.safety):
             return self._rollout(ctx, payload, request, service, credentials)
 
@@ -594,6 +1038,81 @@ class JobHandlers:
 
         return results
 
+    def _held(
+        self, ctx: JobContext, payload: dict[str, Any], request: DeployRequest
+    ) -> DeployRequest:
+        """The deploy with the approval step its scope's policy asks for, whatever path queued it; a deploy that waits without a request (queued by a change run, say) gets one, made by whoever queued it."""
+        if ctx.app is None or ctx.organization is None or not request.stage:
+            return request
+
+        approvals = ApprovalRequests(self.database, JobQueue(self.database))
+
+        with self.database.session() as db:
+            app = row_of(db, App, ctx.app.id)
+            criticality = (
+                ScopesService(db, self.configs).get(app, request.stage).criticality
+            )
+            need = approvals.requirement(
+                db,
+                app,
+                ctx.organization.id,
+                request.stage,
+                criticality,
+                request.version,
+                request.safety,
+            )
+
+            if need is None:
+                return request
+
+            if (
+                payload.get("job_id")
+                and approvals.for_deployment(payload["job_id"]) is None
+            ):
+                user = payload.get("user_id")
+                approvals.open(
+                    db,
+                    need,
+                    app,
+                    ctx.organization.id,
+                    request.stage,
+                    request.version,
+                    payload["job_id"],
+                    Requester(
+                        user or None,
+                        DeploymentRecords(db, self.sealer).actor_name(user),
+                        "platform",
+                        False,
+                    ),
+                    dict(ctx.body),
+                )
+
+        return request.model_copy(update={"safety": need.safety})
+
+    def _opened(
+        self,
+        ctx: JobContext,
+        payload: dict[str, Any],
+        request: DeployRequest,
+        service: DeploymentsService,
+        version: str,
+    ) -> None:
+        """The dry run an approver is shown, kept on the deploy's approval request, which opens with it."""
+        approvals = ApprovalRequests(self.database, JobQueue(self.database))
+
+        if approvals.for_deployment(payload.get("job_id")) is None:
+            return
+
+        try:
+            shown: Any = service.deploy(
+                ctx.registry_id,
+                request.model_copy(update={"dry_run": True, "version": version}),
+            )
+        except ActionPlatformError as e:
+            shown = {"ok": False, "error": str(e)}
+
+        approvals.attach(payload.get("job_id"), version, shown)
+
     def _rollout(
         self,
         ctx: JobContext,
@@ -616,6 +1135,9 @@ class JobHandlers:
                 plans = service.plans(ctx.registry_id, request)
             except ActionPlatformError as e:
                 self._record_deploy_failure(ctx, payload, recorded, started, str(e))
+                ApprovalRequests(self.database, JobQueue(self.database)).fail(
+                    payload.get("job_id"), f"the deploy could not start: {e}"
+                )
 
                 raise
 
@@ -628,7 +1150,9 @@ class JobHandlers:
             raise ActionPlatformError("a deployment run step by step needs its app")
 
         with self.database.session() as db:
-            records = DeploymentRecords(db, self.sealer)
+            records = DeploymentRecords(
+                db, self.sealer, force_reason=request.forced_reason
+            )
             actor = records.actor_name(payload.get("user_id"))
             rows = {
                 row.target: row.id
@@ -653,6 +1177,9 @@ class JobHandlers:
             "app_id": payload.get("app_id"),
             "user_id": payload.get("user_id"),
         }
+        with auth.git_auth(credentials):
+            self._opened(ctx, payload, request, service, version)
+
         rollout = Rollout(self.database, JobQueue(self.database))
         started_rows = []
 
@@ -667,7 +1194,20 @@ class JobHandlers:
                 {"id": rows[target], "target": target, "steps": len(steps)}
             )
 
-        return {"strategy": chosen.id, "version": version, "deployments": started_rows}
+        approval = ApprovalRequests(
+            self.database, JobQueue(self.database)
+        ).for_deployment(payload.get("job_id"))
+
+        return {
+            "strategy": chosen.id,
+            "version": version,
+            "deployments": started_rows,
+            **(
+                {"approval": approval, "message": f"waiting for approval: {approval}"}
+                if approval
+                else {}
+            ),
+        }
 
     def migrate_name(self, payload: dict[str, Any]) -> Any:
         """Migrate name of one scope: its AWS targets deployed, checked and recorded under the app's own prefix, without the project, then the old resources deleted."""
@@ -736,7 +1276,9 @@ class JobHandlers:
             return
 
         with self.database.session() as db:
-            records = DeploymentRecords(db, self.sealer)
+            records = DeploymentRecords(
+                db, self.sealer, force_reason=request.forced_reason
+            )
             records.record_platform(
                 row_of(db, App, ctx.app.id),
                 self.configs.config_of(ctx.registry_id),
@@ -758,7 +1300,9 @@ class JobHandlers:
             return
 
         with self.database.session() as db:
-            records = DeploymentRecords(db, self.sealer)
+            records = DeploymentRecords(
+                db, self.sealer, force_reason=request.forced_reason
+            )
             records.record_start(
                 row_of(db, App, ctx.app.id),
                 self.configs.config_of(ctx.registry_id),
@@ -782,7 +1326,9 @@ class JobHandlers:
             return
 
         with self.database.session() as db:
-            records = DeploymentRecords(db, self.sealer)
+            records = DeploymentRecords(
+                db, self.sealer, force_reason=request.forced_reason
+            )
             records.record_failure(
                 row_of(db, App, ctx.app.id),
                 self.configs.config_of(ctx.registry_id),
@@ -1026,6 +1572,7 @@ register(Kind.SYNC, lambda s: JobHandlers.of(s).sync)
 register(Kind.DESTROY_ORGANIZATION, lambda s: JobHandlers.of(s).destroy_organization)
 register(Kind.READINESS, lambda s: JobHandlers.of(s).readiness)
 register(Kind.RELEASE, lambda s: JobHandlers.of(s).release, locks=(WORKSPACE,))
+register(Kind.APPROVAL_RUN, lambda s: JobHandlers.of(s).approval_run)
 register(Kind.DEPLOY, lambda s: JobHandlers.of(s).deploy, locks=(DEPLOY,))
 register(Kind.MERGE, lambda s: JobHandlers.of(s).merge)
 register(Kind.PUSH, lambda s: JobHandlers.of(s).push)
@@ -1050,5 +1597,8 @@ register(Kind.AI_FIX, lambda s: JobHandlers.of(s).ai_fix)
 register(Kind.BACK_MERGE, lambda s: JobHandlers.of(s).back_merge)
 register(Kind.CONNECTION_CHECK, lambda s: JobHandlers.of(s).connection_check)
 register(Kind.CONNECTION_SWEEP, lambda s: JobHandlers.of(s).connection_sweep)
+register(Kind.APPROVAL_NOTIFY, lambda s: JobHandlers.of(s).approval_notify)
+register(Kind.PLUGIN_EVENT, lambda s: JobHandlers.of(s).plugin_event)
+register(Kind.APPROVAL_SWEEP, lambda s: JobHandlers.of(s).approval_sweep)
 register(Kind.AI_TASK, lambda s: JobHandlers.of(s).ai_task)
 register(Kind.CHANGE_RUN, lambda s: JobHandlers.of(s).change_run)

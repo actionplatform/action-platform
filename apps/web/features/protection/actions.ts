@@ -1,18 +1,19 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { type HeldResult, settle } from "@/lib/held";
 import { failed, type Result } from "@/lib/result";
 import type { Protection } from "@/lib/protection";
 import { refreshProject } from "@/lib/revalidate";
 import { requireOrg } from "@/lib/session";
 import { v1 } from "@/lib/v1";
 
-export async function setProtection(projectId: string, appId: string, enforce: boolean | null): Promise<Result<Protection>> {
+export async function setProtection(projectId: string, appId: string, enforce: boolean | null): Promise<HeldResult<Protection>> {
   await requireOrg();
   try {
-    const data = await v1.setProtection(projectId, appId, enforce);
+    const r = settle<Protection>(await v1.setProtection(projectId, appId, enforce));
     refreshProject(projectId);
-    return { ok: true, data };
+    return r;
   } catch (e) {
     return failed(e);
   }

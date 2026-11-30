@@ -3,7 +3,7 @@
 from app.services.activity.flow import FlowService
 from app.services.activity.imports.service import ActivityService
 from app.services.activity.issues import IssueService
-from app.services.activity.merge import MergeService
+from app.services.activity.merge import MergeService, PullRequestMoved
 from app.services.activity.push import PushService
 
 __all__ = [
@@ -11,5 +11,6 @@ __all__ = [
     "FlowService",
     "IssueService",
     "MergeService",
+    "PullRequestMoved",
     "PushService",
 ]

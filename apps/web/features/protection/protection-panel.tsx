@@ -6,11 +6,14 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { HeldNotice } from "@/components/ui/held-notice";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { type Segment, SegmentedControl } from "@/components/ui/segmented";
 import { Table, TBody, Td, Th, Tr } from "@/components/ui/table";
 import { useJobLog } from "@/features/jobs";
+import type { HeldResult } from "@/lib/held";
 import type { Protection, RuleMode } from "@/lib/protection";
+import type { Held } from "@/lib/types";
 import { relativeTime } from "@/lib/time";
 import { applyProtection, checkProtection, readProtection, setProtection } from "./actions";
 import { MODE_LABEL, MODE_TONE, type Setting, enforceOf, settingOf, summaryOf, unavailableOf, weakens } from "./model";
@@ -26,6 +29,7 @@ export function ProtectionPanel({ projectId, appId, initial, canEdit, canDisable
   const [protection, setState] = useState(initial);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [held, setHeld] = useState<Held | null>(null);
   const [pending, start] = useTransition();
   const [filter, setFilter] = useState<RuleMode | null>(null);
   const [busy, setBusy] = useState<"setting" | "apply" | "check" | null>(null);
@@ -37,14 +41,16 @@ export function ProtectionPanel({ projectId, appId, initial, canEdit, canDisable
   const defaultLabel = `Organization default: ${protection.organization_default ? "on" : "off"}`;
   const unavailable = protection.enforce && unavailableOf(state);
 
-  const run = (kind: "setting" | "apply" | "check", action: () => Promise<{ ok: true; data: Protection } | { ok: false; error: string }>, done: (p: Protection) => string) => {
+  const run = (kind: "setting" | "apply" | "check", action: () => Promise<HeldResult<Protection>>, done: (p: Protection) => string) => {
     setBusy(kind);
     setError(null);
     setNotice(null);
+    setHeld(null);
     start(async () => {
       const r = await action();
       setBusy(null);
       if (!r.ok) { setError(r.error); return; }
+      if ("held" in r) { setHeld(r.held); return; }
       setState(r.data);
       setNotice(done(r.data));
       setJob(r.data.job_id ?? null);
@@ -112,6 +118,7 @@ export function ProtectionPanel({ projectId, appId, initial, canEdit, canDisable
           )}
           {busy === "setting" && <p className="text-[13px] text-secondary">Saving…</p>}
           {notice && <p role="status" className="text-[13px] text-foreground">{notice}</p>}
+          {held && <HeldNotice held={held} className="mt-2" />}
           {progress && <p aria-live="polite" className="text-[13px] text-secondary">{progress}</p>}
           {error && <p role="alert" className="text-[13px] text-status-bad">{error}</p>}
           {state?.error && state.fix && <FixLink label={state.fix.label} url={state.fix.url} />}

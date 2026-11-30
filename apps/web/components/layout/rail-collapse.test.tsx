@@ -65,7 +65,7 @@ describe("Rail collapse", () => {
 
   it("shows the section groups when expanded", () => {
     renderRail(true);
-    expect(within(rail()).getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Workspace", "Integrations", "Organization"]);
+    expect(within(rail()).getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Workspace", "Governance", "Integrations", "Organization"]);
   });
 
   it("keeps the section panel beside an expanded rail", () => {

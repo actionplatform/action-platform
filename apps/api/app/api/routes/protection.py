@@ -3,10 +3,13 @@
 from typing import Any
 
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
 
 from app.api.dependencies import (
+    HELD,
     CallerDep,
     DbDep,
+    HeldChangesDep,
     OrgDep,
     ProjectDirectoryDep,
     ProtectionDep,
@@ -15,6 +18,8 @@ from app.api.dependencies import (
     app_of,
     permitted,
     project_of,
+    requester,
+    waiting,
 )
 from app.schemas import protection as schemas
 from app.services.jobs.kinds import Kind
@@ -56,7 +61,11 @@ def protection_status(
     return schemas.Protection(**protection.view(org.id, app))
 
 
-@router.put("/projects/{project_id}/apps/{app_id}/protection")
+@router.put(
+    "/projects/{project_id}/apps/{app_id}/protection",
+    responses=HELD,
+    response_model=schemas.Protection,
+)
 def set_protection(
     project_id: str,
     app_id: str,
@@ -67,12 +76,21 @@ def set_protection(
     protection: ProtectionDep,
     queue: QueueDep,
     db: DbDep,
-) -> schemas.Protection:
+    held: HeldChangesDep,
+) -> schemas.Protection | JSONResponse:
+    """Whether the code host enforces git-flow on the app; 202 with `approval` when the project's policy holds app settings changes."""
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
 
     if protection.weakens(org.id, app, body.enforce):
         permitted(caller, project, "project.manage")
+
+    row = held.app_setting(
+        org.id, app, "protection.set", None, body.enforce, requester(caller)
+    )
+
+    if row is not None:
+        return waiting(row.id)
 
     view = protection.set_enforce(org.id, app, body.enforce, _actor(caller))
     db.commit()

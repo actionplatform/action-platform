@@ -32,6 +32,15 @@ describe("createScope", () => {
   });
 });
 
+describe("held scope changes", () => {
+  it("answers the request that holds the change", async () => {
+    v1.createScope.mockResolvedValue({ approval: "r6", message: "waiting for approval: r6" });
+    expect(await createScope("p1", "a1", body)).toEqual({ ok: true, held: { approval: "r6", message: "waiting for approval: r6" } });
+    v1.deleteScope.mockResolvedValue({ approval: "r7", message: "waiting for approval: r7" });
+    expect(await deleteScope("p1", "a1", "prod")).toEqual({ ok: true, held: { approval: "r7", message: "waiting for approval: r7" } });
+  });
+});
+
 describe("updateScope", () => {
   it("targets the scope by name", async () => {
     v1.updateScope.mockResolvedValue(scopes);

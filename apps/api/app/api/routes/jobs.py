@@ -29,6 +29,7 @@ class JobOut(BaseModel):
     stage: str | None = None
     dry_run: bool | None = None
     version: str | None = None
+    force_reason: str | None = None
     by: str | None = None
     started_at: UtcDateTime | None = None
     result: Any | None = None

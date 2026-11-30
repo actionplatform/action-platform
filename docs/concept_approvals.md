@@ -1,0 +1,104 @@
+# Approvals
+
+An **approval policy** says, per action, whether it waits for an approval, who approves it and how many approvals it needs. An **approval request** is one action waiting for that decision. The policy decides, never the request: a deploy cannot opt out of an approval its scope's policy asks for.
+
+The platform holds every action of the policy for an approval: deploys, rollbacks, releases, merges to the default branch, team membership changes and app settings changes. Each row is `enforced: true`.
+
+## Policies
+
+An organization has one policy; a project may keep its own, which replaces the organization's for that project (`source` says which applies: `project`, `organization`, or `default` when nothing was saved). With nothing saved no action waits, as before approvals existed.
+
+| Action | Kind | Held today | Default expiry |
+|---|---|---|---|
+| `deploy_critical` | deploy to a scope of criticality `critical` | yes | 24 h |
+| `deploy_high_medium` | deploy to a scope of criticality `high` or `medium` | yes | 24 h on `high`, 48 h on `medium` |
+| `deploy_test_low` | deploy to a scope of criticality `test` or `low` | yes | 48 h |
+| `rollback` | deploy of a release older than the one the scope runs | yes | 24 h on `critical` and `high`, 48 h otherwise |
+| `release` | create a version and a tag | yes | 48 h |
+| `merge` | merge to the default branch (promotion and hotfix pull requests) | yes | 48 h |
+| `team_membership` | add a member, change a team role, remove a member, assign a project's team | yes | 7 days |
+| `app_settings` | scopes, deploy targets, branch protection | yes | 7 days |
+
+Each row: `enabled`, `roles` (`maintainer`, `deployer`, `developer` — never `viewer`), `member_ids` (members of the team that owns the project), `required` approvals (1 to 3), and `expires_hours` (1 to 720, empty for the default). The rules of a policy: `email_approvers` (the approvers get an e-mail when a request opens, and a reminder) and `no_self_approval` (the requester cannot approve their own request, unless they are its only approver).
+
+Saving the organization's policy takes `org.manage`; saving or dropping a project's takes `project.manage` on that project. New requests follow the saved policy; an open request keeps the one it opened with.
+
+## Who approves
+
+On a project owned by a team, a request goes to the members of that team who hold the roles the row names, plus the members it names. The organization's owners and admins approve only a project with **no team**: its requests escalate to them. A role nobody holds in the team adds nobody and does not escalate: a request with no approver stays blocked until it expires.
+
+The requester cannot approve their own request while another approver exists; when they are the only one, they can. A request made by an agent session (an MCP or CLI token) is the request of the person who owns the token, for this rule and everywhere else.
+
+`GET /api/v1/approval-policies/preview` shows who each action resolves to today on each project, and warns when no approver is selected (`no_approver`), a role has nobody in the team (`empty_role`), a named member is not in the team (`not_in_team`), more approvals are needed than people (`required_exceeds`), or the project has no team (`escalated`; `no_people` when the organization has no owner or admin to escalate to).
+
+## A deploy that waits
+
+```mermaid
+flowchart LR
+    D["POST apps/{id}/deploy"] --> P{policy of the scope's criticality,<br/>rollback row, freeze hotfix,<br/>or safety.manual_approval}
+    P -->|no| J[deploy job]
+    P -->|yes| R[approval request<br/>approvers, policy and shown state kept]
+    R --> J2["deploy job: dry run kept on the request,<br/>deployment waits in awaiting_approval"]
+    J2 -->|approved| S[next step runs]
+    J2 -->|rejected · expired · cancelled| A[deployment aborted]
+```
+
+- The gate and the deploy job both read the policy of the scope's criticality, or the `rollback` row when the version is older than the one live on the scope. When it asks for an approval, the deploy's `safety` gets `manual_approval: true` and loses `skip_approval_on_first_deploy`, whatever the request sent; the request may add an approval (`manual_approval: true`), never remove one. A deploy queued without the gate (a change run in automatic mode) is held the same way by its job.
+- A [hotfix during a freeze](concept_freezes.md) waits for a request from the policy of the scope's criticality, even when that row is off.
+- The deploy answers `202` with `approval` (the request id) and `message: "waiting for approval: <id>"`; the job's result carries both. Nothing ships until the request is approved.
+- The deployment uses the existing `approval` step and waits in `awaiting_approval`, for targets the platform runs and for those it dispatches to a pipeline (`run_by = "jenkins"` with `observe = false`, `run_by = "github_actions"`): the pipeline is not started before the approval.
+- The request keeps what the approvers see: the release's tag and commit, the newest release of its component, the newest commit of the app's branch, the readiness verdict and checks for the scope, the version live there, the deploy's dry run and its deployments. On approval the deploy runs exactly that, with `dry_run=false`.
+- A new release, a new commit on the app's branch, or a readiness verdict other than the one shown **cancels** the request: the deployment is aborted and the requester asks again. A readiness still being checked when the request opened is filled in when it finishes, without cancelling.
+- A request expires when nobody decided it in time; its deployment is aborted.
+- `promote` on a deployment waiting for a request approves the request with the same rules; `abort` cancels it.
+
+## A release that waits
+
+- `POST apps/{id}/release` with `dry_run: false`, when the policy that applies to the app's project holds `release`, releases nothing: it opens a request, queues the release's dry run as its job, and answers `202` with `job`, `approval` and `message: "waiting for approval: <id>"`. The job's result carries the dry run and both fields.
+- The request opens when that job finishes. It keeps what the approvers see: the `branch`, the commit it is at (`sha`), the `current` and `next` versions and the release's `dry_run` (changelog and steps); its title is `<app> <next> from <branch>`.
+- On the last approval the release runs as a new job with `dry_run: false`, exactly as asked. That job plans it again first: a branch at another commit or another next version cancels the request and releases nothing. What it did lands on the request as `snapshot.outcome` (`ok`, `job`, `next` or `error`), and the request's `job_id` names it.
+- A new commit on the branch, as the app's last sync saw it, cancels a pending request.
+
+## A merge that waits
+
+- `POST apps/{id}/merge` with `dry_run: false` into the stable branch (`main` or `master`), when the policy holds `merge`, merges nothing: like a release, it opens a request, queues the merge's dry run as its job and answers `202` with `job`, `approval` and `message: "waiting for approval: <id>"`. The gate reads the target branch from the imported pull request; one the platform has not imported yet is held by its merge job, whose result carries `approval` and `message`.
+- The request keeps the pull request's `number`, `url`, `head` branch and its commit (`sha`), the `base`, the merge `method`, its `problems` and the `dry_run`; its title is `<app> #<number> → <base>`. A pull request that turns out to target another branch merges without a request.
+- On the last approval the merge runs as a new job with `dry_run: false` after planning it again: a head at another commit cancels the request and merges nothing. The code host merges only that commit. `snapshot.outcome` says whether it `merged` and the `merge_sha`.
+- A new commit on the pull request's head branch, as the app's last sync saw it, cancels a pending request.
+
+## A team change that waits
+
+- `POST teams/{team}/members`, `PUT teams/{team}/members/{user}` and `DELETE teams/{team}/members/{user}` follow the **organization's** policy: a change to a team belongs to no project, so a project's override does not apply to it. The team being changed approves it, by the roles and members the row names.
+- `PUT projects/{project}/team` follows that project's policy; the team that owns the project now approves it, or the organization's owners and admins when it has none.
+- When the row is on, nothing changes: the call answers `202` with `approval` and `message: "waiting for approval: <id>"`. A call that would change nothing (the same role, a member already out) runs as before. Who may ask is unchanged: owners, admins and the team's maintainers for a team, `project.manage` for a project's team.
+- The request keeps the `change` (`team.add`, `team.role`, `team.remove`, `project.team`), the `team`, `member` or `project`, and the value it replaces (`before`) and sets (`after`).
+- A request on no project is listed for its approvers and requester through any token not limited to a project or app.
+- On the last approval the change runs as an `approval_run` job, exactly as shown. A current value other than `before`, while it waits or when it is about to run, cancels the request.
+
+## A settings change that waits
+
+- `POST`, `PUT` and `DELETE` on an app's `scopes` and `deploy-targets`, and `PUT …/protection`, follow the app's project's policy. When `app_settings` is on, nothing changes: the call answers `202` with `approval` and `message: "waiting for approval: <id>"`.
+- The call is checked first as it would be run: the permission it needs, a production scope's `app.release`, a scope that exists or is new, a target the configuration accepts. A refused change opens no request.
+- The request keeps the `change` (`scope.create`, `scope.update`, `scope.delete`, `target.add`, `target.update`, `target.remove`, `protection.set`), the `app`, the scope or target `name`, the value it replaces (`before`: the scope, the target as stored, or `enforce`) and the one it sets (`after`).
+- On the last approval an `approval_run` job applies it exactly as shown; a deploy target change takes a new snapshot of the app, and protection turned on queues its `protection` job. A current value other than `before`, while it waits or when it is about to run, cancels the request.
+- A change written straight into `platform.toml` (`PUT apps/{id}/manifest`, a configuration commit) is not held: it goes through a pull request, which `merge` holds when it targets the default branch.
+
+## Deciding
+
+`POST /api/v1/approvals/{id}/approve` and `…/reject` take an optional `note`. `403` when the caller is not one of the request's approvers, or is its requester while another approver exists; `409` when it is no longer pending (an expired or cancelled one says why). A token needs the `write` or `release` scope. A rejection ends the request at once; it is approved once it has `required` approvals. Every decision stays on the request with who, when and the note; the outcome lands in the app's activity as the deployment's `approved` event (who decided last and the note) or `aborted` event (why).
+
+A request is listed (`GET /api/v1/approvals`) for the people who may decide it and for its requester, on projects they reach; anyone else gets `404`. `GET /api/v1/approvals/counts` answers only the list's `counts` (`pending`, `history`, `to_decide`), read as stored without building each request: what the navigation badge reads. A pending request past its time counts in `history` there before the sweep settles it.
+
+## Events and e-mail
+
+Each request records its events — `approval.requested` (when its deploy job opened it), `approval.decided` (approved or rejected), `approval.expiring` (two hours before it expires) and `approval.cancelled` (cancelled or expired; `request.status` says which) — with a payload naming the organization, project, app, request (id, kind, action, title, status, scope, criticality, version, required, approvals, expiry, reason, link), requester (agent session or not) and approvers. They are stored on the request, and the `approval_notify` job hands each one to the bundled plugins that take events ([apx-notify](https://github.com/actionplatform/apx-notify) posts them to Slack, Discord, Teams or a signed webhook): the envelope plus the event's `id`, one `plugin_event` job per plugin and destination its options route it to, retried with backoff. A plugin's message only links to the request; nothing is decided from it.
+
+With SMTP configured (`AP_SMTP_*`), the worker sends:
+
+- to each approver who may decide, when a request opens (if the policy e-mails approvers): what will run, the release and the version live now, the readiness, the dry run, the expiry, and a link to the request;
+- to the same approvers who have not decided, once, two hours before it expires;
+- to the requester when it is approved, rejected, expires or is cancelled.
+
+An e-mail only links to the request: approving or rejecting happens on the platform after signing in. The `approval_sweep` job (every five minutes) expires requests past their time, cancels those whose shown state changed and sends the reminders.
+
+See also: [deployments](concept_deployments.md), [access control](concept_access_control.md), [freezes](concept_freezes.md), [API](use_api.md), [MCP](use_mcp.md).

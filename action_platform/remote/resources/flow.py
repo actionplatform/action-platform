@@ -7,9 +7,11 @@ import base64
 from action_platform.remote.resources.base import (
     JOB_WAIT_SECONDS,
     _as,
+    _held,
 )
 from action_platform.remote.resources.jobs import JobsAPI
 from action_platform.remote.schemas import (
+    ApprovalHeld,
     BackMergeOpened,
     BackMergeView,
     BranchPushed,
@@ -59,7 +61,7 @@ class FlowAPI(JobsAPI):
         component: str | None = None,
         wait: float = JOB_WAIT_SECONDS,
     ) -> ReleasePreview | JobQueued:
-        """A dry run answers inline; a release runs as a job on the platform's worker, followed until it ends or `wait` seconds pass."""
+        """A dry run answers inline; a release runs as a job on the platform's worker, followed until it ends or `wait` seconds pass. A release the approval policy holds answers at once with the job, `approval` and `message`."""
         body = {
             "level": level,
             "dry_run": dry_run,
@@ -73,9 +75,12 @@ class FlowAPI(JobsAPI):
                 self._call("POST", f"projects/-/apps/{id}/release", body),
             )
 
-        return self._followed(
-            self._queue(f"projects/-/apps/{id}/release", body), ReleasePreview, wait
-        )
+        queued = self._queue(f"projects/-/apps/{id}/release", body)
+
+        if queued.approval:
+            return queued
+
+        return self._followed(queued, ReleasePreview, wait)
 
     def releases(self, id: str) -> list[ReleaseRow]:
         return _as(
@@ -133,8 +138,8 @@ class FlowAPI(JobsAPI):
         number: int,
         dry_run: bool = True,
         wait: float = JOB_WAIT_SECONDS,
-    ) -> MergePreview | JobQueued:
-        """A dry run answers inline with the gates and the method; a merge runs as a job on the platform's worker, followed until it ends or `wait` seconds pass."""
+    ) -> MergePreview | JobQueued | ApprovalHeld:
+        """A dry run answers inline with the gates and the method; a merge runs as a job on the platform's worker, followed until it ends or `wait` seconds pass. A merge the approval policy holds answers at once with the job, `approval` and `message`, or, for a pull request the platform had not imported, once its job opened the request, with `ApprovalHeld`."""
         body = {"number": number, "dry_run": dry_run}
 
         if dry_run:
@@ -142,9 +147,17 @@ class FlowAPI(JobsAPI):
                 MergePreview, self._call("POST", f"projects/-/apps/{id}/merge", body)
             )
 
-        return self._followed(
-            self._queue(f"projects/-/apps/{id}/merge", body), MergePreview, wait
-        )
+        queued = self._queue(f"projects/-/apps/{id}/merge", body)
+
+        if queued.approval:
+            return queued
+
+        found = self._followed(queued, MergePreview, wait)
+
+        if isinstance(found, MergePreview):
+            return _held(found.model_dump()) or found
+
+        return found
 
     def sync_develop(
         self, id: str, dry_run: bool = True, wait: float = JOB_WAIT_SECONDS

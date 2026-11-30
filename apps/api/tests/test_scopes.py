@@ -120,7 +120,7 @@ class ScopesTest(GateCase):
         )
 
     def test_a_deploy_needs_an_existing_scope_and_scope_is_an_alias_of_stage(self):
-        self.scope("prod", "high")
+        self.scope("prod", "low")
         headers = self.h()
 
         unknown = self.client.post(

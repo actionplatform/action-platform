@@ -1,0 +1,116 @@
+"""The actions a policy covers, which of them the platform holds for an approval today, and their defaults."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+APPROVER_ROLES = ("maintainer", "deployer", "developer")
+MAX_REQUIRED = 3
+MAX_EXPIRES_HOURS = 24 * 30
+DAY = 24
+
+
+@dataclass(frozen=True)
+class Action:
+    id: str
+    kind: str
+    label: str
+    hint: str
+    enforced: bool
+    expires_hours: int
+
+
+ACTIONS = (
+    Action(
+        "deploy_critical",
+        "deploy",
+        "Deploy to critical scopes",
+        "A deploy to a scope of criticality critical",
+        True,
+        DAY,
+    ),
+    Action(
+        "deploy_high_medium",
+        "deploy",
+        "Deploy to high and medium scopes",
+        "A deploy to a scope of criticality high or medium",
+        True,
+        2 * DAY,
+    ),
+    Action(
+        "deploy_test_low",
+        "deploy",
+        "Deploy to test and low scopes",
+        "A deploy to a scope of criticality test or low",
+        True,
+        2 * DAY,
+    ),
+    Action(
+        "rollback",
+        "rollback",
+        "Rollback",
+        "A deploy of a release older than the one the scope runs",
+        True,
+        2 * DAY,
+    ),
+    Action(
+        "release",
+        "release",
+        "Release",
+        "Create a version and a tag",
+        True,
+        2 * DAY,
+    ),
+    Action(
+        "merge",
+        "merge",
+        "Merge to the default branch",
+        "Promotion and hotfix pull requests",
+        True,
+        2 * DAY,
+    ),
+    Action(
+        "team_membership",
+        "team_membership",
+        "Team membership changes",
+        "Add a member, change a team role, remove a member, assign a project's team",
+        True,
+        7 * DAY,
+    ),
+    Action(
+        "app_settings",
+        "app_settings",
+        "App settings changes",
+        "Scopes, deploy targets, branch protection",
+        True,
+        7 * DAY,
+    ),
+)
+BY_ID = {a.id: a for a in ACTIONS}
+ACTION_IDS = tuple(BY_ID)
+SHORT_LIVED = ("critical", "high")
+
+
+def deploy_action(criticality: str, rollback: bool = False) -> str:
+    """The policy row a deploy to a scope of `criticality` answers to; a rollback has its own."""
+    if rollback:
+        return "rollback"
+
+    if criticality == "critical":
+        return "deploy_critical"
+
+    if criticality in ("high", "medium"):
+        return "deploy_high_medium"
+
+    return "deploy_test_low"
+
+
+def expires_hours(action: str, criticality: str | None, chosen: int | None) -> int:
+    """How long a request stays open: the policy's choice, else 24 h on a critical or high scope and the action's default otherwise."""
+    if chosen:
+        return chosen
+
+    if BY_ID[action].kind in ("deploy", "rollback") and criticality in SHORT_LIVED:
+        return DAY
+
+    return BY_ID[action].expires_hours

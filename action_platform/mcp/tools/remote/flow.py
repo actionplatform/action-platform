@@ -79,7 +79,12 @@ def register(mcp: Any, remote: Remote) -> None:
         refused with the reason. A release runs as a job on the platform's
         worker and is followed until it ends; one still running after 15
         minutes (waiting on checks) answers with its job id for job_status
-        and job_logs.
+        and job_logs. When the app's approval policy holds releases, a
+        release with dry_run=false answers at once with the job, `approval`
+        and `message` (waiting for approval: <id>): the job only shows the
+        approvers its dry run, and the release runs once they approve it
+        (list_approvals, decide_approval); a new commit on the branch
+        cancels the request.
         """
         return remote.release(id, level, dry_run, branch, component)
 
@@ -129,7 +134,7 @@ def register(mcp: Any, remote: Remote) -> None:
             bool,
             Field(description="true only checks the gates and names the method"),
         ] = True,
-    ) -> schemas.MergePreview | schemas.JobQueued:
+    ) -> schemas.MergePreview | schemas.JobQueued | schemas.ApprovalHeld:
         """Merge a pull request on the code host with the platform's credentials.
 
         Gated: open, not a draft, CI green on its head, the reviews the base
@@ -139,7 +144,11 @@ def register(mcp: Any, remote: Remote) -> None:
         `[gitflow.merge]`. Needs app.release and the release scope, like a
         release. Defaults to a dry run that lists `problems`: show it, then
         call again with dry_run=false. The merge runs as a job on the worker.
-        GitHub and GitLab only.
+        GitHub and GitLab only. When the approval policy holds merges to the
+        default branch, a merge into main/master answers with `approval` and
+        `message` (waiting for approval: <id>) and merges that head once
+        approved (list_approvals, decide_approval); a new commit on the pull
+        request cancels the request.
         """
         return remote.merge_pr(id, number, dry_run)
 
