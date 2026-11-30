@@ -5,7 +5,12 @@ from typing import Annotated
 from fastapi import Depends, Header, Query, Request
 from sqlalchemy.orm import Session as DbSession
 
-from app.api.dependencies.access import get_caller, org_of, requested_org
+from app.api.dependencies.access import (
+    config_guard,
+    get_caller,
+    org_of,
+    requested_org,
+)
 from app.api.dependencies.services import (
     DeploymentsOf,
     get_ai_fix,
@@ -61,7 +66,7 @@ from app.services.auth.service import AuthService
 from app.services.ci import CiActivity, CiService, Pipelines
 from app.services.configuration.change_runs import ChangeRunService
 from app.services.configuration.commit import CommitService
-from app.services.configuration.service import ConfigurationService
+from app.services.configuration.service import ConfigGuard, ConfigurationService
 from app.services.deploy_targets import DeployTargetsService, RuntimeService
 from app.services.deployments import DeploymentRecords, DeploymentsService
 from app.services.integrations.connections import ConnectionProviders
@@ -85,6 +90,7 @@ from app.services.workspace.snapshot import SnapshotService
 from app.services.workspace.state import GitStateService
 
 CallerDep = Annotated[Caller, Depends(get_caller)]
+ConfigGuardDep = Annotated[ConfigGuard | None, Depends(config_guard)]
 DbDep = Annotated[DbSession, Depends(get_db)]
 InvitationSenderDep = Annotated[InvitationSender, Depends(get_invitation_sender)]
 OrganizationDirectoryDep = Annotated[

@@ -5,6 +5,7 @@ from fastapi import HTTPException, Request, Response
 from action_platform.core.access import can
 from app.schemas.refs import OrganizationRef, ProjectRef
 from app.services.access.caller import Caller
+from app.services.configuration import ConfigGuard
 
 MANAGE = {
     "teams": "org.manage",
@@ -117,3 +118,8 @@ def manageable(caller: Caller, org: OrganizationRef, path: str) -> None:
 def legacy_surface(request: Request, response: Response) -> None:
     if not getattr(request.state, "nested", False):
         response.headers["Deprecation"] = "true"
+
+
+def config_guard(request: Request) -> ConfigGuard | None:
+    """The check the gate attached for a route that rewrites the configuration from the clone; None when the caller's change reaches no guarded scope."""
+    return getattr(request.state, "config_guard", None)

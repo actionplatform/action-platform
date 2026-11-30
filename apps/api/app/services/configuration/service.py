@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -16,6 +16,8 @@ from app.schemas import SourceSpec
 from app.services.templates import TemplateRepos
 from app.services.workspace import Workspaces
 from app.services.workspace.facts import AppFacts
+
+ConfigGuard = Callable[[dict, dict], None]
 
 
 class ConfigurationService:
@@ -96,8 +98,14 @@ class ConfigurationService:
             for target in targets:
                 target.pin_runtime(root, runtime)
 
-    def _remember(self, id: str, root: Path, deploy: bool = True) -> None:
-        """An overlay wrote `[deploy]` or `[services]` into the clone's file; the platform's record takes them."""
+    def _remember(
+        self,
+        id: str,
+        root: Path,
+        deploy: bool = True,
+        guard: ConfigGuard | None = None,
+    ) -> None:
+        """An overlay wrote `[deploy]` or `[services]` into the clone's file; the platform's record takes them once `guard` accepts the change."""
         file = root / CONFIG_FILE
 
         if not file.exists():
@@ -109,6 +117,10 @@ class ConfigurationService:
         if deploy:
             tables["deploy"] = data.get("deploy", {})
 
+        if guard is not None:
+            before = self.configs.get(id) or {}
+            guard(before, {**before, **tables})
+
         self.configs.merge(id, root, **tables)
 
     def add_service(
@@ -117,7 +129,9 @@ class ConfigurationService:
         name: str,
         provider: str | None,
         source: SourceSpec | str | None = None,
+        guard: ConfigGuard | None = None,
     ) -> dict:
+        """A service's template applied to the clone; `guard` checks the configuration it leaves against the stored one before anything is kept."""
         repo, matrix = TemplateRepos.resolve(source)
         service = next((s for s in matrix.services if s.name == name), None)
 
@@ -126,7 +140,7 @@ class ConfigurationService:
 
         with self._editing(id) as root:
             wired.scaffolder().apply_service(repo, service, root, provider=provider)
-            self._remember(id, root)
+            self._remember(id, root, guard=guard)
 
         return {
             "name": name,
@@ -144,11 +158,27 @@ class ConfigurationService:
         return {"clean": True, "files": []}
 
     def install_platform(
-        self, id: str, type_: str, language: str | None, ci: str | None
+        self,
+        id: str,
+        type_: str,
+        language: str | None,
+        ci: str | None,
+        guard: ConfigGuard | None = None,
     ) -> dict:
+        """The platform's files added to the clone where missing; a platform.toml it rewrites is checked by `guard` against the stored configuration before it becomes a pending change."""
         entry = self.registry.get(id)
 
         with self._editing(id) as root:
+            file = root / CONFIG_FILE
+            text = _read(file)
             plan = install(root, type_=type_, language=language, ci=ci, name=entry.name)
+            written = _read(file)
+
+            if guard is not None and written is not None and written != text:
+                guard(self.configs.get(id) or {}, tomllib.loads(written))
 
         return {"installed": plan.created, "report": plan.report()}
+
+
+def _read(file: Path) -> str | None:
+    return file.read_text(encoding="utf-8") if file.exists() else None

@@ -98,6 +98,7 @@ class AccessGate:
 
         self._rewrite(scope, plan.path, plan)
         scope["state"]["nested"] = plan.nested
+        scope["state"]["config_guard"] = plan.guard
         creds = SourceCredentials(**plan.credentials) if plan.credentials else None
 
         answer: list[bytes] | None = [] if plan.target.rule.audit else None

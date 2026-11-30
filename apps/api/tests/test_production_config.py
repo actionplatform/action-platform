@@ -569,3 +569,215 @@ class GuardedChangesTest(unittest.TestCase):
         self.assertEqual(guarded_changes(["prod"], before, {"deploy": "x"}), ["prod"])
         self.assertEqual(guarded_changes(["prod"], before, before), [])
         self.assertEqual(guarded_changes([], before, {}), [])
+
+
+@unittest.skipUnless(TestClient, "fastapi is not installed")
+class RewritePermissionsCase(RoleCase):
+    def setUp(self):
+        super().setUp()
+        from app.repositories.configuration.config_store import ConfigStore
+
+        self.registry_id = self.register()
+        self.scopes("dev", "prod")
+        self.configs = ConfigStore(self.app.state.db)
+        self.written: dict = self.config()
+
+    def config(self, *targets: dict, runtime: str = "python3.12") -> dict:
+        return {
+            "project": {"name": "demo", "runtime": runtime},
+            "deploy": {
+                "targets": list(targets)
+                or [target("live", "prod"), target("preview", "dev")]
+            },
+        }
+
+    def reset(self) -> None:
+        from app.repositories.workspace.source import get_registry
+
+        self.configs.set(self.registry_id, self.config())
+        get_registry().drafts.clear(self.registry_id)
+
+    def write(self, root: Path) -> None:
+        from action_platform.core.files import CONFIG_FILE
+        from action_platform.core.manifest.manifest import dump_toml
+
+        (root / CONFIG_FILE).write_text(dump_toml(self.written), encoding="utf-8")
+
+    def stored_workflow(self) -> str:
+        return self.configs.get(self.registry_id)["deploy"]["targets"][0]["workflow"]
+
+
+class ServicePermissionsTest(RewritePermissionsCase):
+    def setUp(self):
+        super().setUp()
+        from types import SimpleNamespace
+
+        matrix = SimpleNamespace(services=[SimpleNamespace(name="cache", providers=[])])
+        scaffolder = mock.Mock()
+        scaffolder.apply_service.side_effect = lambda repo, service, root, provider: (
+            self.write(root)
+        )
+
+        for patcher in (
+            mock.patch(
+                "app.services.configuration.service.TemplateRepos.resolve",
+                return_value=(Path("."), matrix),
+            ),
+            mock.patch(
+                "app.services.configuration.service.wired.scaffolder",
+                return_value=scaffolder,
+            ),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def add(self):
+        return self.client.post(
+            f"{APP}/services", json={"name": "cache"}, headers=self.h()
+        )
+
+    def test_a_service_that_edits_a_target_of_a_production_scope_needs_app_release(
+        self,
+    ):
+        self.written = self.config(
+            {**target("live", "prod"), "workflow": "other.yml"},
+            target("preview", "dev"),
+        )
+
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.reset()
+                self.as_role(role)
+                res = self.add()
+
+                self.assertEqual(
+                    res.status_code, self.expected(role, RELEASERS, 201), res.text
+                )
+
+        self.reset()
+        self.as_role("developer")
+        res = self.add()
+        self.assertIn("prod", res.json()["detail"])
+        self.assertIn("app.release", res.json()["detail"])
+        self.assertEqual(self.stored_workflow(), "live.yml")
+
+    def test_a_service_that_drops_a_production_target_needs_app_release(self):
+        self.written = self.config(target("preview", "dev"))
+
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.reset()
+                self.as_role(role)
+
+                self.assertEqual(
+                    self.add().status_code, self.expected(role, RELEASERS, 201)
+                )
+
+    def test_a_service_that_changes_the_runtime_keeps_the_stored_one(self):
+        self.written = {**self.config(), "project": {"name": "demo", "runtime": "x"}}
+
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.reset()
+                self.as_role(role)
+
+                self.assertEqual(
+                    self.add().status_code, self.expected(role, CONFIGURERS, 201)
+                )
+
+    def test_a_service_off_production_stays_open_to_app_configure(self):
+        self.written = self.config(
+            target("live", "prod"), {**target("preview", "dev"), "workflow": "o.yml"}
+        )
+
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.reset()
+                self.as_role(role)
+
+                self.assertEqual(
+                    self.add().status_code, self.expected(role, CONFIGURERS, 201)
+                )
+
+        self.assertEqual(self.stored_workflow(), "live.yml")
+
+
+class InstallPermissionsTest(RewritePermissionsCase):
+    def setUp(self):
+        super().setUp()
+        from types import SimpleNamespace
+
+        def install(root: Path, **_: object) -> SimpleNamespace:
+            if self.written is not None:
+                self.write(root)
+
+            return SimpleNamespace(created=["platform.toml"], report=lambda: None)
+
+        patcher = mock.patch(
+            "app.services.configuration.service.install", side_effect=install
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def install(self):
+        return self.client.post(
+            f"{APP}/install", json={"type": "web", "ci": "github"}, headers=self.h()
+        )
+
+    def test_a_platform_toml_without_the_production_target_needs_app_release(self):
+        self.written = {"project": {"name": "demo", "runtime": "python3.12"}}
+
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.reset()
+                self.as_role(role)
+                res = self.install()
+
+                self.assertEqual(
+                    res.status_code, self.expected(role, RELEASERS, 201), res.text
+                )
+
+        self.reset()
+        self.as_role("developer")
+        res = self.install()
+        self.assertIn("prod", res.json()["detail"])
+        self.assertIn("app.release", res.json()["detail"])
+
+    def test_a_runtime_change_with_a_production_target_needs_app_release(self):
+        self.written = self.config(runtime="python3.13")
+
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.reset()
+                self.as_role(role)
+
+                self.assertEqual(
+                    self.install().status_code, self.expected(role, RELEASERS, 201)
+                )
+
+    def test_an_install_that_leaves_production_as_it_is_needs_app_configure(self):
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.reset()
+                self.as_role(role)
+
+                self.assertEqual(
+                    self.install().status_code, self.expected(role, CONFIGURERS, 201)
+                )
+
+    def test_without_a_production_scope_app_configure_is_enough(self):
+        from app.core.db.models import Scope
+
+        with self.app.state.db.session() as s:
+            s.get(Scope, "scope-prod").criticality = "low"
+
+        self.written = {"project": {"name": "demo"}}
+
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.reset()
+                self.as_role(role)
+
+                self.assertEqual(
+                    self.install().status_code, self.expected(role, CONFIGURERS, 201)
+                )

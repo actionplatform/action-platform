@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends
 
 from app.api.dependencies import (
     CommitsDep,
+    ConfigGuardDep,
     ConfigurationDep,
     SnapshotDep,
     legacy_surface,
@@ -77,8 +78,9 @@ def add_service(
     body: ServiceRequest,
     config: ConfigurationDep,
     snapshot: SnapshotDep,
+    guard: ConfigGuardDep,
 ) -> dict:
-    result = config.add_service(id, body.name, body.provider, body.source)
+    result = config.add_service(id, body.name, body.provider, body.source, guard)
     snapshot.take(id)
 
     return result
@@ -97,11 +99,12 @@ def install_platform(
     id: str,
     config: ConfigurationDep,
     snapshot: SnapshotDep,
+    guard: ConfigGuardDep,
     body: InstallSpec | None = None,
 ) -> Installed:
     spec = body or InstallSpec()
 
-    result = config.install_platform(id, spec.type, spec.language, spec.ci)
+    result = config.install_platform(id, spec.type, spec.language, spec.ci, guard)
     snapshot.take(id)
 
     return Installed.model_validate(result)
