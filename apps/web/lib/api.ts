@@ -83,6 +83,8 @@ export const api = {
       unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/sync", { params: { path: { project_id: projectId, app_id: id } }, body: { reset } })) as unknown as Queued,
     get: async (projectId: string, id: string) =>
       unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}", { params: { path: { project_id: projectId, app_id: id } } })),
+    view: async (projectId: string, id: string, commits = 50) =>
+      unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/view", { params: { path: { project_id: projectId, app_id: id }, query: { commits } } })),
     gitflow: async (projectId: string, id: string) =>
       unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/gitflow", { params: { path: { project_id: projectId, app_id: id } } })),
     gitflowPrompt: async (projectId: string, id: string) =>

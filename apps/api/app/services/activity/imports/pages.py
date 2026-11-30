@@ -46,18 +46,18 @@ class ImportPages:
         )
 
     def pull_requests_page(
-        self, app_id: str, page: int, per: int
+        self, app_id: str, page: int, per: int, head: str | None = None
     ) -> projects.PullRequestPage:
-        page, per, offset = page_bounds(page, per)
+        found = self.pulls.page(app_id, page, per, head)
 
         return projects.PullRequestPage(
             items=[
                 projects.PullRequestRow.model_validate(p, from_attributes=True)
-                for p in self.pulls.page(app_id, offset, per)
+                for p in found.items
             ],
-            total=self.pulls.count(app_id),
-            page=page,
-            per=per,
+            total=found.total,
+            page=found.page,
+            per=found.per,
         )
 
     def imports(self, app_id: str, errors: dict | None = None) -> projects.Imports:

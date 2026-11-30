@@ -1,3 +1,5 @@
+import { cache } from "react";
+import { ApiError } from "./api";
 import type { Grants } from "./permissions";
 import { type ProjectRow, v1 } from "./v1";
 
@@ -16,13 +18,26 @@ export async function projectsOf(orgId: string): Promise<Project[]> {
   return (await v1.projects(orgId)).map((r) => project(r, orgId));
 }
 
+const projectRow = cache(async (id: string): Promise<ProjectRow | null> => {
+  try {
+    return await v1.project(id);
+  } catch (e) {
+    if (e instanceof ApiError && (e.status === 403 || e.status === 404)) return null;
+    throw e;
+  }
+});
+
+export function preloadProject(id: string): void {
+  void projectRow(id).catch(() => null);
+}
+
 export async function projectById(orgId: string, id: string): Promise<Project | null> {
-  const row = (await v1.projects()).find((p) => p.id === id);
+  const row = await projectRow(id);
   return row ? project(row, orgId) : null;
 }
 
 export async function appsOf(projectId: string): Promise<App[]> {
-  const row = (await v1.projects()).find((p) => p.id === projectId);
+  const row = await projectRow(projectId);
   return row ? row.apps.map((a) => app(a, projectId)) : [];
 }
 
@@ -31,6 +46,5 @@ export async function appById(projectId: string, id: string): Promise<App | null
 }
 
 export async function projectGrants(projectId: string): Promise<Partial<Grants>> {
-  const row = (await v1.projects()).find((p) => p.id === projectId);
-  return row?.permissions ?? {};
+  return (await projectRow(projectId))?.permissions ?? {};
 }

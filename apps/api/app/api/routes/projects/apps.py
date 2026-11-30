@@ -241,11 +241,12 @@ def pull_requests(
     pages: ImportPagesDep,
     page: int = 1,
     per: int = 10,
+    head: str | None = None,
 ) -> schemas.PullRequestPage:
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
-    return pages.pull_requests_page(app.id, page, per)
+    return pages.pull_requests_page(app.id, page, per, head)
 
 
 @router.post("/projects/{project_id}/apps/{app_id}/imports", status_code=201)

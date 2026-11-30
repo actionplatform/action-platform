@@ -3,7 +3,10 @@ from __future__ import annotations
 from pydantic import BaseModel
 
 from app.schemas.common import UtcDateTime
+from app.schemas.configuration import AppConfigBody, Changes
+from app.schemas.integrations import HostRow
 from app.schemas.projects import InstallReport
+from app.schemas.templates import GitflowRules
 
 
 class AppRow(BaseModel):
@@ -99,3 +102,16 @@ class Release(BaseModel):
     subject: str
     prerelease: bool
     latest: bool
+
+
+class AppScreen(BaseModel):
+    detail: AppDetail
+    gitflow: GitflowReport
+    commits: list[Commit]
+    branches: list[Branch]
+    tags: list[str]
+    releases: list[Release]
+    manifest: AppConfigBody
+    changes: Changes
+    hosts: list[HostRow]
+    rules: GitflowRules

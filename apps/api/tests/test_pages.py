@@ -72,6 +72,11 @@ class PagesTest(GateCase):
         ).json()
         self.assertEqual((body["total"], body["page"], len(body["items"])), (12, 2, 2))
         self.assertEqual(body["items"][0]["number"], 2)
+        one = self.client.get(
+            "/api/v1/projects/p1/apps/a1/pull-requests?head=feature/3&per=1",
+            headers=self.h(),
+        ).json()
+        self.assertEqual((one["total"], [p["number"] for p in one["items"]]), (1, [4]))
 
     def test_ci_runs_page(self):
         from unittest import mock
@@ -91,7 +96,10 @@ class PagesTest(GateCase):
             )
             s.get(App, "a1").source_host_id = "h1"
 
-        runs = [Run(number=n, status="success", branch="main") for n in range(1, 16)]
+        runs = [
+            Run(number=n, status="success", branch="develop" if n % 3 else "main")
+            for n in range(1, 16)
+        ]
         with mock.patch(
             "action_platform.providers.ci.github_actions.CIGithubActions.runs",
             return_value=runs,
@@ -108,6 +116,12 @@ class PagesTest(GateCase):
             "/api/v1/projects/p1/apps/a1/ci?page=3&per=5", headers=self.h()
         ).json()
         self.assertEqual([r["number"] for r in page3["runs"]], [5, 4, 3, 2, 1])
+        main = self.client.get(
+            "/api/v1/projects/p1/apps/a1/ci?branch=main&per=1", headers=self.h()
+        ).json()
+        self.assertEqual(
+            (main["total"], [r["number"] for r in main["runs"]]), (5, [15])
+        )
 
     def test_jobs_page(self):
         from app.services.jobs import JobQueue

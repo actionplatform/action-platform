@@ -5,12 +5,14 @@ from __future__ import annotations
 import uuid
 from dataclasses import asdict
 
-from sqlalchemy import select
+from sqlalchemy import Select, select
 from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.context import Run
 from app.core.db.models import CiRun
 from app.core.shared.clock import now
+from app.repositories.pagination import paginate
+from app.schemas.common import Page
 
 
 class CiRunStore:
@@ -40,3 +42,18 @@ class CiRunStore:
         self.db.flush()
 
         return len(remote)
+
+    def page(
+        self, app_id: str, page: int, per: int, branch: str | None = None
+    ) -> Page[CiRun]:
+        """The app's runs, newest first, `per` to a page; only `branch`'s when given."""
+        return paginate(self.db, self._of(app_id, branch), page, per)
+
+    @staticmethod
+    def _of(app_id: str, branch: str | None) -> Select[CiRun]:
+        stmt = select(CiRun).where(CiRun.app_id == app_id)
+
+        if branch is not None:
+            stmt = stmt.where(CiRun.branch == branch)
+
+        return stmt.order_by(CiRun.number.desc())

@@ -70,11 +70,8 @@ class SnapshotService:
 
     def detail(self, id: str) -> dict:
         data, taken = self.read(id)
-        out: dict[str, Any] = dict(data["detail"])
-        out["clean"] = not self.registry.drafts.paths(id)
-        out["snapshot_at"] = taken
 
-        return out
+        return self._detail(id, data, taken)
 
     def gitflow(self, id: str) -> dict:
         return self.read(id)[0]["gitflow"]
@@ -93,3 +90,25 @@ class SnapshotService:
 
     def manifest(self, id: str) -> dict:
         return self.read(id)[0]["manifest"]
+
+    def view(self, id: str, limit: int) -> dict:
+        """Every piece of the snapshot an app screen shows, from one read, under the app's credentials."""
+        with auth.for_entry(id):
+            data, taken = self.read(id)
+
+        return {
+            "detail": self._detail(id, data, taken),
+            "gitflow": data["gitflow"],
+            "commits": data["commits"][:limit],
+            "branches": data["branches"],
+            "tags": data["tags"],
+            "releases": data["releases"],
+            "manifest": data["manifest"],
+        }
+
+    def _detail(self, id: str, data: dict, taken: datetime | None) -> dict:
+        out: dict[str, Any] = dict(data["detail"])
+        out["clean"] = not self.registry.drafts.paths(id)
+        out["snapshot_at"] = taken
+
+        return out

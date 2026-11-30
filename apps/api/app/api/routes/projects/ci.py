@@ -46,11 +46,12 @@ def ci_runs(
     ci: CiDep,
     page: int = 1,
     per: int = 10,
+    branch: str | None = None,
 ) -> schemas.CiRuns:
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
-    return ci.page(org.id, app, page, per)
+    return ci.page(org.id, app, page, per, branch=branch)
 
 
 @router.put("/projects/{project_id}/apps/{app_id}/ci")

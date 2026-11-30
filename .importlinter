@@ -159,7 +159,6 @@ ignore_imports =
     app.services.auth.recovery -> sqlalchemy
     app.services.auth.sessions -> sqlalchemy
     app.services.auth.tokens -> sqlalchemy
-    app.services.ci.service -> sqlalchemy
     app.services.deployments.ci -> sqlalchemy
     app.services.deployments.identity -> sqlalchemy
     app.services.deployments.prompt -> sqlalchemy
