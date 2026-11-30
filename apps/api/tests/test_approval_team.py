@@ -247,3 +247,36 @@ class ChangedBasisTest(TeamCase):
 
         self.assertEqual(self.request(id, self.bea)["status"], "cancelled")
         self.assertEqual(self.role_of("dan"), "viewer")
+
+
+class TeamNoticeTest(TeamCase):
+    def test_a_token_without_the_admin_scope_cannot_decide_a_team_change(self):
+        self.policy("team_membership")
+        id = self.held(self.add())
+        token = self.client.post(
+            "/api/v1/tokens",
+            json={"scope": "read write release", "name": "ci"},
+            headers=self.h(self.bea),
+        ).json()["token"]
+
+        self.assertEqual(self.decide(id, token).status_code, 403)
+        self.assertEqual(self.decide(id, self.bea).status_code, 200)
+
+    def test_the_approver_email_names_the_team_the_member_and_the_change(self):
+        from tests.test_approval_notices import Outbox
+
+        outbox = Outbox()
+        self.setenv("AP_PUBLIC_URL", "https://ap.example.com")
+        self.patch(
+            "app.services.approvals.notices.mailer_from_env",
+            value=lambda env: outbox,
+        )
+        self.policy("team_membership")
+        self.held(self.add())
+        self.work()
+        mail = next(m for m in outbox.sent if m.to == "bea@example.com")
+
+        self.assertIn("Add Dan to Platform as developer", mail.subject)
+        self.assertIn("team.add", mail.text)
+        self.assertIn("member Dan", mail.text)
+        self.assertIn("Now: none · after: developer", mail.text)

@@ -226,6 +226,10 @@ class ApprovalMail:
         snapshot = loads(row.snapshot, {})
         project = store.project(row.project_id)
         app = store.app(row.app_id)
+
+        if row.kind not in ("deploy", "rollback"):
+            return _held_facts(row, snapshot, project, app)
+
         readiness = snapshot.get("readiness") or {}
         dry = snapshot.get("dry_run")
         targets = ", ".join(
@@ -279,14 +283,22 @@ class ApprovalMail:
         )
         url = link(self.public_url, row.id)
         action = BY_ID[row.action]
-        verb = "roll back to" if row.kind == "rollback" else "deploy"
         lead = "Reminder: approval needed" if reminder else "Approval needed"
+
+        if row.kind in ("deploy", "rollback"):
+            verb = "roll back to" if row.kind == "rollback" else "deploy"
+            preheader = f"{by} asked to {verb} {row.version or 'a release'}; it waits for your approval."
+            asked = f"{by} asked to {verb} this release."
+        else:
+            preheader = f"{by} asked for {row.title}; it waits for your approval."
+            asked = f"{by} asked for this {action.label.lower()}."
+
         text, html = render(
             Content(
                 title=f"{row.title}",
-                preheader=f"{by} asked to {verb} {row.version or 'a release'}; it waits for your approval.",
+                preheader=preheader,
                 paragraphs=[
-                    f"{by} asked to {verb} this release. It waits for your approval and runs nothing until then.",
+                    f"{asked} It waits for your approval and runs nothing until then.",
                     *self._facts(store, row),
                     f"Expires {row.expires_at:%Y-%m-%d %H:%M} UTC"
                     + (
@@ -388,3 +400,62 @@ class ApprovalSweep:
                 reminded += 1
 
         return {"open": len(ids), "settled": settled, "reminded": reminded}
+
+
+def _held_facts(
+    row: ApprovalRequest, snapshot: dict[str, Any], project: Any, app: Any
+) -> list[Any]:
+    """What a held release, merge or change shows its approvers."""
+    where = " / ".join(
+        n for n in (project.name if project else "", app.name if app else "") if n
+    )
+    facts: list[Any] = [["Project / app: ", Strong(where)]] if where else []
+
+    if row.kind == "release":
+        facts.append(
+            [
+                "Release: ",
+                Strong(
+                    f"{snapshot.get('current') or '?'} → {snapshot.get('next') or '?'}"
+                ),
+                f" from {snapshot.get('branch')} at {str(snapshot.get('sha') or '')[:7]}",
+            ]
+        )
+    elif row.kind == "merge":
+        facts.append(
+            [
+                "Pull request: ",
+                Strong(f"#{snapshot.get('number')}"),
+                f" {snapshot.get('head')} → {snapshot.get('base')} at {str(snapshot.get('sha') or '')[:7]}",
+            ]
+        )
+    else:
+        team = (snapshot.get("team") or {}).get("name")
+        member = (snapshot.get("member") or {}).get("name")
+        facts.append(
+            ["Change: ", Strong(str(snapshot.get("change") or row.action))]
+            + ([f" · team {team}"] if team else [])
+            + ([f" · member {member}"] if member else [])
+        )
+        facts.append(
+            f"Now: {_value(snapshot.get('before'))} · after: {_value(snapshot.get('after'))}"
+        )
+
+    dry = snapshot.get("dry_run")
+
+    if dry is not None:
+        facts.append(f"Dry run: {_dry(dry)}")
+
+    return facts
+
+
+def _value(value: Any) -> str:
+    if value is None:
+        return "none"
+
+    if isinstance(value, dict):
+        return ", ".join(
+            f"{k} {v}" for k, v in value.items() if v not in (None, "", [], {})
+        )
+
+    return str(value)

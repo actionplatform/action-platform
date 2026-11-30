@@ -32,7 +32,7 @@ class ApprovalRequest(Open):
     action: str
     title: str
     status: str
-    project: dict[str, Any]
+    project: dict[str, Any] | None
     team: dict[str, Any] | None
     app: dict[str, Any] | None
     scope: str | None

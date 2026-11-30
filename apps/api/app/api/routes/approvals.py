@@ -1,6 +1,6 @@
 """Approvals: the requests waiting for a decision, and the policies that say which actions wait for an approval and who approves them.
 
-A request is listed and read by whoever may decide it and whoever made it, on a project they reach (a change to a team is on no project: any token not limited to a project or app reaches it); anyone else gets 404. Deciding takes being one of the approvers the policy resolved to when the request opened — not its requester while another approver exists — and a token that may write. Every member of the organization reads the organization's policy; a project's exists only for whoever reaches the project. Saving the organization's policy takes `org.manage`; saving or dropping a project's override takes `project.manage` on that project."""
+A request is listed and read by whoever may decide it and whoever made it, on a project they reach (a change to a team is on no project: any token not limited to a project or app reaches it); anyone else gets 404. Deciding takes being one of the approvers the policy resolved to when the request opened — not its requester while another approver exists — and a token that may write (a team membership change: one with the admin scope). Every member of the organization reads the organization's policy; a project's exists only for whoever reaches the project. Saving the organization's policy takes `org.manage`; saving or dropping a project's override takes `project.manage` on that project."""
 
 from typing import Literal
 
@@ -24,6 +24,7 @@ from app.services.approvals import HISTORY, PENDING, STATUSES, ApprovalRequests
 from app.services.projects.directory import ProjectDirectory
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
+DECIDE_SCOPES = {"team_membership": ("team.manage",)}
 
 
 def _manages_organization(caller: Caller, org: OrganizationRef) -> bool:
@@ -253,11 +254,11 @@ def _decide(
     writes: ProjectDirectory,
     requests: ApprovalRequests,
 ) -> schemas.ApprovalRequestView:
-    _reached_request(requests, writes, caller, org, request_id)
+    row = _reached_request(requests, writes, caller, org, request_id)
+    needs = DECIDE_SCOPES.get(row.kind, ("app.flow", "app.release"))
 
-    if caller.scope is not None and not (
-        scope_allows(caller.scope, "app.flow")
-        or scope_allows(caller.scope, "app.release")
+    if caller.scope is not None and not any(
+        scope_allows(caller.scope, p) for p in needs
     ):
         raise HTTPException(
             403, f"the token's scope ({' '.join(caller.scope)}) cannot decide a request"
