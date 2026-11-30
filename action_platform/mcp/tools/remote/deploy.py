@@ -12,6 +12,7 @@ from action_platform.mcp import schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import AppId, app_in_project, org_of
 from action_platform.remote.client import Remote
+from action_platform.remote.link import previous_release
 
 Criticality = Literal["test", "low", "medium", "high", "critical"]
 ScopeKind = Literal["web", "job", "worker", "static", "library"]
@@ -22,40 +23,6 @@ Tag = Annotated[
         description="The release as app_releases lists it: v1.4.0, web/v1.4.0; a bare 1.4.0 means v1.4.0"
     ),
 ]
-
-
-SHIPPED = ("verified", "success")
-
-
-def _when(row: schemas.DeploymentRow) -> str:
-    return row.finished_at or row.started_at or row.synced_at or ""
-
-
-def previous_release(rows: list[schemas.DeploymentRow], target: str, stage: str) -> str:
-    """The tag of the newest release `target` ran successfully in `stage` before the one it runs now."""
-    shipped = sorted(
-        (
-            r
-            for r in rows
-            if r.target == target and r.stage == stage and r.status in SHIPPED
-        ),
-        key=_when,
-        reverse=True,
-    )
-
-    if not shipped:
-        raise ActionPlatformError(
-            f"no successful deployment of {target} in {stage} is recorded: nothing to roll back from"
-        )
-
-    earlier = next((r for r in shipped if r.version != shipped[0].version), None)
-
-    if earlier is None:
-        raise ActionPlatformError(
-            f"{target} in {stage} runs {shipped[0].version} and no earlier successful release is recorded: pass `version`"
-        )
-
-    return normalize_tag(earlier.version)
 
 
 def register(mcp: Any, remote: Remote) -> None:

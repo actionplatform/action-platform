@@ -23,15 +23,6 @@ OrgId = Annotated[
 ]
 
 
-def repo_key(url: str) -> str:
-    """owner/name of a git URL, so https://github.com/a/b.git and git@github.com:a/b match."""
-    text = url.strip().removesuffix(".git").rstrip("/")
-    text = text.replace(":", "/")
-    parts = [p for p in text.split("/") if p]
-
-    return "/".join(parts[-2:]).lower() if len(parts) >= 2 else ""
-
-
 def org_of(row: schemas.ProjectRow) -> str | None:
     """The organization a project row names when the token spans every organization; None when it does not need saying."""
     return row.organization.id if row.organization else None
