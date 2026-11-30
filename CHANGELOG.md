@@ -1,5 +1,86 @@
 # Changelog
 
+## v0.63.0 — 2026-11-30
+
+### Features
+- **api:** hold app settings changes for an approval (#1541)
+- **api:** hold team membership changes for an approval (#1540)
+- **api:** hold merges to the default branch for an approval (#1539)
+- **api:** hold releases for an approval (#1538)
+- deliver approval events to bundled plugins (#1527)
+- **web:** Policies page for approval policies (#1528)
+- **web:** Approvals list, request page and waiting deploy (#1526)
+- **mcp:** list_approvals and decide_approval remote tools
+- **remote:** read and decide approval requests
+- **api:** approval request routes
+- **api:** approval policy routes and preview
+- **api:** approval policies and who they resolve to
+- **api:** approval policy and request tables
+- **mcp:** list_freezes remote tool
+- **remote:** read the freezes of the organization
+- **api:** a forced deploy no longer passes a freeze
+- **api:** hold deploys to a frozen scope as a readiness check
+- **api:** store freeze windows and the organization's time zone
+- **api:** store why a deploy was forced on the deployment
+- **core:** redact masks known values verbatim before the secret shapes (#1495)
+
+### Bug Fixes
+- **api:** deliver approval events only with the organization's own plugin options (#1537)
+- **api:** require app.release when services or install rewrite production deploys
+- **api:** require app.release to change production deploys through the manifest and cloud routes
+- **remote:** read the code and message of a coded API refusal
+- **api:** force needs project.manage and a reason; guarded scopes check readiness first
+- **api:** require app.release or project.manage to change what production deploys
+- **remote:** accept a member row without an e-mail
+- **api:** show member e-mails only to whoever may see them
+- **api:** require org.manage to test a CI server or probe a code host
+- **api:** refuse turning branch protection off through platform.toml
+- **api:** require project.manage to turn branch protection off
+- **api:** a job of no organization exists only for whoever sees the instance (#1491)
+- **api:** legacy /api/apps routes answer only a caller the gate identified, never the shared token alone (#1492)
+- **api:** require app.release to change the CI job or run one that deploys
+- **api:** mask secrets in job logs before they are stored and when served (#1495)
+- **deploy:** a git-source compose deploys from the api release tag with its image pins (#879)
+
+### Docs
+- the approvals context, its routes, jobs and MCP tools
+- deploys, freezes and access control under approval policies
+- approval policies and requests
+- the list_freezes MCP tool
+- forcing does not pass a freeze
+- the Calendar page and the time zone setting
+- freeze and calendar routes, who manages freezes
+- freeze windows and the scope.freeze readiness check
+- document app.release on the services and install routes
+- document app.release on the manifest and cloud routes
+- the write-permission guard test
+- forcing a deploy and unchecked releases on guarded scopes
+- production scopes, targets and runtime need release or project manage
+- who sees member e-mail addresses
+- testing a CI server and probing a host take org.manage
+- a platform.toml that turns protection off takes project.manage
+- turning branch protection off takes project.manage
+- **access:** jobs of no organization are for instance owners (#1491)
+- AP_API_TOKEN is not an identity and reaches no app route (#1492)
+- CI job changes and deploying runs need app.release
+- **api:** job log lines are masked (#1495)
+- drop Ruby from aws/lambda languages (#1483)
+- **deploy:** upgrade a Dokploy service by moving its git ref to the release tag (#879)
+
+### Tests
+- **api:** approval events, e-mails and the sweep
+- **api:** deploy approvals per role, outcome and change
+- **api:** freeze routes per role and the calendar aggregation
+- **api:** deploy to a low scope where the gate is not under test
+- **api:** fail on a write rule or v1 write route without a permission
+
+### Build
+- **api:** require apx-aws-lambda 2.0.0 (#1486)
+- **api:** require action-platform 0.62.0, apx-aws-lambda 1.15.0, apx-aws-amplify 1.2.0 and apx-dokploy 0.8.0 (#1477)
+
+### CI
+- **deploy:** check every pull request's compose commands against its own CLI (#879)
+
 ## v0.62.0 — 2026-11-30
 
 ### Features
