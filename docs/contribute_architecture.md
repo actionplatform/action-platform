@@ -117,6 +117,7 @@ The API and the web app are one deployable each, cut into the same contexts — 
 | Identity | the platform as OIDC issuer: JWKS and the short-lived tokens the clouds trust | `identity.py` | `identity/` | — | `identity.py` | — | — |
 | Protection | git-flow enforced on the code host: the policy, each rule's state, drift events, the organization's default | `protection.py` | `protection/` | `protection/` | `protection.py` | `protection.py` | `protection/` |
 | Freezes | freeze windows, the `scope.freeze` check of a deploy, the calendar of production deploys, the organization's time zone they are read in | `freezes.py` | `freezes/` | `freezes/` | `freezes.py` | `freezes.py` | `freezes/` (Calendar, the time zone card) |
+| Approvals | approval policies per action (organization and per-project override), who they resolve to, approval requests, their decisions, events and e-mails, the sweep | `approvals.py` | `approvals/` | `approvals/` | `approvals.py` | `approvals.py` | — |
 | Jobs | the queue, the worker, kind → handler | `jobs.py` | `jobs/` | — | `jobs.py` | `jobs.py` | — |
 
 Two folders are not contexts but the glue between them: `services/access` (who calls, what it targets, whether the call becomes a job — the gate's decisions) and `services/workspace` (the disposable clone every app context works on). A context reaches another only through that context's package `__init__` — `AccessDirectory`, `ImportDirectory` and `IntegrationsDirectory` are the compositions that span repositories of several contexts on one session, and they live in the context that needs them.
@@ -169,6 +170,8 @@ The Planner (`services/access/planner.py`) is the one place the gate reads the d
 | `ai_task` | `POST projects/{p}/apps/{a}/ai/{task}` | one registered AI task on one app: a proposal stored for review, never a change to the repository |
 | `connection_check` | `connection_sweep`, per organization with saved options for a checkable plugin | the plugin's connection check with the saved options, its result kept for the Connect pages |
 | `connection_sweep` | the worker on start, then itself every day | a `connection_check` job for every organization that saved options for a checkable plugin |
+| `approval_notify` | an approval request's event (`approval.requested`, `approval.decided`, `approval.expiring`, `approval.cancelled`) | the e-mails of that event through the platform's SMTP: approvers when a request opens or is about to expire, the requester when it ends; nothing without `AP_SMTP_HOST` |
+| `approval_sweep` | the worker on start, then itself every five minutes | expires pending [approval requests](concept_approvals.md) past their time, cancels those whose release, branch or readiness changed (aborting their deployments), and queues the reminder of each one two hours from expiring |
 | `security_sweep` | the worker on start, then itself every day | a `security_scan` at the lowest priority for every app |
 | `destroy` | `DELETE projects/{p}/apps/{a}?cloud=true` | every stage's stack down through the target, then the app off the platform |
 | `destroy_project` | `DELETE projects/{id}?cloud=true` | the same for each app, then the project |

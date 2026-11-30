@@ -1,0 +1,73 @@
+# Approvals
+
+An **approval policy** says, per action, whether it waits for an approval, who approves it and how many approvals it needs. An **approval request** is one action waiting for that decision. The policy decides, never the request: a deploy cannot opt out of an approval its scope's policy asks for.
+
+Today the platform holds **deploys and rollbacks** for an approval. Releases, merges to the default branch, team membership changes and app settings changes have a row in the policy, marked `enforced: false`, and are not held yet.
+
+## Policies
+
+An organization has one policy; a project may keep its own, which replaces the organization's for that project (`source` says which applies: `project`, `organization`, or `default` when nothing was saved). With nothing saved no action waits, as before approvals existed.
+
+| Action | Kind | Held today | Default expiry |
+|---|---|---|---|
+| `deploy_critical` | deploy to a scope of criticality `critical` | yes | 24 h |
+| `deploy_high_medium` | deploy to a scope of criticality `high` or `medium` | yes | 24 h on `high`, 48 h on `medium` |
+| `deploy_test_low` | deploy to a scope of criticality `test` or `low` | yes | 48 h |
+| `rollback` | deploy of a release older than the one the scope runs | yes | 24 h on `critical` and `high`, 48 h otherwise |
+| `release` | create a version and a tag | no | 48 h |
+| `merge` | merge to the default branch (promotion and hotfix pull requests) | no | 48 h |
+| `team_membership` | add a member, change a team role, remove a member | no | 7 days |
+| `app_settings` | scopes, deploy targets, branch protection | no | 7 days |
+
+Each row: `enabled`, `roles` (`maintainer`, `deployer`, `developer` — never `viewer`), `member_ids` (members of the team that owns the project), `required` approvals (1 to 3), and `expires_hours` (1 to 720, empty for the default). The rules of a policy: `email_approvers` (the approvers get an e-mail when a request opens, and a reminder) and `no_self_approval` (the requester cannot approve their own request, unless they are its only approver).
+
+Saving the organization's policy takes `org.manage`; saving or dropping a project's takes `project.manage` on that project. New requests follow the saved policy; an open request keeps the one it opened with.
+
+## Who approves
+
+On a project owned by a team, a request goes to the members of that team who hold the roles the row names, plus the members it names. The organization's owners and admins approve only a project with **no team**: its requests escalate to them. A role nobody holds in the team adds nobody and does not escalate: a request with no approver stays blocked until it expires.
+
+The requester cannot approve their own request while another approver exists; when they are the only one, they can. A request made by an agent session (an MCP or CLI token) is the request of the person who owns the token, for this rule and everywhere else.
+
+`GET /api/v1/approval-policies/preview` shows who each action resolves to today on each project, and warns when no approver is selected (`no_approver`), a role has nobody in the team (`empty_role`), a named member is not in the team (`not_in_team`), more approvals are needed than people (`required_exceeds`), or the project has no team (`escalated`; `no_people` when the organization has no owner or admin to escalate to).
+
+## A deploy that waits
+
+```mermaid
+flowchart LR
+    D["POST apps/{id}/deploy"] --> P{policy of the scope's criticality,<br/>rollback row, freeze hotfix,<br/>or safety.manual_approval}
+    P -->|no| J[deploy job]
+    P -->|yes| R[approval request<br/>approvers, policy and shown state kept]
+    R --> J2["deploy job: dry run kept on the request,<br/>deployment waits in awaiting_approval"]
+    J2 -->|approved| S[next step runs]
+    J2 -->|rejected · expired · cancelled| A[deployment aborted]
+```
+
+- The gate and the deploy job both read the policy of the scope's criticality, or the `rollback` row when the version is older than the one live on the scope. When it asks for an approval, the deploy's `safety` gets `manual_approval: true` and loses `skip_approval_on_first_deploy`, whatever the request sent; the request may add an approval (`manual_approval: true`), never remove one. A deploy queued without the gate (a change run in automatic mode) is held the same way by its job.
+- A [hotfix during a freeze](concept_freezes.md) waits for a request from the policy of the scope's criticality, even when that row is off.
+- The deploy answers `202` with `approval` (the request id) and `message: "waiting for approval: <id>"`; the job's result carries both. Nothing ships until the request is approved.
+- The deployment uses the existing `approval` step and waits in `awaiting_approval`, for targets the platform runs and for those it dispatches to a pipeline (`run_by = "jenkins"` with `observe = false`, `run_by = "github_actions"`): the pipeline is not started before the approval.
+- The request keeps what the approvers see: the release's tag and commit, the newest release of its component, the newest commit of the app's branch, the readiness verdict and checks for the scope, the version live there, the deploy's dry run and its deployments. On approval the deploy runs exactly that, with `dry_run=false`.
+- A new release, a new commit on the app's branch, or a readiness verdict other than the one shown **cancels** the request: the deployment is aborted and the requester asks again. A readiness still being checked when the request opened is filled in when it finishes, without cancelling.
+- A request expires when nobody decided it in time; its deployment is aborted.
+- `promote` on a deployment waiting for a request approves the request with the same rules; `abort` cancels it.
+
+## Deciding
+
+`POST /api/v1/approvals/{id}/approve` and `…/reject` take an optional `note`. `403` when the caller is not one of the request's approvers, or is its requester while another approver exists; `409` when it is no longer pending (an expired or cancelled one says why). A token needs the `write` or `release` scope. A rejection ends the request at once; it is approved once it has `required` approvals. Every decision stays on the request with who, when and the note; the outcome lands in the app's activity as the deployment's `approved` event (who decided last and the note) or `aborted` event (why).
+
+A request is listed (`GET /api/v1/approvals`) for the people who may decide it and for its requester, on projects they reach; anyone else gets `404`.
+
+## Events and e-mail
+
+Each request records its events — `approval.requested` (when its deploy job opened it), `approval.decided` (approved or rejected), `approval.expiring` (two hours before it expires) and `approval.cancelled` (cancelled or expired; `request.status` says which) — with a payload naming the organization, project, app, request (id, kind, action, title, status, scope, criticality, version, required, approvals, expiry, reason, link), requester (agent session or not) and approvers. They are stored on the request; no plugin receives them yet.
+
+With SMTP configured (`AP_SMTP_*`), the worker sends:
+
+- to each approver who may decide, when a request opens (if the policy e-mails approvers): what will run, the release and the version live now, the readiness, the dry run, the expiry, and a link to the request;
+- to the same approvers who have not decided, once, two hours before it expires;
+- to the requester when it is approved, rejected, expires or is cancelled.
+
+An e-mail only links to the request: approving or rejecting happens on the platform after signing in. The `approval_sweep` job (every five minutes) expires requests past their time, cancels those whose shown state changed and sends the reminders.
+
+See also: [deployments](concept_deployments.md), [access control](concept_access_control.md), [freezes](concept_freezes.md), [API](use_api.md), [MCP](use_mcp.md).
