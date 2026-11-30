@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { invitationEmail, invitationEmailNotice } from "./invitation-email";
+import { existingAccountNotice, invitationEmail, invitationEmailNotice } from "./invitation-email";
 
 describe("invitationEmail", () => {
   it("says sent", () => {
@@ -30,5 +30,16 @@ describe("invitationEmailNotice", () => {
 
   it("is silent without a mailer", () => {
     expect(invitationEmailNotice("off", null, "bob@example.com")).toBeNull();
+  });
+});
+
+describe("existingAccountNotice", () => {
+  it("says the invitation was sent and that the person joins by accepting", () => {
+    expect(existingAccountNotice("sent", "bob@example.com")).toBe("bob@example.com already has an account: invitation sent. They join once they accept it.");
+  });
+
+  it("asks to share the link when no email went out", () => {
+    expect(existingAccountNotice("off", "bob@example.com")).toBe("bob@example.com already has an account: invitation created. Share the link below; they join once they accept it.");
+    expect(existingAccountNotice("failed", "bob@example.com")).toContain("Share the link below");
   });
 });

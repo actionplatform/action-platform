@@ -6,6 +6,7 @@ from action_platform.core.access import (
     can,
 )
 from app.core.db.models import (
+    Invitation,
     Member,
     Organization,
     OrganizationSetting,
@@ -154,7 +155,8 @@ class Organizations(AuthBase):
         email: str,
         password: str,
         role: str,
-    ) -> tuple[User, bool]:
+    ) -> tuple[User, Invitation | None]:
+        """A new account is created and seated at once; an account that already exists is invited instead, and joins only by accepting."""
         mine = self.role_in(session.user_id, organization_id)
 
         if not can(mine, "org.manage"):
@@ -175,26 +177,41 @@ class Organizations(AuthBase):
             raise AuthError("invalid", "enter a valid email")
 
         user = self.store.user_by_email(email)
-        existed = user is not None
+        directory = OrganizationRepository(self.db)
 
-        if user is None:
-            if not name:
-                raise AuthError("invalid", "name is required")
+        if user is not None:
+            if self.role_in(user.id, organization_id) is not None:
+                raise AuthError("exists", "already a member", 409)
 
-            if len(password) < PASSWORD_MIN:
-                raise AuthError(
-                    "weak_password",
-                    f"password needs at least {PASSWORD_MIN} characters",
+            teams = (
+                {directory.general_team(organization_id).id: "developer"}
+                if role == "member"
+                else None
+            )
+
+            try:
+                invitation = directory.create_invitation(
+                    organization_id, session.user_id, email, role, teams
                 )
+            except DirectoryError as e:
+                raise AuthError("invalid", str(e)) from e
 
-            user = self.new_user(name, email, password, must_change_password=True)
+            return user, invitation
 
-        if self.role_in(user.id, organization_id) is not None:
-            raise AuthError("exists", "already a member", 409)
+        if not name:
+            raise AuthError("invalid", "name is required")
+
+        if len(password) < PASSWORD_MIN:
+            raise AuthError(
+                "weak_password",
+                f"password needs at least {PASSWORD_MIN} characters",
+            )
+
+        user = self.new_user(name, email, password, must_change_password=True)
 
         try:
-            OrganizationRepository(self.db).seat_member(organization_id, user.id, role)
+            directory.seat_member(organization_id, user.id, role)
         except DirectoryError as e:
             raise AuthError("invalid", str(e)) from e
 
-        return user, existed
+        return user, None
