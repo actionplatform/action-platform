@@ -25,6 +25,11 @@ def fit(head: str, tail: str, limit: int) -> str:
     return f"{head}{tail[:room].rstrip('-')}-{digest}"
 
 
+def aws_app_prefix(organization: str, app: str) -> str:
+    """`ap-<org>-<app>`, every slug whole: the prefix a connected AWS account scopes an app's new resources by."""
+    return f"ap-{organization}-{app}"
+
+
 def aws_prefix(organization: str, project: str, app: str) -> str:
-    """`ap-<org>-<project>-<app>`, the prefix a connected AWS account scopes an app's resources by, within `PREFIX_MAX` and always starting `ap-<org>-`."""
+    """`ap-<org>-<project>-<app>`, within `PREFIX_MAX` and always starting `ap-<org>-`: the prefix of the resources made before `aws_app_prefix`."""
     return fit(f"ap-{organization}", f"-{project}-{app}", PREFIX_MAX)

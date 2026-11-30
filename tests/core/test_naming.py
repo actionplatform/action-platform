@@ -3,12 +3,19 @@
 import hashlib
 import unittest
 
-from action_platform.core.naming import PREFIX_MAX, aws_prefix, fit
+from action_platform.core.naming import (
+    PREFIX_MAX,
+    aws_app_prefix,
+    aws_prefix,
+    fit,
+)
 
 
 class FitTest(unittest.TestCase):
     def test_a_name_below_the_limit_is_unchanged(self):
-        self.assertEqual(fit("ap-acme", "-shop-orders", 64), "ap-acme-shop-orders")
+        self.assertEqual(
+            fit("ap-acme", "-shop-orders", 64), "ap-acme-shop-orders"
+        )
 
     def test_a_name_exactly_at_the_limit_is_unchanged(self):
         tail = "-" + "x" * (64 - len("ap-acme") - 1)
@@ -16,7 +23,9 @@ class FitTest(unittest.TestCase):
         self.assertEqual(fit("ap-acme", tail, 64), "ap-acme" + tail)
         self.assertEqual(len(fit("ap-acme", tail, 64)), 64)
 
-    def test_a_name_one_over_the_limit_is_cut_with_a_digest_of_the_full_name(self):
+    def test_a_name_one_over_the_limit_is_cut_with_a_digest_of_the_full_name(
+        self,
+    ):
         tail = "-" + "x" * (65 - len("ap-acme") - 1)
         digest = hashlib.sha256(("ap-acme" + tail).encode()).hexdigest()[:6]
 
@@ -49,14 +58,26 @@ class FitTest(unittest.TestCase):
             fit("h" * 60, "-tail-that-overflows", 64)
 
 
+class AwsAppPrefixTest(unittest.TestCase):
+    def test_the_organization_and_the_app_are_kept_whole(self):
+        self.assertEqual(
+            aws_app_prefix("actionplatform-playground", "web-python-flask"),
+            "ap-actionplatform-playground-web-python-flask",
+        )
+
+
 class AwsPrefixTest(unittest.TestCase):
     def test_a_short_app_keeps_its_plain_prefix(self):
-        self.assertEqual(aws_prefix("acme", "shop", "orders"), "ap-acme-shop-orders")
+        self.assertEqual(
+            aws_prefix("acme", "shop", "orders"), "ap-acme-shop-orders"
+        )
 
     def test_a_prefix_exactly_at_the_maximum_is_unchanged(self):
         app = "a" * (PREFIX_MAX - len("ap-acme-shop-"))
 
-        self.assertEqual(aws_prefix("acme", "shop", app), f"ap-acme-shop-{app}")
+        self.assertEqual(
+            aws_prefix("acme", "shop", app), f"ap-acme-shop-{app}"
+        )
 
     def test_a_prefix_over_the_maximum_keeps_the_organization_part(self):
         app = "a" * (PREFIX_MAX - len("ap-acme-shop-") + 1)

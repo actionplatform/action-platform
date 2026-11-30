@@ -269,6 +269,16 @@ class Root:
         obj.__dict__[self.slot] = value
 
 
+@dataclass(frozen=True)
+class ScopedSigner:
+    """Signs the platform's token for `audience` about the scope a deploy runs in; called with the audience alone, about no scope in particular."""
+
+    sign: Callable[[str, str | None], str]
+
+    def __call__(self, audience: str) -> str:
+        return self.sign(audience, None)
+
+
 @dataclass
 class Context:
     """What a deploy target is handed. `files` reads the repository at the release; `repo_root` is the same tree on disk, which on the platform is only made when read."""
@@ -299,4 +309,7 @@ class Context:
 
     def identity_token(self, audience: str) -> str | None:
         """A short-lived OIDC token the platform signs for this deploy, for `audience` (`sts.amazonaws.com`…); None when nothing can issue one — a plain machine without a login."""
+        if isinstance(self.identity, ScopedSigner):
+            return self.identity.sign(audience, self.stage or None)
+
         return self.identity(audience) if self.identity else None
