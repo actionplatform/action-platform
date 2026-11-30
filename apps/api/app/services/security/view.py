@@ -24,7 +24,7 @@ from app.core.db.models import (
 from app.core.errors import Invalid, NotFound
 from app.core.shared.clock import now
 from app.repositories.activity import PullRequestStore
-from app.repositories.jobs import ActiveJobs
+from app.repositories.jobs import JobStore
 from app.repositories.scopes import ScopeStore
 from app.repositories.security import BRANCH, SCOPE, SecurityStore
 from app.services.jobs.kinds import Kind
@@ -265,7 +265,7 @@ class SecurityView:
         }
 
     def scanning(self, ids: Sequence[str]) -> bool:
-        return ActiveJobs(self.db).any_of(Kind.SECURITY_SCAN, ids)
+        return JobStore(self.db).any_live(Kind.SECURITY_SCAN, ids)
 
     def _item(
         self,
