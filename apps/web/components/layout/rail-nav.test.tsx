@@ -54,7 +54,7 @@ describe("Rail", () => {
   it("has no Admin destination; plugins live under Connect", () => {
     const rail = renderAt("/dashboard");
     expect(rail.queryByRole("link", { name: "Admin" })).toBeNull();
-    expect(rail.queryByRole("link", { name: "Connect" })).toHaveAttribute("href", "/connect");
+    expect(rail.getByRole("link", { name: "Connect" })).toHaveAttribute("href", "/connect");
   });
 
   it("opens the Connect panel on a deep link and highlights the sub-page", () => {

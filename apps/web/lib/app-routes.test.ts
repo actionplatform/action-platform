@@ -39,8 +39,8 @@ describe("connect redirects", () => {
   });
 
   it("sends the removed Admin and Plugins pages to Connect", () => {
-    expect(CONNECT_REDIRECTS).toContainEqual({ source: "/admin", destination: "/connect", permanent: true });
-    expect(CONNECT_REDIRECTS).toContainEqual({ source: "/plugins", destination: "/connect", permanent: true });
+    expect(CONNECT_REDIRECTS).toContainEqual({ source: "/admin", destination: "/connect/git", permanent: true });
+    expect(CONNECT_REDIRECTS).toContainEqual({ source: "/plugins", destination: "/connect/git", permanent: true });
   });
 
   it("keeps the old Admin instance tab on Settings, ahead of the Admin catch-all", () => {
