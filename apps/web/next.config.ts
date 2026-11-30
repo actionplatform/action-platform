@@ -21,7 +21,7 @@ const config: NextConfig = {
       { source: "/settings/people/teams", destination: "/organization/teams", permanent: true },
       { source: "/settings/people/teams/:team", destination: "/organization/teams/:team", permanent: true },
       { source: "/settings/access", destination: "/organization/access", permanent: true },
-      { source: "/settings/instance", destination: "/admin?tab=instance", permanent: true },
+      { source: "/settings/instance", destination: "/settings?tab=status", permanent: true },
       { source: "/settings/hosts", destination: "/connect/git", permanent: true },
       { source: "/settings/integrations", destination: "/connect/git", permanent: true },
       { source: "/integrations", destination: "/settings", permanent: true },

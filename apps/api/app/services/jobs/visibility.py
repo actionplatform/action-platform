@@ -8,9 +8,9 @@ from app.services.projects.directory import ProjectDirectory
 
 
 def visible_to(caller: Caller, directory: ProjectDirectory, job: Job) -> bool:
-    """A job exists for the caller when its app's or project's project does; one about neither, or about one already gone, for an owner, an admin or whoever queued it; one of no organization (the sweeps) for whoever sees the instance."""
+    """A job exists for the caller when its app's or project's project does; one about neither, or about one already gone, for an owner, an admin or whoever queued it. One of no organization (the sweeps) covers every organization at once and exists for no one."""
     if not job.organization_id:
-        return caller.owns_instance()
+        return False
 
     if caller.member_of(job.organization_id) is None or not caller.acts_in(
         job.organization_id

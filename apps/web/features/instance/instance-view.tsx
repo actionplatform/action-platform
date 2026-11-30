@@ -5,11 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { CopyButton } from "@/components/ui/copy-button";
 import { Cell } from "@/components/ui/data-table";
 import { Panel, PanelHeader } from "@/components/ui/panel";
 import { TBody, Table, Td, Th, Tr } from "@/components/ui/table";
-import { utc } from "@/lib/time";
 import type { InstanceHealthRow } from "@/lib/v1";
 import { sendTestEmail, type TestEmail } from "./actions";
 import { ageText, problems } from "./health";
@@ -40,7 +38,7 @@ function TestEmailBox({ configured }: { configured: boolean }) {
       <Button size="sm" variant="outline" disabled={pending || !configured} onClick={send}>
         <Mail className="size-3.5" strokeWidth={1.75} /> {pending ? "Sending…" : "Send test email"}
       </Button>
-      {!configured && <span className="ml-3 text-[13px] text-secondary">Set AP_SMTP_HOST to send email.</span>}
+      {!configured && <span className="ml-3 text-[13px] text-secondary">The platform sends no email: ask whoever runs it to set up SMTP.</span>}
       {result?.sent && <p className="mt-2 text-[13px]">Sent to <span className="font-mono">{result.to}</span>. Check the inbox.</p>}
       {result && !result.sent && <p className="mt-2 break-words rounded-md border border-foreground px-3 py-2 text-[13px]">{result.error}</p>}
       {error && <p className="mt-2 rounded-md border border-foreground px-3 py-2 text-[13px]">{error}</p>}
@@ -51,7 +49,7 @@ function TestEmailBox({ configured }: { configured: boolean }) {
 export function InstanceView({ health }: { health: InstanceHealthRow }) {
   const router = useRouter();
   const found = problems(health);
-  const { smtp, google } = health.integrations;
+  const { smtp } = health.integrations;
 
   useEffect(() => {
     const timer = setInterval(() => router.refresh(), REFRESH);
@@ -101,46 +99,15 @@ export function InstanceView({ health }: { health: InstanceHealthRow }) {
       </Panel>
 
       <Panel>
-        <PanelHeader title="Workers" description="Each worker process writes a heartbeat every 15 seconds; one silent for a minute is not counted." />
-        {health.workers_seen.length === 0 ? (
-          <p className="p-4 text-sm text-secondary">No worker has ever started against this database.</p>
-        ) : (
-          <Table columns={[{ width: 32 }, { width: 32 }, { width: 20 }, { width: 16 }]}>
-            <thead><tr><Th>Name</Th><Th>Takes</Th><Th>Last seen</Th><Th>State</Th></tr></thead>
-            <TBody>
-              {health.workers_seen.map((w) => (
-                <Tr key={w.name}>
-                  <Td><Cell mono>{w.name}</Cell></Td>
-                  <Td><Cell mono>{w.kinds.join(", ")}</Cell></Td>
-                  <Td>{utc(w.last_seen).toLocaleTimeString()}</Td>
-                  <Td><Yes ok={w.alive} yes="Alive" no="Silent" /></Td>
-                </Tr>
-              ))}
-            </TBody>
-          </Table>
-        )}
-      </Panel>
-
-      <Panel>
         <PanelHeader title="Email" description="Invitations and password resets go out over SMTP." aside={<Yes ok={smtp.configured} yes="Configured" no="Not configured" />} />
         <div className="p-4 text-sm">
-          {smtp.configured && smtp.host && <p>Sending as <span className="font-mono">{smtp.sender}</span> through <span className="font-mono">{smtp.host}:{smtp.port}</span> ({smtp.security}).</p>}
           <TestEmailBox configured={smtp.configured} />
         </div>
       </Panel>
 
       <Panel>
-        <PanelHeader title="Sign in with Google" description="Add this redirect URI to the OAuth client in the Google Cloud console." aside={<Yes ok={google.configured} yes="Configured" no="Not configured" />} />
-        <div className="flex flex-wrap items-center gap-2 p-4 text-sm">
-          <code className="break-all font-mono">{google.redirect_uri}</code>
-          <CopyButton text={google.redirect_uri} label="Copy" />
-        </div>
-      </Panel>
-
-      <Panel>
-        <PanelHeader title="Integrations" />
+        <PanelHeader title="Integrations" description="The organization's own OAuth apps; set them up under Connect → Git." />
         <dl className="grid grid-cols-1 gap-3 p-4 text-sm sm:grid-cols-2">
-          <div><dt className="text-xs text-secondary">Error reporting (API)</dt><dd className="mt-0.5"><Yes ok={health.integrations.sentry_api} yes="Sentry on" no="Off" /></dd></div>
           {health.integrations.oauth_apps.map((a) => (
             <div key={a.provider}><dt className="text-xs text-secondary">{a.provider} OAuth app</dt><dd className="mt-0.5"><Yes ok={a.configured} yes="Configured" no="Not configured" /></dd></div>
           ))}

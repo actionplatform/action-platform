@@ -155,14 +155,8 @@ class OwnerViewTest(HealthCase):
         self.assertTrue(queue_rows["sync"]["worker_running"])
         self.assertEqual(queue_rows["deploy"]["running"], 1)
         self.assertEqual(queue_rows["deploy"]["group"], "deploy")
-        self.assertEqual(
-            {w["name"]: (w["alive"], w["kinds"]) for w in body["workers_seen"]},
-            {
-                "light": (True, ["sync", "release"]),
-                "deploy": (True, ["deploy", "destroy"]),
-            },
-        )
-        self.assertNotIn("host", body["workers_seen"][0])
+        self.assertEqual(body["workers"], {"light": True, "deploy": True})
+        self.assertNotIn("workers_seen", body)
         self.assertIn("version", body)
         self.assertIn("api", body)
 
@@ -190,19 +184,21 @@ class OwnerViewTest(HealthCase):
         self.assertEqual([r["kind"] for r in mine["queue"]], ["sync"])
         self.assertEqual(theirs["queue"], [])
 
-    def test_integrations_say_what_is_configured(self):
+    def test_integrations_say_what_the_organization_relies_on_and_nothing_of_the_deployment(
+        self,
+    ):
         body = self.detail().json()["integrations"]
 
-        self.assertEqual(body["smtp"]["configured"], False)
-        self.assertEqual(
-            body["google"],
-            {
-                "configured": False,
-                "redirect_uri": "https://ap.example.com/api/sign-in/google/callback",
-            },
-        )
-        self.assertFalse(body["sentry_api"])
+        self.assertEqual(body["smtp"], {"configured": False})
         self.assertIn("github", {a["provider"] for a in body["oauth_apps"]})
+        self.assertEqual(set(body), {"smtp", "oauth_apps"})
+
+    def test_the_mail_server_stays_hidden_when_one_is_set(self):
+        self.app.state.mailer = Outbox()
+
+        self.assertEqual(
+            self.detail().json()["integrations"]["smtp"], {"configured": True}
+        )
 
 
 class TestEmailTest(HealthCase):

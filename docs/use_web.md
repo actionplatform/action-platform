@@ -376,9 +376,9 @@ The git-flow rules the platform enforces, the **branch protection default** (On 
 
 ## Admin
 
-Owners and members with `org.manage`; a tab the viewer may not use is not listed. **Instance** is for owners, **Plugins** for `org.manage`.
+Members with `org.manage`: the plugins the platform runs.
 
-The **Instance** tab of Admin (owners only; hidden from others) answers "is this instance OK?": database and migrations, whether a worker runs for each kind of job, every worker with its last heartbeat, the queue of your organization per kind with the age of the oldest waiting job, and what is configured — email, Google sign-in, error reporting on the API and the code-host OAuth apps. It refreshes every ten seconds. **Send test email** sends a message to you and shows the SMTP server's error text when it fails. For Google sign-in it shows the redirect URI to add to the OAuth client, with a copy button. A job that waits with no worker taking its kind shows "No worker running" in the deployments table and in its log; see [observability](concept_observability.md#instance-health).
+**Settings → Status** (owners only; hidden from others) answers "can the platform run my jobs?": database and migrations, whether a worker runs for each kind of job, the queue of your organization per kind with the age of the oldest waiting job, whether the platform sends email, and whether each of your organization's OAuth apps is set up. It refreshes every ten seconds. **Send test email** sends a message to you and shows the SMTP server's error text when it fails. A job that waits with no worker taking its kind shows "No worker running" in the deployments table and in its log; see [observability](concept_observability.md#instance-health). The deployment's own settings (workers by name, mail server, Google sign-in, error reporting) are not shown to any organization.
 
 ## CLI and MCP against a hosted instance
 
@@ -392,7 +392,7 @@ The approval page (`/device`) names the client, shows the code to compare with t
 
 ## Old paths
 
-`/settings/people`, `/settings/members` → `/organization/members` · `/settings/people/teams`, `/teams` → `/organization/teams` · `/settings/access` → `/organization/access` · `/settings/instance` → `/admin?tab=instance` · `/settings/hosts`, `/settings/integrations` → `/connect/git` · `/integrations`, `/integrations/hosts`, `/settings/gitflow` → `/settings` · `/integrations/cloud`, `/plugins` → `/admin?tab=plugins` · `/settings/api`, `/settings/developers`, `/account` → `/organization/sessions` · `/organization/ci` → `/connect/ci?tab=activity` · `/connect/deploy` → `/connect/cloud`.
+`/settings/people`, `/settings/members` → `/organization/members` · `/settings/people/teams`, `/teams` → `/organization/teams` · `/settings/access` → `/organization/access` · `/settings/instance`, `/admin?tab=instance` → `/settings?tab=status` · `/settings/hosts`, `/settings/integrations` → `/connect/git` · `/integrations`, `/integrations/hosts`, `/settings/gitflow` → `/settings` · `/integrations/cloud`, `/plugins` → `/admin?tab=plugins` · `/settings/api`, `/settings/developers`, `/account` → `/organization/sessions` · `/organization/ci` → `/connect/ci?tab=activity` · `/connect/deploy` → `/connect/cloud`.
 
 Inside an app: `…/settings/ci` and `…/ci/connect` → `…/settings?tab=ci` · `…/settings/scopes`, `…/settings/scopes/new`, `…/settings/scopes/<name>` → `…/scopes/…` · `…/settings/configuration` and `…/configuration` → `…/settings?tab=general` · `…/activity/new` → `…/pull-requests/new`.
 

@@ -5268,10 +5268,6 @@ export interface components {
             ip_address?: string | null;
             user_agent?: string | null;
         };
-        GoogleOut: {
-            configured: boolean;
-            redirect_uri: string;
-        };
         GoogleSigned: {
             user: components["schemas"]["UserOut"];
             session: components["schemas"]["SessionOut"];
@@ -5729,14 +5725,11 @@ export interface components {
             };
             version: string;
             api: string;
-            workers_seen: components["schemas"]["WorkerRow"][];
             queue: components["schemas"]["QueueRow"][];
             integrations: components["schemas"]["Integrations"];
         };
         Integrations: {
             smtp: components["schemas"]["SmtpOut"];
-            google: components["schemas"]["GoogleOut"];
-            sentry_api: boolean;
             oauth_apps: components["schemas"]["OAuthAppState"][];
         };
         InvitationRow: {
@@ -6711,10 +6704,6 @@ export interface components {
         };
         SmtpOut: {
             configured: boolean;
-            host?: string | null;
-            port?: number | null;
-            security?: string | null;
-            sender?: string | null;
         };
         SourceCredentials: {
             kind?: string | null;
@@ -7001,13 +6990,6 @@ export interface components {
             grants?: components["schemas"]["GrantRow"][];
             drift?: components["schemas"]["Change"][];
             errors?: string[];
-        };
-        WorkerRow: {
-            name: string;
-            kinds: string[];
-            started_at: string;
-            last_seen: string;
-            alive: boolean;
         };
         app__schemas__common__AppRef: {
             id: string;

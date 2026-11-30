@@ -204,31 +204,29 @@ class SystemJobsTest(GateCase):
         else:
             self.team_role(role)
 
-    def test_only_the_owner_reads_a_job_of_no_organization_and_its_logs(self):
-        expected = {
-            "owner": [200, 200],
-            "admin": [404, 404],
-            "maintainer": [404, 404],
-            "deployer": [404, 404],
-            "developer": [404, 404],
-            "viewer": [404, 404],
-            "member without team": [404, 404],
-        }
-
-        for role, answers in expected.items():
+    def test_no_role_reads_a_job_of_no_organization_or_its_logs(self):
+        for role in (
+            "owner",
+            "admin",
+            "maintainer",
+            "deployer",
+            "developer",
+            "viewer",
+            "member without team",
+        ):
             with self.subTest(role=role):
                 self.seat(role)
 
-                self.assertEqual(self.answers(), answers)
+                self.assertEqual(self.answers(), [404, 404])
 
-    def test_an_owner_token_that_cannot_manage_the_organization_does_not_see_it(self):
+    def test_no_token_reads_it_either(self):
         self.assertEqual(self.answers(self.token("read write release")), [404, 404])
         self.assertEqual(
-            self.answers(self.token("read write release admin")), [200, 200]
+            self.answers(self.token("read write release admin")), [404, 404]
         )
 
-    def test_an_owner_of_another_organization_sees_it_only_acting_there(self):
-        from app.core.db.models import Member, Session
+    def test_an_owner_of_another_organization_does_not_read_it(self):
+        from app.core.db.models import Session
 
         other = self.client.post(
             "/api/auth/organizations",
@@ -237,21 +235,11 @@ class SystemJobsTest(GateCase):
         ).json()
 
         with self.app.state.db.session() as s:
-            s.query(Member).filter_by(organization_id=self.org["id"]).update(
-                {"role": "member"}
+            s.query(Session).filter_by(token=self.session).update(
+                {"active_organization_id": other["id"]}
             )
 
-        answers = []
-
-        for org in (self.org["id"], other["id"]):
-            with self.app.state.db.session() as s:
-                s.query(Session).filter_by(token=self.session).update(
-                    {"active_organization_id": org}
-                )
-
-            answers.append(self.answers())
-
-        self.assertEqual(answers, [[404, 404], [200, 200]])
+        self.assertEqual(self.answers(), [404, 404])
 
 
 class TokenOrganizationTest(RoleCase):
