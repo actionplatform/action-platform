@@ -17,7 +17,7 @@ router = APIRouter(prefix="/api/v1", tags=["management"])
 
 
 def _seen_projects(
-    org: OrgDep, caller: CallerDep, writes: ProjectsRepoDep
+    org: OrgDep, caller: CallerDep, writes: ProjectDirectoryDep
 ) -> list[str] | None:
     if caller.is_admin(org.id):
         return None
@@ -49,7 +49,7 @@ def dashboard_in_progress(
     org: OrgDep,
     caller: CallerDep,
     db: DbDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
 ) -> list[schemas.ActiveDeployment]:
     """Only the deployments still queued, running or waiting, uncached."""
     rows = InsightsService(db).in_progress(

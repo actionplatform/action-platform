@@ -110,7 +110,7 @@ def project_security_scan(
     project_id: str,
     org: OrgDep,
     caller: CallerDep,
-    writes: ProjectsRepoDep,
+    writes: ProjectDirectoryDep,
     db: DbDep,
 ) -> schemas.SecurityScanState:
     """Whether a scan of the project is queued or running, and when the last one finished."""

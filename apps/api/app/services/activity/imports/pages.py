@@ -1,7 +1,6 @@
 """What an app's imported releases and pull requests look like to a reader: pages and the full lists."""
 
-from sqlalchemy.orm import Session as DbSession
-
+from app.core.db import DbSession
 from app.repositories.activity import PullRequestStore
 from app.repositories.releases import ReadinessStore, ReleaseStore
 from app.repositories.scopes import ScopeStore

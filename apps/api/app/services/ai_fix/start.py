@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy.orm import Session as DbSession
-
+from app.core.db import DbSession
 from app.core.db.models import AiFixRun, App, Organization, Project
 from app.core.errors import Conflict, Unprocessable
 from app.schemas.ai_fix import AiFixRequest
