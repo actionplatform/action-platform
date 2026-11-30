@@ -1517,7 +1517,9 @@ class JobHandlers:
         try:
             summary = self._import_organization(payload)
         except Exception as e:
-            self._imported(payload, outcome="failed", error=redact(str(e))[:500])
+            if not retried(e, payload):
+                self._imported(payload, outcome="failed", error=redact(str(e))[:500])
+
             raise
 
         self._imported(
@@ -1529,15 +1531,18 @@ class JobHandlers:
         return summary
 
     def _imported(self, payload: dict[str, Any], **details: Any) -> None:
-        with self.database.session() as db:
-            AuditTrail(db).record(
-                payload["organization_id"],
-                AuditKind.ORGANIZATION_IMPORTED,
-                payload.get("inviter_id"),
-                str(payload.get("organization") or ""),
-                host_id=payload.get("host_id"),
-                **details,
-            )
+        try:
+            with self.database.session() as db:
+                AuditTrail(db).record(
+                    payload["organization_id"],
+                    AuditKind.ORGANIZATION_IMPORTED,
+                    payload.get("inviter_id"),
+                    str(payload.get("organization") or ""),
+                    host_id=payload.get("host_id"),
+                    **details,
+                )
+        except Exception:
+            log.warning("recording the import's audit event", exc_info=True)
 
     def _import_organization(self, payload: dict[str, Any]) -> dict[str, Any]:
         with self.database.session() as db:

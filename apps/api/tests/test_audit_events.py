@@ -459,3 +459,14 @@ class ImportEventTest(ImportCase):
         self.assertGreaterEqual(len(events), 1)
         self.assertEqual(events[0]["payload"]["outcome"], "failed")
         self.assertIn("refused the token", events[0]["payload"]["error"])
+
+    def test_an_error_the_worker_retries_records_nothing_yet(self):
+        from app.services.projects.organization_import import client
+
+        def flaky(creds):
+            raise ConnectionError("reset by peer")
+
+        self.patch(client, "GithubDirectory", flaky)
+        self.run_import(repositories=["web"])
+
+        self.assertEqual(recorded(self.app, "organization.imported"), [])
