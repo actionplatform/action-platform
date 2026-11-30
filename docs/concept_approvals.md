@@ -2,7 +2,7 @@
 
 An **approval policy** says, per action, whether it waits for an approval, who approves it and how many approvals it needs. An **approval request** is one action waiting for that decision. The policy decides, never the request: a deploy cannot opt out of an approval its scope's policy asks for.
 
-Today the platform holds **deploys, rollbacks and releases** for an approval. Merges to the default branch, team membership changes and app settings changes have a row in the policy, marked `enforced: false`, and are not held yet.
+Today the platform holds **deploys, rollbacks, releases and merges to the default branch** for an approval. Team membership changes and app settings changes have a row in the policy, marked `enforced: false`, and are not held yet.
 
 ## Policies
 
@@ -15,7 +15,7 @@ An organization has one policy; a project may keep its own, which replaces the o
 | `deploy_test_low` | deploy to a scope of criticality `test` or `low` | yes | 48 h |
 | `rollback` | deploy of a release older than the one the scope runs | yes | 24 h on `critical` and `high`, 48 h otherwise |
 | `release` | create a version and a tag | yes | 48 h |
-| `merge` | merge to the default branch (promotion and hotfix pull requests) | no | 48 h |
+| `merge` | merge to the default branch (promotion and hotfix pull requests) | yes | 48 h |
 | `team_membership` | add a member, change a team role, remove a member | no | 7 days |
 | `app_settings` | scopes, deploy targets, branch protection | no | 7 days |
 
@@ -58,6 +58,13 @@ flowchart LR
 - The request opens when that job finishes. It keeps what the approvers see: the `branch`, the commit it is at (`sha`), the `current` and `next` versions and the release's `dry_run` (changelog and steps); its title is `<app> <next> from <branch>`.
 - On the last approval the release runs as a new job with `dry_run: false`, exactly as asked. That job plans it again first: a branch at another commit or another next version cancels the request and releases nothing. What it did lands on the request as `snapshot.outcome` (`ok`, `job`, `next` or `error`), and the request's `job_id` names it.
 - A new commit on the branch, as the app's last sync saw it, cancels a pending request.
+
+## A merge that waits
+
+- `POST apps/{id}/merge` with `dry_run: false` into the stable branch (`main` or `master`), when the policy holds `merge`, merges nothing: like a release, it opens a request, queues the merge's dry run as its job and answers `202` with `job`, `approval` and `message: "waiting for approval: <id>"`. The gate reads the target branch from the imported pull request; one the platform has not imported yet is held by its merge job, whose result carries `approval` and `message`.
+- The request keeps the pull request's `number`, `url`, `head` branch and its commit (`sha`), the `base`, the merge `method`, its `problems` and the `dry_run`; its title is `<app> #<number> → <base>`. A pull request that turns out to target another branch merges without a request.
+- On the last approval the merge runs as a new job with `dry_run: false` after planning it again: a head at another commit cancels the request and merges nothing. The code host merges only that commit. `snapshot.outcome` says whether it `merged` and the `merge_sha`.
+- A new commit on the pull request's head branch, as the app's last sync saw it, cancels a pending request.
 
 ## Deciding
 
