@@ -10,9 +10,13 @@ from action_platform.remote.schemas.base import Open
 
 
 class JobQueued(Open):
+    """A job on the worker. A deploy that waits for an approval names its request in `approval`, and `message` says so."""
+
     job: str
     poll: str
     status: str | None = None
+    approval: str | None = None
+    message: str | None = None
 
 
 class Job(Open):

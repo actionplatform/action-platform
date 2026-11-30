@@ -4,6 +4,7 @@ from action_platform.remote.resources.access import AccessAPI
 from action_platform.remote.resources.adoption import AdoptionAPI
 from action_platform.remote.resources.ai import AiAPI
 from action_platform.remote.resources.ai_fix import AiFixAPI
+from action_platform.remote.resources.approvals import ApprovalsAPI
 from action_platform.remote.resources.apps import AppsAPI
 from action_platform.remote.resources.base import Resource
 from action_platform.remote.resources.change_runs import ChangeRunsAPI
@@ -27,6 +28,7 @@ __all__ = [
     "AdoptionAPI",
     "AiAPI",
     "AiFixAPI",
+    "ApprovalsAPI",
     "AppsAPI",
     "ChangeRunsAPI",
     "CiAPI",
