@@ -126,23 +126,6 @@ class Caller:
     def is_admin(self, organization_id: str | None) -> bool:
         return self.role_in(organization_id) in ADMIN_ROLES
 
-    def owns_instance(self) -> bool:
-        """Whether the caller sees the instance, as Admin → Instance does: `owner` of the organization it acts in (of any of its organizations with every one in reach), with a token that may manage it and is not limited to a project or app."""
-        if self.project_id or self.app_id:
-            return False
-
-        if self.all_organizations:
-            acting = [org.id for org, _ in self.organizations]
-        elif self.organization is not None:
-            acting = [self.organization.id]
-        else:
-            return False
-
-        return any(
-            self.role_in(org) == "owner" and self.allows(org, "org.manage")[0]
-            for org in acting
-        )
-
     def acts_in(self, organization_id: str | None) -> bool:
         """A session acts in any of the person's organizations; a token only in the one it was issued for, unless it reaches every one."""
         if self.scope is None or self.all_organizations or self.organization is None:

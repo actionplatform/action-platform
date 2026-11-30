@@ -1,8 +1,6 @@
-"""The instance's health: what anyone may probe, and what an owner sees."""
+"""The platform's health: what anyone may probe, and what an organization's owner sees of it."""
 
 from pydantic import BaseModel
-
-from app.schemas.common import UtcDateTime
 
 
 class Health(BaseModel):
@@ -10,14 +8,6 @@ class Health(BaseModel):
     database: bool
     migrations: bool
     workers: dict[str, bool]
-
-
-class WorkerRow(BaseModel):
-    name: str
-    kinds: list[str]
-    started_at: UtcDateTime
-    last_seen: UtcDateTime
-    alive: bool
 
 
 class QueueRow(BaseModel):
@@ -31,15 +21,6 @@ class QueueRow(BaseModel):
 
 class SmtpOut(BaseModel):
     configured: bool
-    host: str | None = None
-    port: int | None = None
-    security: str | None = None
-    sender: str | None = None
-
-
-class GoogleOut(BaseModel):
-    configured: bool
-    redirect_uri: str
 
 
 class OAuthAppState(BaseModel):
@@ -49,15 +30,12 @@ class OAuthAppState(BaseModel):
 
 class Integrations(BaseModel):
     smtp: SmtpOut
-    google: GoogleOut
-    sentry_api: bool
     oauth_apps: list[OAuthAppState]
 
 
 class InstanceHealthOut(Health):
     version: str
     api: str
-    workers_seen: list[WorkerRow]
     queue: list[QueueRow]
     integrations: Integrations
 

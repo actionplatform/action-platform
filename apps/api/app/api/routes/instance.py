@@ -1,4 +1,4 @@
-"""Instance health: an open probe for monitors, and the owner's view with a test email."""
+"""Platform health: an open probe for monitors, and what an organization's owner sees of it, with a test email."""
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -29,7 +29,7 @@ def owner(caller, org) -> None:
     allowed(caller, org, "org.manage")
 
     if caller.role_in(org.id) != "owner":
-        raise HTTPException(403, "only an owner may see the instance")
+        raise HTTPException(403, "only an owner may see the platform status")
 
 
 @router.get("/api/v1/instance/health")
@@ -48,11 +48,7 @@ def instance_health(
         **service.detail(org.id),
         **CatalogService().version(),
         integrations=schemas.Integrations(
-            smtp=schemas.SmtpOut(**service.smtp(state.mailer)),
-            google=schemas.GoogleOut(
-                **service.google(state.google is not None, state.public_url)
-            ),
-            sentry_api=service.sentry(),
+            smtp=schemas.SmtpOut(configured=state.mailer is not None),
             oauth_apps=[
                 schemas.OAuthAppState(provider=p, configured=a is not None)
                 for p, a in writes.oauth_apps(org.id).items()

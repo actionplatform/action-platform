@@ -5,11 +5,8 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from action_platform.runtime.settings import settings
 from app.core.db.database import Database
 from app.core.shared.clock import now
-from app.core.shared.mail import SmtpConfig
-from app.services.auth.google import callback_url
 from app.services.jobs import JobQueue
 from app.services.jobs.workers import GROUPS, Workers, group_of, split
 
@@ -35,12 +32,11 @@ class InstanceHealth:
         }
 
     def detail(self, organization_id: str) -> dict[str, Any]:
-        """The owner view: each worker and the queue of one organization."""
+        """The owner view: the queue of one organization, and whether a live worker takes each kind."""
         moment = now()
-        rows = self.workers.all()
         live = {
             kind
-            for row in rows
+            for row in self.workers.all()
             if Workers.alive(row, moment)
             for kind in split(row.kinds)
         }
@@ -48,16 +44,6 @@ class InstanceHealth:
         kinds = sorted(set(depth) | live)
 
         return {
-            "workers_seen": [
-                {
-                    "name": row.name,
-                    "kinds": split(row.kinds),
-                    "started_at": row.started_at,
-                    "last_seen": row.last_seen,
-                    "alive": Workers.alive(row, moment),
-                }
-                for row in rows
-            ],
             "queue": [
                 {
                     "kind": kind,
@@ -72,29 +58,6 @@ class InstanceHealth:
                 for kind in kinds
             ],
         }
-
-    @staticmethod
-    def smtp(mailer: Any) -> dict[str, Any]:
-        config = getattr(mailer, "config", None)
-
-        if not isinstance(config, SmtpConfig):
-            return {"configured": mailer is not None}
-
-        return {
-            "configured": True,
-            "host": config.host,
-            "port": config.port,
-            "security": config.security,
-            "sender": config.sender,
-        }
-
-    @staticmethod
-    def google(configured: bool, public_url: str) -> dict[str, Any]:
-        return {"configured": configured, "redirect_uri": callback_url(public_url)}
-
-    @staticmethod
-    def sentry() -> bool:
-        return bool(settings.observability.dsn)
 
     def _reachable(self) -> bool:
         try:
