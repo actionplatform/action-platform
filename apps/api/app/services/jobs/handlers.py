@@ -1259,12 +1259,13 @@ class JobHandlers:
         with auth.git_auth(credentials):
             result = rollout.advance(payload)
 
+        approvals = ApprovalRequests(self.database, JobQueue(self.database))
         skipped = result.get("approval_skipped")
 
         if skipped:
-            ApprovalRequests(self.database, JobQueue(self.database)).fail(
-                skipped["job_id"], skipped["reason"]
-            )
+            approvals.fail(skipped["job_id"], skipped["reason"])
+
+        approvals.deployed(str(payload["deployment_id"]))
 
         return result
 

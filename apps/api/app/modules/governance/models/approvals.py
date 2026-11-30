@@ -149,7 +149,7 @@ class ApprovalDecision(Base):
 
 
 class ApprovalEvent(Base):
-    """`approval.requested`, `approval.decided`, `approval.expiring` or `approval.cancelled`, with its JSON payload."""
+    """`approval.requested`, `approval.decided`, `approval.expiring`, `approval.cancelled` or `approval.executed`, with its JSON payload."""
 
     __tablename__ = "approval_event"
     __table_args__ = (

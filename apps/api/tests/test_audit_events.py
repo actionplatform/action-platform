@@ -398,7 +398,7 @@ class ApprovedTeamChangeEventTest(TeamCase):
         self.decide(removed, self.bea)
         self.work()
 
-        events = recorded(self.app)
+        events = [e for e in recorded(self.app) if e["kind"].startswith("team.")]
         self.assertEqual(
             [(e["kind"], e["payload"]["approval"]) for e in events],
             [

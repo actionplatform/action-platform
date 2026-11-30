@@ -1,4 +1,4 @@
-"""An approved request's call, run once."""
+"""An approved request's call, run once, and its `approval.executed` event."""
 
 from __future__ import annotations
 
@@ -25,16 +25,15 @@ def approved_run(
     def done(summary: dict[str, Any]) -> None:
         finished.append(True)
         approvals.ran(approval, {"job": job, "ok": True, **summary})
+        approvals.executed(approval, True, job)
 
     try:
         return run(done)
     except Exception as e:
-        if not finished:
-            approvals.ran(
-                approval,
-                None
-                if retried(e, payload)
-                else {"job": job, "ok": False, "error": str(e)},
-            )
+        if not finished and retried(e, payload):
+            approvals.ran(approval, None)
+        elif not finished:
+            approvals.ran(approval, {"job": job, "ok": False, "error": str(e)})
+            approvals.executed(approval, False, job, str(e))
 
         raise

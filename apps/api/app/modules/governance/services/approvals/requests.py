@@ -26,6 +26,7 @@ from app.modules.governance.services.approvals.catalog import (
 from app.modules.governance.services.approvals.notices import (
     CANCELLED,
     DECIDED,
+    EXECUTED,
     EXPIRING,
     REMIND_BEFORE,
     REQUESTED,
@@ -41,12 +42,14 @@ from app.modules.governance.services.approvals.resolver import (
 )
 from app.modules.governance.services.freezes import FreezesService, held_for_approval
 from app.repositories.releases import ReadinessStore, verdict
-from app.services.deployments import Rollout
+from app.services.deployments import FINISHED, Rollout
+from app.services.organization import AuditKind, AuditTrail
 
 PENDING = "pending"
 APPROVED = "approved"
 HISTORY = (APPROVED, "rejected", "expired", "cancelled")
 DEPLOYS = ("deploy", "rollback")
+SHIPPED = ("success", "verified", "unverified")
 STATUSES = (PENDING, *HISTORY)
 MAX_NOTE = 2000
 
@@ -87,6 +90,20 @@ class Held:
     app_id: str | None = None
     team_id: str | None = None
     version: str | None = None
+
+
+def timeline(kind: str, at: Any, payload: dict[str, Any]) -> dict[str, Any]:
+    """One event of a request as its timeline shows it: when, the status it left the request in, and for `approval.executed` the outcome and job."""
+    execution = payload.get("execution") or {}
+
+    return {
+        "kind": kind,
+        "at": at,
+        "status": (payload.get("request") or {}).get("status"),
+        "outcome": execution.get("outcome"),
+        "job": execution.get("job"),
+        "detail": execution.get("detail"),
+    }
 
 
 def older(version: str | None, live: str | None) -> bool:
@@ -419,6 +436,67 @@ class ApprovalRequests:
             store.update_snapshot(
                 row, {**snapshot, "outcome": outcome} if outcome else snapshot
             )
+
+    def executed(
+        self, request_id: str, ok: bool, job: str | None, detail: str | None = None
+    ) -> None:
+        """An approved request whose call ran: `approval.executed` with its outcome and job, once, on the request and in the organization's audit trail."""
+        outcome = "ok" if ok else "failed"
+        execution = {
+            k: v
+            for k, v in {"outcome": outcome, "job": job, "detail": detail}.items()
+            if v is not None
+        }
+
+        with self.database.session() as db:
+            store = RequestStore(db)
+            row = store.lock(request_id)
+
+            if row is None or row.status != APPROVED:
+                return
+
+            snapshot = loads(row.snapshot, {})
+
+            if snapshot.get("executed") is not None:
+                return
+
+            store.update_snapshot(row, {**snapshot, "executed": {"ok": ok, "job": job}})
+            AuditTrail(db).record(
+                row.organization_id,
+                AuditKind.APPROVAL_EXECUTED,
+                row.requested_by,
+                row.title,
+                request=row.id,
+                request_kind=row.kind,
+                outcome=outcome,
+                job=job,
+                detail=detail[:500] if detail else None,
+            )
+
+        self.notices.emit(request_id, EXECUTED, {"execution": execution})
+
+    def deployed(self, deployment_id: str) -> None:
+        """The deploy an approved request held, once every deployment of its job ended: executed, ok when each one shipped."""
+        with self.database.session() as db:
+            store = RequestStore(db)
+            job_id = store.job_of_deployment(deployment_id)
+            row = store.for_job(job_id)
+
+            if row is None or row.kind not in DEPLOYS or row.status != APPROVED:
+                return
+
+            ended = [(d.target, d.status) for d in store.deployments_of_job(job_id)]
+            request_id = row.id
+
+        if not ended or any(status not in FINISHED for _, status in ended):
+            return
+
+        self.executed(
+            request_id,
+            all(status in SHIPPED for _, status in ended),
+            job_id,
+            ", ".join(f"{target}: {status}" for target, status in ended),
+        )
 
     def void(self, request_id: str, reason: str) -> None:
         """A pending or approved request whose call can no longer run as shown: cancelled, and the requester asks again."""
@@ -793,7 +871,13 @@ class ApprovalRequests:
 
     def view(self, row: ApprovalRequest, user_id: str | None = None) -> dict[str, Any]:
         with self.database.session() as db:
-            return self._view(db, row, user_id)
+            return {
+                **self._view(db, row, user_id),
+                "events": [
+                    timeline(e.kind, e.at, loads(e.payload, {}))
+                    for e in RequestStore(db).events(row.id)
+                ],
+            }
 
     def views(
         self, rows: list[ApprovalRequest], user_id: str | None = None
@@ -888,6 +972,7 @@ class ApprovalRequests:
             "snapshot": loads(row.snapshot, {}),
             "can_decide": can,
             "why_not": None if can else why,
+            "events": None,
         }
 
     @staticmethod

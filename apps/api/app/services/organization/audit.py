@@ -1,4 +1,4 @@
-"""The organization's audit trail: invitations, imports, members leaving or removed, team changes and the default branch protection, each with who did it."""
+"""The organization's audit trail: invitations, imports, members leaving or removed, team changes, the default branch protection and approved requests run, each with who did it."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ class AuditKind(StrEnum):
     TEAM_MEMBER_REMOVED = "team.member_removed"
     TEAM_MEMBER_ROLE_CHANGED = "team.member_role_changed"
     PROTECTION_DEFAULT_CHANGED = "protection.default_changed"
+    APPROVAL_EXECUTED = "approval.executed"
 
 
 class AuditTrail:

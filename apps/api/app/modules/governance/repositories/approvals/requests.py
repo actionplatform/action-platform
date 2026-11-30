@@ -244,6 +244,11 @@ class RequestStore:
     def user(self, user_id: str | None) -> User | None:
         return self.db.get(User, user_id) if user_id else None
 
+    def job_of_deployment(self, deployment_id: str) -> str | None:
+        found = self.db.get(Deployment, deployment_id)
+
+        return found.job_id if found is not None else None
+
     def deployments_of_job(self, job_id: str | None) -> list[Deployment]:
         if not job_id:
             return []
