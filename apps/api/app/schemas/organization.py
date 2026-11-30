@@ -4,6 +4,7 @@ import re
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from action_platform.core.access import ROLE_LABELS
 from app.schemas.common import AppRef, Named, UtcDateTime
 
 
@@ -12,6 +13,12 @@ class TeamRole(BaseModel):
     name: str
     role: str
     role_label: str
+
+    @classmethod
+    def of(cls, team_id: str, name: str, role: str) -> "TeamRole":
+        return cls(
+            id=team_id, name=name, role=role, role_label=ROLE_LABELS.get(role, role)
+        )
 
 
 class OrganizationRow(BaseModel):

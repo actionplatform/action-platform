@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import unittest
-from types import SimpleNamespace
 
 from tests.test_access import GateCase
 
@@ -41,22 +40,13 @@ class RequestCredentialsCase(GateCase):
             db.get(App, "a1").source_host_id = self.host_id
 
     def service(self):
-        from app.api.dependencies.services import DeploymentsOf, get_deployments
-        from app.repositories.configuration.config_store import ConfigStore
-        from app.repositories.workspace.source import get_registry
+        from app.services.wiring import Wiring
 
-        database = self.app.state.db
-        registry = get_registry()
+        state = self.app.state
 
-        with database.session() as db:
-            return get_deployments(
-                self.registry_id,
-                DeploymentsOf(
-                    SimpleNamespace(app=self.app),
-                    db,
-                    registry,
-                    ConfigStore(database),
-                ),
+        with state.db.session() as db:
+            return Wiring(state.db, state.sealer, state.public_url).deployments(
+                db, self.registry_id
             )
 
     def test_dependency_carries_the_app_host_token(self):

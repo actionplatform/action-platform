@@ -1,13 +1,16 @@
 """The organization's people on one session: members, teams and invitations, with the rules an invitation follows."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from typing import Protocol
 
 from action_platform.core.access import ADMIN_ROLES, ORG_ROLES, TEAM_ROLES
-from app.core.db.models import Invitation
+from app.core.db.models import Invitation, User
 from app.core.errors import Invalid, NotFound
+from app.core.shared import people
 from app.repositories.organization import OrganizationRepository
 from app.repositories.organization.invitations import invitation_teams
+from app.schemas.organization import InvitationRow, TeamRole
+from app.services.organization.invitation_email import email_state
 
 
 class TeamSeat(Protocol):
@@ -49,8 +52,30 @@ class OrganizationDirectory(OrganizationRepository):
 
         return role, teams
 
-    def invitation_roles(self, invitation: Invitation) -> Mapping[str, str]:
-        return invitation_teams(invitation)
+    def invitation_row(
+        self, invitation: Invitation, inviter: User, emailing: bool
+    ) -> InvitationRow:
+        names = {t.id: t.name for t in self.teams_of(invitation.organization_id)}
+        seats = invitation_teams(invitation)
+
+        return InvitationRow(
+            id=invitation.id,
+            email=invitation.email,
+            login=invitation.host_login,
+            host_kind=invitation.host_kind,
+            teams=[names[t] for t in seats if t in names],
+            team_roles=[
+                TeamRole.of(t, names[t], r) for t, r in seats.items() if t in names
+            ],
+            role=invitation.role,
+            status=invitation.status,
+            expires_at=invitation.expires_at,
+            created_at=invitation.created_at,
+            inviter=people.label(inviter) or "",
+            emailed_at=invitation.emailed_at,
+            email_error=invitation.email_error,
+            email_state=email_state(invitation, emailing),
+        )
 
 
 __all__ = ["OrganizationDirectory"]

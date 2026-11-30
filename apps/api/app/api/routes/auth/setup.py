@@ -10,9 +10,7 @@ from app.api.routes.auth.support import (
     organization_out,
 )
 from app.schemas import auth as schemas
-from app.services.entities import (
-    Session,
-)
+from app.schemas.refs import SessionRef
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -21,7 +19,7 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 def create_organization(
     body: schemas.CreateOrganizationRequest,
     auth: AuthDep,
-    session: Session = Depends(current_session),
+    session: SessionRef = Depends(current_session),
 ) -> schemas.OrganizationOut:
     return organization_out(
         auth.create_organization(
@@ -34,7 +32,7 @@ def create_organization(
 def add_member(
     body: schemas.AddMemberRequest,
     auth: AuthDep,
-    session: Session = Depends(current_session),
+    session: SessionRef = Depends(current_session),
 ) -> schemas.MemberAdded:
     user, existed = auth.add_member_account(
         session, body.organization_id, body.name, body.email, body.password, body.role

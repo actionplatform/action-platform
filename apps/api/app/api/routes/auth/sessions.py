@@ -14,11 +14,9 @@ from app.api.routes.auth.support import (
 )
 from app.schemas import auth as schemas
 from app.schemas.common import Page, paged
+from app.schemas.refs import SessionRef
 from app.services.auth.service import (
     AuthService,
-)
-from app.services.entities import (
-    Session,
 )
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -71,7 +69,7 @@ def sign_in(
 @router.post("/sign-out", status_code=204)
 def sign_out(
     auth: AuthDep,
-    session: Session = Depends(current_session),
+    session: SessionRef = Depends(current_session),
 ) -> Response:
     auth.sign_out(session.token)
 
@@ -81,7 +79,7 @@ def sign_out(
 @router.get("/session")
 def session(
     auth: AuthDep,
-    session: Session = Depends(current_session),
+    session: SessionRef = Depends(current_session),
 ) -> schemas.IdentityOut:
     return identity_out(auth, auth.identity_of(session))
 
@@ -90,7 +88,7 @@ def session(
 def set_active_organization(
     body: schemas.ActiveOrganizationRequest,
     auth: AuthDep,
-    session: Session = Depends(current_session),
+    session: SessionRef = Depends(current_session),
 ) -> schemas.IdentityOut:
     auth.set_active_organization(session, body.organization_id)
 
@@ -102,7 +100,7 @@ def sessions(
     auth: AuthDep,
     page: int | None = None,
     per: int = 10,
-    session: Session = Depends(current_session),
+    session: SessionRef = Depends(current_session),
 ) -> list[schemas.BrowserSessionOut] | Page[schemas.BrowserSessionOut]:
     rows = auth.sessions_of(session.user_id)
 
@@ -129,7 +127,7 @@ def sessions(
 def revoke_session(
     id: str,
     auth: AuthDep,
-    session: Session = Depends(current_session),
+    session: SessionRef = Depends(current_session),
 ) -> Response:
     if not auth.revoke_session(session.user_id, id):
         raise HTTPException(404, "no such session")

@@ -9,8 +9,8 @@ from action_platform.core.exception import ProviderError
 from app.api.dependencies import AuthDep
 from app.api.routes.auth.support import current_session, limited
 from app.schemas import auth as schemas
+from app.schemas.refs import SessionRef
 from app.services.auth.recovery import reset_mail
-from app.services.entities import Session
 
 log = logging.getLogger("action_platform.api")
 
@@ -62,7 +62,7 @@ def reset(
 def change(
     body: schemas.ChangePasswordRequest,
     auth: AuthDep,
-    session: Session = Depends(current_session),
+    session: SessionRef = Depends(current_session),
 ) -> Response:
     user = auth.identity_of(session).user
     auth.change_password(user, body.current_password, body.new_password, session.id)

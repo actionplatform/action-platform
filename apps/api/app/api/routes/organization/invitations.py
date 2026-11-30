@@ -8,40 +8,12 @@ from app.api.dependencies import (
     OrganizationDirectoryDep,
     OrgDep,
     allowed,
-    team_role,
 )
 from app.core.errors import Conflict, Forbidden, NotFound
-from app.core.shared import people
 from app.schemas import organization as schemas
 from app.schemas.common import Page, paged
-from app.services.entities import Invitation, User
-from app.services.organization import OrganizationDirectory, email_state
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
-
-
-def row(
-    writes: OrganizationDirectory, i: Invitation, inviter: User, enabled: bool
-) -> schemas.InvitationRow:
-    names = {t.id: t.name for t in writes.teams_of(i.organization_id)}
-    seats = writes.invitation_roles(i)
-
-    return schemas.InvitationRow(
-        id=i.id,
-        email=i.email,
-        login=i.host_login,
-        host_kind=i.host_kind,
-        teams=[names[t] for t in seats if t in names],
-        team_roles=[team_role(t, names[t], r) for t, r in seats.items() if t in names],
-        role=i.role,
-        status=i.status,
-        expires_at=i.expires_at,
-        created_at=i.created_at,
-        inviter=people.label(inviter) or "",
-        emailed_at=i.emailed_at,
-        email_error=i.email_error,
-        email_state=email_state(i, enabled),
-    )
 
 
 @router.get("/invitations")
@@ -56,7 +28,10 @@ def invitations(
     allowed(caller, org, "org.manage")
 
     return paged(
-        [row(writes, i, u, sender.enabled) for i, u in writes.invitations_of(org.id)],
+        [
+            writes.invitation_row(i, u, sender.enabled)
+            for i, u in writes.invitations_of(org.id)
+        ],
         page,
         per,
     )
@@ -81,7 +56,7 @@ def invite(
     if i.emailed_at is None:
         sender.send(writes, i.id)
 
-    return row(writes, i, caller.user, sender.enabled)
+    return writes.invitation_row(i, caller.user, sender.enabled)
 
 
 @router.post("/invitations/{id}/resend")
@@ -112,7 +87,7 @@ def resend_invitation(
     i = writes.renew_invitation(org.id, id)
     sender.send(writes, id)
 
-    return row(writes, i, found[1], sender.enabled)
+    return writes.invitation_row(i, found[1], sender.enabled)
 
 
 @router.delete("/invitations/{id}", status_code=204)

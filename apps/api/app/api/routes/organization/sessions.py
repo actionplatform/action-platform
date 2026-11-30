@@ -16,10 +16,8 @@ from app.api.routes.auth.support import (
 )
 from app.schemas import auth as schemas
 from app.schemas.common import AppRef, Named, Page, paged
+from app.schemas.refs import SessionRef
 from app.services.auth.errors import Unauthenticated
-from app.services.entities import (
-    Session,
-)
 from app.services.organization.sessions import TokenMinter
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -30,7 +28,7 @@ def issue_token(
     body: schemas.IssueTokenRequest,
     auth: AuthDep,
     directory: ProjectDirectoryDep,
-    session: Session = Depends(current_session),
+    session: SessionRef = Depends(current_session),
 ) -> schemas.TokenIssued:
     grant = Grant.parse(body.scope)
     grant = Grant(
@@ -67,7 +65,7 @@ def tokens(
     organization_id: str | None = None,
     page: int | None = None,
     per: int = 10,
-    session: Session = Depends(current_session),
+    session: SessionRef = Depends(current_session),
 ) -> list[schemas.TokenOut] | Page[schemas.TokenOut]:
     rows = auth.tokens_of(session.user_id, organization_id)
     clients = auth.clients_of(rows)
@@ -79,7 +77,7 @@ def tokens(
 def revoke_token(
     id: str,
     auth: AuthDep,
-    session: Session = Depends(current_session),
+    session: SessionRef = Depends(current_session),
 ) -> Response:
     if not auth.revoke_token(session.user_id, id):
         raise HTTPException(404, "no such token")

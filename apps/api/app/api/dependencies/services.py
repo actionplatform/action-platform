@@ -16,25 +16,13 @@ from app.services.ci import CiActivity, CiService, Pipelines
 from app.services.configuration.change_runs import ChangeRunService
 from app.services.configuration.commit import CommitService
 from app.services.configuration.service import ConfigurationService
-from app.services.configuration.store import ConfigStore
 from app.services.deploy_targets import DeployTargetsService
-from app.services.deployments import (
-    AppCiRunners,
-    AppIdentity,
-    DeployEnv,
-    DeploymentRecords,
-    DeploymentsService,
-)
+from app.services.deployments import DeploymentRecords, DeploymentsService
 from app.services.integrations.connections import (
     ConnectionProviders,
     connection_providers,
 )
-from app.services.integrations.hosts import (
-    AppHostCredentials,
-    HostProviders,
-    OAuthState,
-    host_providers,
-)
+from app.services.integrations.hosts import HostProviders, OAuthState, host_providers
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.integrations.plugins import ConnectionChecks, PluginManager
 from app.services.integrations.webhooks import Webhooks
@@ -51,8 +39,8 @@ from app.services.projects.view import ProjectView
 from app.services.protection import ProtectionService
 from app.services.releases import ReleaseNotesService, ReleasesService
 from app.services.scopes import ScopesService
+from app.services.wiring import Wiring
 from app.services.workspace.app_context import AppContext
-from app.services.workspace.registry import Registry, get_registry
 from app.services.workspace.snapshot import SnapshotService
 from app.services.workspace.state import GitStateService
 
@@ -139,81 +127,41 @@ def get_state_signer(request: Request) -> OAuthState:
     return OAuthState(request.app.state.secrets)
 
 
-def get_config_store(registry: Registry = Depends(get_registry)) -> ConfigStore:
-    return ConfigStore(registry.store.database)
-
-
-def get_app_service(
-    registry: Registry = Depends(get_registry),
-    configs: ConfigStore = Depends(get_config_store),
-) -> AppService:
-    return AppService(registry, configs)
-
-
-def get_snapshot(
-    registry: Registry = Depends(get_registry),
-    configs: ConfigStore = Depends(get_config_store),
-) -> SnapshotService:
-    return SnapshotService(registry, configs)
-
-
-def get_git_state(registry: Registry = Depends(get_registry)) -> GitStateService:
-    return GitStateService(registry)
-
-
-def get_releases(
-    request: Request,
-    registry: Registry = Depends(get_registry),
-    configs: ConfigStore = Depends(get_config_store),
-) -> ReleasesService:
+def get_wiring(request: Request) -> Wiring:
     state = request.app.state
 
-    return ReleasesService(
-        registry,
-        configs=configs,
-        identities=AppIdentity(state.db, state.sealer, state.public_url).of_registry,
-    )
+    return Wiring(state.db, state.sealer, state.public_url)
+
+
+def get_app_service(wiring: Wiring = Depends(get_wiring)) -> AppService:
+    return wiring.apps()
+
+
+def get_snapshot(wiring: Wiring = Depends(get_wiring)) -> SnapshotService:
+    return wiring.snapshot()
+
+
+def get_git_state(wiring: Wiring = Depends(get_wiring)) -> GitStateService:
+    return wiring.git_state()
+
+
+def get_releases(wiring: Wiring = Depends(get_wiring)) -> ReleasesService:
+    return wiring.releases()
 
 
 class DeploymentsOf:
-    def __init__(
-        self,
-        request: Request,
-        db: DbSession,
-        registry: Registry,
-        configs: ConfigStore,
-    ) -> None:
-        self.state = request.app.state
+    def __init__(self, wiring: Wiring, db: DbSession) -> None:
+        self.wiring = wiring
         self.db = db
-        self.registry = registry
-        self.configs = configs
 
     def __call__(self, registry_id: str) -> DeploymentsService:
-        state = self.state
-        guard = DeployEnv(state.db, state.sealer).of_registry(registry_id)
-
-        return DeploymentsService(
-            self.registry,
-            identity=AppIdentity(state.db, state.sealer, state.public_url).of_registry(
-                registry_id
-            ),
-            env=dict(guard.env),
-            configs=self.configs,
-            credentials=AppHostCredentials(state.db, state.sealer).of_registry(
-                registry_id
-            ),
-            ci=AppCiRunners(self.db, state.sealer).of_registry(registry_id),
-            guard=guard,
-        )
+        return self.wiring.deployments(self.db, registry_id)
 
 
 def get_deployments_of(
-    request: Request,
-    db: DbSession = Depends(get_db),
-    registry: Registry = Depends(get_registry),
-    configs: ConfigStore = Depends(get_config_store),
+    db: DbSession = Depends(get_db), wiring: Wiring = Depends(get_wiring)
 ) -> DeploymentsOf:
-    return DeploymentsOf(request, db, registry, configs)
+    return DeploymentsOf(wiring, db)
 
 
 def get_deployments(
@@ -222,11 +170,8 @@ def get_deployments(
     return deployments(id)
 
 
-def get_app_context(
-    registry: Registry = Depends(get_registry),
-    configs: ConfigStore = Depends(get_config_store),
-) -> AppContext:
-    return AppContext(registry, configs)
+def get_app_context(wiring: Wiring = Depends(get_wiring)) -> AppContext:
+    return wiring.app_context()
 
 
 def get_ci(
@@ -267,25 +212,16 @@ def get_deployment_records(
     return DeploymentRecords(db, request.app.state.sealer, context)
 
 
-def get_flow(
-    registry: Registry = Depends(get_registry),
-    configs: ConfigStore = Depends(get_config_store),
-) -> FlowService:
-    return FlowService(registry, configs)
+def get_flow(wiring: Wiring = Depends(get_wiring)) -> FlowService:
+    return wiring.flow()
 
 
-def get_commits(
-    registry: Registry = Depends(get_registry),
-    configs: ConfigStore = Depends(get_config_store),
-) -> CommitService:
-    return CommitService(registry, configs)
+def get_commits(wiring: Wiring = Depends(get_wiring)) -> CommitService:
+    return wiring.commits()
 
 
-def get_configuration(
-    registry: Registry = Depends(get_registry),
-    configs: ConfigStore = Depends(get_config_store),
-) -> ConfigurationService:
-    return ConfigurationService(registry, configs)
+def get_configuration(wiring: Wiring = Depends(get_wiring)) -> ConfigurationService:
+    return wiring.configuration()
 
 
 def get_import_directory(
@@ -311,76 +247,59 @@ def get_project_view(
 def get_import_gateway(
     writes: ImportDirectory = Depends(get_import_directory),
     queue: JobQueue = Depends(get_queue),
-    registry: Registry = Depends(get_registry),
+    wiring: Wiring = Depends(get_wiring),
 ) -> ImportGateway:
-    return ImportGateway(writes, registry, queue)
+    return wiring.import_gateway(writes, queue)
 
 
 def get_scopes(
-    db: DbSession = Depends(get_db),
-    configs: ConfigStore = Depends(get_config_store),
+    db: DbSession = Depends(get_db), wiring: Wiring = Depends(get_wiring)
 ) -> ScopesService:
-    return ScopesService(db, configs)
+    return wiring.scopes(db)
 
 
 def get_deploy_targets(
-    db: DbSession = Depends(get_db),
-    registry: Registry = Depends(get_registry),
-    configs: ConfigStore = Depends(get_config_store),
+    db: DbSession = Depends(get_db), wiring: Wiring = Depends(get_wiring)
 ) -> DeployTargetsService:
-    return DeployTargetsService(registry, configs, db)
+    return wiring.deploy_targets(db)
 
 
 def get_change_runs(
-    request: Request,
     queue: JobQueue = Depends(get_queue),
     db: DbSession = Depends(get_db),
-    registry: Registry = Depends(get_registry),
-    configs: ConfigStore = Depends(get_config_store),
+    wiring: Wiring = Depends(get_wiring),
 ) -> ChangeRunService:
-    return ChangeRunService(
-        db, request.app.state.db, request.app.state.sealer, registry, queue, configs
-    )
+    return wiring.change_runs(db, queue)
 
 
 def get_back_merge(
-    request: Request,
-    queue: JobQueue = Depends(get_queue),
-    registry: Registry = Depends(get_registry),
+    queue: JobQueue = Depends(get_queue), wiring: Wiring = Depends(get_wiring)
 ) -> BackMergeService:
-    return BackMergeService(
-        request.app.state.db, request.app.state.sealer, registry, queue
-    )
+    return wiring.back_merge(queue)
 
 
-def get_release_notes(
-    request: Request, registry: Registry = Depends(get_registry)
-) -> ReleaseNotesService:
-    return ReleaseNotesService(request.app.state.db, request.app.state.sealer, registry)
+def get_release_notes(wiring: Wiring = Depends(get_wiring)) -> ReleaseNotesService:
+    return wiring.release_notes()
 
 
 def get_organization_removal(
-    request: Request,
-    db: DbSession = Depends(get_db),
-    registry: Registry = Depends(get_registry),
+    db: DbSession = Depends(get_db), wiring: Wiring = Depends(get_wiring)
 ) -> OrganizationRemoval:
-    return OrganizationRemoval(db, request.app.state.sealer, registry)
+    return wiring.organization_removal(db)
 
 
 def get_webhooks(
-    request: Request,
     db: DbSession = Depends(get_db),
     queue: JobQueue = Depends(get_queue),
-    registry: Registry = Depends(get_registry),
+    wiring: Wiring = Depends(get_wiring),
 ) -> Webhooks:
-    return Webhooks(db, request.app.state.sealer, registry, queue)
+    return wiring.webhooks(db, queue)
 
 
 def get_project_context(
-    db: DbSession = Depends(get_db),
-    configs: ConfigStore = Depends(get_config_store),
+    db: DbSession = Depends(get_db), wiring: Wiring = Depends(get_wiring)
 ) -> ProjectContext:
-    return ProjectContext(db, configs)
+    return wiring.project_context(db)
 
 
 def get_ai_settings(
@@ -394,8 +313,6 @@ def get_import_pages(db: DbSession = Depends(get_db)) -> ImportPages:
 
 
 def get_ai_fix(
-    request: Request,
-    queue: JobQueue = Depends(get_queue),
-    registry: Registry = Depends(get_registry),
+    queue: JobQueue = Depends(get_queue), wiring: Wiring = Depends(get_wiring)
 ) -> AiFix:
-    return AiFix(request.app.state.db, request.app.state.sealer, registry, queue=queue)
+    return wiring.ai_fix(queue)

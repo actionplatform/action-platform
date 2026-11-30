@@ -12,25 +12,17 @@ from app.api.dependencies import (
     project_of,
 )
 from app.schemas import projects as schemas
-from app.services.entities import Scope
 from app.services.scopes import ScopesService
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
 
-def _row(scope: Scope) -> schemas.ScopeRow:
-    return schemas.ScopeRow(
-        id=scope.id,
-        name=scope.name,
-        kind=scope.kind,
-        criticality=scope.criticality,
-        created_at=scope.created_at,
-    )
-
-
 def _page(service: ScopesService, app) -> schemas.Scopes:
     return schemas.Scopes(
-        items=[_row(s) for s in service.of(app)],
+        items=[
+            schemas.ScopeRow.model_validate(s, from_attributes=True)
+            for s in service.of(app)
+        ],
         default_kind=service.default_kind(app),
         **ScopesService.vocabulary(),
     )

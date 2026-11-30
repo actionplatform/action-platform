@@ -10,9 +10,7 @@ from app.api.dependencies import (
     ProjectDirectoryDep,
     QueueDep,
 )
-from app.core.shared import people
 from app.schemas.common import UtcDateTime, page_bounds
-from app.services.entities import User
 from app.services.jobs import JobQueue
 from app.services.jobs.logs import JobLogs
 from app.services.jobs.visibility import visible_to
@@ -119,14 +117,14 @@ def job_logs(
     )
 
 
-def _users(directory: ProjectDirectoryDep, views: list[dict]) -> dict[str, User]:
-    return directory.users_by_id({v["user_id"] for v in views if v.get("user_id")})
+def _users(directory: ProjectDirectoryDep, views: list[dict]) -> dict[str, str | None]:
+    return directory.user_labels({v["user_id"] for v in views if v.get("user_id")})
 
 
-def _out(view: dict, users: dict[str, User]) -> JobOut:
+def _out(view: dict, users: dict[str, str | None]) -> JobOut:
     user_id = view.pop("user_id", None)
 
-    return JobOut(**view, by=people.label(users.get(user_id) if user_id else None))
+    return JobOut(**view, by=users.get(user_id) if user_id else None)
 
 
 @router.get("/jobs")
