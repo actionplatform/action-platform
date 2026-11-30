@@ -5,6 +5,11 @@ export type ChangeFlow = { defaultMode: ChangeMode; scopes: string[] };
 export type StageState = "done" | "current" | "stopped" | "skipped" | "todo";
 export type Stage = { id: string; label: string; state: StageState; detail: string };
 
+export const FLOW_ABOUT: Record<ChangeMode, string> = {
+  automatic: "One run opens an issue, commits on chore/<issue>-<slug> from the git-flow base, audits git-flow and opens the pull request, then waits on its CI and merges it once CI is green, the reviews are in and git-flow passes. A gate that refuses stops the run at that step with the reason and leaves the pull request open; the rest is then yours.",
+  manual: "The run opens the issue, the branch, the commit and the pull request, then stops. Merge it from the app's page once its merge plan is ok, then release and deploy from their pages.",
+};
+
 const ACTIVE = new Set(["queued", "running", "waiting_ci", "releasing", "deploying"]);
 const STOPPED = new Set(["blocked", "failed"]);
 
