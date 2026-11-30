@@ -13,10 +13,11 @@ type Options<P, R> = {
   run: () => Promise<Result<R | { job: string }>>;
   poll?: Poll<R>;
   whileAway?: string;
+  onStarted?: (job: string) => void;
   onDone?: (result: R) => void;
 };
 
-export function useAction<P, R>({ preview, run, poll, whileAway, onDone }: Options<P, R>) {
+export function useAction<P, R>({ preview, run, poll, whileAway, onStarted, onDone }: Options<P, R>) {
   const [step, setStep] = useState<Step>("idle");
   const [previewed, setPreviewed] = useState<P | null>(null);
   const [result, setResult] = useState<R | null>(null);
@@ -56,7 +57,7 @@ export function useAction<P, R>({ preview, run, poll, whileAway, onDone }: Optio
       setStep("running");
       const r = await call(run, (e) => ({ ok: false as const, error: e }), whileAway);
       if (!r.ok) { setError(r.error); setStep("failed"); return; }
-      if (poll && r.data && typeof r.data === "object" && "job" in r.data) { const id = (r.data as { job: string }).job; setJob(id); setLastJob(id); setStep("polling"); return; }
+      if (poll && r.data && typeof r.data === "object" && "job" in r.data) { const id = (r.data as { job: string }).job; setJob(id); setLastJob(id); setStep("polling"); onStarted?.(id); return; }
       setResult(r.data as R);
       setStep("done");
       onDone?.(r.data as R);
