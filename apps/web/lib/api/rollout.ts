@@ -8,6 +8,8 @@ export const rollout = {
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/scopes/{scope}/strategies", { params: { path: { project_id: projectId, app_id: appId, scope } } })),
   deploymentSteps: async (projectId: string, appId: string, deploymentId: string) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/deployments/{deployment_id}/steps", { params: { path: { project_id: projectId, app_id: appId, deployment_id: deploymentId } } })),
+  deploymentsSteps: async (projectId: string, appId: string, deploymentIds: string[]) =>
+    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/deployments/steps", { params: { path: { project_id: projectId, app_id: appId }, query: { deployment_id: deploymentIds } } })),
   deploymentPrompt: async (projectId: string, appId: string, deploymentId: string) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/deployments/{deployment_id}/prompt", { params: { path: { project_id: projectId, app_id: appId, deployment_id: deploymentId } }, headers: { Accept: "application/json" } })) as Schemas["DeployFixPromptView"],
   deploymentControl: async (projectId: string, appId: string, deploymentId: string, action: Control) => {

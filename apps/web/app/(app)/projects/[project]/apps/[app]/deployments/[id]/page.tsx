@@ -36,13 +36,15 @@ async function ciRunsOf(projectId: string, appId: string, job: Awaited<ReturnTyp
 
 export default async function DeploymentPage({ params }: { params: Promise<{ project: string; app: string; id: string }> }) {
   const { project, app, id } = await params;
-  const loaded = await loadApp(project, app);
+  const [loaded, job] = await Promise.all([
+    loadApp(project, app),
+    v1.job(decodeURIComponent(id)).catch((e) => {
+      if (e instanceof ApiError && e.status === 404) notFound();
+      throw e;
+    }),
+  ]);
   if (!loaded.ok) return null;
   const { view } = loaded;
-  const job = await v1.job(decodeURIComponent(id)).catch((e) => {
-    if (e instanceof ApiError && e.status === 404) notFound();
-    throw e;
-  });
   if (job.app_id !== view.appId || (job.kind !== "deploy" && job.kind !== "destroy")) notFound();
   const base = appPath(view.projectId, view.appId, "");
   const [ci, rollouts, failed] = await Promise.all([ciRunsOf(view.projectId, view.appId, job), rolloutsOf(view.projectId, view.appId, job.id), failedOf(view.projectId, view.appId, job.id)]);

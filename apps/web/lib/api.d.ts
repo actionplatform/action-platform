@@ -1695,6 +1695,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/deployments/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["steps_of_deployments_api_v1_projects__project_id__apps__app_id__deployments_steps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/apps/{app_id}/deployments/{deployment_id}/steps": {
         parameters: {
             query?: never;
@@ -4081,6 +4097,7 @@ export interface components {
             registry_id: string;
             source_host_id?: string | null;
             last_synced_at?: string | null;
+            tearing_down: boolean;
         };
         AppInitialized: {
             id: string;
@@ -4452,6 +4469,9 @@ export interface components {
             jobs: components["schemas"]["CiJob"][];
             runs: components["schemas"]["CiPipelineRun"][];
             errors: components["schemas"]["CiJobError"][];
+            total: number;
+            page: number;
+            per: number;
         };
         CiQueueRow: {
             since?: string | null;
@@ -9899,7 +9919,8 @@ export interface operations {
             query?: {
                 page?: number;
                 per?: number;
-                branch?: string | null;
+                ref?: string[] | null;
+                sha?: string[] | null;
             };
             header?: {
                 "X-Organization"?: string | null;
@@ -10043,6 +10064,8 @@ export interface operations {
                 job?: string | null;
                 status?: string | null;
                 limit?: number;
+                page?: number | null;
+                per?: number;
             };
             header?: {
                 "X-Organization"?: string | null;
@@ -10569,6 +10592,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScopeStrategy"][];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    steps_of_deployments_api_v1_projects__project_id__apps__app_id__deployments_steps_get: {
+        parameters: {
+            query?: {
+                deployment_id?: string[];
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: components["schemas"]["StepRow"][];
+                    };
                 };
             };
             422: {

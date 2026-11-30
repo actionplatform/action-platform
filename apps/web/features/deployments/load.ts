@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { v1 } from "@/lib/v1";
 import { FAILED_STATUSES, type FailedDeployment } from "./job-state";
 import { type RollbackPair, rollbackPairs } from "./targets";
@@ -6,20 +7,20 @@ import type { Config, DeploymentStep, Safety } from "./strategies";
 
 export type RunRollout = { strategy: string; status: string };
 
+const deploymentsFound = cache((projectId: string, appId: string) => v1.deployments(projectId, appId).catch(() => null));
+
 async function deploymentsOf(projectId: string, appId: string) {
-  const found = await v1.deployments(projectId, appId).catch(() => null);
+  const found = await deploymentsFound(projectId, appId);
   return found && "deployments" in found ? found.deployments : [];
 }
 
 export async function rolloutsOf(projectId: string, appId: string, jobId: string): Promise<RolloutView[]> {
   const mine = (await deploymentsOf(projectId, appId)).filter((d) => d.job_id === jobId);
-  const found = await Promise.all(
-    mine.map(async (d) => {
-      const steps = (await v1.deploymentSteps(projectId, appId, d.id).catch(() => [])) as DeploymentStep[];
-      return { id: d.id, target: d.target, status: d.status, strategy: d.strategy, strategy_config: (d.strategy_config ?? null) as Config | null, safety: (d.safety ?? null) as Partial<Safety> | null, steps, traffic: d.traffic ?? null };
-    }),
-  );
-  return found.filter((r) => r.steps.length > 0);
+  if (mine.length === 0) return [];
+  const steps = await v1.deploymentsSteps(projectId, appId, mine.map((d) => d.id)).catch(() => ({}) as Record<string, unknown[]>);
+  return mine
+    .map((d) => ({ id: d.id, target: d.target, status: d.status, strategy: d.strategy, strategy_config: (d.strategy_config ?? null) as Config | null, safety: (d.safety ?? null) as Partial<Safety> | null, steps: (steps[d.id] ?? []) as DeploymentStep[], traffic: d.traffic ?? null }))
+    .filter((r) => r.steps.length > 0);
 }
 
 export async function runRolloutsOf(projectId: string, appId: string): Promise<Record<string, RunRollout>> {
@@ -37,5 +38,5 @@ export async function failedOf(projectId: string, appId: string, jobId: string):
 }
 
 export async function rollbackPairsOf(projectId: string, appId: string): Promise<RollbackPair[]> {
-  return rollbackPairs(await v1.deployments(projectId, appId).catch(() => null));
+  return rollbackPairs(await deploymentsFound(projectId, appId));
 }

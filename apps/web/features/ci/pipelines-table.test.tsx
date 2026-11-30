@@ -14,6 +14,9 @@ const data: Pipelines = {
   jobs: [{ name: "team/demo/main", kind: "ci", label: "CI" }],
   runs: [],
   errors: [],
+  total: 0,
+  page: 1,
+  per: 10,
 };
 
 afterEach(cleanup);

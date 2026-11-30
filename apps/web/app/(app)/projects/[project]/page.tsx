@@ -5,33 +5,29 @@ import { ApiOffline } from "@/components/api-offline";
 import { PageHeader } from "@/components/layout/page";
 import { Button } from "@/components/ui/button";
 import { api, type AppRow } from "@/lib/api";
-import { appsOf, projectById } from "@/lib/projects";
-
-
+import { appRowsOf, projectById } from "@/lib/projects";
 import { pageQuery, paginate } from "@/lib/page";
 import { requireOrg } from "@/lib/session";
 import { AppsTable, LiveList, ProjectContextButton, ProjectOwner, ProjectTabs } from "@/features/projects";
 import { isAdmin } from "@/lib/permissions";
-import { v1 } from "@/lib/v1";
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ project: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { project: projectId } = await params;
   const query = pageQuery(await searchParams, "apps");
-  const { session, org } = await requireOrg();
+  const [{ session, org }, rows] = await Promise.all([
+    requireOrg(),
+    api.apps.list(projectId).then((list) => new Map(list.map((r) => [r.id, r])), (e: unknown) => e),
+  ]);
   const project = await projectById(org.id, projectId);
   if (!project) notFound();
+  if (!(rows instanceof Map)) return <ApiOffline error={rows} />;
   const manage = !!project.permissions["project.manage"];
-
-  const apps = await appsOf(project.id);
-  const tearing = new Set(
-    (await Promise.all(apps.map(async (a) => ((await v1.jobs(a.registryId, "destroy").catch(() => [])).some((j) => j.status === "queued" || j.status === "running") ? a.id : null)))).filter((id): id is string => id !== null),
-  );
-
-  let rows: Map<string, AppRow>;
-  try {
-    rows = new Map((await api.apps.list(project.id)).map((r) => [r.id, r]));
-  } catch (e) {
-    return <ApiOffline error={e} />;
+  const listed = await appRowsOf(project.id);
+  const shown = paginate(listed, query);
+  const shownRows: Record<string, AppRow> = {};
+  for (const a of shown.items) {
+    const row = rows.get(a.registry_id);
+    if (row) shownRows[a.registry_id] = row;
   }
 
   return (
@@ -46,13 +42,13 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
 
       <ProjectOwner projectId={project.id} team={project.teamId && project.teamName ? { id: project.teamId, name: project.teamName } : null} isAdmin={isAdmin(session.role)} />
 
-      <LiveList tearing={[...tearing]} projectId={project.id} />
+      <LiveList tearing={listed.filter((a) => a.tearing_down).map((a) => a.id)} projectId={project.id} />
 
       <AppsTable
         projectId={project.id}
-        apps={paginate(apps, query).items.map((a) => ({ id: a.id, name: a.name, registryId: a.registryId, tearing: tearing.has(a.id) }))}
-        paging={{ total: apps.length, page: query.page, per: query.per }}
-        rows={Object.fromEntries(rows)}
+        apps={shown.items.map((a) => ({ id: a.id, name: a.name, registryId: a.registry_id, tearing: a.tearing_down }))}
+        paging={{ total: listed.length, page: query.page, per: query.per }}
+        rows={shownRows}
         manage={manage}
       />
     </>

@@ -19,11 +19,13 @@ export default async function PipelineRunPage({ params, searchParams }: { params
   if (!loaded.ok) return null;
   const { view } = loaded;
   const job = (Array.isArray(query.job) ? query.job[0] : query.job) ?? "";
-  const detail = await pipelineRunOf(view.projectId, view.appId, job, number).catch((e) => {
-    if (e instanceof ApiError && e.status === 404) notFound();
-    throw e;
-  });
-  const ai = await aiFixStatus();
+  const [detail, ai] = await Promise.all([
+    pipelineRunOf(view.projectId, view.appId, job, number).catch((e) => {
+      if (e instanceof ApiError && e.status === 404) notFound();
+      throw e;
+    }),
+    aiFixStatus(),
+  ]);
   const wanted = (Array.isArray(query.tab) ? query.tab[0] : query.tab) as RunTab | undefined;
   const shown = TABS.filter((t) => t === "details" || detail.supports[t]);
   const tab = wanted && shown.includes(wanted) ? wanted : shown[0];

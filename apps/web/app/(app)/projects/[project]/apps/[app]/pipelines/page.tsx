@@ -1,6 +1,6 @@
 import { ApiError } from "@/lib/api";
 import { appPath } from "@/lib/app-routes";
-import { pageQuery, paginate } from "@/lib/page";
+import { pageQuery } from "@/lib/page";
 import { pipelinesOf } from "@/lib/ci";
 import { PipelinesTable } from "@/features/ci";
 import { loadApp } from "@/features/projects/load";
@@ -19,9 +19,9 @@ export default async function PipelinesPage({ params, searchParams }: { params: 
   const paging = pageQuery(query);
   const job = one(query.job);
   const status = one(query.status) || null;
-  const data = await pipelinesOf(view.projectId, view.appId, job, status).catch((e) => {
+  const data = await pipelinesOf(view.projectId, view.appId, job, status, paging.page, paging.per).catch((e) => {
     if (!(e instanceof ApiError) || e.status >= 500 && e.status !== 502) throw e;
-    return { kind: "unknown", jobs: [], runs: [], errors: [{ job: job ?? "", error: e.message }] };
+    return { kind: "unknown", jobs: [], runs: [], errors: [{ job: job ?? "", error: e.message }], total: 0, page: paging.page, per: paging.per };
   });
-  return <PipelinesTable page={paginate(data.runs, paging)} base={appPath(view.projectId, view.appId, "")} data={data} job={job ?? ""} status={status ?? ""} connectHref={view.can["app.configure"] ? appPath(view.projectId, view.appId, "settings?tab=ci") : null} />;
+  return <PipelinesTable page={{ items: data.runs, total: data.total, page: data.page, per: data.per }} base={appPath(view.projectId, view.appId, "")} data={data} job={job ?? ""} status={status ?? ""} connectHref={view.can["app.configure"] ? appPath(view.projectId, view.appId, "settings?tab=ci") : null} />;
 }
