@@ -9,9 +9,12 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, TextIO
 
 REPO = "actionplatform/action-platform"
 ASSET = "docker-compose.dokploy.yml"
@@ -23,10 +26,42 @@ IMAGES = {
 DEFAULT_IMAGE = "actionplatformio/action-platform-{name}"
 VERSION = re.compile(r"^\d+\.\d+\.\d+$")
 SERVICE = re.compile(r"^  ([A-Za-z0-9_.-]+):\s*$")
+GITHUB_URL = re.compile(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$")
+REF_FIELDS = {"git": "customGitBranch", "github": "branch"}
+FINISHED = {"done", "error"}
+POLL_SECONDS = 10
 
 
 class DeployError(Exception):
     pass
+
+
+@dataclass(frozen=True)
+class Source:
+    kind: str
+    repo: str = ""
+    ref: str = ""
+    path: str = ""
+
+    @property
+    def tracked(self) -> bool:
+        return self.kind in REF_FIELDS
+
+    def describe(self, ref: str | None = None) -> str:
+        if not self.tracked:
+            return self.kind
+
+        return f"{self.kind} {self.repo}@{ref or self.ref}:{self.path}"
+
+
+@dataclass(frozen=True)
+class Composes:
+    deployed: str
+    target: str
+
+
+def release_tag(api: str) -> str:
+    return f"api/v{api}"
 
 
 def read_env(text: str) -> dict[str, str]:
@@ -78,12 +113,14 @@ def services(compose: str) -> list[str]:
     names, inside = [], False
 
     for line in compose.splitlines():
+        match = SERVICE.match(line)
+
         if line.startswith("services:"):
             inside = True
         elif line and not line.startswith(" ") and not line.startswith("#"):
             inside = False
-        elif inside and SERVICE.match(line):
-            names.append(SERVICE.match(line).group(1))
+        elif inside and match:
+            names.append(match.group(1))
 
     return names
 
@@ -104,58 +141,106 @@ def versions_for(env: str, api: str | None, web: str | None) -> dict[str, str]:
     return chosen
 
 
-def plan(current: dict, compose: str, versions: dict[str, str]) -> dict:
+def repo_of_url(url: str) -> str:
+    match = GITHUB_URL.search(url.strip())
+
+    return match.group(1) if match else url
+
+
+def source_of(current: dict[str, Any]) -> Source:
+    kind = current.get("sourceType") or ""
+
+    if kind == "raw":
+        return Source(kind)
+
+    if kind == "git":
+        repo = repo_of_url(current.get("customGitUrl") or "")
+    elif kind == "github":
+        repo = f"{current.get('owner')}/{current.get('repository')}"
+    else:
+        raise DeployError(
+            f"source {kind!r} is not supported: the service needs a git, github or raw compose"
+        )
+
+    return Source(
+        kind,
+        repo,
+        current.get(REF_FIELDS[kind]) or "",
+        (current.get("composePath") or "").removeprefix("./"),
+    )
+
+
+def check_repo(source: Source, repo: str) -> None:
+    if source.tracked and source.repo.lower() != repo.lower():
+        raise DeployError(
+            f"the service builds from {source.repo}, not {repo}: pass --repo or fix its git source"
+        )
+
+
+def update_for(
+    current: dict[str, Any], source: Source, compose: str, env: str, api: str
+) -> dict[str, Any]:
+    update: dict[str, Any] = {
+        "composeId": current["composeId"],
+        "env": env,
+        "autoDeploy": False,
+    }
+
+    if source.tracked:
+        update[REF_FIELDS[source.kind]] = release_tag(api)
+    else:
+        update |= {"sourceType": "raw", "composeFile": compose}
+
+    return update
+
+
+def target_of(source: Source, api: str) -> str:
+    if source.tracked:
+        return source.describe(release_tag(api))
+
+    return f"raw {ASSET} of {release_tag(api)}"
+
+
+def plan(
+    current: dict[str, Any],
+    source: Source,
+    composes: Composes,
+    versions: dict[str, str],
+) -> dict[str, Any]:
     env = current.get("env") or ""
     new_env = pin(env, versions)
-    names = services(compose)
-    missing = sorted(
-        {d["serviceName"] for d in current.get("domains") or () if d.get("serviceName")}
-        - set(names)
-    )
-    raw = current.get("sourceType") == "raw"
-    before = services(current.get("composeFile") or "") if raw else []
+    names = services(composes.target)
+    before = services(composes.deployed)
+    routed = {
+        d["serviceName"] for d in current.get("domains") or () if d.get("serviceName")
+    }
 
     return {
-        "update": {
-            "composeId": current["composeId"],
-            "sourceType": "raw",
-            "composeFile": compose,
-            "env": new_env,
-            "autoDeploy": False,
-        },
-        "source": (
-            "raw"
-            if raw
-            else f"{current.get('sourceType')} {current.get('customGitUrl') or current.get('repository')}"
-            f"@{current.get('customGitBranch') or current.get('branch')}:{current.get('composePath')}"
+        "update": update_for(
+            current, source, composes.target, new_env, versions["api"]
         ),
+        "source": source.describe(),
+        "target": target_of(source, versions["api"]),
         "images": {
             key: (read_env(env).get(key, ""), read_env(new_env)[key]) for key in IMAGES
         },
-        "diff": (
-            list(
-                difflib.unified_diff(
-                    (current.get("composeFile") or "").splitlines(),
-                    compose.splitlines(),
-                    "deployed",
-                    f"api/v{versions['api']}",
-                    lineterm="",
-                )
+        "diff": list(
+            difflib.unified_diff(
+                composes.deployed.splitlines(),
+                composes.target.splitlines(),
+                "deployed",
+                release_tag(versions["api"]),
+                lineterm="",
             )
-            if raw
-            else []
         ),
-        "added": [n for n in names if n not in before] if raw else [],
+        "added": [n for n in names if n not in before],
         "removed": [n for n in before if n not in names],
-        "missing_domains": missing,
+        "missing_domains": sorted(routed - set(names)),
     }
 
 
-def report(steps: dict, versions: dict[str, str], out) -> None:
-    print(
-        f"compose: {steps['source']} → raw {ASSET} of api/v{versions['api']}, auto deploy off",
-        file=out,
-    )
+def report(steps: dict[str, Any], out: TextIO) -> None:
+    print(f"compose: {steps['source']} → {steps['target']}, auto deploy off", file=out)
 
     for key, (old, new) in steps["images"].items():
         print(f"{key}: {old or '(unset)'} → {new}", file=out)
@@ -182,7 +267,7 @@ class Dokploy:
         self.base = f"https://{host}/api"
         self.key = key
 
-    def call(self, route: str, body: dict | None = None):
+    def call(self, route: str, body: dict[str, Any] | None = None) -> Any:
         url = f"{self.base}/{route}"
         data = None
         headers = {"x-api-key": self.key, "accept": "application/json"}
@@ -204,17 +289,71 @@ class Dokploy:
         return json.loads(text) if text else None
 
 
-def fetch_compose(repo: str, api: str) -> str:
-    url = f"https://github.com/{repo}/releases/download/api/v{api}/{ASSET}"
-
+def fetch(url: str, missing: str) -> str:
     try:
         with urllib.request.urlopen(url, timeout=60) as response:
-            return response.read().decode()
+            text: str = response.read().decode()
     except urllib.error.HTTPError as e:
-        raise DeployError(
-            f"api/v{api} has no {ASSET} (HTTP {e.code}): its image workflow has not attached it,"
-            " or the compose check failed"
-        ) from e
+        raise DeployError(f"{missing} (HTTP {e.code})") from e
+
+    return text
+
+
+def fetch_compose(repo: str, api: str) -> str:
+    tag = release_tag(api)
+
+    return fetch(
+        f"https://github.com/{repo}/releases/download/{tag}/{ASSET}",
+        f"{tag} has no {ASSET}: its image workflow has not attached it, or the compose check failed",
+    )
+
+
+def fetch_tracked(source: Source, ref: str) -> str:
+    return fetch(
+        f"https://raw.githubusercontent.com/{source.repo}/{ref}/{source.path}",
+        f"{source.repo} has no {source.path} at {ref}",
+    )
+
+
+def composes_for(
+    current: dict[str, Any], source: Source, repo: str, api: str
+) -> Composes:
+    released = fetch_compose(repo, api)
+
+    if not source.tracked:
+        return Composes(current.get("composeFile") or "", released)
+
+    return Composes(
+        fetch_tracked(source, source.ref), fetch_tracked(source, release_tag(api))
+    )
+
+
+def deployment_ids(current: dict[str, Any]) -> set[str]:
+    return {d["deploymentId"] for d in current.get("deployments") or ()}
+
+
+def newest(deployments: list[dict[str, Any]], known: set[str]) -> dict[str, Any] | None:
+    new = [d for d in deployments if d["deploymentId"] not in known]
+
+    return max(new, key=lambda d: d.get("createdAt") or "") if new else None
+
+
+def follow(
+    dokploy: Dokploy, compose_id: str, known: set[str], timeout: float
+) -> dict[str, Any]:
+    deadline = time.monotonic() + timeout
+
+    while time.monotonic() < deadline:
+        time.sleep(POLL_SECONDS)
+        current = dokploy.call(f"compose.one?composeId={compose_id}")
+        deployment = newest(current.get("deployments") or [], known)
+
+        if deployment and deployment.get("status") in FINISHED:
+            return deployment
+
+    raise DeployError(
+        f"the deploy did not finish in {timeout:.0f}s: check the deployment in Dokploy"
+    )
 
 
 def api_key(name: str, env_file: str | None) -> str:
@@ -232,7 +371,7 @@ def api_key(name: str, env_file: str | None) -> str:
     raise DeployError(f"{name} is not set")
 
 
-def main(argv: list[str] | None = None) -> int:
+def parse(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--host", required=True, help="Dokploy panel host, e.g. dokploy.example.com"
@@ -255,44 +394,86 @@ def main(argv: list[str] | None = None) -> int:
         help="stop the running services before the update; required when the compose renames or drops services",
     )
     parser.add_argument(
+        "--timeout",
+        type=float,
+        default=900,
+        help="seconds to wait for the deploy to finish",
+    )
+    parser.add_argument(
         "--apply",
         action="store_true",
         help="update and deploy; without it, only show the plan",
     )
-    args = parser.parse_args(argv)
 
-    try:
-        dokploy = Dokploy(args.host, api_key(args.key_env, args.env_file))
-        current = dokploy.call(f"compose.one?composeId={args.compose_id}")
-        versions = versions_for(current.get("env") or "", args.api, args.web)
-        steps = plan(current, fetch_compose(args.repo, versions["api"]), versions)
-        report(steps, versions, sys.stdout)
+    return parser.parse_args(argv)
 
-        if steps["missing_domains"]:
-            return 1
 
-        if not args.apply:
-            print("dry run: --apply updates the service and deploys it")
+def apply(
+    dokploy: Dokploy,
+    args: argparse.Namespace,
+    current: dict[str, Any],
+    steps: dict[str, Any],
+) -> dict[str, Any]:
+    if args.stop_first:
+        dokploy.call("compose.stop", {"composeId": args.compose_id})
 
-            return 0
+    dokploy.call("compose.update", steps["update"])
+    dokploy.call("compose.deploy", {"composeId": args.compose_id})
+    print("deploy queued, waiting for it to finish")
 
-        if steps["removed"] and not args.stop_first:
-            print(
-                "services would be renamed or dropped while the old ones keep running on the same volumes:"
-                " pass --stop-first",
-                file=sys.stderr,
-            )
+    return follow(dokploy, args.compose_id, deployment_ids(current), args.timeout)
 
-            return 1
 
-        if args.stop_first:
-            dokploy.call("compose.stop", {"composeId": args.compose_id})
+def run(args: argparse.Namespace) -> int:
+    dokploy = Dokploy(args.host, api_key(args.key_env, args.env_file))
+    current = dokploy.call(f"compose.one?composeId={args.compose_id}")
+    source = source_of(current)
+    check_repo(source, args.repo)
+    versions = versions_for(current.get("env") or "", args.api, args.web)
+    steps = plan(
+        current,
+        source,
+        composes_for(current, source, args.repo, versions["api"]),
+        versions,
+    )
+    report(steps, sys.stdout)
 
-        dokploy.call("compose.update", steps["update"])
-        dokploy.call("compose.deploy", {"composeId": args.compose_id})
-        print(f"deploy queued: api {versions['api']}, web {versions['web']}")
+    if steps["missing_domains"]:
+        return 1
+
+    if not args.apply:
+        print("dry run: --apply updates the service and deploys it")
 
         return 0
+
+    if steps["removed"] and not args.stop_first:
+        print(
+            "services would be renamed or dropped while the old ones keep running on the same volumes:"
+            " pass --stop-first",
+            file=sys.stderr,
+        )
+
+        return 1
+
+    deployment = apply(dokploy, args, current, steps)
+
+    if deployment.get("status") != "done":
+        print(
+            f"deploy failed: {deployment.get('errorMessage') or 'no error message'};"
+            f" log {deployment.get('logPath')}",
+            file=sys.stderr,
+        )
+
+        return 1
+
+    print(f"deployed: api {versions['api']}, web {versions['web']}")
+
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        return run(parse(argv))
     except DeployError as e:
         print(f"error: {e}", file=sys.stderr)
 

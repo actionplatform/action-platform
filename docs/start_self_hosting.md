@@ -69,7 +69,7 @@ Regenerate `template.b64` after editing the compose or the toml: `sh deploy/dokp
 
 ### By hand
 
-1. **Create Service → Compose**. Provider *Raw*, and paste the `docker-compose.dokploy.yml` of the `api/vX.Y.Z` [release](https://github.com/actionplatform/action-platform/releases) you run. A *Git* provider on `master` (compose path `deploy/docker-compose.dokploy.yml`) builds every deploy from the newest compose, which can run options the pinned images do not have yet.
+1. **Create Service → Compose**. Provider *Git*: repository `https://github.com/actionplatform/action-platform.git`, branch `api/vX.Y.Z` (the tag of the api release you run), compose path `deploy/docker-compose.dokploy.yml`, auto deploy off. Or provider *Raw*, with the `docker-compose.dokploy.yml` of that [release](https://github.com/actionplatform/action-platform/releases) pasted in. Never point the branch at `master`: every deploy would build from the newest compose, which can run options the pinned images do not have yet.
 2. **Environment**: `PUBLIC_URL=https://platform.example.com`, `POSTGRES_PASSWORD`, `BETTER_AUTH_SECRET`, `AP_API_TOKEN` (`openssl rand -hex 32` each), and the images with explicit tags: `AP_IMAGE_API=actionplatformio/action-platform-api:X.Y.Z`, `AP_IMAGE_WORKER=actionplatformio/action-platform-worker:X.Y.Z` (the same version) and `AP_IMAGE_WEB=actionplatformio/action-platform-web:X.Y.Z` (the newest `api/v…` and `web/v…` [releases](https://github.com/actionplatform/action-platform/releases)). Save — the deploy fails with an unhealthy Postgres when the secrets are empty, and with `required variable AP_IMAGE_API is missing a value` when an image is.
 3. **Domains → Add**: your host → service `ap-web`, container port `3000`, HTTPS on.
 4. **Deploy**. Upgrades: [`deploy/dokploy/deploy.py`](#upgrades).
@@ -77,16 +77,21 @@ Regenerate `template.b64` after editing the compose or the toml: `sh deploy/dokp
 
 ### Upgrades
 
-The compose a service runs has to come from the same `api/vX.Y.Z` tag as its images: a compose from a newer tag can pass the worker an option its image refuses, and the worker never starts. `deploy/dokploy/deploy.py` writes the release's `docker-compose.dokploy.yml` (a raw compose, auto deploy off) and the `AP_IMAGE_*` pins in one update, then deploys:
+The compose a service runs has to come from the same `api/vX.Y.Z` tag as its images: a compose from a newer tag can pass the worker an option its image refuses, and the worker never starts. `deploy/dokploy/deploy.py` moves both in one `compose.update`, then deploys and waits for the deployment to finish:
+
+- **Git source** (*Git* or *GitHub* provider): the branch becomes the tag `api/vX.Y.Z`, so Dokploy clones the compose of that tag; the compose path stays. The service has to build from this repository (`--repo` names another).
+- **Raw source**: the compose becomes the release's `docker-compose.dokploy.yml`.
+
+Either way the `AP_IMAGE_*` pins move to the same versions and auto deploy is turned off. A *Deploy* from the panel later redeploys the same tag, never `master`.
 
 ```sh
 python3 deploy/dokploy/deploy.py --host dokploy.example.com --compose-id <id> --api X.Y.Z --web X.Y.Z
 python3 deploy/dokploy/deploy.py --host dokploy.example.com --compose-id <id> --api X.Y.Z --web X.Y.Z --apply
 ```
 
-The key is read from `DOKPLOY_API_KEY` (`--key-env` names another variable), or from `~/.env`. Without `--apply` it prints the plan: the source it replaces, the pins and the compose diff. Left out, `--api` and `--web` keep the versions pinned now. It refuses when a domain routes to a service the compose does not define, and, with `--apply`, when the compose renames services until `--stop-first` stops the old ones, so two Postgres containers never share the volume.
+The key is read from `DOKPLOY_API_KEY` (`--key-env` names another variable), or from `~/.env`. Without `--apply` it prints the plan: the source and the ref it moves from and to, the pins and the compose diff. Left out, `--api` and `--web` keep the versions pinned now. It refuses when a domain routes to a service the compose does not define, and, with `--apply`, when the compose renames services until `--stop-first` stops the old ones, so two Postgres containers never share the volume. With `--apply` it exits non-zero when the deployment fails (naming its log) or does not finish within `--timeout` seconds (900).
 
-The image workflow attaches `docker-compose.dokploy.yml` only after `deploy/compose_commands.py` ran every `action-platform-api` command of both compose files with `--help` on the images they pin; a release whose compose asks for an option its image lacks has no asset to deploy.
+The tag is deployable only once its release has the `docker-compose.dokploy.yml` asset: the image workflow attaches it after `deploy/compose_commands.py` ran every `action-platform-api` command of both compose files with `--help` on the images they pin, and the helper refuses a release without it. Before that, every pull request that touches `deploy/` or `apps/api/` runs the same check with `--local` against the CLI of its own commit, so a compose never asks for an option its own commit's image lacks.
 
 ## The services
 

@@ -84,7 +84,9 @@ class ComposeCommandsTest(unittest.TestCase):
             with mock.patch.object(
                 compose_commands.subprocess, "run", side_effect=run
             ) as docker:
-                code = compose_commands.main(["AP_IMAGE_WORKER", "img:1", str(path)])
+                code = compose_commands.main(
+                    ["AP_IMAGE_WORKER", "--image", "img:1", str(path)]
+                )
 
             self.assertEqual(code, 1)
             self.assertEqual(
@@ -98,8 +100,33 @@ class ComposeCommandsTest(unittest.TestCase):
                 return_value=subprocess.CompletedProcess([], 0, "", ""),
             ):
                 self.assertEqual(
-                    compose_commands.main(["AP_IMAGE_WORKER", "img:1", str(path)]), 0
+                    compose_commands.main(
+                        ["AP_IMAGE_WORKER", "--image", "img:1", str(path)]
+                    ),
+                    0,
                 )
+
+    def test_local_runs_the_installed_command_without_docker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "compose.yml"
+            path.write_text(COMPOSE, encoding="utf-8")
+
+            with mock.patch.object(
+                compose_commands.subprocess,
+                "run",
+                return_value=subprocess.CompletedProcess([], 0, "", ""),
+            ) as run:
+                code = compose_commands.main(["AP_IMAGE_API", "--local", str(path)])
+
+        self.assertEqual(code, 0)
+        self.assertEqual(
+            run.call_args.args[0],
+            ["action-platform-api", "db", "migrate", "--help"],
+        )
+
+    def test_needs_an_image_or_local(self):
+        with self.assertRaises(SystemExit):
+            compose_commands.main(["AP_IMAGE_API", "compose.yml"])
 
 
 if __name__ == "__main__":

@@ -16,6 +16,7 @@ jobs:
       api: ${{ github.event_name != 'pull_request' || steps.filter.outputs.api == 'true' }}
       lib: ${{ github.event_name != 'pull_request' || steps.filter.outputs.lib == 'true' }}
       web: ${{ github.event_name != 'pull_request' || steps.filter.outputs.web == 'true' }}
+      deploy: ${{ github.event_name != 'pull_request' || steps.filter.outputs.deploy == 'true' }}
     steps:
       - uses: actions/checkout@v5
       - id: filter
@@ -39,6 +40,12 @@ jobs:
             web:
               - "apps/web/**"
               - ".github/workflows/code-quality.yml"
+            deploy:
+              - "deploy/**"
+              - "tests/deploy/**"
+              - "apps/api/**"
+              - ".github/workflows/code-quality.yml"
+              - ".github/workflows/docker-publish-images.yml"
 
   code-quality:
     runs-on: ubuntu-latest
@@ -68,6 +75,28 @@ jobs:
       - run: |
           python="$(poetry run python -c 'import sys; print(sys.executable)')"
           cd apps/api && PYTHONPATH=.:../.. "$python" -c "import sys; from importlinter.cli import lint_imports_command; sys.argv = ['lint-imports', '--config', '../../.importlinter']; sys.exit(lint_imports_command())"
+
+  deploy:
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.cache/pypoetry
+          key: api-py-${{ runner.os }}-${{ hashFiles('poetry.lock', 'apps/api/pyproject.toml') }}
+          restore-keys: api-py-${{ runner.os }}-
+      - uses: actionplatform/ci-github/setup@v1
+      - run: poetry run pip install -e apps/api
+      - run: poetry run pytest -q tests/deploy
+      - name: The compose files run only options this commit's CLI has
+        run: |
+          for key in AP_IMAGE_API AP_IMAGE_WORKER; do
+            poetry run python deploy/compose_commands.py "$key" --local deploy/docker-compose.yml deploy/docker-compose.dokploy.yml
+          done
 
   api-types:
     needs: changes

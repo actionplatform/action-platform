@@ -180,7 +180,7 @@ jobs:
         run: |
           for key in AP_IMAGE_API AP_IMAGE_WORKER; do
             image="$(sed -n "s/^$key=//p" dist/env.example)"
-            python3 deploy/compose_commands.py "$key" "$image" dist/docker-compose.yml dist/docker-compose.dokploy.yml
+            python3 deploy/compose_commands.py "$key" --image "$image" dist/docker-compose.yml dist/docker-compose.dokploy.yml
           done
 
       - name: Upload to the release
