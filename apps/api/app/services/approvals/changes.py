@@ -1,20 +1,34 @@
-"""Changes the approval policy holds before they happen: who is in a team and with which role, which team owns a project. Each request keeps the value it replaces and the one it sets; on approval the change runs as it was shown."""
+"""Changes the approval policy holds before they happen: who is in a team and with which role, which team owns a project, an app's scopes, deploy targets and branch protection. Each request keeps the value it replaces and the one it sets; on approval the change runs as it was shown."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from app.core.db.models import ApprovalRequest
+from app.core.db.models import App, ApprovalRequest
 from app.core.errors import Invalid, NotFound
 from app.core.shared import people
 from app.repositories.approvals import RequestStore
+from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.organization import OrganizationRepository
 from app.repositories.projects import ProjectsRepository
+from app.repositories.workspace.registry import Registry
+from app.repositories.workspace.source import get_registry
+from app.schemas.deploy_targets import DeployTargetRequest
 from app.services.approvals.basis import current
 from app.services.approvals.requests import ApprovalRequests, Held, Requester
+from app.services.deploy_targets import DeployTargetsService
+from app.services.jobs import JobQueue
 from app.services.jobs.kinds import Kind
+from app.services.protection import ProtectionService
+from app.services.protection.sweep import reconcile_payload
+from app.services.scopes import ScopesService
+from app.services.workspace.app_context import AppContext
+from app.services.workspace.snapshot import SnapshotService
 
 TEAM = "team_membership"
+SETTINGS = "app_settings"
+SCOPE_OPS = ("scope.create", "scope.update", "scope.delete")
+TARGET_OPS = ("target.add", "target.update", "target.remove")
 
 
 class HeldChanges:
@@ -136,6 +150,66 @@ class HeldChanges:
             requester,
         )
 
+    def app_setting(
+        self,
+        organization_id: str,
+        app: App,
+        op: str,
+        name: str | None,
+        after: Any,
+        requester: Requester,
+    ) -> ApprovalRequest | None:
+        """Hold a change to one of the app's settings — a scope (`scope.create`, `scope.update`, `scope.delete`), a deploy target (`target.add`, `target.update`, `target.remove`) or branch protection (`protection.set`) — when its project's policy holds app settings changes. `name` is the scope or target, `after` the body that sets it (None to remove it, `enforce` for protection)."""
+        if not self.requests.holds(organization_id, app.project_id, SETTINGS):
+            return None
+
+        change = {
+            "op": op,
+            "app_id": app.id,
+            "name": name,
+            "after": after,
+            "requester_id": requester.user_id,
+        }
+
+        with self.database.session() as db:
+            before = current(RequestStore(db), change)
+
+        if before is None and op in ("target.update", "target.remove"):
+            raise NotFound(f"no deploy target named {name!r}")
+
+        what = (
+            "branch protection: "
+            + {True: "enforced", False: "off"}.get(after, "organization default")
+            if op == "protection.set"
+            else {
+                "scope.create": f"add scope {name}",
+                "scope.update": f"change scope {name}",
+                "scope.delete": f"remove scope {name}",
+                "target.add": f"add deploy target {name}",
+                "target.update": f"change deploy target {name}",
+                "target.remove": f"remove deploy target {name}",
+            }[op]
+        )
+
+        return self.requests.hold(
+            Held(
+                SETTINGS,
+                organization_id,
+                f"{app.name}: {what}",
+                self._run(organization_id, change),
+                {
+                    "change": op,
+                    "app": {"id": app.id, "name": app.name},
+                    "name": name,
+                    "before": before,
+                    "after": after,
+                },
+                project_id=app.project_id,
+                app_id=app.id,
+            ),
+            requester,
+        )
+
     @staticmethod
     def _run(organization_id: str, change: dict[str, Any]) -> dict[str, Any]:
         return {
@@ -147,10 +221,34 @@ class HeldChanges:
 class ChangeRunner:
     """Runs the change an approved request holds, exactly as it was shown."""
 
-    def __init__(self, database: Any) -> None:
+    def __init__(
+        self,
+        database: Any,
+        sealer: Any = None,
+        registry: Registry | None = None,
+        configs: ConfigStore | None = None,
+        queue: JobQueue | None = None,
+    ) -> None:
         self.database = database
+        self.sealer = sealer
+        self.registry = registry
+        self.configs = configs or ConfigStore(database)
+        self.queue = queue or JobQueue(database)
 
     def apply(self, organization_id: str, change: dict[str, Any]) -> dict[str, Any]:
+        op = change.get("op")
+
+        if op in SCOPE_OPS or op in TARGET_OPS or op == "protection.set":
+            self._setting(organization_id, change)
+        else:
+            self._team(organization_id, change)
+
+        with self.database.session() as db:
+            now = current(RequestStore(db), change)
+
+        return {"change": op, "now": now}
+
+    def _team(self, organization_id: str, change: dict[str, Any]) -> None:
         op = change.get("op")
 
         with self.database.session() as db:
@@ -174,6 +272,75 @@ class ChangeRunner:
             else:
                 raise Invalid(f"no change {op!r} to run")
 
-            now = current(RequestStore(db), change)
+    def _setting(self, organization_id: str, change: dict[str, Any]) -> None:
+        op, name, after = change["op"], change.get("name"), change.get("after")
 
-        return {"change": op, "now": now}
+        with self.database.session() as db:
+            app = RequestStore(db).app(change["app_id"])
+
+            if app is None:
+                raise NotFound("app not found")
+
+            db.expunge(app)
+
+        if op in SCOPE_OPS:
+            self._scope(app, op, str(name), after, change.get("requester_id"))
+        elif op in TARGET_OPS:
+            self._target(app, op, str(name), after)
+        else:
+            self._protection(organization_id, app, after, change)
+
+    def _scope(
+        self, app: App, op: str, name: str, after: Any, user_id: str | None
+    ) -> None:
+        with self.database.session() as db:
+            scopes = ScopesService(db, self.configs)
+
+            if op == "scope.create":
+                scopes.create(app, dict(after or {}), user_id)
+            elif op == "scope.update":
+                scopes.update(app, name, dict(after or {}))
+            else:
+                live = (
+                    self.queue.live_deploy(app.id, name) is not None
+                    or self.queue.held_rollout(app.id, name) is not None
+                )
+                scopes.delete(app, name, live=live)
+
+    def _target(self, app: App, op: str, name: str, after: Any) -> None:
+        registry = self.registry or get_registry()
+
+        with self.database.session() as db:
+            targets = DeployTargetsService(registry, self.configs, db)
+
+            if op == "target.add":
+                targets.add(app, DeployTargetRequest(**(after or {})))
+            elif op == "target.update":
+                targets.update(app, name, DeployTargetRequest(**(after or {})))
+            else:
+                targets.remove(app, name)
+
+        SnapshotService(registry, self.configs).take(app.registry_id)
+
+    def _protection(
+        self, organization_id: str, app: App, enforce: Any, change: dict[str, Any]
+    ) -> None:
+        registry = self.registry or get_registry()
+        actor = str(change.get("actor") or "approval")
+        view = ProtectionService(
+            self.database.session, self.sealer, AppContext(registry, self.configs)
+        ).set_enforce(organization_id, app, enforce, actor)
+
+        if view.get("enforce"):
+            self.queue.enqueue(
+                Kind.PROTECTION,
+                {
+                    **reconcile_payload(
+                        organization_id, app.id, app.registry_id, "apply"
+                    ),
+                    "actor": actor,
+                },
+                organization_id=organization_id,
+                app_id=app.id,
+                dedupe_key="apply",
+            )

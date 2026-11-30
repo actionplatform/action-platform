@@ -138,6 +138,16 @@ class DeployTargetsService:
 
         return spec.kind
 
+    def check(self, app: App, body: DeployTargetRequest, replacing: str | None) -> None:
+        """Refuse a target `add` or `update` would refuse, without writing it."""
+        entry = self._entry(body)
+        refused = self._excluded(app).get(entry["kind"])
+
+        if refused is not None:
+            raise Invalid(refused[1])
+
+        self._merged(app, self._deploy(app), entry, replacing)
+
     def _put(self, app: App, body: DeployTargetRequest, replacing: str | None) -> None:
         entry = self._entry(body)
         refused = self._excluded(app).get(entry["kind"])

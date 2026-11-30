@@ -201,6 +201,7 @@ class ReadTest(PolicyCase):
                 "release",
                 "merge",
                 "team_membership",
+                "app_settings",
             },
         )
         self.assertEqual(

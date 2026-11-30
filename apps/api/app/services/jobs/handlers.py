@@ -274,9 +274,13 @@ class JobHandlers:
             return {"approval": approval, "cancelled": reason}
 
         def run(done: Callable[[dict[str, Any]], None]) -> Any:
-            result = ChangeRunner(self.database).apply(
-                str(payload["organization_id"]), payload["change"]
-            )
+            result = ChangeRunner(
+                self.database,
+                self.sealer,
+                self.registry,
+                self.configs,
+                JobQueue(self.database),
+            ).apply(str(payload["organization_id"]), payload["change"])
             done(result)
 
             return result

@@ -69,6 +69,21 @@ class ScopesService:
 
         return self.store.create(app.id, spec, created_by=user_id)
 
+    def check(self, app: App, body: dict[str, Any], name: str | None = None) -> None:
+        """Refuse a scope `create` (or, with `name`, `update`) would refuse, without writing it."""
+        if name is None:
+            spec = self._spec(
+                {**body, "kind": body.get("kind") or self.default_kind(app)}
+            )
+
+            if self.store.get(app.id, spec.name) is not None:
+                raise Conflict(f"scope {spec.name!r} exists")
+
+            return
+
+        row = self.get(app, name)
+        self._spec({**body, "name": name, "kind": body.get("kind") or row.kind})
+
     def update(self, app: App, name: str, body: dict[str, Any]) -> Scope:
         row = self.get(app, name)
         spec = self._spec({**body, "name": name, "kind": body.get("kind") or row.kind})
