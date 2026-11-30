@@ -25,8 +25,10 @@ from app.core.shared.credentials import Credentials
 from app.core.shared.urls import GitUrl
 from app.modules.governance import (
     ApprovalRequests,
+    FreezesService,
     Held,
     Requester,
+    RequestStore,
     approved_run,
     loads,
 )
@@ -916,6 +918,7 @@ class JobHandlers:
         service = self._deploy_service(ctx, request.stage, credentials)
 
         if not request.dry_run:
+            self._frozen(ctx, payload, request.stage, request.version)
             request = self._held(ctx, payload, request)
 
         if not request.dry_run and stepped(request.strategy, request.safety):
@@ -947,6 +950,43 @@ class JobHandlers:
             self._record_deploy(ctx, payload, request, started, results)
 
         return results
+
+    def _frozen(
+        self,
+        ctx: JobContext,
+        payload: dict[str, Any],
+        stage: str | None,
+        version: str | None,
+    ) -> None:
+        """A deploy job that reaches a scope a freeze holds now ships nothing, whatever queued it and whenever; a hotfix release passes and waits for an approval, and a job resumed after it began deploying finishes what it started."""
+        if ctx.app is None or ctx.organization is None or not stage:
+            return
+
+        with self.database.session() as db:
+            app = row_of(db, App, ctx.app.id)
+            criticality = ScopesService(db, self.configs).get(app, stage).criticality
+            freezes = FreezesService(db)
+            hold = freezes.hold(app, ctx.organization.id, criticality)
+
+            if (
+                hold is None
+                or freezes.is_hotfix(app, version)
+                or RequestStore(db).deployments_of_job(payload.get("job_id"))
+            ):
+                return
+
+            check = hold.check(stage)
+
+        reason = (
+            f"{check.id}: {check.detail}; only a hotfix release ships during a freeze"
+        )
+        ApprovalRequests(self.database, JobQueue(self.database)).fail(
+            payload.get("job_id"), reason
+        )
+
+        raise ActionPlatformError(
+            f"{version or 'this release'} is not deployable to {stage} — {reason}"
+        )
 
     def _held(
         self, ctx: JobContext, payload: dict[str, Any], request: DeployRequest
@@ -1124,6 +1164,7 @@ class JobHandlers:
         ctx = self.context(payload)
         app, organization = ctx.require_app(), ctx.require_organization()
         scope = str(ctx.body.get("stage") or "")
+        self._frozen(ctx, payload, scope, None)
         credentials = self._host_credentials(ctx)
         migration = NameMigration(
             self.database,
