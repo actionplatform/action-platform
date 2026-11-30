@@ -39,6 +39,12 @@ class Conflict(ServiceError):
     status = 409
 
 
+class ReadinessPending(Conflict):
+    """A deploy to a scope of criticality medium or above whose release has no passing readiness check there yet."""
+
+    code = "readiness_pending"
+
+
 class Gone(ServiceError):
     status = 410
 

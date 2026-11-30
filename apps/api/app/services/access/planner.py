@@ -11,6 +11,7 @@ import tomllib
 
 from action_platform.core.exception import ConfigError
 from action_platform.core.rollout import strategy as strategy_of, validate_safety
+from action_platform.core.scopes import guarded
 from app.core.access.rules import (
     WORKSPACE_ROOTS,
     checks_itself,
@@ -34,6 +35,7 @@ from app.services.scopes import ScopesService
 
 ANY_PROJECT = "-"
 DEPLOY_PATH = re.compile(r"^apps/[^/]+/deploy$")
+MAX_REASON = 1000
 MANIFEST_PATH = re.compile(r"^apps/[^/]+/manifest$")
 
 
@@ -116,12 +118,16 @@ class Planner:
                     )
 
                 self._strategy(parsed)
+                self._forced(caller, target, parsed)
                 readiness = ReadinessRequests(self.state.db, JobQueue(self.state.db))
                 readiness.assert_deployable(
                     target.app,
                     parsed.get("version"),
                     parsed["stage"],
                     bool(parsed.get("force")),
+                    self._guarded(target.app, parsed["stage"]),
+                    target.organization.id if target.organization else None,
+                    caller.user.id,
                 )
 
                 if parsed.get("dry_run") is False and target.organization is not None:
@@ -241,6 +247,35 @@ class Planner:
 
         if not ok:
             raise Refused(403, why)
+
+    @staticmethod
+    def _forced(caller: Caller, target: Target, parsed: dict) -> None:
+        """A deploy forced past a blocked readiness takes `project.manage` and names its reason, kept on the deployment and its job."""
+        if not parsed.get("force"):
+            parsed.pop("reason", None)
+
+            return
+
+        if target.project is None:
+            raise Refused(403, "a forced deploy needs the app's project")
+
+        ok, why = caller.may(target.project, "project.manage")
+
+        if not ok:
+            raise Refused(403, f"forcing a deploy past readiness: {why}")
+
+        reason = str(parsed.get("reason") or "").strip()
+
+        if not reason:
+            raise Invalid("a forced deploy names its reason")
+
+        parsed["reason"] = reason[:MAX_REASON]
+
+    def _guarded(self, app: Any, stage: str) -> bool:
+        with self.state.db.session() as db:
+            scope = ScopesService(db, ConfigStore(self.state.db)).get(app, stage)
+
+            return guarded(scope.criticality)
 
     def _scope_names(self, app: Any) -> list[str]:
         with self.state.db.session() as db:
