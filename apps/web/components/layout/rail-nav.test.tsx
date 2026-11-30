@@ -10,11 +10,11 @@ vi.mock("@/lib/auth-actions", () => ({ signOut: vi.fn() }));
 
 const org = { id: "o1", name: "Acme", slug: "acme" };
 
-function renderAt(pathname: string, showAdmin = false) {
+function renderAt(pathname: string, showAdmin = false, counts: Record<string, number> = {}) {
   nav.pathname = pathname;
   render(
     <ScopeProvider>
-      <Sidebar versions={<span>web 1</span>} user={{ name: "Ana Souza", email: "ana@example.com" }} org={org} orgs={[org]} showAdmin={showAdmin} />
+      <Sidebar versions={<span>web 1</span>} user={{ name: "Ana Souza", email: "ana@example.com" }} org={org} orgs={[org]} showAdmin={showAdmin} counts={counts} />
     </ScopeProvider>,
   );
   return within(screen.getAllByRole("navigation", { name: "Main" })[0]);
@@ -29,11 +29,20 @@ describe("Rail", () => {
       ["Dashboard", "/dashboard"],
       ["Projects", "/projects"],
       ["Templates", "/templates"],
+      ["Approvals", "/approvals"],
       ["Calendar", "/calendar"],
       ["Connect", "/connect"],
       ["Team", "/organization"],
       ["Settings", "/settings"],
     ]);
+  });
+
+  it("shows how many approvals wait for the caller on Approvals", () => {
+    const rail = renderAt("/dashboard", false, { "/approvals": 3 });
+    const link = rail.getByRole("link", { name: "Approvals, 3 waiting" });
+    expect(link).toHaveTextContent("3");
+    cleanup();
+    expect(renderAt("/dashboard", false, { "/approvals": 0 }).getByRole("link", { name: "Approvals" })).not.toHaveTextContent(/\d/);
   });
 
   it("marks only the destination of the route as current", () => {
