@@ -19,7 +19,11 @@ def _release(store: RequestStore, row: ApprovalRequest, shown: dict) -> str | No
     if app is None:
         return "the app is gone"
 
-    now = store.branch_sha(app.registry_id, branch) if branch else None
+    now = (
+        store.branch_sha(app.registry_id, branch, row.opened_at)
+        if branch and row.opened_at
+        else None
+    )
 
     if now and shown.get("sha") and short(now) != short(shown["sha"]):
         return f"a new commit landed on {branch}"

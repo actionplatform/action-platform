@@ -331,7 +331,7 @@ class JobHandlers:
         approval = payload.get("approval")
 
         if approval and not payload.get("approved"):
-            return self._release_shown(ctx, request, approval)
+            return self._release_shown(ctx, payload, request, approval)
 
         if approval:
             stale = self._release_moved(ctx, request, approval)
@@ -343,12 +343,16 @@ class JobHandlers:
             return self._release(ctx, payload, request)
 
         approvals = ApprovalRequests(self.database, JobQueue(self.database))
+        approvals.ran(approval, {"job": payload.get("job_id"), "running": True})
 
         try:
             result = self._release(ctx, payload, request)
         except Exception as e:
             approvals.ran(
-                approval, {"job": payload.get("job_id"), "ok": False, "error": str(e)}
+                approval,
+                None
+                if retried(e, payload)
+                else {"job": payload.get("job_id"), "ok": False, "error": str(e)},
             )
 
             raise
@@ -377,7 +381,11 @@ class JobHandlers:
         }
 
     def _release_shown(
-        self, ctx: JobContext, request: ReleaseRequest, approval: str
+        self,
+        ctx: JobContext,
+        payload: dict[str, Any],
+        request: ReleaseRequest,
+        approval: str,
     ) -> dict:
         """A release the policy holds: its dry run shown on the request, nothing released."""
         approvals = ApprovalRequests(self.database, JobQueue(self.database))
@@ -385,7 +393,8 @@ class JobHandlers:
         try:
             shown = self._release_plan(ctx, request)
         except Exception as e:
-            approvals.void(approval, f"the release could not be planned: {e}")
+            if not retried(e, payload):
+                approvals.void(approval, f"the release could not be planned: {e}")
 
             raise
 
@@ -414,9 +423,11 @@ class JobHandlers:
         now = self._release_plan(ctx, request)
         reason = None
 
-        if shown.get("sha") and now["sha"] != shown["sha"]:
+        if not (shown.get("sha") and shown.get("next")):
+            reason = "it was approved before its dry run was shown; ask again"
+        elif now["sha"] != shown["sha"]:
             reason = f"a new commit landed on {now['branch']} after it was approved; ask again"
-        elif shown.get("next") and now["next"] != shown["next"]:
+        elif now["next"] != shown["next"]:
             reason = (
                 f"the next version is {now['next']} now, not {shown['next']}; ask again"
             )

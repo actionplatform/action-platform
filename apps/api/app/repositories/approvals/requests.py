@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
@@ -280,10 +281,14 @@ class RequestStore:
             )
         )
 
-    def branch_sha(self, registry_id: str, branch: str) -> str | None:
-        """The short sha the app's last snapshot saw at the tip of `branch`."""
+    def branch_sha(self, registry_id: str, branch: str, since: datetime) -> str | None:
+        """The short sha the app's snapshot saw at the tip of `branch`, when it was taken after `since`."""
         row = self.db.get(AppSnapshot, registry_id)
-        branches = loads(row.data, {}).get("branches") if row is not None else None
+
+        if row is None or row.taken_at < since:
+            return None
+
+        branches = loads(row.data, {}).get("branches")
 
         for found in branches if isinstance(branches, list) else []:
             if isinstance(found, dict) and found.get("name") == branch:

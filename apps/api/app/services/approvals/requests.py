@@ -384,16 +384,21 @@ class ApprovalRequests:
 
             return row
 
-    def ran(self, request_id: str, outcome: dict[str, Any]) -> None:
-        """What running an approved request did, kept on it."""
+    def ran(self, request_id: str, outcome: dict[str, Any] | None) -> None:
+        """What running an approved request did, kept on it; None clears it for a run the worker tries again."""
         with self.database.session() as db:
             store = RequestStore(db)
             row = store.lock(request_id)
 
-            if row is not None:
-                store.update_snapshot(
-                    row, {**loads(row.snapshot, {}), "outcome": outcome}
-                )
+            if row is None:
+                return
+
+            snapshot = {
+                k: v for k, v in loads(row.snapshot, {}).items() if k != "outcome"
+            }
+            store.update_snapshot(
+                row, {**snapshot, "outcome": outcome} if outcome else snapshot
+            )
 
     def void(self, request_id: str, reason: str) -> None:
         """A pending or approved request whose call can no longer run as shown: cancelled, and the requester asks again."""
@@ -630,6 +635,9 @@ class ApprovalRequests:
 
             if not ok:
                 raise Forbidden(why)
+
+            if row.kind not in DEPLOYS and row.opened_at is None:
+                raise Conflict("the request opens once its dry run is shown")
 
             if any(d.user_id == user_id for d in store.decisions(row.id)):
                 raise Conflict("you already decided this request")

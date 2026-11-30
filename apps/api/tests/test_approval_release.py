@@ -181,6 +181,7 @@ class WhoReleasesTest(ReleaseCase):
             headers=self.h(),
         ).json()["token"]
         id = self.held(token)
+        self.work()
         found = self.request(id)
 
         self.assertTrue(found["agent"])
@@ -276,3 +277,30 @@ class RunsWhatWasShownTest(ReleaseCase):
         self.assertEqual(found["status"], "cancelled")
         self.assertIn("new commit", found["reason"])
         self.assertEqual(self.tags(), before)
+
+    def test_a_request_is_decided_only_once_its_dry_run_is_shown(self):
+        self.policy("release")
+        id = self.held()
+
+        res = self.decide(id, self.bea)
+        self.assertEqual(res.status_code, 409, res.text)
+        self.assertIn("dry run", res.text)
+        self.work()
+        self.assertEqual(self.decide(id, self.bea).json()["status"], "approved")
+
+    def test_a_snapshot_older_than_the_request_cancels_nothing(self):
+        from datetime import timedelta
+
+        from app.core.db.models import AppSnapshot
+        from app.core.shared.clock import now
+
+        self.snapshot_branch("0000000")
+
+        with self.app.state.db.session() as s:
+            s.get(AppSnapshot, self.registry_id).taken_at = now() - timedelta(hours=1)
+
+        self.policy("release")
+        id = self.held()
+        self.work()
+
+        self.assertEqual(self.request(id, self.bea)["status"], "pending")
