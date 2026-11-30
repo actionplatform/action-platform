@@ -1,5 +1,47 @@
 # Changelog
 
+## v0.77.0 — 2026-11-30
+
+### Features
+- **api:** counts-only approvals endpoint for the navigation badge (#1542)
+- **api:** hold app settings changes for an approval (#1541)
+- **api:** hold team membership changes for an approval (#1540)
+- **api:** hold merges to the default branch for an approval (#1539)
+- **api:** hold releases for an approval (#1538)
+- deliver approval events to bundled plugins (#1527)
+- **api:** approval_sweep expires, cancels and reminds
+- **api:** approval events and e-mails
+- **api:** approval request routes
+- **api:** the scope's policy puts the approval step in a deploy
+- **api:** approval requests and their lifecycle
+- **api:** approval policy routes and preview
+- **api:** approval policies and who they resolve to
+- **api:** approval policy and request tables
+- **api:** a forced deploy no longer passes a freeze
+- **api:** freeze, calendar and organization time zone routes
+- **api:** hold deploys to a frozen scope as a readiness check
+- **api:** store freeze windows and the organization's time zone
+- **api:** store why a deploy was forced on the deployment
+
+### Bug Fixes
+- **api:** deliver approval events only with the organization's own plugin options (#1537)
+- **api:** require app.release when services or install rewrite production deploys
+- **api:** require app.release to change production deploys through the manifest and cloud routes
+- **api:** the legacy readiness gate rule needs app.release
+- **api:** force needs project.manage and a reason; guarded scopes check readiness first
+- **api:** require app.release or project.manage to change what production deploys
+- **api:** show member e-mails only to whoever may see them
+- **api:** require org.manage to test a CI server or probe a code host
+- **api:** refuse turning branch protection off through platform.toml
+- **api:** require project.manage to turn branch protection off
+- **api:** a job of no organization exists only for whoever sees the instance (#1491)
+- **api:** legacy /api/apps routes answer only a caller the gate identified, never the shared token alone (#1492)
+- **api:** require app.release to change the CI job or run one that deploys
+- **api:** mask secrets in job logs before they are stored and when served (#1495)
+
+### Docs
+- **api:** say when the configuration guard is absent
+
 ## v0.76.0 — 2026-11-30
 
 ### Features
