@@ -7,12 +7,29 @@ from collections.abc import Iterable
 from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session as DbSession, aliased
 
-from app.core.db.models import Deployment
+from app.core.db.models import Deployment, Release
+from app.core.db.models.deployments import SHIPPED_STATUSES
 
 
 class DeploymentHistory:
     def __init__(self, db: DbSession) -> None:
         self.db = db
+
+    def shipped(self, app_id: str) -> list[tuple[str, str, str | None]]:
+        """(stage, version, release tag) of every shipped deployment of the app with a stage, newest first."""
+        return [
+            (stage, version, tag)
+            for stage, version, tag in self.db.execute(
+                select(Deployment.stage, Deployment.version, Release.tag)
+                .outerjoin(Release, Release.id == Deployment.release_id)
+                .where(
+                    Deployment.app_id == app_id,
+                    Deployment.status.in_(SHIPPED_STATUSES),
+                    Deployment.stage.is_not(None),
+                )
+                .order_by(Deployment.finished_at.desc(), Deployment.started_at.desc())
+            )
+        ]
 
     @staticmethod
     def of_app(app_id: str) -> Select[tuple[Deployment]]:

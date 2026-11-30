@@ -21,6 +21,17 @@ class ReleaseStore:
     def __init__(self, db: DbSession) -> None:
         self.db = db
 
+    def newest_published(self, app_id: str) -> tuple[str, str] | None:
+        """The tag and version of the app's newest release that is not a draft."""
+        row = self.db.execute(
+            select(Release.tag, Release.version)
+            .where(Release.app_id == app_id, Release.draft.is_(False))
+            .order_by(Release.published_at.desc().nullslast(), Release.synced_at.desc())
+            .limit(1)
+        ).first()
+
+        return (row[0], row[1]) if row else None
+
     def get(self, app_id: str, tag: str) -> Release | None:
         return self.db.scalar(
             select(Release).where(Release.app_id == app_id, Release.tag == tag)

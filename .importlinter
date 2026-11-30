@@ -162,11 +162,6 @@ ignore_imports =
     app.services.projects.adoption.prompt -> sqlalchemy
     app.services.projects.organization_import.context -> sqlalchemy
     app.services.projects.sync_sweep -> sqlalchemy
-    app.services.security.deployed -> sqlalchemy
-    app.services.security.fix -> sqlalchemy
-    app.services.security.scan -> sqlalchemy
-    app.services.security.sweep -> sqlalchemy
-    app.services.security.view -> sqlalchemy
 allow_indirect_imports = True
 
 [importlinter:contract:api-no-persistence]

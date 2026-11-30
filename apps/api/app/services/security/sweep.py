@@ -5,10 +5,9 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import select
-
 from app.core.db.database import Database
-from app.core.db.models import App, Project
+from app.core.db.models import App
+from app.repositories.projects import ProjectsRepository
 from app.services.jobs.kinds import Kind
 from app.services.jobs.queue import LOWEST, USER
 
@@ -61,13 +60,7 @@ class SecuritySweep:
         self.schedule()
 
         with self.database.session() as s:
-            rows = list(
-                s.execute(
-                    select(App, Project.organization_id).join(
-                        Project, Project.id == App.project_id
-                    )
-                )
-            )
+            rows = ProjectsRepository(s).apps_with_organization()
 
         by_org: dict[str, list[App]] = {}
 
