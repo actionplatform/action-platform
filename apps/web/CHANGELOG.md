@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.69.0 — 2026-11-30
+
+### Features
+- **web:** approvals of releases, merges, team and settings changes (#1545)
+- **web:** Policies page for approval policies (#1528)
+- **web:** Approvals list, request page and waiting deploy (#1526)
+- **web:** no Deploy anyway while a freeze holds the scope
+- **web:** set the organization's time zone on Settings › General
+- **web:** Calendar page with production deploys and freezes
+- **web:** API client for freezes, the calendar and the time zone
+
+### Bug Fixes
+- **web:** say which manifest and overlay edits need release permission
+- **web:** deploy anyway only for project.manage, with a reason
+- **web:** hide scope and production target controls the role cannot use
+- **web:** hide member e-mails the API no longer sends
+- **web:** run the host probes only for owners and admins
+- **web:** disable turning branch protection off without project.manage
+- **web:** keep the CI job editor and deploying runs to roles with app.release
+
+### Tests
+- **web:** type the CI link and grants fixtures
+
 ## v0.68.0 — 2026-11-30
 
 ### Features
