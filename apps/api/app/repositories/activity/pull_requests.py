@@ -19,6 +19,31 @@ class PullRequestStore:
     def __init__(self, db: DbSession) -> None:
         self.db = db
 
+    def by_number(self, app_id: str, number: int) -> PullRequest | None:
+        return self.db.scalar(
+            select(PullRequest).where(
+                PullRequest.app_id == app_id, PullRequest.number == number
+            )
+        )
+
+    def open_of(self, app_ids: list[str]) -> list[PullRequest]:
+        return list(
+            self.db.scalars(
+                select(PullRequest).where(
+                    PullRequest.app_id.in_(app_ids), PullRequest.state == "open"
+                )
+            )
+        )
+
+    def open_newest_first(self, app_id: str) -> list[PullRequest]:
+        return list(
+            self.db.scalars(
+                select(PullRequest)
+                .where(PullRequest.app_id == app_id, PullRequest.state == "open")
+                .order_by(PullRequest.number.desc())
+            )
+        )
+
     def latest_update(self, app_id: str) -> datetime | None:
         return self.db.scalar(
             select(func.max(PullRequest.updated_at)).where(PullRequest.app_id == app_id)

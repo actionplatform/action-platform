@@ -71,6 +71,18 @@ class SecurityStore:
     def __init__(self, db: DbSession) -> None:
         self.db = db
 
+    def open_branch_findings(self, app_id: str) -> list[VulnerabilityFinding]:
+        """The findings on the app's default branch that no fix closed yet."""
+        return list(
+            self.db.scalars(
+                select(VulnerabilityFinding).where(
+                    VulnerabilityFinding.app_id == app_id,
+                    VulnerabilityFinding.ref_kind == "branch",
+                    VulnerabilityFinding.fixed_at.is_(None),
+                )
+            )
+        )
+
     def record(self, id: str) -> VulnerabilityRecord | None:
         return self.db.get(VulnerabilityRecord, id)
 

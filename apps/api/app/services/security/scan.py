@@ -8,8 +8,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import select
-
 from action_platform.abc.source_host import ReadsRepository
 from action_platform.core import rest
 from action_platform.core.exception import ActionPlatformError
@@ -25,16 +23,17 @@ from action_platform.core.vulnerabilities.engines import NpmRegistry
 from action_platform.core.vulnerabilities.packages import NPM
 from action_platform.core.vulnerabilities.toolchain import Toolchain
 from app.core.db.database import Database
-from app.core.db.models import App, Deployment, Organization, Project, Release
-from app.core.db.models.deployments import SHIPPED_STATUSES
+from app.core.db.models import App, Organization, Project
 from app.core.shared.clock import now
 from app.core.shared.urls import GitUrl
 from app.repositories.configuration.config_store import ConfigStore
+from app.repositories.deployments import DeploymentHistory
 from app.repositories.integrations.host_budget import (
     QuotaMeter,
     ResponseStore,
     host_key_of,
 )
+from app.repositories.releases import ReleaseStore
 from app.repositories.security import BRANCH, RELEASE, Place, SecurityStore, Seen
 from app.repositories.workspace.registry import Registry
 from app.schemas import SourceCredentials
@@ -69,16 +68,7 @@ class Outcome:
 
 def deployed(db: Any, app_id: str) -> dict[str, tuple[str, str | None]]:
     """Each scope the app was deployed to and shipped (success, verified or unverified), and the version and tag it runs now."""
-    rows = db.execute(
-        select(Deployment.stage, Deployment.version, Release.tag)
-        .outerjoin(Release, Release.id == Deployment.release_id)
-        .where(
-            Deployment.app_id == app_id,
-            Deployment.status.in_(SHIPPED_STATUSES),
-            Deployment.stage.is_not(None),
-        )
-        .order_by(Deployment.finished_at.desc(), Deployment.started_at.desc())
-    )
+    rows = DeploymentHistory(db).shipped(app_id)
     out: dict[str, tuple[str, str | None]] = {}
 
     for stage, version, tag in rows:
@@ -107,14 +97,7 @@ def where(app: App, registry: Registry, configs: ConfigStore) -> tuple[str, str,
 
 def newest_release(db: Any, app_id: str) -> tuple[str, str] | None:
     """The tag and version of the app's newest published release; None when it has none."""
-    row = db.execute(
-        select(Release.tag, Release.version)
-        .where(Release.app_id == app_id, Release.draft.is_(False))
-        .order_by(Release.published_at.desc().nullslast(), Release.synced_at.desc())
-        .limit(1)
-    ).first()
-
-    return (row[0], row[1]) if row else None
+    return ReleaseStore(db).newest_published(app_id)
 
 
 def tag_candidates(version: str, tag: str | None) -> list[str]:

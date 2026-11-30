@@ -30,6 +30,17 @@ class ProjectReach:
 
 
 class ProjectsReads(DirectoryBase):
+    def apps_with_organization(self) -> list[tuple[App, str]]:
+        """Every app with the id of the organization its project belongs to."""
+        return [
+            (app, organization_id)
+            for app, organization_id in self.db.execute(
+                select(App, Project.organization_id).join(
+                    Project, Project.id == App.project_id
+                )
+            )
+        ]
+
     def app_of_registry(self, registry_id: str) -> App | None:
         return self.db.scalar(select(App).where(App.registry_id == registry_id))
 

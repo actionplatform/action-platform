@@ -13,8 +13,6 @@ from functools import cmp_to_key
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
-
 from action_platform.core.context import Context, PRRef
 from action_platform.core.exception import ActionPlatformError, ProviderError
 from action_platform.core.flow import gitflow
@@ -41,6 +39,7 @@ from app.core.db.models import (
     VulnerabilityFinding,
 )
 from app.core.shared.clock import now
+from app.repositories.activity import PullRequestStore
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.security import SecurityStore
 from app.repositories.workspace.registry import Registry
@@ -269,13 +268,7 @@ class SecurityFix:
                     direct=r.direct,
                     vuln_id=r.vuln_id,
                 )
-                for r in db.scalars(
-                    select(VulnerabilityFinding).where(
-                        VulnerabilityFinding.app_id == app.id,
-                        VulnerabilityFinding.ref_kind == "branch",
-                        VulnerabilityFinding.fixed_at.is_(None),
-                    )
-                )
+                for r in SecurityStore(db).open_branch_findings(app.id)
                 if r.manifest and not _accepted(r, active)
             ]
             db.expunge(app)
@@ -322,12 +315,7 @@ class SecurityFix:
         at = now()
 
         with self.database.session() as db:
-            row = db.scalar(
-                select(PullRequest).where(
-                    PullRequest.app_id == target.app.id,
-                    PullRequest.number == ref.number,
-                )
-            )
+            row = PullRequestStore(db).by_number(target.app.id, ref.number)
 
             if row is None:
                 row = PullRequest(

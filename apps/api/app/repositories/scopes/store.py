@@ -17,6 +17,12 @@ class ScopeStore:
     def __init__(self, db: DbSession) -> None:
         self.db = db
 
+    def for_apps(self, app_ids: list[str]) -> list[Scope]:
+        if not app_ids:
+            return []
+
+        return list(self.db.scalars(select(Scope).where(Scope.app_id.in_(app_ids))))
+
     def for_app(self, app_id: str) -> list[Scope]:
         return list(
             self.db.scalars(

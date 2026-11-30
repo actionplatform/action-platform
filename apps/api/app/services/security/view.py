@@ -11,22 +11,21 @@ from datetime import date, datetime, time, timedelta
 from functools import cmp_to_key
 from typing import Any
 
-from sqlalchemy import select
-
 from action_platform.core.vulnerabilities.advisory import LEVELS
 from action_platform.core.vulnerabilities.packages import compare
 from app.core.db import DbSession
 from app.core.db.models import (
     AcceptedRisk,
     App,
-    Job,
     Project,
     PullRequest,
-    Scope,
     VulnerabilityFinding,
 )
 from app.core.errors import Invalid, NotFound
 from app.core.shared.clock import now
+from app.repositories.activity import PullRequestStore
+from app.repositories.jobs import ActiveJobs
+from app.repositories.scopes import ScopeStore
 from app.repositories.security import BRANCH, SCOPE, SecurityStore
 from app.services.jobs.kinds import Kind
 from app.services.security.scan import deployed
@@ -86,7 +85,7 @@ class SecurityView:
         declared: dict[str, set[str]] = {i: set() for i in ids}
 
         if ids:
-            for row in self.db.scalars(select(Scope).where(Scope.app_id.in_(ids))):
+            for row in ScopeStore(self.db).for_apps(ids):
                 declared[row.app_id].add(row.name)
 
                 if row.criticality in PRODUCTION:
@@ -123,11 +122,7 @@ class SecurityView:
 
         out: dict[str, list[PullRequest]] = {}
 
-        for pr in self.db.scalars(
-            select(PullRequest).where(
-                PullRequest.app_id.in_(ids), PullRequest.state == "open"
-            )
-        ):
+        for pr in PullRequestStore(self.db).open_of(ids):
             if FIX_BRANCH.match(pr.head) or any(
                 bot in (pr.author or "").lower() for bot in BOTS
             ):
@@ -150,11 +145,7 @@ class SecurityView:
         return next(
             (
                 pr
-                for pr in self.db.scalars(
-                    select(PullRequest)
-                    .where(PullRequest.app_id == app_id, PullRequest.state == "open")
-                    .order_by(PullRequest.number.desc())
-                )
+                for pr in PullRequestStore(self.db).open_newest_first(app_id)
                 if FIX_BRANCH.match(pr.head)
             ),
             None,
@@ -274,19 +265,7 @@ class SecurityView:
         }
 
     def scanning(self, ids: Sequence[str]) -> bool:
-        if not ids:
-            return False
-
-        return (
-            self.db.scalar(
-                select(Job.id).where(
-                    Job.kind == Kind.SECURITY_SCAN,
-                    Job.app_id.in_(ids),
-                    Job.status.in_(("queued", "running")),
-                )
-            )
-            is not None
-        )
+        return ActiveJobs(self.db).any_of(Kind.SECURITY_SCAN, ids)
 
     def _item(
         self,
