@@ -29,6 +29,7 @@ from app.services.ai_fix.sandbox import SandboxConfig
 from app.services.integrations import plugins
 from app.services.integrations.hosts import AppHostCredentials
 from app.services.integrations.plugins import ConnectionSweep
+from app.services.integrations.secrets import organization_secrets
 from app.services.jobs import (  # noqa: F401 — registers the job kinds
     JobQueue,
     handlers as _handlers,
@@ -430,6 +431,17 @@ class Worker:
 
         return f"{what} is held by {holder.kind} job {holder.id[:8]}"
 
+    def known_secrets(self, job: Job) -> frozenset[str]:
+        """The secrets the job's organization stored, masked verbatim in its log; none when they cannot be read, the known shapes are still masked."""
+        try:
+            return organization_secrets(
+                self.database, self.sealer, job.organization_id or ""
+            )
+        except Exception:
+            log.warning("job %s: secrets to mask not read", job.id, exc_info=True)
+
+            return frozenset()
+
     def _defer_quietly(self, job: Job) -> None:
         try:
             self.queue.defer(job.id, self.name)
@@ -442,7 +454,7 @@ class Worker:
         journal = JobJournal(self.database, job.id, self.stopping, self.following)
 
         with (
-            self.logs.record(job.id),
+            self.logs.record(job.id, self.known_secrets(job)),
             self.holding(job.id),
             dispatch.journal(journal),
             acting_for(job.organization_id or ""),
