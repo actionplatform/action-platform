@@ -1,4 +1,4 @@
-"""Deployments: an app's history, the steps a deployment's strategy runs, the events that happened to it, the ones still to be verified and the scopes whose AWS names predate `ap-<org>-<app>`."""
+"""Deployments: an app's history, the steps a deployment's strategy runs, the events that happened to it, the ones still to be verified and the scopes whose AWS names predate `ap-<org>--<app>-`."""
 
 from app.repositories.deployments.aws_prefixes import AwsLegacyPrefixes
 from app.repositories.deployments.history import DeploymentHistory

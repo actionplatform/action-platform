@@ -60,7 +60,26 @@ class AwsAppPrefixTest(unittest.TestCase):
     def test_the_organization_and_the_app_are_kept_whole(self):
         self.assertEqual(
             aws_app_prefix("actionplatform-playground", "web-python-flask"),
-            "ap-actionplatform-playground-web-python-flask",
+            "ap-actionplatform-playground--web-python-flask-",
+        )
+
+    def test_no_app_prefix_starts_another_apps_names_or_names_made_before(self):
+        web = aws_app_prefix("acme", "web") + "-"
+        others = [
+            aws_app_prefix("acme", "web-x") + "-prod",
+            aws_app_prefix("acme", "shop-web") + "-prod",
+            aws_prefix("acme", "web", "x") + "-prod",
+            aws_prefix("acme", "shop", "web") + "-prod",
+        ]
+
+        for other in others:
+            with self.subTest(other=other):
+                self.assertFalse(other.startswith(web))
+
+        self.assertFalse(
+            (aws_app_prefix("acme", "shop-web") + "-prod").startswith(
+                aws_prefix("acme", "shop", "web") + "-"
+            )
         )
 
 

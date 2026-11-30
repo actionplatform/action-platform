@@ -33,7 +33,7 @@ class AppIdentity:
         stage: str | None = None,
         prefix: str | None = None,
     ) -> ScopedSigner | None:
-        """What `ctx.identity_token(audience)` calls with the deploy's stage, or `stage` when it has none — None when the platform cannot sign. The prefix is `prefix` when given, else `ap-<org>-<app>`, unless the scope's AWS resources were made under the old one."""
+        """What `ctx.identity_token(audience)` calls with the deploy's stage, or `stage` when it has none — None when the platform cannot sign. The prefix is `prefix` when given, else `aws_app_prefix`, `ap-<org>--<app>-`, unless the scope's AWS resources were made under the old one."""
         if organization is None or app is None or self.sealer is None:
             return None
 

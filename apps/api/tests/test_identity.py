@@ -112,7 +112,7 @@ class IdentityTest(GateCase):
 
         self.assertEqual(
             claims["https://aws.amazon.com/tags"]["principal_tags"],
-            {"action-platform:prefix": [f"ap-{claims['organization']}-demo"]},
+            {"action-platform:prefix": [f"ap-{claims['organization']}--demo-"]},
         )
 
     def test_a_token_without_a_prefix_carries_no_session_tag(self):

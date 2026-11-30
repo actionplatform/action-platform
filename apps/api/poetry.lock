@@ -309,19 +309,19 @@ trio = ["trio (>=0.32.0)"]
 
 [[package]]
 name = "apx-aws-amplify"
-version = "1.2.0"
+version = "1.4.0"
 description = "AWS Amplify Hosting for Action Platform: the aws/amplify deploy target, built on the platform and published as a manual deployment per scope."
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "apx_aws_amplify-1.2.0-py3-none-any.whl", hash = "sha256:929a33ca8f59316db63531119a1666af59c6de50368da407b0c0cb79edfc77ee"},
-    {file = "apx_aws_amplify-1.2.0.tar.gz", hash = "sha256:416d7cc44fb98d2fe589c8fad4bdc69d2480d69caf89718640c1ba3f8e8c7f06"},
+    {file = "apx_aws_amplify-1.4.0-py3-none-any.whl", hash = "sha256:7c3da72ee90179320eac854c3385ee4143a66874b91354e841a04b13b742ba2f"},
+    {file = "apx_aws_amplify-1.4.0.tar.gz", hash = "sha256:4a9706edbd09c5361b7ac4de11f555a59fbc62d3a717d6976057da0d45135e1f"},
 ]
 
 [package.dependencies]
 action-platform = ">=0.62.0"
-apx-aws-lambda = ">=1.11.0"
+apx-aws-lambda = ">=3.0.0"
 pyyaml = ">=6"
 
 [package.extras]
@@ -329,14 +329,14 @@ dev = ["pytest (>=8)", "ruff (>=0.6)"]
 
 [[package]]
 name = "apx-aws-lambda"
-version = "2.0.0"
+version = "3.0.0"
 description = "AWS Lambda for Action Platform: the aws/lambda deploy target (SAM) with its overlay, and tools to read stacks and functions."
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "apx_aws_lambda-2.0.0-py3-none-any.whl", hash = "sha256:45e253e470192a5d9d491ef7340973f584a8f8b7502bce5e4e9e2688c12e7451"},
-    {file = "apx_aws_lambda-2.0.0.tar.gz", hash = "sha256:a618d8a03e1773c24f6f382d630c8a05e3c32dcfd3845fa126b9406a2c621402"},
+    {file = "apx_aws_lambda-3.0.0-py3-none-any.whl", hash = "sha256:072c036a9dfbd424af306519243f63f6696b1da954948c495c3d7c564910582f"},
+    {file = "apx_aws_lambda-3.0.0.tar.gz", hash = "sha256:d0ae32ac60816af51e152dda6d67da4148659d2ab520d063d987559052395588"},
 ]
 
 [package.dependencies]
@@ -4922,4 +4922,4 @@ propcache = ">=0.2.1"
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "02cdaec663aa10e33e96982103661671a83935cc8c5c28d294192e2330d21059"
+content-hash = "dd5925d7c7b764eeda1657217b38a5faede6a3aa3e177b37a9c39603408ad660"

@@ -18,7 +18,7 @@ sequenceDiagram
     W->>W: sign a 5-minute token for the app
     W->>STS: AssumeRoleWithWebIdentity (ActionPlatformDeploy)
     STS-->>W: temporary credentials, tagged with the app's prefix
-    W->>CF: sam deploy, stack ap-<org>-<project>-<app>-<scope>
+    W->>CF: sam deploy, stack ap-<org>--<app>--<scope>
 ```
 
 The connect stack creates three IAM resources in your account and nothing else: an OIDC provider that trusts the platform, the `ActionPlatformDeploy` role, and the `ActionPlatformAppBoundary` policy that caps every execution role an app creates.
@@ -65,7 +65,7 @@ Optional keys under `[deploy]`:
 
 ## 4. Create scopes
 
-Open the app's **Scopes** tab and create `dev` (`web`, `low`) and `prod` (`web`, `high`). Each scope is its own CloudFormation stack, `ap-<org>-<project>-<app>-<scope>`. The `prod` scope deploys with `sam deploy --config-env prod`; every other scope uses the `default` environment of `samconfig.toml`.
+Open the app's **Scopes** tab and create `dev` (`web`, `low`) and `prod` (`web`, `high`). Each scope is its own CloudFormation stack, `ap-<org>--<app>--<scope>`. The `prod` scope deploys with `sam deploy --config-env prod`; every other scope uses the `default` environment of `samconfig.toml`.
 
 ## 5. Release and read readiness
 

@@ -1,4 +1,4 @@
-"""The scopes of an app whose AWS resources carry the prefix made before `ap-<org>-<app>`."""
+"""The scopes of an app whose AWS resources carry the prefix made before `ap-<org>--<app>-`."""
 
 from __future__ import annotations
 
