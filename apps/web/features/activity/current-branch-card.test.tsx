@@ -61,13 +61,13 @@ describe("CurrentBranchCard", () => {
   });
 
   it("leaves connecting a CI to roles that can release", () => {
-    render(<CurrentBranchCard view={view({ can: { "app.flow": true, "app.configure": true } })} ci={ci([], "none")} pulls={[]} {...props} />);
+    render(<CurrentBranchCard view={view({ can: { ...view().can, "app.release": false } })} ci={ci([], "none")} pulls={[]} {...props} />);
     expect(screen.getByText("No CI connected.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Connect CI" })).toBeNull();
   });
 
   it("hides Run CI from a role without release when the job deploys", () => {
-    const developer = view({ can: { "app.flow": true, "app.configure": true } });
+    const developer = view({ can: { ...view().can, "app.release": false } });
     render(<CurrentBranchCard view={developer} ci={ci([], "github_actions", true)} pulls={[]} {...props} />);
     expect(screen.queryByRole("button", { name: /Run CI/ })).toBeNull();
     cleanup();
