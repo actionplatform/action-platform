@@ -346,8 +346,8 @@ class Planner:
         parsed["reason"] = reason[:MAX_REASON]
 
     def _frozen(self, target: Target, parsed: dict) -> None:
-        """A deploy to a scope a freeze holds now fails the `scope.freeze` readiness check (409, code `frozen`), unless forced; a hotfix release passes and waits for an approval."""
-        if parsed.get("force") or target.app is None or target.organization is None:
+        """A deploy to a scope a freeze holds now fails the `scope.freeze` readiness check (409, code `frozen`), forced or not; a hotfix release passes and waits for an approval."""
+        if target.app is None or target.organization is None:
             return
 
         stage = parsed["stage"]
@@ -368,9 +368,12 @@ class Planner:
             return
 
         check = hold.check(stage)
+        forced = (
+            " A forced deploy does not pass a freeze." if parsed.get("force") else ""
+        )
 
         raise Frozen(
-            f"{parsed.get('version') or 'this release'} is not deployable to {stage} — {check.id}: {check.detail}. {check.fix}."
+            f"{parsed.get('version') or 'this release'} is not deployable to {stage} — {check.id}: {check.detail}. {check.fix}.{forced}"
         )
 
     def _guarded(self, app: Any, stage: str) -> bool:

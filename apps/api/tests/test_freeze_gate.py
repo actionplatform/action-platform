@@ -1,4 +1,4 @@
-"""A deploy to a scope a freeze holds now fails the `scope.freeze` readiness check, for every role; forcing still takes project.manage; a hotfix release passes and waits for an approval."""
+"""A deploy to a scope a freeze holds now fails the `scope.freeze` readiness check, for every role and forced or not; a hotfix release passes and waits for an approval; the readiness of a release shows the check."""
 
 from __future__ import annotations
 
@@ -174,8 +174,29 @@ class FrozenScopeTest(FreezeGateCase):
 
 
 class ForcedThroughFreezeTest(FreezeGateCase):
-    def test_forcing_past_a_freeze_takes_project_manage_and_a_reason(self):
+    def test_forcing_does_not_pass_a_freeze_for_any_role(self):
         self.freeze()
+
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.clear_deploys()
+                self.as_role(role)
+                res = self.deploy(force=True, reason="incident 42")
+
+                self.assertEqual(
+                    res.status_code, self.expected(role, MANAGERS, 409), res.text
+                )
+
+                if res.status_code == 409:
+                    self.assertEqual(res.json()["detail"]["code"], "frozen")
+                    self.assertIn("scope.freeze", res.text)
+                    self.assertIn("A forced deploy does not pass a freeze", res.text)
+
+        self.assertEqual(self.deploy_jobs(), [])
+
+    def test_a_forced_hotfix_still_waits_for_an_approval(self):
+        self.freeze()
+        self.hotfix()
 
         for role in ROLES:
             with self.subTest(role=role):
@@ -186,6 +207,11 @@ class ForcedThroughFreezeTest(FreezeGateCase):
                 self.assertEqual(
                     res.status_code, self.expected(role, MANAGERS, 202), res.text
                 )
+
+                if res.status_code == 202:
+                    [safety] = self.deploy_safety()
+                    self.assertTrue(safety["manual_approval"])
+                    self.assertFalse(safety["skip_approval_on_first_deploy"])
 
 
 class HotfixThroughFreezeTest(FreezeGateCase):
@@ -213,3 +239,44 @@ class HotfixThroughFreezeTest(FreezeGateCase):
 
         self.assertEqual(self.deploy().status_code, 202)
         self.assertEqual(self.deploy_safety(), [None])
+
+
+class FrozenReadinessTest(FreezeGateCase):
+    def readiness(self) -> dict:
+        res = self.client.get(
+            "/api/v1/projects/p1/apps/a1/releases/v1.2.3/readiness", headers=self.h()
+        )
+        self.assertEqual(res.status_code, 200, res.text)
+
+        return {row["stage"]: row for row in res.json()}
+
+    def freeze_checks(self, row: dict) -> list[dict]:
+        return [c for c in row["checks"] if c["id"] == "scope.freeze"]
+
+    def test_a_held_stage_is_blocked_by_the_freeze_check(self):
+        self.freeze()
+
+        prod = self.readiness()["prod"]
+
+        self.assertEqual(prod["verdict"], "blocked")
+        self.assertFalse(prod["ok"])
+        [check] = self.freeze_checks(prod)
+        self.assertEqual(check["severity"], "error")
+        self.assertIn("Release night", check["detail"])
+
+    def test_a_hotfix_shows_the_freeze_as_a_warning(self):
+        self.freeze()
+        self.hotfix()
+
+        prod = self.readiness()["prod"]
+
+        self.assertEqual(prod["verdict"], "ok")
+        [check] = self.freeze_checks(prod)
+        self.assertEqual(check["severity"], "warning")
+        self.assertIn("approval", check["fix"])
+
+    def test_without_a_freeze_the_readiness_is_what_was_checked(self):
+        prod = self.readiness()["prod"]
+
+        self.assertEqual(prod["verdict"], "ok")
+        self.assertEqual(self.freeze_checks(prod), [])
