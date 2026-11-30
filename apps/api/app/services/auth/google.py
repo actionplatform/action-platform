@@ -12,12 +12,10 @@ from dataclasses import dataclass
 from typing import Any
 from urllib.parse import urlencode
 
-from sqlalchemy import select
-
 from action_platform.core.exception import ProviderError
 from action_platform.runtime.options import Env, secret
 from app.core.auth.secrets import Secrets
-from app.core.db.models import Account, Invitation, Session, User
+from app.core.db.models import Account, Session, User
 from app.core.shared.http import HttpClient, http
 from app.services.auth.base import AuthBase, new_id, now
 from app.services.auth.errors import AuthError, Forbidden
@@ -220,9 +218,7 @@ class GoogleAccounts(AuthBase):
         user_agent: str | None = None,
     ) -> tuple[User, Session]:
         """The user Google vouches for: the one already linked, the one with that email (linked now), or a new one when an owner invited that email; sign-up stays closed otherwise."""
-        user = self._linked(profile.subject) or self.db.scalar(
-            select(User).where(User.email == profile.email)
-        )
+        user = self._linked(profile.subject) or self.store.user_by_email(profile.email)
 
         if user is None:
             user = self._invited_user(profile)
@@ -240,11 +236,7 @@ class GoogleAccounts(AuthBase):
         return user, self.open_session(user, ip, user_agent)
 
     def _linked(self, subject: str) -> User | None:
-        account = self.db.scalar(
-            select(Account).where(
-                Account.provider_id == GOOGLE, Account.account_id == subject
-            )
-        )
+        account = self.store.linked_account(GOOGLE, subject)
 
         return self.db.get(User, account.user_id) if account else None
 
@@ -254,13 +246,7 @@ class GoogleAccounts(AuthBase):
                 "finish the setup first: create the first account with a password"
             )
 
-        invited = self.db.scalar(
-            select(Invitation).where(
-                Invitation.email == profile.email,
-                Invitation.status == "pending",
-                Invitation.expires_at > now(),
-            )
-        )
+        invited = self.store.pending_invitation(profile.email, now())
 
         if invited is None:
             raise Forbidden(
@@ -296,10 +282,6 @@ class GoogleAccounts(AuthBase):
         )
 
     def pending_invitation_of(self, email: str) -> str | None:
-        return self.db.scalar(
-            select(Invitation.id).where(
-                Invitation.email == email,
-                Invitation.status == "pending",
-                Invitation.expires_at > now(),
-            )
-        )
+        invited = self.store.pending_invitation(email, now())
+
+        return invited.id if invited else None

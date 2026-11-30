@@ -1,14 +1,11 @@
 """Sign up and sign in: users and their passwords."""
 
-from sqlalchemy import func, select
-
 from action_platform.runtime.settings import settings
 from app.core.auth.passwords import hash_password, verify_password
 from app.core.auth.secrets import same_setup_token
 from app.core.db.models import (
     Account,
     Invitation,
-    Organization,
     Session,
     User,
 )
@@ -27,10 +24,10 @@ from app.services.auth.errors import (
 
 class Accounts(AuthBase):
     def user_count(self) -> int:
-        return self.db.scalar(select(func.count()).select_from(User)) or 0
+        return self.store.user_count()
 
     def organization_count(self) -> int:
-        return self.db.scalar(select(func.count()).select_from(Organization)) or 0
+        return self.store.organization_count()
 
     def setup_token(self) -> str:
         """`AP_SETUP_TOKEN` when set, otherwise the one derived from the auth secret."""
@@ -75,7 +72,7 @@ class Accounts(AuthBase):
             if invitation.email is not None and invitation.email.lower() != email:
                 raise Forbidden("this invitation was sent to another address")
 
-        if self.db.scalar(select(User).where(User.email == email)):
+        if self.store.user_by_email(email):
             raise AuthError("exists", "an account with this email already exists", 409)
 
         user = self.new_user(name, email, password)
@@ -115,16 +112,8 @@ class Accounts(AuthBase):
         ip: str | None = None,
         user_agent: str | None = None,
     ) -> tuple[User, Session]:
-        user = self.db.scalar(select(User).where(User.email == email.strip().lower()))
-        account = (
-            self.db.scalar(
-                select(Account).where(
-                    Account.user_id == user.id, Account.provider_id == PROVIDER
-                )
-            )
-            if user
-            else None
-        )
+        user = self.store.user_by_email(email.strip().lower())
+        account = self.store.account(user.id, PROVIDER) if user else None
 
         if (
             user is None

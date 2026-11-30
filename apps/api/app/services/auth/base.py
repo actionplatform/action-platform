@@ -7,17 +7,10 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import select
-
 from app.core.auth.secrets import Secrets
 from app.core.db import DbSession
-from app.core.db.models import (
-    Organization,
-    Session,
-    Team,
-    TeamMember,
-    User,
-)
+from app.core.db.models import Organization, Session, User
+from app.repositories.auth import AuthStore
 
 SESSION_TTL = timedelta(days=7)
 SESSION_REFRESH_AFTER = timedelta(days=1)
@@ -64,17 +57,8 @@ class AuthBase:
         self.db = db
         self.secrets = secrets
         self.verification_uri = verification_uri
+        self.store = AuthStore(db)
 
     def team_roles(self, user_id: str, organization_id: str) -> list[str]:
         """The user's role in each team of the organization."""
-        return [
-            role
-            for (role,) in self.db.execute(
-                select(TeamMember.role)
-                .join(Team, Team.id == TeamMember.team_id)
-                .where(
-                    TeamMember.user_id == user_id,
-                    Team.organization_id == organization_id,
-                )
-            ).all()
-        ]
+        return self.store.team_roles(user_id, organization_id)

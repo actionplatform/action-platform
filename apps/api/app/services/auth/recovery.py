@@ -4,8 +4,6 @@ import hashlib
 import secrets
 from datetime import timedelta
 
-from sqlalchemy import delete, select
-
 from app.core.auth.passwords import hash_password, verify_password
 from app.core.db.models import Account, User, Verification
 from app.core.shared.email_layout import Action, Content, origin, render
@@ -46,7 +44,7 @@ def reset_mail(user: User, link: str) -> Mail:
 class Recovery(AuthBase):
     def request_password_reset(self, email: str) -> tuple[User, str] | None:
         """The user and a fresh reset token when `email` belongs to an account with a password; None otherwise, so the caller answers the same either way."""
-        user = self.db.scalar(select(User).where(User.email == email.strip().lower()))
+        user = self.store.user_by_email(email.strip().lower())
 
         if user is None or self._credential(user.id) is None:
             return None
@@ -56,9 +54,7 @@ class Recovery(AuthBase):
     def reset_token(self, user: User, ttl: timedelta = RESET_TTL) -> str:
         """A fresh single-use token for /reset-password, replacing any earlier one of the user."""
         identifier = f"{RESET_PREFIX}{user.id}"
-        self.db.execute(
-            delete(Verification).where(Verification.identifier == identifier)
-        )
+        self.store.forget_verifications(identifier)
         token = secrets.token_urlsafe(32)
         moment = now()
         self.db.add(
@@ -81,12 +77,7 @@ class Recovery(AuthBase):
                 "weak_password", f"password needs at least {PASSWORD_MIN} characters"
             )
 
-        row = self.db.scalar(
-            select(Verification).where(
-                Verification.value == _digest(token),
-                Verification.identifier.startswith(RESET_PREFIX),
-            )
-        )
+        row = self.store.verification(_digest(token), RESET_PREFIX)
 
         if row is None or row.expires_at < now():
             if row is not None:
@@ -150,8 +141,4 @@ class Recovery(AuthBase):
         return self.end_sessions(user.id, keep), self.revoke_tokens_of(user.id)
 
     def _credential(self, user_id: str) -> Account | None:
-        return self.db.scalar(
-            select(Account).where(
-                Account.user_id == user_id, Account.provider_id == PROVIDER
-            )
-        )
+        return self.store.account(user_id, PROVIDER)
