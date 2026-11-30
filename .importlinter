@@ -34,7 +34,8 @@ modules =
     app.services.templates
     app.services.service_access
     app.services.protection
-    app.services.freezes
+ignore_imports =
+    app.services.deployments.rollout -> app.modules.governance
 
 [importlinter:contract:leaf-contexts-independent]
 name = api: the leaf contexts import no sibling context and none imports another
@@ -60,6 +61,8 @@ type = forbidden
 source_modules =
     app.services
     app.repositories
+    app.modules.*.services
+    app.modules.*.repositories
 forbidden_modules =
     fastapi
 
@@ -145,6 +148,7 @@ name = api: services build no SQL; queries live in repositories
 type = forbidden
 source_modules =
     app.services
+    app.modules.*.services
 forbidden_modules =
     sqlalchemy
 allow_indirect_imports = True
@@ -154,16 +158,78 @@ name = api: routes and dependencies reach data only through services
 type = forbidden
 source_modules =
     app.api
+    app.modules.*.api
 forbidden_modules =
     app.repositories
     app.core.db.models
+    app.modules.*.repositories
+    app.modules.*.models
 allow_indirect_imports = True
 
-[importlinter:contract:approvals-decide]
-name = api: deployments and releases read approval requests through the repository; only the approvals context decides them
+[importlinter:contract:modules-independent]
+name = api: a module reaches another only through its package interface
+type = independence
+modules =
+    app.modules.*
+ignore_imports =
+    app.modules.** -> app.modules.*
+unmatched_ignore_imports_alerting = none
+
+[importlinter:contract:modules-internals]
+name = api: only a module imports its own internals; the rest of the app imports its package
+type = protected
+protected_modules =
+    app.modules.*.kinds
+    app.modules.*.models
+    app.modules.*.repositories
+    app.modules.*.schemas
+    app.modules.*.services
+allowed_importers =
+    app.modules.*
+
+[importlinter:contract:modules-http]
+name = api: a module's routes and HTTP dependencies are mounted and declared only by app.api, through the module's api package
+type = protected
+protected_modules =
+    app.modules.*.api
+allowed_importers =
+    app.modules.*
+    app.api
+
+[importlinter:contract:modules-http-internals]
+name = api: app.api imports a module's api package, not the files inside it
+type = protected
+protected_modules =
+    app.modules.*.api.*
+allowed_importers =
+    app.modules.*
+
+[importlinter:contract:modules-jobs]
+name = api: a module's job kinds are registered only by the worker's handler table
+type = protected
+protected_modules =
+    app.modules.*.jobs
+allowed_importers =
+    app.modules.*
+    app.services.jobs.handlers
+
+[importlinter:contract:modules-layers]
+name = api: inside a module, routes and jobs → services → repositories → schemas → models
+type = layers
+containers =
+    app.modules.*
+layers =
+    api | jobs
+    services
+    repositories
+    schemas
+    models
+
+[importlinter:contract:shared-below-modules]
+name = api: core and shared hold no business rules and import no module
 type = forbidden
 source_modules =
-    app.services.deployments
-    app.services.releases
+    app.core
+    app.shared
 forbidden_modules =
-    app.services.approvals
+    app.modules
