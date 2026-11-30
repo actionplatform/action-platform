@@ -256,6 +256,23 @@ class HotfixThroughFreezeTest(FreezeGateCase):
 
         self.assertEqual(self.deploy_jobs(), [])
 
+    def test_an_unchecked_hotfix_is_checked_first_and_asks_for_its_reason_after(self):
+        from app.core.db.models import Release, Scope
+        from app.repositories.releases import ReleaseStore
+
+        self.freeze()
+
+        with self.app.state.db.session() as s:
+            s.get(Scope, "scope-prod").criticality = "critical"
+            fresh = ReleaseStore(s).ensure("a1", "v1.2.4", "git").id
+            s.get(Release, fresh).shape = "hotfix"
+
+        res = self.deploy(version="1.2.4")
+
+        self.assertEqual(res.status_code, 409, res.text)
+        self.assertEqual(res.json()["detail"]["code"], "readiness_pending")
+        self.assertEqual(self.readiness_jobs(), ["readiness:v1.2.4:prod"])
+
     def test_its_dry_run_needs_no_reason(self):
         self.freeze()
         self.hotfix()

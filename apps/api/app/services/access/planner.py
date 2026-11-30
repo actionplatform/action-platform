@@ -138,8 +138,7 @@ class Planner:
                 asked = str(parsed.get("reason") or "").strip()
                 self._forced(caller, target, parsed)
 
-                if self._frozen(target, parsed):
-                    self._hotfix_reason(parsed, asked)
+                hotfix = self._frozen(target, parsed)
                 readiness = ReadinessRequests(self.state.db, JobQueue(self.state.db))
                 readiness.assert_deployable(
                     target.app,
@@ -159,6 +158,9 @@ class Planner:
                         parsed["stage"],
                         caller.user.id,
                     )
+
+                if hotfix:
+                    self._hotfix_reason(parsed, asked)
 
             need = (
                 self._approval(target, parsed)
