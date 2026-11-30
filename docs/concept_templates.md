@@ -23,7 +23,7 @@ action-platform init --list
 
 | Cloud | Comes from | For | Adds |
 |-------|------------|-----|------|
-| `aws/lambda` | the [apx-aws-lambda](https://github.com/actionplatform/apx-aws-lambda) plugin | `web` in Python, Node, Go, Java, Kotlin, Ruby | `template.yaml` (SAM, HTTP API, the Lambda Web Adapter layer), `samconfig.toml`, a `Makefile`, example IAM policies, an optional deploy workflow ([Deploy to AWS Lambda](guide_aws_lambda.md)) |
+| `aws/lambda` | the [apx-aws-lambda](https://github.com/actionplatform/apx-aws-lambda) plugin | `web` in Python, Node, Go, Java, Kotlin (Ruby deploys with docker) | `template.yaml` (SAM, HTTP API, the Lambda Web Adapter layer), `samconfig.toml`, a `Makefile`, example IAM policies, an optional deploy workflow ([Deploy to AWS Lambda](guide_aws_lambda.md)) |
 | `dokploy` | the [apx-dokploy](https://github.com/actionplatform/apx-dokploy) plugin | `web` in Python, Node, Go, Java, Kotlin, Ruby | a Dockerfile, compose file, `DEPLOY.md` and a GitHub workflow that publishes the image on every release |
 | `aws/amplify` | the templates repository | `web` in Node | `amplify.yml`, security headers, start-job workflow, IAM policy |
 | `docker` | the templates repository | `web` in Python, Node, Go, Java, Kotlin, Ruby | Dockerfile per language, compose |
