@@ -135,6 +135,24 @@ class RequestStore:
             )
         )
 
+    def approved_deploys(
+        self, since: datetime, limit: int = 500
+    ) -> list[ApprovalRequest]:
+        """Approved deploy and rollback requests decided after `since`, with a job."""
+        return list(
+            self.db.scalars(
+                select(ApprovalRequest)
+                .where(
+                    ApprovalRequest.status == "approved",
+                    ApprovalRequest.kind.in_(("deploy", "rollback")),
+                    ApprovalRequest.decided_at >= since,
+                    ApprovalRequest.job_id.is_not(None),
+                )
+                .order_by(ApprovalRequest.decided_at)
+                .limit(limit)
+            )
+        )
+
     def decisions(self, request_id: str) -> list[ApprovalDecision]:
         return list(
             self.db.scalars(

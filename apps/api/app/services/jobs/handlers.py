@@ -578,6 +578,7 @@ class JobHandlers:
                         }
                     ),
                 ),
+                (PullRequestMoved,),
             )
         except PullRequestMoved as e:
             reason = f"{e}; ask again"

@@ -389,7 +389,7 @@ def _dry(found: Any) -> str:
 
 
 class ApprovalSweep:
-    """Every few minutes: pending requests past their time expire, those whose release, branch or readiness changed are cancelled, and the approvers of one about to expire get their reminder."""
+    """Every few minutes: pending requests past their time expire, those whose release, branch or readiness changed are cancelled, the approvers of one about to expire get their reminder, and an approved deploy whose deployments ended outside a step is reported executed."""
 
     def __init__(self, database: Database, queue: Any, requests: Any) -> None:
         self.database = database
@@ -413,7 +413,12 @@ class ApprovalSweep:
             elif self.requests.remind(id):
                 reminded += 1
 
-        return {"open": len(ids), "settled": settled, "reminded": reminded}
+        return {
+            "open": len(ids),
+            "settled": settled,
+            "reminded": reminded,
+            "executed": self.requests.unreported(),
+        }
 
 
 def _held_facts(

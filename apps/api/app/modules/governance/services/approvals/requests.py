@@ -12,6 +12,7 @@ from action_platform.core.rollout import validate_safety
 from app.core.db import DbSession
 from app.core.db.database import Database
 from app.core.db.models import App, Project
+from app.core.db.models.deployments import SHIPPED_STATUSES
 from app.core.errors import Conflict, Forbidden, NotFound
 from app.core.shared import people
 from app.core.shared.clock import now
@@ -49,7 +50,7 @@ PENDING = "pending"
 APPROVED = "approved"
 HISTORY = (APPROVED, "rejected", "expired", "cancelled")
 DEPLOYS = ("deploy", "rollback")
-SHIPPED = ("success", "verified", "unverified")
+MAX_DETAIL = 500
 STATUSES = (PENDING, *HISTORY)
 MAX_NOTE = 2000
 
@@ -439,9 +440,10 @@ class ApprovalRequests:
 
     def executed(
         self, request_id: str, ok: bool, job: str | None, detail: str | None = None
-    ) -> None:
-        """An approved request whose call ran: `approval.executed` with its outcome and job, once, on the request and in the organization's audit trail."""
+    ) -> bool:
+        """An approved request whose call ran: `approval.executed` with its outcome and job, once, on the request and in the organization's audit trail; whether it was recorded now."""
         outcome = "ok" if ok else "failed"
+        detail = detail[:MAX_DETAIL] if detail else None
         execution = {
             k: v
             for k, v in {"outcome": outcome, "job": job, "detail": detail}.items()
@@ -453,12 +455,12 @@ class ApprovalRequests:
             row = store.lock(request_id)
 
             if row is None or row.status != APPROVED:
-                return
+                return False
 
             snapshot = loads(row.snapshot, {})
 
             if snapshot.get("executed") is not None:
-                return
+                return False
 
             store.update_snapshot(row, {**snapshot, "executed": {"ok": ok, "job": job}})
             AuditTrail(db).record(
@@ -470,30 +472,47 @@ class ApprovalRequests:
                 request_kind=row.kind,
                 outcome=outcome,
                 job=job,
-                detail=detail[:500] if detail else None,
+                detail=detail,
             )
 
         self.notices.emit(request_id, EXECUTED, {"execution": execution})
 
+        return True
+
     def deployed(self, deployment_id: str) -> None:
         """The deploy an approved request held, once every deployment of its job ended: executed, ok when each one shipped."""
         with self.database.session() as db:
+            job_id = RequestStore(db).job_of_deployment(deployment_id)
+
+        self.deployed_job(job_id)
+
+    def unreported(self, since: timedelta = timedelta(days=7)) -> int:
+        """Report the approved deploys whose deployments ended without a step (aborted, settled by the queue); how many were reported now."""
+        with self.database.session() as db:
+            jobs = [
+                (r.job_id, loads(r.snapshot, {}).get("executed") is None)
+                for r in RequestStore(db).approved_deploys(now() - since)
+            ]
+
+        return sum(1 for job, missing in jobs if missing and self.deployed_job(job))
+
+    def deployed_job(self, job_id: str | None) -> bool:
+        with self.database.session() as db:
             store = RequestStore(db)
-            job_id = store.job_of_deployment(deployment_id)
             row = store.for_job(job_id)
 
             if row is None or row.kind not in DEPLOYS or row.status != APPROVED:
-                return
+                return False
 
             ended = [(d.target, d.status) for d in store.deployments_of_job(job_id)]
             request_id = row.id
 
         if not ended or any(status not in FINISHED for _, status in ended):
-            return
+            return False
 
-        self.executed(
+        return self.executed(
             request_id,
-            all(status in SHIPPED for _, status in ended),
+            all(status in SHIPPED_STATUSES for _, status in ended),
             job_id,
             ", ".join(f"{target}: {status}" for target, status in ended),
         )

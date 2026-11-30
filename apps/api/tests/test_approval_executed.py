@@ -77,6 +77,55 @@ class DeployExecutedTest(ExecutedCase):
         self.assertEqual(self.deployment()["status"], "failure")
         self.assertEqual(self.executed(id)["outcome"], "failed")
 
+    def test_a_deploy_ended_outside_a_step_is_reported_by_the_sweep(self):
+        from app.core.db.models import Deployment
+        from app.modules.governance.services.approvals import (
+            ApprovalRequests,
+            ApprovalSweep,
+        )
+        from app.services.jobs import JobQueue
+
+        self.policy("deploy_high_medium")
+        id = self.requested()
+        self.work()
+        self.decide(id, self.bea)
+
+        with self.app.state.db.session() as s:
+            for row in s.query(Deployment):
+                row.status = "aborted"
+
+        self.assertNotIn(EXECUTED, self.kinds(id))
+        queue = JobQueue(self.app.state.db)
+        ApprovalSweep(
+            self.app.state.db, queue, ApprovalRequests(self.app.state.db, queue)
+        ).run()
+
+        self.assertEqual(self.executed(id)["outcome"], "failed")
+        self.assertIn("aborted", self.executed(id)["detail"])
+
+    def test_a_long_failure_is_cut_short(self):
+        from app.modules.governance.services.approvals import ApprovalRequests
+        from app.services.jobs import JobQueue
+
+        id = self.approved_deploy()
+
+        with self.app.state.db.session() as s:
+            from app.modules.governance.models import ApprovalRequest
+
+            row = s.get(ApprovalRequest, id)
+            row.snapshot = "{}"
+
+        ApprovalRequests(self.app.state.db, JobQueue(self.app.state.db)).executed(
+            id, False, "j1", "x" * 5000
+        )
+        details = [
+            e["detail"] or ""
+            for e in self.request(id, self.bea)["events"]
+            if e["kind"] == EXECUTED
+        ]
+
+        self.assertTrue(all(len(d) <= 500 for d in details), details)
+
     def test_a_rejected_or_waiting_request_records_nothing(self):
         self.policy("deploy_high_medium")
         waiting = self.requested()
