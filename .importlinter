@@ -168,7 +168,6 @@ ignore_imports =
     app.services.jobs.logs -> sqlalchemy
     app.services.jobs.queue -> sqlalchemy
     app.services.jobs.workers -> sqlalchemy
-    app.services.organization.removal -> sqlalchemy
     app.services.projects.adoption.prompt -> sqlalchemy
     app.services.projects.organization_import.context -> sqlalchemy
     app.services.projects.sync_sweep -> sqlalchemy
