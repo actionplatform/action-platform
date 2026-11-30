@@ -280,3 +280,25 @@ class ChangedBasisTest(SettingsCase):
 
         self.assertEqual(self.request(id, self.bea)["status"], "cancelled")
         self.assertEqual(self.scope("dev")["criticality"], "high")
+
+
+class AfterTheChangeTest(SettingsCase):
+    def test_a_snapshot_that_fails_after_the_change_keeps_it_done(self):
+        self.policy("app_settings")
+        id = self.held(
+            self.client.put(
+                f"{BASE}/deploy-targets/mock",
+                json={"name": "mock", "kind": "mock", "stages": ["dev"]},
+                headers=self.h(),
+            )
+        )
+        self.patch(
+            "app.services.approvals.changes.SnapshotService.take",
+            value=lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no clone")),
+        )
+        self.approve(id)
+        found = self.request(id, self.bea)
+
+        self.assertEqual(found["status"], "approved")
+        self.assertTrue(found["snapshot"]["outcome"]["ok"])
+        self.assertEqual(self.target_named("mock").get("stages"), ["dev"])

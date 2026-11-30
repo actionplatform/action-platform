@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+from collections.abc import Callable
 from typing import Any
 
 from app.core.db.models import App, ApprovalRequest
@@ -27,6 +29,7 @@ from app.services.workspace.snapshot import SnapshotService
 
 TEAM = "team_membership"
 SETTINGS = "app_settings"
+log = logging.getLogger("action_platform.approvals")
 SCOPE_OPS = ("scope.create", "scope.update", "scope.delete")
 TARGET_OPS = ("target.add", "target.update", "target.remove")
 
@@ -169,6 +172,7 @@ class HeldChanges:
             "name": name,
             "after": after,
             "requester_id": requester.user_id,
+            "actor": requester.name,
         }
 
         with self.database.session() as db:
@@ -235,18 +239,33 @@ class ChangeRunner:
         self.configs = configs or ConfigStore(database)
         self.queue = queue or JobQueue(database)
 
-    def apply(self, organization_id: str, change: dict[str, Any]) -> dict[str, Any]:
+    def apply(
+        self,
+        organization_id: str,
+        change: dict[str, Any],
+        done: Callable[[dict[str, Any]], None],
+    ) -> dict[str, Any]:
+        """Run `change`; `done` hears of it once it is written, before what follows it (a new snapshot of the app, the protection job), which never undoes it."""
         op = change.get("op")
+        follow: Callable[[], None] | None = None
 
         if op in SCOPE_OPS or op in TARGET_OPS or op == "protection.set":
-            self._setting(organization_id, change)
+            follow = self._setting(organization_id, change)
         else:
             self._team(organization_id, change)
 
         with self.database.session() as db:
-            now = current(RequestStore(db), change)
+            result = {"change": op, "now": current(RequestStore(db), change)}
 
-        return {"change": op, "now": now}
+        done(result)
+
+        if follow is not None:
+            try:
+                follow()
+            except Exception:
+                log.warning("after the approved %s", op, exc_info=True)
+
+        return result
 
     def _team(self, organization_id: str, change: dict[str, Any]) -> None:
         op = change.get("op")
@@ -272,7 +291,9 @@ class ChangeRunner:
             else:
                 raise Invalid(f"no change {op!r} to run")
 
-    def _setting(self, organization_id: str, change: dict[str, Any]) -> None:
+    def _setting(
+        self, organization_id: str, change: dict[str, Any]
+    ) -> Callable[[], None] | None:
         op, name, after = change["op"], change.get("name"), change.get("after")
 
         with self.database.session() as db:
@@ -285,10 +306,13 @@ class ChangeRunner:
 
         if op in SCOPE_OPS:
             self._scope(app, op, str(name), after, change.get("requester_id"))
-        elif op in TARGET_OPS:
-            self._target(app, op, str(name), after)
-        else:
-            self._protection(organization_id, app, after, change)
+
+            return None
+
+        if op in TARGET_OPS:
+            return self._target(app, op, str(name), after)
+
+        return self._protection(organization_id, app, after, change)
 
     def _scope(
         self, app: App, op: str, name: str, after: Any, user_id: str | None
@@ -307,7 +331,7 @@ class ChangeRunner:
                 )
                 scopes.delete(app, name, live=live)
 
-    def _target(self, app: App, op: str, name: str, after: Any) -> None:
+    def _target(self, app: App, op: str, name: str, after: Any) -> Callable[[], None]:
         registry = self.registry or get_registry()
 
         with self.database.session() as db:
@@ -320,18 +344,24 @@ class ChangeRunner:
             else:
                 targets.remove(app, name)
 
-        SnapshotService(registry, self.configs).take(app.registry_id)
+        def snapshot() -> None:
+            SnapshotService(registry, self.configs).take(app.registry_id)
+
+        return snapshot
 
     def _protection(
         self, organization_id: str, app: App, enforce: Any, change: dict[str, Any]
-    ) -> None:
+    ) -> Callable[[], None] | None:
         registry = self.registry or get_registry()
         actor = str(change.get("actor") or "approval")
         view = ProtectionService(
             self.database.session, self.sealer, AppContext(registry, self.configs)
         ).set_enforce(organization_id, app, enforce, actor)
 
-        if view.get("enforce"):
+        if not view.get("enforce"):
+            return None
+
+        def apply() -> None:
             self.queue.enqueue(
                 Kind.PROTECTION,
                 {
@@ -344,3 +374,5 @@ class ChangeRunner:
                 app_id=app.id,
                 dedupe_key="apply",
             )
+
+        return apply
