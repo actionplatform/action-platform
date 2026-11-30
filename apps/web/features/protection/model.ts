@@ -14,6 +14,11 @@ export function enforceOf(setting: Setting): boolean | null {
   return setting === "default" ? null : setting === "on";
 }
 
+export function weakens(p: Pick<Protection, "enforce" | "organization_default">, setting: Setting): boolean {
+  const next = enforceOf(setting);
+  return p.enforce && !(next ?? p.organization_default);
+}
+
 export function counts(state: ProtectionState | null | undefined): Record<RuleMode, number> {
   const out: Record<RuleMode, number> = { native: 0, check: 0, inactive: 0 };
   for (const r of state?.rules ?? []) if (r.mode in out) out[r.mode as RuleMode] += 1;

@@ -7,19 +7,21 @@ import { useEffect, useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
-import { SegmentedControl } from "@/components/ui/segmented";
+import { type Segment, SegmentedControl } from "@/components/ui/segmented";
 import { Table, TBody, Td, Th, Tr } from "@/components/ui/table";
 import { useJobLog } from "@/features/jobs";
 import type { Protection, RuleMode } from "@/lib/protection";
 import { relativeTime } from "@/lib/time";
 import { applyProtection, checkProtection, readProtection, setProtection } from "./actions";
-import { MODE_LABEL, MODE_TONE, type Setting, enforceOf, settingOf, summaryOf, unavailableOf } from "./model";
+import { MODE_LABEL, MODE_TONE, type Setting, enforceOf, settingOf, summaryOf, unavailableOf, weakens } from "./model";
 
 const PART_CLASS = "rounded-md border px-2 py-0.5 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground";
 
+const LOCKED = "Turning enforcement off needs a maintainer, an admin or an owner";
+
 const COLUMNS = [{ width: 30 }, { width: 22 }, { width: 48, hideBelow: "md" as const }];
 
-export function ProtectionPanel({ projectId, appId, initial, canEdit }: { projectId: string; appId: string; initial: Protection; canEdit: boolean }) {
+export function ProtectionPanel({ projectId, appId, initial, canEdit, canDisable }: { projectId: string; appId: string; initial: Protection; canEdit: boolean; canDisable: boolean }) {
   const router = useRouter();
   const [protection, setState] = useState(initial);
   const [notice, setNotice] = useState<string | null>(null);
@@ -66,8 +68,13 @@ export function ProtectionPanel({ projectId, appId, initial, canEdit }: { projec
 
   const progress = !job ? null : applying.noWorker ? "Queued — no worker is taking this kind of job yet." : applying.status === "running" ? "Applying on the code host…" : "Queued — it runs in a moment.";
 
+  const locked = (next: Setting) => !canDisable && next !== setting && weakens(protection, next);
+
+  const settings: Segment<Setting>[] = [{ id: "default", label: "Organization default", hint: protection.organization_default ? "on" : "off" }, { id: "on", label: "On" }, { id: "off", label: "Off" }];
+  const options = settings.map((o) => (locked(o.id) ? { ...o, disabled: true, title: LOCKED } : o));
+
   const change = (next: Setting) => {
-    if (next === setting || pending) return;
+    if (next === setting || pending || locked(next)) return;
     run("setting", () => setProtection(projectId, appId, enforceOf(next)), (p) => (p.enforce ? (p.job_id ? "Saved — enforced. The rules are applied on the code host in the background." : "Saved — enforced.") : "Saved — no longer enforced. The rules already on the host stay until removed there."));
   };
 
@@ -84,7 +91,10 @@ export function ProtectionPanel({ projectId, appId, initial, canEdit }: { projec
             <>
               <div className="text-xs text-secondary">Enforce on the code host</div>
               {canEdit ? (
-                <SegmentedControl<Setting> label="Enforce branch protection" value={setting} onChange={change} options={[{ id: "default", label: "Organization default", hint: protection.organization_default ? "on" : "off" }, { id: "on", label: "On" }, { id: "off", label: "Off" }]} />
+                <>
+                  <SegmentedControl<Setting> label="Enforce branch protection" value={setting} onChange={change} options={options} />
+                  {options.some((o) => o.disabled) && <p className="text-[13px] text-secondary">{LOCKED}.</p>}
+                </>
               ) : (
                 <p>{setting === "default" ? defaultLabel : setting === "on" ? "On" : "Off"}</p>
               )}

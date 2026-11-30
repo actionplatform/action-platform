@@ -65,7 +65,7 @@ export default async function SettingsPage({ params, searchParams }: { params: P
       <PageTabs label="App settings" tabs={TABS} active={tab} />
       <div className="space-y-4">
         <RepositoryPanel view={view} hosts={loaded.hosts} currentHost={loaded.currentHost} />
-        {protection && <ProtectionPanel projectId={view.projectId} appId={view.appId} initial={protection} canEdit={!!view.can["app.configure"]} />}
+        {protection && <ProtectionPanel projectId={view.projectId} appId={view.appId} initial={protection} canEdit={!!view.can["app.configure"]} canDisable={!!view.can["project.manage"]} />}
       </div>
     </>
   );

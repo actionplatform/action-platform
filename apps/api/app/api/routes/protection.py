@@ -13,6 +13,7 @@ from app.api.dependencies import (
     QueueDep,
     allowed,
     app_of,
+    permitted,
     project_of,
 )
 from app.schemas import protection as schemas
@@ -69,6 +70,10 @@ def set_protection(
 ) -> schemas.Protection:
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
+
+    if protection.weakens(org.id, app, body.enforce):
+        permitted(caller, project, "project.manage")
+
     view = protection.set_enforce(org.id, app, body.enforce, _actor(caller))
     db.commit()
     job_id = (
