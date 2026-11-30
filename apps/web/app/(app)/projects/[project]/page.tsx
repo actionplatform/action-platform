@@ -8,12 +8,14 @@ import { api, type AppRow } from "@/lib/api";
 import { appRowsOf, projectById } from "@/lib/projects";
 import { pageQuery, paginate } from "@/lib/page";
 import { requireOrg } from "@/lib/session";
-import { AppsTable, LiveList, ProjectContextButton, ProjectOwner, ProjectTabs } from "@/features/projects";
+import { AppsTable, LiveList, ProjectContextButton, ProjectOwner, ProjectTabs, filterApps, searchQuery } from "@/features/projects";
 import { isAdmin } from "@/lib/permissions";
 
 export default async function ProjectPage({ params, searchParams }: { params: Promise<{ project: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const { project: projectId } = await params;
-  const query = pageQuery(await searchParams, "apps");
+  const search = await searchParams;
+  const query = pageQuery(search, "apps");
+  const q = searchQuery(search);
   const [{ session, org }, rows] = await Promise.all([
     requireOrg(),
     api.apps.list(projectId).then((list) => new Map(list.map((r) => [r.id, r])), (e: unknown) => e),
@@ -23,7 +25,8 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   if (!(rows instanceof Map)) return <ApiOffline error={rows} />;
   const manage = !!project.permissions["project.manage"];
   const listed = await appRowsOf(project.id);
-  const shown = paginate(listed, query);
+  const matched = filterApps(listed, q, (a) => [a.name, rows.get(a.registry_id)?.url]);
+  const shown = paginate(matched, query);
   const shownRows: Record<string, AppRow> = {};
   for (const a of shown.items) {
     const row = rows.get(a.registry_id);
@@ -47,9 +50,10 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
       <AppsTable
         projectId={project.id}
         apps={shown.items.map((a) => ({ id: a.id, name: a.name, registryId: a.registry_id, tearing: a.tearing_down }))}
-        paging={{ total: listed.length, page: query.page, per: query.per }}
+        paging={{ total: matched.length, page: query.page, per: query.per }}
         rows={shownRows}
         manage={manage}
+        query={q}
       />
     </>
   );
