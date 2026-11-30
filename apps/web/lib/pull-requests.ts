@@ -20,7 +20,7 @@ export function storedPullRequest(r: PullRequestRow, appId: string): StoredPullR
   return { id: r.id, appId, number: r.number, title: r.title, url: r.url, author: r.author ?? null, head: r.head, base: r.base, state: r.state as PullRequest["state"], draft: r.draft, createdAt: r.created_at, updatedAt: r.updated_at, mergedAt: r.merged_at ?? null, source: r.source, syncedAt: new Date(r.updated_at) };
 }
 
-export async function pullRequestsPage(projectId: string, appId: string, page: number, per: number): Promise<{ items: StoredPullRequest[]; total: number; page: number; per: number }> {
-  const r = await v1.pullRequestsPage(projectId, appId, page, per);
+export async function pullRequestsPage(projectId: string, appId: string, page: number, per: number, head: string | null = null): Promise<{ items: StoredPullRequest[]; total: number; page: number; per: number }> {
+  const r = await v1.pullRequestsPage(projectId, appId, page, per, head);
   return { items: r.items.map((x) => storedPullRequest(x, appId)), total: r.total, page: r.page, per: r.per };
 }

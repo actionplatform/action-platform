@@ -7,8 +7,8 @@ export async function ciHostsOf(): Promise<CiHost[]> {
   return (await v1.ciHosts()).map(ciHost);
 }
 
-export async function ciOf(projectId: string, appId: string, page = 1, per = 10): Promise<CiState> {
-  return ciState(await v1.ci(projectId, appId, page, per));
+export async function ciOf(projectId: string, appId: string, page = 1, per = 10, branch: string | null = null): Promise<CiState> {
+  return ciState(await v1.ci(projectId, appId, page, per, branch));
 }
 
 export async function pipelinesOf(projectId: string, appId: string, job: string | null, status: string | null): Promise<Pipelines> {
