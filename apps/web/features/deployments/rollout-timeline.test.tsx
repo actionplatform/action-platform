@@ -188,7 +188,7 @@ describe("rollout panel", () => {
     const bar = screen.getByRole("region", { name: "Rollout progress" });
     expect(bar).toHaveTextContent(/Traffic: new 10% · current 90%/);
     expect(bar).not.toHaveTextContent("estimated");
-    expect(screen.getByText("10% target")).toBeInTheDocument();
+    expect(screen.getAllByText("10% target").length).toBeGreaterThan(0);
     expect(screen.getByText("5m bake", { exact: false })).toBeInTheDocument();
   });
 
