@@ -151,6 +151,9 @@ class OrganizationSetting(Base):
     back_merge: Mapped[str] = mapped_column(
         SHORT, nullable=False, default="auto", server_default="auto"
     )
+    timezone: Mapped[str] = mapped_column(
+        SHORT, nullable=False, default="UTC", server_default="UTC"
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )

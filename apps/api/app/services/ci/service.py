@@ -5,18 +5,24 @@ from __future__ import annotations
 import contextlib
 
 from action_platform.abc.ci_runner import CIRunner
-from action_platform.core.exception import ProviderError
+from action_platform.core.exception import ConfigError, ProviderError
+from action_platform.core.flow.gitflow import current as gitflow_rules
+from action_platform.core.targets import TargetSpec, parse_targets
 from action_platform.providers.ci import build_ci_runner, embedded_ci_kind
 from app.core.auth.crypto import Sealer
 from app.core.db import DbSession
 from app.core.db.database import Sessions, within
 from app.core.db.models import App
+from app.core.errors import Forbidden
+from app.repositories.activity import PullRequestStore
 from app.repositories.ci import CiRunStore
 from app.schemas.ci import CiLink, CiRunRow, CiRuns
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.workspace.app_context import AppContext
 
 LIMIT = 50
+WHOLE_PIPELINE = ("gitlab_ci", "bitbucket_pipelines")
+WORKFLOWS = ".github/workflows/"
 
 
 class CiService:
@@ -36,6 +42,45 @@ class CiService:
             kind=self.kind_of(organization_id, app),
             ci_host_id=app.ci_host_id,
             job=app.ci_job or "",
+            deploys=self.deploys(organization_id, app),
+        )
+
+    def deploys(self, organization_id: str, app: App) -> bool:
+        """Whether a run of the app's CI job may deploy: a CI deploy target runs the same job or workflow, or the same pipeline of a CI that runs one per repository; an unreadable `[deploy]` counts as deploying."""
+        if self.context is None:
+            return False
+
+        deploy = (self.context.configs.get(app.registry_id) or {}).get("deploy") or {}
+
+        try:
+            specs = parse_targets(deploy)
+        except ConfigError:
+            return True
+
+        job = _job_name(app.ci_job)
+        kind = self.kind_of(organization_id, app)
+
+        return any(_same_pipeline(spec, job, kind) for spec in specs)
+
+    def refusal(self, organization_id: str, app: App, ref: str) -> str | None:
+        """Why a caller without app.release may not start the app's job on `ref`, or None when they may."""
+        if self.deploys(organization_id, app):
+            return (
+                f"the CI job of {app.name} also deploys (a deploy target runs it): "
+                "starting it needs app.release"
+            )
+
+        rules = gitflow_rules()
+
+        if ref not in rules.protected and (
+            rules.kind_of(ref) in rules.develop_based
+            or PullRequestStore(self.db).is_open_head(app.id, ref)
+        ):
+            return None
+
+        return (
+            f"starting CI on {ref} needs app.release: without it a run starts only "
+            "on a work branch (feature/…, bugfix/…) or the head of an open pull request"
         )
 
     def sync(self, organization_id: str, app: App) -> int:
@@ -44,10 +89,15 @@ class CiService:
 
         return self.sync_runs(organization_id, app, self.context.repo_of(app))
 
-    def start(self, organization_id: str, app: App, ref: str) -> dict:
-        """Start a run of the app's job on `ref` and import the runs right after, so the new one shows."""
+    def start(
+        self, organization_id: str, app: App, ref: str, releases: bool = False
+    ) -> dict:
+        """Start a run of the app's job on `ref` and import the runs right after, so the new one shows; a caller who cannot release (`releases` false) is held to `refusal`."""
         if self.context is None:
             raise ProviderError("CI start needs the app's workspace")
+
+        if not releases and (why := self.refusal(organization_id, app, ref)):
+            raise Forbidden(why)
 
         repo = self.context.repo_of(app)
         runner = self.runner_for(organization_id, app, repo)
@@ -147,3 +197,17 @@ def sync_runs(
 
     with sessions() as db:
         return CiRunStore(db).upsert(app.id, runner.name, remote)
+
+
+def _job_name(value: str | None) -> str:
+    return (value or "").strip().removeprefix(WORKFLOWS)
+
+
+def _same_pipeline(spec: TargetSpec, job: str, kind: str) -> bool:
+    if spec.platform or spec.run_by == "manual":
+        return False
+
+    if job and job in (_job_name(spec.job), _job_name(spec.workflow)):
+        return True
+
+    return spec.run_by == kind and (kind in WHOLE_PIPELINE or not job)

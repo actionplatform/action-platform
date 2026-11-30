@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from typing import Protocol
+from zoneinfo import available_timezones
 
 from action_platform.core.access import ADMIN_ROLES, ORG_ROLES, TEAM_ROLES
 from app.core.db.models import Invitation, User
@@ -76,6 +77,15 @@ class OrganizationDirectory(OrganizationRepository):
             email_error=invitation.email_error,
             email_state=email_state(invitation, emailing),
         )
+
+    def change_timezone(self, organization_id: str, zone: str) -> str:
+        """The zone freezes and the calendar are read in: an IANA name such as `America/Sao_Paulo`, or `UTC`."""
+        zone = zone.strip()
+
+        if zone != "UTC" and zone not in available_timezones():
+            raise Invalid(f"{zone or 'an empty name'} is not a known time zone")
+
+        return self.set_timezone(organization_id, zone)
 
 
 __all__ = ["OrganizationDirectory"]

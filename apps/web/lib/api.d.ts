@@ -671,6 +671,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/timezone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["timezone_api_v1_settings_timezone_get"];
+        put: operations["set_timezone_api_v1_settings_timezone_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}": {
         parameters: {
             query?: never;
@@ -2895,6 +2911,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/freezes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_freezes_api_v1_freezes_get"];
+        put?: never;
+        post: operations["create_freeze_api_v1_freezes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/freezes/{freeze_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_freeze_api_v1_freezes__freeze_id__delete"];
+        options?: never;
+        head?: never;
+        patch: operations["change_freeze_api_v1_freezes__freeze_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["calendar_api_v1_calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["approval_policies_api_v1_approval_policies_get"];
+        put: operations["save_approval_policies_api_v1_approval_policies_put"];
+        post?: never;
+        delete: operations["drop_approval_policies_api_v1_approval_policies_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval-policies/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["preview_approval_policies_api_v1_approval_policies_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_approvals_api_v1_approvals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["approval_counts_api_v1_approvals_counts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_approval_api_v1_approvals__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approve_api_v1_approvals__request_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/{request_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reject_api_v1_approvals__request_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/security": {
         parameters: {
             query?: never;
@@ -3836,6 +4012,17 @@ export interface components {
             scopes: components["schemas"]["ScopeInfo"][];
             default_scopes: string[];
         };
+        ActionPreview: {
+            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
+            enabled: boolean;
+            required: number;
+            approvers: components["schemas"]["ResolvedApprover"][];
+            count: number;
+            escalated: boolean;
+            sole_approver: boolean;
+            text: string;
+            warnings: components["schemas"]["PreviewWarning"][];
+        };
         ActiveDeployment: {
             app_id: string;
             app: string;
@@ -4204,6 +4391,79 @@ export interface components {
         AppSecurityList: {
             items: components["schemas"]["AppSecurity"][];
         };
+        ApprovalCounts: {
+            pending: number;
+            history: number;
+            to_decide: number;
+        };
+        ApprovalDecisionRequest: {
+            note?: string | null;
+        };
+        ApprovalHeld: {
+            approval: string;
+            message: string;
+        };
+        ApprovalList: {
+            items: components["schemas"]["ApprovalRequestView"][];
+            counts: components["schemas"]["ApprovalCounts"];
+        };
+        ApprovalPolicies: {
+            project_id: string | null;
+            source: "project" | "organization" | "default";
+            overridden: boolean;
+            rules: components["schemas"]["ApprovalRules"];
+            actions: components["schemas"]["PolicyAction"][];
+            updated_at: string | null;
+            updated_by: string | null;
+            can_edit: boolean;
+        };
+        ApprovalPoliciesChange: {
+            rules?: components["schemas"]["ApprovalRules"] | null;
+            actions: components["schemas"]["PolicyActionChange"][];
+        };
+        ApprovalPreview: {
+            items: components["schemas"]["ProjectPreview"][];
+        };
+        ApprovalRequestView: {
+            id: string;
+            kind: "deploy" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
+            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
+            title: string;
+            status: "pending" | "approved" | "rejected" | "expired" | "cancelled";
+            project: components["schemas"]["Named"] | null;
+            team: components["schemas"]["Named"] | null;
+            app: components["schemas"]["Named"] | null;
+            scope: string | null;
+            criticality: string | null;
+            version: string | null;
+            job_id?: string | null;
+            requested_by: components["schemas"]["RequestPerson"] | null;
+            requested_via: string | null;
+            agent: boolean;
+            created_at: string;
+            opened_at: string | null;
+            expires_at: string;
+            decided_at: string | null;
+            emailed_at: string | null;
+            reason: string | null;
+            required: number;
+            approvals: number;
+            escalated: boolean;
+            approvers: components["schemas"]["RequestApprover"][];
+            decisions: components["schemas"]["RequestDecision"][];
+            policy: {
+                [key: string]: unknown;
+            };
+            snapshot: {
+                [key: string]: unknown;
+            };
+            can_decide: boolean;
+            why_not: string | null;
+        };
+        ApprovalRules: {
+            email_approvers: boolean;
+            no_self_approval: boolean;
+        };
         AppsMoved: {
             dry_run: boolean;
             project: components["schemas"]["ProjectRef"];
@@ -4287,6 +4547,40 @@ export interface components {
             ip_address?: string | null;
             user_agent?: string | null;
             current: boolean;
+        };
+        Calendar: {
+            month: string;
+            timezone: string;
+            today: string;
+            apps: components["schemas"]["CalendarApp"][];
+            days: components["schemas"]["CalendarDay"][];
+            freezes: components["schemas"]["FreezeView"][];
+        };
+        CalendarApp: {
+            id: string;
+            name: string;
+            project_id: string;
+        };
+        CalendarBand: {
+            freeze_id: string;
+            name: string;
+            starts: string | null;
+            ends: string | null;
+        };
+        CalendarDay: {
+            date: string;
+            in_month: boolean;
+            deploys: components["schemas"]["CalendarDeploys"][];
+            freezes: components["schemas"]["CalendarBand"][];
+            held: number;
+        };
+        CalendarDeploys: {
+            app_id: string;
+            app: string;
+            project_id: string;
+            count: number;
+            last_version: string;
+            last_at: string;
         };
         Change: {
             action: "add" | "change" | "remove";
@@ -4451,6 +4745,7 @@ export interface components {
             kind: string;
             ci_host_id?: string | null;
             job: string;
+            deploys: boolean;
         };
         CiLinkRequest: {
             ci_host_id?: string | null;
@@ -4678,6 +4973,7 @@ export interface components {
             version?: string | null;
             target?: string | null;
             force: boolean;
+            reason?: string | null;
             strategy?: string | null;
             strategy_config?: {
                 [key: string]: unknown;
@@ -4703,6 +4999,7 @@ export interface components {
             targets: components["schemas"]["DeployTargetRow"][];
             kinds: components["schemas"]["DeployKindRow"][];
             scopes: string[];
+            guarded_scopes: string[];
             runners: string[];
             overlaps: {
                 [key: string]: string[];
@@ -4740,6 +5037,7 @@ export interface components {
             legacy: boolean;
             overlay: "not_needed" | "missing" | "pending" | "applied";
             overlay_name?: string | null;
+            guarded: boolean;
         };
         DeploymentControl: {
             deployment: components["schemas"]["DeploymentRow"];
@@ -4782,6 +5080,7 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             operations?: string[] | null;
+            force_reason?: string | null;
             traffic?: components["schemas"]["Traffic"] | null;
         };
         Deployments: {
@@ -4865,6 +5164,45 @@ export interface components {
         };
         ForgotPasswordRequest: {
             email: string;
+        };
+        FreezeChange: {
+            name?: string | null;
+            starts_at?: string | null;
+            ends_at?: string | null;
+            repeat?: ("none" | "weekly") | null;
+            criticalities?: ("test" | "low" | "medium" | "high" | "critical")[] | null;
+            app_ids?: string[] | null;
+            enabled?: boolean | null;
+        };
+        FreezeRequest: {
+            name: string;
+            starts_at: string;
+            ends_at: string;
+            repeat: "none" | "weekly";
+            criticalities?: ("test" | "low" | "medium" | "high" | "critical")[];
+            app_ids: string[];
+            project_id?: string | null;
+            enabled: boolean;
+        };
+        FreezeView: {
+            id: string;
+            name: string;
+            starts_at: string;
+            ends_at: string;
+            repeat: "none" | "weekly";
+            criticalities: string[];
+            app_ids: string[];
+            project_id: string | null;
+            enabled: boolean;
+            can_edit: boolean;
+            created_at: string;
+            updated_at: string;
+        };
+        Freezes: {
+            timezone: string;
+            items: components["schemas"]["FreezeView"][];
+            can_create_organization: boolean;
+            manageable_projects: string[];
         };
         GitAuthor: {
             name: string;
@@ -5417,6 +5755,7 @@ export interface components {
             stage?: string | null;
             dry_run?: boolean | null;
             version?: string | null;
+            force_reason?: string | null;
             by?: string | null;
             started_at?: string | null;
             result?: unknown | null;
@@ -5787,6 +6126,42 @@ export interface components {
         Plugins: {
             plugins: components["schemas"]["PluginRow"][];
         };
+        PolicyAction: {
+            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
+            kind: "deploy" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
+            label: string;
+            hint: string;
+            enforced: boolean;
+            enabled: boolean;
+            required: number;
+            roles: ("maintainer" | "deployer" | "developer")[];
+            member_ids: string[];
+            expires_hours: number | null;
+            default_expires_hours: number;
+        };
+        PolicyActionChange: {
+            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
+            enabled: boolean;
+            required: number;
+            roles: ("maintainer" | "deployer" | "developer")[];
+            member_ids: string[];
+            expires_hours?: number | null;
+        };
+        PreviewPerson: {
+            user_id: string;
+            name: string;
+            role: string;
+        };
+        PreviewTeam: {
+            id: string;
+            name: string;
+            members: components["schemas"]["PreviewPerson"][];
+        };
+        PreviewWarning: {
+            code: "no_approver" | "empty_role" | "not_in_team" | "required_exceeds" | "escalated" | "no_people";
+            message: string;
+            role?: string | null;
+        };
         ProjectInstallPlan: {
             job: string;
             finished_at?: string | null;
@@ -5817,6 +6192,14 @@ export interface components {
         ProjectPick: {
             number: number | string;
             project_id?: string | null;
+        };
+        ProjectPreview: {
+            project_id: string;
+            project_name: string;
+            source: "project" | "organization" | "default";
+            team: components["schemas"]["PreviewTeam"] | null;
+            escalation: components["schemas"]["PreviewPerson"][];
+            actions: components["schemas"]["ActionPreview"][];
         };
         ProjectRef: {
             id: string;
@@ -6084,9 +6467,33 @@ export interface components {
             dependabot_alerts?: boolean | null;
             dependabot_security_updates?: string | null;
         };
+        RequestApprover: {
+            user_id: string;
+            name: string;
+            rules: string[];
+            decision: ("approved" | "rejected") | null;
+            eligible: boolean;
+        };
+        RequestDecision: {
+            user_id: string;
+            name: string | null;
+            decision: "approved" | "rejected";
+            note: string | null;
+            via: string | null;
+            at: string;
+        };
+        RequestPerson: {
+            user_id: string;
+            name: string;
+        };
         ResetPasswordRequest: {
             token: string;
             password: string;
+        };
+        ResolvedApprover: {
+            user_id: string;
+            name: string;
+            rules: string[];
         };
         RoleInfo: {
             id: string;
@@ -6122,6 +6529,7 @@ export interface components {
             status: "unset" | "ok" | "unsupported" | "mismatch" | "deprecating";
             options?: components["schemas"]["RuntimeOption"][] | null;
             targets: components["schemas"]["RuntimeTarget"][];
+            guarded_targets: string[];
         };
         ScopeInfo: {
             id: string;
@@ -6391,6 +6799,9 @@ export interface components {
             pull_requests: components["schemas"]["PullRequestRow"][];
             ci_runs: components["schemas"]["CiRunRow"][];
             deployments: components["schemas"]["DeploymentRow"][];
+        };
+        TimezoneSetting: {
+            timezone: string;
         };
         TokenClaimsOut: {
             id: string;
@@ -7646,6 +8057,14 @@ export interface operations {
                     "application/json": components["schemas"]["Ok"];
                 };
             };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7682,6 +8101,14 @@ export interface operations {
                     "application/json": components["schemas"]["Ok"];
                 };
             };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -7706,6 +8133,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -8122,6 +8557,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackMergeSetting"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    timezone_api_v1_settings_timezone_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimezoneSetting"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_timezone_api_v1_settings_timezone_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimezoneSetting"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimezoneSetting"];
                 };
             };
             422: {
@@ -9474,6 +9971,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Ok"];
+                };
+            };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
                 };
             };
             422: {
@@ -11113,6 +11618,14 @@ export interface operations {
                     "application/json": components["schemas"]["Scopes"];
                 };
             };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11150,6 +11663,14 @@ export interface operations {
                     "application/json": components["schemas"]["Scopes"];
                 };
             };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11175,6 +11696,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -11247,6 +11776,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeployTargetList"];
+                };
+            };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
                 };
             };
             422: {
@@ -11355,6 +11892,14 @@ export interface operations {
                     "application/json": components["schemas"]["DeployTargetList"];
                 };
             };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11380,6 +11925,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -13494,6 +14047,14 @@ export interface operations {
                     "application/json": components["schemas"]["Protection"];
                 };
             };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -13586,6 +14147,453 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProtectionDefault"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_freezes_api_v1_freezes_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Freezes"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_freeze_api_v1_freezes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreezeRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreezeView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_freeze_api_v1_freezes__freeze_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                freeze_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_freeze_api_v1_freezes__freeze_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                freeze_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreezeChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreezeView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    calendar_api_v1_calendar_get: {
+        parameters: {
+            query?: {
+                month?: string | null;
+                app?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Calendar"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approval_policies_api_v1_approval_policies_get: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPolicies"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_approval_policies_api_v1_approval_policies_put: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalPoliciesChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPolicies"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_approval_policies_api_v1_approval_policies_delete: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_approval_policies_api_v1_approval_policies_preview_get: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPreview"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_approvals_api_v1_approvals_get: {
+        parameters: {
+            query?: {
+                status?: ("pending" | "history" | "approved" | "rejected" | "expired" | "cancelled") | null;
+                project?: string | null;
+                kind?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalList"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approval_counts_api_v1_approvals_counts_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalCounts"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_approval_api_v1_approvals__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalRequestView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_api_v1_approvals__request_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDecisionRequest"] | null;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalRequestView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_api_v1_approvals__request_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDecisionRequest"] | null;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalRequestView"];
                 };
             };
             422: {

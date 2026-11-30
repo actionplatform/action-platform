@@ -230,6 +230,10 @@ class Plugins:
     def enabled(self) -> list[Loaded]:
         return [row for row in self.found if self.is_enabled(row.slug)]
 
+    def listeners(self) -> list[Loaded]:
+        """The enabled plugins that take the organization's events."""
+        return [row for row in self.enabled() if listens(row.plugin)]
+
     def disabled_packages(self) -> set[str]:
         """Distributions whose deploy targets, CI runners and overlays must stay out while their plugin is off."""
         return {
@@ -406,6 +410,10 @@ class Plugins:
                 getattr(row.plugin, hook)(payload)
             except Exception as e:
                 logger.warning(f"plugin {row.slug}.{hook} failed: {e}")
+
+
+def listens(plugin: Plugin) -> bool:
+    return type(plugin).routes is not Plugin.routes
 
 
 _current: Plugins | None = None

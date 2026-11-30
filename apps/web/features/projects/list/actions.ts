@@ -1,5 +1,7 @@
 "use server";
 
+import type { Held } from "@/lib/types";
+import { heldOf } from "@/lib/held";
 import { failed } from "@/lib/result";
 import { revalidatePath } from "next/cache";
 import { requireOrg } from "@/lib/session";
@@ -35,14 +37,15 @@ export async function removeProject(id: string, repositories = false, cloud = fa
   return { ok: true, job };
 }
 
-export async function assignTeam(projectId: string, teamId: string | null): Promise<{ ok: true } | { ok: false; error: string }> {
+export async function assignTeam(projectId: string, teamId: string | null): Promise<{ ok: true; held: Held | null } | { ok: false; error: string }> {
   await requireOrg();
+  let held: Held | null;
   try {
-    await v1.assignProjectTeam(projectId, teamId);
+    held = heldOf(await v1.assignProjectTeam(projectId, teamId));
   } catch (e) {
     return failed(e);
   }
   revalidatePath("/projects");
   revalidatePath("/", "layout");
-  return { ok: true };
+  return { ok: true, held };
 }

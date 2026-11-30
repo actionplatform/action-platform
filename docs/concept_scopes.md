@@ -126,7 +126,7 @@ The gate that refuses a deploy already exists — [readiness](concept_deployment
 |---|---|
 | `scope.release-shape` | a candidate aims at `medium`+; never for a stable release or a hotfix |
 
-They show on the release page like every other check, per scope, and the deploy form refuses the same way (`409`, unless the request sets `force`).
+They show on the release page like every other check, per scope, and the deploy form refuses the same way (`409`, unless a maintainer, an admin or an owner sets `force` with a `reason`).
 
 ## Relationship with the stage
 
@@ -186,7 +186,7 @@ Three ways, all producing the same name, kind and criticality (kind defaults to 
 - **MCP**: the `create_scope` tool on the hosted platform.
 - **`platform.toml`**: `[[scopes]]` for a repository that deploys on its own (below).
 
-Editing a scope changes its kind and criticality, never its name; deleting it is refused while a deploy to it is running. Both need `app.configure`.
+Editing a scope changes its kind and criticality, never its name; deleting it is refused while a deploy to it is running. Creating or deleting a scope and changing its criticality need `project.manage` (owner, admin, maintainer); changing its kind needs `app.release`.
 
 ## API
 

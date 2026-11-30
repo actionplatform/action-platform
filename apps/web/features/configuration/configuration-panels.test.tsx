@@ -14,11 +14,11 @@ const flow = { defaultMode: "manual" as const, scopes: [] };
 const clouds = [{ name: "aws/lambda", description: "Lambda", source: "official" }];
 
 function row(name: string, legacy: boolean): DeployTargetRow {
-  return { name, kind: name, run_by: "platform", stages: [], workflow: "", job: "", version_parameter: "", stage_parameter: "", observe: null, options: {}, legacy, overlay: "applied", overlay_name: null };
+  return { name, kind: name, run_by: "platform", stages: [], workflow: "", job: "", version_parameter: "", stage_parameter: "", observe: null, options: {}, legacy, overlay: "applied", overlay_name: null, guarded: false };
 }
 
 function data(targets: DeployTargetRow[]): DeployTargetList {
-  return { targets, kinds: [], scopes: [], runners: ["platform"], overlaps: {}, pending: false };
+  return { targets, kinds: [], scopes: [], guarded_scopes: [], runners: ["platform"], overlaps: {}, pending: false };
 }
 
 describe("ConfigurationPanels", () => {
@@ -43,5 +43,34 @@ describe("ConfigurationPanels", () => {
 
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(screen.queryByRole("heading", { name: "Deploy target" })).toBeNull();
+  });
+
+  it("without release permission the overlay form is blocked when a scope is medium or above", () => {
+    const guarded = { ...data([]), guarded_scopes: ["prod"] };
+    render(<ConfigurationPanels view={view} clouds={clouds} flow={flow} targets={guarded} />);
+
+    expect(screen.getByText(/prod is medium or above/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Apply overlay/ })).toBeDisabled();
+  });
+
+  it("with release permission the overlay form stays open on a production scope", () => {
+    const guarded = { ...data([]), guarded_scopes: ["prod"] };
+    render(<ConfigurationPanels view={{ ...view, can: { "app.configure": true, "app.release": true } } as AppView} clouds={clouds} flow={flow} targets={guarded} />);
+
+    expect(screen.queryByText(/prod is medium or above/)).toBeNull();
+  });
+
+  it("the manifest editor says which edits need release permission", () => {
+    const guarded = { ...data([{ ...row("live", false), guarded: true }, row("preview", false)]), guarded_scopes: ["prod"] };
+    render(<ConfigurationPanels view={view} clouds={clouds} flow={flow} targets={guarded} />);
+
+    expect(screen.getByText(/needs release permission\. Other edits save as usual\./)).toBeInTheDocument();
+    expect(screen.getAllByText("live").length).toBeGreaterThan(0);
+  });
+
+  it("the manifest editor shows no such note with release permission or without a production scope", () => {
+    render(<ConfigurationPanels view={view} clouds={clouds} flow={flow} targets={data([row("preview", false)])} />);
+
+    expect(screen.queryByText(/Other edits save as usual/)).toBeNull();
   });
 });

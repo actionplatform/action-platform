@@ -7,9 +7,11 @@ import { Badge } from "@/components/ui/badge";
 import { BrandIcon } from "@/components/ui/brand-icon";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
+import { HeldNotice } from "@/components/ui/held-notice";
 import { Menu } from "@/components/ui/menu";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import type { Grants } from "@/lib/permissions";
+import type { Held } from "@/lib/types";
 import type { DeployTargetList, DeployTargetRow } from "@/lib/v1";
 import { removeDeployTarget } from "./actions";
 import { ChangeRunDialog } from "./change-run-dialog";
@@ -26,15 +28,18 @@ export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }
   const [applying, setApplying] = useState<DeployTargetRow | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [held, setHeld] = useState<Held | null>(null);
   const shared = overlaps(data);
   const reachable = data.kinds.some((k) => k.connected);
+  const release = !!grants["app.release"];
 
   const remove = async () => {
     if (!removing) return;
     setPending(true);
     const r = await removeDeployTarget(projectId, appId, removing.name);
     setPending(false);
-    if (r.ok) { setRemoving(null); setError(null); router.refresh(); } else { setRemoving(null); setError(r.error); }
+    setRemoving(null);
+    if (r.ok) { setError(null); setHeld("held" in r ? r.held : null); router.refresh(); } else setError(r.error);
   };
 
   return (
@@ -64,7 +69,7 @@ export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }
                   <div className="basis-40 text-[13px]"><span className="block text-xs text-secondary">Scopes</span>{scopesLabel(t.stages)}</div>
                   <div className="basis-48 text-[13px]"><span className="block text-xs text-secondary">Runs on</span>{runnerLabel(t)}</div>
                   <div className="basis-36"><Badge tone={overlay.tone}>{overlay.label}</Badge></div>
-                  {can && (
+                  {can && (release || !t.guarded) && (
                     <Menu
                       label={`Actions for ${t.name}`}
                       trigger={({ toggle, id }) => <Button size="sm" variant="ghost" aria-label={`Actions for ${t.name}`} aria-haspopup="menu" aria-controls={id} onClick={toggle}><MoreHorizontal className="size-4" strokeWidth={1.75} /></Button>}
@@ -86,6 +91,7 @@ export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }
             {shared.map((s) => `${s.scope} is served by ${s.targets.join(" and ")}`).join("; ")}. A deploy to a scope runs every target that serves it.
           </p>
         )}
+        {held && <HeldNotice held={held} />}
         {error && <div role="alert" className="rounded-md border border-foreground px-3 py-2 text-sm">{error}</div>}
       </PanelBody>
       {editing && (
@@ -97,7 +103,8 @@ export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }
           appId={appId}
           data={data}
           row={editing === "new" ? null : editing}
-          onSaved={() => { setEditing(null); setError(null); router.refresh(); }}
+          release={release}
+          onSaved={(next) => { setEditing(null); setError(null); setHeld(next); router.refresh(); }}
         />
       )}
       {applying && <ChangeRunDialog open onClose={() => setApplying(null)} projectId={projectId} appId={appId} can={grants} overlay={applying.name} defaultMode={flow.defaultMode} scopes={flow.scopes} />}

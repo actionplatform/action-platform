@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }), usePat
 import { DeployTargetsPanel } from "./deploy-targets-panel";
 
 function row(patch: Partial<DeployTargetRow> = {}): DeployTargetRow {
-  return { name: "aws/lambda", kind: "aws/lambda", run_by: "platform", stages: [], workflow: "", job: "", version_parameter: "", stage_parameter: "", observe: null, options: { region: "us-east-1" }, legacy: true, overlay: "applied", overlay_name: "aws/lambda", ...patch };
+  return { name: "aws/lambda", kind: "aws/lambda", run_by: "platform", stages: [], workflow: "", job: "", version_parameter: "", stage_parameter: "", observe: null, options: { region: "us-east-1" }, legacy: true, overlay: "applied", overlay_name: "aws/lambda", guarded: false, ...patch };
 }
 
 function data(targets: DeployTargetRow[], overlaps: Record<string, string[]> = {}): DeployTargetList {
@@ -24,6 +24,7 @@ function data(targets: DeployTargetRow[], overlaps: Record<string, string[]> = {
       { kind: "pypi", label: "pypi", source: "builtin", plugin: null, connected: true, reason: null, overlay: null, icon: null, description: "" },
     ],
     scopes: ["dev", "prod"],
+    guarded_scopes: ["prod"],
     runners: ["platform", "github_actions", "gitlab_ci"],
     overlaps: overlaps,
     pending: false,
@@ -32,8 +33,8 @@ function data(targets: DeployTargetRow[], overlaps: Record<string, string[]> = {
 
 const PYPI = row({ name: "pypi", kind: "pypi", run_by: "github_actions", workflow: "publish.yml", stages: ["prod"], options: {}, legacy: false, overlay: "not_needed", overlay_name: null });
 
-function mount(list: DeployTargetList, can = true) {
-  return render(<DeployTargetsPanel projectId="p1" appId="a1" data={list} can={can} grants={{ "app.configure": can, "app.flow": can, "app.release": can, "app.sync": can, "org.manage": false, "project.manage": false, "team.manage": false }} flow={{ defaultMode: "manual", scopes: ["dev", "prod"] }} />);
+function mount(list: DeployTargetList, can = true, release = can) {
+  return render(<DeployTargetsPanel projectId="p1" appId="a1" data={list} can={can} grants={{ "app.configure": can, "app.flow": can, "app.release": release, "app.sync": can, "org.manage": false, "project.manage": false, "team.manage": false }} flow={{ defaultMode: "manual", scopes: ["dev", "prod"] }} />);
 }
 
 async function choose(label: string, option: string) {
@@ -77,6 +78,14 @@ describe("DeployTargetsPanel", () => {
 
     expect(screen.queryByRole("button", { name: "Add target" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Actions for/ })).toBeNull();
+  });
+
+  it("leaves a target serving production to roles that can release", () => {
+    mount(data([row({ name: "live", guarded: true }), row({ name: "preview", stages: ["dev"] })]), true, false);
+
+    expect(screen.getByRole("button", { name: "Add target" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Actions for live" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Actions for preview" })).toBeInTheDocument();
   });
 
   it("says when there is no target", () => {

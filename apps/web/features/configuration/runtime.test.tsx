@@ -21,6 +21,7 @@ function view(patch: Partial<RuntimeRow> = {}): RuntimeRow {
     language: "python", configured: "python3.12", declared: "3.13", status: "mismatch",
     options: [{ id: "python3.12", language: "python", label: "Python 3.12", deprecates: "2028-10-31" }, { id: "python3.13", language: "python", label: "Python 3.13", deprecates: null }],
     targets: [{ name: "aws/lambda", kind: "aws/lambda", supported: null, status: "mismatch", checks: [declared, { ...declared, target: "aws/lambda-2" }] }],
+    guarded_targets: [],
     ...patch,
   };
 }
@@ -34,6 +35,13 @@ describe("runtime helpers", () => {
 
   it("names the deprecation date in the option", () => {
     expect(optionLabel(view().options![0])).toBe("Python 3.12 · deprecated 2028-10-31");
+  });
+
+  it("leaves the runtime of a target serving production to roles that can release", () => {
+    const developer: Grants = { ...ALL, "app.release": false, "project.manage": false };
+    expect(changeBlocker(view({ guarded_targets: ["aws/lambda"] }), developer, "manual", "python3.13")).toMatch(/aws\/lambda serves a scope of criticality medium or above/);
+    expect(changeBlocker(view({ guarded_targets: ["aws/lambda"] }), ALL, "manual", "python3.13")).toBeNull();
+    expect(changeBlocker(view(), developer, "manual", "python3.13")).toBeNull();
   });
 
   it("refuses the current runtime, an empty one and a role that cannot change it", () => {

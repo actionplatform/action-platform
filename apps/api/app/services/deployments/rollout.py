@@ -27,6 +27,7 @@ from app.core.db.database import Database
 from app.core.db.models import Deployment, DeploymentStep
 from app.core.errors import Conflict, Invalid, NotFound
 from app.core.shared.clock import now
+from app.repositories.approvals import RequestStore
 from app.repositories.deployments import (
     DeploymentHistory,
     RolloutStore,
@@ -47,6 +48,7 @@ FINISHED = (
     "aborted",
 )
 DEPLOYED = ("deploy_new", "shift", "replace", "mirror", "native")
+REFUSED = ("rejected", "expired", "cancelled")
 
 
 @dataclass
@@ -240,6 +242,15 @@ class Rollout:
     def advance(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Run the deployment's current step once: a wait reschedules itself, an operation is called (or, when a worker died mid-call, asked for its status first), and the next step is queued."""
         id = str(payload["deployment_id"])
+        waited = self._at_approval(id)
+
+        if waited is not None:
+            answer, proceed = waited
+
+            if proceed:
+                self.schedule(id, payload)
+
+            return answer
 
         with self.database.session() as db:
             store = RolloutStore(db)
@@ -270,7 +281,7 @@ class Rollout:
             )
 
             if step.kind == "approval":
-                return self._approval(store, row, step)
+                return {"deployment": id, "status": row.status, "step": step.position}
 
             if step.kind == "pause":
                 due = self._pause(store, row, step)
@@ -473,6 +484,12 @@ class Rollout:
                 if s.kind == "approval":
                     _skip(s, APPROVAL_SKIPPED, moment)
 
+            requests = RequestStore(store.db)
+            request = requests.for_job(row.job_id)
+
+            if request is not None and request.status == "pending":
+                requests.settle(request, "cancelled", APPROVAL_SKIPPED)
+
         log.info("the new version serves alone (%s)", reason)
 
     def _failed(
@@ -537,9 +554,48 @@ class Rollout:
 
         return True
 
+    def _at_approval(self, id: str) -> tuple[dict[str, Any], bool] | None:
+        """The answer when the deployment's current step is an approval, and whether the next step is queued; None for any other step."""
+        with self.database.session() as db:
+            store = RolloutStore(db)
+            row = store.deployment(id)
+
+            if row is None or row.status not in ADVANCING:
+                return None
+
+            step = store.current(id)
+
+            if step is None or step.kind != "approval":
+                return None
+
+            return self._approval(store, row, step)
+
     def _approval(
         self, store: RolloutStore, row: Deployment, step: DeploymentStep
-    ) -> dict[str, Any]:
+    ) -> tuple[dict[str, Any], bool]:
+        """Wait for the approval request of the deployment's job: approved goes on, rejected, expired or cancelled aborts; a deployment without one waits for `promote`."""
+        request = RequestStore(store.db).for_job(row.job_id)
+
+        if request is not None and request.status == "approved":
+            self._approve(store, row, step, None, None)
+
+            return {
+                "deployment": row.id,
+                "status": row.status,
+                "step": step.position,
+            }, True
+
+        if request is not None and request.status in REFUSED:
+            again, _ = self._abort(
+                store,
+                row,
+                None,
+                f"approval {request.status}"
+                + (f": {request.reason}" if request.reason else ""),
+            )
+
+            return {"deployment": row.id, "status": row.status}, again
+
         if step.status != "waiting":
             step.status = "waiting"
             step.started_at = now()
@@ -552,7 +608,128 @@ class Rollout:
                 f"{row.version} to {row.stage} waits for approval",
             )
 
-        return {"deployment": row.id, "status": row.status, "step": step.position}
+        return {
+            "deployment": row.id,
+            "status": row.status,
+            "step": step.position,
+        }, False
+
+    def _approve(
+        self,
+        store: RolloutStore,
+        row: Deployment,
+        step: DeploymentStep,
+        actor: str | None,
+        note: str | None,
+    ) -> None:
+        step.status = "succeeded"
+        step.finished_at = now()
+        step.result = dumps(
+            OperationResult(True, f"approved by {actor or 'its approvers'}").as_dict()
+        )
+        row.status = "running"
+        store.event(
+            row, "approved", f"{row.version} to {row.stage} approved", note, actor
+        )
+
+    def _abort(
+        self, store: RolloutStore, row: Deployment, actor: str | None, reason: str
+    ) -> tuple[bool, str | None]:
+        """Stop the deployment: roll back what it already moved when the target can, else end it; whether a rollback step was queued, and what is live."""
+        steps = store.steps(row.id)
+        touched = any(
+            s.kind in DEPLOYED and s.status in ("succeeded", "running") for s in steps
+        )
+
+        if touched and "rollback" in loads(row.operations, []):
+            self._rollback(store, row, "abort", reason, actor)
+
+            return True, None
+
+        live = live_of(steps)
+        self._end(store, row, "aborted", f"{reason}; {live}", actor)
+
+        return False, live
+
+    def approved(
+        self, deployment_ids: list[str], actor: str | None, note: str | None = None
+    ) -> list[str]:
+        """Let the deployments waiting at an approval go on, each with its next step queued; the ids that moved."""
+        moved = []
+
+        with self.database.session() as db:
+            store = RolloutStore(db)
+
+            for id in deployment_ids:
+                row = store.deployment(id)
+                step = store.current(id) if row is not None else None
+
+                if (
+                    row is None
+                    or step is None
+                    or step.kind != "approval"
+                    or step.status != "waiting"
+                    or row.status in FINISHED
+                ):
+                    continue
+
+                self._approve(store, row, step, actor, note)
+                moved.append((id, self._payload(row)))
+
+        for id, payload in moved:
+            self.schedule(id, payload)
+
+        return [id for id, _ in moved]
+
+    def refused(
+        self, deployment_ids: list[str], reason: str, actor: str | None = None
+    ) -> list[str]:
+        """Abort the deployments of a request that was rejected, expired or cancelled; the ids stopped."""
+        stopped = []
+        queued = []
+
+        with self.database.session() as db:
+            store = RolloutStore(db)
+
+            for id in deployment_ids:
+                row = store.deployment(id)
+
+                if (
+                    row is None
+                    or row.status in FINISHED
+                    or row.status == "rolling_back"
+                ):
+                    continue
+
+                again, _ = self._abort(store, row, actor, reason)
+                stopped.append(id)
+
+                if again:
+                    queued.append((id, self._payload(row)))
+
+        for id, payload in queued:
+            self.schedule(id, payload)
+
+        return stopped
+
+    @staticmethod
+    def _payload(row: Deployment) -> dict[str, Any]:
+        app = row.app
+
+        return {
+            "path": f"apps/{app.registry_id}/deploy",
+            "method": "POST",
+            "body": {
+                "stage": row.stage,
+                "version": row.version,
+                "dry_run": False,
+                "strategy": row.strategy,
+            },
+            "registry_id": app.registry_id,
+            "organization_id": app.project.organization_id,
+            "app_id": app.id,
+            "user_id": None,
+        }
 
     def _pause(self, store: RolloutStore, row: Deployment, step: DeploymentStep) -> Any:
         moment = now()
@@ -736,18 +913,7 @@ class Rollout:
                 if row.status == "rolling_back":
                     raise Conflict("the deployment is already rolling back")
 
-                steps = store.steps(deployment_id)
-                touched = any(
-                    s.kind in DEPLOYED and s.status in ("succeeded", "running")
-                    for s in steps
-                )
-
-                if touched and "rollback" in loads(row.operations, []):
-                    self._rollback(store, row, "abort", "aborted", actor)
-                    queued = True
-                else:
-                    live = live_of(steps)
-                    self._end(store, row, "aborted", f"aborted; {live}", actor)
+                queued, live = self._abort(store, row, actor, "aborted")
             else:
                 raise Invalid(f"no action {action!r}")
 
@@ -778,14 +944,7 @@ class Rollout:
         step.finished_at = moment
 
         if step.kind == "approval":
-            step.status = "succeeded"
-            step.result = dumps(
-                OperationResult(True, f"approved by {actor or 'someone'}").as_dict()
-            )
-            row.status = "running"
-            store.event(
-                row, "approved", f"{row.version} to {row.stage} approved", None, actor
-            )
+            self._approve(store, row, step, actor, None)
         else:
             step.status = "skipped"
             step.result = dumps(

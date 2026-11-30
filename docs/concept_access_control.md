@@ -27,9 +27,9 @@ A person has an **organization role** (`owner`, `admin` or `member`) and, in eac
 |---|---|---|
 | `org.manage` | members, invitations, creating, renaming and deleting teams, source hosts, commit identity, settings, plugin options, imports, [service access](concept_service_access.md) | the organization role: `owner`, `admin` |
 | `team.manage` | a team's members and their team role | the organization role (`owner`, `admin`), or the role in that team (`maintainer`) |
-| `project.manage` | create and delete projects, add and remove apps, install the platform files, turn an app's branch protection off | the role on the project: `owner`, `admin`, `maintainer` |
-| `app.release` | create releases and deploy them, merge pull requests | the role on the project: `owner`, `admin`, `maintainer`, `deployer` |
-| `app.configure` | edit `platform.toml`, deploy target and services, commit the changes | the role on the project: the above, plus `developer` |
+| `project.manage` | create and delete projects, add and remove apps, install the platform files, turn an app's branch protection off, create and delete scopes and change their criticality | the role on the project: `owner`, `admin`, `maintainer` |
+| `app.release` | create releases and deploy them, merge pull requests, change the app's CI job, start a CI job that deploys or a run off a work branch | the role on the project: `owner`, `admin`, `maintainer`, `deployer` |
+| `app.configure` | edit `platform.toml`, deploy target and services, commit the changes; a deploy target serving a scope of criticality `medium` or above, and the runtime of an app with one, need `app.release`, through the deploy-target and runtime routes as through `PUT …/manifest` (which compares the new `[deploy]` and `[project] runtime` with the platform's), `PUT …/cloud` (whose target serves every scope), `POST …/services` (which saves the clone's `[deploy]`) and `POST …/install` (whose new `platform.toml` is compared with the platform's); `[[scopes]]` in `platform.toml` changes no scope | the role on the project: the above, plus `developer` |
 | `app.flow` | start branches, check out, push, open pull requests | the role on the project: the above, plus `developer` |
 | `app.sync` | sync the workspace with the source host | the role on the project: the above, plus `developer` |
 
@@ -63,12 +63,30 @@ Jobs and their logs follow the project of the job's app (or project): the job ex
 | create a project | `project.manage`; see below |
 | give a project to another team | `project.manage` on the project and, on the target team, a maintainer (an owner or admin may pick any team); clearing the team takes `org.manage` |
 | delete a project, add and remove apps | `project.manage` on the project |
+| create, change, switch on/off and delete an organization-wide [freeze](concept_freezes.md); set the organization's time zone | `org.manage`: owner, admin |
+| the same for a project's freeze | `project.manage` on the project |
+| save the organization's [approval policy](concept_approvals.md) | `org.manage`: owner, admin |
+| save or drop a project's approval policy | `project.manage` on the project |
+| approve or reject an approval request | the approvers its policy resolved to when it opened, with a token that may write — see below |
 
 **Creating a project** (`POST /projects`, `team_id`): an owner or admin picks any team or none; a member must name the team that owns it and be its maintainer (`422` without a team, `403` when not a maintainer there). A token limited to one project or app cannot create or reassign projects.
 
 **Inviting.** `POST /invitations {email, role, teams: [{team_id, role}]}`: `role` is `owner`, `admin` or `member`; a `member` needs at least one team and a role in each (`400` otherwise, `404` for an unknown team). Accepting makes the person a member with that organization role and seats them in each team with the role named. A team role sent as `role` (older clients), with or without `team_ids`, becomes a `member` invitation with that role in `team_ids`, or in the General team. Likewise adding an account with a team role (`users create --role`, `POST /api/auth/members`, imports) seats a `member` in General with that role.
 
 **Setting roles.** `PATCH /members/{user}` takes only `owner`, `admin` or `member`; a team role is set on the team: `PUT /teams/{team}/members/{user} {role}`. `POST /teams/{team}/members {user_id, role}` takes `role` (default `developer`) and gives a member already in the team the new role.
+
+## Approvals
+
+Who approves is not a permission of a role: it is what the action's [approval policy](concept_approvals.md) resolves to on the project.
+
+- On a project owned by a team: the members of that team holding the roles the policy names (`maintainer`, `deployer`, `developer`; never `viewer`) and the members it names. Owners and admins do not approve such a project unless they are in its team.
+- On a project with no team: the organization's owners and admins (escalation).
+- A role nobody holds adds nobody and does not escalate; the request stays blocked until it expires.
+- The requester cannot approve their own request while another approver exists; as the only approver they can. A request made with a token (MCP, CLI) is the request of the person who owns the token.
+- `promote` on a deployment waiting for its approval request decides that request with these rules, even for someone holding `app.release`.
+- A token deciding a request needs the `write` or `release` scope; a read-only token cannot.
+
+The approvals list (`GET /api/v1/approvals`) shows a request to its approvers and its requester on projects they reach; anyone else gets `404`. The policies are read by every member (a project's only by whoever reaches the project).
 
 ## Token scopes
 

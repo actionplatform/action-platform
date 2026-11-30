@@ -477,7 +477,7 @@ class AsyncRouteTest(GateCase):
 
     def test_a_queued_deploy_lists_with_its_stage_and_who_asked(self):
         registry_id = self.register()
-        self.scopes("dev", "prod")
+        self.scopes("dev", "prod", criticality="low")
         res = self.client.post(
             f"/api/v1/apps/{registry_id}/deploy",
             json={"stage": "prod", "dry_run": False},
@@ -597,7 +597,7 @@ class RegistryAdoptionTest(GateCase):
 
     def test_a_second_deploy_to_the_scope_queues_behind_the_first(self):
         registry_id = self.register()
-        self.scopes("dev", "prod")
+        self.scopes("dev", "prod", criticality="low")
         headers = self.h()
         first = self.client.post(
             f"/api/v1/apps/{registry_id}/deploy",
@@ -788,7 +788,7 @@ class ShippingDeployTest(GateCase):
         )
         nonsense = self.client.post(
             f"/api/v1/apps/{self.registry_id}/deploy",
-            json={"stage": "prod", "version": "1.2.3", "dry_run": "maybe"},
+            json={"stage": "dev", "version": "1.2.3", "dry_run": "maybe"},
             headers=self.h(),
         )
 

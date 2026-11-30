@@ -5,6 +5,7 @@ from fastapi import HTTPException, Request, Response
 from action_platform.core.access import can
 from app.schemas.refs import OrganizationRef, ProjectRef
 from app.services.access.caller import Caller
+from app.services.configuration import ConfigGuard
 
 MANAGE = {
     "teams": "org.manage",
@@ -65,6 +66,19 @@ def permitted(caller: Caller, project: ProjectRef, permission: str) -> None:
         raise HTTPException(403, why)
 
 
+def guarded(caller: Caller, project: ProjectRef, scopes: list[str]) -> None:
+    """A change that reaches scopes of criticality medium or above (`scopes`) needs app.release."""
+    if not scopes:
+        return
+
+    ok, why = caller.may(project, "app.release")
+
+    if not ok:
+        raise HTTPException(
+            403, f"this changes what {', '.join(scopes)} run (medium or above): {why}"
+        )
+
+
 def team_managed(caller: Caller, org: OrganizationRef, team_id: str) -> None:
     """Changing who is in a team and with what role: an owner or admin, or a maintainer of that team; the token needs the admin scope and must not be limited to one project or app."""
     if caller.is_admin(org.id):
@@ -104,3 +118,8 @@ def manageable(caller: Caller, org: OrganizationRef, path: str) -> None:
 def legacy_surface(request: Request, response: Response) -> None:
     if not getattr(request.state, "nested", False):
         response.headers["Deprecation"] = "true"
+
+
+def config_guard(request: Request) -> ConfigGuard | None:
+    """The check the gate attached for a route that rewrites the configuration from the clone; None when the app has no scope of criticality medium or above."""
+    return getattr(request.state, "config_guard", None)

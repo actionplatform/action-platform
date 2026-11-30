@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TeamDetail } from "./team-detail";
 
-const changeTeamRole = vi.fn<(team: string, user: string, role: string) => Promise<{ ok: true; data: null }>>(async () => ({ ok: true, data: null }));
+type Answer = { ok: true; data: null } | { ok: true; held: { approval: string; message: string } };
+const changeTeamRole = vi.fn<(team: string, user: string, role: string) => Promise<Answer>>(async () => ({ ok: true, data: null }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 vi.mock("./teams-actions", () => ({
   addMemberToTeam: vi.fn(),
@@ -62,6 +63,15 @@ describe("TeamDetail roles", () => {
     fireEvent.click(select);
     fireEvent.click(within(await screen.findByRole("listbox")).getByText("Viewer"));
     await waitFor(() => expect(changeTeamRole).toHaveBeenCalledWith("t1", "u1", "viewer"));
+  });
+
+  it("links a role change held for an approval instead of saying it changed", async () => {
+    changeTeamRole.mockResolvedValueOnce({ ok: true, held: { approval: "r5", message: "waiting for approval: r5" } });
+    render(team(true));
+    fireEvent.click(screen.getAllByRole("combobox", { name: /Team role of Ana/ })[0]);
+    fireEvent.click(within(await screen.findByRole("listbox")).getByText("Viewer"));
+    const notice = await screen.findByRole("status", { name: "Waiting for approval" });
+    expect(within(notice).getByRole("link", { name: /Open the request/ })).toHaveAttribute("href", "/approvals/r5");
   });
 
   it("shows the e-mails the API sent and hides the column when it sent none", () => {

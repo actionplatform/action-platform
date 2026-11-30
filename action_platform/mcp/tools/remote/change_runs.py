@@ -75,7 +75,8 @@ def register(mcp: Any, remote: Remote) -> None:
         passes. A gate that refuses stops the run at that step with the
         reason and leaves the pull request open. Pending deletions are
         refused: use commit_changes. Needs app.configure and app.flow;
-        automatic and release need app.release. Show the user what will
+        automatic, release and the overlay of a target serving a scope of
+        criticality medium or above need app.release. Show the user what will
         happen and wait for a yes first. While a run of the app has not
         ended, a start answers it. Follow it with change_run.
         """

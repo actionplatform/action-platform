@@ -4,7 +4,9 @@ import { Cloud, FolderGit2, Trash2 } from "lucide-react";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
+import { HeldNotice } from "@/components/ui/held-notice";
 import { Select } from "@/components/ui/select";
+import type { Held } from "@/lib/types";
 import { TypeToConfirm } from "@/components/ui/type-to-confirm";
 import { DangerIcon } from "@/components/ui/danger-icon";
 import { DeleteRepositoryOption } from "@/components/ui/delete-repository-option";
@@ -16,17 +18,20 @@ export type TeamChoice = { id: string; name: string };
 export function AssignTeamDialog({ project, teams, allowNone, open, onClose, onSaved }: { project: ProjectRef; teams: TeamChoice[]; allowNone: boolean; open: boolean; onClose: () => void; onSaved?: () => void }) {
   const [teamId, setTeamId] = useState(project.teamId ?? (allowNone ? "" : (teams[0]?.id ?? "")));
   const [error, setError] = useState<string | null>(null);
+  const [held, setHeld] = useState<Held | null>(null);
   const [pending, start] = useTransition();
+  const close = () => { setHeld(null); onClose(); };
 
   return (
     <Dialog
       open={open}
-      onClose={() => !pending && onClose()}
+      onClose={() => !pending && close()}
       title={`Assign ${project.name} to a team`}
       description="Teams group the projects their members look after. Manage teams under Teams."
-      footer={<><Button variant="ghost" onClick={onClose} disabled={pending}>Cancel</Button><Button disabled={pending || (!allowNone && !teamId)} onClick={() => start(async () => { setError(null); const r = await assignTeam(project.id, teamId || null); if (r.ok) { onClose(); onSaved?.(); } else setError(r.error); })}>{pending ? "Saving…" : "Save"}</Button></>}
+      footer={held ? <Button onClick={close}>Close</Button> : <><Button variant="ghost" onClick={close} disabled={pending}>Cancel</Button><Button disabled={pending || (!allowNone && !teamId)} onClick={() => start(async () => { setError(null); const r = await assignTeam(project.id, teamId || null); if (!r.ok) { setError(r.error); return; } onSaved?.(); if (r.held) setHeld(r.held); else onClose(); })}>{pending ? "Saving…" : "Save"}</Button></>}
     >
       <div className="space-y-3">
+        {held && <HeldNotice held={held} />}
         <label className="block text-sm"><span className="mb-1 block text-xs text-secondary">Team</span>
           <Select autoFocus value={teamId} onChange={setTeamId} options={[...(allowNone ? [{ value: "", label: "No team" }] : []), ...teams.map((t) => ({ value: t.id, label: t.name }))]} />
         </label>

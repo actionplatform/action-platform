@@ -49,6 +49,7 @@ class DeployTargetsService:
         clouds = self._clouds(app)
         pending = bool(self.registry.drafts.paths(app.registry_id))
         names = self.scopes.names(app)
+        guarded = self.scopes.guarded(app)
         marked = {
             str(t.get("name") or t.get("kind")): bool(t.get("overlay"))
             for t in deploy.get("targets") or []
@@ -57,14 +58,55 @@ class DeployTargetsService:
 
         return {
             "targets": [
-                self._row(spec, deploy, clouds, marked, pending) for spec in specs
+                {
+                    **self._row(spec, deploy, clouds, marked, pending),
+                    "guarded": any(spec.serves(s) for s in guarded),
+                }
+                for spec in specs
             ],
             "kinds": self._kinds(organization_id, clouds, self._excluded(app)),
             "scopes": names,
+            "guarded_scopes": guarded,
             "runners": RUNNERS,
             "overlaps": overlaps(specs, names),
             "pending": pending,
         }
+
+    def guarded_scopes(
+        self, app: App, name: str | None = None, stages: list[str] | None = None
+    ) -> list[str]:
+        """The scopes of criticality medium or above that the target `name` serves as it is, or a target listing `stages` would serve (none listed: every scope)."""
+        guarded = self.scopes.guarded(app)
+        served: set[str] = set()
+
+        if name is not None:
+            spec = next(
+                (t for t in self._specs(self._deploy(app)) if t.name == name), None
+            )
+
+            if spec is not None:
+                served |= {s for s in guarded if spec.serves(s)}
+
+        if stages is not None:
+            served |= {s for s in guarded if not stages or s in stages}
+
+        return [s for s in guarded if s in served]
+
+    def served_guarded(self, app: App) -> list[str]:
+        """The scopes of criticality medium or above that some target serves."""
+        specs = self._specs(self._deploy(app))
+
+        return [s for s in self.scopes.guarded(app) if any(t.serves(s) for t in specs)]
+
+    def guarded_targets(self, app: App) -> list[str]:
+        """The targets that serve a scope of criticality medium or above."""
+        guarded = self.scopes.guarded(app)
+
+        return [
+            spec.name
+            for spec in self._specs(self._deploy(app))
+            if any(spec.serves(s) for s in guarded)
+        ]
 
     def add(self, app: App, body: DeployTargetRequest) -> None:
         self._put(app, body, None)
@@ -95,6 +137,16 @@ class DeployTargetsService:
         self._write(app, self._merged(app, deploy, entry, name))
 
         return spec.kind
+
+    def check(self, app: App, body: DeployTargetRequest, replacing: str | None) -> None:
+        """Refuse a target `add` or `update` would refuse, without writing it."""
+        entry = self._entry(body)
+        refused = self._excluded(app).get(entry["kind"])
+
+        if refused is not None:
+            raise Invalid(refused[1])
+
+        self._merged(app, self._deploy(app), entry, replacing)
 
     def _put(self, app: App, body: DeployTargetRequest, replacing: str | None) -> None:
         entry = self._entry(body)

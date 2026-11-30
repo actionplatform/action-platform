@@ -135,6 +135,11 @@ class OrganizationsReads(MembersReads):
 
         return row.back_merge if row and row.back_merge in BACK_MERGE_MODES else "auto"
 
+    def timezone_of(self, organization_id: str) -> str:
+        row = self.db.get(OrganizationSetting, organization_id)
+
+        return row.timezone if row and row.timezone else "UTC"
+
 
 class OrganizationsWrites(OrganizationsReads, TeamsWrites):
     def remove_member(self, organization_id: str, user_id: str) -> None:
@@ -276,3 +281,24 @@ class OrganizationsWrites(OrganizationsReads, TeamsWrites):
         self.db.flush()
 
         return mode
+
+    def set_timezone(self, organization_id: str, zone: str) -> str:
+        """`zone` is an IANA name the caller already checked."""
+        row = self.db.get(OrganizationSetting, organization_id)
+
+        if row is None:
+            name, email = DEFAULT_GIT_AUTHOR
+            row = OrganizationSetting(
+                organization_id=organization_id,
+                git_author_name=name,
+                git_author_email=email,
+                timezone=zone,
+            )
+            self.db.add(row)
+        else:
+            row.timezone = zone
+
+        row.updated_at = now()
+        self.db.flush()
+
+        return zone

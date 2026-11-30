@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import tomllib
 
 from action_platform.core.exception import ConfigError
+from action_platform.core.flow.gitflow import STABLE
 from action_platform.core.rollout import strategy as strategy_of, validate_safety
+from action_platform.core.scopes import guarded
 from app.core.access.rules import (
     WORKSPACE_ROOTS,
     checks_itself,
@@ -18,15 +20,20 @@ from app.core.access.rules import (
     project_listing,
 )
 from app.core.db.models import Project
-from app.core.errors import Invalid, PasswordChangeRequired, Refused
+from app.core.errors import Frozen, Invalid, PasswordChangeRequired, Refused
+from app.core.shared import people
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.protection import ProtectionStore
 from app.services.access.caller import Caller, resolve_caller
 from app.services.access.directory import AccessDirectory
 from app.services.access.enrich import credentials_for, enrich
-from app.services.access.job_dispatcher import JobDispatcher
+from app.services.access.job_dispatcher import JobDispatcher, dry_run
 from app.services.access.target import Authorizer, Target
+from app.services.approvals import ApprovalRequests, Held, Requester, Requirement
 from app.services.auth.service import AuthService
+from app.services.configuration import ConfigGuard
+from app.services.deploy_targets import guarded_changes
+from app.services.freezes import FreezesService
 from app.services.jobs import JobQueue
 from app.services.protection import enforce_of, stops_enforcing
 from app.services.releases import ReadinessRequests
@@ -34,7 +41,12 @@ from app.services.scopes import ScopesService
 
 ANY_PROJECT = "-"
 DEPLOY_PATH = re.compile(r"^apps/[^/]+/deploy$")
+RELEASE_PATH = re.compile(r"^apps/[^/]+/release$")
+MERGE_PATH = re.compile(r"^apps/[^/]+/merge$")
+MAX_REASON = 1000
 MANIFEST_PATH = re.compile(r"^apps/[^/]+/manifest$")
+CLOUD_PATH = re.compile(r"^apps/[^/]+/cloud$")
+REWRITE_PATH = re.compile(r"^apps/[^/]+/(services|install)$")
 
 
 @dataclass
@@ -46,11 +58,13 @@ class Plan:
     credentials: dict[str, Any] | None = None
     path: str = ""
     nested: bool = False
+    guard: ConfigGuard | None = None
 
 
 class Queued(Exception):
-    def __init__(self, job_id: str) -> None:
+    def __init__(self, job_id: str, approval: str | None = None) -> None:
         self.job_id = job_id
+        self.approval = approval
 
 
 class Planner:
@@ -116,12 +130,17 @@ class Planner:
                     )
 
                 self._strategy(parsed)
+                self._forced(caller, target, parsed)
+                self._frozen(target, parsed)
                 readiness = ReadinessRequests(self.state.db, JobQueue(self.state.db))
                 readiness.assert_deployable(
                     target.app,
                     parsed.get("version"),
                     parsed["stage"],
                     bool(parsed.get("force")),
+                    self._guarded(target.app, parsed["stage"]),
+                    target.organization.id if target.organization else None,
+                    caller.user.id,
                 )
 
                 if parsed.get("dry_run") is False and target.organization is not None:
@@ -133,15 +152,52 @@ class Planner:
                         caller.user.id,
                     )
 
+            need = (
+                self._approval(target, parsed)
+                if method == "POST" and DEPLOY_PATH.match(path) and parsed is not None
+                else None
+            )
+
             if method == "PUT" and MANIFEST_PATH.match(path) and parsed is not None:
                 self._keeps_protection(caller, target, parsed)
+                self._keeps_production(caller, target, parsed)
+
+            if method in ("PUT", "POST") and CLOUD_PATH.match(path):
+                self._release(caller, target, self._guarded_scopes(target.app))
+
+            guard = (
+                self._guard(caller, target)
+                if method == "POST" and REWRITE_PATH.match(path)
+                else None
+            )
+
+            if (
+                method == "POST"
+                and RELEASE_PATH.match(path)
+                and parsed is not None
+                and not dry_run(parsed)
+            ):
+                self._hold_release(caller, target, path, method, parsed)
+
+            if (
+                method == "POST"
+                and MERGE_PATH.match(path)
+                and parsed is not None
+                and not dry_run(parsed)
+            ):
+                self._hold_merge(caller, target, path, method, parsed)
 
             job_id = JobDispatcher(JobQueue(self.state.db)).job_for(
                 target.organization, target.app, caller, path, method, parsed
             )
 
             if job_id is not None:
-                raise Queued(job_id)
+                raise Queued(
+                    job_id,
+                    self._request(caller, target, parsed or {}, need, job_id)
+                    if need is not None
+                    else None,
+                )
 
             if parsed is not None:
                 parsed = enrich(
@@ -185,6 +241,7 @@ class Planner:
                 credentials,
                 path,
                 nested is not None or listed is not None,
+                guard,
             )
 
     @staticmethod
@@ -241,6 +298,287 @@ class Planner:
 
         if not ok:
             raise Refused(403, why)
+
+    def _keeps_production(self, caller: Caller, target: Target, parsed: dict) -> None:
+        """A platform.toml that adds, removes or edits a deploy target serving a scope of criticality medium or above, or changes the runtime while one does, takes `app.release`, as the deploy-target and runtime routes do."""
+        content = parsed.get("content")
+
+        if target.app is None or not isinstance(content, str):
+            return
+
+        try:
+            after = tomllib.loads(content)
+        except tomllib.TOMLDecodeError:
+            return
+
+        before = ConfigStore(self.state.db).get(target.app.registry_id) or {}
+
+        self._release(
+            caller,
+            target,
+            guarded_changes(self._guarded_scopes(target.app), before, after),
+        )
+
+    def _guard(self, caller: Caller, target: Target) -> ConfigGuard | None:
+        """For a route that rewrites the configuration from the clone: the check its new configuration passes against the stored one, as `PUT …/manifest` does."""
+        scopes = self._guarded_scopes(target.app)
+
+        if not scopes:
+            return None
+
+        def guard(before: dict, after: dict) -> None:
+            self._release(caller, target, guarded_changes(scopes, before, after))
+
+        return guard
+
+    @staticmethod
+    def _release(caller: Caller, target: Target, scopes: list[str]) -> None:
+        """A change that reaches scopes of criticality medium or above (`scopes`) needs app.release."""
+        if not scopes:
+            return
+
+        if target.project is None:
+            raise Refused(403, "a change to a production scope needs the app's project")
+
+        ok, why = caller.may(target.project, "app.release")
+
+        if not ok:
+            raise Refused(
+                403,
+                f"this changes what {', '.join(scopes)} run (medium or above): {why}",
+            )
+
+    def _guarded_scopes(self, app: Any) -> list[str]:
+        if app is None:
+            return []
+
+        with self.state.db.session() as db:
+            return ScopesService(db, ConfigStore(self.state.db)).guarded(app)
+
+    @staticmethod
+    def _forced(caller: Caller, target: Target, parsed: dict) -> None:
+        """A deploy forced past a blocked readiness takes `project.manage` and names its reason, kept on the deployment and its job."""
+        if not parsed.get("force"):
+            parsed.pop("reason", None)
+
+            return
+
+        if target.project is None:
+            raise Refused(403, "a forced deploy needs the app's project")
+
+        ok, why = caller.may(target.project, "project.manage")
+
+        if not ok:
+            raise Refused(403, f"forcing a deploy past readiness: {why}")
+
+        reason = str(parsed.get("reason") or "").strip()
+
+        if not reason:
+            raise Invalid("a forced deploy names its reason")
+
+        parsed["reason"] = reason[:MAX_REASON]
+
+    def _frozen(self, target: Target, parsed: dict) -> None:
+        """A deploy to a scope a freeze holds now fails the `scope.freeze` readiness check (409, code `frozen`), forced or not; a hotfix release passes, and `_approval` makes it wait for one."""
+        if target.app is None or target.organization is None:
+            return
+
+        stage = parsed["stage"]
+
+        with self.state.db.session() as db:
+            scope = ScopesService(db, ConfigStore(self.state.db)).get(target.app, stage)
+            freezes = FreezesService(db)
+            hold = freezes.hold(target.app, target.organization.id, scope.criticality)
+
+            if hold is None:
+                return
+
+            hotfix = freezes.is_hotfix(target.app, parsed.get("version"))
+
+        if hotfix:
+            return
+
+        check = hold.check(stage)
+        forced = (
+            " A forced deploy does not pass a freeze." if parsed.get("force") else ""
+        )
+
+        raise Frozen(
+            f"{parsed.get('version') or 'this release'} is not deployable to {stage} — {check.id}: {check.detail}. {check.fix}.{forced}"
+        )
+
+    def _approval(self, target: Target, parsed: dict) -> Requirement | None:
+        """Whether a deploy waits for an approval, decided by the scope's policy, a freeze that lets only a hotfix through, or the request; when it does its safety gets the approval step, whatever the request sent."""
+        if (
+            parsed.get("dry_run") is not False
+            or target.app is None
+            or target.organization is None
+        ):
+            return None
+
+        with self.state.db.session() as db:
+            scope = ScopesService(db, ConfigStore(self.state.db)).get(
+                target.app, parsed["stage"]
+            )
+            need = self._requests().requirement(
+                db,
+                target.app,
+                target.organization.id,
+                parsed["stage"],
+                scope.criticality,
+                parsed.get("version"),
+                parsed.get("safety"),
+            )
+
+        if need is not None:
+            parsed["safety"] = need.safety
+
+        return need
+
+    def _hold_release(
+        self, caller: Caller, target: Target, path: str, method: str, parsed: dict
+    ) -> None:
+        """A release the policy holds runs its dry run as the job, which opens the request; it answers 202 with the request."""
+        app = target.app
+
+        if app is None or target.organization is None:
+            return
+
+        branch = parsed.get("branch")
+        self._hold(
+            caller,
+            target,
+            Held(
+                "release",
+                target.organization.id,
+                f"{app.name} release" + (f" from {branch}" if branch else ""),
+                {"kind": "release", "payload": {}},
+                {"branch": branch, "level": parsed.get("level") or "patch"},
+                app.project_id,
+                app.id,
+            ),
+            path,
+            method,
+            parsed,
+        )
+
+    def _hold_merge(
+        self, caller: Caller, target: Target, path: str, method: str, parsed: dict
+    ) -> None:
+        """A merge into the stable branch the policy holds runs its dry run as the job, which opens the request; a pull request the platform has not imported yet is held by its merge job."""
+        app = target.app
+
+        if app is None or target.organization is None:
+            return
+
+        try:
+            number = int(parsed.get("number") or 0)
+        except (TypeError, ValueError):
+            return
+
+        base = self._requests().pull_base(app.id, number)
+
+        if base not in STABLE:
+            return
+
+        self._hold(
+            caller,
+            target,
+            Held(
+                "merge",
+                target.organization.id,
+                f"{app.name} #{number} → {base}",
+                {"kind": "merge", "payload": {}},
+                {"number": number, "base": base},
+                app.project_id,
+                app.id,
+            ),
+            path,
+            method,
+            parsed,
+        )
+
+    def _hold(
+        self,
+        caller: Caller,
+        target: Target,
+        held: Held,
+        path: str,
+        method: str,
+        parsed: dict,
+    ) -> None:
+        """When the policy holds the call: a request made by the caller, the dry run queued as its job (`Queued` with both); nothing otherwise."""
+        requests = self._requests()
+
+        if (
+            target.app is None
+            or target.organization is None
+            or not requests.holds(held.organization_id, held.project_id, held.action)
+        ):
+            return
+
+        dispatcher = JobDispatcher(JobQueue(self.state.db))
+        payload = dispatcher.run_payload(
+            target.organization, target.app, caller, path, method, parsed
+        )
+        kind = held.run["kind"]
+        row = requests.hold(
+            replace(held, run={"kind": kind, "payload": payload}),
+            self._requester(caller),
+            opened=False,
+        )
+        job_id = dispatcher.held(kind, payload, row.id)
+        requests.track(row.id, job_id)
+
+        raise Queued(job_id, row.id)
+
+    @staticmethod
+    def _requester(caller: Caller) -> Requester:
+        """An agent session counts as the person who owns it."""
+        return Requester(
+            caller.user.id,
+            people.label(caller.user),
+            caller.client or ("token" if caller.token_id else "web"),
+            caller.token_id is not None,
+        )
+
+    def _request(
+        self,
+        caller: Caller,
+        target: Target,
+        parsed: dict,
+        need: Requirement,
+        job_id: str,
+    ) -> str | None:
+        """The approval request of a deploy job just queued, made by the caller — an agent session counts as the person who owns it."""
+        if target.app is None or target.organization is None:
+            return None
+
+        with self.state.db.session() as db:
+            return (
+                self._requests()
+                .open(
+                    db,
+                    need,
+                    target.app,
+                    target.organization.id,
+                    parsed["stage"],
+                    parsed.get("version"),
+                    job_id,
+                    self._requester(caller),
+                    parsed,
+                )
+                .id
+            )
+
+    def _requests(self) -> ApprovalRequests:
+        return ApprovalRequests(self.state.db, JobQueue(self.state.db))
+
+    def _guarded(self, app: Any, stage: str) -> bool:
+        with self.state.db.session() as db:
+            scope = ScopesService(db, ConfigStore(self.state.db)).get(app, stage)
+
+            return guarded(scope.criticality)
 
     def _scope_names(self, app: Any) -> list[str]:
         with self.state.db.session() as db:

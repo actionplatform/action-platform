@@ -18,7 +18,7 @@ from app.api.dependencies import (
     project_of,
 )
 from app.api.dependencies.briefs import brief_answer
-from app.core.errors import Invalid
+from app.core.errors import Invalid, ServiceError
 from app.schemas import ci as schemas
 from app.services.ci.prompt import CiFixPrompt
 
@@ -66,7 +66,7 @@ def link_ci(
     ci: CiDep,
     integrations: IntegrationsDep,
 ) -> schemas.CiLink:
-    project = project_of(writes, caller, org, project_id, "app.configure")
+    project = project_of(writes, caller, org, project_id, "app.release")
     app = app_of(writes, caller, project, app_id)
 
     if body.ci_host_id and integrations.ci_host(org.id, body.ci_host_id) is None:
@@ -116,8 +116,12 @@ def start_ci(
     if not body.ref.strip():
         raise Invalid("a run starts on a branch or tag: ref is required")
 
+    releases, _ = caller.may(project, "app.release")
+
     try:
-        return schemas.CiStarted(**ci.start(org.id, app, body.ref.strip()))
+        return schemas.CiStarted(**ci.start(org.id, app, body.ref.strip(), releases))
+    except ServiceError:
+        raise
     except ActionPlatformError as e:
         raise Invalid(str(e)) from e
 

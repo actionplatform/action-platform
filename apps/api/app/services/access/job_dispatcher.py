@@ -58,6 +58,8 @@ class JobDispatcher:
             "organization_id": organization.id,
             "app_id": app.id,
             "user_id": caller.user.id,
+            "via": caller.client or ("token" if caller.token_id else "web"),
+            "agent": caller.token_id is not None,
         }
 
     def job_for(
@@ -107,6 +109,43 @@ class JobDispatcher:
             organization_id=organization.id,
             app_id=app.id,
             dedupe_key=kind if kind == Kind.SYNC else None,
+        )
+
+        return job.id
+
+    def run_payload(
+        self,
+        organization: OrganizationRef,
+        app: App,
+        caller: Caller,
+        path: str,
+        method: str,
+        body: dict[str, Any],
+    ) -> dict[str, Any]:
+        """The job a held call becomes once approved: what was asked, with dry_run false."""
+        return self._payload(
+            organization,
+            app,
+            caller,
+            path,
+            method,
+            {
+                **{k: v for k, v in body.items() if k != "credentials"},
+                "dry_run": False,
+            },
+        )
+
+    def held(self, kind: str, payload: dict[str, Any], approval: str) -> str:
+        """The dry run of a held call, queued as its job: it shows the approvers what will run and opens `approval`."""
+        job = self.queue.enqueue(
+            kind,
+            {
+                **payload,
+                "body": {**payload["body"], "dry_run": True},
+                "approval": approval,
+            },
+            organization_id=payload["organization_id"],
+            app_id=payload["app_id"],
         )
 
         return job.id

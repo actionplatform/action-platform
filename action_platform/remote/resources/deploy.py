@@ -7,9 +7,12 @@ from urllib.parse import quote
 from action_platform.remote.resources.base import (
     JOB_WAIT_SECONDS,
     _as,
+    _held,
+    _or_held,
 )
 from action_platform.remote.resources.jobs import JobsAPI
 from action_platform.remote.schemas import (
+    ApprovalHeld,
     DeploymentRow,
     Deployments,
     DeployResult,
@@ -50,9 +53,12 @@ class DeployAPI(JobsAPI):
                 ),
             )
 
-        return self._followed(
-            self.deploy_later(id, stage, version, target), list[DeployResult], wait
-        )
+        queued = self.deploy_later(id, stage, version, target)
+
+        if queued.approval:
+            return queued
+
+        return self._followed(queued, list[DeployResult], wait)
 
     def deploy_later(
         self,
@@ -83,8 +89,8 @@ class DeployAPI(JobsAPI):
 
     def create_scope(
         self, project: str, app: str, body: dict, organization: str | None = None
-    ) -> Scopes:
-        return _as(
+    ) -> Scopes | ApprovalHeld:
+        return _or_held(
             Scopes,
             self._call(
                 "POST", f"projects/{project}/apps/{app}/scopes", body, organization
@@ -98,8 +104,8 @@ class DeployAPI(JobsAPI):
         name: str,
         body: dict,
         organization: str | None = None,
-    ) -> Scopes:
-        return _as(
+    ) -> Scopes | ApprovalHeld:
+        return _or_held(
             Scopes,
             self._call(
                 "PUT",
@@ -111,15 +117,17 @@ class DeployAPI(JobsAPI):
 
     def delete_scope(
         self, project: str, app: str, name: str, organization: str | None = None
-    ) -> Scopes:
-        self._call(
-            "DELETE",
-            f"projects/{project}/apps/{app}/scopes/{name}",
-            None,
-            organization,
+    ) -> Scopes | ApprovalHeld:
+        held = _held(
+            self._call(
+                "DELETE",
+                f"projects/{project}/apps/{app}/scopes/{name}",
+                None,
+                organization,
+            )
         )
 
-        return self.scopes(project, app, organization)
+        return held or self.scopes(project, app, organization)
 
     def readiness(
         self, project: str, app: str, tag: str, organization: str | None = None

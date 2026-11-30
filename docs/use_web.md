@@ -160,7 +160,7 @@ Refused when the tag exists, the branch is not on the remote, the tree is dirty 
 
 The tab lists the platform's deploys and tear-downs — status, stage, type, version, duration, who, when — ten per page, paged on the API. A row (or *View details* in its menu) opens the deployment's own page, `…/deployments/<id>`: status, stage, type, version linked to its release, who, started, finished, duration, attempts; the failure with its log; the endpoint with copy and open; each target's result and error; the **CI run** the deploy dispatched, found by the link in the result or by the version it shipped for that stage within the deploy's time — the same view as a [pipeline](#pipelines) run: stage graph, per-stage log, live console; the **platform log**, following the worker line by line while it runs; the deployment output as JSON — and **Redeploy** for who may deploy (`app.release`). *Deployments* above the page goes back to the list. What arrived at every target of the app, whoever shipped it, is in `GET /api/v1/projects/{p}/apps/{a}/deployments`, `action-platform deployments` and the `list_deployments` tool.
 
-**New deployment** opens its own page: Release (with its shape — candidate, stable, hotfix) and Scope (with its criticality and what it accepts), a strip with target · release · scope · version, and the **readiness** of that release for that scope — *ready*, *blocked* with the failing checks and their fixes, or *not checked yet* — then **Run preflight** (checks only) → **Deploy to `<scope>`**. A blocked release does not deploy until *Deploy anyway* is ticked; the API refuses it the same way (`409`) without `force`. The job runs on the worker and the row lands in the list at once; the form shows the **deploy log** as the worker writes it — `sam build`, `sam deploy`, the core's steps, or for a dispatched Jenkins target the queue item, the build number, each pipeline stage and the result — and keeps it after the run ends. One deploy at a time per scope: the button waits while one is live. A failure shows a compact alert with *View logs* and *Copy error*. Every deployment ships a release — a tag, never a branch. The model: [deployments](concept_deployments.md).
+**New deployment** opens its own page: Release (with its shape — candidate, stable, hotfix) and Scope (with its criticality and what it accepts), a strip with target · release · scope · version, and the **readiness** of that release for that scope — *ready*, *blocked* with the failing checks and their fixes, or *not checked yet* — then **Run preflight** (checks only) → **Deploy to `<scope>`**. A blocked release does not deploy until *Deploy anyway* is ticked with a reason — shown only to a maintainer, an admin or an owner, and kept on the deployment's page; the API refuses it the same way (`409`) without `force`. The job runs on the worker and the row lands in the list at once; the form shows the **deploy log** as the worker writes it — `sam build`, `sam deploy`, the core's steps, or for a dispatched Jenkins target the queue item, the build number, each pipeline stage and the result — and keeps it after the run ends. One deploy at a time per scope: the button waits while one is live. A failure shows a compact alert with *View logs* and *Copy error*. Every deployment ships a release — a tag, never a branch. The model: [deployments](concept_deployments.md).
 
 ### Pipelines
 
@@ -239,6 +239,39 @@ Invitations carry the teams: a person invited by the import who accepts later �
 The preview starts with what the host cannot provide (the emails, the teams) so nothing missing comes as a surprise.
 
 Repositories already on the platform cannot be picked twice. On GitHub, teams and people need the GitHub App permission *Organization › Members (read)* or the `read:org` scope; the page says so when GitHub refuses. The import runs in the background and ends with what was created: projects, apps, teams, who joined, who was invited by email and by login, the teams waiting for each invitee, and what was skipped with the reason. When the repositories went into one project, **Open install pull requests for N repositories** leads to that project's [Adoption](#adoption); otherwise each imported project has its own.
+
+## Approvals
+
+Under **Governance** in the sidebar, with a badge counting the pending requests you may decide now, read from `GET /api/v1/approvals/counts` rather than the whole list. Two tabs, each with its count: **Pending** and **History** (approved, rejected, expired, cancelled). The list holds the requests you may decide and the ones you made, on projects you reach, plus team changes on no project; each row shows the title, the kind (Deploy, Rollback, Release, Merge, Team membership, App settings), a one-line summary of what it holds (a release's versions and branch, a pull request's number and branches, the kind of team or settings change), who asked (an agent session is named after the person who owns it), when, and how many approvals it has.
+
+A request opens on its own page, `/approvals/<id>` — the link the approval e-mails carry. Every request shows its project and the project's team (a team change on no project shows the team instead), the app, who asked and when, when it expires, whether the e-mail went out, the policy it opened with, each approver with the rule that made them one and their answer, and every decision with its note. Then what the approvers were shown, by kind:
+
+- **Deploy** and **rollback**: the scope and its criticality, the version, tag and commit, what runs on the scope now, the readiness checks and the dry run.
+- **Release**: the current and next version, stable or pre-release, the branch, the commit it is at, and the dry run's changelog and steps.
+- **Merge**: the pull request's number (linking to the code host), its head and base branches, the head commit, the merge method, and the problems the dry run found.
+- **Team membership**: the member and the team, or the project, with the team role or the owning team before and after.
+- **App settings**: the app and the scope or deploy target, with the value before and after key by key and the changed keys highlighted; branch protection reads on, off or the organization default.
+
+Once an approved release, merge, team or settings change has run, an **Outcome** panel says whether it is running, ran (the version released, the merge commit, applied as shown) or failed, with the error. **Approve** and **Reject** take an optional note; they show only to someone who may decide the request, and anyone else reads why not (not an approver, the requester while another approver exists, already decided). A decided, expired or cancelled request shows its outcome and reason. See [approvals](concept_approvals.md).
+
+A deploy that waits for an approval opens its deployment page with **Waiting for approval** and a link to the request. A change the policy holds shows **Waiting for approval** with **Open the request** in place of a success message, and nothing changes until it is approved: adding a member to a team, changing their team role or removing them, assigning or unassigning a project's team, creating, editing or deleting a scope, adding, editing or removing a deploy target, setting branch protection, and creating a release (its dry run runs first, for the approvers).
+
+## Policies
+
+Under **Governance**. **Applies to** picks the organization's policy (every project without its own) or one project. A project that follows the organization's policy gets its own on its first save; **Delete override** (confirmed on the page) sends it back to the organization's.
+
+One row per action — deploy to critical, to high and medium, and to test and low scopes, rollback, release, merge to the default branch, team membership changes, app settings changes — each with a switch, its approvers as chips (the team roles `maintainer`, `deployer`, `developer` and named members, added from **Add approver** and removed with the cross), the approvals it needs (1 to 3), how long a request stays open, and who it resolves to on each project that follows the policy, with the warnings: no approver selected, a role nobody in the team holds, a named member outside the team, more approvals needed than people, a project with no team escalating to the owners and admins. The platform holds every one of these actions for an approval when its row is on.
+
+**Rules**: e-mail the approvers when a request opens, and the requester cannot approve their own request unless they are its only approver; the escalation rule is stated below them. A change shows **Unsaved changes** and its preview is recomputed on the page from the team and the escalation the preview returned; **Save** applies it to new requests (open ones keep the policy they opened with), **Discard** goes back. Without the right to change the policy (owners and admins for the organization's, managing the project for a project's) the page is read only. See [approvals](concept_approvals.md).
+
+## Calendar
+
+Under **Governance** in the sidebar. A month, Monday first, in the organization's time zone (Settings → General → **Time zone**), with previous, next and **Today**:
+
+- **Deploys**: a bar per app on each day with the number of production deploys that day (scopes of criticality high or critical), from the deployment records of the projects you reach; the chips above the grid filter to one app.
+- **Freezes**: a red band per freeze on each day it covers — `from 18:00`, `all day`, `until 08:00`. A day whose deploys ran inside a freeze that is on now carries an alert icon.
+- **Day panel**: click a day for the freezes on it, how many of its deploys a freeze would have held, and the deploys per app with the count and the last version.
+- **Freezes list**: each freeze with when it holds and what it reaches, and a switch to turn it on or off. **New freeze** opens the form beside the month (name, from, to, once or every week, scope criticalities, apps, and every project or one project). An organization-wide freeze takes owner or admin; a project's freeze takes owner, admin or the maintainer of the team that owns it; everyone else reads. See [freezes](concept_freezes.md).
 
 ## Team
 
@@ -319,6 +352,8 @@ Two tabs: **General** and **Git rules**.
 ### General
 
 The organization's name, slug and your role, the commit identity and the delete card.
+
+**Time zone**: the zone freeze windows and the Calendar are read in (`UTC` until set; owners and admins change it). Freezes keep their wall-clock hours when it changes.
 
 Name and email the platform commits with on its clone (releases, configuration), chosen in Setup and editable here. Stored per organization; every commit the platform makes carries it.
 

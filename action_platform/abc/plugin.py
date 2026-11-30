@@ -1,15 +1,15 @@
-"""Plugin ABC — what a package installed next to the CLI can add: MCP tools, CLI commands, cloud overlays, and a word after a release, a deploy or a pull request.
+"""Plugin ABC — what a package installed next to the CLI can add: MCP tools, CLI commands, cloud overlays, a word after a release, a deploy or a pull request, and the organization's approval events on the hosted platform.
 
 Deploy targets and CI runners are not declared here: they keep their own
 entry-point groups (`action_platform.deploy_target`, `action_platform.ci_runner`)
 and a plugin package ships them alongside. Everything a plugin does runs
-in-process on the machine that installed it; there is no sandbox, and the
-hosted platform never loads one.
+in-process; there is no sandbox. The hosted platform runs only the plugins
+its image bundles.
 """
 
 import logging
 from abc import ABC
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Optional
@@ -144,3 +144,10 @@ class Plugin(ABC):
 
     def after_pull_request(self, ref: "PRRef") -> None:
         """Called once a pull request was opened."""
+
+    def routes(self, event: Mapping[str, Any], options: "Options") -> list[str]:
+        """Where the plugin sends `event` (an approval event's envelope, `kind` among `approval.requested`, `approval.decided`, `approval.expiring`, `approval.cancelled`) under the organization's `options`: one name per destination (`slack`, `webhook`). The hosted platform queues one delivery for each and none when the list is empty. No I/O here."""
+        return []
+
+    def deliver(self, event: Mapping[str, Any], route: str, options: "Options") -> None:
+        """Send `event` to `route`, on the worker. Raise `ActionPlatformError` when a retry cannot help (a refused URL, a 4xx); any other exception is retried with backoff."""

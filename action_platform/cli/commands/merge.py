@@ -8,7 +8,7 @@ from rich.markup import escape
 
 from action_platform.cli.commands.deploy import _remote_app
 from action_platform.core.exception import ActionPlatformError
-from action_platform.remote.schemas import JobQueued
+from action_platform.remote.schemas import ApprovalHeld, JobQueued
 
 console = Console()
 
@@ -29,6 +29,12 @@ def run(
     """Merge a pull request once CI is green, the reviews are in, it is not a draft and git-flow passes; the method comes from the git-flow rules."""
     remote, _, row = _remote_app(app)
     answer = remote.merge_pr(row.registry_id, number, dry_run)
+
+    if isinstance(answer, ApprovalHeld) or (
+        isinstance(answer, JobQueued) and answer.approval
+    ):
+        console.print(f"#{number}: {escape(answer.message or answer.approval or '')}")
+        return
 
     if isinstance(answer, JobQueued):
         console.print(
