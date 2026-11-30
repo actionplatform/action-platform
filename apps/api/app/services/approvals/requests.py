@@ -18,6 +18,14 @@ from app.core.shared.clock import now
 from app.repositories.approvals import RequestStore, loads
 from app.repositories.releases import ReadinessStore, verdict
 from app.services.approvals.catalog import BY_ID, deploy_action, expires_hours
+from app.services.approvals.notices import (
+    CANCELLED,
+    DECIDED,
+    EXPIRING,
+    REMIND_BEFORE,
+    REQUESTED,
+    ApprovalNotices,
+)
 from app.services.approvals.policies import PolicyService
 from app.services.approvals.resolver import ESCALATION, eligible, may_decide
 from app.services.deployments import Rollout
@@ -128,9 +136,12 @@ def changed(before: dict[str, Any], after: dict[str, Any], stage: str) -> str | 
 
 
 class ApprovalRequests:
-    def __init__(self, database: Database, queue: Any) -> None:
+    def __init__(
+        self, database: Database, queue: Any, notices: ApprovalNotices | None = None
+    ) -> None:
         self.database = database
         self.queue = queue
+        self.notices = notices or ApprovalNotices(database, queue)
 
     def requirement(
         self,
@@ -261,11 +272,15 @@ class ApprovalRequests:
                 {"id": d.id, "target": d.target}
                 for d in store.deployments_of_job(job_id)
             ]
+            opening = row.opened_at is None
             row.opened_at = now()
             store.update_snapshot(row, snapshot)
             db.expunge(row)
 
-            return row
+        if opening:
+            self.notices.emit(row.id, REQUESTED)
+
+        return row
 
     def fail(self, job_id: str | None, reason: str) -> None:
         """The deploy job stopped before it waited: its request is cancelled."""
@@ -273,8 +288,13 @@ class ApprovalRequests:
             store = RequestStore(db)
             row = store.for_job(job_id)
 
-            if row is not None and row.status == PENDING:
-                store.settle(row, "cancelled", reason)
+            if row is None or row.status != PENDING:
+                return
+
+            store.settle(row, "cancelled", reason)
+            request_id = row.id
+
+        self.notices.emit(request_id, CANCELLED)
 
     def for_deployment(self, deployment_job_id: str | None) -> str | None:
         with self.database.session() as db:
@@ -361,8 +381,29 @@ class ApprovalRequests:
             job_id = row.job_id
 
         self._stop(job_id, f"approval {status}: {reason}")
+        self.notices.emit(request_id, CANCELLED)
 
         return status
+
+    def remind(self, request_id: str) -> bool:
+        """Queue the reminder of an open request within two hours of expiring, once."""
+        with self.database.session() as db:
+            row = RequestStore(db).lock(request_id)
+
+            if (
+                row is None
+                or row.status != PENDING
+                or row.opened_at is None
+                or row.reminded_at is not None
+                or row.expires_at - now() > REMIND_BEFORE
+            ):
+                return False
+
+            row.reminded_at = now()
+
+        self.notices.emit(request_id, EXPIRING)
+
+        return True
 
     def _stale(
         self, store: RequestStore, row: ApprovalRequest
@@ -438,6 +479,9 @@ class ApprovalRequests:
 
             job_id = row.job_id
 
+        if outcome is not None:
+            self.notices.emit(request_id, DECIDED)
+
         if outcome == "approved":
             with self.database.session() as db:
                 ids = [d.id for d in RequestStore(db).deployments_of_job(job_id)]
@@ -462,6 +506,7 @@ class ApprovalRequests:
             job_id = row.job_id
 
         self._stop(job_id, f"approval cancelled: {reason}", actor)
+        self.notices.emit(request_id, CANCELLED)
 
     def _stop(self, job_id: str | None, reason: str, actor: str | None = None) -> None:
         with self.database.session() as db:
