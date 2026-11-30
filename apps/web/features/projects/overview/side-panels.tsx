@@ -1,0 +1,112 @@
+import { Boxes, CalendarOff, ShieldCheck, UserCheck, Users, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Panel, PanelHeader } from "@/components/ui/panel";
+import type { Protection } from "@/lib/protection";
+import type { FreezeRow } from "@/lib/v1";
+import { freezeWhen } from "@/features/freezes";
+import { summaryOf } from "@/features/protection";
+import type { Dependency } from "../model";
+import type { DeployApproval } from "./model";
+
+const linkClass = "text-[13px] text-foreground underline-offset-4 hover:underline";
+
+function Item({ icon: Icon, label, aside, children }: { icon: LucideIcon; label: string; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex items-start gap-3 px-4 py-3 text-sm">
+      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs text-muted-foreground">{label}</span>
+          {aside}
+        </div>
+        <div className="mt-1 min-w-0">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+export type ReadinessData = { protection: Protection | null; approvals: DeployApproval[] | null; freezes: { items: FreezeRow[]; timezone: string } | null };
+
+export function ReadinessPanel({ data, settingsHref, policiesHref, calendarHref }: { data: ReadinessData; settingsHref: string; policiesHref: string; calendarHref: string }) {
+  const protection = summaryOf(data.protection);
+  return (
+    <Panel>
+      <PanelHeader title="Readiness" />
+      <div className="divide-y divide-border-subtle">
+        <Item icon={ShieldCheck} label="Branch protection" aside={<Link href={settingsHref} className={linkClass}>Settings</Link>}>
+          <Badge tone={protection.tone}>{protection.label}</Badge>
+          <p className="mt-1 text-[13px] break-words text-secondary">{protection.detail}</p>
+        </Item>
+        {data.approvals && (
+          <Item icon={UserCheck} label="Deploy approval" aside={<Link href={policiesHref} className={linkClass}>Policies</Link>}>
+            {data.approvals.length === 0 ? (
+              <span className="text-secondary">Not required</span>
+            ) : (
+              <ul className="space-y-0.5">
+                {data.approvals.map((a) => <li key={a.label} className="break-words">{a.label} <span className="text-secondary">· {a.required} {a.required === 1 ? "approval" : "approvals"}</span></li>)}
+              </ul>
+            )}
+          </Item>
+        )}
+        {data.freezes && (
+          <Item icon={CalendarOff} label="Freeze windows" aside={<Link href={calendarHref} className={linkClass}>Calendar</Link>}>
+            {data.freezes.items.length === 0 ? (
+              <span className="text-secondary">None reach this app</span>
+            ) : (
+              <ul className="space-y-1.5">
+                {data.freezes.items.map((f) => (
+                  <li key={f.id} className="min-w-0">
+                    <div className="break-words">{f.name}</div>
+                    <div className="font-mono text-xs text-secondary">{freezeWhen(f)} <span className="text-muted-foreground">{data.freezes?.timezone}</span></div>
+                    <div className="text-xs text-muted-foreground">{f.criticalities.join(", ")} scopes</div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Item>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+export function OwnershipPanel({ team, settingsHref, canAssign }: { team: { id: string; name: string } | null; settingsHref: string; canAssign: boolean }) {
+  return (
+    <Panel>
+      <PanelHeader title="Ownership" />
+      <Item icon={Users} label="Team">
+        {team ? (
+          <Link href={`/organization/teams/${team.id}`} className="break-words underline-offset-4 hover:underline">{team.name}</Link>
+        ) : (
+          <p className="text-secondary">No team owns this project.{canAssign && <> <Link href={settingsHref} className={linkClass}>Assign a team</Link></>}</p>
+        )}
+      </Item>
+    </Panel>
+  );
+}
+
+export function DependenciesPanel({ dependencies }: { dependencies: Dependency[] }) {
+  return (
+    <Panel>
+      <PanelHeader title="Dependencies" />
+      {dependencies.length === 0 ? (
+        <div className="flex items-start gap-3 px-4 py-3 text-sm">
+          <Boxes className="mt-0.5 size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+          <span className="text-secondary">No services declared in <span className="font-mono text-[13px]">platform.toml</span>.</span>
+        </div>
+      ) : (
+        <ul className="divide-y divide-border-subtle">
+          {dependencies.map((d) => (
+            <li key={d.name} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+              <Boxes className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+              <span className="min-w-0 flex-1 truncate font-mono text-[13px]">{d.name}</span>
+              {d.provider && <Badge className="shrink-0 font-mono">{d.provider}</Badge>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}

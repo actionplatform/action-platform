@@ -136,7 +136,15 @@ The header carries the name, the branch, **Last synced** and **Sync** (or **Push
 
 ### Overview
 
-Branch, version, latest tag and deploy target; the **current branch** card; git-flow health of the branch and its commits (when the audit finds problems, **Copy fix prompt** hands any coding agent a brief to fix them and audit again), with a line saying whether the code host enforces git-flow for the app — **Active**, **Partly active**, **Drifted**, **Pending**, **Not active** with the host's reason, or **Not enforced** — and a link to Settings; last commits, remote branches with their kind, tags; source and automation.
+Branch, version, latest tag and deploy target on top; below, the operational column — the **current branch** card, **Environments**, **Recent activity**, git-flow health of the branch and its commits (when the audit finds problems, **Copy fix prompt** hands any coding agent a brief to fix them and audit again), last commits — and a side column with **Readiness**, **Ownership**, **Dependencies** and source and automation. One column on a phone.
+
+- **Environments** lists each registered scope with its criticality, the version of its latest shipped deployment (success, verified or unverified) per target — a tag never counts as running — and the last deployment's status, version (linking to it) and time. A scope with no deployment says **Not deployed**; one whose last shipped deployment is older than the 200 the page reads says **Not in recent history**. With no scope registered it says so, with **Add a scope** for `project.manage`.
+- **Recent activity** merges the app's latest deployment events (starts, approvals, rollbacks, results) and releases, newest first.
+- **Readiness** says whether the code host enforces git-flow for the app — **Active**, **Partly active**, **Drifted**, **Pending**, **Not active** with the host's reason, or **Not enforced** — with a link to Settings; the deploy actions the project's approval policy holds and how many approvals each needs, or **Not required**; and the enabled freezes that reach the app and have not ended, in the organization's time zone.
+- **Ownership** names the project's team, or says none owns it, with **Assign a team** for `project.manage`.
+- **Dependencies** lists the services `platform.toml` declares, with their provider.
+
+A section whose source cannot be read is left out rather than shown empty.
 
 The current branch card shows the latest imported CI run on the branch the app is on, with its status and a link to the run on the CI server (or **Connect CI** when the app reads none), **Run CI** to start the job on a branch or tag — a `workflow_dispatch`, a GitLab pipeline, a Bitbucket pipeline or a Jenkins build; the run shows after the next sync — and **Open pull request**. That button is enabled only when your role can work on the branch (`app.flow`), the app has a remote, the branch is a `<kind>/<code>` one with commits beyond its base, the tree is clean and no pull request from it is open; otherwise the card says which of these stops it, or links the open pull request. **Change branch** opens the same page to switch branch or start a new one.
 
