@@ -162,6 +162,12 @@ export function DeploymentView({ job, base, projectId, appId, registryId, canDep
             <Field label="Duration">{elapsed(job, now)}</Field>
             <Field label="Attempts">{String(job.attempts)}</Field>
           </dl>
+          {job.force_reason && (
+            <section className="rounded-lg border border-border border-l-2 border-l-status-warn bg-surface px-3 py-2.5">
+              <div className="text-sm font-medium">Forced past failed readiness checks</div>
+              <div className="break-words text-[13px] text-secondary">{job.force_reason}</div>
+            </section>
+          )}
           {failure && (
             <section className="rounded-lg border border-border border-l-2 border-l-status-bad bg-surface px-3 py-2.5">
               <div className="text-sm font-medium">{kind} failed</div>

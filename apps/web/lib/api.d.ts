@@ -4678,6 +4678,7 @@ export interface components {
             version?: string | null;
             target?: string | null;
             force: boolean;
+            reason?: string | null;
             strategy?: string | null;
             strategy_config?: {
                 [key: string]: unknown;
@@ -4782,6 +4783,7 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             operations?: string[] | null;
+            force_reason?: string | null;
             traffic?: components["schemas"]["Traffic"] | null;
         };
         Deployments: {
@@ -5417,6 +5419,7 @@ export interface components {
             stage?: string | null;
             dry_run?: boolean | null;
             version?: string | null;
+            force_reason?: string | null;
             by?: string | null;
             started_at?: string | null;
             result?: unknown | null;
