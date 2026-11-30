@@ -16,7 +16,7 @@ from app.api.dependencies import (
     team_managed,
     team_role,
 )
-from app.core.errors import Forbidden, Invalid
+from app.core.errors import Forbidden, Invalid, NotFound
 from app.modules.governance.api import HELD, HeldChangesDep, requester, waiting
 from app.schemas import common, organization as schemas
 from app.schemas.common import Page, answered, paged
@@ -286,3 +286,24 @@ def remove_member(
         raise Forbidden("only an owner may remove an owner")
 
     writes.remove_member(org.id, user_id)
+
+
+@router.post("/organization/leave", status_code=204)
+def leave_organization(
+    caller: CallerDep,
+    writes: OrganizationDirectoryDep,
+    x_organization: OrganizationHeader = None,
+) -> None:
+    """Leave the organization the call acts in (`X-Organization` names it): the caller loses its membership and every team seat in it, and their tokens stop reaching it. The last owner cannot leave (409); a read-only token or one limited to a project or app cannot either (403)."""
+    org = required_org(caller, x_organization, None)
+    named = caller.member_of(x_organization) if x_organization else org
+
+    if named is None or named.id != org.id:
+        raise NotFound("organization not found")
+
+    ok, why = caller.may_leave()
+
+    if not ok:
+        raise Forbidden(why)
+
+    writes.leave(org.id, caller.user.id)

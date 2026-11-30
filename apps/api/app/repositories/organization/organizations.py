@@ -88,6 +88,18 @@ class OrganizationsReads(MembersReads):
 
         return [(member, user) for member, user in rows]
 
+    def owner_count(self, organization_id: str) -> int:
+        return (
+            self.db.scalar(
+                select(func.count())
+                .select_from(Member)
+                .where(
+                    Member.organization_id == organization_id, Member.role == "owner"
+                )
+            )
+            or 0
+        )
+
     def set_member_role(self, organization_id: str, user_id: str, role: str) -> None:
         if role not in ROLES:
             raise DirectoryError(f"role must be one of {', '.join(ROLES)}")
@@ -101,16 +113,7 @@ class OrganizationsReads(MembersReads):
         if member is None:
             raise DirectoryError("member not found")
 
-        owners = (
-            self.db.scalar(
-                select(func.count())
-                .select_from(Member)
-                .where(
-                    Member.organization_id == organization_id, Member.role == "owner"
-                )
-            )
-            or 0
-        )
+        owners = self.owner_count(organization_id)
 
         if member.role == "owner" and role != "owner" and owners <= 1:
             raise DirectoryError("the organization needs at least one owner")
@@ -152,16 +155,7 @@ class OrganizationsWrites(OrganizationsReads, TeamsWrites):
         if member is None:
             raise DirectoryError("member not found")
 
-        owners = (
-            self.db.scalar(
-                select(func.count())
-                .select_from(Member)
-                .where(
-                    Member.organization_id == organization_id, Member.role == "owner"
-                )
-            )
-            or 0
-        )
+        owners = self.owner_count(organization_id)
 
         if member.role == "owner" and owners <= 1:
             raise DirectoryError("the organization needs at least one owner")

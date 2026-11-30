@@ -130,3 +130,16 @@ export async function deleteOrganization(confirm: string, repositories: boolean,
     return failed(e);
   }
 }
+
+export async function leaveOrganization(): Promise<Result<{ next: string | null }>> {
+  const { session, org } = await requireOrg();
+  try {
+    await v1.leaveOrganization();
+    const next = session.organizations.find((o) => o.id !== org.id);
+    if (next) await setActiveOrg(next.id);
+    revalidatePath("/", "layout");
+    return { ok: true, data: { next: next?.id ?? null } };
+  } catch (e) {
+    return failed(e);
+  }
+}

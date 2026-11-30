@@ -453,6 +453,32 @@ class MemberRemovalToolsTest(RemoteToolsCase):
             ["ana@example.com"],
         )
 
+    def test_a_member_leaves_on_their_own(self):
+        self.join("bob@example.com")
+        bob_session = self.client.post(
+            "/api/auth/sign-in",
+            json={"email": "bob@example.com", "password": "password1"},
+        ).json()["session"]["token"]
+        minted = self.client.post(
+            "/api/v1/tokens",
+            json={"scope": "read,write", "name": "t"},
+            headers=self.h(bob_session),
+        ).json()["token"]
+
+        self.assertEqual(
+            self.call(self.server(token=minted), "leave_organization"), {"ok": True}
+        )
+        self.assertEqual(
+            [m["email"] for m in self.call(self.server(), "list_members")],
+            ["ana@example.com"],
+        )
+
+    def test_the_last_owner_cannot_leave(self):
+        self.assertIn(
+            "at least one owner",
+            self.refused(self.server(), "leave_organization"),
+        )
+
     def test_only_an_owner_removes_an_owner(self):
         bob = self.join("bob@example.com", role="admin")
         bob_session = self.client.post(

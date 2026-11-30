@@ -132,6 +132,9 @@ class DirectoryAPI(Resource):
     def remove_member(self, user_id: str, organization: str | None = None) -> None:
         self._call("DELETE", f"members/{user_id}", None, organization)
 
+    def leave_organization(self, organization: str | None = None) -> None:
+        self._call("POST", "organization/leave", None, organization)
+
     def invitations(self, organization: str | None = None) -> list[InvitationRow]:
         return _as(
             list[InvitationRow], self._call("GET", "invitations", None, organization)

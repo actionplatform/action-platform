@@ -78,7 +78,8 @@ checkout is); list_organizations, list_projects, list_teams and
 list_members describe the organization; create_project, create_team,
 add_team_member, set_team_member_role, assign_project_team, set_member_role,
 invite_member, cancel_invitation, remove_team_member and remove_member change it when the
-role and the token's scope allow. invite_member emails the link when the
+role and the token's scope allow; leave_organization takes the token's own
+person out (ask first). invite_member emails the link when the
 platform has SMTP; otherwise hand the person its link. Every app is a repository the platform has cloned:
 sync_app before auditing, editing or releasing so the clone is current.
 

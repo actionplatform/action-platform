@@ -33,6 +33,7 @@ export const organization = {
   setBackMergeMode: async (mode: Schemas["BackMergeSetting"]["mode"]) => unwrap(await client.PUT("/api/v1/settings/back-merge", { body: { mode } })),
   protectionDefault: async () => unwrap(await client.GET("/api/v1/settings/protection")),
   setProtectionDefault: async (enforce: boolean) => unwrap(await client.PUT("/api/v1/settings/protection", { body: { enforce } })),
+  leaveOrganization: async () => unwrap(await client.POST("/api/v1/organization/leave")),
   deleteOrganization: async (id: string, confirm: string, repositories = false, cloud = false) =>
     unwrap(await client.DELETE("/api/v1/organizations/{organization_id}", { params: { path: { organization_id: id }, query: { confirm, repositories, cloud } } })),
 };

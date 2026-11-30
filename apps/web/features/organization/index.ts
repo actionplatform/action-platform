@@ -8,3 +8,4 @@ export { RolesCard } from "./roles-card";
 export { TeamDetail } from "./team-detail";
 export { NewTeamButton, TeamsView } from "./teams-view";
 export { DeleteOrganizationCard } from "./delete-organization-card";
+export { LeaveOrganizationCard } from "./leave-organization-card";
