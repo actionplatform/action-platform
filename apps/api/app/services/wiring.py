@@ -15,7 +15,7 @@ from app.services.ai_fix import AiFix
 from app.services.configuration.change_runs import ChangeRunService
 from app.services.configuration.commit import CommitService
 from app.services.configuration.service import ConfigurationService
-from app.services.deploy_targets import DeployTargetsService
+from app.services.deploy_targets import DeployTargetsService, RuntimeService
 from app.services.deployments import (
     AppCiRunners,
     AppIdentity,
@@ -118,6 +118,13 @@ class Wiring:
 
     def deploy_targets(self, db: DbSession) -> DeployTargetsService:
         return DeployTargetsService(self.registry, self.configs, db)
+
+    def runtime(self) -> RuntimeService:
+        return RuntimeService(
+            self.registry,
+            self.configs,
+            AppHostCredentials(self.database, self.sealer).of_registry,
+        )
 
     def change_runs(self, db: DbSession, queue: JobQueue) -> ChangeRunService:
         return ChangeRunService(

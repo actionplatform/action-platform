@@ -44,6 +44,7 @@ from app.api.dependencies.services import (
     get_queue,
     get_release_notes,
     get_releases,
+    get_runtime,
     get_scopes,
     get_snapshot,
     get_state_signer,
@@ -61,7 +62,7 @@ from app.services.ci import CiActivity, CiService, Pipelines
 from app.services.configuration.change_runs import ChangeRunService
 from app.services.configuration.commit import CommitService
 from app.services.configuration.service import ConfigurationService
-from app.services.deploy_targets import DeployTargetsService
+from app.services.deploy_targets import DeployTargetsService, RuntimeService
 from app.services.deployments import DeploymentRecords, DeploymentsService
 from app.services.integrations.connections import ConnectionProviders
 from app.services.integrations.hosts import HostProviders, OAuthState
@@ -93,6 +94,7 @@ ProjectDirectoryDep = Annotated[ProjectDirectory, Depends(get_project_directory)
 ScopesDep = Annotated[ScopesService, Depends(get_scopes)]
 DeployTargetsDep = Annotated[DeployTargetsService, Depends(get_deploy_targets)]
 ChangeRunsDep = Annotated[ChangeRunService, Depends(get_change_runs)]
+RuntimeDep = Annotated[RuntimeService, Depends(get_runtime)]
 BackMergeDep = Annotated[BackMergeService, Depends(get_back_merge)]
 ReleaseNotesDep = Annotated[ReleaseNotesService, Depends(get_release_notes)]
 OrganizationRemovalDep = Annotated[
