@@ -230,6 +230,25 @@ def list_approvals(
     )
 
 
+@router.get("/approvals/counts")
+def approval_counts(
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    requests: ApprovalRequestsDep,
+) -> schemas.ApprovalCounts:
+    """The counts of `GET /approvals` without the requests: pending, history and `to_decide` (pending ones waiting for the caller's decision), for a badge. A pending request past its time counts in the history before the sweep settles it."""
+    found = requests.counts(
+        org.id,
+        caller.user.id,
+        _reached(writes, caller, org),
+        unbound=not _narrowed(caller),
+        app_id=caller.app_id,
+    )
+
+    return schemas.ApprovalCounts(**found)
+
+
 @router.get("/approvals/{request_id}")
 def get_approval(
     request_id: str,

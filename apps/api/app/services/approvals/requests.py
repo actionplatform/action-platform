@@ -528,6 +528,41 @@ class ApprovalRequests:
 
             return rows
 
+    def counts(
+        self,
+        organization_id: str,
+        user_id: str,
+        project_ids: list[str],
+        unbound: bool = False,
+        app_id: str | None = None,
+    ) -> dict[str, int]:
+        """How many requests the caller made or may decide are pending, in the history, and waiting for the caller's decision — read as they are stored, without building each request; one past its time counts in the history."""
+        with self.database.session() as db:
+            store = RequestStore(db)
+            rows = [
+                r
+                for r in store.of_organization(
+                    organization_id, None, project_ids, unbound=unbound
+                )
+                if (r.requested_by == user_id or user_id in self.approver_ids(r))
+                and not (app_id and r.app_id != app_id)
+            ]
+            moment = now()
+            pending = [r for r in rows if r.status == PENDING and r.expires_at > moment]
+            decided = store.decisions_of([r.id for r in pending])
+
+            return {
+                "pending": len(pending),
+                "history": len(rows) - len(pending),
+                "to_decide": sum(
+                    1
+                    for r in pending
+                    if (r.kind in DEPLOYS or r.opened_at is not None)
+                    and self.may(r, user_id)[0]
+                    and all(d.user_id != user_id for d in decided.get(r.id, []))
+                ),
+            }
+
     @staticmethod
     def approver_ids(row: ApprovalRequest) -> list[str]:
         return [str(a.get("user_id")) for a in loads(row.approvers, [])]
