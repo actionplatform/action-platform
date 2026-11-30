@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.71.1 — 2026-11-30
+
+### Features
+- **web:** trim the app overview to health, branch and recent activity (#1575)
+
 ## v0.71.0 — 2026-11-30
 
 ### Features
