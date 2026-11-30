@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from typing import Any
 
+from action_platform.core.security.redact import redact
 from action_platform.runtime.logging import attach, capture
 from app.core.db.database import Database
 from app.core.db.models import Job, JobLog
@@ -24,11 +25,14 @@ attach("app")
 
 
 class Recorder:
-    """The sink of one job: thread-safe, buffered, capped."""
+    """The sink of one job: thread-safe, buffered, capped; every line masked before it is kept — the `known` values verbatim, then the known secret shapes."""
 
-    def __init__(self, database: Database, job_id: str) -> None:
+    def __init__(
+        self, database: Database, job_id: str, known: Collection[str] = ()
+    ) -> None:
         self.database = database
         self.job_id = job_id
+        self.known = sorted(known, key=len, reverse=True)
         self.buffer: list[str] = []
         self.seq = 0
         self.lock = threading.Lock()
@@ -36,6 +40,8 @@ class Recorder:
         self.dropped = False
 
     def write(self, line: str) -> None:
+        masked = redact(line, self.known)[:MAX_LINE]
+
         with self.lock:
             if self.seq >= MAX_LINES:
                 if not self.dropped:
@@ -46,7 +52,7 @@ class Recorder:
 
                 return
 
-            self.buffer.append(line[:MAX_LINE])
+            self.buffer.append(masked)
             self.seq += 1
             due = time.monotonic() - self.flushed_at >= FLUSH_EVERY
 
@@ -86,8 +92,8 @@ class JobLogs:
         self.database = database
 
     @contextmanager
-    def record(self, job_id: str) -> Iterator[Recorder]:
-        recorder = Recorder(self.database, job_id)
+    def record(self, job_id: str, known: Collection[str] = ()) -> Iterator[Recorder]:
+        recorder = Recorder(self.database, job_id, known)
         recorder.seq = self.count(job_id)
 
         with capture(recorder.write):
@@ -115,7 +121,7 @@ class JobLogs:
         finished = job is None or job.status in ("done", "failed")
 
         return {
-            "lines": [{"seq": r.seq, "at": r.at, "line": r.line} for r in rows],
+            "lines": [{"seq": r.seq, "at": r.at, "line": redact(r.line)} for r in rows],
             "next": rows[-1].seq + 1 if rows else after,
             "status": job.status if job else "unknown",
             "finished": finished,
