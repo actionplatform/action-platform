@@ -21,6 +21,7 @@ import type { AppView } from "@/features/projects";
 import { readiness as fetchReadiness } from "@/features/readiness/actions";
 import { LiveLog } from "@/features/jobs";
 import { RunAlert, summarize } from "./run-alert";
+import { deploymentHref } from "./job-state";
 import { type Config, type JsonSchema, type Safety, type StrategyDef, type StrategySupport, DEFAULT_STRATEGY, FALLBACK_SAFETY, FALLBACK_STRATEGIES, configError, defaultsOf, labelOf, rolloutOf, safetyDefaults, safetyError, supportOf } from "./strategies";
 import { SafetyFields, SchemaForm, StrategyPicker } from "./strategy-form";
 
@@ -93,6 +94,7 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
   const action = useAction<never, Outcome>({
     run: () => startDeploy(view.projectId, view.registryId, stage, dry.current, version, force, rollout),
     poll,
+    onStarted: (job) => { if (!dry.current) router.push(deploymentHref(`/projects/${view.projectId}/apps/${view.appId}`, job)); },
     onDone: () => router.refresh(),
   });
 
