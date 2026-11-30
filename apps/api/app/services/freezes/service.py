@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime, tzinfo
 from typing import Any
 
@@ -37,13 +37,25 @@ class Hold:
     lifts: datetime
     zone: str
 
-    def check(self, stage: str) -> Check:
+    def check(self, stage: str, hotfix: bool = False) -> Check:
+        """The failed `scope.freeze` check: blocking, or a warning for a hotfix release, which passes and waits for an approval."""
         names = ", ".join(w.name for w in self.windows)
+        detail = f"{names} {'holds' if len(self.windows) == 1 else 'hold'} deploys to {stage} until {self.lifts:%a %d %b %H:%M} ({self.zone})"
+
+        if hotfix:
+            return Check(
+                CHECK_ID,
+                False,
+                detail,
+                level="static",
+                severity="warning",
+                fix="a hotfix release passes and waits for an approval before it ships",
+            )
 
         return Check(
             CHECK_ID,
             False,
-            f"{names} {'holds' if len(self.windows) == 1 else 'hold'} deploys to {stage} until {self.lifts:%a %d %b %H:%M} ({self.zone})",
+            detail,
             level="static",
             fix="deploy once the freeze lifts, or ship a hotfix release: it waits for an approval",
         )
@@ -117,6 +129,37 @@ class FreezesService:
             bool(version)
             and self.store.release_shape(app.id, version or "") == "hotfix"
         )
+
+    def marked(
+        self,
+        app: App,
+        organization_id: str,
+        tag: str,
+        rows: list[dict[str, Any]],
+        criticalities: dict[str, str],
+    ) -> list[dict[str, Any]]:
+        """The readiness `rows` of the release `tag` with the `scope.freeze` check of each stage a freeze holds now; a blocking one marks a checked row blocked."""
+        hotfix = self.is_hotfix(app, tag)
+        marked = []
+
+        for row in rows:
+            criticality = criticalities.get(row["stage"])
+            hold = self.hold(app, organization_id, criticality) if criticality else None
+
+            if hold is None:
+                marked.append(row)
+
+                continue
+
+            check = hold.check(row["stage"], hotfix)
+            row = {**row, "checks": [*row["checks"], asdict(check)]}
+
+            if check.blocking and row["verdict"] != "pending":
+                row = {**row, "ok": False, "verdict": "blocked"}
+
+            marked.append(row)
+
+        return marked
 
     def of(self, organization_id: str) -> list[Freeze]:
         return self.store.of_organization(organization_id)
