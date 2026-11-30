@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.64.0 — 2026-11-30
+
+### Features
+- **web:** compact Calendar layout with the freeze form in the side column (#1552)
+- **web:** approvals of releases, merges, team and settings changes (#1545)
+- **remote:** migrate_name tool and deployments migrate-name command (#1373)
+- **api:** migrate name moves a scope's AWS resources to ap-<org>-<app> (#1373)
+
+### Bug Fixes
+- **naming:** sign ap-<org>--<app>- so one app's prefix never starts another's names (#1507) (#1510)
+- **api:** refuse Migrate name when the old resources hold data (#1373)
+- **api:** name the connect stack when a target cannot say which domains it owns (#1373)
+
+### Docs
+- Migrate name refuses old resources that hold data (#1373)
+- **remote:** migrate_name is refused while the old resources hold data (#1373)
+- migrate name of a scope's AWS resources (#1373)
+
+### Chores
+- **api:** require action-platform 0.63.0 (#1547)
+
 ## v0.63.0 — 2026-11-30
 
 ### Features
