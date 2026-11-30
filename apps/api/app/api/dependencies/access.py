@@ -121,5 +121,5 @@ def legacy_surface(request: Request, response: Response) -> None:
 
 
 def config_guard(request: Request) -> ConfigGuard | None:
-    """The check the gate attached for a route that rewrites the configuration from the clone; None when the caller's change reaches no guarded scope."""
+    """The check the gate attached for a route that rewrites the configuration from the clone; None when the app has no scope of criticality medium or above."""
     return getattr(request.state, "config_guard", None)
