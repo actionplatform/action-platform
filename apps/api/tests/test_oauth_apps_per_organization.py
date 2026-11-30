@@ -18,6 +18,7 @@ class OAuthAppsPerOrganizationTest(RoleCase):
         from app.core.db.models import Session
 
         super().setUp()
+        self.register()
         self.bob = self.outsider()
         self.beta = self.client.get("/api/v1/me", headers=self.h(self.bob)).json()[
             "organization"
