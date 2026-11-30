@@ -62,16 +62,16 @@ describe("resolve, as the API does", () => {
 });
 
 describe("draft", () => {
-  it("is clean until something changes, and sends every action", () => {
+  it("is clean until something changes, and sends only what changed", () => {
     const saved = draftOf(policyOf());
     const draft = { ...saved, actions: { ...saved.actions, rollback: { ...saved.actions.rollback, enabled: true } } };
     expect(isDirty(saved, saved)).toBe(false);
     expect(isDirty(draft, saved)).toBe(true);
     expect(changedActions(draft, saved)).toEqual(["rollback"]);
     expect(isDirty({ ...saved, rules: { ...saved.rules, email_approvers: false } }, saved)).toBe(true);
-    const body = changeOf(draft);
-    expect(body.actions).toHaveLength(8);
-    expect(body.actions.find((a) => a.action === "rollback")).toEqual({ action: "rollback", enabled: true, required: 1, roles: ["maintainer"], member_ids: [], expires_hours: null });
+    const body = changeOf(draft, saved);
+    expect(body.actions).toEqual([{ action: "rollback", enabled: true, required: 1, roles: ["maintainer"], member_ids: [], expires_hours: null }]);
+    expect(changeOf({ ...saved, rules: { ...saved.rules, email_approvers: false } }, saved)).toEqual({ rules: { email_approvers: false, no_self_approval: true }, actions: [] });
   });
 
   it("ignores the order of roles and members", () => {

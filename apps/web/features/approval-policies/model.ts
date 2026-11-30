@@ -43,10 +43,11 @@ export function isDirty(draft: Draft, saved: Draft): boolean {
   return rulesChanged(draft, saved) || changedActions(draft, saved).length > 0;
 }
 
-export function changeOf(draft: Draft): ApprovalPoliciesChange {
+export function changeOf(draft: Draft, saved: Draft): ApprovalPoliciesChange {
+  const changed = new Set(changedActions(draft, saved));
   return {
     rules: { ...draft.rules },
-    actions: Object.entries(draft.actions).map(([action, r]) => ({ action: action as ActionId, enabled: r.enabled, required: clampRequired(r.required), roles: r.roles, member_ids: r.member_ids, expires_hours: r.expires_hours })),
+    actions: Object.entries(draft.actions).filter(([action]) => changed.has(action)).map(([action, r]) => ({ action: action as ActionId, enabled: r.enabled, required: clampRequired(r.required), roles: r.roles, member_ids: r.member_ids, expires_hours: r.expires_hours })),
   };
 }
 

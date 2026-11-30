@@ -28,6 +28,17 @@ describe("PolicyEditor", () => {
       expect(screen.getByRole("switch", { name: `Require approval: ${name}` })).toBeDisabled();
     }
     expect(row("Rollback").queryByText("Not enforced yet")).toBeNull();
+  });
+
+  it("lets an action not enforced yet be switched off, never on", () => {
+    const stored = policyOf({}, ["deploy_critical", "release"]);
+    render(<PolicyEditor policy={stored} preview={[previewOf()]} projects={projects} people={people} project={null} />);
+    const release = screen.getByRole("switch", { name: "Require approval: Release" });
+    expect(release).toBeEnabled();
+    expect(row("Release").queryByText(/Resolves to/)).toBeNull();
+    fireEvent.click(release);
+    expect(release).toHaveAttribute("aria-checked", "false");
+    expect(release).toBeDisabled();
     expect(row("Deploy to critical scopes").getByText(/Resolves to 1 person: Fernando/)).toBeInTheDocument();
   });
 

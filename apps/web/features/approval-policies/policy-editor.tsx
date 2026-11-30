@@ -57,7 +57,7 @@ export function PolicyEditor({ policy, preview, projects, people, project }: Pro
   const save = () => {
     setError(null);
     start(async () => {
-      const r = await savePolicies(project, changeOf(draft));
+      const r = await savePolicies(project, changeOf(draft, saved));
       if (!r.ok) { setError(r.error); return; }
       setSaved(draftOf(r.data));
       setDraft(draftOf(r.data));
@@ -110,7 +110,7 @@ export function PolicyEditor({ policy, preview, projects, people, project }: Pro
           {confirmDrop ? (
             <>
               <span className="min-w-0 flex-1">Delete this project&apos;s own policy? {projectName ?? "It"} follows the organization&apos;s policy for new requests.</span>
-              <Button variant="danger" size="sm" onClick={drop} loading={pending}>Delete override</Button>
+              <Button variant="danger" size="sm" onClick={drop} loading={pending} disabled={dirty}>Delete override</Button>
               <Button variant="outline" size="sm" onClick={() => setConfirmDrop(false)} disabled={pending}>Keep it</Button>
             </>
           ) : (
@@ -187,12 +187,13 @@ type RowProps = { action: ApprovalPolicyAction; rule: RuleDraft; readOnly: boole
 
 function ActionRow({ action, rule, readOnly, people, names, resolved, showProject, onChange }: RowProps) {
   const locked = readOnly || !action.enforced;
+  const switchable = !readOnly && (action.enforced || rule.enabled);
   const options = approverOptions(rule, people);
 
   return (
     <li className={cn("space-y-3 px-4 py-4", !rule.enabled && "opacity-80")}>
       <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
-        <Switch on={rule.enabled} label={`Require approval: ${action.label}`} disabled={locked} onClick={() => onChange({ ...rule, enabled: !rule.enabled })} />
+        <Switch on={rule.enabled} label={`Require approval: ${action.label}`} disabled={!switchable} onClick={() => onChange({ ...rule, enabled: !rule.enabled })} />
         <span className="min-w-0 flex-[1_1_220px] space-y-0.5">
           <span className="flex flex-wrap items-center gap-2 text-sm font-medium">{action.label}{!action.enforced && <Badge tone="warning">Not enforced yet</Badge>}</span>
           <span className="block text-xs text-secondary">{action.hint}</span>
@@ -226,8 +227,8 @@ function ActionRow({ action, rule, readOnly, people, names, resolved, showProjec
               </div>
             )}
           </div>
-          <Resolved resolved={resolved} showProject={showProject} />
-          <p className="text-xs text-muted-foreground">{expiryText(rule, action)}</p>
+          {action.enforced && <Resolved resolved={resolved} showProject={showProject} />}
+          {action.enforced && <p className="text-xs text-muted-foreground">{expiryText(rule, action)}</p>}
         </div>
       )}
     </li>
