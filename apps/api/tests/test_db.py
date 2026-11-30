@@ -132,7 +132,7 @@ class DatabaseTest(TempCase):
         )
 
         db = Database(self.url())
-        command.upgrade(db.config(), "0053")
+        command.upgrade(db.config(), "0054")
 
         def shipped(id: str, kind: str, stage: str | None, status: str) -> Deployment:
             return Deployment(

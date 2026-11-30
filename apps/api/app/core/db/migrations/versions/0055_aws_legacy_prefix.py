@@ -1,7 +1,7 @@
 """aws_legacy_prefix: the scopes whose AWS resources were made under `ap-<org>-<project>-<app>`, from their shipped aws/lambda and aws/amplify deployments
 
-Revision ID: 0054
-Revises: 0053
+Revision ID: 0055
+Revises: 0054
 """
 
 import sqlalchemy as sa
@@ -9,8 +9,8 @@ from alembic import op
 
 from action_platform.core.naming import aws_prefix
 
-revision = "0054"
-down_revision = "0053"
+revision = "0055"
+down_revision = "0054"
 branch_labels = None
 depends_on = None
 
