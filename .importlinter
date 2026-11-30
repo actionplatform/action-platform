@@ -34,6 +34,7 @@ modules =
     app.services.templates
     app.services.service_access
     app.services.protection
+    app.services.freezes
 
 [importlinter:contract:leaf-contexts-independent]
 name = api: the leaf contexts import no sibling context and none imports another

@@ -19,7 +19,7 @@ from app.core.access.rules import (
     project_listing,
 )
 from app.core.db.models import Project
-from app.core.errors import Invalid, PasswordChangeRequired, Refused
+from app.core.errors import Frozen, Invalid, PasswordChangeRequired, Refused
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.protection import ProtectionStore
 from app.services.access.caller import Caller, resolve_caller
@@ -30,6 +30,7 @@ from app.services.access.target import Authorizer, Target
 from app.services.auth.service import AuthService
 from app.services.configuration import ConfigGuard
 from app.services.deploy_targets import guarded_changes
+from app.services.freezes import FreezesService, held_for_approval
 from app.services.jobs import JobQueue
 from app.services.protection import enforce_of, stops_enforcing
 from app.services.releases import ReadinessRequests
@@ -124,6 +125,7 @@ class Planner:
 
                 self._strategy(parsed)
                 self._forced(caller, target, parsed)
+                self._frozen(target, parsed)
                 readiness = ReadinessRequests(self.state.db, JobQueue(self.state.db))
                 readiness.assert_deployable(
                     target.app,
@@ -342,6 +344,34 @@ class Planner:
             raise Invalid("a forced deploy names its reason")
 
         parsed["reason"] = reason[:MAX_REASON]
+
+    def _frozen(self, target: Target, parsed: dict) -> None:
+        """A deploy to a scope a freeze holds now fails the `scope.freeze` readiness check (409, code `frozen`), unless forced; a hotfix release passes and waits for an approval."""
+        if parsed.get("force") or target.app is None or target.organization is None:
+            return
+
+        stage = parsed["stage"]
+
+        with self.state.db.session() as db:
+            scope = ScopesService(db, ConfigStore(self.state.db)).get(target.app, stage)
+            freezes = FreezesService(db)
+            hold = freezes.hold(target.app, target.organization.id, scope.criticality)
+
+            if hold is None:
+                return
+
+            hotfix = freezes.is_hotfix(target.app, parsed.get("version"))
+
+        if hotfix:
+            parsed["safety"] = held_for_approval(parsed.get("safety"))
+
+            return
+
+        check = hold.check(stage)
+
+        raise Frozen(
+            f"{parsed.get('version') or 'this release'} is not deployable to {stage} — {check.id}: {check.detail}. {check.fix}."
+        )
 
     def _guarded(self, app: Any, stage: str) -> bool:
         with self.state.db.session() as db:
