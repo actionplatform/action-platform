@@ -78,6 +78,7 @@ def test_ci_host(
     caller: CallerDep,
     writes: IntegrationsDep,
 ) -> dict:
+    allowed(caller, org, "org.manage")
     creds = writes.ci_credentials_for(org.id, host_id)
 
     if creds is None:

@@ -11,6 +11,7 @@ from app.api.dependencies import (
     ProjectDirectoryDep,
     allowed,
     app_of,
+    guarded,
     permitted,
     project_of,
 )
@@ -51,6 +52,7 @@ def start_change_run(
     overlay = None
 
     if body.overlay:
+        guarded(caller, project, targets.guarded_scopes(app, body.overlay))
         overlay = targets.apply_overlay(app, body.overlay)
 
     row = service.start(

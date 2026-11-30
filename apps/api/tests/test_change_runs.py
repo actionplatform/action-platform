@@ -638,9 +638,32 @@ class PermissionsTest(ChangeRunCase):
             403,
         )
 
-    def test_a_developer_starts_a_manual_run(self):
+    def test_a_developer_starts_a_manual_run_on_a_target_off_production(self):
+        self.configs.set(
+            self.registry_id,
+            {
+                "project": self.project,
+                "source_host": {"kind": "github", "repo": "acme/demo"},
+                "deploy": {
+                    "targets": [
+                        {"name": "aws/lambda", "kind": "aws/lambda", "stages": ["dev"]}
+                    ]
+                },
+            },
+        )
         self.role("developer")
 
+        self.assertEqual(
+            self.start(mode="manual", overlay="aws/lambda").status_code, 202
+        )
+
+    def test_a_developer_cannot_apply_the_overlay_of_a_production_target(self):
+        self.role("developer")
+        res = self.start(mode="manual", overlay="aws/lambda")
+
+        self.assertEqual(res.status_code, 403, res.text)
+        self.assertIn("prod", res.json()["detail"])
+        self.role("deployer")
         self.assertEqual(
             self.start(mode="manual", overlay="aws/lambda").status_code, 202
         )

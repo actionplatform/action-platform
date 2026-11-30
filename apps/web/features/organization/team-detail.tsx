@@ -12,10 +12,11 @@ import { Field, Input } from "@/components/ui/input";
 import { Cell, DataTable, Inline, type PageState } from "@/components/ui/data-table";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { addMemberToTeam, changeTeamRole, editTeam, removeMemberFromTeam, removeTeam, setProjectTeam } from "./teams-actions";
+import { EmailCell } from "./email-cell";
 import { type RoleOption, TeamRoleSelect } from "./team-role-select";
 
-type Member = { id: string; userId: string; name: string; email: string; role: string };
-type Candidate = { userId: string; name: string; email: string };
+type Member = { id: string; userId: string; name: string; email: string | null; role: string };
+type Candidate = { userId: string; name: string; email: string | null };
 type Project = { id: string; name: string; slug: string; description: string | null };
 type CandidateProject = { id: string; name: string; teamName: string | null };
 
@@ -50,7 +51,7 @@ function MembersPanel({ team, members, paging, candidates, roles, canManage }: {
         empty={{ icon: Users, title: "Nobody here yet", text: "Members must belong to the organization first." }}
         columns={[
           { key: "name", label: "Member", width: 30, render: (m) => <Inline><span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border text-[11px] font-semibold uppercase">{m.name.slice(0, 2)}</span><Cell className="font-medium">{m.name}</Cell></Inline> },
-          { key: "email", label: "Email", width: 30, hideBelow: "md", render: (m) => <Cell muted title={m.email}>{m.email}</Cell> },
+          ...(members.some((m) => m.email) ? [{ key: "email", label: "Email", width: 30, hideBelow: "md" as const, render: (m: Member) => <EmailCell email={m.email} /> }] : []),
           { key: "role", label: "Team role", width: 25, render: (m) => <TeamRoleSelect subject={m.name} value={m.role} roles={roles} disabled={!canManage || pending} onChange={(v) => start(async () => { setError(null); const r = await changeTeamRole(team.id, m.id, v); if (!r.ok) setError(r.error); })} /> },
           { key: "actions", label: "Actions", width: 15, actions: true, render: (m) => canManage ? <button type="button" title="Remove from team" aria-label={`Remove ${m.name} from team`} disabled={pending} onClick={() => start(async () => { setError(null); const r = await removeMemberFromTeam(team.id, m.id); if (!r.ok) setError(r.error); })} className={buttonVariants({ variant: "ghost", size: "icon" })}><UserMinus className="size-4" strokeWidth={1.75} /></button> : null },
         ]}
@@ -63,7 +64,7 @@ function MembersPanel({ team, members, paging, candidates, roles, canManage }: {
         footer={<><Button variant="ghost" onClick={() => setAdding(false)} disabled={pending}>Cancel</Button><Button disabled={pending || !userId} onClick={() => start(async () => { setError(null); const r = await addMemberToTeam(team.id, userId, role); if (r.ok) setAdding(false); else setError(r.error); })}>{pending ? "Adding…" : "Add"}</Button></>}
       >
         <label className="block text-sm"><span className="mb-1 block text-xs text-secondary">Member</span>
-          <Select autoFocus value={userId} onChange={setUserId} options={candidates.map((c) => ({ value: c.userId, label: c.name, hint: c.email }))} />
+          <Select autoFocus value={userId} onChange={setUserId} options={candidates.map((c) => ({ value: c.userId, label: c.name, hint: c.email ?? undefined }))} />
         </label>
         <label className="mt-3 block text-sm"><span className="mb-1 block text-xs text-secondary">Team role</span>
           <Select value={role} onChange={setRole} aria-label="Team role" options={roles.map((r) => ({ value: r.id, label: r.label, hint: r.description }))} />

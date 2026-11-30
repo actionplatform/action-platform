@@ -7,7 +7,13 @@ from typing import Any
 from action_platform.core.config import Config
 from action_platform.core.exception import ConfigError
 from action_platform.core.project_types import DEFAULT_SCOPE_KIND, scope_kind_for
-from action_platform.core.scopes import CRITICALITIES, KINDS, ScopeSpec, parse_scopes
+from action_platform.core.scopes import (
+    CRITICALITIES,
+    KINDS,
+    ScopeSpec,
+    guarded,
+    parse_scopes,
+)
 from app.core.db import DbSession
 from app.core.db.models import App, Scope
 from app.core.errors import Conflict, Invalid, NotFound
@@ -29,6 +35,17 @@ class ScopesService:
 
     def names(self, app: App) -> list[str]:
         return [row.name for row in self.of(app)]
+
+    def guarded(self, app: App) -> list[str]:
+        """The app's scopes of criticality medium or above."""
+        return [row.name for row in self.of(app) if guarded(row.criticality)]
+
+    def update_permission(self, app: App, name: str, body: dict[str, Any]) -> str:
+        """What updating scope `name` with `body` needs: project.manage when it changes the criticality, app.release otherwise."""
+        row = self.get(app, name)
+        criticality = body.get("criticality") or "low"
+
+        return "project.manage" if criticality != row.criticality else "app.release"
 
     def get(self, app: App, name: str) -> Scope:
         row = self.store.get(app.id, name)

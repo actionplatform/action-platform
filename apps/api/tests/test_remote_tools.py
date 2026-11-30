@@ -546,7 +546,7 @@ class ScopeToolsTest(AppToolsCase):
         ):
             with self.subTest(tool=tool):
                 self.assertIn(
-                    "app.configure",
+                    "project.manage",
                     self.refused(server, tool, id=self.registry_id, **args),
                 )
 
@@ -755,7 +755,13 @@ class CiToolsTest(AppToolsCase):
             job="team/app",
         )
         self.assertEqual(
-            link, {"kind": "jenkins", "ci_host_id": host["id"], "job": "team/app"}
+            link,
+            {
+                "kind": "jenkins",
+                "ci_host_id": host["id"],
+                "job": "team/app",
+                "deploys": False,
+            },
         )
 
         with (
@@ -797,7 +803,7 @@ class CiToolsTest(AppToolsCase):
 
         reader = self.server("read")
         self.assertIn(
-            "app.configure",
+            "app.release",
             self.refused(reader, "set_app_ci", id=self.registry_id, job="x"),
         )
         self.assertIn(

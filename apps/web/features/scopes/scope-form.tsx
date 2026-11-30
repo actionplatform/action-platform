@@ -10,17 +10,19 @@ import { SegmentedControl } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { ACCEPTS, CRITICALITY, type Criticality, type Scope, type Scopes } from "@/lib/scope-kinds";
 import { RunAlert, summarize } from "@/features/deployments";
+import { CriticalityBadge } from "./criticality-badge";
 import { createScope, updateScope } from "./actions";
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
-export function ScopeForm({ projectId, appId, base, vocabulary, scope = null, canEdit }: {
+export function ScopeForm({ projectId, appId, base, vocabulary, scope = null, canEdit, canManage }: {
   projectId: string;
   appId: string;
   base: string;
   vocabulary: Pick<Scopes, "kinds" | "criticalities" | "default_kind">;
   scope?: Scope | null;
   canEdit: boolean;
+  canManage: boolean;
 }) {
   const router = useRouter();
   const editing = scope !== null;
@@ -58,8 +60,12 @@ export function ScopeForm({ projectId, appId, base, vocabulary, scope = null, ca
         <ActionField label="Kind" hint={<Hint text="What runs there: web answers HTTP, job runs to completion, worker consumes a queue, static is files behind a CDN, library is published to a registry or released as binaries or app builds. A new scope starts on the kind of the app's project type." />}>
           <Select size="lg" mono value={kind} onChange={setKind} options={vocabulary.kinds.map((k) => ({ value: k, label: k }))} disabled={!canEdit} />
         </ActionField>
-        <ActionField label="Criticality" hint={<Hint text={meta.hint} />}>
-          <SegmentedControl label="Criticality" value={criticality} onChange={setCriticality} options={vocabulary.criticalities.map((c) => ({ id: c as Criticality, label: CRITICALITY[c as Criticality]?.label ?? c }))} />
+        <ActionField label="Criticality" hint={<Hint text={canManage ? meta.hint : `${meta.hint} Only a maintainer, an admin or an owner changes it.`} />}>
+          {canManage ? (
+            <SegmentedControl label="Criticality" value={criticality} onChange={setCriticality} options={vocabulary.criticalities.map((c) => ({ id: c as Criticality, label: CRITICALITY[c as Criticality]?.label ?? c }))} />
+          ) : (
+            <div className="flex h-[42px] items-center"><CriticalityBadge value={criticality} /></div>
+          )}
         </ActionField>
       </ActionFields>
     </ActionForm>

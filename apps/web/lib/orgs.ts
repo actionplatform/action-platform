@@ -36,10 +36,10 @@ export async function createOrg(name: string, slug?: string): Promise<Org> {
 }
 
 export type MemberTeam = { id: string; name: string; role: string; roleLabel: string };
-export type Member = { id: string; userId: string; role: string; name: string; email: string; teams: MemberTeam[] };
+export type Member = { id: string; userId: string; role: string; name: string; email: string | null; teams: MemberTeam[] };
 
 function member(m: MemberRow): Member {
-  return { id: m.user_id, userId: m.user_id, role: m.role, name: m.name, email: m.email, teams: (m.teams ?? []).map((t) => ({ id: t.id, name: t.name, role: t.role, roleLabel: t.role_label })) };
+  return { id: m.user_id, userId: m.user_id, role: m.role, name: m.name, email: m.email ?? null, teams: (m.teams ?? []).map((t) => ({ id: t.id, name: t.name, role: t.role, roleLabel: t.role_label })) };
 }
 
 export async function membersOf(): Promise<Member[]> {

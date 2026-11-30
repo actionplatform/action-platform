@@ -23,5 +23,5 @@ export default async function PipelinesPage({ params, searchParams }: { params: 
     if (!(e instanceof ApiError) || e.status >= 500 && e.status !== 502) throw e;
     return { kind: "unknown", jobs: [], runs: [], errors: [{ job: job ?? "", error: e.message }], total: 0, page: paging.page, per: paging.per };
   });
-  return <PipelinesTable page={{ items: data.runs, total: data.total, page: data.page, per: data.per }} base={appPath(view.projectId, view.appId, "")} data={data} job={job ?? ""} status={status ?? ""} connectHref={view.can["app.configure"] ? appPath(view.projectId, view.appId, "settings?tab=ci") : null} />;
+  return <PipelinesTable page={{ items: data.runs, total: data.total, page: data.page, per: data.per }} base={appPath(view.projectId, view.appId, "")} data={data} job={job ?? ""} status={status ?? ""} connectHref={view.can["app.release"] ? appPath(view.projectId, view.appId, "settings?tab=ci") : null} />;
 }

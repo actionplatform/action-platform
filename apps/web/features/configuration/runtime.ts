@@ -26,6 +26,7 @@ export function optionLabel(option: RuntimeOptionRow): string {
 export function changeBlocker(view: RuntimeRow, can: Grants, mode: ChangeMode, next: string): string | null {
   const role = startBlocker(can, mode, false);
   if (role) return role;
+  if (!can["app.release"] && view.guarded_targets.length > 0) return `${view.guarded_targets.join(", ")} serves a scope of criticality medium or above: changing the runtime needs release permission.`;
   if (!next.trim()) return "Pick a runtime.";
   if (next === view.configured) return `${next} is the current runtime.`;
   return null;

@@ -18,6 +18,7 @@ from app.api.dependencies import (
 from app.core.errors import Forbidden, Invalid
 from app.schemas import common, organization as schemas
 from app.schemas.common import Page, answered, paged
+from app.services.organization.emails import EmailReach
 from app.services.organization.teams import TeamView
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
@@ -48,13 +49,14 @@ def members(
 ) -> list[schemas.MemberRow] | Page[schemas.MemberRow]:
     org = required_org(caller, x_organization, organization)
     seats = directory.seats_of(org.id)
+    reach = EmailReach.of(caller, org, seats)
 
     return paged(
         [
             schemas.MemberRow(
                 user_id=u.id,
                 name=u.name,
-                email=u.email,
+                email=reach.email(u),
                 role=m.role,
                 role_label=ROLE_LABELS.get(m.role, m.role),
                 teams=[

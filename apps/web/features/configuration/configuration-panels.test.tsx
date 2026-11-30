@@ -14,11 +14,11 @@ const flow = { defaultMode: "manual" as const, scopes: [] };
 const clouds = [{ name: "aws/lambda", description: "Lambda", source: "official" }];
 
 function row(name: string, legacy: boolean): DeployTargetRow {
-  return { name, kind: name, run_by: "platform", stages: [], workflow: "", job: "", version_parameter: "", stage_parameter: "", observe: null, options: {}, legacy, overlay: "applied", overlay_name: null };
+  return { name, kind: name, run_by: "platform", stages: [], workflow: "", job: "", version_parameter: "", stage_parameter: "", observe: null, options: {}, legacy, overlay: "applied", overlay_name: null, guarded: false };
 }
 
 function data(targets: DeployTargetRow[]): DeployTargetList {
-  return { targets, kinds: [], scopes: [], runners: ["platform"], overlaps: {}, pending: false };
+  return { targets, kinds: [], scopes: [], guarded_scopes: [], runners: ["platform"], overlaps: {}, pending: false };
 }
 
 describe("ConfigurationPanels", () => {

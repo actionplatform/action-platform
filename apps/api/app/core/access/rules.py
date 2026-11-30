@@ -48,7 +48,7 @@ RULES = [
         credentials=True,
         imports=True,
     ),
-    Rule("POST", re.compile(r"^apps/[^/]+/readiness$"), None),
+    Rule("POST", re.compile(r"^apps/[^/]+/readiness$"), "app.release"),
     Rule(
         "POST",
         re.compile(r"^apps/[^/]+/(branches|checkout)$"),

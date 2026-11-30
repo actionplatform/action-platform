@@ -95,7 +95,7 @@ class Issued(BaseModel):
 class TeamMemberRow(BaseModel):
     userId: str
     name: str
-    email: str
+    email: str | None = None
     role: str
     role_label: str
 
@@ -112,7 +112,7 @@ class TeamRow(BaseModel):
 class MemberRow(BaseModel):
     user_id: str
     name: str
-    email: str
+    email: str | None = None
     role: str
     role_label: str
     teams: list[TeamRole] = []

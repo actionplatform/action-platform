@@ -30,7 +30,7 @@ export function CurrentBranchCard({ view, ci, pulls, newHref, ciSettingsHref }: 
           {!ci ? (
             <span className="text-secondary">CI status unavailable.</span>
           ) : !connected ? (
-            <span className="text-secondary">No CI connected.{view.can["app.configure"] && <> <Link href={ciSettingsHref} className="text-foreground underline-offset-4 hover:underline">Connect CI</Link></>}</span>
+            <span className="text-secondary">No CI connected.{view.can["app.release"] && <> <Link href={ciSettingsHref} className="text-foreground underline-offset-4 hover:underline">Connect CI</Link></>}</span>
           ) : run ? (
             <>
               <RunBadge status={run.status} />
@@ -44,7 +44,7 @@ export function CurrentBranchCard({ view, ci, pulls, newHref, ciSettingsHref }: 
           ) : (
             <span className="text-secondary">No run on <span className="font-mono">{view.branch}</span> imported yet.</span>
           )}
-          {connected && view.can["app.flow"] && <span className="ml-auto flex flex-wrap items-center gap-2"><RunCiButton projectId={view.projectId} appId={view.appId} link={ci.link} defaultRef={view.branch} /></span>}
+          {connected && view.can["app.flow"] && (view.can["app.release"] || !ci.link.deploys) && <span className="ml-auto flex flex-wrap items-center gap-2"><RunCiButton projectId={view.projectId} appId={view.appId} link={ci.link} defaultRef={view.branch} workBranchesOnly={!view.can["app.release"]} /></span>}
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-sm">
           <span className="text-xs text-muted-foreground">Pull request</span>

@@ -95,7 +95,7 @@ function HostRow({ host, canManage }: { host: CiHost; canManage: boolean }) {
         </div>
         <div className="mt-0.5 truncate font-mono text-xs text-secondary">{host.baseUrl}{host.username && <span className="text-muted-foreground"> · {host.username}</span>}</div>
       </div>
-      <Button size="sm" variant="ghost" onClick={test} disabled={pending} aria-label={`Test ${host.name}`}><Wifi className="size-3.5" strokeWidth={2} /> <span className="hidden sm:inline">Test</span></Button>
+      {canManage && <Button size="sm" variant="ghost" onClick={test} disabled={pending} aria-label={`Test ${host.name}`}><Wifi className="size-3.5" strokeWidth={2} /> <span className="hidden sm:inline">Test</span></Button>}
       {canManage && (
         <Menu
           label={`Actions for ${host.name}`}
