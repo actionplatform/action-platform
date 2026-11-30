@@ -1,20 +1,27 @@
-"""Approvals: the policies that say which actions wait for an approval and who approves them.
+"""Approvals: the requests waiting for a decision, and the policies that say which actions wait for an approval and who approves them.
 
-Every member of the organization reads the organization's policy; a project's exists only for whoever reaches the project. Saving the organization's policy takes `org.manage`; saving or dropping a project's override takes `project.manage` on that project."""
+A request is listed and read by whoever may decide it and whoever made it, on a project they reach; anyone else gets 404. Deciding takes being one of the approvers the policy resolved to when the request opened — not its requester while another approver exists — and a token that may write. Every member of the organization reads the organization's policy; a project's exists only for whoever reaches the project. Saving the organization's policy takes `org.manage`; saving or dropping a project's override takes `project.manage` on that project."""
 
-from fastapi import APIRouter, Response
+from typing import Literal
 
+from fastapi import APIRouter, HTTPException, Response
+
+from action_platform.core.access import scope_allows
 from app.api.dependencies import (
     ApprovalPoliciesDep,
+    ApprovalRequestsDep,
     CallerDep,
     OrgDep,
     ProjectDirectoryDep,
     allowed,
     project_of,
 )
+from app.core.shared import people
 from app.schemas import approvals as schemas
 from app.schemas.refs import OrganizationRef
 from app.services.access.caller import Caller
+from app.services.approvals import HISTORY, PENDING, STATUSES, ApprovalRequests
+from app.services.projects.directory import ProjectDirectory
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -112,3 +119,167 @@ def preview_approval_policies(
             for p in projects
         ]
     )
+
+
+def _reached(
+    writes: ProjectDirectory, caller: Caller, org: OrganizationRef
+) -> list[str]:
+    return [p.id for p in writes.projects_of(org.id) if caller.reaches(p)]
+
+
+def _reached_request(
+    requests: ApprovalRequests,
+    writes: ProjectDirectory,
+    caller: Caller,
+    org: OrganizationRef,
+    request_id: str,
+):
+    """The request, when it is on a project (and app, for a token limited to one) the caller reaches; 404 otherwise."""
+    row = requests.get(request_id)
+
+    if (
+        row.organization_id != org.id
+        or row.project_id not in _reached(writes, caller, org)
+        or (caller.app_id and row.app_id != caller.app_id)
+    ):
+        raise HTTPException(404, "approval request not found")
+
+    return row
+
+
+def _visible(
+    requests: ApprovalRequests,
+    writes: ProjectDirectory,
+    caller: Caller,
+    org: OrganizationRef,
+    request_id: str,
+):
+    """The request, when it exists for the caller: one they may decide or made, on a project they reach."""
+    row = _reached_request(requests, writes, caller, org, request_id)
+
+    if (
+        row.requested_by != caller.user.id
+        and caller.user.id not in requests.approver_ids(row)
+    ):
+        raise HTTPException(404, "approval request not found")
+
+    return row
+
+
+@router.get("/approvals")
+def list_approvals(
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    requests: ApprovalRequestsDep,
+    status: Literal[
+        "pending", "history", "approved", "rejected", "expired", "cancelled"
+    ]
+    | None = None,
+    project: str | None = None,
+    kind: str | None = None,
+) -> schemas.ApprovalList:
+    """The requests the caller may decide or made, newest first: `status` pending, history (approved, rejected, expired, cancelled) or one status; `counts` are over every status with the same filters, `to_decide` the pending ones still waiting for the caller."""
+    projects = _reached(writes, caller, org)
+
+    if project is not None:
+        projects = [p for p in projects if p == project]
+
+    rows = [
+        r
+        for r in requests.listed(org.id, caller.user.id, None, projects, kind)
+        if not (caller.app_id and r.app_id != caller.app_id)
+    ]
+    views = requests.views(rows, caller.user.id)
+    wanted = {
+        None: STATUSES,
+        "pending": (PENDING,),
+        "history": HISTORY,
+    }.get(status, (status,))
+
+    return schemas.ApprovalList(
+        items=[
+            schemas.ApprovalRequestView.model_validate(v)
+            for v in views
+            if v["status"] in wanted
+        ],
+        counts=schemas.ApprovalCounts(
+            pending=sum(1 for v in views if v["status"] == PENDING),
+            history=sum(1 for v in views if v["status"] in HISTORY),
+            to_decide=sum(1 for v in views if v["can_decide"]),
+        ),
+    )
+
+
+@router.get("/approvals/{request_id}")
+def get_approval(
+    request_id: str,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    requests: ApprovalRequestsDep,
+) -> schemas.ApprovalRequestView:
+    row = _visible(requests, writes, caller, org, request_id)
+
+    return schemas.ApprovalRequestView.model_validate(
+        requests.view(row, caller.user.id)
+    )
+
+
+def _decide(
+    decision: str,
+    request_id: str,
+    body: schemas.ApprovalDecisionRequest | None,
+    org: OrganizationRef,
+    caller: Caller,
+    writes: ProjectDirectory,
+    requests: ApprovalRequests,
+) -> schemas.ApprovalRequestView:
+    _reached_request(requests, writes, caller, org, request_id)
+
+    if caller.scope is not None and not (
+        scope_allows(caller.scope, "app.flow")
+        or scope_allows(caller.scope, "app.release")
+    ):
+        raise HTTPException(
+            403, f"the token's scope ({' '.join(caller.scope)}) cannot decide a request"
+        )
+
+    row = requests.decide(
+        request_id,
+        caller.user.id,
+        people.label(caller.user),
+        decision,
+        body.note if body else None,
+        caller.client or ("token" if caller.token_id else "web"),
+    )
+
+    return schemas.ApprovalRequestView.model_validate(
+        requests.view(row, caller.user.id)
+    )
+
+
+@router.post("/approvals/{request_id}/approve")
+def approve(
+    request_id: str,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    requests: ApprovalRequestsDep,
+    body: schemas.ApprovalDecisionRequest | None = None,
+) -> schemas.ApprovalRequestView:
+    """Approve, with an optional note. 403 when the caller is not one of its approvers, or is its requester while another approver exists; 409 when it is no longer pending (an expired one, or one cancelled because the release, the branch or the readiness changed, says so). The last approval it needs runs exactly what was shown."""
+    return _decide("approved", request_id, body, org, caller, writes, requests)
+
+
+@router.post("/approvals/{request_id}/reject")
+def reject(
+    request_id: str,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    requests: ApprovalRequestsDep,
+    body: schemas.ApprovalDecisionRequest | None = None,
+) -> schemas.ApprovalRequestView:
+    """Reject, with an optional note: nothing runs, and the deploy stops."""
+    return _decide("rejected", request_id, body, org, caller, writes, requests)

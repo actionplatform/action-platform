@@ -1,6 +1,6 @@
 """Approval policies and approval requests."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -129,3 +129,84 @@ class ProjectPreview(BaseModel):
 
 class ApprovalPreview(BaseModel):
     items: list[ProjectPreview]
+
+
+ApprovalStatus = Literal["pending", "approved", "rejected", "expired", "cancelled"]
+
+
+class Named(BaseModel):
+    id: str
+    name: str
+
+
+class RequestPerson(BaseModel):
+    user_id: str
+    name: str
+
+
+class RequestApprover(BaseModel):
+    """One person the policy resolved to when the request opened: the rules that made them an approver, their decision, and whether they may decide (the requester may not while another approver exists)."""
+
+    user_id: str
+    name: str
+    rules: list[str]
+    decision: Literal["approved", "rejected"] | None
+    eligible: bool
+
+
+class RequestDecision(BaseModel):
+    user_id: str
+    name: str | None
+    decision: Literal["approved", "rejected"]
+    note: str | None
+    via: str | None
+    at: UtcDateTime
+
+
+class ApprovalRequestView(BaseModel):
+    """A request and what its approvers were shown. `snapshot` holds the release (`tag`, `sha`), `newest_release`, the branch `head`, `readiness` (`verdict`, `failing`, `checks`), `live_version`, the deploy's `dry_run` and its `deployments`; `policy` the policy it opened with. `requested_via` names the program of an agent session (`agent` true), `web`, or `platform` for a deploy the platform queued itself."""
+
+    id: str
+    kind: ApprovalKind
+    action: ApprovalAction
+    title: str
+    status: ApprovalStatus
+    project: Named
+    team: Named | None
+    app: Named | None
+    scope: str | None
+    criticality: str | None
+    version: str | None
+    requested_by: RequestPerson | None
+    requested_via: str | None
+    agent: bool
+    created_at: UtcDateTime
+    opened_at: UtcDateTime | None
+    expires_at: UtcDateTime
+    decided_at: UtcDateTime | None
+    emailed_at: UtcDateTime | None
+    reason: str | None
+    required: int
+    approvals: int
+    escalated: bool
+    approvers: list[RequestApprover]
+    decisions: list[RequestDecision]
+    policy: dict[str, Any]
+    snapshot: dict[str, Any]
+    can_decide: bool
+    why_not: str | None
+
+
+class ApprovalCounts(BaseModel):
+    pending: int
+    history: int
+    to_decide: int
+
+
+class ApprovalList(BaseModel):
+    items: list[ApprovalRequestView]
+    counts: ApprovalCounts
+
+
+class ApprovalDecisionRequest(BaseModel):
+    note: str | None = Field(default=None, max_length=2000)

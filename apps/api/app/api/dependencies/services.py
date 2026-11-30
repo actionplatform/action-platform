@@ -11,7 +11,7 @@ from app.services.activity.flow import FlowService
 from app.services.activity.imports import ImportPages
 from app.services.ai import AiSettingsService
 from app.services.ai_fix import AiFix
-from app.services.approvals import PolicyService
+from app.services.approvals import ApprovalRequests, PolicyService
 from app.services.auth.service import AuthService
 from app.services.ci import CiActivity, CiService, Pipelines
 from app.services.configuration.change_runs import ChangeRunService
@@ -110,6 +110,13 @@ def get_connection_checks(request: Request) -> ConnectionChecks:
         raise HTTPException(503, "no database configured: set AP_DATABASE_URL")
 
     return ConnectionChecks(state.db, state.sealer, state.public_url)
+
+
+def get_approval_requests(request: Request) -> ApprovalRequests:
+    if request.app.state.db is None:
+        raise HTTPException(503, "no database configured: set AP_DATABASE_URL")
+
+    return ApprovalRequests(request.app.state.db, JobQueue(request.app.state.db))
 
 
 def get_queue(request: Request) -> JobQueue:
