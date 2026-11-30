@@ -61,12 +61,15 @@ class PluginEventsTest(NoticeCase):
         self.addCleanup(registry.reset)
         self.policy("deploy_high_medium")
 
-    def configure(self, **values) -> None:
+    def configure(self, organization_id: str | None = None, **values) -> None:
         from app.core.auth.crypto import Sealer
         from app.services.integrations.plugins import DbOptions
 
         options = DbOptions(
-            self.app.state.db, "chat", self.org["id"], Sealer(self.app.state.secrets)
+            self.app.state.db,
+            "chat",
+            self.org["id"] if organization_id is None else organization_id,
+            Sealer(self.app.state.secrets),
         )
 
         for key, value in values.items():
@@ -231,3 +234,86 @@ class PluginEventsTest(NoticeCase):
 
         self.assertEqual(self.deliveries(), [])
         self.assertTrue(self.outbox.sent)
+
+    def other_organization(self) -> str:
+        from app.core.db.models import Organization
+
+        with self.app.state.db.session() as s:
+            s.add(Organization(id="org-b", name="Beta", slug="beta"))
+
+        return "org-b"
+
+    def assert_platform_connection_unused(self, granted: str) -> None:
+        self.setenv("AP_PLATFORM_CONNECTIONS", granted)
+        self.configure("", url="https://platform.test", events="approval.requested")
+        self.requested()
+        self.work()
+
+        self.assertEqual(self.deliveries(), [])
+        self.assertEqual(self.chat.sent, [])
+        self.assertTrue(self.outbox.sent)
+
+    def test_the_platform_connection_never_carries_an_organizations_events(self):
+        self.assert_platform_connection_unused("*")
+
+    def test_a_named_platform_connection_never_carries_its_events(self):
+        self.assert_platform_connection_unused(f"chat,{self.org['slug']}")
+
+    def test_own_options_are_delivered_with_the_platform_connection_granted(self):
+        self.setenv("AP_PLATFORM_CONNECTIONS", "*")
+        self.configure("", url="https://platform.test", events="approval.requested")
+        self.configure(url="https://chat.test/hook", events="approval.requested")
+        self.requested()
+        self.work()
+
+        self.assertEqual(
+            {(r, u) for _, r, u, _ in self.chat.sent},
+            {
+                ("room", "https://chat.test/hook"),
+                ("log", "https://chat.test/hook"),
+            },
+        )
+
+    def test_another_organizations_options_never_carry_its_events(self):
+        self.setenv("AP_PLATFORM_CONNECTIONS", "*")
+        other = self.other_organization()
+        self.configure(other, url="https://beta.test", events="approval.requested")
+        id = self.requested()
+        self.work()
+
+        self.assertEqual(self.deliveries(), [])
+        self.assertEqual(self.chat.sent, [])
+
+        self.configure(url="https://chat.test/hook", events="approval.decided")
+        self.decide(id, self.bea, "reject", "not today")
+        self.work()
+
+        self.assertEqual(
+            {(k, u) for k, _, u, _ in self.chat.sent},
+            {("approval.decided", "https://chat.test/hook")},
+        )
+        self.assertEqual({o for _, o, _ in self.deliveries()}, {self.org["id"]})
+
+    def test_a_delivery_without_an_organization_is_refused(self):
+        from app.core.auth.crypto import Sealer
+        from app.services.integrations.plugins import deliver
+
+        self.configure("", url="https://platform.test", events="approval.requested")
+
+        for organization_id in ("", None):
+            with (
+                self.subTest(organization_id=organization_id),
+                self.assertRaises(ActionPlatformError),
+            ):
+                deliver(
+                    self.app.state.db,
+                    Sealer(self.app.state.secrets),
+                    {
+                        "organization_id": organization_id,
+                        "plugin": "chat",
+                        "route": "room",
+                        "event": {"kind": "approval.requested"},
+                    },
+                )
+
+        self.assertEqual(self.chat.sent, [])

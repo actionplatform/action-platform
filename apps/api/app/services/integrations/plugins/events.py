@@ -11,11 +11,27 @@ from action_platform.plugins import registry
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
 from app.repositories.jobs import JobStore
+from app.services.integrations.plugins.connections import (
+    PLATFORM,
+    SharedConnections,
+)
 from app.services.integrations.plugins.options import DbOptions
 from app.services.jobs.kinds import Kind
 from app.services.jobs.queue import JobQueue
 
 log = logging.getLogger(__name__)
+
+OWN_ONLY = SharedConnections()
+
+
+def own_options(
+    database: Database, slug: str, organization_id: str, sealer: Sealer | None
+) -> DbOptions:
+    """The organization's own options for the plugin, never the platform's, whatever `AP_PLATFORM_CONNECTIONS` grants."""
+    if organization_id == PLATFORM:
+        raise ActionPlatformError("a plugin event needs its organization")
+
+    return DbOptions(database, slug, organization_id, sealer, OWN_ONLY)
 
 
 class PluginEvents:
@@ -30,8 +46,11 @@ class PluginEvents:
         """Queue `event` for every listening plugin whose options route it, once per route even when the event is handed over again. A plugin that fails to route is logged and skipped."""
         queued = 0
 
+        if organization_id == PLATFORM:
+            return queued
+
         for row in registry.installed().listeners():
-            options = DbOptions(self.database, row.slug, organization_id, self.sealer)
+            options = own_options(self.database, row.slug, organization_id, self.sealer)
 
             try:
                 routes = row.plugin.routes(event, options)
@@ -69,7 +88,7 @@ class PluginEvents:
 def deliver(
     database: Database, sealer: Sealer | None, payload: Mapping[str, Any]
 ) -> dict[str, Any]:
-    """One queued delivery: the plugin sends the event to its route with the organization's options, secrets opened. A plugin removed or switched off since is a refusal, not a retry."""
+    """One queued delivery: the plugin sends the event to its route with the organization's own options, secrets opened. A plugin removed or switched off since is a refusal, not a retry."""
     slug = str(payload.get("plugin") or "")
     plugins = registry.installed()
     row = plugins.get(slug)
@@ -80,10 +99,9 @@ def deliver(
     event = payload.get("event")
     event = event if isinstance(event, dict) else {}
     route = str(payload.get("route") or "")
-    row.plugin.deliver(
-        event,
-        route,
-        DbOptions(database, slug, str(payload.get("organization_id") or ""), sealer),
+    options = own_options(
+        database, slug, str(payload.get("organization_id") or ""), sealer
     )
+    row.plugin.deliver(event, route, options)
 
     return {"plugin": slug, "route": route, "event": event.get("kind")}
