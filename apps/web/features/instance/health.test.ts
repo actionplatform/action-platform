@@ -9,9 +9,8 @@ const healthy = (over: Partial<InstanceHealthRow> = {}): InstanceHealthRow => ({
   workers: { light: true, deploy: true },
   version: "1.0.0",
   api: "1.0.0",
-  workers_seen: [],
   queue: [],
-  integrations: { smtp: { configured: false }, google: { configured: false, redirect_uri: "https://x/api/sign-in/google/callback" }, sentry_api: false, oauth_apps: [] },
+  integrations: { smtp: { configured: false }, oauth_apps: [] },
   ...over,
 });
 
