@@ -10,8 +10,7 @@ import { RAIL_COOKIE, railFromCookie } from "@/lib/rail";
 import { WEB_VERSION } from "@/lib/sentry";
 import { orgsOf } from "@/lib/orgs";
 import { requireOrg } from "@/lib/session";
-import { v1 } from "@/lib/v1";
-import { badgeCount } from "@/features/approvals";
+import { toDecide } from "@/features/approvals/load";
 
 async function ApiVersions() {
   try {
@@ -19,14 +18,6 @@ async function ApiVersions() {
     return <VersionList versions={{ web: WEB_VERSION, api: v.api, lib: v.version }} />;
   } catch {
     return <VersionList versions={{ web: WEB_VERSION, api: "—", lib: "—" }} />;
-  }
-}
-
-async function toDecide(): Promise<number> {
-  try {
-    return badgeCount((await v1.approvals("pending")).counts);
-  } catch {
-    return 0;
   }
 }
 
