@@ -1,6 +1,7 @@
-"""Known secret shapes masked out of CI output before it leaves the platform."""
+"""Known secret shapes masked out of CI output before it leaves the platform, and the credentials a repository's url may carry."""
 
 import re
+from urllib.parse import urlsplit, urlunsplit
 
 MASK = "****"
 
@@ -27,3 +28,13 @@ def redact(text: str) -> str:
         text = pattern.sub(MASK, text)
 
     return LABELLED.sub(lambda m: m.group(1) + MASK, text)
+
+
+def without_credentials(url: str) -> str:
+    """`url` without the user and password of its authority; unchanged when it has none."""
+    parts = urlsplit(url)
+
+    if "@" not in parts.netloc:
+        return url
+
+    return urlunsplit(parts._replace(netloc=parts.netloc.rpartition("@")[2]))

@@ -6,6 +6,7 @@ import importlib
 import json
 import unittest
 from base64 import urlsafe_b64decode
+from pathlib import Path
 from unittest import mock
 
 from action_platform.core.context import Context
@@ -113,6 +114,41 @@ class ApiIdentityTest(GateCase):
 
         self.assertIsNone(identity.of_registry("missing"))
         self.assertIsNotNone(identity.of_registry(self.registry_id, "dev"))
+
+    def signer(self):
+        from app.services.deployments.identity import AppIdentity
+
+        return AppIdentity(
+            self.app.state.db, self.app.state.sealer, "https://ap.test"
+        ).of_registry(self.registry_id)
+
+    def prefix_of(self, token: str) -> str:
+        return claims_of(token)[PREFIX]["principal_tags"]["action-platform:prefix"][0]
+
+    def test_a_deploy_is_signed_for_its_scope_with_the_readable_prefix(self):
+        token = Context(Path("."), stage="dev", identity=self.signer()).identity_token(
+            AWS
+        )
+
+        claims = claims_of(token)
+        self.assertEqual(claims["stage"], "dev")
+        self.assertEqual(self.prefix_of(token), f"ap-{claims['organization']}-demo")
+
+    def test_a_scope_made_under_the_old_prefix_keeps_it(self):
+        from app.core.db.models import AwsLegacyPrefix
+
+        with self.app.state.db.session() as s:
+            s.add(AwsLegacyPrefix(app_id="a1", stage="prod", prefix="ap-acme-web-demo"))
+
+        signer = self.signer()
+        prod = Context(Path("."), stage="prod", identity=signer).identity_token(AWS)
+        dev = Context(Path("."), stage="dev", identity=signer).identity_token(AWS)
+
+        self.assertEqual(self.prefix_of(prod), "ap-acme-web-demo")
+        self.assertEqual(claims_of(prod)["stage"], "prod")
+        self.assertEqual(
+            self.prefix_of(dev), f"ap-{claims_of(dev)['organization']}-demo"
+        )
 
 
 if __name__ == "__main__":

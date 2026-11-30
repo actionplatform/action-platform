@@ -11,6 +11,7 @@ from app.core.db.models import (
     App,
     Organization,
     Project,
+    RegistryEntry,
 )
 from app.core.shared.clock import now
 from app.core.shared.ids import new_id, slugify
@@ -89,6 +90,15 @@ class ProjectsReads(TeamsReads):
 
     def project_of(self, app: App) -> Project | None:
         return self.db.get(Project, app.project_id)
+
+    def repository_url(self, app: App) -> str:
+        """The url the platform clones `app` from; empty when it keeps none."""
+        return (
+            self.db.scalar(
+                select(RegistryEntry.url).where(RegistryEntry.id == app.registry_id)
+            )
+            or ""
+        )
 
     def placement(
         self, registry_id: str

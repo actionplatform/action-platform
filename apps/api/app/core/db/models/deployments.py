@@ -140,3 +140,18 @@ class DeploymentEvent(Base):
     at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )
+
+
+class AwsLegacyPrefix(Base):
+    """A scope whose AWS resources were made under `ap-<org>-<project>-<app>`: its deploys keep that prefix, so nothing is made again under another name."""
+
+    __tablename__ = "aws_legacy_prefix"
+
+    app_id: Mapped[str] = mapped_column(
+        KEY, ForeignKey("app.id", ondelete="CASCADE"), primary_key=True
+    )
+    stage: Mapped[str] = mapped_column(SHORT, primary_key=True)
+    prefix: Mapped[str] = mapped_column(SHORT, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=now, server_default=func.now()
+    )

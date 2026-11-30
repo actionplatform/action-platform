@@ -12,7 +12,6 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from action_platform.core.exception import ActionPlatformError
-from action_platform.core.naming import aws_prefix
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
 from app.core.db.models import SigningKey
@@ -133,8 +132,15 @@ class IdentityIssuer:
             ],
         }
 
-    def mint(self, subject: str, audience: str, ttl: int = TTL, **claims: Any) -> str:
-        """A token for `audience`, valid `ttl` seconds, about `subject` — `org:<slug>:project:<slug>:app:<slug>` for a deploy the platform runs."""
+    def mint(
+        self,
+        subject: str,
+        audience: str,
+        ttl: int = TTL,
+        prefix: str | None = None,
+        **claims: Any,
+    ) -> str:
+        """A token for `audience`, valid `ttl` seconds, about `subject` — `org:<slug>:project:<slug>:app:<slug>` for a deploy the platform runs; an AWS one carries `prefix` as its session tag."""
         if not self.issuer:
             raise IdentityError(
                 "AP_PUBLIC_URL is not set: the issuer needs a public url"
@@ -162,7 +168,7 @@ class IdentityIssuer:
         }
 
         if audience == AWS_AUDIENCE:
-            payload.update(aws_session_tags(**claims))
+            payload.update(aws_session_tags(prefix))
 
         signing_input = ".".join(
             _b64(json.dumps(part, separators=(",", ":")).encode())
@@ -187,20 +193,9 @@ def subject_for(organization: str, project: str | None, app: str | None) -> str:
     return ":".join(parts)
 
 
-def aws_session_tags(
-    organization: str | None = None,
-    project: str | None = None,
-    app: str | None = None,
-    **_: Any,
-) -> dict[str, Any]:
-    """The session tags STS copies from a token for one app: `action-platform:prefix` = `ap-<org>-<project>-<app>` fitted by `aws_prefix`, the prefix a connected account's deploy role and boundary scope every resource by. Nothing for a token about a whole organization."""
-    if not (organization and project and app):
+def aws_session_tags(prefix: str | None) -> dict[str, Any]:
+    """The session tags STS copies from a token for one app: `action-platform:prefix`, the prefix a connected account's deploy role and boundary scope every resource by. Nothing without a prefix, as for a token about a whole organization."""
+    if not prefix:
         return {}
 
-    return {
-        AWS_TAGS: {
-            "principal_tags": {
-                "action-platform:prefix": [aws_prefix(organization, project, app)]
-            }
-        }
-    }
+    return {AWS_TAGS: {"principal_tags": {"action-platform:prefix": [prefix]}}}

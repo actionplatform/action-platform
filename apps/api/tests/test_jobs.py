@@ -379,6 +379,34 @@ class AsyncRouteTest(GateCase):
         self.assertEqual(env["AP_AWS_LAMBDA_PROXY_URL"], "https://p.test")
         self.assertEqual(env["AP_APP"], f"{ctx.organization.slug}/web/demo")
 
+    def test_a_deploy_job_carries_its_repository_without_credentials(self):
+        from app.core.db.models import RegistryEntry
+        from app.services.deployments import DeployEnv
+        from app.services.jobs.context import JobContext
+
+        registry_id = self.register()
+
+        with self.app.state.db.session() as s:
+            s.get(
+                RegistryEntry, registry_id
+            ).url = "https://x-access-token:secret@github.com/acme/demo.git"
+
+        ctx = JobContext.of(
+            {
+                "registry_id": registry_id,
+                "organization_id": self.org["id"],
+                "app_id": "a1",
+                "path": f"apps/{registry_id}/deploy",
+                "body": {},
+            },
+            self.app.state.db,
+            self.app.state.sealer,
+        )
+
+        env = DeployEnv(self.app.state.db).for_app(ctx.organization, ctx.app)
+
+        self.assertEqual(env["AP_REPOSITORY"], "https://github.com/acme/demo.git")
+
     def test_a_deploy_job_signs_tokens_about_its_app_and_stage_without_scopes(
         self,
     ):

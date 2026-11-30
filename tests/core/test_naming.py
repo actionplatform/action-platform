@@ -3,7 +3,12 @@
 import hashlib
 import unittest
 
-from action_platform.core.naming import PREFIX_MAX, aws_prefix, fit
+from action_platform.core.naming import (
+    PREFIX_MAX,
+    aws_app_prefix,
+    aws_prefix,
+    fit,
+)
 
 
 class FitTest(unittest.TestCase):
@@ -16,7 +21,9 @@ class FitTest(unittest.TestCase):
         self.assertEqual(fit("ap-acme", tail, 64), "ap-acme" + tail)
         self.assertEqual(len(fit("ap-acme", tail, 64)), 64)
 
-    def test_a_name_one_over_the_limit_is_cut_with_a_digest_of_the_full_name(self):
+    def test_a_name_one_over_the_limit_is_cut_with_a_digest_of_the_full_name(
+        self,
+    ):
         tail = "-" + "x" * (65 - len("ap-acme") - 1)
         digest = hashlib.sha256(("ap-acme" + tail).encode()).hexdigest()[:6]
 
@@ -47,6 +54,14 @@ class FitTest(unittest.TestCase):
     def test_a_head_that_leaves_no_room_for_the_digest_is_refused(self):
         with self.assertRaises(ValueError):
             fit("h" * 60, "-tail-that-overflows", 64)
+
+
+class AwsAppPrefixTest(unittest.TestCase):
+    def test_the_organization_and_the_app_are_kept_whole(self):
+        self.assertEqual(
+            aws_app_prefix("actionplatform-playground", "web-python-flask"),
+            "ap-actionplatform-playground-web-python-flask",
+        )
 
 
 class AwsPrefixTest(unittest.TestCase):

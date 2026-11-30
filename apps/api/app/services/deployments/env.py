@@ -1,8 +1,9 @@
-"""What the platform tells a deploy target that the repository need not: the app's `org/project/app` and, per plugin, the options of its one connection — `AP_APP`, `AP_<SLUG>_<KEY>` — the organization's own, or the platform's when `AP_PLATFORM_CONNECTIONS` grants it."""
+"""What the platform tells a deploy target that the repository need not: the app's `org/project/app`, its repository without credentials and, per plugin, the options of its one connection — `AP_APP`, `AP_REPOSITORY`, `AP_<SLUG>_<KEY>` — the organization's own, or the platform's when `AP_PLATFORM_CONNECTIONS` grants it."""
 
 from __future__ import annotations
 
 from action_platform.core.exception import ConfigError
+from action_platform.core.security.redact import without_credentials
 from action_platform.runtime.settings import settings
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
@@ -50,7 +51,9 @@ class DeployEnv:
             return ConnectionGuard({}, False)
 
         with self.database.session() as db:
-            project = ProjectsRepository(db).project_of(app)
+            projects = ProjectsRepository(db)
+            project = projects.project_of(app)
+            repository = without_credentials(projects.repository_url(app))
 
             if project is None or project.organization_id != organization.id:
                 raise ConfigError(
@@ -70,6 +73,9 @@ class DeployEnv:
         env = {
             "AP_APP": f"{organization.slug}/{project.slug}/{app.name}",
         }
+
+        if repository:
+            env["AP_REPOSITORY"] = repository
 
         if settings.api.public_url:
             env["AP_PUBLIC_URL"] = settings.api.public_url
