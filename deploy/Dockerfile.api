@@ -68,7 +68,7 @@ COPY --from=ruby /usr/local/lib/pkgconfig /usr/local/lib/pkgconfig
 COPY --from=ruby /usr/local/bundle /usr/local/bundle
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
- && ln -s /usr/local/lib/node_modules/corepack/dist/corepack.js /usr/local/bin/corepack \
+ && npm install --global --no-audit --no-fund corepack@0.36.0 \
  && corepack enable --install-directory /usr/local/bin pnpm yarn \
  && ldconfig
 
