@@ -74,6 +74,8 @@ apps/api/app/  (package `app`, depends on the library, never the other way round
   services/       access (Caller, Authorizer: role ∩ scope ∩ reach, JobDispatcher: async and import jobs, Planner: one /api/v1 call decided, request enrichment, AccessDirectory: the one session composition the gate and the jobs read), projects (service; apps: inventory, scaffolding, remote; organization_import: gateway, preview, the import steps and ImportDirectory — the one place that spans organization, projects and integrations; adoption: the state of each app and the `install` job that opens install pull requests for many apps), auth (AuthService: accounts, sessions, first organization, device flow, API tokens), organization (sessions: TokenMinter), workspace (disposable clones, manifest, state, app_context: an app's repository, configuration and tags for the other contexts, git_auth: credentials applied to a config and to git for one call), activity (git-flow on the clone; imports: releases, pull requests and the clone's tags through the library's providers), ci (runner of an app, imported runs; pipelines: every job of an app read live — runs, stages, logs, tests, artifacts — and the organization's queue and executors, with known secret shapes masked), releases, deployments (service, env, identity, records: every delivery of a release to a target), configuration (service, commit), integrations (hosts: one HostProvider per code host, OAuth state, access report, HostConnector, FreshCredentials: the token refresh, IntegrationsDirectory: the repositories plus the refresh on one session; plugins: the bundled ones and their per-organization options), templates (sources: which repository and the matrix view; service; published index), jobs (queue, context, registry — kind → handler, filled by the contexts —, handlers, worker), deploy (the environment a deploy job carries), identity (issuer, signer)
   schemas/        the Pydantic models behind the OpenAPI contract, one module per context (common, auth, organization, integrations, projects, organization_import, apps, activity, releases, deployments, configuration, templates, identity, jobs); routes import from the owning module
   cli/            `action-platform-api serve | worker | db` — the process entry points, the only place that composes services
+  modules/        the contexts moved out of the layers, one package per module, each with its own api/, services/, repositories/, models/, schemas/, kinds.py and jobs.py: governance (approvals, approval policies, freezes) — see [Modules](#modules)
+  shared/         what every module builds on and that holds no business rule: db (the declarative base, column types, session)
 
 ```
 
@@ -116,13 +118,38 @@ The API and the web app are one deployable each, cut into the same contexts — 
 | Service access | access on the services the bundled plugins own, mapped from members, roles and teams | `service_access.py` | `service_access/` | — (organization repository, plugin options) | `service_access.py` | — | — |
 | Identity | the platform as OIDC issuer: JWKS and the short-lived tokens the clouds trust | `identity.py` | `identity/` | — | `identity.py` | — | — |
 | Protection | git-flow enforced on the code host: the policy, each rule's state, drift events, the organization's default | `protection.py` | `protection/` | `protection/` | `protection.py` | `protection.py` | `protection/` |
-| Freezes | freeze windows, the `scope.freeze` check of a deploy, the calendar of production deploys, the organization's time zone they are read in | `freezes.py` | `freezes/` | `freezes/` | `freezes.py` | `freezes.py` | `freezes/` (Calendar, the time zone card) |
-| Approvals | approval policies per action (organization and per-project override), who they resolve to, approval requests, their decisions, events and e-mails, the sweep | `approvals.py` | `approvals/` | `approvals/` | `approvals.py` | `approvals.py` | `approvals/` (Approvals list and request page, the waiting banner of a deploy), `approval-policies/` (Policies) |
+| Freezes (module `governance`) | freeze windows, the `scope.freeze` check of a deploy, the calendar of production deploys, the organization's time zone they are read in | `modules/governance/api/freezes.py` | `modules/governance/services/freezes/` | `modules/governance/repositories/freezes/` | `modules/governance/schemas/freezes.py` | `modules/governance/models/freezes.py` | `freezes/` (Calendar, the time zone card) |
+| Approvals (module `governance`) | approval policies per action (organization and per-project override), who they resolve to, approval requests, their decisions, events and e-mails, the sweep | `modules/governance/api/approvals.py` | `modules/governance/services/approvals/` | `modules/governance/repositories/approvals/` | `modules/governance/schemas/approvals.py` | `modules/governance/models/approvals.py` | `approvals/` (Approvals list and request page, the waiting banner of a deploy), `approval-policies/` (Policies) |
 | Jobs | the queue, the worker, kind → handler | `jobs.py` | `jobs/` | — | `jobs.py` | `jobs.py` | — |
 
 Two folders are not contexts but the glue between them: `services/access` (who calls, what it targets, whether the call becomes a job — the gate's decisions) and `services/workspace` (the disposable clone every app context works on). A context reaches another only through that context's package `__init__` — `AccessDirectory`, `ImportDirectory` and `IntegrationsDirectory` are the compositions that span repositories of several contexts on one session, and they live in the context that needs them.
 
 **Rule: new code goes in the context folder of each layer.** A route in `api/routes/<context>`, its service in `services/<context>`, its data access in `repositories/<context>`, its models in `schemas/<context>.py` and `core/db/models/<context>.py`, its screen in `apps/web/features/<context>`. A new context is a new folder in every layer it touches, added to `routers` in `api/routes/__init__.py` and to the navigation in `apps/web/components/layout/nav.ts`; `.importlinter` and ESLint keep the layers and the contexts apart.
+
+## Modules
+
+The API is moving from layers-first to modules-first, one context at a time, so a module can later run as its own service ([#1559](https://github.com/actionplatform/action-platform/issues/1559)). A module is a package under `app/modules/`:
+
+```
+app/modules/<module>/
+  __init__.py     the interface: the only thing the rest of the API imports
+  api/            routes and the HTTP dependencies; its __init__ is what app.api mounts and declares
+  services/  repositories/  schemas/  models/
+  kinds.py        the job kinds it owns
+  jobs.py         what runs each of them; register_jobs() is called by the worker's handler table
+app/shared/       what every module builds on and that holds no business rule
+```
+
+Rules, enforced by `.importlinter`:
+
+1. A module imports another only through its package (`from app.modules.governance import FreezesService`), never a file inside it (`modules-independent`). The rest of the API does the same (`modules-internals`); `app.api` alone imports a module's `api` package, and only that package (`modules-http`, `modules-http-internals`); the worker's handler table alone imports its `jobs` (`modules-jobs`).
+2. Inside a module, `api | jobs → services → repositories → schemas → models` (`modules-layers`); services raise domain errors and build no SQL, routes reach no repository or model — the same contracts as the layers.
+3. `core` and `shared` import no module (`shared-below-modules`).
+4. Each table has one owning module, declared in that module's `models/`.
+5. Job kinds belong to the module that runs them.
+6. Moving a context into a module changes no route prefix, no HTTP contract and no behaviour.
+
+The interface loads each name on first access (`__getattr__` over a table of names, typed through `TYPE_CHECKING` imports), so a context the module imports can import the module back: `deployments` reads approval requests through `RequestStore` while governance's services use `deployments`.
 
 ## The API
 
@@ -181,7 +208,7 @@ The Planner (`services/access/planner.py`) is the one place the gate reads the d
 
 While a job runs, the worker captures the library's log records and every line a plugin emits (`action_platform.runtime.logging.capture`) into `job_log`, flushed every half second; `GET jobs/{id}/logs?after=` serves them and the web follows a live run by polling. Every line is masked before it is stored: the secret values the job's organization keeps on the platform (sealed plugin options, its own and the platform's, and the tokens of its code hosts, CI hosts and connected services, eight characters or longer) verbatim, then the secret shapes the CI logs mask (`action_platform.core.security.redact`). Lines are masked again by shape when they are served, so rows stored before masking are not shown raw; they leave the table with their job through the `retention_sweep`.
 
-Kinds are registered in `services/jobs/handlers.py` (`register(kind, factory, locks=...)`, `locks` naming what a job holds while it runs: `workspace` for the kinds that change the app's clone, `protection`, `security`, `deploy` for one deploy or rollout step per app and scope); the worker builds the table once with `JobServices` and claims with `SELECT … FOR UPDATE SKIP LOCKED`, highest `priority` first (user work, then scheduled work, then the sync sweep and its syncs), oldest first within one, skipping organizations that already have `--org-cap` jobs running. A job is one row: kind, status, payload (the enriched body, the organization, the app, the user, `manages`), attempts, result or error — what the Deployments history shows.
+Kinds are registered in `services/jobs/handlers.py`, and a module's in its `jobs.py`, which the handler table calls (`register(kind, factory, locks=...)`, `locks` naming what a job holds while it runs: `workspace` for the kinds that change the app's clone, `protection`, `security`, `deploy` for one deploy or rollout step per app and scope); the worker builds the table once with `JobServices` and claims with `SELECT … FOR UPDATE SKIP LOCKED`, highest `priority` first (user work, then scheduled work, then the sync sweep and its syncs), oldest first within one, skipping organizations that already have `--org-cap` jobs running. A job is one row: kind, status, payload (the enriched body, the organization, the app, the user, `manages`), attempts, result or error — what the Deployments history shows.
 
 ### A deploy, end to end
 
