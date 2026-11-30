@@ -31,7 +31,7 @@ class HostConnector:
         installation_id: str | None,
     ) -> None:
         """Trade the code for tokens, read who signed in, store the host. Raises HostConnectError with the problem to show."""
-        app = self.writes.oauth_app(provider)
+        app = self.writes.oauth_app(org.id, provider)
         host = self.providers.get(provider)
 
         if app is None:
@@ -55,7 +55,7 @@ class HostConnector:
         except ActionPlatformError as e:
             raise HostConnectError(str(e)) from e
 
-    def create_github_app(self, code: str) -> str:
+    def create_github_app(self, organization_id: str, code: str) -> str:
         """Turn a manifest code into a stored GitHub App and answer its slug. Raises HostConnectError when GitHub refuses."""
         try:
             app = self.providers.github.convert_manifest(code)
@@ -63,6 +63,7 @@ class HostConnector:
             raise HostConnectError(str(e)) from e
 
         self.writes.save_oauth_app(
+            organization_id,
             "github",
             app["client_id"],
             app["client_secret"],

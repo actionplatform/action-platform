@@ -105,7 +105,7 @@ def host_access(
     if creds is None:
         return {"ok": False, "error": "no credentials"}
 
-    github = writes.oauth_app("github")
+    github = writes.oauth_app(org.id, "github")
 
     try:
         access = providers.get(creds.kind).access(

@@ -33,7 +33,7 @@ def connections(
             schemas.ConnectionRow(
                 kind=provider.kind,
                 label=provider.label,
-                configured=writes.oauth_app(provider.kind) is not None,
+                configured=writes.oauth_app(org.id, provider.kind) is not None,
                 connected=row is not None,
                 login=row.login if row else None,
                 base_url=row.base_url if row else None,

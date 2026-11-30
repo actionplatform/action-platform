@@ -79,17 +79,27 @@ class Webhooks:
         return self._queue(delivery, host.organization_id)
 
     def receive_app(self, headers: dict[str, str], body: bytes) -> dict[str, Any]:
-        """A delivery from the platform's GitHub App: one URL for every installation, so the repository finds the apps in every organization that tracks it."""
-        secret = self.directory.app_webhook_secret("github")
+        """A delivery from an organization's GitHub App: the app id GitHub sends names the organizations that keep that app, the signature picks those whose secret it matches, and the repository finds their apps on a GitHub host."""
+        app_id = headers.get("x-github-hook-installation-target-id") or None
+        secrets = self.directory.app_webhook_secrets("github", app_id)
 
-        if not secret:
-            raise NotFound("no webhook for the GitHub App")
+        if not secrets:
+            raise NotFound("no webhook for this GitHub App")
 
-        self._verify("github", secret, headers, body)
+        signed = frozenset(
+            organization_id
+            for organization_id, secret in secrets.items()
+            if self._signed("github", secret, headers, body)
+        )
 
-        return self._queue(self._parse("github", headers, body), None)
+        if not signed:
+            raise Forbidden("webhook signature does not match")
 
-    def _queue(self, delivery: Delivery, organization_id: str | None) -> dict[str, Any]:
+        return self._queue(self._parse("github", headers, body), signed)
+
+    def _queue(
+        self, delivery: Delivery, organizations: str | frozenset[str]
+    ) -> dict[str, Any]:
         ci = delivery.event in CI_EVENTS
 
         if not (delivery.accepted or ci) or not delivery.repo:
@@ -97,7 +107,7 @@ class Webhooks:
 
         queued = []
         at = now()
-        apps = self._apps_for(organization_id, delivery.repo, delivery.kind)
+        apps = self._apps_for(organizations, delivery.repo, delivery.kind)
 
         if ci:
             AiFixWatch(self.queue.database, self.queue).delivered(
@@ -138,11 +148,21 @@ class Webhooks:
 
         return {"event": delivery.event, "repo": delivery.repo, "queued": queued}
 
-    @staticmethod
-    def _verify(kind: str, secret: str, headers: dict[str, str], body: bytes) -> None:
+    @classmethod
+    def _verify(
+        cls, kind: str, secret: str, headers: dict[str, str], body: bytes
+    ) -> None:
         if not secret:
             raise Forbidden("this host has no webhook secret; set one in Settings")
 
+        if kind not in ("github", "gitlab", "bitbucket"):
+            raise Forbidden("this host kind does not deliver webhooks")
+
+        if not cls._signed(kind, secret, headers, body):
+            raise Forbidden("webhook signature does not match")
+
+    @staticmethod
+    def _signed(kind: str, secret: str, headers: dict[str, str], body: bytes) -> bool:
         if kind == "github":
             given = headers.get("x-hub-signature-256", "")
             expected = (
@@ -157,10 +177,9 @@ class Webhooks:
                 "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
             )
         else:
-            raise Forbidden("this host kind does not deliver webhooks")
+            return False
 
-        if not given or not hmac.compare_digest(given, expected):
-            raise Forbidden("webhook signature does not match")
+        return bool(given) and hmac.compare_digest(given, expected)
 
     @staticmethod
     def _parse(kind: str, headers: dict[str, str], body: bytes) -> Delivery:
@@ -187,8 +206,9 @@ class Webhooks:
         return Delivery(kind, event, repo, event in BITBUCKET_EVENTS)
 
     def _apps_for(
-        self, organization_id: str | None, repo: str, kind: str
+        self, organizations: str | frozenset[str], repo: str, kind: str
     ) -> list[tuple[App, str]]:
+        """The apps of `repo`: in the host's organization (a str), or on a host of `kind` in any of `organizations`."""
         wanted = repo.lower().removesuffix(".git")
         matches = []
 
@@ -205,10 +225,12 @@ class Webhooks:
 
             app, project = pair
 
-            if organization_id is not None:
-                if project.organization_id == organization_id:
-                    matches.append((app, organization_id))
-            elif self._hosted_on(app, kind):
+            if isinstance(organizations, str):
+                if project.organization_id == organizations:
+                    matches.append((app, organizations))
+            elif project.organization_id in organizations and self._hosted_on(
+                app, kind
+            ):
                 matches.append((app, project.organization_id))
 
         return matches

@@ -35,7 +35,7 @@ def oauth_start(
         raise HTTPException(404, "unknown provider")
 
     allowed(caller, org, "org.manage")
-    app = writes.oauth_app(provider)
+    app = writes.oauth_app(org.id, provider)
     label = (
         services.get(provider).label
         if provider in services

@@ -126,10 +126,12 @@ class GithubProvider(HostProvider):
 
         return str(user["id"]) if user.get("id") is not None else None
 
-    def manifest(self, origin: str, host: str, return_to: str) -> dict[str, Any]:
-        """The GitHub App manifest the setup wizard sends to GitHub."""
+    def manifest(
+        self, origin: str, host: str, return_to: str, organization: str
+    ) -> dict[str, Any]:
+        """The GitHub App manifest an organization sends to GitHub: one app per organization, named after it."""
         return {
-            "name": f"Action Platform ({host})"[:34],
+            "name": f"AP {organization} ({host})"[:34],
             "url": origin,
             "redirect_url": f"{origin}/api/oauth/github/manifest/callback",
             "callback_urls": [self.callback_url(origin)],

@@ -70,7 +70,11 @@ class GitHubConnection:
             host = hosts[0]
             owner, url = host.default_owner, host.base_url
             creds = reads.credentials_for(self.organization_id, host.id)
-            app = reads.oauth_app(KIND) if host.auth_kind == "oauth" else None
+            app = (
+                reads.oauth_app(self.organization_id, KIND)
+                if host.auth_kind == "oauth"
+                else None
+            )
             s.commit()
 
         if creds is None:

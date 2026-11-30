@@ -217,8 +217,10 @@ class ProtectionService:
             creds = HostCredentials(directory).for_app(organization_id, app)
             enforced = spec.resolved(ProtectionStore(db).default(organization_id))
             github = creds is not None and creds.kind == "github"
-            key = directory.app_key("github") if github else None
-            oauth = github and directory.oauth_app("github") is not None
+            key = directory.app_key(organization_id, "github") if github else None
+            oauth = (
+                github and directory.oauth_app(organization_id, "github") is not None
+            )
             ci_host = (
                 directory.ci_host(organization_id, app.ci_host_id)
                 if app.ci_host_id
