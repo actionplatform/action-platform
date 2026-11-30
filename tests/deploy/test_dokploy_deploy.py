@@ -2,6 +2,7 @@
 
 import importlib.util
 import io
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -9,6 +10,7 @@ from unittest import mock
 SCRIPT = Path(__file__).resolve().parents[2] / "deploy" / "dokploy" / "deploy.py"
 SPEC = importlib.util.spec_from_file_location("dokploy_deploy", SCRIPT)
 deploy = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = deploy
 SPEC.loader.exec_module(deploy)
 
 COMPOSE = (
@@ -23,16 +25,22 @@ ENV = (
 )
 
 
+DEPLOYED = COMPOSE.replace(
+    "${AP_IMAGE_WEB}\n", "${AP_IMAGE_WEB}\n    pull_policy: always\n"
+)
+
+
 def service(**overrides):
     current = {
         "composeId": "c1",
         "sourceType": "git",
-        "customGitUrl": "https://github.com/o/r.git",
+        "customGitUrl": "git@github.com:actionplatform/action-platform.git",
         "customGitBranch": "master",
         "composePath": "deploy/docker-compose.dokploy.yml",
         "composeFile": "",
         "env": ENV,
         "domains": [{"host": "example.com", "serviceName": "ap-web"}],
+        "deployments": [{"deploymentId": "d0", "status": "done", "createdAt": "1"}],
     }
     current.update(overrides)
 
@@ -40,29 +48,50 @@ def service(**overrides):
 
 
 class Fake:
-    def __init__(self, current):
+    def __init__(self, current, status="done"):
         self.current = current
+        self.status = status
         self.calls = []
 
     def call(self, route, body=None):
         self.calls.append((route.split("?")[0], body))
 
-        return self.current if route.startswith("compose.one") else None
+        if not route.startswith("compose.one"):
+            return None
+
+        if "compose.deploy" not in [r for r, _ in self.calls]:
+            return self.current
+
+        finished = {
+            "deploymentId": "d1",
+            "status": self.status,
+            "createdAt": "2",
+            "logPath": "/logs/d1.log",
+        }
+
+        return {**self.current, "deployments": [*self.current["deployments"], finished]}
 
 
 class DeployTest(unittest.TestCase):
-    def run_main(self, current, *args, compose=COMPOSE):
-        fake = Fake(current)
+    def run_main(self, current, *args, compose=COMPOSE, status="done"):
+        fake = Fake(current, status)
         out, err = io.StringIO(), io.StringIO()
+
+        def tracked(source, ref):
+            return DEPLOYED if ref == "master" else compose
 
         with (
             mock.patch.object(deploy, "Dokploy", return_value=fake),
             mock.patch.object(deploy, "api_key", return_value="k"),
             mock.patch.object(deploy, "fetch_compose", return_value=compose) as fetch,
+            mock.patch.object(deploy, "fetch_tracked", side_effect=tracked) as git,
+            mock.patch.object(deploy.time, "sleep"),
             mock.patch("sys.stdout", out),
             mock.patch("sys.stderr", err),
         ):
             code = deploy.main(["--host", "h", "--compose-id", "c1", *args])
+
+        self.fetch_tracked = git
 
         return code, fake.calls, fetch, out.getvalue() + err.getvalue()
 
@@ -84,34 +113,106 @@ class DeployTest(unittest.TestCase):
         )
         self.assertIn("AP_IMAGE_WEB=actionplatformio/action-platform-web:2.0.0\n", env)
 
-    def test_dry_run_reads_the_release_compose_and_changes_nothing(self):
+    def test_dry_run_compares_the_compose_at_the_ref_and_at_the_tag(self):
         code, calls, fetch, output = self.run_main(service(), "--api", "0.62.0")
 
         self.assertEqual(code, 0)
         self.assertEqual([route for route, _ in calls], ["compose.one"])
         fetch.assert_called_once_with(deploy.REPO, "0.62.0")
-        self.assertIn("raw docker-compose.dokploy.yml of api/v0.62.0", output)
+        self.assertEqual(
+            [c.args[1] for c in self.fetch_tracked.call_args_list],
+            ["master", "api/v0.62.0"],
+        )
+        self.assertIn(
+            "@master:deploy/docker-compose.dokploy.yml → git actionplatform/action-platform"
+            "@api/v0.62.0:deploy/docker-compose.dokploy.yml",
+            output,
+        )
+        self.assertIn("-    pull_policy: always", output)
 
-    def test_apply_writes_the_compose_and_the_pins_together_then_deploys(self):
-        code, calls, _, _ = self.run_main(
+    def test_git_source_moves_its_ref_to_the_tag_with_the_pins_then_deploys(self):
+        code, calls, _, output = self.run_main(
             service(), "--api", "0.62.0", "--web", "0.55.0", "--apply"
         )
 
-        self.assertEqual(code, 0)
+        self.assertEqual(code, 0, output)
         self.assertEqual(
             [route for route, _ in calls],
-            ["compose.one", "compose.update", "compose.deploy"],
+            ["compose.one", "compose.update", "compose.deploy", "compose.one"],
         )
         update = calls[1][1]
-        self.assertEqual(update["sourceType"], "raw")
-        self.assertEqual(update["composeFile"], COMPOSE)
+        self.assertEqual(update["customGitBranch"], "api/v0.62.0")
+        self.assertNotIn("sourceType", update)
+        self.assertNotIn("composeFile", update)
         self.assertFalse(update["autoDeploy"])
         self.assertIn(
             "AP_IMAGE_API=actionplatformio/action-platform-api:0.62.0", update["env"]
         )
         self.assertIn(
+            "AP_IMAGE_WORKER=actionplatformio/action-platform-worker:0.62.0",
+            update["env"],
+        )
+        self.assertIn(
             "AP_IMAGE_WEB=actionplatformio/action-platform-web:0.55.0", update["env"]
         )
+        self.assertIn("deployed: api 0.62.0, web 0.55.0", output)
+
+    def test_github_source_moves_its_branch_field(self):
+        current = service(
+            sourceType="github",
+            owner="actionplatform",
+            repository="action-platform",
+            branch="master",
+        )
+        code, calls, _, _ = self.run_main(current, "--api", "0.62.0", "--apply")
+
+        self.assertEqual(code, 0)
+        self.assertEqual(calls[1][1]["branch"], "api/v0.62.0")
+
+    def test_raw_source_gets_the_release_compose_with_the_pins(self):
+        current = service(sourceType="raw", composeFile=COMPOSE)
+        code, calls, fetch, _ = self.run_main(current, "--api", "0.62.0", "--apply")
+
+        self.assertEqual(code, 0)
+        self.fetch_tracked.assert_not_called()
+        update = calls[1][1]
+        self.assertEqual(update["sourceType"], "raw")
+        self.assertEqual(update["composeFile"], COMPOSE)
+        self.assertFalse(update["autoDeploy"])
+
+    def test_a_failed_deploy_names_its_log(self):
+        code, _, _, output = self.run_main(service(), "--apply", status="error")
+
+        self.assertEqual(code, 1)
+        self.assertIn("/logs/d1.log", output)
+
+    def test_a_deploy_that_does_not_finish_in_time_fails(self):
+        code, _, _, output = self.run_main(service(), "--apply", "--timeout", "0")
+
+        self.assertEqual(code, 1)
+        self.assertIn("did not finish in 0s", output)
+
+    def test_refuses_a_git_source_of_another_repository(self):
+        current = service(customGitUrl="https://github.com/acme/fork.git")
+        code, calls, _, output = self.run_main(current, "--apply")
+
+        self.assertEqual(code, 1)
+        self.assertEqual([route for route, _ in calls], ["compose.one"])
+        self.assertIn("acme/fork", output)
+
+    def test_refuses_a_source_it_cannot_pin(self):
+        code, _, _, output = self.run_main(service(sourceType="gitlab"), "--apply")
+
+        self.assertEqual(code, 1)
+        self.assertIn("'gitlab' is not supported", output)
+
+    def test_reads_the_repository_of_ssh_and_https_urls(self):
+        for url in (
+            "git@github.com:actionplatform/action-platform.git",
+            "https://github.com/actionplatform/action-platform",
+            "ssh://git@github.com/actionplatform/action-platform.git/",
+        ):
+            self.assertEqual(deploy.repo_of_url(url), "actionplatform/action-platform")
 
     def test_defaults_to_the_versions_pinned_now(self):
         _, _, fetch, _ = self.run_main(service())
@@ -148,7 +249,13 @@ class DeployTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(
             [route for route, _ in calls],
-            ["compose.one", "compose.stop", "compose.update", "compose.deploy"],
+            [
+                "compose.one",
+                "compose.stop",
+                "compose.update",
+                "compose.deploy",
+                "compose.one",
+            ],
         )
 
 
