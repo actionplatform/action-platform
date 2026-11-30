@@ -1,7 +1,14 @@
+from importlib import import_module
+
 from alembic import context
 from sqlalchemy import engine_from_config, pool
 
 from app.core.db.models import Base
+
+MODULES = ("governance",)
+
+for module in MODULES:
+    import_module(f"app.modules.{module}.models")
 
 config = context.config
 target_metadata = Base.metadata

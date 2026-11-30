@@ -6,6 +6,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
+from action_platform.core.exception import ActionPlatformError
 from app.core.db import DbSession
 from app.core.db.database import Database
 from app.core.db.models import Job
@@ -601,3 +602,11 @@ def _waiting(raw: str | None, reason: str | None, moment: datetime) -> str:
         payload.pop("waiting", None)
 
     return json.dumps(payload)
+
+
+def retried(error: Exception, payload: dict[str, Any]) -> bool:
+    """The worker runs the job again: an unexpected error with attempts left, not a refusal."""
+    if isinstance(error, ActionPlatformError):
+        return False
+
+    return int(payload.get("attempt") or MAX_ATTEMPTS) < MAX_ATTEMPTS

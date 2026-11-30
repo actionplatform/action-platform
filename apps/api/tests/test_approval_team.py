@@ -268,7 +268,7 @@ class TeamNoticeTest(TeamCase):
         outbox = Outbox()
         self.setenv("AP_PUBLIC_URL", "https://ap.example.com")
         self.patch(
-            "app.services.approvals.notices.mailer_from_env",
+            "app.modules.governance.services.approvals.notices.mailer_from_env",
             value=lambda env: outbox,
         )
         self.policy("team_membership")

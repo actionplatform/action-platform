@@ -6,7 +6,7 @@ import json
 import unittest
 from datetime import date, datetime
 
-from app.services.freezes.calendar import grid, month_of
+from app.modules.governance.services.freezes.calendar import grid, month_of
 from tests.roles import ROLES, RoleCase
 
 try:
@@ -106,7 +106,7 @@ class CalendarCase(RoleCase):
     def freeze(
         self, enabled: bool = True, project_id: str | None = None, **values
     ) -> None:
-        from app.core.db.models import Freeze
+        from app.modules.governance.models import Freeze
 
         with self.app.state.db.session() as s:
             s.add(

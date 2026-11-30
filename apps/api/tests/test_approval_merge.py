@@ -154,7 +154,7 @@ class HeldMergeTest(MergeCase):
 
         self.assertNotIn("approval", res.json())
         self.work()
-        from app.core.db.models import ApprovalRequest
+        from app.modules.governance.models import ApprovalRequest
 
         with self.app.state.db.session() as s:
             row = s.query(ApprovalRequest).one()

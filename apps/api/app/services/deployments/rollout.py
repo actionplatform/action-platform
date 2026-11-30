@@ -27,7 +27,7 @@ from app.core.db.database import Database
 from app.core.db.models import Deployment, DeploymentStep
 from app.core.errors import Conflict, Invalid, NotFound
 from app.core.shared.clock import now
-from app.repositories.approvals import RequestStore
+from app.modules.governance import RequestStore
 from app.repositories.deployments import (
     DeploymentHistory,
     RolloutStore,

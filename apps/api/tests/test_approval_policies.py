@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import unittest
 
-from app.services.approvals import Person, Rule, eligible, may_decide, resolve
+from app.modules.governance.services.approvals import (
+    Person,
+    Rule,
+    eligible,
+    may_decide,
+    resolve,
+)
 from tests.roles import MANAGERS, ROLES, RoleCase
 
 try:

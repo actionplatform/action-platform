@@ -148,7 +148,7 @@ class ApprovalCase(RoleCase):
 
     def policy(self, action: str, project: str | None = None, **row) -> None:
         from app.core.db.models import Project
-        from app.services.approvals import PolicyService
+        from app.modules.governance.services.approvals import PolicyService
 
         rules = {
             "email_approvers": True,
@@ -246,7 +246,8 @@ class ApprovalCase(RoleCase):
     def clear(self) -> None:
         from sqlalchemy import delete
 
-        from app.core.db.models import ApprovalRequest, Deployment, Job
+        from app.core.db.models import Deployment, Job
+        from app.modules.governance.models import ApprovalRequest
 
         with self.app.state.db.session() as s:
             s.execute(delete(ApprovalRequest))
@@ -307,7 +308,7 @@ class PolicyDecidesTest(ApprovalCase):
         self.assertNotIn("approval", self.deploy().json())
 
     def test_a_dry_run_never_opens_a_request(self):
-        from app.core.db.models import ApprovalRequest
+        from app.modules.governance.models import ApprovalRequest
 
         self.policy("deploy_high_medium")
         self.deploy(dry_run=True)
@@ -559,8 +560,8 @@ class OutcomeTest(ApprovalCase):
         self.assertEqual(self.request(id)["status"], "cancelled")
 
     def test_an_expired_request_runs_nothing(self):
-        from app.core.db.models import ApprovalRequest
         from app.core.shared.clock import now
+        from app.modules.governance.models import ApprovalRequest
 
         self.policy("deploy_high_medium")
         id = self.requested()
@@ -574,7 +575,7 @@ class OutcomeTest(ApprovalCase):
         self.assertEqual(self.deployment()["status"], "aborted")
 
     def test_the_default_expiry_follows_the_criticality(self):
-        from app.core.db.models import ApprovalRequest
+        from app.modules.governance.models import ApprovalRequest
 
         self.policy("deploy_high_medium")
         self.policy("deploy_test_low")
@@ -625,7 +626,8 @@ class ChangeCancelsTest(ApprovalCase):
         self.assertCancelled("a new release")
 
     def test_a_new_commit_cancels_it(self):
-        from app.core.db.models import ApprovalRequest, AppSnapshot
+        from app.core.db.models import AppSnapshot
+        from app.modules.governance.models import ApprovalRequest
 
         with self.app.state.db.session() as s:
             row = s.get(ApprovalRequest, self.id)
@@ -645,7 +647,7 @@ class ChangeCancelsTest(ApprovalCase):
         self.assertCancelled("readiness")
 
     def test_a_readiness_that_finishes_after_it_opened_does_not(self):
-        from app.core.db.models import ApprovalRequest
+        from app.modules.governance.models import ApprovalRequest
 
         with self.app.state.db.session() as s:
             row = s.get(ApprovalRequest, self.id)
@@ -658,8 +660,9 @@ class ChangeCancelsTest(ApprovalCase):
 
 class FreezeTest(ApprovalCase):
     def test_a_hotfix_during_a_freeze_opens_a_request_from_the_policy(self):
-        from app.core.db.models import Freeze, Release
+        from app.core.db.models import Release
         from app.core.shared.clock import now
+        from app.modules.governance.models import Freeze
 
         with self.app.state.db.session() as s:
             s.get(Release, self.release_id).shape = "hotfix"

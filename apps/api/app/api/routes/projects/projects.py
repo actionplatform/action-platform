@@ -4,9 +4,7 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 
 from app.api.dependencies import (
-    HELD,
     CallerDep,
-    HeldChangesDep,
     LegacyOrganizationQuery,
     OrganizationHeader,
     OrgDep,
@@ -20,10 +18,9 @@ from app.api.dependencies import (
     permitted,
     project_of,
     requested_org,
-    requester,
     required_org,
-    waiting,
 )
+from app.modules.governance.api import HELD, HeldChangesDep, requester, waiting
 from app.schemas import common, projects as schemas
 from app.schemas.briefs import BriefView
 from app.schemas.common import Page, answered

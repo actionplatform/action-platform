@@ -6,10 +6,8 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from app.api.dependencies import (
-    HELD,
     CallerDep,
     DbDep,
-    HeldChangesDep,
     OrgDep,
     ProjectDirectoryDep,
     ProtectionDep,
@@ -18,9 +16,8 @@ from app.api.dependencies import (
     app_of,
     permitted,
     project_of,
-    requester,
-    waiting,
 )
+from app.modules.governance.api import HELD, HeldChangesDep, requester, waiting
 from app.schemas import protection as schemas
 from app.services.jobs.kinds import Kind
 from app.services.protection.sweep import reconcile_payload

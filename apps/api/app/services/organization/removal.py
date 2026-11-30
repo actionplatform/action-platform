@@ -6,6 +6,7 @@ from app.core.auth.crypto import Sealer
 from app.core.db import DbSession
 from app.core.db.models import Organization
 from app.core.errors import Forbidden, Invalid
+from app.modules.governance import FreezesService
 from app.repositories.organization.removal import OrganizationRows
 from app.repositories.workspace.registry import Registry
 from app.schemas.refs import OrganizationRef
@@ -52,6 +53,7 @@ class OrganizationRemoval:
             removed.extend(registry_ids)
             deleted.extend(repos)
 
+        FreezesService(self.db).forget(organization.id)
         OrganizationRows(self.db).forget(organization.id)
         row = self.db.get(Organization, organization.id)
 

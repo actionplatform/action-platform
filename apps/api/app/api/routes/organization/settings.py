@@ -11,7 +11,8 @@ from app.api.dependencies import (
     allowed,
 )
 from app.core.errors import NotFound
-from app.schemas import back_merge, common, freezes, organization as schemas
+from app.modules.governance import TimezoneSetting
+from app.schemas import back_merge, common, organization as schemas
 from app.services.access.job_dispatcher import JobDispatcher
 from app.services.organization.naming import OrganizationNaming
 
@@ -82,23 +83,21 @@ def timezone(
     org: OrgDep,
     caller: CallerDep,
     writes: OrganizationDirectoryDep,
-) -> freezes.TimezoneSetting:
-    return freezes.TimezoneSetting(timezone=writes.timezone_of(org.id))
+) -> TimezoneSetting:
+    return TimezoneSetting(timezone=writes.timezone_of(org.id))
 
 
 @router.put("/settings/timezone")
 def set_timezone(
-    body: freezes.TimezoneSetting,
+    body: TimezoneSetting,
     org: OrgDep,
     caller: CallerDep,
     writes: OrganizationDirectoryDep,
-) -> freezes.TimezoneSetting:
+) -> TimezoneSetting:
     """The IANA zone freeze windows and the calendar are read in (`UTC` until set). Changing it keeps every freeze at its wall-clock hours."""
     allowed(caller, org, "org.manage")
 
-    return freezes.TimezoneSetting(
-        timezone=writes.change_timezone(org.id, body.timezone)
-    )
+    return TimezoneSetting(timezone=writes.change_timezone(org.id, body.timezone))
 
 
 @router.delete(

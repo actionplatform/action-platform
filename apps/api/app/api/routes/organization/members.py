@@ -5,22 +5,19 @@ from fastapi.responses import JSONResponse
 
 from action_platform.core.access import ORG_ROLES, ROLE_LABELS, TEAM_ROLES
 from app.api.dependencies import (
-    HELD,
     CallerDep,
-    HeldChangesDep,
     LegacyOrganizationQuery,
     OrganizationDirectoryDep,
     OrganizationHeader,
     OrgDep,
     allowed,
     manageable,
-    requester,
     required_org,
     team_managed,
     team_role,
-    waiting,
 )
 from app.core.errors import Forbidden, Invalid
+from app.modules.governance.api import HELD, HeldChangesDep, requester, waiting
 from app.schemas import common, organization as schemas
 from app.schemas.common import Page, answered, paged
 from app.services.organization.emails import EmailReach

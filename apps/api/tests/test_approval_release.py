@@ -94,7 +94,7 @@ class HeldReleaseTest(ReleaseCase):
         self.assertNotIn("approval", res.json())
 
     def test_a_dry_run_opens_no_request(self):
-        from app.core.db.models import ApprovalRequest
+        from app.modules.governance.models import ApprovalRequest
 
         self.policy("release")
         self.release(dry_run=True)
