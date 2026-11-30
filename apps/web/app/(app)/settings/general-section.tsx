@@ -2,7 +2,7 @@ import { api } from "@/lib/api";
 import { v1 } from "@/lib/v1";
 import { gitAuthorOf } from "@/lib/org-settings";
 import { requireOrg } from "@/lib/session";
-import { DeleteOrganizationCard, GitflowCard, IdentityCard, OrganizationCard } from "@/features/organization";
+import { DeleteOrganizationCard, GitflowCard, IdentityCard, LeaveOrganizationCard, OrganizationCard } from "@/features/organization";
 import { AiSettingsCard } from "@/features/ai";
 import { ChangeFlowCard } from "@/features/configuration";
 import { ProtectionDefaultCard } from "@/features/protection";
@@ -13,14 +13,16 @@ import { protectionDefaultOf } from "@/lib/protection";
 export async function GeneralSection() {
   const { session, org } = await requireOrg();
   const canManage = !!session.grants["org.manage"];
-  const [author, projects, zone] = await Promise.all([gitAuthorOf(), v1.projects(org.id).catch(() => []), v1.timezone().then((z) => z.timezone).catch(() => null)]);
+  const isOwner = session.role === "owner";
+  const [author, projects, zone, owners] = await Promise.all([gitAuthorOf(), v1.projects(org.id).catch(() => []), v1.timezone().then((z) => z.timezone).catch(() => null), isOwner ? v1.members().then((m) => m.filter((x) => x.role === "owner").length).catch(() => 1) : Promise.resolve(0)]);
 
   return (
     <div className="space-y-5">
       <OrganizationCard name={org.name} slug={org.slug} role={session.role ?? ""} canManage={canManage} />
       <IdentityCard author={author} canManage={canManage} />
       <TimezoneCard initial={zone} canManage={canManage} />
-      <DeleteOrganizationCard slug={org.slug} name={org.name} isOwner={session.role === "owner"} projects={projects.length} apps={projects.reduce((n, p) => n + (p.apps?.length ?? 0), 0)} />
+      <LeaveOrganizationCard name={org.name} lastOwner={isOwner && owners <= 1} />
+      <DeleteOrganizationCard slug={org.slug} name={org.name} isOwner={isOwner} projects={projects.length} apps={projects.reduce((n, p) => n + (p.apps?.length ?? 0), 0)} />
     </div>
   );
 }
