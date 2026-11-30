@@ -43,4 +43,4 @@ The organization's time zone (`GET`/`PUT /api/v1/settings/timezone`) takes `org.
 - **freezes**: the bands of each enabled freeze on each day: `starts` (`from 18:00`), `ends` (`until 08:00`), or neither (`all day`); with `app`, only the freezes that would hold that app;
 - **held**: how many of the day's deploys an enabled freeze would have held, by the scope's criticality and the app, at the moment each one started.
 
-The API shapes are in [API](use_api.md).
+The API shapes are in [API](use_api.md); the page is [Calendar](use_web.md#calendar).

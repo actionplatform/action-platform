@@ -6,18 +6,20 @@ import { DeleteOrganizationCard, GitflowCard, IdentityCard, OrganizationCard } f
 import { AiSettingsCard } from "@/features/ai";
 import { ChangeFlowCard } from "@/features/configuration";
 import { ProtectionDefaultCard } from "@/features/protection";
+import { TimezoneCard } from "@/features/freezes";
 import { BackMergeModeCard } from "@/features/activity";
 import { protectionDefaultOf } from "@/lib/protection";
 
 export async function GeneralSection() {
   const { session, org } = await requireOrg();
   const canManage = !!session.grants["org.manage"];
-  const [author, projects] = await Promise.all([gitAuthorOf(), v1.projects(org.id).catch(() => [])]);
+  const [author, projects, zone] = await Promise.all([gitAuthorOf(), v1.projects(org.id).catch(() => []), v1.timezone().then((z) => z.timezone).catch(() => null)]);
 
   return (
     <div className="space-y-5">
       <OrganizationCard name={org.name} slug={org.slug} role={session.role ?? ""} canManage={canManage} />
       <IdentityCard author={author} canManage={canManage} />
+      <TimezoneCard initial={zone} canManage={canManage} />
       <DeleteOrganizationCard slug={org.slug} name={org.name} isOwner={session.role === "owner"} projects={projects.length} apps={projects.reduce((n, p) => n + (p.apps?.length ?? 0), 0)} />
     </div>
   );

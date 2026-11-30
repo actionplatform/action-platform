@@ -240,6 +240,15 @@ The preview starts with what the host cannot provide (the emails, the teams) so 
 
 Repositories already on the platform cannot be picked twice. On GitHub, teams and people need the GitHub App permission *Organization › Members (read)* or the `read:org` scope; the page says so when GitHub refuses. The import runs in the background and ends with what was created: projects, apps, teams, who joined, who was invited by email and by login, the teams waiting for each invitee, and what was skipped with the reason. When the repositories went into one project, **Open install pull requests for N repositories** leads to that project's [Adoption](#adoption); otherwise each imported project has its own.
 
+## Calendar
+
+Under **Governance** in the sidebar. A month, Monday first, in the organization's time zone (Settings → General → **Time zone**), with previous, next and **Today**:
+
+- **Deploys**: a bar per app on each day with the number of production deploys that day (scopes of criticality high or critical), from the deployment records of the projects you reach; the chips above the grid filter to one app.
+- **Freezes**: a red band per freeze on each day it covers — `from 18:00`, `all day`, `until 08:00`. A day whose deploys ran inside a freeze that is on now carries an alert icon.
+- **Day panel**: click a day for the freezes on it, how many of its deploys a freeze would have held, and the deploys per app with the count and the last version.
+- **Freezes list**: each freeze with when it holds and what it reaches, and a switch to turn it on or off. **New freeze** opens the form beside the month (name, from, to, once or every week, scope criticalities, apps, and every project or one project). An organization-wide freeze takes owner or admin; a project's freeze takes owner, admin or the maintainer of the team that owns it; everyone else reads. See [freezes](concept_freezes.md).
+
 ## Team
 
 Four pages — on a phone, four tabs: Members, Teams, Access, Sessions.
@@ -319,6 +328,8 @@ Two tabs: **General** and **Git rules**.
 ### General
 
 The organization's name, slug and your role, the commit identity and the delete card.
+
+**Time zone**: the zone freeze windows and the Calendar are read in (`UTC` until set; owners and admins change it). Freezes keep their wall-clock hours when it changes.
 
 Name and email the platform commits with on its clone (releases, configuration), chosen in Setup and editable here. Stored per organization; every commit the platform makes carries it.
 

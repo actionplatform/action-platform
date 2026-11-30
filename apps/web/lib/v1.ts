@@ -3,6 +3,7 @@ import { serviceAccess } from "./api/access";
 import { ai } from "./api/ai";
 import { aiFix } from "./api/ai-fix";
 import { changeRuns } from "./api/change-runs";
+import { freezes } from "./api/freezes";
 import { instance } from "./api/instance";
 import { integrations } from "./api/integrations";
 import { jobs } from "./api/jobs";
@@ -51,6 +52,12 @@ export type ChangeMode = Schemas["ChangeFlowSetting"]["mode"];
 export type RuntimeRow = Schemas["RuntimeView"];
 export type RuntimeOptionRow = Schemas["RuntimeOption"];
 export type RuntimeState = Schemas["RuntimeView"]["status"];
+export type FreezeRow = Schemas["FreezeView"];
+export type FreezeList = Schemas["Freezes"];
+export type FreezeRequest = Schemas["FreezeRequest"];
+export type CalendarMonth = Schemas["Calendar"];
+export type CalendarDay = Schemas["CalendarDay"];
+export type CalendarBand = Schemas["CalendarBand"];
 
 export type AccessAudit = Schemas["Audit"];
 export type ServiceAuditRow = Schemas["ServiceAudit"];
@@ -58,4 +65,4 @@ export type AccessWho = Schemas["Who"];
 export type AccessPlan = Schemas["Plan"];
 export type AccessChange = Schemas["Change"];
 
-export const v1 = { ...ai, ...aiFix, ...changeRuns, ...organization, ...projects, ...integrations, ...instance, ...jobs, ...serviceAccess, ...rollout, ...runtime };
+export const v1 = { ...ai, ...aiFix, ...changeRuns, ...freezes, ...organization, ...projects, ...integrations, ...instance, ...jobs, ...serviceAccess, ...rollout, ...runtime };

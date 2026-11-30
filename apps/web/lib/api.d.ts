@@ -671,6 +671,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/timezone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["timezone_api_v1_settings_timezone_get"];
+        put: operations["set_timezone_api_v1_settings_timezone_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations/{organization_id}": {
         parameters: {
             query?: never;
@@ -2895,6 +2911,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/freezes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_freezes_api_v1_freezes_get"];
+        put?: never;
+        post: operations["create_freeze_api_v1_freezes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/freezes/{freeze_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_freeze_api_v1_freezes__freeze_id__delete"];
+        options?: never;
+        head?: never;
+        patch: operations["change_freeze_api_v1_freezes__freeze_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["calendar_api_v1_calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/security": {
         parameters: {
             query?: never;
@@ -4288,6 +4352,40 @@ export interface components {
             user_agent?: string | null;
             current: boolean;
         };
+        Calendar: {
+            month: string;
+            timezone: string;
+            today: string;
+            apps: components["schemas"]["CalendarApp"][];
+            days: components["schemas"]["CalendarDay"][];
+            freezes: components["schemas"]["FreezeView"][];
+        };
+        CalendarApp: {
+            id: string;
+            name: string;
+            project_id: string;
+        };
+        CalendarBand: {
+            freeze_id: string;
+            name: string;
+            starts: string | null;
+            ends: string | null;
+        };
+        CalendarDay: {
+            date: string;
+            in_month: boolean;
+            deploys: components["schemas"]["CalendarDeploys"][];
+            freezes: components["schemas"]["CalendarBand"][];
+            held: number;
+        };
+        CalendarDeploys: {
+            app_id: string;
+            app: string;
+            project_id: string;
+            count: number;
+            last_version: string;
+            last_at: string;
+        };
         Change: {
             action: "add" | "change" | "remove";
             service: string;
@@ -4870,6 +4968,45 @@ export interface components {
         };
         ForgotPasswordRequest: {
             email: string;
+        };
+        FreezeChange: {
+            name?: string | null;
+            starts_at?: string | null;
+            ends_at?: string | null;
+            repeat?: ("none" | "weekly") | null;
+            criticalities?: ("test" | "low" | "medium" | "high" | "critical")[] | null;
+            app_ids?: string[] | null;
+            enabled?: boolean | null;
+        };
+        FreezeRequest: {
+            name: string;
+            starts_at: string;
+            ends_at: string;
+            repeat: "none" | "weekly";
+            criticalities?: ("test" | "low" | "medium" | "high" | "critical")[];
+            app_ids: string[];
+            project_id?: string | null;
+            enabled: boolean;
+        };
+        FreezeView: {
+            id: string;
+            name: string;
+            starts_at: string;
+            ends_at: string;
+            repeat: "none" | "weekly";
+            criticalities: string[];
+            app_ids: string[];
+            project_id: string | null;
+            enabled: boolean;
+            can_edit: boolean;
+            created_at: string;
+            updated_at: string;
+        };
+        Freezes: {
+            timezone: string;
+            items: components["schemas"]["FreezeView"][];
+            can_create_organization: boolean;
+            manageable_projects: string[];
         };
         GitAuthor: {
             name: string;
@@ -6398,6 +6535,9 @@ export interface components {
             pull_requests: components["schemas"]["PullRequestRow"][];
             ci_runs: components["schemas"]["CiRunRow"][];
             deployments: components["schemas"]["DeploymentRow"][];
+        };
+        TimezoneSetting: {
+            timezone: string;
         };
         TokenClaimsOut: {
             id: string;
@@ -8129,6 +8269,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackMergeSetting"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    timezone_api_v1_settings_timezone_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimezoneSetting"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_timezone_api_v1_settings_timezone_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimezoneSetting"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimezoneSetting"];
                 };
             };
             422: {
@@ -13593,6 +13795,164 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProtectionDefault"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_freezes_api_v1_freezes_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Freezes"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_freeze_api_v1_freezes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreezeRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreezeView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_freeze_api_v1_freezes__freeze_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                freeze_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_freeze_api_v1_freezes__freeze_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                freeze_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreezeChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreezeView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    calendar_api_v1_calendar_get: {
+        parameters: {
+            query?: {
+                month?: string | null;
+                app?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Calendar"];
                 };
             };
             422: {
