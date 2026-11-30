@@ -87,7 +87,7 @@ class ApiIdentityTest(GateCase):
         self.assertEqual(claims_of(Probe.seen[0])["app"], "demo")
 
     def test_the_scope_strategies_are_built_with_an_identity(self):
-        calls = self.spy("app.api.routes.projects.rollout", "DeploymentsService")
+        calls = self.spy("app.api.dependencies.services", "DeploymentsService")
 
         res = self.client.get(f"{BASE}/scopes/dev/strategies", headers=self.h())
 
