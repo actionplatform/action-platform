@@ -170,3 +170,84 @@ class TeamVisibilityTest(GateCase):
             ).status_code,
             403,
         )
+
+
+class SystemJobsTest(GateCase):
+    def setUp(self):
+        super().setUp()
+        from app.services.jobs import JobQueue
+
+        self.register()
+        self.job = JobQueue(self.app.state.db).enqueue(Kind.RETENTION_SWEEP, {})
+
+    def answers(self, token: str | None = None) -> list[int]:
+        return [
+            self.client.get(path, headers=self.h(token)).status_code
+            for path in (
+                f"/api/v1/jobs/{self.job.id}",
+                f"/api/v1/jobs/{self.job.id}/logs",
+            )
+        ]
+
+    def seat(self, role: str) -> None:
+        from app.core.db.models import Member, TeamMember
+
+        if role in ("owner", "admin"):
+            with self.app.state.db.session() as s:
+                s.query(Member).update({"role": role})
+                s.query(TeamMember).filter_by(user_id=self.user_id).delete()
+        elif role == "member without team":
+            with self.app.state.db.session() as s:
+                s.query(Member).update({"role": "member"})
+                s.query(TeamMember).filter_by(user_id=self.user_id).delete()
+        else:
+            self.team_role(role)
+
+    def test_only_the_owner_reads_a_job_of_no_organization_and_its_logs(self):
+        expected = {
+            "owner": [200, 200],
+            "admin": [404, 404],
+            "maintainer": [404, 404],
+            "deployer": [404, 404],
+            "developer": [404, 404],
+            "viewer": [404, 404],
+            "member without team": [404, 404],
+        }
+
+        for role, answers in expected.items():
+            with self.subTest(role=role):
+                self.seat(role)
+
+                self.assertEqual(self.answers(), answers)
+
+    def test_an_owner_token_that_cannot_manage_the_organization_does_not_see_it(self):
+        self.assertEqual(self.answers(self.token("read write release")), [404, 404])
+        self.assertEqual(
+            self.answers(self.token("read write release admin")), [200, 200]
+        )
+
+    def test_an_owner_of_another_organization_sees_it_only_acting_there(self):
+        from app.core.db.models import Member, Session
+
+        other = self.client.post(
+            "/api/auth/organizations",
+            json={"name": "Beta", "slug": "beta"},
+            headers=self.h(),
+        ).json()
+
+        with self.app.state.db.session() as s:
+            s.query(Member).filter_by(organization_id=self.org["id"]).update(
+                {"role": "member"}
+            )
+
+        answers = []
+
+        for org in (self.org["id"], other["id"]):
+            with self.app.state.db.session() as s:
+                s.query(Session).filter_by(token=self.session).update(
+                    {"active_organization_id": org}
+                )
+
+            answers.append(self.answers())
+
+        self.assertEqual(answers, [[404, 404], [200, 200]])
