@@ -4,6 +4,7 @@ from pathlib import Path
 
 import tomllib
 
+from action_platform.abc.deploy_target import DeployTarget
 from action_platform.core.exception import TemplateError
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.scaffold.installer import install
@@ -80,6 +81,20 @@ class ConfigurationService:
                 raise Invalid(str(e)) from e
 
             self._remember(id, root, deploy=False)
+
+    def set_runtime(
+        self, id: str, runtime: str, targets: list[type[DeployTarget]]
+    ) -> None:
+        """`[project] runtime` set in what the platform keeps, then platform.toml exported and every target's own files pinned to it, as pending changes."""
+        data = dict(self.configs.get(id) or {})
+        data["project"] = {**(data.get("project") or {}), "runtime": runtime}
+        self.configs.set(id, data)
+
+        with self._editing(id) as root:
+            self.configs.export(id, root)
+
+            for target in targets:
+                target.pin_runtime(root, runtime)
 
     def _remember(self, id: str, root: Path, deploy: bool = True) -> None:
         """An overlay wrote `[deploy]` or `[services]` into the clone's file; the platform's record takes them."""

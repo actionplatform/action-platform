@@ -128,8 +128,9 @@ class ChangeRunService:
         overlay: str | None,
         release: bool,
         scope: str | None,
+        title: str | None = None,
     ) -> ChangeRun:
-        """A run on what `app` has pending, the platform.toml mirror included when it differs from what the platform keeps."""
+        """A run on what `app` has pending, the platform.toml mirror included when it differs from what the platform keeps; `title` names it, else the overlay does."""
         config = ConfigurationService(self.registry, self.configs)
 
         if not config.manifest(app.registry_id).get("mirrored"):
@@ -157,9 +158,12 @@ class ChangeRunService:
             user_id,
             mode,
             overlay,
-            f"Apply the {overlay} deploy overlay"
-            if overlay
-            else "Commit the pending changes",
+            title
+            or (
+                f"Apply the {overlay} deploy overlay"
+                if overlay
+                else "Commit the pending changes"
+            ),
             sorted(files),
             release,
             scope,

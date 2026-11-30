@@ -16,7 +16,7 @@ from app.services.ci import CiActivity, CiService, Pipelines
 from app.services.configuration.change_runs import ChangeRunService
 from app.services.configuration.commit import CommitService
 from app.services.configuration.service import ConfigurationService
-from app.services.deploy_targets import DeployTargetsService
+from app.services.deploy_targets import DeployTargetsService, RuntimeService
 from app.services.deployments import DeploymentRecords, DeploymentsService
 from app.services.integrations.connections import (
     ConnectionProviders,
@@ -262,6 +262,10 @@ def get_deploy_targets(
     db: DbSession = Depends(get_db), wiring: Wiring = Depends(get_wiring)
 ) -> DeployTargetsService:
     return wiring.deploy_targets(db)
+
+
+def get_runtime(wiring: Wiring = Depends(get_wiring)) -> RuntimeService:
+    return wiring.runtime()
 
 
 def get_change_runs(
