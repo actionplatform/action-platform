@@ -42,6 +42,9 @@ class DeploymentHistory:
             )
         )
 
+    def recent(self, app_id: str, limit: int) -> list[Deployment]:
+        return list(self.db.scalars(self.of_app(app_id).limit(limit)))
+
     def previous_releases(self, rows: Iterable[Deployment]) -> dict[str, str | None]:
         """deployment id → the version its target and scope served before it: the last success there that started earlier."""
         ids = [row.id for row in rows]

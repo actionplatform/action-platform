@@ -302,6 +302,19 @@ class SecurityStore:
 
         return out
 
+    def open_transitive_findings(self, app_id: str) -> list[VulnerabilityFinding]:
+        """The findings on the app's default branch, on a transitive dependency, that no fix closed yet."""
+        return list(
+            self.db.scalars(
+                select(VulnerabilityFinding).where(
+                    VulnerabilityFinding.app_id == app_id,
+                    VulnerabilityFinding.ref_kind == "branch",
+                    VulnerabilityFinding.fixed_at.is_(None),
+                    VulnerabilityFinding.direct.is_(False),
+                )
+            )
+        )
+
     def risks(self, project_id: str) -> list[AcceptedRisk]:
         return list(
             self.db.scalars(

@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.ai.agent import AgentOutcome
@@ -34,6 +35,24 @@ class AiFixRuns:
         return self.db.scalar(
             select(AiFixRun).where(AiFixRun.active_key == active_key(app_id, target))
         )
+
+    def queued_once(self, job_id: str, payload: dict[str, Any]) -> str:
+        """Record the queued run and commit; when another run of the same app and target is active, roll back and answer that run's job."""
+        try:
+            self.queued(job_id, payload)
+            self.db.commit()
+        except IntegrityError:
+            self.db.rollback()
+            active = self.active(
+                payload["app_id"], payload.get("target") or payload["kind"]
+            )
+
+            if active is None:
+                raise
+
+            return active.job_id
+
+        return job_id
 
     def queued(self, job_id: str, payload: dict[str, Any]) -> AiFixRun:
         row = self.get(job_id)

@@ -4,12 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError
-
 from app.core.db import DbSession
 from app.core.db.models import (
-    AcceptedRisk,
     AiFixRun,
     App,
     PullRequest,
@@ -19,6 +15,7 @@ from app.core.errors import Conflict, NotFound
 from app.core.shared.clock import now
 from app.repositories.ai import AiStore
 from app.repositories.ai_fix import AiFixRuns, events_of, transcript_of
+from app.repositories.security import SecurityStore
 from app.services.ai import CI, SANDBOX, ProviderFactory, mode_of
 from app.services.ai_fix.health import SandboxHealth, sandbox_status
 from app.services.jobs.kinds import Kind
@@ -65,22 +62,13 @@ def needs_relock(db: DbSession, app: App) -> list[VulnerabilityFinding]:
     at = now()
     risks = [
         r
-        for r in db.scalars(
-            select(AcceptedRisk).where(AcceptedRisk.project_id == app.project_id)
-        )
+        for r in SecurityStore(db).risks(app.project_id)
         if r.until is None or r.until.date() >= at.date()
     ]
 
     return [
         f
-        for f in db.scalars(
-            select(VulnerabilityFinding).where(
-                VulnerabilityFinding.app_id == app.id,
-                VulnerabilityFinding.ref_kind == "branch",
-                VulnerabilityFinding.fixed_at.is_(None),
-                VulnerabilityFinding.direct.is_(False),
-            )
-        )
+        for f in SecurityStore(db).open_transitive_findings(app.id)
         if not any(r.vuln_id == f.vuln_id and r.app_id in (None, app.id) for r in risks)
     ]
 
@@ -199,19 +187,7 @@ def queue_ai_fix(
         priority=USER,
     )
 
-    try:
-        runs.queued(job.id, payload)
-        db.commit()
-    except IntegrityError:
-        db.rollback()
-        active = AiFixRuns(db).active(app.id, target)
-
-        if active is None:
-            raise
-
-        return active.job_id
-
-    return job.id
+    return runs.queued_once(job.id, payload)
 
 
 def run_of(db: DbSession, app_id: str, job_id: str) -> AiFixRun:
