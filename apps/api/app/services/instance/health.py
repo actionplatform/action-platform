@@ -5,8 +5,6 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import text
-
 from action_platform.runtime.settings import settings
 from app.core.db.database import Database
 from app.core.shared.clock import now
@@ -100,10 +98,7 @@ class InstanceHealth:
 
     def _reachable(self) -> bool:
         try:
-            with self.database.engine.connect() as connection:
-                connection.execute(text("SELECT 1"))
-
-            return True
+            return self.database.reachable()
         except Exception:
             return False
 

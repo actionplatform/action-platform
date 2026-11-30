@@ -11,7 +11,16 @@ from alembic import command
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import Engine, create_engine, event, func, inspect, make_url, select
+from sqlalchemy import (
+    Engine,
+    create_engine,
+    event,
+    func,
+    inspect,
+    make_url,
+    select,
+    text,
+)
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -125,6 +134,12 @@ class Database:
         return self.current_revision() is None and inspect(self.engine).has_table(
             WEB_MANAGED_TABLE
         )
+
+    def reachable(self) -> bool:
+        with self.engine.connect() as connection:
+            connection.execute(text("SELECT 1"))
+
+        return True
 
     def behind(self) -> bool:
         """Whether migrations are pending — what a process checks when it is not the one migrating."""
