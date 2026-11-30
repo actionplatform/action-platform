@@ -13,9 +13,7 @@ from action_platform.core.naming import (
 
 class FitTest(unittest.TestCase):
     def test_a_name_below_the_limit_is_unchanged(self):
-        self.assertEqual(
-            fit("ap-acme", "-shop-orders", 64), "ap-acme-shop-orders"
-        )
+        self.assertEqual(fit("ap-acme", "-shop-orders", 64), "ap-acme-shop-orders")
 
     def test_a_name_exactly_at_the_limit_is_unchanged(self):
         tail = "-" + "x" * (64 - len("ap-acme") - 1)
@@ -68,16 +66,12 @@ class AwsAppPrefixTest(unittest.TestCase):
 
 class AwsPrefixTest(unittest.TestCase):
     def test_a_short_app_keeps_its_plain_prefix(self):
-        self.assertEqual(
-            aws_prefix("acme", "shop", "orders"), "ap-acme-shop-orders"
-        )
+        self.assertEqual(aws_prefix("acme", "shop", "orders"), "ap-acme-shop-orders")
 
     def test_a_prefix_exactly_at_the_maximum_is_unchanged(self):
         app = "a" * (PREFIX_MAX - len("ap-acme-shop-"))
 
-        self.assertEqual(
-            aws_prefix("acme", "shop", app), f"ap-acme-shop-{app}"
-        )
+        self.assertEqual(aws_prefix("acme", "shop", app), f"ap-acme-shop-{app}")
 
     def test_a_prefix_over_the_maximum_keeps_the_organization_part(self):
         app = "a" * (PREFIX_MAX - len("ap-acme-shop-") + 1)

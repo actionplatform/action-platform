@@ -387,9 +387,9 @@ class AsyncRouteTest(GateCase):
         registry_id = self.register()
 
         with self.app.state.db.session() as s:
-            s.get(RegistryEntry, registry_id).url = (
-                "https://x-access-token:secret@github.com/acme/demo.git"
-            )
+            s.get(
+                RegistryEntry, registry_id
+            ).url = "https://x-access-token:secret@github.com/acme/demo.git"
 
         ctx = JobContext.of(
             {
