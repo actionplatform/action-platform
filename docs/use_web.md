@@ -392,7 +392,7 @@ The approval page (`/device`) names the client, shows the code to compare with t
 
 ## Old paths
 
-`/settings/people`, `/settings/members` → `/organization/members` · `/settings/people/teams`, `/teams` → `/organization/teams` · `/settings/access` → `/organization/access` · `/settings/instance` → `/admin?tab=instance` · `/settings/hosts`, `/settings/integrations` → `/connect/git` · `/integrations`, `/integrations/hosts`, `/settings/gitflow` → `/settings` · `/integrations/cloud`, `/plugins` → `/admin?tab=plugins` · `/settings/api`, `/settings/developers`, `/account` → `/organization/sessions` · `/organization/ci` → `/connect/ci?tab=activity` · `/connect/deploy` → `/connect/cloud`.
+`/settings/people`, `/settings/members` → `/organization/members` · `/settings/people/teams`, `/teams` → `/organization/teams` · `/settings/access` → `/organization/access` · `/settings/instance`, `/admin?tab=instance` → `/settings?tab=status` · `/settings/hosts`, `/settings/integrations` → `/connect/git` · `/integrations`, `/integrations/hosts`, `/settings/gitflow` → `/settings` · `/integrations/cloud`, `/plugins` → `/admin?tab=plugins` · `/settings/api`, `/settings/developers`, `/account` → `/organization/sessions` · `/organization/ci` → `/connect/ci?tab=activity` · `/connect/deploy` → `/connect/cloud`.
 
 Inside an app: `…/settings/ci` and `…/ci/connect` → `…/settings?tab=ci` · `…/settings/scopes`, `…/settings/scopes/new`, `…/settings/scopes/<name>` → `…/scopes/…` · `…/settings/configuration` and `…/configuration` → `…/settings?tab=general` · `…/activity/new` → `…/pull-requests/new`.
 
