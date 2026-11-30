@@ -22,9 +22,10 @@ class FakeMerges:
     def __init__(self) -> None:
         self.sha = "h1abcdef"
         self.base = "main"
+        self.moves_to: str | None = None
         self.merged: list[tuple[int, str]] = []
 
-    def merge(self, id, body):
+    def merge(self, id, body, sha=None, base=None):
         result = {
             "number": body.number,
             "url": f"https://github.com/acme/demo/pull/{body.number}",
@@ -43,6 +44,14 @@ class FakeMerges:
 
         if body.dry_run:
             return result
+
+        from app.services.activity import PullRequestMoved
+
+        if self.moves_to:
+            self.sha = self.moves_to
+
+        if (sha and sha != self.sha) or (base and base != self.base):
+            raise PullRequestMoved(f"the head of #{body.number} moved")
 
         self.merged.append((body.number, self.sha))
 
@@ -150,6 +159,7 @@ class HeldMergeTest(MergeCase):
         with self.app.state.db.session() as s:
             row = s.query(ApprovalRequest).one()
             self.assertEqual(row.kind, "merge")
+            self.assertEqual(row.requested_via, "web")
             self.assertIsNotNone(row.opened_at)
             self.assertEqual(row.requested_by, self.user_id)
 
@@ -296,4 +306,17 @@ class MergesWhatWasShownTest(MergeCase):
         self.decide(id, self.bea, "reject")
         self.work()
 
+        self.assertEqual(self.merges.merged, [])
+
+    def test_a_head_moved_while_merging_merges_nothing(self):
+        self.policy("merge")
+        id = self.held()
+        self.work()
+        self.decide(id, self.bea)
+        self.merges.moves_to = "h3fffff"
+        self.work()
+        found = self.request(id, self.bea)
+
+        self.assertEqual(found["status"], "cancelled")
+        self.assertIn("moved", found["reason"])
         self.assertEqual(self.merges.merged, [])

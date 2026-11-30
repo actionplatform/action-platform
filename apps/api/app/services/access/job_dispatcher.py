@@ -58,6 +58,8 @@ class JobDispatcher:
             "organization_id": organization.id,
             "app_id": app.id,
             "user_id": caller.user.id,
+            "via": caller.client or ("token" if caller.token_id else "web"),
+            "agent": caller.token_id is not None,
         }
 
     def job_for(
