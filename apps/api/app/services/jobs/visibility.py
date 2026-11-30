@@ -12,7 +12,9 @@ def visible_to(caller: Caller, directory: ProjectDirectory, job: Job) -> bool:
     if not job.organization_id:
         return caller.owns_instance()
 
-    if caller.member_of(job.organization_id) is None:
+    if caller.member_of(job.organization_id) is None or not caller.acts_in(
+        job.organization_id
+    ):
         return False
 
     try:

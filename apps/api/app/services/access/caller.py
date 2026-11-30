@@ -130,6 +130,13 @@ class Caller:
             for org in acting
         )
 
+    def acts_in(self, organization_id: str | None) -> bool:
+        """A session acts in any of the person's organizations; a token only in the one it was issued for, unless it reaches every one."""
+        if self.scope is None or self.all_organizations or self.organization is None:
+            return True
+
+        return organization_id == self.organization.id
+
     def project_role(self, project: ProjectRef) -> str | None:
         """The role that decides what the caller does on `project`: owner or admin from the organization, else their role in the team that owns it; None when that is no role at all."""
         role = self.role_in(project.organization_id)
@@ -144,7 +151,11 @@ class Caller:
 
     def project_reach(self, organization_ids: Iterable[str]) -> ProjectReach:
         """The projects of `organization_ids` the caller reaches, as a query reads them: what `reaches` says one project at a time."""
-        wanted = {o for o in organization_ids if self.role_in(o) is not None}
+        wanted = {
+            o
+            for o in organization_ids
+            if self.role_in(o) is not None and self.acts_in(o)
+        }
 
         return ProjectReach(
             organizations=frozenset(wanted),
@@ -158,6 +169,9 @@ class Caller:
     def reaches(self, project: Project, app_id: str | None = None) -> bool:
         """Whether the project (and the app, when given) exists for the caller: a role on it, and inside the token's project or app."""
         if self.project_role(project) is None:
+            return False
+
+        if not self.acts_in(project.organization_id):
             return False
 
         if self.project_id and project.id != self.project_id:
