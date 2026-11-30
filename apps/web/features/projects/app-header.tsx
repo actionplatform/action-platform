@@ -12,7 +12,8 @@ import { relativeTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { call } from "@/lib/call";
 import { syncApp } from "@/features/projects/actions";
-import { MoveAppDialog, type MoveTarget } from "./move-app-dialog";
+import { MoveAppDialog } from "./dialogs";
+import type { MoveTarget } from "./move-app-dialog";
 import type { AppView } from "./model";
 
 type SyncStatus = "idle" | "syncing" | "success" | "error";

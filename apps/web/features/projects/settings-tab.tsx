@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { setAppHost } from "./actions";
-import { DeleteAppDialog } from "./delete-app-dialog";
+import { DeleteAppDialog } from "./dialogs";
 import type { AppView } from "./model";
 
 export type HostOption = { id: string; name: string; kind: string };

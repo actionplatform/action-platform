@@ -6,7 +6,8 @@ import { siBitbucket, siGithub, siGitlab } from "simple-icons";
 import { BrandIcon } from "@/components/ui/brand-icon";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { TypeToConfirm } from "@/components/ui/type-to-confirm";
-import { DeleteRepositoryOption } from "./delete-repository-option";
+import { DangerIcon } from "@/components/ui/danger-icon";
+import { DeleteRepositoryOption } from "@/components/ui/delete-repository-option";
 import { appRemoval, removeApp } from "@/features/projects/actions";
 
 export function DeleteAppDialog({
@@ -151,17 +152,6 @@ export function DeleteAppDialog({
         )}
       </div>
     </ConfirmDialog>
-  );
-}
-
-export function DangerIcon() {
-  return (
-    <span
-      className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#dc2626]/15 text-[#f87171]"
-      aria-hidden="true"
-    >
-      <Trash2 className="size-4" strokeWidth={1.75} />
-    </span>
   );
 }
 

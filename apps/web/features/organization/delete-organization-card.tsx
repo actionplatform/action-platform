@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Panel, PanelHeader } from "@/components/ui/panel";
 import { TypeToConfirm } from "@/components/ui/type-to-confirm";
-import { DangerIcon, DeleteRepositoryOption } from "@/features/projects";
+import { DangerIcon } from "@/components/ui/danger-icon";
+import { DeleteRepositoryOption } from "@/components/ui/delete-repository-option";
 import { deleteOrganization } from "./actions";
 
 export function DeleteOrganizationCard({ slug, name, isOwner, projects, apps }: { slug: string; name: string; isOwner: boolean; projects: number; apps: number }) {

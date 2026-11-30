@@ -4,7 +4,7 @@ import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { DeleteAppDialog } from "@/features/projects";
+import { DeleteAppDialog } from "../dialogs";
 
 export function RemoveButton({ projectId, appId, name, repositoryUrl = null, deployTarget = null }: { projectId: string; appId: string; name: string; repositoryUrl?: string | null; deployTarget?: string | null }) {
   const [open, setOpen] = useState(false);
