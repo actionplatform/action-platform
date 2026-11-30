@@ -66,7 +66,7 @@ flowchart LR
 - The request keeps the pull request's `number`, `url`, `head` branch and its commit (`sha`), the `base`, the merge `method`, its `problems` and the `dry_run`; its title is `<app> #<number> → <base>`. A pull request that turns out to target another branch merges without a request.
 - On the last approval the merge runs as a new job with `dry_run: false` after planning it again: a head at another commit cancels the request and merges nothing. The code host merges only that commit. `snapshot.outcome` says whether it `merged` and the `merge_sha`.
 - A new commit on the pull request's head branch, as the app's last sync saw it, cancels a pending request.
-- A change run in automatic mode merging into the stable branch while the policy holds `merge` queues the merge job, which opens the request, and stops; it merges nothing itself.
+- A change run in automatic mode merging into the stable branch while the policy holds `merge` queues the merge job, which opens the request, and stops; it merges nothing itself. Merging a run's pull request by hand (`POST …/change-runs/{run_id}/merge`) into the stable branch answers `409` while the policy holds `merge`: merge it as a pull request, which opens the request.
 
 ## A team change that waits
 

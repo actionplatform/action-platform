@@ -327,10 +327,12 @@ class QueuedWithoutTheGateTest(ReleaseCase):
         )
 
     def requests(self) -> list:
+        from sqlalchemy import select
+
         from app.modules.governance.models import ApprovalRequest
 
         with self.app.state.db.session() as s:
-            rows = s.query(ApprovalRequest).all()
+            rows = list(s.scalars(select(ApprovalRequest)).all())
             s.expunge_all()
 
             return rows

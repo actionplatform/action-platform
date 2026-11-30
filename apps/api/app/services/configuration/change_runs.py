@@ -5,10 +5,12 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
+from action_platform.core.flow import gitflow
 from app.core.db import DbSession
 from app.core.db.models import App, ChangeRun
 from app.core.errors import Conflict, Invalid, NotFound
 from app.core.shared.clock import now
+from app.modules.governance import ApprovalRequests
 from app.repositories.configuration.change_runs import (
     ChangeRuns,
     events_of,
@@ -212,6 +214,18 @@ class ChangeRunService:
             self.database, self.sealer, self.registry, self.queue, self.configs
         )
         target = flow.target(app.id)
+
+        if (
+            not dry_run
+            and row.base in gitflow.STABLE
+            and ApprovalRequests(self.database, self.queue).holds(
+                target.organization_id, app.project_id, "merge"
+            )
+        ):
+            raise Conflict(
+                f"the approval policy holds merges into {row.base}: merge #{row.pr_number} as a pull request, which opens the request"
+            )
+
         result = MergeService(self.registry, self.configs).merge(
             app.registry_id,
             MergeRequest(
