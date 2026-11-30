@@ -704,6 +704,20 @@ class FirstDeployTest(ApprovalCase):
         self.work()
 
         self.assertEqual(self.request(id)["status"], "cancelled")
+        self.assertIn("approval.cancelled", self.events_of(id))
+
+    def events_of(self, id: str) -> list[str]:
+        from sqlalchemy import select
+
+        from app.modules.governance.models import ApprovalEvent
+
+        with self.app.state.db.session() as s:
+            return [
+                e.kind
+                for e in s.scalars(
+                    select(ApprovalEvent).where(ApprovalEvent.request_id == id)
+                )
+            ]
 
 
 class DispatchedTest(ApprovalCase):
