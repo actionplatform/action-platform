@@ -78,7 +78,7 @@ class TeamRow(Open):
 class MemberRow(Open):
     user_id: str
     name: str
-    email: str
+    email: str | None = None
     role: str
     role_label: str | None = None
     teams: list[TeamRole] = Field(default_factory=list)
