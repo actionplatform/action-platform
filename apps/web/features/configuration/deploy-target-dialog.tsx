@@ -8,11 +8,12 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import type { Held } from "@/lib/types";
 import type { DeployTargetList, DeployTargetRow } from "@/lib/v1";
 import { addDeployTarget, updateDeployTarget } from "./actions";
 import { EMBEDDED, type Form, formOf, kindOf, refusal, requestOf, runnerName } from "./deploy-targets";
 
-type Props = { open: boolean; onClose: () => void; projectId: string; appId: string; data: DeployTargetList; row: DeployTargetRow | null; onSaved: (data: DeployTargetList) => void; release?: boolean };
+type Props = { open: boolean; onClose: () => void; projectId: string; appId: string; data: DeployTargetList; row: DeployTargetRow | null; onSaved: (held: Held | null) => void; release?: boolean };
 
 export function DeployTargetDialog({ open, onClose, projectId, appId, data, row, onSaved, release = true }: Props) {
   const [form, setForm] = useState<Form>(() => formOf(data, row));
@@ -39,7 +40,7 @@ export function DeployTargetDialog({ open, onClose, projectId, appId, data, row,
     const body = requestOf(form, row);
     const r = row ? await updateDeployTarget(projectId, appId, row.name, body) : await addDeployTarget(projectId, appId, body);
     setPending(false);
-    if (r.ok) onSaved(r.data);
+    if (r.ok) onSaved("held" in r ? r.held : null);
     else setError(r.error);
   };
 

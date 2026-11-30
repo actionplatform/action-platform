@@ -46,3 +46,74 @@ export function approvalRow(over: Partial<ApprovalRow> = {}): ApprovalRow {
     ...over,
   };
 }
+
+export function releaseRow(over: Partial<ApprovalRow> = {}): ApprovalRow {
+  return approvalRow({
+    id: "r3",
+    kind: "release",
+    action: "release",
+    title: "stackin-api 0.72.0 from main",
+    scope: null,
+    criticality: null,
+    version: null,
+    snapshot: {
+      branch: "main",
+      sha: "1234567890abcdef",
+      current: "0.71.0",
+      next: "0.72.0",
+      prerelease: false,
+      dry_run: { current: "0.71.0", next: "0.72.0", branch: "main", prerelease: false, dry_run: true, changelog: "## 0.72.0\n\n- feat: counts", steps: ["Bump LAST_VERSION", "Tag v0.72.0"] },
+    },
+    ...over,
+  });
+}
+
+export function mergeRow(over: Partial<ApprovalRow> = {}): ApprovalRow {
+  return approvalRow({
+    id: "r4",
+    kind: "merge",
+    action: "merge",
+    title: "stackin-api #42 → main",
+    scope: null,
+    criticality: null,
+    version: null,
+    snapshot: { number: 42, url: "https://github.com/acme/stackin-api/pull/42", head: "release/0.72.0", base: "main", sha: "fedcba9876543210", method: "merge", ok: false, problems: ["CI is still running"], dry_run: {} },
+    ...over,
+  });
+}
+
+export function teamRow(over: Partial<ApprovalRow> = {}): ApprovalRow {
+  return approvalRow({
+    id: "r5",
+    kind: "team_membership",
+    action: "team_membership",
+    title: "Ana in platform: developer → maintainer",
+    project: null,
+    app: null,
+    scope: null,
+    criticality: null,
+    version: null,
+    snapshot: { change: "team.role", team: { id: "t1", name: "platform" }, member: { id: "u2", name: "Ana" }, before: "developer", after: "maintainer" },
+    ...over,
+  });
+}
+
+export function settingsRow(over: Partial<ApprovalRow> = {}): ApprovalRow {
+  return approvalRow({
+    id: "r6",
+    kind: "app_settings",
+    action: "app_settings",
+    title: "stackin-api: change scope prod",
+    scope: null,
+    criticality: null,
+    version: null,
+    snapshot: {
+      change: "scope.update",
+      app: { id: "a1", name: "stackin-api" },
+      name: "prod",
+      before: { name: "prod", kind: "web", criticality: "high" },
+      after: { name: "prod", kind: "web", criticality: "critical" },
+    },
+    ...over,
+  });
+}

@@ -4,6 +4,7 @@ import { failed, type Result } from "@/lib/result";
 import { refreshProject } from "@/lib/revalidate";
 import { api, type ReleasePreview } from "@/lib/api";
 import { requireOrg } from "@/lib/session";
+import type { Held } from "@/lib/types";
 import { v1, type ReleaseNotesRow } from "@/lib/v1";
 
 export async function nextVersion(projectId: string, registryId: string, level: string, branch: string | null = null, component: string | null = null): Promise<Result<{ current: string; next: string; branch: string; prerelease: boolean }>> {
@@ -29,11 +30,11 @@ export async function previewRelease(projectId: string, registryId: string, leve
 export type ReleaseExtra = { name?: string | null; notes?: string | null; latest?: boolean; component?: string | null };
 
 
-export async function runRelease(projectId: string, _appId: string, registryId: string, level: string, branch: string | null = null, extra: ReleaseExtra = {}): Promise<Result<{ job: string }>> {
+export async function runRelease(projectId: string, _appId: string, registryId: string, level: string, branch: string | null = null, extra: ReleaseExtra = {}): Promise<Result<{ job: string; held: Held | null }>> {
   await requireOrg();
   try {
     const data = await api.apps.releaseAsync(projectId, registryId, level, branch, extra);
-    return { ok: true, data: { job: data.job } };
+    return { ok: true, data: { job: data.job, held: data.approval ? { approval: data.approval, message: data.message ?? `waiting for approval: ${data.approval}` } : null } };
   } catch (e) {
     return failed(e);
   }

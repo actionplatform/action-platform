@@ -75,6 +75,17 @@ describe("ScopesTable", () => {
     expect(nav.refresh).not.toHaveBeenCalled();
   });
 
+  it("shows a delete held for an approval with a link to the request", async () => {
+    actions.deleteScope.mockResolvedValue({ ok: true, held: { approval: "r7", message: "waiting for approval: r7" } });
+    const t = table(true);
+    fireEvent.click(t.getByRole("button", { name: "Actions for prod" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete scope" })); });
+    const notice = screen.getByRole("status", { name: "Waiting for approval" });
+    expect(within(notice).getByRole("link", { name: /Open the request/ })).toHaveAttribute("href", "/approvals/r7");
+    expect(screen.queryByText("Delete scope prod?")).toBeNull();
+  });
+
   it("opens the scope in the editor", async () => {
     const t = table(true);
     fireEvent.click(t.getByRole("button", { name: "Actions for sandbox" }));

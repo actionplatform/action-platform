@@ -8,7 +8,7 @@ import type { ApprovalRow } from "@/lib/v1";
 import { decideApproval } from "./actions";
 import { decisionGate, outcomeText } from "./model";
 
-type Props = { approval: Pick<ApprovalRow, "id" | "status" | "can_decide" | "why_not" | "decisions" | "reason"> };
+type Props = { approval: Pick<ApprovalRow, "id" | "kind" | "status" | "can_decide" | "why_not" | "decisions" | "reason"> };
 
 export function DecisionForm({ approval }: Props) {
   const router = useRouter();

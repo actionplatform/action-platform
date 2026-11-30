@@ -1,6 +1,7 @@
 "use server";
 
 import { isTeamRole } from "@/lib/permissions";
+import { type HeldResult, heldOf } from "@/lib/held";
 import { failed, type Result } from "@/lib/result";
 import { revalidatePath } from "next/cache";
 import { requireOrg } from "@/lib/session";
@@ -45,47 +46,47 @@ export async function removeTeam(teamId: string): Promise<Result> {
   }
 }
 
-export async function addMemberToTeam(teamId: string, userId: string, role: string): Promise<Result> {
+export async function addMemberToTeam(teamId: string, userId: string, role: string): Promise<HeldResult> {
   try {
     await requireOrg();
     if (!isTeamRole(role)) throw new Error("unknown team role");
-    await v1.addTeamMember(teamId, userId, role);
+    const held = heldOf(await v1.addTeamMember(teamId, userId, role));
     refresh(teamId);
-    return { ok: true, data: null };
+    return held ? { ok: true, held } : { ok: true, data: null };
   } catch (e) {
     return failed(e);
   }
 }
 
-export async function changeTeamRole(teamId: string, userId: string, role: string): Promise<Result> {
+export async function changeTeamRole(teamId: string, userId: string, role: string): Promise<HeldResult> {
   try {
     await requireOrg();
     if (!isTeamRole(role)) throw new Error("unknown team role");
-    await v1.setTeamMemberRole(teamId, userId, role);
+    const held = heldOf(await v1.setTeamMemberRole(teamId, userId, role));
     refresh(teamId);
-    return { ok: true, data: null };
+    return held ? { ok: true, held } : { ok: true, data: null };
   } catch (e) {
     return failed(e);
   }
 }
 
-export async function removeMemberFromTeam(teamId: string, userId: string): Promise<Result> {
+export async function removeMemberFromTeam(teamId: string, userId: string): Promise<HeldResult> {
   try {
     await requireOrg();
-    await v1.removeTeamMember(teamId, userId);
+    const held = heldOf(await v1.removeTeamMember(teamId, userId));
     refresh(teamId);
-    return { ok: true, data: null };
+    return held ? { ok: true, held } : { ok: true, data: null };
   } catch (e) {
     return failed(e);
   }
 }
 
-export async function setProjectTeam(teamId: string, projectId: string, assign: boolean): Promise<Result> {
+export async function setProjectTeam(teamId: string, projectId: string, assign: boolean): Promise<HeldResult> {
   try {
     await requireOrg();
-    await v1.assignProjectTeam(projectId, assign ? teamId : null);
+    const held = heldOf(await v1.assignProjectTeam(projectId, assign ? teamId : null));
     refresh(teamId);
-    return { ok: true, data: null };
+    return held ? { ok: true, held } : { ok: true, data: null };
   } catch (e) {
     return failed(e);
   }

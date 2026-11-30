@@ -1,5 +1,6 @@
 "use server";
 
+import { type HeldResult, settle } from "@/lib/held";
 import { failed, type Result } from "@/lib/result";
 import { refreshProject } from "@/lib/revalidate";
 import { api } from "@/lib/api";
@@ -87,36 +88,36 @@ export async function discardChanges(projectId: string, registryId: string): Pro
 
 
 
-export async function addDeployTarget(projectId: string, appId: string, body: DeployTargetRequest): Promise<Result<DeployTargetList>> {
+export async function addDeployTarget(projectId: string, appId: string, body: DeployTargetRequest): Promise<HeldResult<DeployTargetList>> {
   await requireOrg();
   try {
-    const data = await v1.addDeployTarget(projectId, appId, body);
+    const r = settle<DeployTargetList>(await v1.addDeployTarget(projectId, appId, body));
     refreshProject(projectId);
-    return { ok: true, data };
+    return r;
   } catch (e) {
     return failed(e);
   }
 }
 
 
-export async function updateDeployTarget(projectId: string, appId: string, name: string, body: DeployTargetRequest): Promise<Result<DeployTargetList>> {
+export async function updateDeployTarget(projectId: string, appId: string, name: string, body: DeployTargetRequest): Promise<HeldResult<DeployTargetList>> {
   await requireOrg();
   try {
-    const data = await v1.updateDeployTarget(projectId, appId, name, body);
+    const r = settle<DeployTargetList>(await v1.updateDeployTarget(projectId, appId, name, body));
     refreshProject(projectId);
-    return { ok: true, data };
+    return r;
   } catch (e) {
     return failed(e);
   }
 }
 
 
-export async function removeDeployTarget(projectId: string, appId: string, name: string): Promise<Result> {
+export async function removeDeployTarget(projectId: string, appId: string, name: string): Promise<HeldResult> {
   await requireOrg();
   try {
-    await v1.removeDeployTarget(projectId, appId, name);
+    const r = settle<null>((await v1.removeDeployTarget(projectId, appId, name)) ?? null);
     refreshProject(projectId);
-    return { ok: true, data: null };
+    return r;
   } catch (e) {
     return failed(e);
   }
