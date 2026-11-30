@@ -6,14 +6,12 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
-from sqlalchemy import func, or_, select, text, update
-
 from app.core.db import DbSession
 from app.core.db.database import Database
-from app.core.db.models import Deployment, Job, Worker
+from app.core.db.models import Job
 from app.core.shared.clock import now
 from app.repositories.deployments import RolloutStore
-from app.repositories.jobs import JobApps
+from app.repositories.jobs import JobApps, JobStore
 from app.services.jobs.kinds import Kind
 from app.services.jobs.locks import keys_of
 from app.services.jobs.registry import locks_of
@@ -91,7 +89,6 @@ LIVE = ("queued", "running")
 LOWEST, SCHEDULED, USER = 0, 1, 2
 ORG_CAP = 4
 DEPLOYING = ("deploy", "deploy_step")
-FOLLOWING = '"dispatched"'
 
 
 class JobQueue:
@@ -104,9 +101,7 @@ class JobQueue:
     def enqueue_next(self, kind: str, after: timedelta, priority: int) -> None:
         """Queue `kind` to run `after` from now unless one is already waiting: how a sweep schedules its next round."""
         with self.database.session() as s:
-            waiting = s.scalar(
-                select(Job.id).where(Job.kind == kind, Job.status == "queued")
-            )
+            waiting = JobStore(s).queued_of_kind(kind)
 
         if waiting is None:
             self.enqueue(kind, {}, run_after=now() + after, priority=priority)
@@ -124,13 +119,8 @@ class JobQueue:
         """`priority`: USER first, SCHEDULED next, LOWEST last; a request that joins a live job under `dedupe_key` raises that job's priority to its own."""
         with self.database.session() as s:
             if dedupe_key:
-                live = s.scalar(
-                    select(Job).where(
-                        Job.kind == kind,
-                        Job.app_id == app_id,
-                        Job.dedupe_key == dedupe_key,
-                        Job.status.in_(LIVE),
-                    )
+                live = next(
+                    iter(JobStore(s).deduped(kind, app_id, dedupe_key, LIVE)), None
                 )
 
                 if live is not None:
@@ -140,13 +130,7 @@ class JobQueue:
 
                     return live
 
-                for stale in s.scalars(
-                    select(Job).where(
-                        Job.kind == kind,
-                        Job.app_id == app_id,
-                        Job.dedupe_key == dedupe_key,
-                    )
-                ):
+                for stale in JobStore(s).deduped(kind, app_id, dedupe_key):
                     stale.dedupe_key = None
 
             job = Job(
@@ -216,13 +200,8 @@ class JobQueue:
         moment = run_after or now()
 
         with self.database.session() as s:
-            queued = s.scalar(
-                select(Job).where(
-                    Job.kind == kind,
-                    Job.app_id == app_id,
-                    Job.dedupe_key == dedupe_key,
-                    Job.status == "queued",
-                )
+            queued = next(
+                iter(JobStore(s).deduped(kind, app_id, dedupe_key, ("queued",))), None
             )
 
             if queued is not None:
@@ -233,13 +212,7 @@ class JobQueue:
 
                 return queued
 
-            for other in s.scalars(
-                select(Job).where(
-                    Job.kind == kind,
-                    Job.app_id == app_id,
-                    Job.dedupe_key == dedupe_key,
-                )
-            ):
+            for other in JobStore(s).deduped(kind, app_id, dedupe_key):
                 other.dedupe_key = None
 
             s.flush()
@@ -265,7 +238,7 @@ class JobQueue:
             return
 
         try:
-            s.execute(text(f"NOTIFY {CHANNEL}"))
+            JobStore(s).notify(CHANNEL)
         except Exception:
             log.debug("NOTIFY %s failed", CHANNEL, exc_info=True)
 
@@ -289,46 +262,18 @@ class JobQueue:
         offset: int = 0,
     ) -> list[Job]:
         with self.database.session() as s:
-            query = (
-                select(Job)
-                .where(Job.app_id == app_id)
-                .order_by(Job.created_at.desc())
-                .offset(offset)
-                .limit(limit)
-            )
-
-            if kind:
-                query = query.where(Job.kind == kind)
-
-            if kinds:
-                query = query.where(Job.kind.in_(kinds))
-
-            return list(s.scalars(query))
+            return JobStore(s).of_app(app_id, limit, kind, kinds, offset)
 
     def count_for_app(
         self, app_id: str, kind: str | None = None, kinds: list[str] | None = None
     ) -> int:
         with self.database.session() as s:
-            query = select(func.count()).select_from(Job).where(Job.app_id == app_id)
-
-            if kind:
-                query = query.where(Job.kind == kind)
-
-            if kinds:
-                query = query.where(Job.kind.in_(kinds))
-
-            return int(s.scalar(query) or 0)
+            return JobStore(s).count_of_app(app_id, kind, kinds)
 
     def live_deploy(self, app_id: str, stage: str) -> Job | None:
         """The deploy (or preflight) of the app still queued or running for `stage` — one at a time per environment."""
         with self.database.session() as s:
-            for job in s.scalars(
-                select(Job).where(
-                    Job.kind.in_(DEPLOYING),
-                    Job.app_id == app_id,
-                    Job.status.in_(LIVE),
-                )
-            ):
+            for job in JobStore(s).of_kinds(app_id, DEPLOYING, LIVE):
                 body = loads(job.payload).get("body") or {}
 
                 if (body.get("stage") or "") == stage:
@@ -351,11 +296,7 @@ class JobQueue:
         wanted = set(keys)
 
         with self.database.session() as s:
-            for job in s.scalars(
-                select(Job).where(
-                    Job.app_id == app_id, Job.status == "running", Job.id != id
-                )
-            ):
+            for job in JobStore(s).running_besides(app_id, id):
                 if wanted & set(
                     keys_of(locks_of(job.kind), app_id, loads(job.payload))
                 ):
@@ -369,12 +310,8 @@ class JobQueue:
             return set()
 
         with self.database.session() as s:
-            rows = s.scalars(
-                select(Job).where(
-                    Job.kind == Kind.DESTROY_PROJECT,
-                    Job.organization_id.in_(organization_ids),
-                    Job.status.in_(LIVE),
-                )
+            rows = JobStore(s).of_organizations(
+                Kind.DESTROY_PROJECT, organization_ids, LIVE
             )
 
             return {str(loads(j.payload).get("project_id") or "") for j in rows} - {""}
@@ -394,48 +331,15 @@ class JobQueue:
         moment = now()
 
         with self.database.session() as s:
-            query = (
-                select(Job)
-                .where(Job.status == "queued", Job.run_after <= moment)
-                .order_by(Job.priority.desc(), Job.created_at)
-                .limit(1)
+            store = JobStore(s)
+            job = store.next_due(
+                moment, kinds, org_cap, self.database.dialect == "postgresql"
             )
-
-            if kinds:
-                query = query.where(Job.kind.in_(kinds))
-
-            if org_cap:
-                full = (
-                    select(Job.organization_id)
-                    .where(busy(), Job.organization_id.is_not(None))
-                    .group_by(Job.organization_id)
-                    .having(func.count() >= org_cap)
-                )
-                query = query.where(
-                    or_(Job.organization_id.is_(None), Job.organization_id.not_in(full))
-                )
-
-            if self.database.dialect == "postgresql":
-                query = query.with_for_update(skip_locked=True)
-
-            job = s.scalar(query)
 
             if job is None:
                 return None
 
-            taken = s.execute(
-                update(Job)
-                .where(Job.id == job.id, Job.status == "queued")
-                .values(
-                    status="running",
-                    locked_at=moment,
-                    locked_by=worker,
-                    attempts=Job.attempts + 1,
-                    updated_at=moment,
-                )
-            ).rowcount
-
-            if not taken:
+            if not store.take(job.id, worker, moment):
                 return None
 
             s.refresh(job)
@@ -447,11 +351,7 @@ class JobQueue:
         moment = now()
 
         with self.database.session() as s:
-            s.execute(
-                update(Job)
-                .where(Job.id == id, Job.status == "running", Job.locked_by == worker)
-                .values(locked_at=moment, updated_at=moment)
-            )
+            JobStore(s).touch(id, worker, moment)
 
     def defer(
         self,
@@ -522,17 +422,12 @@ class JobQueue:
     def reap(self) -> int:
         """Hand back the running jobs whose worker is gone — its lock not refreshed for `STALE_AFTER`, or the worker not beating for `DEAD_AFTER`: a deploy that stored its run is queued to follow that run again, one that did not fails, any other job is queued again while it has attempts left."""
         moment = now()
-        dead = select(Worker.name).where(Worker.last_seen < moment - DEAD_AFTER)
-        query = select(Job).where(
-            Job.status == "running",
-            or_(Job.locked_at < moment - STALE_AFTER, Job.locked_by.in_(dead)),
-        )
-
-        if self.database.dialect == "postgresql":
-            query = query.with_for_update(skip_locked=True)
-
         with self.database.session() as s:
-            lost = list(s.scalars(query))
+            lost = JobStore(s).lost(
+                moment - STALE_AFTER,
+                moment - DEAD_AFTER,
+                self.database.dialect == "postgresql",
+            )
 
             for job in lost:
                 self._lost(s, job, moment)
@@ -548,14 +443,7 @@ class JobQueue:
         self.settled = moment
 
         with self.database.session() as s:
-            rows = s.execute(
-                select(Deployment, Job.error)
-                .join(Job, Job.id == Deployment.job_id)
-                .where(
-                    Deployment.status.in_(("queued", "running")),
-                    Job.status == "failed",
-                )
-            ).all()
+            rows = JobStore(s).unsettled()
 
             for row, error in rows:
                 row.status = "failure"
@@ -604,14 +492,7 @@ class JobQueue:
         s: DbSession, job_id: str, error: str, moment: datetime
     ) -> None:
         """The job failed for good: its deployments still queued or running fail with its error."""
-        s.execute(
-            update(Deployment)
-            .where(
-                Deployment.job_id == job_id,
-                Deployment.status.in_(("queued", "running")),
-            )
-            .values(status="failure", error=error[:4000], finished_at=moment)
-        )
+        JobStore(s).close_deployments(job_id, error, moment)
 
     def live_kinds(self) -> set[str]:
         return Workers(self.database).live_kinds()
@@ -619,17 +500,9 @@ class JobQueue:
     def depth(self, organization_id: str | None = None) -> dict[str, dict[str, Any]]:
         """Per job kind: queued and running counts and the oldest queued wait, for one organization or all."""
         out: dict[str, dict[str, Any]] = {}
-        query = (
-            select(Job.kind, Job.status, func.count(), func.min(Job.run_after))
-            .where(Job.status.in_(LIVE))
-            .group_by(Job.kind, Job.status)
-        )
-
-        if organization_id is not None:
-            query = query.where(Job.organization_id == organization_id)
 
         with self.database.session() as s:
-            for kind, status, count, oldest in s.execute(query):
+            for kind, status, count, oldest in JobStore(s).depth(LIVE, organization_id):
                 row = out.setdefault(
                     kind, {"queued": 0, "running": 0, "oldest_queued": None}
                 )
@@ -657,21 +530,9 @@ class JobQueue:
         cap = org_cap if org_cap is not None else org_cap_setting()
 
         with self.database.session() as s:
-            running = int(
-                s.scalar(select(func.count()).select_from(Job).where(busy())) or 0
-            )
-            mine = (
-                int(
-                    s.scalar(
-                        select(func.count())
-                        .select_from(Job)
-                        .where(busy(), Job.organization_id == job.organization_id)
-                    )
-                    or 0
-                )
-                if job.organization_id
-                else 0
-            )
+            store = JobStore(s)
+            running = store.busy_count()
+            mine = store.busy_count(job.organization_id) if job.organization_id else 0
 
         if cap and mine >= cap:
             return (
@@ -721,13 +582,6 @@ def _result(raw: str | None) -> Any:
         return json.loads(raw)
     except ValueError:
         return None
-
-
-def busy() -> Any:
-    """A running job that holds a worker slot: one that only follows a run it dispatched waits on the CI, not on the worker."""
-    return (Job.status == "running") & ~func.coalesce(Job.payload, "").contains(
-        FOLLOWING
-    )
 
 
 def org_cap_setting() -> int:
