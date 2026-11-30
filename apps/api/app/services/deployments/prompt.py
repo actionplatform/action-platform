@@ -5,16 +5,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from sqlalchemy import select
-
 from action_platform.core.ai.masking import redact
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.flow import gitflow
 from action_platform.core.targets import TargetSpec
 from app.core.db import DbSession
-from app.core.db.models import App, Deployment, Job, JobLog, Release
+from app.core.db.models import App, Deployment, Job, Release
 from app.core.db.models.deployments import SHIPPED_STATUSES
 from app.core.errors import NotFound
+from app.repositories.deployments import DeploymentRows
 from app.repositories.releases import ReadinessStore, verdict
 from app.services.briefs import Brief, compact, day, fence, plural, repo_of
 from app.services.ci.pipelines import Pipelines
@@ -192,14 +191,7 @@ class DeployFixPrompt:
         if not row.job_id:
             return []
 
-        lines = list(
-            self.db.scalars(
-                select(JobLog.line)
-                .where(JobLog.job_id == row.job_id)
-                .order_by(JobLog.seq.desc())
-                .limit(JOB_LINES)
-            )
-        )
+        lines = DeploymentRows(self.db).last_log_lines(row.job_id, JOB_LINES)
 
         if not lines:
             return []
@@ -363,25 +355,7 @@ class DeployFixPrompt:
         return out
 
     def _previous(self, row: Deployment) -> Deployment | None:
-        query = select(Deployment).where(
-            Deployment.app_id == row.app_id,
-            Deployment.target == row.target,
-            Deployment.status.in_(SUCCEEDED),
-            Deployment.id != row.id,
-        )
-
-        query = query.where(
-            Deployment.stage == row.stage
-            if row.stage is not None
-            else Deployment.stage.is_(None)
-        )
-
-        if row.started_at is not None:
-            query = query.where(Deployment.started_at < row.started_at)
-
-        return self.db.scalar(
-            query.order_by(Deployment.started_at.desc().nullslast()).limit(1)
-        )
+        return DeploymentRows(self.db).previous(row, SUCCEEDED)
 
     def _previous_lines(self, previous: Deployment | None) -> list[str]:
         if previous is None:
