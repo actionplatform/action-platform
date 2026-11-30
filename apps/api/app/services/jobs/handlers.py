@@ -50,6 +50,7 @@ from app.services.approvals import (
     ApprovalRequests,
     ApprovalSweep,
     Requester,
+    published,
 )
 from app.services.ci import sync_runs
 from app.services.configuration.change_flow import ChangeFlow
@@ -66,7 +67,12 @@ from app.services.deployments import (
 from app.services.deployments.identity import AppIdentity
 from app.services.integrations.hosts import AppHostCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
-from app.services.integrations.plugins import ConnectionChecks, ConnectionSweep
+from app.services.integrations.plugins import (
+    ConnectionChecks,
+    ConnectionSweep,
+    PluginEvents,
+    deliver,
+)
 from app.services.jobs.context import JobContext
 from app.services.jobs.kinds import Kind
 from app.services.jobs.locks import (
@@ -218,6 +224,14 @@ class JobHandlers:
         return {"plugin": found["plugin"], "status": found["status"]}
 
     def approval_notify(self, payload: dict[str, Any]) -> Any:
+        found = published(self.database, str(payload["event_id"]))
+        queued = (
+            PluginEvents(self.database, JobQueue(self.database), self.sealer).emit(
+                *found
+            )
+            if found is not None
+            else 0
+        )
         mailer = getattr(self.invites, "mailer", None)
         mail = (
             ApprovalMail(self.database, mailer, settings.api.public_url)
@@ -225,7 +239,12 @@ class JobHandlers:
             else ApprovalMail.from_env(self.database, settings.api.public_url)
         )
 
-        return mail.send(str(payload["request_id"]), str(payload["event_id"]))
+        sent = mail.send(str(payload["request_id"]), str(payload["event_id"]))
+
+        return {**sent, "plugins": queued}
+
+    def plugin_event(self, payload: dict[str, Any]) -> Any:
+        return deliver(self.database, self.sealer, payload)
 
     def approval_sweep(self, payload: dict[str, Any]) -> Any:
         queue = JobQueue(self.database)
@@ -1143,6 +1162,7 @@ register(Kind.BACK_MERGE, lambda s: JobHandlers.of(s).back_merge)
 register(Kind.CONNECTION_CHECK, lambda s: JobHandlers.of(s).connection_check)
 register(Kind.CONNECTION_SWEEP, lambda s: JobHandlers.of(s).connection_sweep)
 register(Kind.APPROVAL_NOTIFY, lambda s: JobHandlers.of(s).approval_notify)
+register(Kind.PLUGIN_EVENT, lambda s: JobHandlers.of(s).plugin_event)
 register(Kind.APPROVAL_SWEEP, lambda s: JobHandlers.of(s).approval_sweep)
 register(Kind.AI_TASK, lambda s: JobHandlers.of(s).ai_task)
 register(Kind.CHANGE_RUN, lambda s: JobHandlers.of(s).change_run)

@@ -12,6 +12,7 @@ from app.services.approvals.notices import (
     ApprovalMail,
     ApprovalNotices,
     ApprovalSweep,
+    published,
 )
 from app.services.approvals.policies import Effective, PolicyService
 from app.services.approvals.requests import (
@@ -58,5 +59,6 @@ __all__ = [
     "eligible",
     "expires_hours",
     "may_decide",
+    "published",
     "resolve",
 ]
