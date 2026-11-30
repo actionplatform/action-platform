@@ -44,6 +44,20 @@ class PullRequestStore:
             )
         )
 
+    def is_open_head(self, app_id: str, head: str) -> bool:
+        return (
+            self.db.scalar(
+                select(PullRequest.id)
+                .where(
+                    PullRequest.app_id == app_id,
+                    PullRequest.state == "open",
+                    PullRequest.head == head,
+                )
+                .limit(1)
+            )
+            is not None
+        )
+
     def latest_update(self, app_id: str) -> datetime | None:
         return self.db.scalar(
             select(func.max(PullRequest.updated_at)).where(PullRequest.app_id == app_id)
