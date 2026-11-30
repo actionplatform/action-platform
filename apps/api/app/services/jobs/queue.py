@@ -88,7 +88,7 @@ ROLLOUT_AGAIN = timedelta(seconds=30)
 LIVE = ("queued", "running")
 LOWEST, SCHEDULED, USER = 0, 1, 2
 ORG_CAP = 4
-DEPLOYING = ("deploy", "deploy_step")
+DEPLOYING = ("deploy", "deploy_step", "migrate_name")
 
 
 class JobQueue:

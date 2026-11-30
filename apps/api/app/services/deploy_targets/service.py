@@ -22,10 +22,12 @@ from app.core.db import DbSession
 from app.core.db.models import App
 from app.core.errors import Invalid, NotFound
 from app.repositories.configuration.config_store import ConfigStore
+from app.repositories.deployments import AwsLegacyPrefixes
 from app.repositories.workspace.registry import Registry
 from app.schemas.deploy_targets import DeployTargetRequest
 from app.services.configuration.service import ConfigurationService
 from app.services.deploy_targets.providers import provided
+from app.services.deployments import legacy_names
 from app.services.integrations.plugins.connections import env_prefix, owners_of
 from app.services.scopes import ScopesService
 from app.services.templates import TemplateRepos
@@ -54,10 +56,15 @@ class DeployTargetsService:
             for t in deploy.get("targets") or []
             if isinstance(t, dict)
         }
+        legacy = AwsLegacyPrefixes(self.db).of_app(app.id)
 
         return {
             "targets": [
-                self._row(spec, deploy, clouds, marked, pending) for spec in specs
+                {
+                    **self._row(spec, deploy, clouds, marked, pending),
+                    "legacy_names": legacy_names(spec, names, legacy),
+                }
+                for spec in specs
             ],
             "kinds": self._kinds(organization_id, clouds, self._excluded(app)),
             "scopes": names,

@@ -35,6 +35,7 @@ class DeployTargetRow(BaseModel):
     observe: bool | None
     options: dict[str, Any]
     legacy: bool
+    legacy_names: list[str] = Field(default_factory=list)
     overlay: OverlayState
     overlay_name: str | None = None
 
@@ -62,3 +63,27 @@ class DeployTargetList(BaseModel):
 
 class RollbackPromptView(BriefView):
     pass
+
+
+class MigrateNameRequest(BaseModel):
+    scope: str = Field(min_length=1, max_length=255)
+    dry_run: bool = True
+
+
+class NameMoveTarget(BaseModel):
+    target: str
+    kind: str
+    version: str
+    old: dict[str, str] = Field(default_factory=dict)
+    url: str | None = None
+
+
+class NameMoveView(BaseModel):
+    scope: str
+    old_prefix: str
+    new_prefix: str
+    targets: list[NameMoveTarget]
+    dry_run: bool
+    job: str | None = None
+    status: str | None = None
+    poll: str | None = None

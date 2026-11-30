@@ -9,6 +9,7 @@ class Kind(StrEnum):
     RELEASE = "release"
     DEPLOY = "deploy"
     DEPLOY_STEP = "deploy_step"
+    MIGRATE_NAME = "migrate_name"
     MERGE = "merge"
     READINESS = "readiness"
     IMPORT = "import"

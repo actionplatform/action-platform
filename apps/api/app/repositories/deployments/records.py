@@ -8,6 +8,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.db.models import Deployment, JobLog, Release, Scope
+from app.core.db.models.deployments import SHIPPED_STATUSES
 
 
 class DeploymentRows:
@@ -85,6 +86,23 @@ class DeploymentRows:
 
         return self.db.scalar(
             query.order_by(Deployment.started_at.desc().nullslast()).limit(1)
+        )
+
+    def current(self, app_id: str, target: str, stage: str) -> Deployment | None:
+        """The last deployment of the target in `stage` that shipped."""
+        return self.db.scalar(
+            select(Deployment)
+            .where(
+                Deployment.app_id == app_id,
+                Deployment.target == target,
+                Deployment.stage == stage,
+                Deployment.status.in_(SHIPPED_STATUSES),
+            )
+            .order_by(
+                Deployment.finished_at.desc().nullslast(),
+                Deployment.started_at.desc().nullslast(),
+            )
+            .limit(1)
         )
 
     def of_target(
