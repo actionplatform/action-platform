@@ -502,6 +502,54 @@ class AutomaticTest(ChangeRunCase):
         self.assertEqual(self.run_job(run_id, "check")["status"], "failed")
         self.assertEqual(self.view(run_id)["reason"], "the release failed: no tag")
 
+    def hold(self, action: str) -> None:
+        from app.modules.governance.services.approvals import PolicyService
+
+        with self.app.state.db.session() as s:
+            PolicyService(s).save(
+                self.org["id"],
+                None,
+                {"email_approvers": False, "no_self_approval": True},
+                [{"action": action, "enabled": True, "roles": ["maintainer"]}],
+                None,
+            )
+
+    def test_a_merge_the_policy_holds_waits_for_its_request_and_stops_the_run(self):
+        self.hold("merge")
+        self.code.state.checks = "success"
+        run_id = self.started(
+            mode="automatic", overlay="aws/lambda", release=True, scope="dev"
+        )
+        self.run_job(run_id)
+
+        self.assertEqual(self.run_job(run_id, "check")["status"], "blocked")
+        self.assertEqual(self.code.merged, [])
+        [merge] = self.jobs(Kind.MERGE)
+        self.assertEqual(
+            json.loads(merge.payload)["body"], {"number": 90, "dry_run": False}
+        )
+        self.assertEqual(self.jobs(Kind.RELEASE), [])
+        run = self.view(run_id)
+        self.assertIn("waits for an approval", run["reason"])
+        self.assertEqual(run["events"][-1]["step"], "merge_held")
+
+    def test_a_release_the_policy_holds_stops_the_run_before_the_deploy(self):
+        self.code.state.checks = "success"
+        run_id = self.started(
+            mode="automatic", overlay="aws/lambda", release=True, scope="dev"
+        )
+        self.run_job(run_id)
+        self.run_job(run_id, "check")
+
+        self.finish(
+            self.jobs(Kind.RELEASE)[0].id,
+            {"next": "1.0.1", "approval": "r9", "message": "waiting for approval: r9"},
+        )
+
+        self.assertEqual(self.run_job(run_id, "check")["status"], "blocked")
+        self.assertIn("r9", self.view(run_id)["reason"])
+        self.assertEqual(self.jobs(Kind.DEPLOY), [])
+
     def test_a_second_start_answers_the_run_that_has_not_ended(self):
         first = self.started(mode="automatic", overlay="aws/lambda")
 

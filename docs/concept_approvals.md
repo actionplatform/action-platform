@@ -58,6 +58,7 @@ flowchart LR
 - The request opens when that job finishes. It keeps what the approvers see: the `branch`, the commit it is at (`sha`), the `current` and `next` versions and the release's `dry_run` (changelog and steps); its title is `<app> <next> from <branch>`.
 - On the last approval the release runs as a new job with `dry_run: false`, exactly as asked. That job plans it again first: a branch at another commit or another next version cancels the request and releases nothing. What it did lands on the request as `snapshot.outcome` (`ok`, `job`, `next` or `error`), and the request's `job_id` names it.
 - A new commit on the branch, as the app's last sync saw it, cancels a pending request.
+- A release job queued without the gate (a change run in automatic mode) is held by its job: it opens the request with the dry run shown and releases nothing; the change run stops there.
 
 ## A merge that waits
 
@@ -65,6 +66,7 @@ flowchart LR
 - The request keeps the pull request's `number`, `url`, `head` branch and its commit (`sha`), the `base`, the merge `method`, its `problems` and the `dry_run`; its title is `<app> #<number> → <base>`. A pull request that turns out to target another branch merges without a request.
 - On the last approval the merge runs as a new job with `dry_run: false` after planning it again: a head at another commit cancels the request and merges nothing. The code host merges only that commit. `snapshot.outcome` says whether it `merged` and the `merge_sha`.
 - A new commit on the pull request's head branch, as the app's last sync saw it, cancels a pending request.
+- A change run in automatic mode merging into the stable branch while the policy holds `merge` queues the merge job, which opens the request, and stops; it merges nothing itself.
 
 ## A team change that waits
 

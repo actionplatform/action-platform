@@ -28,6 +28,7 @@ from app.core.db.models import App, Job, Organization, Project
 from app.core.errors import ServiceError
 from app.core.shared.clock import now
 from app.core.shared.urls import GitUrl
+from app.modules.governance import ApprovalRequests
 from app.repositories.base import row_of
 from app.repositories.configuration.change_runs import ChangeRuns
 from app.repositories.configuration.config_store import ConfigStore
@@ -387,6 +388,11 @@ class ChangeFlow:
     def _merge(self, run_id: str, target: Target) -> dict[str, Any]:
         row = self._row(run_id)
 
+        if row.base in gitflow.STABLE and ApprovalRequests(
+            self.database, self.queue
+        ).holds(target.organization_id, target.app.project_id, "merge"):
+            return self._held_merge(run_id, target, row)
+
         try:
             merged = MergeService(self.registry, self.configs).merge(
                 target.registry_id,
@@ -411,6 +417,28 @@ class ChangeFlow:
         self.refresh(target)
 
         return self._after_merge(run_id, target)
+
+    def _held_merge(self, run_id: str, target: Target, row: Any) -> dict[str, Any]:
+        """A merge into the stable branch the policy holds: its merge job opens the request, and the run stops before the release and the deploy, which follow the approved merge by hand."""
+        job = self.queue.enqueue(
+            Kind.MERGE,
+            self._payload(
+                target,
+                row.user_id,
+                "merge",
+                {"number": row.pr_number or 0, "dry_run": False},
+            ),
+            organization_id=target.organization_id,
+            app_id=target.app.id,
+            priority=USER,
+        )
+
+        return self._end(
+            run_id,
+            "blocked",
+            f"#{row.pr_number} into {row.base} waits for an approval (merge job {job.id} opens the request); the run stops here: release and deploy once it is merged",
+            step="merge_held",
+        )
 
     def _after_merge(self, run_id: str, target: Target) -> dict[str, Any]:
         row = self._row(run_id)
@@ -464,6 +492,15 @@ class ChangeFlow:
             return self._again(run_id, row, "releasing")
 
         result = json.loads(job.result or "{}")
+
+        if result.get("approval"):
+            return self._end(
+                run_id,
+                "blocked",
+                f"the release waits for an approval: {result['approval']}; the run stops here: deploy once it is released",
+                step="release_held",
+            )
+
         version = str(result.get("next") or "")
 
         if not version:
