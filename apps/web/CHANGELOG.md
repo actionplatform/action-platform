@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.72.0 — 2026-11-30
+
+### Features
+- request approval for a hotfix during a freeze (#1581) (#1595)
+- **api:** a member leaves an organization on their own (#1603) (#1612)
+
+### Bug Fixes
+- **api:** hide the sweeps and the deployment's settings from every organization (#1594) (#1614)
+- **api:** store OAuth apps and the GitHub App per organization (#1594) (#1613)
+- **api:** changing an app's code host needs project.manage (#1600) (#1605)
+- **api:** invite an existing account instead of seating it (#1602) (#1608)
+
 ## v0.71.2 — 2026-11-30
 
 ### Bug Fixes
