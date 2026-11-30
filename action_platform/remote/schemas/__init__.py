@@ -117,6 +117,7 @@ from action_platform.remote.schemas.flow import (
     ReleaseRow,
     SyncDevelopPreview,
 )
+from action_platform.remote.schemas.freezes import FreezeRow, Freezes
 from action_platform.remote.schemas.insights import Insights
 from action_platform.remote.schemas.jobs import (
     Job,
@@ -302,4 +303,6 @@ __all__ = [
     "LogLine",
     "JobLogs",
     "Version",
+    "FreezeRow",
+    "Freezes",
 ]
