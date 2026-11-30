@@ -1,7 +1,6 @@
 export { AppHeader } from "./app-header";
 export { AppErrorState, NotInstalledBanner } from "./app-states";
 export { AppContextButton } from "./app-context-prompt";
-export { CommitsCard } from "./commits-card";
 export { HealthCard } from "./health-card";
 export type { AppView } from "./model";
 export { DangerZone, RepositoryPanel } from "./settings-tab";
@@ -21,6 +20,6 @@ export { ProjectOwner } from "./project-owner";
 export { ProjectTabs } from "./project-tabs";
 export { ProjectContextButton } from "./context-prompt";
 export { ActivityPanel } from "./overview/activity-panel";
-export { EnvironmentsPanel } from "./overview/environments-panel";
+export { OverviewColumns } from "./overview/layout";
 export { DependenciesPanel, OwnershipPanel, ReadinessPanel, type ReadinessData } from "./overview/side-panels";
-export { deployApprovalsOf, environmentsOf, freezesReaching, recentActivity, wallClock } from "./overview/model";
+export { ACTIVITY_SHOWN, deployApprovalsOf, freezesReaching, recentActivity, wallClock } from "./overview/model";

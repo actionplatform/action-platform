@@ -2,47 +2,9 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Protection } from "@/lib/protection";
 import { ActivityPanel } from "./activity-panel";
-import { EnvironmentsPanel } from "./environments-panel";
-import type { Environment } from "./model";
 import { DependenciesPanel, OwnershipPanel, ReadinessPanel } from "./side-panels";
 
 const base = "/projects/p1/apps/a1";
-
-const prod: Environment = { name: "prod", kind: "web", criticality: "critical", running: [{ target: "aws", version: "1.4.0", at: "2026-03-02T00:00:00Z" }], last: { target: "aws", version: "1.5.0", status: "failure", at: "2026-03-03T00:00:00Z", jobId: "j9" } };
-const staging: Environment = { name: "staging", kind: "web", criticality: "test", running: [], last: null };
-
-describe("EnvironmentsPanel", () => {
-  afterEach(cleanup);
-
-  it("shows the running version and links the last deployment to its job", () => {
-    render(<EnvironmentsPanel environments={[prod, staging]} history base={base} canAddScope={false} />);
-    expect(screen.getByText("1.4.0")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "1.5.0" })).toHaveAttribute("href", `${base}/deployments/j9`);
-    expect(screen.getByText("failure")).toBeInTheDocument();
-    expect(screen.getByText("Not deployed")).toBeInTheDocument();
-  });
-
-  it("offers to add a scope only to people who can", () => {
-    render(<EnvironmentsPanel environments={[]} history base={base} canAddScope />);
-    expect(screen.getByText("No scopes registered")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Add a scope" })).toHaveAttribute("href", `${base}/scopes/new`);
-    cleanup();
-    render(<EnvironmentsPanel environments={[]} history base={base} canAddScope={false} />);
-    expect(screen.queryByRole("link", { name: "Add a scope" })).not.toBeInTheDocument();
-  });
-
-  it("does not claim a scope is undeployed when the history is capped", () => {
-    render(<EnvironmentsPanel environments={[staging]} history capped base={base} canAddScope={false} />);
-    expect(screen.queryByText("Not deployed")).not.toBeInTheDocument();
-    expect(screen.getByText("Not in recent history")).toBeInTheDocument();
-  });
-
-  it("does not claim a scope is undeployed when the history failed to load", () => {
-    render(<EnvironmentsPanel environments={[staging]} history={false} base={base} canAddScope={false} />);
-    expect(screen.queryByText("Not deployed")).not.toBeInTheDocument();
-    expect(screen.getByText("Deployment history is unavailable right now.")).toBeInTheDocument();
-  });
-});
 
 describe("ActivityPanel", () => {
   afterEach(cleanup);
@@ -51,6 +13,13 @@ describe("ActivityPanel", () => {
     render(<ActivityPanel events={[{ app_id: "a1", app: "api", project_id: "p1", project: "shop", kind: "deployment", at: "2026-03-03T00:00:00Z", title: "aws 1.5.0", status: "rolled_back", detail: "prod" }]} base={base} />);
     expect(screen.getByRole("link", { name: "aws 1.5.0" })).toHaveAttribute("href", `${base}/deployments`);
     expect(screen.getByText("rolled_back")).toBeInTheDocument();
+  });
+
+  it("shows at most three rows", () => {
+    const events = [1, 2, 3, 4, 5].map((n) => ({ app_id: "a1", app: "api", project_id: "p1", project: "shop", kind: "release", at: `2026-03-0${n}T00:00:00Z`, title: `v1.${n}.0` }));
+    render(<ActivityPanel events={events} base={base} />);
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.queryByText("v1.4.0")).not.toBeInTheDocument();
   });
 
   it("says so when there is nothing yet", () => {

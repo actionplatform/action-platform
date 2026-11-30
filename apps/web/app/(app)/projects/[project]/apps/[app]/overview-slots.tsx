@@ -2,14 +2,10 @@ import type { CiState } from "@/lib/ci";
 import type { DashboardEvent } from "@/lib/insights";
 import type { Protection } from "@/lib/protection";
 import type { StoredPullRequest } from "@/lib/pull-requests";
-import type { Scopes } from "@/lib/scopes";
-import type { ApprovalPolicies, BackMergeRow, ChangeRunList, DeploymentsRow, FreezeList } from "@/lib/v1";
+import type { ApprovalPolicies, BackMergeRow, ChangeRunList, FreezeList } from "@/lib/v1";
 import { BackMergeBanner, CurrentBranchCard, OpenedBanner } from "@/features/activity";
 import { ChangeRunCard, needsAttention } from "@/features/configuration";
-import { ActivityPanel, type AppView, deployApprovalsOf, EnvironmentsPanel, environmentsOf, freezesReaching, ReadinessPanel, recentActivity, wallClock } from "@/features/projects";
-
-const ACTIVITY_SHOWN = 8;
-const DEPLOYMENTS_LISTED = 200;
+import { ACTIVITY_SHOWN, ActivityPanel, type AppView, deployApprovalsOf, freezesReaching, ReadinessPanel, recentActivity, wallClock } from "@/features/projects";
 
 export async function ChangeRunSlot({ view, runs }: { view: AppView; runs: Promise<ChangeRunList | null> }) {
   const run = (await runs)?.items[0] ?? null;
@@ -29,13 +25,6 @@ export async function OpenedSlot({ view, number, pulls }: { view: AppView; numbe
 export async function CurrentBranchSlot({ view, ci, pulls, newHref, ciSettingsHref }: { view: AppView; ci: Promise<CiState | null>; pulls: Promise<StoredPullRequest[]>; newHref: string; ciSettingsHref: string }) {
   const [state, found] = await Promise.all([ci, pulls]);
   return <CurrentBranchCard view={view} ci={state} pulls={found} newHref={newHref} ciSettingsHref={ciSettingsHref} />;
-}
-
-export async function EnvironmentsSlot({ view, scopes, deployments, base }: { view: AppView; scopes: Promise<Scopes | null>; deployments: Promise<DeploymentsRow | null>; base: string }) {
-  const [registered, history] = await Promise.all([scopes, deployments]);
-  if (!registered) return null;
-  const rows = history?.deployments ?? [];
-  return <EnvironmentsPanel environments={environmentsOf(registered.items, rows)} history={!!history} capped={rows.length >= DEPLOYMENTS_LISTED} base={base} canAddScope={!!view.can["project.manage"]} />;
 }
 
 export async function ActivitySlot({ events, base }: { events: Promise<DashboardEvent[][] | null>; base: string }) {
