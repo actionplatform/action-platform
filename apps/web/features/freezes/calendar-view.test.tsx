@@ -52,6 +52,19 @@ function month(over: Partial<CalendarMonth> = {}): CalendarMonth {
   };
 }
 
+const pickApp = async (name: string) => {
+  const trigger = screen.getByRole("combobox", { name: "App" }) as HTMLButtonElement;
+  await waitFor(() => expect(trigger.disabled).toBe(false));
+  fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole("option", { name }));
+};
+
+const fill = () => {
+  fireEvent.change(screen.getByPlaceholderText("Weekend"), { target: { value: "Year-end" } });
+  fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-12-21T00:00" } });
+  fireEvent.change(screen.getByLabelText("To"), { target: { value: "2027-01-04T08:00" } });
+};
+
 const view = (over: Partial<Parameters<typeof CalendarView>[0]> = {}) =>
   render(<CalendarView initial={month()} canCreateOrganization manageableProjects={[{ id: "p1", name: "Web" }]} projects={[{ id: "p1", name: "Web" }]} {...over} />);
 
@@ -94,8 +107,28 @@ describe("CalendarView", () => {
     await waitFor(() => expect(screen.getByText("December 2026")).toBeTruthy());
     expect(loadCalendar).toHaveBeenLastCalledWith("2026-12", null);
 
-    fireEvent.click(screen.getByRole("button", { name: /stackin-frontend/ }));
+    await pickApp("stackin-frontend");
     await waitFor(() => expect(loadCalendar).toHaveBeenLastCalledWith("2026-12", "a2"));
+  });
+
+  it("filters by one app from a searchable selector and goes back to every app", async () => {
+    loadCalendar.mockResolvedValue({ ok: true, data: month() });
+    view();
+    fireEvent.click(screen.getByRole("button", { name: /Saturday, 28 November/ }));
+    expect(screen.getByRole("combobox", { name: "App" }).textContent).toContain("All apps");
+
+    fireEvent.click(screen.getByRole("combobox", { name: "App" }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Search apps" }), { target: { value: "API" } });
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["stackin-api"]);
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Search apps" }), { key: "Enter" });
+
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "App" }).textContent).toContain("stackin-api"));
+    expect(loadCalendar).toHaveBeenLastCalledWith("2026-11", "a1");
+    expect(screen.getByRole("heading", { name: "Saturday, 28 November" })).toBeTruthy();
+
+    await pickApp("All apps");
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "App" }).textContent).toContain("All apps"));
+    expect(loadCalendar).toHaveBeenLastCalledWith("2026-11", null);
   });
 
   it("switches a freeze off and draws the month again", async () => {
@@ -125,11 +158,9 @@ describe("CalendarView", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "New freeze" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.change(screen.getByPlaceholderText("Weekend"), { target: { value: "Year-end" } });
-    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-12-21T00:00" } });
-    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2027-01-04T08:00" } });
+    fill();
     fireEvent.click(within(screen.getByRole("group", { name: /^Apps/ })).getByRole("button", { name: "stackin-api" }));
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create freeze" }));
 
     await waitFor(() => expect(createFreeze).toHaveBeenCalled());
     expect(createFreeze.mock.calls[0][0]).toEqual({
@@ -142,14 +173,47 @@ describe("CalendarView", () => {
       project_id: null,
       enabled: true,
     });
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Create" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Create freeze" })).toBeNull());
+    expect(screen.getByRole("heading", { name: "Monday, 30 November" })).toBeTruthy();
+  });
+
+  it("puts the form in place of the day details and goes back to them on cancel", () => {
+    view();
+    fireEvent.click(screen.getByRole("button", { name: /Saturday, 28 November/ }));
+    fireEvent.click(screen.getByRole("button", { name: "New freeze" }));
+
+    expect(screen.queryByRole("heading", { name: "Saturday, 28 November" })).toBeNull();
+    expect(screen.getByRole("heading", { name: /New freeze/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Freezes" })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByPlaceholderText("Weekend"));
+    expect(screen.getByRole("button", { name: /Saturday, 28 November/ }).getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+
+    expect(screen.queryByRole("heading", { name: /New freeze/ })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Saturday, 28 November" })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "New freeze" }));
+  });
+
+  it("keeps what was typed when the API refuses the freeze", async () => {
+    createFreeze.mockResolvedValue({ ok: false, error: "A freeze with this name exists." });
+    view();
+    fireEvent.click(screen.getByRole("button", { name: "New freeze" }));
+    fill();
+    fireEvent.click(screen.getByRole("button", { name: "Create freeze" }));
+
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("A freeze with this name exists."));
+    expect((screen.getByPlaceholderText("Weekend") as HTMLInputElement).value).toBe("Year-end");
+    expect((screen.getByLabelText("From") as HTMLInputElement).value).toBe("2026-12-21T00:00");
+    expect((screen.getByLabelText("To") as HTMLInputElement).value).toBe("2027-01-04T08:00");
+    expect(loadCalendar).not.toHaveBeenCalled();
   });
 
   it("says what is wrong with a draft before sending it", () => {
     view();
 
     fireEvent.click(screen.getByRole("button", { name: "New freeze" }));
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create freeze" }));
 
     expect(screen.getByRole("alert").textContent).toMatch(/Name the freeze/);
     expect(createFreeze).not.toHaveBeenCalled();
