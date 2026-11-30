@@ -122,6 +122,16 @@ from app.services.workspace.host import host_refs
 from app.services.workspace.remote_snapshot import from_host
 from app.services.workspace.snapshot import SnapshotService
 
+HELD_RUN_KEYS = (
+    "path",
+    "method",
+    "registry_id",
+    "organization_id",
+    "app_id",
+    "user_id",
+    "via",
+    "agent",
+)
 log = logging.getLogger(__name__)
 
 
@@ -323,6 +333,12 @@ class JobHandlers:
             if stale is not None:
                 return stale
 
+        if not approval and not request.dry_run:
+            held = self._release_held(ctx, payload, request)
+
+            if held is not None:
+                return held
+
         if not approval:
             return self._release(ctx, payload, request)
 
@@ -333,6 +349,56 @@ class JobHandlers:
             return result
 
         return approved_run(self.database, approval, payload, run)
+
+    def _release_held(
+        self, ctx: JobContext, payload: dict[str, Any], request: ReleaseRequest
+    ) -> dict | None:
+        """A release queued without the gate (a change run, say) that the policy holds: the job opens its request with the dry run shown and releases nothing."""
+        app, organization = ctx.app, ctx.organization
+        approvals = ApprovalRequests(self.database, JobQueue(self.database))
+
+        if (
+            app is None
+            or organization is None
+            or not approvals.holds(organization.id, app.project_id, "release")
+        ):
+            return None
+
+        shown = self._release_plan(ctx, request)
+        user = payload.get("user_id")
+
+        with self.database.session() as db:
+            name = DeploymentRecords(db, self.sealer).actor_name(user)
+
+        row = approvals.hold(
+            Held(
+                "release",
+                organization.id,
+                f"{app.name} {shown['next']} from {shown['branch']}",
+                {
+                    "kind": Kind.RELEASE,
+                    "payload": {
+                        **{k: payload.get(k) for k in HELD_RUN_KEYS},
+                        "body": {**(payload.get("body") or {}), "dry_run": False},
+                    },
+                },
+                shown,
+                app.project_id,
+                app.id,
+            ),
+            Requester(
+                user or None,
+                name,
+                payload.get("via"),
+                bool(payload.get("agent")),
+            ),
+        )
+
+        return {
+            **shown["dry_run"],
+            "approval": row.id,
+            "message": f"waiting for approval: {row.id}",
+        }
 
     def _release_plan(self, ctx: JobContext, request: ReleaseRequest) -> dict:
         """The release's dry run and the commit its branch is at, which an approval holds on to."""
@@ -613,19 +679,7 @@ class JobHandlers:
                 {
                     "kind": Kind.MERGE,
                     "payload": {
-                        **{
-                            k: payload.get(k)
-                            for k in (
-                                "path",
-                                "method",
-                                "registry_id",
-                                "organization_id",
-                                "app_id",
-                                "user_id",
-                                "via",
-                                "agent",
-                            )
-                        },
+                        **{k: payload.get(k) for k in HELD_RUN_KEYS},
                         "body": {**(payload.get("body") or {}), "dry_run": False},
                     },
                 },

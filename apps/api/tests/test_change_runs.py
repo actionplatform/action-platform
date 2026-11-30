@@ -187,6 +187,18 @@ class ChangeRunCase(GateCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
+    def hold(self, action: str) -> None:
+        from app.modules.governance.services.approvals import PolicyService
+
+        with self.app.state.db.session() as s:
+            PolicyService(s).save(
+                self.org["id"],
+                None,
+                {"email_approvers": False, "no_self_approval": True},
+                [{"action": action, "enabled": True, "roles": ["maintainer"]}],
+                None,
+            )
+
     def configure(self, **project) -> None:
         self.project = {"name": "demo", **project}
         self.configs.set(
@@ -502,6 +514,42 @@ class AutomaticTest(ChangeRunCase):
         self.assertEqual(self.run_job(run_id, "check")["status"], "failed")
         self.assertEqual(self.view(run_id)["reason"], "the release failed: no tag")
 
+    def test_a_merge_the_policy_holds_waits_for_its_request_and_stops_the_run(self):
+        self.hold("merge")
+        self.code.state.checks = "success"
+        run_id = self.started(
+            mode="automatic", overlay="aws/lambda", release=True, scope="dev"
+        )
+        self.run_job(run_id)
+
+        self.assertEqual(self.run_job(run_id, "check")["status"], "blocked")
+        self.assertEqual(self.code.merged, [])
+        [merge] = self.jobs(Kind.MERGE)
+        self.assertEqual(
+            json.loads(merge.payload)["body"], {"number": 90, "dry_run": False}
+        )
+        self.assertEqual(self.jobs(Kind.RELEASE), [])
+        run = self.view(run_id)
+        self.assertIn("waits for an approval", run["reason"])
+        self.assertEqual(run["events"][-1]["step"], "merge_held")
+
+    def test_a_release_the_policy_holds_stops_the_run_before_the_deploy(self):
+        self.code.state.checks = "success"
+        run_id = self.started(
+            mode="automatic", overlay="aws/lambda", release=True, scope="dev"
+        )
+        self.run_job(run_id)
+        self.run_job(run_id, "check")
+
+        self.finish(
+            self.jobs(Kind.RELEASE)[0].id,
+            {"next": "1.0.1", "approval": "r9", "message": "waiting for approval: r9"},
+        )
+
+        self.assertEqual(self.run_job(run_id, "check")["status"], "blocked")
+        self.assertIn("r9", self.view(run_id)["reason"])
+        self.assertEqual(self.jobs(Kind.DEPLOY), [])
+
     def test_a_second_start_answers_the_run_that_has_not_ended(self):
         first = self.started(mode="automatic", overlay="aws/lambda")
 
@@ -556,6 +604,23 @@ class ManualTest(ChangeRunCase):
 
         self.assertEqual(res.status_code, 200, res.text)
         self.assertEqual(res.json()["run"]["status"], "done")
+
+    def test_a_merge_by_hand_into_main_the_policy_holds_is_refused(self):
+        self.hold("merge")
+        run_id = self.started(mode="manual", overlay="aws/lambda")
+        self.run_job(run_id)
+        self.code.state.checks = "success"
+        url = f"{BASE}/{run_id}/merge"
+
+        self.assertEqual(
+            self.client.post(url, json={"dry_run": True}, headers=self.h()).status_code,
+            200,
+        )
+        refused = self.client.post(url, json={"dry_run": False}, headers=self.h())
+
+        self.assertEqual(refused.status_code, 409, refused.text)
+        self.assertIn("approval policy holds merges", refused.text)
+        self.assertEqual(self.code.merged, [])
 
     def test_any_pending_change_runs_without_an_overlay(self):
         from app.repositories.workspace.source import get_registry
