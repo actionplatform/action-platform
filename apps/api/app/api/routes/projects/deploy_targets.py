@@ -94,7 +94,7 @@ def migrate_name(
     queue: QueueDep,
     migrations: NameMigrationsDep,
 ) -> NameMoveView:
-    """Migrate name of `scope`: for a scope whose AWS resources carry `ap-<org>-<project>-<app>`, every aws/lambda and aws/amplify target serving it gets its current release deployed under the app's own prefix, without the project, checked, and recorded as the URL the platform keeps for the target and scope; only then are the old resources deleted and the scope uses the new name from then on. Refused, with the reason, for a scope already on the new name when the old resources own a custom domain, and when they hold data. `dry_run` (the default) answers the plan; `dry_run: false` queues the migration as a job (202), recorded as a deployment of each target and in the app's jobs. Needs app.release."""
+    """Migrate name of `scope`: for a scope whose AWS resources carry `ap-<org>-<project>-<app>`, every aws/lambda and aws/amplify target serving it gets its current release deployed under the app's own prefix, without the project, checked, and recorded as the URL the platform keeps for the target and scope; only then are the old resources deleted and the scope uses the new name from then on. Refused, with the reason, for a scope already on the new name, when the old resources own a custom domain, and when they hold data. `dry_run` (the default) answers the plan; `dry_run: false` queues the migration as a job (202), recorded as a deployment of each target and in the app's jobs. Needs app.release."""
     project = project_of(writes, caller, org, project_id, "app.release")
     app = app_of(writes, caller, project, app_id)
     move = migrations(app.registry_id).plan(app, org.slug, body.scope)
