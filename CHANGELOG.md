@@ -1,3 +1,14 @@
+## v0.60.0 — 2026-11-30
+
+### Features
+- **runtime:** `AP_JOB_RETENTION_DAYS` (default 30) sets how long the API's daily retention sweep keeps finished jobs and cached host answers (#1390)
+- **runtime:** database pool defaults drop to 5 + 5 per process, connections recycle after `AP_DATABASE_POOL_RECYCLE` seconds (1800), and `AP_DATABASE_PGBOUNCER` turns prepared statements off for a transaction pooler, detected from port 6432 or a pooler host when unset (#1362)
+
+### Fixes
+- **deploy:** the docker overlay sets the image, and with GitHub Actions the workflow that pushes it; docker, pypi, npm, go and packagist name the missing option and readiness shows how to set it (#1391)
+- **rollout:** a first deploy and an already-live redeploy run their waits and health checks; only shift, replace and retire_old are skipped (#1398)
+- **process:** a failed command keeps one readable excerpt, deduplicated and cut on whole lines (#1411)
+
 ## v0.59.0 — 2026-11-29
 
 ### Features
