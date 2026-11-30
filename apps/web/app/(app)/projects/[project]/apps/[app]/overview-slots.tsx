@@ -1,11 +1,14 @@
 import type { CiState } from "@/lib/ci";
+import type { DashboardEvent } from "@/lib/insights";
 import type { Protection } from "@/lib/protection";
 import type { StoredPullRequest } from "@/lib/pull-requests";
-import type { BackMergeRow, ChangeRunList } from "@/lib/v1";
+import type { Scopes } from "@/lib/scopes";
+import type { ApprovalPolicies, BackMergeRow, ChangeRunList, DeploymentsRow, FreezeList } from "@/lib/v1";
 import { BackMergeBanner, CurrentBranchCard, OpenedBanner } from "@/features/activity";
 import { ChangeRunCard, needsAttention } from "@/features/configuration";
-import type { AppView } from "@/features/projects";
-import { ProtectionSummary } from "@/features/protection";
+import { ActivityPanel, type AppView, deployApprovalsOf, EnvironmentsPanel, environmentsOf, freezesReaching, ReadinessPanel, recentActivity } from "@/features/projects";
+
+const ACTIVITY_SHOWN = 8;
 
 export async function ChangeRunSlot({ view, runs }: { view: AppView; runs: Promise<ChangeRunList | null> }) {
   const run = (await runs)?.items[0] ?? null;
@@ -27,6 +30,19 @@ export async function CurrentBranchSlot({ view, ci, pulls, newHref, ciSettingsHr
   return <CurrentBranchCard view={view} ci={state} pulls={found} newHref={newHref} ciSettingsHref={ciSettingsHref} />;
 }
 
-export async function ProtectionSlot({ protection, settingsHref }: { protection: Promise<Protection | null>; settingsHref: string }) {
-  return <ProtectionSummary protection={await protection} settingsHref={settingsHref} />;
+export async function EnvironmentsSlot({ view, scopes, deployments, base }: { view: AppView; scopes: Promise<Scopes | null>; deployments: Promise<DeploymentsRow | null>; base: string }) {
+  const [registered, history] = await Promise.all([scopes, deployments]);
+  if (!registered) return null;
+  return <EnvironmentsPanel environments={environmentsOf(registered.items, history?.deployments ?? [])} history={!!history} base={base} canAddScope={!!view.can["app.release"]} />;
+}
+
+export async function ActivitySlot({ events, base }: { events: Promise<DashboardEvent[][] | null>; base: string }) {
+  const found = await events;
+  return found && <ActivityPanel events={recentActivity(found, ACTIVITY_SHOWN)} base={base} />;
+}
+
+export async function ReadinessSlot({ view, protection, policy, freezes, settingsHref }: { view: AppView; protection: Promise<Protection | null>; policy: Promise<ApprovalPolicies | null>; freezes: Promise<FreezeList | null>; settingsHref: string }) {
+  const [rules, approvals, windows] = await Promise.all([protection, policy, freezes]);
+  const data = { protection: rules, approvals: approvals ? deployApprovalsOf(approvals) : null, freezes: windows ? freezesReaching(windows.items, view.projectId, view.appId) : null };
+  return <ReadinessPanel data={data} settingsHref={settingsHref} policiesHref={`/policies?project=${view.projectId}`} calendarHref="/calendar" />;
 }

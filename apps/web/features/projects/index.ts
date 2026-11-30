@@ -19,3 +19,7 @@ export { AdoptionView } from "./adoption/adoption-view";
 export { ProjectOwner } from "./project-owner";
 export { ProjectTabs } from "./project-tabs";
 export { ProjectContextButton } from "./context-prompt";
+export { ActivityPanel } from "./overview/activity-panel";
+export { EnvironmentsPanel } from "./overview/environments-panel";
+export { DependenciesPanel, OwnershipPanel, ReadinessPanel, type ReadinessData } from "./overview/side-panels";
+export { deployApprovalsOf, environmentsOf, freezesReaching, recentActivity } from "./overview/model";

@@ -24,6 +24,8 @@ export type AppView = {
   ci: string | null;
   deploy: Record<string, unknown>;
   services: string[];
+  dependencies: Dependency[];
+  team: { id: string; name: string } | null;
   health: GitflowReport;
   commits: Commit[];
   branches: Branch[];
@@ -41,6 +43,12 @@ export type AppView = {
   installed: boolean;
 };
 
+export type Dependency = { name: string; provider: string | null };
+
+export function dependenciesOf(services: Record<string, unknown>): Dependency[] {
+  return Object.entries(services).map(([name, provider]) => ({ name, provider: typeof provider === "string" && provider ? provider : null }));
+}
+
 const SOURCES: Record<string, string> = { github: "GitHub", gitlab: "GitLab", bitbucket: "Bitbucket", generic: "Git" };
 const CIS: Record<string, string> = { github: "GitHub Actions", gitlab: "GitLab CI", jenkins: "Jenkins", bitbucket: "Bitbucket Pipelines" };
 
@@ -52,7 +60,7 @@ export function ciLabel(ci: string | null): string | null {
   return ci ? (CIS[ci] ?? ci) : null;
 }
 
-export function toView(input: { projectId: string; projectName: string; projectSlug: string; orgSlug: string; appId: string; appName: string; detail: AppDetail; health: GitflowReport; commits: Commit[]; branches: Branch[]; tags: string[]; lastSyncedAt: Date | null; manifest: string; manifestMirrored: boolean; changes: string[]; grants: Grants; rules: { kinds: string[]; protected: string[] } }): AppView {
+export function toView(input: { projectId: string; projectName: string; projectSlug: string; orgSlug: string; appId: string; appName: string; detail: AppDetail; health: GitflowReport; commits: Commit[]; branches: Branch[]; tags: string[]; lastSyncedAt: Date | null; manifest: string; manifestMirrored: boolean; changes: string[]; grants: Grants; rules: { kinds: string[]; protected: string[] }; team?: { id: string; name: string } | null }): AppView {
   const { detail } = input;
   const meta = detail.project;
   const repo = detail.source_host.repo || null;
@@ -81,6 +89,8 @@ export function toView(input: { projectId: string; projectName: string; projectS
     ci: meta.ci ?? null,
     deploy: detail.deploy,
     services: Object.keys(detail.services),
+    dependencies: dependenciesOf(detail.services),
+    team: input.team ?? null,
     health: input.health,
     commits: input.commits,
     branches: input.branches,
