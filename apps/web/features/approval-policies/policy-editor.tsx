@@ -1,0 +1,268 @@
+"use client";
+
+import { ArrowUpCircle, Info, Minus, Plus, Trash2, TriangleAlert, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Panel, PanelHeader } from "@/components/ui/panel";
+import { Select } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { relativeTime } from "@/lib/time";
+import { cn } from "@/lib/utils";
+import type { ApprovalPolicies, ApprovalPolicyAction, ApprovalProjectPreview } from "@/lib/v1";
+import { dropOverride, savePolicies } from "./actions";
+import { type Draft, type ProjectResolution, type RuleDraft, MAX_REQUIRED, MIN_REQUIRED, ROLE_LABELS, addApprover, approverOptions, changeOf, clampRequired, draftOf, expiryText, followers, isDirty, resolutions, soleText, sourceText } from "./model";
+
+type Person = { user_id: string; name: string };
+type Project = { id: string; name: string };
+type Props = { policy: ApprovalPolicies; preview: ApprovalProjectPreview[]; projects: Project[]; people: Person[]; project: string | null };
+
+export function PolicyEditor({ policy, preview, projects, people, project }: Props) {
+  const router = useRouter();
+  const [saved, setSaved] = useState<Draft>(() => draftOf(policy));
+  const [draft, setDraft] = useState<Draft>(() => draftOf(policy));
+  const [status, setStatus] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDrop, setConfirmDrop] = useState(false);
+  const [pending, start] = useTransition();
+
+  useEffect(() => {
+    setSaved(draftOf(policy));
+    setDraft(draftOf(policy));
+  }, [policy]);
+
+  const readOnly = !policy.can_edit;
+  const dirty = isDirty(draft, saved);
+  const projectName = projects.find((p) => p.id === project)?.name ?? preview.find((p) => p.project_id === project)?.project_name ?? null;
+  const items = useMemo(() => followers(preview, project), [preview, project]);
+  const own = project ? [] : preview.filter((p) => p.source === "project");
+  const escalation = preview[0]?.escalation ?? [];
+  const team = project ? items[0]?.team ?? null : null;
+  const candidates = useMemo(() => {
+    if (!project) return people;
+    return (team?.members ?? []).filter((m) => m.role !== "viewer").map((m) => ({ user_id: m.user_id, name: m.name }));
+  }, [project, people, team]);
+  const names = useMemo(() => new Map([...people, ...preview.flatMap((p) => p.team?.members ?? [])].map((p) => [p.user_id, p.name])), [people, preview]);
+
+  const change = (action: string, rule: RuleDraft) => {
+    setStatus(null);
+    setDraft((d) => ({ ...d, actions: { ...d.actions, [action]: rule } }));
+  };
+  const setRule = (key: keyof Draft["rules"]) => {
+    setStatus(null);
+    setDraft((d) => ({ ...d, rules: { ...d.rules, [key]: !d.rules[key] } }));
+  };
+
+  const save = () => {
+    setError(null);
+    start(async () => {
+      const r = await savePolicies(project, changeOf(draft));
+      if (!r.ok) { setError(r.error); return; }
+      setSaved(draftOf(r.data));
+      setDraft(draftOf(r.data));
+      setStatus("Saved. New requests follow this policy; open ones keep the policy they opened with.");
+      router.refresh();
+    });
+  };
+
+  const discard = () => {
+    setError(null);
+    setStatus(null);
+    setDraft(saved);
+  };
+
+  const drop = () => {
+    if (!project) return;
+    setError(null);
+    start(async () => {
+      const r = await dropOverride(project);
+      setConfirmDrop(false);
+      if (!r.ok) { setError(r.error); return; }
+      setStatus(`${projectName ?? "The project"} follows the organization's policy again.`);
+      router.refresh();
+    });
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+        <div className="min-w-0 space-y-1 text-sm">
+          <p className="text-secondary">{sourceText(policy, projectName)}</p>
+          {policy.updated_at && <p className="text-xs text-muted-foreground" suppressHydrationWarning>Last saved {relativeTime(policy.updated_at)}{policy.updated_by ? ` by ${policy.updated_by}` : ""}.</p>}
+          {readOnly && <p className="flex items-center gap-1.5 text-xs text-secondary"><Info aria-hidden className="size-3.5" strokeWidth={1.75} />Read only: {project ? "changing a project's policy takes managing that project." : "changing the organization's policy takes an owner or admin."}</p>}
+        </div>
+        <div className="flex w-full flex-col gap-1.5 md:w-72">
+          <span className="text-xs text-secondary">Applies to</span>
+          <Select
+            aria-label="Applies to"
+            value={project ?? ""}
+            disabled={dirty || pending}
+            onChange={(v) => router.push(v ? `/policies?project=${encodeURIComponent(v)}` : "/policies")}
+            options={[{ value: "", label: "Organization", hint: "Every project without its own" }, ...projects.map((p) => ({ value: p.id, label: p.name, hint: "Project override" }))]}
+          />
+          {dirty && <span className="text-xs text-muted-foreground">Save or discard first to switch.</span>}
+        </div>
+      </div>
+
+      {project && policy.overridden && !readOnly && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-3 text-sm">
+          {confirmDrop ? (
+            <>
+              <span className="min-w-0 flex-1">Delete this project&apos;s own policy? {projectName ?? "It"} follows the organization&apos;s policy for new requests.</span>
+              <Button variant="danger" size="sm" onClick={drop} loading={pending}>Delete override</Button>
+              <Button variant="outline" size="sm" onClick={() => setConfirmDrop(false)} disabled={pending}>Keep it</Button>
+            </>
+          ) : (
+            <>
+              <span className="min-w-0 flex-1 text-secondary">This project has its own policy.</span>
+              <Button variant="outline" size="sm" onClick={() => setConfirmDrop(true)} disabled={pending || dirty}><Trash2 aria-hidden className="size-3.5" strokeWidth={1.75} /> Delete override</Button>
+            </>
+          )}
+        </div>
+      )}
+
+      <Panel aria-labelledby="policy-actions">
+        <PanelHeader title={<span id="policy-actions">Actions</span>} description="Whether each action waits for an approval, which roles of the project's team approve, and how many approvals it needs." />
+        <ul className="divide-y divide-border-subtle">
+          {policy.actions.map((a) => (
+            <ActionRow
+              key={a.action}
+              action={a}
+              rule={draft.actions[a.action]}
+              readOnly={readOnly || pending}
+              people={candidates}
+              names={names}
+              resolved={resolutions(items, a.action, draft, saved)}
+              showProject={!project}
+              onChange={(rule) => change(a.action, rule)}
+            />
+          ))}
+        </ul>
+        {own.length > 0 && <p className="border-t border-border-subtle px-4 py-3 text-xs text-secondary">Keep their own policy, so this one does not apply to them: {own.map((p) => p.project_name).join(", ")}.</p>}
+      </Panel>
+
+      <Panel aria-labelledby="policy-rules">
+        <PanelHeader title={<span id="policy-rules">Rules</span>} />
+        <ul className="divide-y divide-border-subtle">
+          <RuleRow label="E-mail the approvers when a request opens" hint="They get a reminder before it expires; the requester gets an e-mail with the decision." on={draft.rules.email_approvers} disabled={readOnly || pending} onToggle={() => setRule("email_approvers")} />
+          <RuleRow label="The requester cannot approve their own request" hint="Unless they are the only person who can approve it. An agent session counts as the person who owns it." on={draft.rules.no_self_approval} disabled={readOnly || pending} onToggle={() => setRule("no_self_approval")} />
+          <li className="flex items-start gap-4 px-4 py-3.5">
+            <ArrowUpCircle aria-hidden className="mx-2.5 mt-0.5 size-5 shrink-0 text-secondary" strokeWidth={1.75} />
+            <span className="min-w-0 space-y-0.5">
+              <span className="block text-sm font-medium">Escalation</span>
+              <span className="block text-xs leading-5 text-secondary">
+                A project with no team sends its approvals to the organization&apos;s owners and admins{escalation.length ? ` (${escalation.map((p) => p.name).join(", ")})` : ""}. Otherwise only the project&apos;s team approves: owners and admins outside it do not, and a role nobody holds adds nobody.
+              </span>
+            </span>
+          </li>
+        </ul>
+      </Panel>
+
+      {!readOnly && (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <Button size="lg" onClick={save} disabled={!dirty} loading={pending && dirty}>Save</Button>
+          <Button size="lg" variant="outline" onClick={discard} disabled={!dirty || pending}>Discard</Button>
+          <span role="status" className="text-[13px] text-secondary">{dirty ? "Unsaved changes" : status}</span>
+        </div>
+      )}
+      {error && <p role="alert" className="text-[13px] text-status-bad">{error}</p>}
+    </div>
+  );
+}
+
+function RuleRow({ label, hint, on, disabled, onToggle }: { label: string; hint: string; on: boolean; disabled: boolean; onToggle: () => void }) {
+  return (
+    <li className="flex items-start gap-4 px-4 py-3.5">
+      <Switch on={on} label={label} disabled={disabled} onClick={onToggle} />
+      <span className="min-w-0 space-y-0.5">
+        <span className="block text-sm font-medium">{label}</span>
+        <span className="block text-xs leading-5 text-secondary">{hint}</span>
+      </span>
+    </li>
+  );
+}
+
+type RowProps = { action: ApprovalPolicyAction; rule: RuleDraft; readOnly: boolean; people: Person[]; names: Map<string, string>; resolved: ProjectResolution[]; showProject: boolean; onChange: (rule: RuleDraft) => void };
+
+function ActionRow({ action, rule, readOnly, people, names, resolved, showProject, onChange }: RowProps) {
+  const locked = readOnly || !action.enforced;
+  const options = approverOptions(rule, people);
+
+  return (
+    <li className={cn("space-y-3 px-4 py-4", !rule.enabled && "opacity-80")}>
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+        <Switch on={rule.enabled} label={`Require approval: ${action.label}`} disabled={locked} onClick={() => onChange({ ...rule, enabled: !rule.enabled })} />
+        <span className="min-w-0 flex-[1_1_220px] space-y-0.5">
+          <span className="flex flex-wrap items-center gap-2 text-sm font-medium">{action.label}{!action.enforced && <Badge tone="warning">Not enforced yet</Badge>}</span>
+          <span className="block text-xs text-secondary">{action.hint}</span>
+          {!action.enforced && <span className="block text-xs text-muted-foreground">The platform does not hold this action for an approval yet: nothing waits for it, whatever is set here.</span>}
+        </span>
+        {rule.enabled && (
+          <span className="flex items-center gap-2">
+            <span className="text-[13px] text-secondary" id={`${action.action}-required`}>Approvals needed</span>
+            <span role="group" aria-labelledby={`${action.action}-required`} className="inline-flex items-center rounded-md border border-border">
+              <button type="button" aria-label="Fewer approvals" disabled={locked || rule.required <= MIN_REQUIRED} onClick={() => onChange({ ...rule, required: clampRequired(rule.required - 1) })} className="flex size-9 items-center justify-center text-secondary hover:text-foreground disabled:opacity-40"><Minus aria-hidden className="size-3.5" strokeWidth={2} /></button>
+              <span className="min-w-6 text-center text-sm font-semibold" aria-live="polite">{rule.required}</span>
+              <button type="button" aria-label="More approvals" disabled={locked || rule.required >= MAX_REQUIRED} onClick={() => onChange({ ...rule, required: clampRequired(rule.required + 1) })} className="flex size-9 items-center justify-center text-secondary hover:text-foreground disabled:opacity-40"><Plus aria-hidden className="size-3.5" strokeWidth={2} /></button>
+            </span>
+          </span>
+        )}
+      </div>
+
+      {rule.enabled && (
+        <div className="space-y-2 sm:pl-14">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-[13px] text-secondary">Approvers</span>
+            {rule.roles.map((r) => (
+              <Chip key={r} group="Role" label={ROLE_LABELS[r]} disabled={locked} onRemove={() => onChange({ ...rule, roles: rule.roles.filter((x) => x !== r) })} />
+            ))}
+            {rule.member_ids.map((id) => (
+              <Chip key={id} group="Member" label={names.get(id) ?? "Former member"} disabled={locked} onRemove={() => onChange({ ...rule, member_ids: rule.member_ids.filter((x) => x !== id) })} />
+            ))}
+            {!locked && options.length > 0 && (
+              <div className="w-44">
+                <Select aria-label={`Add approver to ${action.label}`} size="sm" value="" placeholder="Add approver" options={options} onChange={(v) => onChange(addApprover(rule, v))} icon={<Plus className="size-3.5" strokeWidth={2} />} />
+              </div>
+            )}
+          </div>
+          <Resolved resolved={resolved} showProject={showProject} />
+          <p className="text-xs text-muted-foreground">{expiryText(rule, action)}</p>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function Chip({ group, label, disabled, onRemove }: { group: string; label: string; disabled: boolean; onRemove: () => void }) {
+  return (
+    <span className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border-hover bg-surface-hover py-0.5 pl-3 pr-1 text-[13px]">
+      <span className="text-[11px] text-secondary">{group}</span>
+      <span>{label}</span>
+      <button type="button" aria-label={`Remove ${label}`} disabled={disabled} onClick={onRemove} className="flex size-6 items-center justify-center rounded-full text-secondary hover:bg-surface-selected hover:text-foreground disabled:pointer-events-none disabled:opacity-40"><X aria-hidden className="size-3" strokeWidth={2.5} /></button>
+    </span>
+  );
+}
+
+function Resolved({ resolved, showProject }: { resolved: ProjectResolution[]; showProject: boolean }) {
+  if (resolved.length === 0) return <p className="text-xs text-secondary">No project you reach follows this policy, so it resolves to nobody yet.</p>;
+  return (
+    <ul className="space-y-1.5">
+      {resolved.map(({ projectId, projectName, resolution }) => {
+        const problems = resolution.warnings.filter((w) => w.code !== "escalated" && w.code !== "required_exceeds");
+        const warn = resolution.count === 0 || problems.length > 0 || resolution.warnings.some((w) => w.code === "required_exceeds");
+        const sole = soleText(resolution);
+        return (
+          <li key={projectId} className="text-xs leading-5">
+            <span className={cn("flex gap-1.5", warn ? "text-status-warn" : "text-secondary")}>
+              {warn && <TriangleAlert role="img" aria-label="Warning" className="mt-0.5 size-3.5 shrink-0" strokeWidth={2} />}
+              <span>{showProject && <span className="font-medium text-foreground">{projectName}: </span>}{resolution.text}</span>
+            </span>
+            {problems.map((w, i) => <span key={`${w.code}-${i}`} className="block pl-5 text-status-warn">{w.message}</span>)}
+            {sole && <span className="block text-muted-foreground">{sole}</span>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
