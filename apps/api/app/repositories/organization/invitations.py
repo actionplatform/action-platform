@@ -21,13 +21,14 @@ from app.repositories.base import (
     DirectoryBase,
     DirectoryError,
 )
+from app.repositories.organization.teams import TeamsWrites
 
 
 class InvitationsReads(DirectoryBase):
     pass
 
 
-class InvitationsWrites(InvitationsReads):
+class InvitationsWrites(InvitationsReads, TeamsWrites):
     def invitations_of(self, organization_id: str) -> list[tuple[Invitation, User]]:
         rows = self.db.execute(
             select(Invitation, User)
@@ -285,10 +286,11 @@ class InvitationsWrites(InvitationsReads):
         }
 
         if self.role_in(user.id, organization.id) is None:
+            invited = invitation.role or ""
             self.seat_member(
                 organization.id,
                 user.id,
-                invitation.role if invitation.role in ROLES else "member",
+                invited if invited in ROLES else "member",
                 teams,
             )
         else:

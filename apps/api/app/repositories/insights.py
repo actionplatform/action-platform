@@ -335,7 +335,7 @@ class Insights:
                 )
 
         if "protection" in kinds:
-            for p in self.db.scalars(
+            for event in self.db.scalars(
                 select(ProtectionEvent)
                 .where(ProtectionEvent.app_id.in_(ids))
                 .order_by(ProtectionEvent.at.desc())
@@ -343,12 +343,14 @@ class Insights:
             ):
                 events.append(
                     {
-                        **names[p.app_id],
+                        **names[event.app_id],
                         "kind": "protection",
-                        "at": p.at,
-                        "title": p.title,
-                        "status": p.kind,
-                        "detail": " · ".join(x for x in (p.detail, p.actor) if x),
+                        "at": event.at,
+                        "title": event.title,
+                        "status": event.kind,
+                        "detail": " · ".join(
+                            x for x in (event.detail, event.actor) if x
+                        ),
                         "url": None,
                     }
                 )
@@ -360,6 +362,9 @@ class Insights:
                 .order_by(Job.created_at.desc())
                 .limit(limit)
             ):
+                if j.app_id is None:
+                    continue
+
                 body = _json(j.payload).get("body") or {}
                 source = (body.get("from_project") or {}).get("name") or "?"
                 target = (body.get("to_project") or {}).get("name") or "?"

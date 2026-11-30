@@ -17,17 +17,17 @@ from app.services.auth.base import (
     AUDIENCE,
     ISSUER,
     TOKEN_TTL,
-    AuthBase,
     new_id,
     now,
 )
+from app.services.auth.device import Device
 from app.services.auth.errors import (
     AuthError,
     Forbidden,
 )
 
 
-class Tokens(AuthBase):
+class Tokens(Device):
     def issue_token(
         self, session: SessionRef, grant: Grant, name: str
     ) -> tuple[ApiToken, str]:

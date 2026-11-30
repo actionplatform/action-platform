@@ -454,7 +454,7 @@ class JobQueue:
 
     def _lost(self, s: DbSession, job: Job, moment: datetime) -> None:
         payload = loads(job.payload)
-        body = payload.get("body") if isinstance(payload.get("body"), dict) else {}
+        body = found if isinstance(found := payload.get("body"), dict) else {}
         job.locked_at = None
         job.locked_by = None
         job.updated_at = moment
@@ -551,7 +551,7 @@ class JobQueue:
     @staticmethod
     def view(job: Job, live: set[str] | None = None) -> dict[str, Any]:
         payload = loads(job.payload)
-        body = payload.get("body") if isinstance(payload.get("body"), dict) else {}
+        body = found if isinstance(found := payload.get("body"), dict) else {}
 
         return {
             "id": job.id,

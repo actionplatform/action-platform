@@ -22,7 +22,7 @@ class Busy(Exception):
 
 
 def scope_of(payload: dict[str, Any]) -> str:
-    body = payload.get("body") if isinstance(payload.get("body"), dict) else {}
+    body = found if isinstance(found := payload.get("body"), dict) else {}
 
     return str(body.get("scope") or body.get("stage") or "")
 

@@ -29,7 +29,9 @@ class FreshCredentials(HostsReads, OAuthAppsReads):
     def credentials_for(
         self, organization_id: str, host_id: str | None
     ) -> Credentials | None:
-        if not host_id or self.sealer is None:
+        sealer = self.sealer
+
+        if not host_id or sealer is None:
             return None
 
         host = self.host(organization_id, host_id)
@@ -37,11 +39,11 @@ class FreshCredentials(HostsReads, OAuthAppsReads):
         if host is None:
             return None
 
-        if self._expiring(host):
+        if self._host_refresh_due(host):
             host = self.locked_host(host.id)
 
-            if self._expiring(host):
-                self._refresh_host(host)
+            if refresh := self._host_refresh_due(host):
+                self._refresh_host(host, sealer, refresh)
 
         return super().credentials_for(organization_id, host_id)
 
@@ -68,22 +70,23 @@ class FreshCredentials(HostsReads, OAuthAppsReads):
         return host_id
 
     @staticmethod
-    def _expiring(host: SourceHost) -> bool:
-        return bool(
+    def _host_refresh_due(host: SourceHost) -> str | None:
+        """The sealed refresh token when the host's OAuth token is about to expire."""
+        if (
             host.auth_kind == "oauth"
-            and host.refresh_token_encrypted
             and host.expires_at
             and host.expires_at - now() < REFRESH_MARGIN
-        )
+        ):
+            return host.refresh_token_encrypted or None
 
-    def _refresh_host(self, host: SourceHost) -> None:
-        token, refreshed, expires_at = self._refresh(
-            host.kind, self.sealer.open(host.refresh_token_encrypted)
-        )
-        host.token_encrypted = self.sealer.seal(token)
+        return None
+
+    def _refresh_host(self, host: SourceHost, sealer: Sealer, refresh: str) -> None:
+        token, refreshed, expires_at = self._refresh(host.kind, sealer.open(refresh))
+        host.token_encrypted = sealer.seal(token)
 
         if refreshed:
-            host.refresh_token_encrypted = self.sealer.seal(refreshed)
+            host.refresh_token_encrypted = sealer.seal(refreshed)
 
         host.expires_at = expires_at
         self.db.flush()

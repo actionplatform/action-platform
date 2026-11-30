@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from sqlalchemy import Select, or_, select
+from sqlalchemy import ScalarSelect, Select, or_, select
 from sqlalchemy.orm import Session as DbSession, aliased
 
 from app.core.db.models import Deployment, Release
@@ -29,10 +29,11 @@ class DeploymentHistory:
                 )
                 .order_by(Deployment.finished_at.desc(), Deployment.started_at.desc())
             )
+            if stage is not None
         ]
 
     @staticmethod
-    def of_app(app_id: str) -> Select[tuple[Deployment]]:
+    def of_app(app_id: str) -> Select[Deployment]:
         return (
             select(Deployment)
             .where(Deployment.app_id == app_id)
@@ -53,7 +54,7 @@ class DeploymentHistory:
             return {}
 
         before = aliased(Deployment)
-        version = (
+        version: ScalarSelect[str | None] = (
             select(before.version)
             .where(
                 before.app_id == Deployment.app_id,

@@ -17,7 +17,8 @@ from action_platform.runtime.options import Env, secret
 from app.core.auth.secrets import Secrets
 from app.core.db.models import Account, Session, User
 from app.core.shared.http import HttpClient, http
-from app.services.auth.base import AuthBase, new_id, now
+from app.services.auth.accounts import Accounts
+from app.services.auth.base import new_id, now
 from app.services.auth.errors import AuthError, Forbidden
 
 GOOGLE = "google"
@@ -210,7 +211,7 @@ class GoogleClient:
         return _b64(hmac.new(self.key, body.encode(), "sha256").digest())
 
 
-class GoogleAccounts(AuthBase):
+class GoogleAccounts(Accounts):
     def sign_in_with_google(
         self,
         profile: GoogleProfile,

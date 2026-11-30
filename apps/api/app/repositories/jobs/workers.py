@@ -8,6 +8,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.db.models import Worker
+from app.repositories.base import affected
 
 
 class WorkerStore:
@@ -18,4 +19,4 @@ class WorkerStore:
         return list(self.db.scalars(select(Worker).order_by(Worker.name)))
 
     def forget_before(self, moment: datetime) -> int:
-        return self.db.execute(delete(Worker).where(Worker.last_seen < moment)).rowcount
+        return affected(self.db, delete(Worker).where(Worker.last_seen < moment))

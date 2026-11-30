@@ -72,7 +72,7 @@ class SentryProvider(ConnectionProvider):
             if isinstance(scope, list)
             else None
         )
-        user = data.get("user") if isinstance(data.get("user"), dict) else {}
+        user = found if isinstance(found := data.get("user"), dict) else {}
 
         return TokenGrant(
             access,

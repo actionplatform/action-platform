@@ -10,6 +10,7 @@ from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.db.models import Deployment, Job, Worker
+from app.repositories.base import affected
 
 FOLLOWING = '"dispatched"'
 LIVE = ("queued", "running")
@@ -177,7 +178,8 @@ class JobStore:
 
     def take(self, id: str, worker: str, moment: datetime) -> bool:
         """Mark the queued job running for `worker`; False when another worker took it first."""
-        taken = self.db.execute(
+        taken = affected(
+            self.db,
             update(Job)
             .where(Job.id == id, Job.status == "queued")
             .values(
@@ -186,8 +188,8 @@ class JobStore:
                 locked_by=worker,
                 attempts=Job.attempts + 1,
                 updated_at=moment,
-            )
-        ).rowcount
+            ),
+        )
 
         return bool(taken)
 

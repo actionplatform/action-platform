@@ -12,12 +12,12 @@ from app.core.shared.clock import now
 from app.core.shared.ids import new_id, slugify
 from app.repositories.base import (
     GIT_URL,
-    DirectoryBase,
     DirectoryError,
 )
+from app.repositories.integrations.hosts import HostsReads
 
 
-class TemplateSourcesReads(DirectoryBase):
+class TemplateSourcesReads(HostsReads):
     def template_sources_of(self, organization_id: str) -> list[TemplateSource]:
         return list(
             self.db.scalars(

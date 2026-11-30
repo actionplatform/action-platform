@@ -20,6 +20,7 @@ from app.core.db.models import App, Organization, Project, Release
 from app.core.shared.clock import now
 from app.core.shared.credentials import Credentials
 from app.core.shared.urls import GitUrl
+from app.repositories.base import row_of
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.integrations.host_budget import (
     QuotaMeter,
@@ -423,10 +424,12 @@ class JobHandlers:
     def _record_release(
         self, ctx: JobContext, request: ReleaseRequest, result: dict, user_id: Any
     ) -> None:
+        app, organization = ctx.require_app(), ctx.require_organization()
+
         with self.database.session() as db:
             store = ReleaseStore(db)
             release = store.ensure(
-                ctx.app.id,
+                app.id,
                 join_tag(request.component or "", result["next"]),
                 "platform",
                 shape=shape_of(result["next"], request.branch),
@@ -441,15 +444,15 @@ class JobHandlers:
 
         with self.database.session() as db:
             stages = tuple(
-                ScopesService(db, self.configs).names(db.get(App, ctx.app.id))
+                ScopesService(db, self.configs).names(row_of(db, App, app.id))
             )
 
         if not stages:
             return
 
         ReadinessRequests(self.database, JobQueue(self.database)).request(
-            ctx.organization.id,
-            ctx.app,
+            organization.id,
+            app,
             release_id,
             tag,
             stages=stages,
@@ -464,8 +467,10 @@ class JobHandlers:
         if not stage:
             raise ActionPlatformError("readiness needs a scope")
 
+        app = ctx.require_app()
+
         with self.database.session() as db:
-            release = ReleaseStore(db).get(ctx.app.id, tag)
+            release = ReleaseStore(db).get(app.id, tag)
 
             if release is None:
                 raise ActionPlatformError(f"no release {tag} for this app")
@@ -473,14 +478,14 @@ class JobHandlers:
             ReadinessStore(db).running(release.id, stage)
             release_id, shape = release.id, release.shape
 
-        scopes = self._scopes(ctx.app)
+        scopes = self._scopes(app)
 
         identity = AppIdentity(self.database, self.sealer, settings.api.public_url)
         credentials = self._host_credentials(ctx)
         service = ReadinessService(
             self.registry,
-            identity=identity.minter(ctx.organization, ctx.app, stage),
-            **self._deploy_env(ctx.organization, ctx.app),
+            identity=identity.minter(ctx.organization, app, stage),
+            **self._deploy_env(ctx.organization, app),
             credentials=credentials,
             ci=self._ci_runners(ctx),
         )
@@ -489,10 +494,10 @@ class JobHandlers:
             self.database,
             host_key_of(
                 ctx.organization.id if ctx.organization else None,
-                ctx.app.source_host_id,
+                app.source_host_id,
             ),
         )
-        cache = ResponseStore(self.database, ctx.app.id)
+        cache = ResponseStore(self.database, app.id)
 
         try:
             with (
@@ -509,7 +514,7 @@ class JobHandlers:
                 )
         except Exception as e:
             with self.database.session() as db:
-                store, release = ReadinessStore(db), db.get(Release, release_id)
+                store, release = ReadinessStore(db), row_of(db, Release, release_id)
 
                 if retried(e, payload):
                     store.queued(release, stage, payload.get("job_id"))
@@ -523,7 +528,7 @@ class JobHandlers:
 
         with self.database.session() as db:
             row = ReadinessStore(db).done(
-                db.get(Release, release_id), stage, checks, payload.get("job_id")
+                row_of(db, Release, release_id), stage, checks, payload.get("job_id")
             )
 
             return {
@@ -621,7 +626,7 @@ class JobHandlers:
             rows = {
                 row.target: row.id
                 for row in records.record_start(
-                    db.get(App, ctx.app.id),
+                    row_of(db, App, ctx.app.id),
                     self.configs.config_of(ctx.registry_id),
                     request.stage,
                     version,
@@ -679,7 +684,9 @@ class JobHandlers:
         with self.database.session() as db:
             return [
                 ScopeStore.as_toml(spec)
-                for spec in ScopesService(db, self.configs).specs(db.get(App, app.id))
+                for spec in ScopesService(db, self.configs).specs(
+                    row_of(db, App, app.id)
+                )
             ]
 
     def _record_deploy(
@@ -696,7 +703,7 @@ class JobHandlers:
         with self.database.session() as db:
             records = DeploymentRecords(db, self.sealer)
             records.record_platform(
-                db.get(App, ctx.app.id),
+                row_of(db, App, ctx.app.id),
                 self.configs.config_of(ctx.registry_id),
                 [DeployResult(**r) for r in results],
                 request.stage,
@@ -718,7 +725,7 @@ class JobHandlers:
         with self.database.session() as db:
             records = DeploymentRecords(db, self.sealer)
             records.record_start(
-                db.get(App, ctx.app.id),
+                row_of(db, App, ctx.app.id),
                 self.configs.config_of(ctx.registry_id),
                 request.stage,
                 request.version,
@@ -742,7 +749,7 @@ class JobHandlers:
         with self.database.session() as db:
             records = DeploymentRecords(db, self.sealer)
             records.record_failure(
-                db.get(App, ctx.app.id),
+                row_of(db, App, ctx.app.id),
                 self.configs.config_of(ctx.registry_id),
                 request.stage,
                 request.version,
@@ -756,19 +763,20 @@ class JobHandlers:
     def destroy(self, payload: dict[str, Any]) -> Any:
         """Every stage's stack down, then the app off the platform — the job the web queues for a deletion with cloud cleanup."""
         ctx = self.context(payload)
+        app, organization = ctx.require_app(), ctx.require_organization()
         identity = AppIdentity(self.database, self.sealer, settings.api.public_url)
         with auth.git_auth(self._host_credentials(ctx)):
             DeploymentsService(
                 self.registry,
-                identity=identity.minter(ctx.organization, ctx.app),
-                **self._deploy_env(ctx.organization, ctx.app),
+                identity=identity.minter(organization, app),
+                **self._deploy_env(organization, app),
             ).destroy(ctx.registry_id)
 
         with self.database.session() as db:
-            project = db.get(Project, ctx.app.project_id)
+            project = row_of(db, Project, app.project_id)
 
         removed, repositories = self._removal().app(
-            ctx.organization, project, ctx.app, bool(ctx.body.get("repository"))
+            organization, project, app, bool(ctx.body.get("repository"))
         )
 
         return {"removed": removed, "repositories": repositories}
@@ -779,7 +787,7 @@ class JobHandlers:
         body = payload.get("body") or {}
 
         with self.database.session() as db:
-            organization = db.get(Organization, payload["organization_id"])
+            organization = row_of(db, Organization, payload["organization_id"])
             repo = ProjectsRepository(db, self.sealer)
             apps = [
                 app
@@ -800,7 +808,7 @@ class JobHandlers:
 
         with self.database.session() as db:
             return OrganizationRemoval(db, self.sealer, self.registry).delete(
-                db.get(Organization, organization.id),
+                row_of(db, Organization, organization.id),
                 str(payload.get("user_id")),
                 str(body.get("confirm") or ""),
                 bool(body.get("repository")),
@@ -811,8 +819,8 @@ class JobHandlers:
         identity = AppIdentity(self.database, self.sealer, settings.api.public_url)
 
         with self.database.session() as db:
-            organization = db.get(Organization, payload["organization_id"])
-            project = db.get(Project, payload["project_id"])
+            organization = row_of(db, Organization, payload["organization_id"])
+            project = row_of(db, Project, payload["project_id"])
             apps = list(ProjectsRepository(db, self.sealer).apps_of(project.id))
 
         for app in apps:
@@ -846,7 +854,7 @@ class JobHandlers:
         repo = GitUrl(self._url_of(registry_id)).repo
 
         with self.database.session() as db:
-            app = db.get(App, payload["app_id"])
+            app = row_of(db, App, payload["app_id"])
             directory = IntegrationsDirectory(db, self.sealer)
             directory.relink_app_host(organization_id, app)
             creds = directory.for_app(organization_id, app)
@@ -856,9 +864,11 @@ class JobHandlers:
             app.id, creds, repo, tags=tags
         )
         errors["tags"] = problem
-        errors["ci"] = self._import_ci(organization_id, app, repo)
-        errors["deployments"] = self._import_deployments(
-            organization_id, app, registry_id, repo
+        errors["ci"] = self._import_ci(organization_id, app, repo) if repo else None
+        errors["deployments"] = (
+            self._import_deployments(organization_id, app, registry_id, repo)
+            if repo
+            else None
         )
 
         return errors
