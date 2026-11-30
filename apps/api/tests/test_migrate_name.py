@@ -1,4 +1,4 @@
-"""Migrate name moves a scope's AWS resources from `ap-<org>-<project>-<app>` to `ap-<org>-<app>`: the new ones deployed and checked first, the old ones deleted only after."""
+"""Migrate name moves a scope's AWS resources from `ap-<org>-<project>-<app>` to the app's own prefix: the new ones deployed and checked first, the old ones deleted only after, and never when they hold data."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from datetime import datetime
 
 from action_platform.core.context import Context, DeployResult, Diagnosis
 from action_platform.core.exception import DeployError
+from action_platform.core.naming import aws_app_prefix
 from action_platform.testing.operations import MockTarget
 from tests.test_access import GateCase
 
@@ -20,7 +21,8 @@ except ImportError:
 BASE = "/api/v1/projects/p1/apps/a1"
 MIGRATE = f"{BASE}/deploy-targets/api/migrate-name"
 OLD = "ap-acme-web-demo"
-NEW = "ap-acme-demo"
+NEW = aws_app_prefix("acme", "demo")
+STATELESS = "AWS::ApiGatewayV2::Api,AWS::IAM::Role,AWS::Lambda::Function"
 TAGS = "https://aws.amazon.com/tags"
 
 
@@ -36,6 +38,7 @@ class Account:
         self.stacks: dict[str, dict[str, str]] = {}
         self.healthy = True
         self.reports_domains = True
+        self.reports_resources = True
         self.delete_fails = False
 
 
@@ -48,7 +51,7 @@ class FakeLambda(MockTarget):
 
     def deploy(self, ctx: Context) -> DeployResult:
         stack = self.stack(ctx)
-        self.account.stacks[stack] = {"version": ctx.next_version, "domains": ""}
+        self.account.stacks[stack] = stack_of(ctx.next_version)
 
         if not self.account.healthy:
             return DeployResult(
@@ -79,6 +82,9 @@ class FakeLambda(MockTarget):
         if self.account.reports_domains:
             details["domains"] = found["domains"]
 
+        if self.account.reports_resources:
+            details["resources"] = found["resources"]
+
         return Diagnosis(
             ok=True,
             target=self.name,
@@ -92,6 +98,10 @@ class FakeLambda(MockTarget):
             raise DeployError(f"{self.stack(ctx)} is DELETE_FAILED")
 
         self.account.stacks.pop(self.stack(ctx), None)
+
+
+def stack_of(version: str) -> dict[str, str]:
+    return {"version": version, "domains": "", "resources": STATELESS}
 
 
 @unittest.skipUnless(TestClient, "fastapi is not installed")
@@ -112,7 +122,7 @@ class MigrateNameTest(GateCase):
             },
         )
         self.account = FakeLambda.account = Account()
-        self.account.stacks[f"{OLD}-prod"] = {"version": "1.2.3", "domains": ""}
+        self.account.stacks[f"{OLD}-prod"] = stack_of("1.2.3")
         self.patch(
             "action_platform.core.module.load_deploy_targets",
             value=lambda: {"aws/lambda": FakeLambda},
@@ -199,9 +209,7 @@ class MigrateNameTest(GateCase):
         self.assertEqual(
             job["result"]["targets"][0]["url"], f"https://{NEW}-prod.example"
         )
-        self.assertEqual(
-            self.account.stacks, {f"{NEW}-prod": {"version": "1.2.3", "domains": ""}}
-        )
+        self.assertEqual(self.account.stacks, {f"{NEW}-prod": stack_of("1.2.3")})
         self.assertEqual(self.legacy(), {})
         row = self.newest()
         self.assertEqual(
@@ -242,6 +250,61 @@ class MigrateNameTest(GateCase):
 
     def test_a_plugin_that_cannot_say_which_domains_it_owns_refuses(self):
         self.account.reports_domains = False
+
+        res = self.migrate()
+
+        self.assertEqual(res.status_code, 409, res.text)
+        self.assertIn("update its plugin", res.json()["detail"])
+
+    def test_an_old_stack_that_holds_data_refuses_naming_what_would_be_lost(self):
+        self.account.stacks[f"{OLD}-prod"]["resources"] = (
+            "AWS::DynamoDB::Table,AWS::Lambda::Function,AWS::RDS::DBInstance,AWS::S3::Bucket"
+        )
+
+        for dry_run in (True, False):
+            with self.subTest(dry_run=dry_run):
+                res = self.migrate(dry_run=dry_run)
+
+                self.assertEqual(res.status_code, 409, res.text)
+                detail = res.json()["detail"]
+                self.assertIn(
+                    "AWS::DynamoDB::Table, AWS::RDS::DBInstance, AWS::S3::Bucket",
+                    detail,
+                )
+                self.assertNotIn("AWS::Lambda::Function", detail)
+
+        self.assertEqual(list(self.account.stacks), [f"{OLD}-prod"])
+        self.assertEqual(self.jobs(), [])
+        self.assertEqual(self.legacy(), {"prod": OLD})
+
+    def test_every_kind_of_stateful_resource_refuses(self):
+        for kind in (
+            "AWS::DynamoDB::Table",
+            "AWS::DynamoDB::GlobalTable",
+            "AWS::S3::Bucket",
+            "AWS::SQS::Queue",
+            "AWS::Kinesis::Stream",
+            "AWS::RDS::DBCluster",
+            "AWS::EFS::FileSystem",
+            "AWS::ElastiCache::CacheCluster",
+            "AWS::CloudFormation::Stack",
+        ):
+            with self.subTest(kind=kind):
+                self.account.stacks[f"{OLD}-prod"]["resources"] = kind
+
+                res = self.migrate()
+
+                self.assertEqual(res.status_code, 409, res.text)
+                self.assertIn(kind, res.json()["detail"])
+
+    def test_a_stateless_old_stack_is_planned(self):
+        res = self.migrate()
+
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(res.json()["targets"][0]["old"], {"stack": f"{OLD}-prod"})
+
+    def test_a_plugin_that_cannot_say_what_its_old_stack_holds_refuses(self):
+        self.account.reports_resources = False
 
         res = self.migrate()
 

@@ -670,7 +670,7 @@ class JobHandlers:
         return {"strategy": chosen.id, "version": version, "deployments": started_rows}
 
     def migrate_name(self, payload: dict[str, Any]) -> Any:
-        """Migrate name of one scope: its AWS targets deployed, checked and recorded under `ap-<org>-<app>`, then the old resources deleted."""
+        """Migrate name of one scope: its AWS targets deployed, checked and recorded under the app's own prefix, without the project, then the old resources deleted."""
         ctx = self.context(payload)
         app, organization = ctx.require_app(), ctx.require_organization()
         scope = str(ctx.body.get("stage") or "")

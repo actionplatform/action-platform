@@ -1,4 +1,4 @@
-"""Migrate name: a scope whose AWS resources carry `ap-<org>-<project>-<app>` moved to `ap-<org>-<app>` as a rollout. Each AWS target's current release is deployed under the new name and checked, that deployment becomes what the platform records for the target and scope, and only then are the old resources deleted and the scope taken out of `aws_legacy_prefix`."""
+"""Migrate name: a scope whose AWS resources carry `ap-<org>-<project>-<app>` moved to the app's own prefix, without the project, as a rollout. Each AWS target's current release is deployed under the new name and checked, that deployment becomes what the platform records for the target and scope, and only then are the old resources deleted and the scope taken out of `aws_legacy_prefix`. Old resources that hold data or own a custom domain refuse it."""
 
 from __future__ import annotations
 
@@ -27,6 +27,18 @@ from app.services.deployments.service import DeploymentsService
 
 AWS_KINDS = ("aws/lambda", "aws/amplify")
 DOMAINS = "domains"
+RESOURCES = "resources"
+STATEFUL = frozenset(
+    {
+        "AWS::DynamoDB::Table",
+        "AWS::DynamoDB::GlobalTable",
+        "AWS::S3::Bucket",
+        "AWS::SQS::Queue",
+        "AWS::Kinesis::Stream",
+        "AWS::CloudFormation::Stack",
+    }
+)
+STATEFUL_FAMILIES = ("AWS::RDS::", "AWS::EFS::", "AWS::ElastiCache::")
 MISSING = "missing"
 EVENT = "migrate_name"
 
@@ -158,8 +170,10 @@ class NameMigration:
 
         if found.get("status") != MISSING:
             refuse_owned_domains(spec.name, scope, details)
+            refuse_stateful(spec.name, scope, details)
 
         details.pop(DOMAINS, None)
+        details.pop(RESOURCES, None)
 
         return TargetMove(spec.name, spec.kind, version, old=details)
 
@@ -295,6 +309,26 @@ def refuse_owned_domains(target: str, scope: str, details: dict[str, str]) -> No
         raise Conflict(
             f"the old resources of {target} in {scope} own the custom domain {', '.join(owned)}: deleting them would take it down, so the name is not migrated"
         )
+
+
+def refuse_stateful(target: str, scope: str, details: dict[str, str]) -> None:
+    """Conflict when deleting the old resources would delete data, or when the target cannot say what they are."""
+    if RESOURCES not in details:
+        raise Conflict(
+            f"{target} does not say which resources deleting its old ones removes: update its plugin before migrating {scope}"
+        )
+
+    found = [t for t in details[RESOURCES].split(",") if stateful(t)]
+
+    if found:
+        raise Conflict(
+            f"the old resources of {target} in {scope} hold data ({', '.join(found)}): deleting them would lose it, so the name is not migrated"
+        )
+
+
+def stateful(resource_type: str) -> bool:
+    """A CloudFormation type that keeps data of its own, or a nested stack whose resources are not listed."""
+    return resource_type in STATEFUL or resource_type.startswith(STATEFUL_FAMILIES)
 
 
 def legacy_names(
