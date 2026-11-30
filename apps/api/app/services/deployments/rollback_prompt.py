@@ -183,7 +183,9 @@ class RollbackPrompt:
             if compare(r.version, low) > 0 and compare(r.version, high) <= 0
         ]
 
-        return sorted(found, key=cmp_to_key(lambda a, b: compare(b.version, a.version)))
+        by_version = cmp_to_key(compare)
+
+        return sorted(found, key=lambda row: by_version(row.version), reverse=True)
 
     def _criticality(self, app: App, stage: str | None) -> str | None:
         if not stage:

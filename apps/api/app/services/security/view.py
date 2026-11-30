@@ -307,6 +307,8 @@ class SecurityView:
                 if ref not in references:
                     references.append(ref)
 
+        fixed = [r.fixed_at for r in rows if r.fixed_at is not None]
+
         return {
             "id": group.id,
             "aliases": aliases,
@@ -329,9 +331,7 @@ class SecurityView:
             "status": min(
                 (a["status"] for a in apps), key=STATUSES.index, default="fixed"
             ),
-            "fixed_at": max(r.fixed_at for r in rows)
-            if all(r.fixed_at is not None for r in rows)
-            else None,
+            "fixed_at": max(fixed) if len(fixed) == len(rows) else None,
             "apps": apps,
             "references": references,
         }
@@ -457,7 +457,7 @@ class SecurityView:
             if known is None or _rank(row.severity) < _rank(known):
                 open_rows[row.app_id][row.vuln_id] = row.severity
 
-        items = []
+        items: list[dict[str, Any]] = []
 
         for app in apps:
             counts = dict.fromkeys(("critical", "high", "medium", "low"), 0)

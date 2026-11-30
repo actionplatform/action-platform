@@ -446,7 +446,7 @@ class ProtectionService:
                 if refs.default_branch in branches
                 else (branches[0] if branches else "")
             )
-            checks = ci_checks(reader, repo, source, creds.kind) if source else ()
+            checks = ci_checks(reader, repo, source, creds.kind or "") if source else ()
         except ActionPlatformError as e:
             return spec.branches, (), f"cannot read {repo} on {creds.kind}: {e}"
 

@@ -1,7 +1,6 @@
 """The OpenAPI document, with every workspace route of an app also listed under its project — the gate serves both."""
 
 import copy
-from collections.abc import Callable
 from typing import Any
 
 from fastapi import FastAPI
@@ -72,12 +71,10 @@ def project_listing(paths: dict[str, Any]) -> dict[str, Any]:
     return {"/api/v1/projects/{project_id}/apps": {"get": moved}}
 
 
-def install(app: FastAPI) -> None:
-    build: Callable[[], dict[str, Any]] = app.openapi
-
-    def openapi() -> dict[str, Any]:
-        if app.openapi_schema is None:
-            schema = build()
+class PlatformAPI(FastAPI):
+    def openapi(self) -> dict[str, Any]:
+        if self.openapi_schema is None:
+            schema = super().openapi()
             added = {
                 **nested_paths(schema["paths"]),
                 **project_listing(schema["paths"]),
@@ -85,8 +82,6 @@ def install(app: FastAPI) -> None:
 
             for path, operations in added.items():
                 schema["paths"].setdefault(path, {}).update(operations)
-            app.openapi_schema = schema
+            self.openapi_schema = schema
 
-        return app.openapi_schema
-
-    app.openapi = openapi
+        return self.openapi_schema

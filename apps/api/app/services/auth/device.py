@@ -188,9 +188,8 @@ class Device(Organizations, Sessions):
         if code.expires_at < moment:
             raise AuthError("expired_token", "the code expired")
 
-        too_fast = bool(code.last_polled_at) and (
-            moment - code.last_polled_at
-        ).total_seconds() < (
+        polled = code.last_polled_at
+        too_fast = polled is not None and (moment - polled).total_seconds() < (
             code.polling_interval
             if code.polling_interval is not None
             else DEVICE_INTERVAL

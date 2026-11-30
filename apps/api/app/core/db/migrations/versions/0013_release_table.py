@@ -20,9 +20,11 @@ TAG = re.compile(r"^(?:(?P<component>[A-Za-z0-9_.-]+)/)?v?(?P<version>\d.*)$")
 def upgrade() -> None:
     bind = op.get_bind()
     inspector = sa.inspect(bind)
-    rows = bind.execute(
-        sa.text("SELECT id, app_id, tag FROM release ORDER BY synced_at")
-    ).fetchall()
+    rows = (
+        bind.execute(sa.text("SELECT id, app_id, tag FROM release ORDER BY synced_at"))
+        .tuples()
+        .all()
+    )
     seen: set[tuple[str, str]] = set()
 
     for id, app_id, tag in rows:

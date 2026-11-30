@@ -202,6 +202,10 @@ def run_of(db: DbSession, app_id: str, job_id: str) -> AiFixRun:
 def cancel_run(db: DbSession, app_id: str, job_id: str) -> AiFixRun:
     run_of(db, app_id, job_id)
     row = AiFixRuns(db).cancel(job_id)
+
+    if row is None:
+        raise NotFound("run not found")
+
     db.commit()
 
     return row

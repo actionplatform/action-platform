@@ -103,7 +103,7 @@ def upgrade() -> None:
                     "team_ids", new_column_name="teams", existing_type=sa.Text()
                 )
 
-    for (org_id,) in bind.execute(sa.select(organization.c.id)).all():
+    for (org_id,) in bind.execute(sa.select(organization.c.id)).tuples().all():
         migrate_organization(bind, org_id)
 
 
@@ -285,7 +285,9 @@ def downgrade() -> None:
                 .where(
                     team.c.organization_id == org_id, team_member.c.user_id == user_id
                 )
-            ).all()
+            )
+            .tuples()
+            .all()
         ]
         bind.execute(
             member.update()
@@ -295,9 +297,13 @@ def downgrade() -> None:
 
     invitations = invitation_table("teams")
 
-    for invitation_id, role, value in bind.execute(
-        sa.select(invitations.c.id, invitations.c.role, invitations.c.teams)
-    ).all():
+    for invitation_id, role, value in (
+        bind.execute(
+            sa.select(invitations.c.id, invitations.c.role, invitations.c.teams)
+        )
+        .tuples()
+        .all()
+    ):
         try:
             parsed = json.loads(value or "null")
         except ValueError:

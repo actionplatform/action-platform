@@ -23,7 +23,7 @@ class ImportGateway:
         self,
         writes: ImportDirectory,
         registry: Registry,
-        queue: JobQueue | None = None,
+        queue: JobQueue,
     ) -> None:
         self.writes = writes
         self.registry = registry

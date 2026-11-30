@@ -6,6 +6,8 @@ from typing import Annotated, Generic, TypeVar
 
 from pydantic import BaseModel, PlainSerializer
 
+from app.core.shared.credentials import Credentials
+
 
 def utc(value: datetime) -> datetime:
     """A timestamp with its UTC offset; naive values are UTC."""
@@ -57,6 +59,15 @@ class SourceCredentials(BaseModel):
     author_name: str | None = None
     author_email: str | None = None
     owner: str | None = None
+
+    def host(self) -> Credentials | None:
+        """The code-host token alone; None without a kind or a token."""
+        if not self.kind or not self.token:
+            return None
+
+        return Credentials(
+            self.kind, self.token, self.username, self.base_url, self.owner
+        )
 
 
 class SourceSpec(BaseModel):

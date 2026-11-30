@@ -23,7 +23,7 @@ class AppContext:
             return str(repo)
 
         try:
-            return GitUrl(self.registry.get(app.registry_id).url).repo
+            return GitUrl(self.registry.get(app.registry_id).url).repo or ""
         except ActionPlatformError:
             return ""
 

@@ -35,11 +35,15 @@ def oauth_start(
         raise HTTPException(404, "unknown provider")
 
     allowed(caller, org, "org.manage")
-    host = providers.get(provider) if provider in providers else services.get(provider)
     app = writes.oauth_app(provider)
+    label = (
+        services.get(provider).label
+        if provider in services
+        else providers.get(provider).label
+    )
 
     if app is None:
-        raise HTTPException(400, f"{host.label} OAuth app is not configured")
+        raise HTTPException(400, f"{label} OAuth app is not configured")
 
     state = get_state_signer(request).sign(
         org.id, body.return_to or "/settings", caller.user.id
@@ -47,13 +51,17 @@ def oauth_start(
     origin = body.origin.rstrip("/")
 
     if provider in services:
+        service = services.get(provider)
+
         return schemas.OAuthStarted(
-            url=host.authorize_url(
-                app, origin, state, scopes_for(provider, host.scopes)
+            url=service.authorize_url(
+                app, origin, state, scopes_for(provider, service.scopes)
             )
         )
 
-    return schemas.OAuthStarted(url=host.authorize_url(app, origin, state))
+    return schemas.OAuthStarted(
+        url=providers.get(provider).authorize_url(app, origin, state)
+    )
 
 
 @router.post("/oauth/{provider}/callback")

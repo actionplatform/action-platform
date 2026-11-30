@@ -32,7 +32,7 @@ class DeployEnv:
     def for_app(
         self, organization: Organization | None, app: App | None
     ) -> dict[str, str]:
-        return self.connections(organization, app).env
+        return dict(self.connections(organization, app).env)
 
     def of_registry(self, registry_id: str) -> ConnectionGuard:
         with self.database.session() as db:

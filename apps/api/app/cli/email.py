@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from types import SimpleNamespace
 
 import typer
 
+from app.core.db.models import Invitation, Organization, User
 from app.services.auth.recovery import reset_mail
 from app.services.instance.mail import probe_mail
 from app.services.organization.invitation_email import invitation_mail
@@ -16,7 +16,7 @@ INSTANCE = "https://platform.example.com"
 
 
 def sample(kind: str):
-    user = SimpleNamespace(name="Ana Souza", email="ana@example.com", id="u1")
+    user = User(name="Ana Souza", email="ana@example.com", id="u1")
 
     if kind == "reset":
         return reset_mail(user, f"{INSTANCE}/reset-password?token=sample-token")
@@ -24,13 +24,13 @@ def sample(kind: str):
     if kind == "test":
         return probe_mail(user, INSTANCE)
 
-    invitation = SimpleNamespace(
+    invitation = Invitation(
         email="bob@example.com",
         role="developer",
         expires_at=datetime(2026, 12, 5, tzinfo=timezone.utc),
     )
-    organization = SimpleNamespace(name="Acme Inc.")
-    inviter = SimpleNamespace(name="Ana Souza", email="ana@example.com", id="u1")
+    organization = Organization(name="Acme Inc.")
+    inviter = User(name="Ana Souza", email="ana@example.com", id="u1")
 
     return invitation_mail(
         invitation, organization, inviter, f"{INSTANCE}/invite/sample", True

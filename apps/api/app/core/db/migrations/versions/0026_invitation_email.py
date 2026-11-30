@@ -4,6 +4,8 @@ Revision ID: 0026
 Revises: 0025
 """
 
+from typing import Any
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -15,7 +17,7 @@ depends_on = None
 
 def upgrade() -> None:
     present = {c["name"] for c in sa.inspect(op.get_bind()).get_columns("invitation")}
-    added = [
+    added: list[sa.Column[Any]] = [
         sa.Column("emailed_at", sa.DateTime(), nullable=True),
         sa.Column("email_error", sa.Text(), nullable=True),
     ]

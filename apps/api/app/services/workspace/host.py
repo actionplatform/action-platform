@@ -11,7 +11,7 @@ from app.services.workspace import git_auth as auth
 
 
 def host_reader(
-    credentials: SourceCredentials | None, repo: str
+    credentials: SourceCredentials | None, repo: str | None
 ) -> ReadsRepository | None:
     """The host behind `credentials` when it reads `repo` without a clone; None when it cannot."""
     if credentials is None or not credentials.kind or not repo:

@@ -28,6 +28,7 @@ from app.core.db.models import App, Job, Organization, Project
 from app.core.errors import ServiceError
 from app.core.shared.clock import now
 from app.core.shared.urls import GitUrl
+from app.repositories.base import row_of
 from app.repositories.configuration.change_runs import ChangeRuns
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.releases import ReadinessStore, ReleaseStore, verdict
@@ -639,8 +640,8 @@ class ChangeFlow:
             if app is None:
                 raise ActionPlatformError(f"no app {app_id}")
 
-            project = db.get(Project, app.project_id)
-            organization = db.get(Organization, project.organization_id)
+            project = row_of(db, Project, app.project_id)
+            organization = row_of(db, Organization, project.organization_id)
             directory = IntegrationsDirectory(db, self.sealer)
             credentials = HostCredentials(directory).for_app(
                 organization.id, app, with_author=True

@@ -56,7 +56,7 @@ def build(
     mailer: Mailer | None = None,
     google: GoogleConfig | None = None,
 ) -> FastAPI:
-    app = FastAPI(title="action-platform", version=api_version())
+    app = openapi.PlatformAPI(title="action-platform", version=api_version())
     forget_registry()
     app.state.db = None
     url = settings.database.url if database_url is None else database_url
@@ -182,7 +182,6 @@ def build(
         return JSONResponse(status_code=400, content={"detail": str(exc)})
 
     app.include_router(routes)
-    openapi.install(app)
 
     app.add_middleware(AccessGate, state=app.state, repo_of=repository_of)
 
