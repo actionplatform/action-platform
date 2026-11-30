@@ -1,5 +1,5 @@
 import type { Grants } from "@/lib/permissions";
-import type { AppDetail, Branch, Commit, GitflowReport } from "@/lib/api";
+import type { AppDetail, Branch, GitflowReport } from "@/lib/api";
 
 export type AppView = {
   projectId: string;
@@ -27,7 +27,6 @@ export type AppView = {
   dependencies: Dependency[];
   team: { id: string; name: string } | null;
   health: GitflowReport;
-  commits: Commit[];
   branches: Branch[];
   isStableBranch: boolean;
   stableBranches: string[];
@@ -60,7 +59,7 @@ export function ciLabel(ci: string | null): string | null {
   return ci ? (CIS[ci] ?? ci) : null;
 }
 
-export function toView(input: { projectId: string; projectName: string; projectSlug: string; orgSlug: string; appId: string; appName: string; detail: AppDetail; health: GitflowReport; commits: Commit[]; branches: Branch[]; tags: string[]; lastSyncedAt: Date | null; manifest: string; manifestMirrored: boolean; changes: string[]; grants: Grants; rules: { kinds: string[]; protected: string[] }; team?: { id: string; name: string } | null }): AppView {
+export function toView(input: { projectId: string; projectName: string; projectSlug: string; orgSlug: string; appId: string; appName: string; detail: AppDetail; health: GitflowReport; branches: Branch[]; tags: string[]; lastSyncedAt: Date | null; manifest: string; manifestMirrored: boolean; changes: string[]; grants: Grants; rules: { kinds: string[]; protected: string[] }; team?: { id: string; name: string } | null }): AppView {
   const { detail } = input;
   const meta = detail.project;
   const repo = detail.source_host.repo || null;
@@ -92,7 +91,6 @@ export function toView(input: { projectId: string; projectName: string; projectS
     dependencies: dependenciesOf(detail.services),
     team: input.team ?? null,
     health: input.health,
-    commits: input.commits,
     branches: input.branches,
     isStableBranch: input.branches.some((b) => b.name === detail.branch && b.stable),
     stableBranches: input.branches.filter((b) => b.stable).map((b) => b.name),

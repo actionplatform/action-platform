@@ -1,57 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { DashboardEvent } from "@/lib/insights";
-import type { ApprovalPolicies, DeploymentRow, FreezeRow } from "@/lib/v1";
+import type { ApprovalPolicies, FreezeRow } from "@/lib/v1";
 import { dependenciesOf } from "../model";
-import { deployApprovalsOf, environmentsOf, freezesReaching, recentActivity, wallClock } from "./model";
-
-const scope = (name: string, criticality = "high") => ({ id: name, name, kind: "web", criticality, created_at: "2026-01-01T00:00:00Z" });
-
-const deployment = (over: Partial<DeploymentRow>): DeploymentRow => ({ id: "d", target: "aws", kind: "lambda", stage: "prod", version: "1.0.0", status: "verified", executor: "platform", synced_at: "2026-01-01T00:00:00Z", strategy: "recreate", ...over }) as DeploymentRow;
+import { ACTIVITY_SHOWN, deployApprovalsOf, freezesReaching, recentActivity, wallClock } from "./model";
 
 const event = (kind: string, at: string | null, title = kind): DashboardEvent => ({ app_id: "a1", app: "api", project_id: "p1", project: "shop", kind, at, title });
-
-describe("environmentsOf", () => {
-  it("takes the running version from the latest shipped deployment, not a newer failure", () => {
-    const [prod] = environmentsOf([scope("prod")], [
-      deployment({ id: "1", version: "1.2.0", status: "failure", job_id: "j3", finished_at: "2026-03-03T00:00:00Z" }),
-      deployment({ id: "2", version: "1.1.0", status: "verified", job_id: "j2", finished_at: "2026-03-02T00:00:00Z" }),
-      deployment({ id: "3", version: "1.0.0", status: "verified", job_id: "j1", finished_at: "2026-03-01T00:00:00Z" }),
-    ]);
-    expect(prod.running).toEqual([{ target: "aws", version: "1.1.0", at: "2026-03-02T00:00:00Z" }]);
-    expect(prod.last).toEqual({ target: "aws", version: "1.2.0", status: "failure", at: "2026-03-03T00:00:00Z", jobId: "j3" });
-  });
-
-  it("orders by time whatever order the rows come in", () => {
-    const [prod] = environmentsOf([scope("prod")], [
-      deployment({ id: "old", version: "1.0.0", finished_at: "2026-03-01T00:00:00Z" }),
-      deployment({ id: "new", version: "2.0.0", finished_at: "2026-03-05T00:00:00Z" }),
-    ]);
-    expect(prod.running[0].version).toBe("2.0.0");
-  });
-
-  it("keeps one running version per target", () => {
-    const [prod] = environmentsOf([scope("prod")], [
-      deployment({ target: "eu", version: "2.0.0", finished_at: "2026-03-02T00:00:00Z" }),
-      deployment({ target: "us", version: "1.9.0", finished_at: "2026-03-01T00:00:00Z" }),
-      deployment({ target: "eu", version: "1.8.0", finished_at: "2026-02-01T00:00:00Z" }),
-    ]);
-    expect(prod.running.map((r) => `${r.target}@${r.version}`)).toEqual(["eu@2.0.0", "us@1.9.0"]);
-  });
-
-  it("leaves a scope without deployments empty and ignores other stages", () => {
-    const [staging] = environmentsOf([scope("staging", "test")], [deployment({ stage: "prod" }), deployment({ stage: null })]);
-    expect(staging).toEqual({ name: "staging", kind: "web", criticality: "test", running: [], last: null });
-  });
-
-  it("returns nothing when no scope is registered", () => {
-    expect(environmentsOf([], [deployment({})])).toEqual([]);
-  });
-});
 
 describe("recentActivity", () => {
   it("merges the kinds newest first and keeps the limit", () => {
     const out = recentActivity([[event("deployment", "2026-03-01T00:00:00"), event("deployment", "2026-03-04T00:00:00")], [event("release", "2026-03-03T00:00:00")]], 2);
     expect(out.map((e) => `${e.kind}@${e.at}`)).toEqual(["deployment@2026-03-04T00:00:00", "release@2026-03-03T00:00:00"]);
+  });
+
+  it("keeps at most three events for the overview", () => {
+    const out = recentActivity([[event("deployment", "2026-03-01T00:00:00"), event("deployment", "2026-03-02T00:00:00"), event("deployment", "2026-03-05T00:00:00")], [event("release", "2026-03-03T00:00:00"), event("release", "2026-03-04T00:00:00")]], ACTIVITY_SHOWN);
+    expect(ACTIVITY_SHOWN).toBe(3);
+    expect(out.map((e) => e.at)).toEqual(["2026-03-05T00:00:00", "2026-03-04T00:00:00", "2026-03-03T00:00:00"]);
   });
 
   it("is empty when every source is empty", () => {

@@ -44,7 +44,7 @@ export const loadApp = cache(async (projectId: string, appId: string): Promise<L
     return { ok: false, name: app.name, projectId, reason: e instanceof Error ? e.message : null };
   }
 
-  const { detail, gitflow, commits, branches, tags, releases, manifest, changes, hosts, rules } = found.data;
-  const view = toView({ projectId, projectName: project.name, projectSlug: project.slug, orgSlug: org.slug, appId: app.id, appName: app.name, detail, health: gitflow, commits, branches, tags, lastSyncedAt: app.lastSyncedAt, manifest: manifest.content, manifestMirrored: manifest.mirrored ?? true, changes: detail.clean ? [] : changes.files, grants: project.permissions as Grants, rules: { kinds: rules.kinds, protected: rules.protected }, team: project.teamId ? { id: project.teamId, name: project.teamName ?? project.teamId } : null });
+  const { detail, gitflow, branches, tags, releases, manifest, changes, hosts, rules } = found.data;
+  const view = toView({ projectId, projectName: project.name, projectSlug: project.slug, orgSlug: org.slug, appId: app.id, appName: app.name, detail, health: gitflow, branches, tags, lastSyncedAt: app.lastSyncedAt, manifest: manifest.content, manifestMirrored: manifest.mirrored ?? true, changes: detail.clean ? [] : changes.files, grants: project.permissions as Grants, rules: { kinds: rules.kinds, protected: rules.protected }, team: project.teamId ? { id: project.teamId, name: project.teamName ?? project.teamId } : null });
   return { ok: true, view, hosts: hosts.map(host), currentHost: app.sourceHostId, releases };
 });
