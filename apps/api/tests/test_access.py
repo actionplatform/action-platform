@@ -84,7 +84,7 @@ class GateCase(TempCase):
             s.add(App(id="a1", project_id="p1", registry_id=registry_id, name="demo"))
         return registry_id
 
-    def scopes(self, *names: str) -> None:
+    def scopes(self, *names: str, criticality: str = "high") -> None:
         from app.core.db.models import Scope
 
         with self.app.state.db.session() as s:
@@ -95,7 +95,7 @@ class GateCase(TempCase):
                         app_id="a1",
                         name=name,
                         kind="web",
-                        criticality="test" if name == "dev" else "high",
+                        criticality="test" if name == "dev" else criticality,
                     )
                 )
 
