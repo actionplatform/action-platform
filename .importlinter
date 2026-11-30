@@ -152,7 +152,6 @@ ignore_imports =
     app.services.deployments.prompt -> sqlalchemy
     app.services.deployments.records -> sqlalchemy
     app.services.deployments.rollback_prompt -> sqlalchemy
-    app.services.integrations.connections.credentials -> sqlalchemy
     app.services.jobs.journal -> sqlalchemy
     app.services.jobs.locks -> sqlalchemy
     app.services.jobs.logs -> sqlalchemy
