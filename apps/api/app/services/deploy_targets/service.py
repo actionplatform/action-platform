@@ -21,6 +21,7 @@ from action_platform.providers.deploy import BUILTIN_DEPLOY_TARGETS
 from app.core.db import DbSession
 from app.core.db.models import App
 from app.core.errors import Invalid, NotFound
+from app.modules.governance import FreezesService
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.deployments import AwsLegacyPrefixes
 from app.repositories.workspace.registry import Registry
@@ -80,7 +81,16 @@ class DeployTargetsService:
         self, app: App, name: str | None = None, stages: list[str] | None = None
     ) -> list[str]:
         """The scopes of criticality medium or above that the target `name` serves as it is, or a target listing `stages` would serve (none listed: every scope)."""
-        guarded = self.scopes.guarded(app)
+        return self.serving(app, self.scopes.guarded(app), name, stages)
+
+    def serving(
+        self,
+        app: App,
+        among: list[str],
+        name: str | None = None,
+        stages: list[str] | None = None,
+    ) -> list[str]:
+        """The scopes of `among` that the target `name` serves as it is, or a target listing `stages` would serve (none listed: every scope)."""
         served: set[str] = set()
 
         if name is not None:
@@ -89,12 +99,29 @@ class DeployTargetsService:
             )
 
             if spec is not None:
-                served |= {s for s in guarded if spec.serves(s)}
+                served |= {s for s in among if spec.serves(s)}
 
         if stages is not None:
-            served |= {s for s in guarded if not stages or s in stages}
+            served |= {s for s in among if not stages or s in stages}
 
-        return [s for s in guarded if s in served]
+        return [s for s in among if s in served]
+
+    def unfrozen(
+        self,
+        app: App,
+        organization_id: str,
+        change: str,
+        name: str | None = None,
+        stages: list[str] | None = None,
+    ) -> None:
+        """Refuse `change` to the target `name`, or to a target listing `stages`, while a freeze holds a scope it serves before or after it (409, code `frozen`)."""
+        freezes = FreezesService(self.db)
+        holds = freezes.holding(app, organization_id, self.scopes.of(app))
+
+        if holds:
+            freezes.keeps_targets(
+                holds, self.serving(app, list(holds), name, stages), change
+            )
 
     def served_guarded(self, app: App) -> list[str]:
         """The scopes of criticality medium or above that some target serves."""

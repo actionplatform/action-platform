@@ -330,7 +330,7 @@ class ChangeRunner:
             return None
 
         if op in TARGET_OPS:
-            return self._target(app, op, str(name), after)
+            return self._target(organization_id, app, op, str(name), after)
 
         return self._protection(organization_id, app, after, change)
 
@@ -368,11 +368,26 @@ class ChangeRunner:
                 )
                 scopes.delete(app, name, live=live)
 
-    def _target(self, app: App, op: str, name: str, after: Any) -> Callable[[], None]:
+    def _target(
+        self, organization_id: str, app: App, op: str, name: str, after: Any
+    ) -> Callable[[], None]:
         registry = self.registry or get_registry()
 
         with self.database.session() as db:
             targets = DeployTargetsService(registry, self.configs, db)
+            targets.unfrozen(
+                app,
+                organization_id,
+                {
+                    "target.add": f"adding deploy target {name}",
+                    "target.update": f"changing deploy target {name}",
+                    "target.remove": f"removing deploy target {name}",
+                }[op],
+                None if op == "target.add" else name,
+                None
+                if op == "target.remove"
+                else DeployTargetRequest(**(after or {})).stages,
+            )
 
             if op == "target.add":
                 targets.add(app, DeployTargetRequest(**(after or {})))

@@ -194,6 +194,7 @@ class Planner:
                 self._keeps_protection(caller, target, parsed)
                 self._keeps_production(caller, target, parsed)
                 self._keeps_settings(target, parsed)
+                self._keeps_frozen(target, parsed)
 
             if (
                 method == "POST"
@@ -206,6 +207,7 @@ class Planner:
             if method in ("PUT", "POST") and CLOUD_PATH.match(path):
                 self._release(caller, target, self._guarded_scopes(target.app))
                 self._settings_held(target, "setting the cloud writes a deploy target")
+                self._unfrozen(target, None, None, "setting the cloud")
 
             guard = (
                 self._guard(caller, target, path.endswith("/services"))
@@ -367,8 +369,9 @@ class Planner:
         """For a route that rewrites the configuration from the clone: the check its new configuration passes against the stored one, as `PUT …/manifest` does; one that `stores` it straight away also waits for the app settings approval."""
         scopes = self._guarded_scopes(target.app)
         held = stores and self._holds_settings(target)
+        frozen = stores and bool(self._holds(target))
 
-        if not scopes and not held:
+        if not scopes and not held and not frozen:
             return None
 
         def guard(before: dict, after: dict) -> None:
@@ -377,7 +380,52 @@ class Planner:
             if held and settings_changed(before, after):
                 raise Conflict(HELD_SETTINGS.format(what="this change rewrites them"))
 
+            if frozen:
+                self._unfrozen(target, before, after, "this change")
+
         return guard
+
+    def _holds(self, target: Target) -> dict[str, Any]:
+        if target.app is None or target.organization is None:
+            return {}
+
+        with self.state.db.session() as db:
+            return FreezesService(db).holding(
+                target.app,
+                target.organization.id,
+                ScopesService(db, ConfigStore(self.state.db)).of(target.app),
+            )
+
+    def _unfrozen(
+        self, target: Target, before: dict | None, after: dict | None, change: str
+    ) -> None:
+        """A write of the deploy targets that changes one serving a scope a freeze holds now answers 409 (code `frozen`); with no configurations given, the write may change every target."""
+        holds = self._holds(target)
+
+        if not holds:
+            return
+
+        touched = (
+            list(holds)
+            if before is None or after is None
+            else guarded_changes(list(holds), before, after, runtime=False)
+        )
+        FreezesService.keeps_targets(holds, touched, change)
+
+    def _keeps_frozen(self, target: Target, parsed: dict) -> None:
+        """A platform.toml whose deploy targets change one serving a scope a freeze holds now is refused until the freeze lifts."""
+        content = parsed.get("content")
+
+        if target.app is None or not isinstance(content, str):
+            return
+
+        try:
+            after = tomllib.loads(content)
+        except tomllib.TOMLDecodeError:
+            return
+
+        before = ConfigStore(self.state.db).get(target.app.registry_id) or {}
+        self._unfrozen(target, before, after, "this platform.toml")
 
     def _holds_settings(self, target: Target) -> bool:
         if target.app is None or target.organization is None:

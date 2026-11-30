@@ -8,8 +8,10 @@ from action_platform.core.exception import ConfigError
 from action_platform.core.targets import TargetSpec, parse_targets
 
 
-def guarded_changes(guarded: list[str], before: dict, after: dict) -> list[str]:
-    """The scopes of `guarded` whose deploy changes from configuration `before` to `after`: a target that serves one is added, removed or edited, or `[project] runtime` changes while a target serves one."""
+def guarded_changes(
+    guarded: list[str], before: dict, after: dict, runtime: bool = True
+) -> list[str]:
+    """The scopes of `guarded` whose deploy changes from configuration `before` to `after`: a target that serves one is added, removed or edited, or, with `runtime`, `[project] runtime` changes while a target serves one."""
     if not guarded:
         return []
 
@@ -18,7 +20,9 @@ def guarded_changes(guarded: list[str], before: dict, after: dict) -> list[str]:
     if old is None or new is None:
         changed = before.get("deploy") != after.get("deploy")
 
-        return list(guarded) if changed or _runtime(before) != _runtime(after) else []
+        moved = runtime and _runtime(before) != _runtime(after)
+
+        return list(guarded) if changed or moved else []
 
     edited = [
         spec
@@ -28,7 +32,7 @@ def guarded_changes(guarded: list[str], before: dict, after: dict) -> list[str]:
         if spec is not None
     ]
 
-    if _runtime(before) != _runtime(after):
+    if runtime and _runtime(before) != _runtime(after):
         edited += [*old.values(), *new.values()]
 
     return [s for s in guarded if any(spec.serves(s) for spec in edited)]

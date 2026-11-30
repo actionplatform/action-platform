@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass
 from datetime import datetime, tzinfo
 from typing import Any
@@ -164,6 +165,34 @@ class FreezesService:
 
         raise Frozen(
             f"{check.id}: {check.detail}; {change} would take it out of the freeze, so it waits until the freeze lifts"
+        )
+
+    def holding(
+        self, app: App, organization_id: str, scopes: Iterable[Any]
+    ) -> dict[str, Hold]:
+        """What holds each of `scopes` (with `name` and `criticality`) now; a scope no freeze holds is left out."""
+        found = {
+            scope.name: self.hold(app, organization_id, scope.criticality)
+            for scope in scopes
+        }
+
+        return {name: hold for name, hold in found.items() if hold is not None}
+
+    @staticmethod
+    def keeps_targets(
+        holds: dict[str, Hold], touched: Iterable[str], change: str
+    ) -> None:
+        """A deploy target serving a scope a freeze holds now stays as it is: `change`, which adds, repoints, edits or removes a target serving a scope of `touched`, answers 409 (code `frozen`) until the freeze lifts."""
+        reached = set(touched)
+        held = [name for name in holds if name in reached]
+
+        if not held:
+            return
+
+        check = holds[held[0]].check(", ".join(held))
+
+        raise Frozen(
+            f"{check.id}: {check.detail}; {change} changes how {', '.join(held)} {'is' if len(held) == 1 else 'are'} deployed, so it waits until the freeze lifts"
         )
 
     def is_hotfix(self, app: App, version: str | None) -> bool:
