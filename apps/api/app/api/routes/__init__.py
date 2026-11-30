@@ -48,6 +48,7 @@ from app.api.routes.organization import (
 from app.api.routes.projects import (
     adoption as project_adoption,
     ai_fix as project_ai_fix,
+    app_view as project_app_view,
     apps as project_apps,
     back_merge as project_back_merge,
     change_runs as project_change_runs,
@@ -85,6 +86,7 @@ routers = [
     connections,
     projects,
     project_apps,
+    project_app_view,
     project_ci,
     project_deployments,
     project_rollout,
