@@ -29,6 +29,7 @@ CHECKS = {
     "may",
     "allows",
     "owner",
+    "may_leave",
 }
 
 OPEN_RULES: dict[str, str] = {}
