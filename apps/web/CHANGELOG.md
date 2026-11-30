@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.70.0 — 2026-11-30
+
+### Features
+- **web:** two-column Policies page with grouped approver resolution (#1551) (#1553)
+- **web:** compact Calendar layout with the freeze form in the side column (#1552)
+- **web:** migrate name on the deploy target (#1373)
+
+### Bug Fixes
+- **web:** say Migrate name is refused while the old resources hold data (#1373)
+
 ## v0.69.0 — 2026-11-30
 
 ### Features
