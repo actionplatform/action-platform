@@ -4451,6 +4451,7 @@ export interface components {
             kind: string;
             ci_host_id?: string | null;
             job: string;
+            deploys: boolean;
         };
         CiLinkRequest: {
             ci_host_id?: string | null;

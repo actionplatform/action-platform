@@ -11,7 +11,7 @@ describe("ciState", () => {
       page: 1,
       per: 10,
     });
-    expect(state.link).toEqual({ kind: "jenkins", ciHostId: "h1", job: "team/app" });
+    expect(state.link).toEqual({ kind: "jenkins", ciHostId: "h1", job: "team/app", deploys: false });
     expect(state.runs[0]).toMatchObject({ number: 7, status: "success", branch: null, durationMs: null });
     expect(state.error).toBeNull();
   });

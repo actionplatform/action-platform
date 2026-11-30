@@ -11,7 +11,7 @@ const view = (over: Partial<AppView> = {}) => ({
   projectId: "p1",
   appId: "a1",
   branch: "feature/7-login",
-  can: { "app.flow": true, "app.configure": true },
+  can: { "app.flow": true, "app.configure": true, "app.release": true },
   repositoryUrl: "https://github.com/acme/app",
   onProtectedBranch: false,
   workingTree: "clean",
@@ -19,8 +19,8 @@ const view = (over: Partial<AppView> = {}) => ({
   ...over,
 }) as AppView;
 
-const ci = (runs: Partial<CiState["runs"][number]>[] = [], kind = "github_actions"): CiState => ({
-  link: { kind, ciHostId: null, job: "" },
+const ci = (runs: Partial<CiState["runs"][number]>[] = [], kind = "github_actions", deploys = false): CiState => ({
+  link: { kind, ciHostId: null, job: "", deploys },
   runs: runs.map((r, i) => ({ id: `r${i}`, source: kind, number: 10 - i, status: "success", name: null, url: null, branch: null, sha: null, trigger: null, startedAt: null, durationMs: null, syncedAt: "2026-11-25T10:00:00", ...r })),
   error: null,
   total: runs.length,
@@ -58,5 +58,23 @@ describe("CurrentBranchCard", () => {
     render(<CurrentBranchCard view={view()} ci={ci([], "none")} pulls={[]} {...props} />);
     expect(screen.getByRole("link", { name: "Connect CI" })).toHaveAttribute("href", props.ciSettingsHref);
     expect(screen.queryByRole("button", { name: /Run CI/ })).toBeNull();
+  });
+
+  it("leaves connecting a CI to roles that can release", () => {
+    render(<CurrentBranchCard view={view({ can: { "app.flow": true, "app.configure": true } })} ci={ci([], "none")} pulls={[]} {...props} />);
+    expect(screen.getByText("No CI connected.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Connect CI" })).toBeNull();
+  });
+
+  it("hides Run CI from a role without release when the job deploys", () => {
+    const developer = view({ can: { "app.flow": true, "app.configure": true } });
+    render(<CurrentBranchCard view={developer} ci={ci([], "github_actions", true)} pulls={[]} {...props} />);
+    expect(screen.queryByRole("button", { name: /Run CI/ })).toBeNull();
+    cleanup();
+    render(<CurrentBranchCard view={developer} ci={ci()} pulls={[]} {...props} />);
+    expect(screen.getByRole("button", { name: /Run CI/ })).toBeInTheDocument();
+    cleanup();
+    render(<CurrentBranchCard view={view()} ci={ci([], "github_actions", true)} pulls={[]} {...props} />);
+    expect(screen.getByRole("button", { name: /Run CI/ })).toBeInTheDocument();
   });
 });
