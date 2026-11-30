@@ -5,8 +5,9 @@ import { requireOrg } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminPage() {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { session } = await requireOrg();
+  if ((await searchParams).tab === "instance") redirect("/settings?tab=status");
   if (!session.grants["org.manage"]) redirect("/dashboard");
 
   return (
