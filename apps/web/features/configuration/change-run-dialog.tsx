@@ -9,7 +9,7 @@ import { Select } from "@/components/ui/select";
 import type { Grants } from "@/lib/permissions";
 import type { ChangeMode } from "@/lib/v1";
 import { startChangeRun } from "./actions";
-import { startBlocker } from "./change-runs";
+import { FLOW_ABOUT, startBlocker } from "./change-runs";
 
 type Props = {
   open: boolean;
@@ -21,11 +21,6 @@ type Props = {
   defaultMode: ChangeMode;
   scopes: string[];
   files?: string[];
-};
-
-const ABOUT: Record<ChangeMode, string> = {
-  automatic: "One run opens an issue, commits on chore/<issue>-<slug> from the git-flow base, audits git-flow and opens the pull request, then waits on its CI and merges it once CI is green, the reviews are in and git-flow passes. A gate that refuses stops the run at that step with the reason and leaves the pull request open; the rest is then yours.",
-  manual: "The run opens the issue, the branch, the commit and the pull request, then stops. Merge it from the app's page once its merge plan is ok, then release and deploy from their pages.",
 };
 
 export function ChangeRunDialog({ open, onClose, projectId, appId, can, overlay, defaultMode, scopes, files = [] }: Props) {
@@ -55,7 +50,7 @@ export function ChangeRunDialog({ open, onClose, projectId, appId, can, overlay,
     >
       <div className="space-y-3 text-sm">
         <SegmentedControl<ChangeMode> label="Flow" value={mode} onChange={setMode} options={[{ id: "automatic", label: "Automatic" }, { id: "manual", label: "Manual" }]} />
-        <p className="text-[13px] text-secondary">{ABOUT[mode]}</p>
+        <p className="text-[13px] text-secondary">{FLOW_ABOUT[mode]}</p>
         {mode === "automatic" && (
           <div className="space-y-2 rounded-md border border-border p-3">
             <label className="flex items-center gap-2"><input type="checkbox" checked={release} onChange={(e) => setRelease(e.target.checked)} /> Then release (patch)</label>

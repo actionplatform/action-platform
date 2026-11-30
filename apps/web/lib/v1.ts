@@ -9,6 +9,7 @@ import { jobs } from "./api/jobs";
 import { organization } from "./api/organization";
 import { projects } from "./api/projects";
 import { rollout } from "./api/rollout";
+import { runtime } from "./api/runtime";
 
 export type ProjectRow = Schemas["ProjectRow"];
 export type TeamRow = Schemas["TeamRow"];
@@ -47,6 +48,9 @@ export type ChangeRunRow = Schemas["ChangeRunView"];
 export type ChangeRunList = Schemas["ChangeRunList"];
 export type ChangeMergeRow = Schemas["ChangeMerge"];
 export type ChangeMode = Schemas["ChangeFlowSetting"]["mode"];
+export type RuntimeRow = Schemas["RuntimeView"];
+export type RuntimeOptionRow = Schemas["RuntimeOption"];
+export type RuntimeState = Schemas["RuntimeView"]["status"];
 
 export type AccessAudit = Schemas["Audit"];
 export type ServiceAuditRow = Schemas["ServiceAudit"];
@@ -54,4 +58,4 @@ export type AccessWho = Schemas["Who"];
 export type AccessPlan = Schemas["Plan"];
 export type AccessChange = Schemas["Change"];
 
-export const v1 = { ...ai, ...aiFix, ...changeRuns, ...organization, ...projects, ...integrations, ...instance, ...jobs, ...serviceAccess, ...rollout };
+export const v1 = { ...ai, ...aiFix, ...changeRuns, ...organization, ...projects, ...integrations, ...instance, ...jobs, ...serviceAccess, ...rollout, ...runtime };

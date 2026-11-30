@@ -2015,6 +2015,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["runtime_api_v1_projects__project_id__apps__app_id__runtime_get"];
+        put?: never;
+        post: operations["change_runtime_api_v1_projects__project_id__apps__app_id__runtime_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/adoption": {
         parameters: {
             query?: never;
@@ -6082,6 +6098,31 @@ export interface components {
         RollbackPromptView: {
             markdown: string;
         };
+        RuntimeChange: {
+            runtime: string;
+            mode?: ("automatic" | "manual") | null;
+        };
+        RuntimeOption: {
+            id: string;
+            language: string;
+            label: string;
+            deprecates?: string | null;
+        };
+        RuntimeTarget: {
+            name: string;
+            kind: string;
+            supported?: components["schemas"]["RuntimeOption"][] | null;
+            status: "unset" | "ok" | "unsupported" | "mismatch" | "deprecating";
+            checks: components["schemas"]["ReadinessCheck"][];
+        };
+        RuntimeView: {
+            language: string;
+            configured?: string | null;
+            declared?: string | null;
+            status: "unset" | "ok" | "unsupported" | "mismatch" | "deprecating";
+            options?: components["schemas"]["RuntimeOption"][] | null;
+            targets: components["schemas"]["RuntimeTarget"][];
+        };
         ScopeInfo: {
             id: string;
             label: string;
@@ -6411,7 +6452,7 @@ export interface components {
             name: string;
             email: string;
             image?: string | null;
-            must_change_password?: boolean;
+            must_change_password: boolean;
         };
         ValidationError: {
             loc: (string | number)[];
@@ -11545,6 +11586,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChangeFlowSetting"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runtime_api_v1_projects__project_id__apps__app_id__runtime_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_runtime_api_v1_projects__project_id__apps__app_id__runtime_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuntimeChange"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRunView"];
                 };
             };
             422: {
