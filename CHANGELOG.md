@@ -1,3 +1,46 @@
+# Changelog
+
+## v0.61.0 — 2026-11-29
+
+### Features
+- **plugins:** share the options fallback a plugin setting reads (#619)
+- **plugins:** read plugin settings from the organization's options on the hosted platform (#619)
+
+### Bug Fixes
+- **deploy:** check registry JSON lookups against the network policy (#623)
+- **security:** pin outbound connections to the address the network policy admitted (#623)
+- **docker:** the worker owns everything under its home (#1458)
+- **api:** skip repository hooks on the install job's commit and push (#1456)
+- **docker:** install corepack from npm in the worker image
+
+### Performance
+- **api:** batch deployment steps, filter CI runs by ref or sha, page pipeline runs, flag tearing-down apps (#1353)
+
+### Refactoring
+- **api:** fold ActiveJobs into JobStore (#1454)
+- **api:** type the route boundary with the read-only refs (#1374)
+- **api:** replace raw SQL text() with SQLAlchemy constructs (#1452)
+- **api:** the job queue, logs, heartbeats and journal query through repositories
+- **api:** deployment records and briefs query through DeploymentRows
+- **api:** the projects context queries through repositories
+- **api:** the locked read of a service connection lives in its repository
+- **api:** Fix with AI runs and the app brief query through repositories
+- **api:** back-merge looks its app up through the projects repository
+- **api:** the security context queries through repositories
+- **api:** an organization's rows are forgotten by a repository
+- **api:** the auth context reads and writes through AuthStore
+- **api:** routes name no ORM type and build no registry
+
+### Docs
+- **plugins:** describe organization-scoped options and the hosted environment (#619)
+
+### CI
+- **api:** type-check apps/api with mypy (#1374)
+- **api:** the services-no-sql contract lists no exceptions
+
+### Chores
+- **release:** api 0.75.0 (#1429)
+
 ## v0.60.0 — 2026-11-30
 
 ### Features
