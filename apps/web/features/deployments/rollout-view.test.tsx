@@ -6,7 +6,7 @@ vi.mock("@/features/jobs", () => ({
 }));
 
 import { DeploymentControls } from "./deployment-controls";
-import { type DeploymentStep, controlsFor, currentWeight } from "./strategies";
+import { type DeploymentStep, controlsFor, currentWeight, rolloutProgress } from "./strategies";
 import { StepTimeline } from "./step-timeline";
 import { TrafficBar } from "./traffic-bar";
 
@@ -111,6 +111,22 @@ describe("TrafficBar", () => {
     expect(split).toHaveTextContent(/First deploy ·\s*New version\s*0\.2\.1\s*100%/);
     expect(split).not.toHaveTextContent("Current version");
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-label", "First deploy: new version receives 100% of traffic");
+  });
+
+  it("shows a first deploy's rollout progress instead of its traffic", () => {
+    const first = [step(0, "deploy_new", "succeeded"), step(1, "shift", "skipped"), step(2, "pause", "succeeded"), step(3, "health", "pending"), step(4, "retire_old", "pending")];
+    expect(rolloutProgress(first)).toBe(60);
+    expect(rolloutProgress([])).toBe(0);
+    render(<TrafficBar traffic={{ current_version: null, new_version: "1", current_release: null, new_release: "0.1.6", current_percent: 0, new_percent: 100, observed: true, first_deploy: true }} progress={40} />);
+    const bar = screen.getByRole("region", { name: "Rollout progress" });
+    expect(bar).toHaveTextContent(/First deploy ·\s*New version\s*0\.1\.6\s*·\s*rollout\s*40%/);
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-label", "First deploy: rollout 40% complete");
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
+  });
+
+  it("keeps the traffic split on a deploy that is not the first", () => {
+    render(<TrafficBar traffic={{ current_version: "7", new_version: "8", current_percent: 75, new_percent: 25, observed: true }} progress={90} />);
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "25");
   });
 
   it("follows the steps already shifted", () => {
