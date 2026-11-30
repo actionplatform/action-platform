@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
+from functools import cached_property
 from typing import Any
 
-from action_platform.core import module
 from action_platform.core.config import target_defaults
 from action_platform.core.exception import ConfigError, TemplateError
-from action_platform.core.scaffold.catalog import Cloud
+from action_platform.core.scaffold.catalog import Cloud, Matrix
 from action_platform.core.target_edit import (
     drop_target,
     entry_of,
@@ -25,7 +25,8 @@ from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
 from app.schemas.deploy_targets import DeployTargetRequest
 from app.services.configuration.service import ConfigurationService
-from app.services.integrations.plugins.connections import env_prefix, owner_of
+from app.services.deploy_targets.providers import provided
+from app.services.integrations.plugins.connections import env_prefix, owners_of
 from app.services.scopes import ScopesService
 from app.services.templates import TemplateRepos
 
@@ -198,10 +199,19 @@ class DeployTargetsService:
 
         self.config.apply_overlay(app.registry_id, kind)
 
-    def _clouds(self, app: App) -> dict[str, Cloud]:
+    @cached_property
+    def _matrix(self) -> Matrix | None:
         try:
             _, matrix = TemplateRepos.resolve(None)
         except TemplateError:
+            return None
+
+        return matrix
+
+    def _clouds(self, app: App) -> dict[str, Cloud]:
+        matrix = self._matrix
+
+        if matrix is None:
             return {}
 
         config = self.configs.config_of(app.registry_id)
@@ -217,9 +227,9 @@ class DeployTargetsService:
         }
 
     def _excluded(self, app: App) -> dict[str, tuple[Cloud, str]]:
-        try:
-            _, matrix = TemplateRepos.resolve(None)
-        except TemplateError:
+        matrix = self._matrix
+
+        if matrix is None:
             return {}
 
         config = self.configs.config_of(app.registry_id)
@@ -286,17 +296,22 @@ class DeployTargetsService:
             env_prefix(row.slug): (row.slug, row.plugin.title)
             for row in registry.installed().enabled()
         }
-        provided = module.load_deploy_targets()
+        kinds = provided()
+        by_kind = {
+            kind: plugins[env_prefix(kind)]
+            for kind in kinds
+            if env_prefix(kind) in plugins
+        }
+        owners = owners_of(
+            self.db, [slug for slug, _ in by_kind.values()], organization_id
+        )
         rows = []
 
-        for kind in sorted({*BUILTIN_DEPLOY_TARGETS, *provided}):
-            plugin = plugins.get(env_prefix(kind)) if kind in provided else None
+        for kind in sorted({*BUILTIN_DEPLOY_TARGETS, *kinds}):
+            plugin = by_kind.get(kind)
             connected, reason = True, None
 
-            if (
-                plugin is not None
-                and owner_of(self.db, plugin[0], organization_id) is None
-            ):
+            if plugin is not None and owners[plugin[0]] is None:
                 connected = False
                 reason = f"Connect {plugin[1]} under Settings › Plugins to use it."
 
@@ -307,7 +322,7 @@ class DeployTargetsService:
                 {
                     "kind": kind,
                     "label": plugin[1] if plugin else kind,
-                    "source": "plugin" if kind in provided else "builtin",
+                    "source": "plugin" if kind in kinds else "builtin",
                     "plugin": plugin[0] if plugin else None,
                     "connected": connected,
                     "reason": reason,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
@@ -38,6 +38,28 @@ class SharedConnections:
         }
 
 
+def owners_of(
+    db: DbSession,
+    slugs: Collection[str],
+    organization_id: str,
+    policy: SharedConnections | None = None,
+) -> dict[str, str | None]:
+    """`owner_of` for several plugins at once: one query for the organization's own options, and the policy only when some plugin has none."""
+    if organization_id == PLATFORM:
+        return dict.fromkeys(slugs, PLATFORM)
+
+    own = PluginOptionStore(db).configured(organization_id, slugs)
+    owners: dict[str, str | None] = {s: organization_id for s in slugs if s in own}
+    rest = [s for s in slugs if s not in own]
+
+    if rest:
+        policy = policy or SharedConnections.from_settings()
+        shared = policy.allows(db.get(Organization, organization_id))
+        owners.update(dict.fromkeys(rest, PLATFORM if shared else None))
+
+    return owners
+
+
 def owner_of(
     db: DbSession,
     slug: str,
@@ -45,15 +67,7 @@ def owner_of(
     policy: SharedConnections | None = None,
 ) -> str | None:
     """Whose options make the plugin's connection for `organization_id`: its own when it keeps any, the platform's when the policy grants it, else nobody."""
-    if organization_id == PLATFORM:
-        return PLATFORM
-
-    if PluginOptionStore(db).has_any(organization_id, slug):
-        return organization_id
-
-    policy = policy or SharedConnections.from_settings()
-
-    return PLATFORM if policy.allows(db.get(Organization, organization_id)) else None
+    return owners_of(db, [slug], organization_id, policy)[slug]
 
 
 def env_prefix(name: str) -> str:

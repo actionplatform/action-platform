@@ -70,6 +70,8 @@ class Database:
         self.url = normalize_url(url)
         self.engine = self._engine(self.url, options or DatabaseConfig())
         self.sessions = sessionmaker(self.engine, expire_on_commit=False)
+        self._head: str | None = None
+        self._head_read = False
 
     @classmethod
     def of(cls, options: DatabaseConfig) -> Self:
@@ -119,7 +121,12 @@ class Database:
             return MigrationContext.configure(connection).get_current_revision()
 
     def head_revision(self) -> str | None:
-        return ScriptDirectory.from_config(self.config()).get_current_head()
+        """The newest migration; the scripts ship with the code, so it is read once per process."""
+        if not self._head_read:
+            self._head = ScriptDirectory.from_config(self.config()).get_current_head()
+            self._head_read = True
+
+        return self._head
 
     def adopted_from_web(self) -> bool:
         return self.current_revision() is None and inspect(self.engine).has_table(
