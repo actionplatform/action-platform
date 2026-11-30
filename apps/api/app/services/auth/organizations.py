@@ -5,9 +5,7 @@ from action_platform.core.access import (
     TEAM_ROLES,
     can,
 )
-from app.core.auth.passwords import hash_password
 from app.core.db.models import (
-    Account,
     Member,
     Organization,
     OrganizationSetting,
@@ -21,7 +19,6 @@ from app.schemas.refs import SessionRef
 from app.services.auth.base import (
     EMAIL,
     PASSWORD_MIN,
-    PROVIDER,
     AuthBase,
     Identity,
     new_id,
@@ -172,7 +169,6 @@ class Organizations(AuthBase):
         if not EMAIL.match(email):
             raise AuthError("invalid", "enter a valid email")
 
-        moment = now()
         user = self.store.user_by_email(email)
         existed = user is not None
 
@@ -186,27 +182,7 @@ class Organizations(AuthBase):
                     f"password needs at least {PASSWORD_MIN} characters",
                 )
 
-            user = User(
-                id=new_id(),
-                name=name,
-                email=email,
-                email_verified=False,
-                created_at=moment,
-                updated_at=moment,
-            )
-            self.db.add(user)
-            self.db.add(
-                Account(
-                    id=new_id(),
-                    account_id=user.id,
-                    provider_id=PROVIDER,
-                    user_id=user.id,
-                    password=hash_password(password),
-                    created_at=moment,
-                    updated_at=moment,
-                )
-            )
-            self.db.flush()
+            user = self.new_user(name, email, password, must_change_password=True)
 
         if self.role_in(user.id, organization_id) is not None:
             raise AuthError("exists", "already a member", 409)

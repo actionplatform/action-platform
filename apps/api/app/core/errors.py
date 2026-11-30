@@ -22,6 +22,15 @@ class Forbidden(ServiceError):
     status = 403
 
 
+class PasswordChangeRequired(Forbidden):
+    """The account still has the password someone else chose: only the password change and sign-out answer until it is replaced."""
+
+    code = "password_change_required"
+
+    def __init__(self) -> None:
+        super().__init__("change the password chosen for this account before going on")
+
+
 class NotFound(ServiceError):
     status = 404
 

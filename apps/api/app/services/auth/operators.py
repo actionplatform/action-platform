@@ -49,7 +49,7 @@ class Operators(Accounts):
         organization: Organization | None = None,
         role: str = "developer",
     ) -> User:
-        """A new account; without `password` it gets an unguessable one and is meant to receive a set-password link."""
+        """A new account; without `password` it gets an unguessable one and is meant to receive a set-password link, with one it has to change it after signing in."""
         email = email.strip().lower()
         name = name.strip()
 
@@ -69,7 +69,12 @@ class Operators(Accounts):
         if self.store.user_by_email(email):
             raise AuthError("exists", "an account with this email already exists", 409)
 
-        user = self.new_user(name, email, password or secrets.token_urlsafe(32))
+        user = self.new_user(
+            name,
+            email,
+            password or secrets.token_urlsafe(32),
+            must_change_password=password is not None,
+        )
 
         if organization is not None:
             OrganizationRepository(self.db).seat_member(organization.id, user.id, role)

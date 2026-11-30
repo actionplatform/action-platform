@@ -2,11 +2,17 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { type Session, sessionCookie, sessionFromCookie } from "./auth";
+import { CHANGE_PASSWORD_PATH } from "./change-password";
 import type { Org } from "./orgs";
 import { safePath } from "./safe-path";
 import { setupStatus } from "./setup";
 
 export type { Session };
+
+function settled(session: Session): Session {
+  if (session.user.must_change_password) redirect(CHANGE_PASSWORD_PATH);
+  return session;
+}
 
 export const getSession = cache(async (): Promise<Session | null> => sessionFromCookie(await sessionCookie()));
 
@@ -17,14 +23,14 @@ export const requireSession = cache(async (): Promise<Session> => {
   const session = await getSession();
   if (!session) redirect(await loginUrl());
 
-  return session;
+  return settled(session);
 });
 
 export async function requireSignedIn(): Promise<Session> {
   const session = await getSession();
   if (!session) redirect(await loginUrl());
 
-  return session;
+  return settled(session);
 }
 
 export const requireOrg = cache(async (): Promise<{ session: Session; org: Org }> => {

@@ -6411,6 +6411,7 @@ export interface components {
             name: string;
             email: string;
             image?: string | null;
+            must_change_password?: boolean;
         };
         ValidationError: {
             loc: (string | number)[];

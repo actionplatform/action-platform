@@ -1,18 +1,20 @@
 """What every auth route shares: rate limits, the current session, and how rows are shaped for the web app."""
 
 import ipaddress
+from collections.abc import Iterator
+from contextlib import contextmanager
 
 from fastapi import Depends, Header, HTTPException, Request
 
 from action_platform.core.access import Grant, grants_of, parse_scopes
 from action_platform.runtime.settings import settings
 from app.api.dependencies import get_auth
-from app.api.ratelimit import RateLimiter
+from app.api.ratelimit import Lockout, RateLimiter
 from app.core.auth.cookies import SessionCookie
 from app.core.auth.jwt import looks_like_jwt
 from app.schemas import auth as schemas, common
 from app.schemas.refs import ApiTokenRef, DeviceCodeRef, OrganizationRef, SessionRef
-from app.services.auth.errors import Unauthenticated
+from app.services.auth.errors import AuthError, Unauthenticated
 from app.services.auth.service import (
     AuthService,
     Identity,
@@ -28,6 +30,10 @@ LIMITS = {
     "device-code": RateLimiter(20, 60),
     "device-token": RateLimiter(40, 60),
 }
+
+LOCKOUT_MINUTES = 15
+ACCOUNT_LOCKOUT = Lockout(5, LOCKOUT_MINUTES * 60, LOCKOUT_MINUTES * 60)
+WRONG_PASSWORD = {"invalid_credentials", "wrong_password"}
 
 
 def _trusted(peer: str) -> bool:
@@ -70,7 +76,30 @@ def limited(name: str):
     return check
 
 
-def current_session(
+@contextmanager
+def password_attempt(email: str) -> Iterator[None]:
+    """Refuse while the account is locked out; a wrong password counts towards the lockout, a right one clears the count."""
+    key = email.strip().lower()
+
+    if ACCOUNT_LOCKOUT.locked(key):
+        raise AuthError(
+            "account_locked",
+            f"too many wrong passwords for this account, try again in {LOCKOUT_MINUTES} minutes",
+            429,
+        )
+
+    try:
+        yield
+    except AuthError as e:
+        if e.code in WRONG_PASSWORD:
+            ACCOUNT_LOCKOUT.fail(key)
+
+        raise
+
+    ACCOUNT_LOCKOUT.succeed(key)
+
+
+def signed_in_session(
     request: Request,
     auth: AuthService = Depends(get_auth),
     x_session_token: str | None = Header(default=None),
@@ -102,9 +131,21 @@ def current_session(
     return session
 
 
+def current_session(
+    auth: AuthService = Depends(get_auth),
+    session: SessionRef = Depends(signed_in_session),
+) -> SessionRef:
+    """The signed-in session, refused while its user still has to replace a password someone else chose."""
+    return auth.settled(session)
+
+
 def user_out(user) -> schemas.UserOut:
     return schemas.UserOut(
-        id=user.id, name=user.name, email=user.email, image=user.image
+        id=user.id,
+        name=user.name,
+        email=user.email,
+        image=user.image,
+        must_change_password=user.must_change_password,
     )
 
 

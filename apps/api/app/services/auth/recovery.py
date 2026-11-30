@@ -116,7 +116,7 @@ class Recovery(Tokens):
     def set_password(
         self, user: User, password: str, keep: str | None = None
     ) -> tuple[int, int]:
-        """A new password for the user: every session but `keep` ends and every API token is revoked, which signs out the CLI and MCP; the counts of both."""
+        """A new password for the user, which settles a pending password change: every session but `keep` ends and every API token is revoked, which signs out the CLI and MCP; the counts of both."""
         if len(password) < PASSWORD_MIN:
             raise AuthError(
                 "weak_password", f"password needs at least {PASSWORD_MIN} characters"
@@ -137,6 +137,8 @@ class Recovery(Tokens):
 
         account.password = hash_password(password)
         account.updated_at = moment
+        user.must_change_password = False
+        user.updated_at = moment
         self.db.flush()
 
         return self.end_sessions(user.id, keep), self.revoke_tokens_of(user.id)

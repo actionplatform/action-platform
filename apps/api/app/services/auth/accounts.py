@@ -1,10 +1,9 @@
 """Sign up and sign in: users and their passwords."""
 
 from action_platform.runtime.settings import settings
-from app.core.auth.passwords import hash_password, verify_password
+from app.core.auth.passwords import verify_password
 from app.core.auth.secrets import same_setup_token
 from app.core.db.models import (
-    Account,
     Invitation,
     Session,
     User,
@@ -12,7 +11,6 @@ from app.core.db.models import (
 from app.services.auth.base import (
     PASSWORD_MIN,
     PROVIDER,
-    new_id,
     now,
 )
 from app.services.auth.errors import (
@@ -78,32 +76,6 @@ class Accounts(Sessions):
         user = self.new_user(name, email, password)
 
         return user, self.open_session(user)
-
-    def new_user(self, name: str, email: str, password: str) -> User:
-        moment = now()
-        user = User(
-            id=new_id(),
-            name=name,
-            email=email,
-            email_verified=False,
-            created_at=moment,
-            updated_at=moment,
-        )
-        self.db.add(user)
-        self.db.add(
-            Account(
-                id=new_id(),
-                account_id=user.id,
-                provider_id=PROVIDER,
-                user_id=user.id,
-                password=hash_password(password),
-                created_at=moment,
-                updated_at=moment,
-            )
-        )
-        self.db.flush()
-
-        return user
 
     def sign_in(
         self,

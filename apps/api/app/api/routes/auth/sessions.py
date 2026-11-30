@@ -10,7 +10,9 @@ from app.api.routes.auth.support import (
     current_session,
     identity_out,
     limited,
+    password_attempt,
     signed,
+    signed_in_session,
 )
 from app.schemas import auth as schemas
 from app.schemas.common import Page, paged
@@ -59,9 +61,10 @@ def sign_in(
     body: schemas.SignInRequest,
     auth: AuthDep,
 ) -> schemas.Signed:
-    user, session = auth.sign_in(
-        body.email, body.password, body.ip_address, body.user_agent
-    )
+    with password_attempt(body.email):
+        user, session = auth.sign_in(
+            body.email, body.password, body.ip_address, body.user_agent
+        )
 
     return signed(auth, user, session)
 
@@ -69,7 +72,7 @@ def sign_in(
 @router.post("/sign-out", status_code=204)
 def sign_out(
     auth: AuthDep,
-    session: SessionRef = Depends(current_session),
+    session: SessionRef = Depends(signed_in_session),
 ) -> Response:
     auth.sign_out(session.token)
 
@@ -79,7 +82,7 @@ def sign_out(
 @router.get("/session")
 def session(
     auth: AuthDep,
-    session: SessionRef = Depends(current_session),
+    session: SessionRef = Depends(signed_in_session),
 ) -> schemas.IdentityOut:
     return identity_out(auth, auth.identity_of(session))
 

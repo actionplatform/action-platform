@@ -45,7 +45,6 @@ export async function createApiToken(input: NewToken): Promise<Result<{ token: s
 
 export async function changePassword(current: string, next: string): Promise<Result> {
   try {
-    await requireSession();
     const cookie = await sessionCookie();
     if (!cookie) return { ok: false, error: "sign in first" };
     const { ip } = await requestClient();

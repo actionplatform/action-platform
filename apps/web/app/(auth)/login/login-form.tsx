@@ -9,6 +9,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { signIn } from "@/lib/auth-actions";
+import { CHANGE_PASSWORD_PATH } from "@/lib/change-password";
 
 export function LoginForm({ next = "/projects", recovery = false, google = false, initialError = null }: { next?: string; recovery?: boolean; google?: boolean; initialError?: string | null }) {
   const router = useRouter();
@@ -25,7 +26,7 @@ export function LoginForm({ next = "/projects", recovery = false, google = false
     const res = await signIn(email, password);
     setBusy(false);
     if (!res.ok) return setError(res.error);
-    router.push(next);
+    router.push(res.data.mustChangePassword ? CHANGE_PASSWORD_PATH : next);
     router.refresh();
   }
 
