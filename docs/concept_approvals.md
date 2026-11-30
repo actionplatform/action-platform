@@ -87,7 +87,7 @@ flowchart LR
 
 `POST /api/v1/approvals/{id}/approve` and `…/reject` take an optional `note`. `403` when the caller is not one of the request's approvers, or is its requester while another approver exists; `409` when it is no longer pending (an expired or cancelled one says why). A token needs the `write` or `release` scope. A rejection ends the request at once; it is approved once it has `required` approvals. Every decision stays on the request with who, when and the note; the outcome lands in the app's activity as the deployment's `approved` event (who decided last and the note) or `aborted` event (why).
 
-A request is listed (`GET /api/v1/approvals`) for the people who may decide it and for its requester, on projects they reach; anyone else gets `404`.
+A request is listed (`GET /api/v1/approvals`) for the people who may decide it and for its requester, on projects they reach; anyone else gets `404`. `GET /api/v1/approvals/counts` answers only the list's `counts` (`pending`, `history`, `to_decide`), read as stored without building each request: what the navigation badge reads. A pending request past its time counts in `history` there before the sweep settles it.
 
 ## Events and e-mail
 
