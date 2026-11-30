@@ -472,6 +472,31 @@ class RemoteClientTest(TempCase):
 
         self.assertEqual(len(calls), 2)
 
+    def test_a_merge_its_job_held_answers_with_the_request(self):
+        plan = {
+            "number": 7,
+            "url": "https://x/pr/7",
+            "head": "hotfix/7-x",
+            "base": "main",
+            "sha": "abc",
+            "method": "merge",
+            "problems": [],
+            "ok": True,
+            "dry_run": True,
+            "merged": False,
+            "merge_sha": None,
+            "approval": "r1",
+            "message": "waiting for approval: r1",
+        }
+        self.followed({"status": "done", "result": plan})
+
+        answer = client.Remote("https://p.example", "tok").merge_pr(
+            "a1", 7, dry_run=False
+        )
+
+        self.assertIsInstance(answer, schemas.ApprovalHeld)
+        self.assertEqual(answer.approval, "r1")
+
     def test_a_held_team_or_settings_change_answers_with_its_request(self):
         self.held()
         remote = client.Remote("https://p.example", "tok")

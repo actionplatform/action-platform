@@ -134,7 +134,7 @@ def register(mcp: Any, remote: Remote) -> None:
             bool,
             Field(description="true only checks the gates and names the method"),
         ] = True,
-    ) -> schemas.MergePreview | schemas.JobQueued:
+    ) -> schemas.MergePreview | schemas.JobQueued | schemas.ApprovalHeld:
         """Merge a pull request on the code host with the platform's credentials.
 
         Gated: open, not a draft, CI green on its head, the reviews the base
