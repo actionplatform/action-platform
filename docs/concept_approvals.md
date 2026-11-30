@@ -60,7 +60,7 @@ A request is listed (`GET /api/v1/approvals`) for the people who may decide it a
 
 ## Events and e-mail
 
-Each request records its events — `approval.requested` (when its deploy job opened it), `approval.decided` (approved or rejected), `approval.expiring` (two hours before it expires) and `approval.cancelled` (cancelled or expired; `request.status` says which) — with a payload naming the organization, project, app, request (id, kind, action, title, status, scope, criticality, version, required, approvals, expiry, reason, link), requester (agent session or not) and approvers. They are stored on the request; no plugin receives them yet.
+Each request records its events — `approval.requested` (when its deploy job opened it), `approval.decided` (approved or rejected), `approval.expiring` (two hours before it expires) and `approval.cancelled` (cancelled or expired; `request.status` says which) — with a payload naming the organization, project, app, request (id, kind, action, title, status, scope, criticality, version, required, approvals, expiry, reason, link), requester (agent session or not) and approvers. They are stored on the request, and the `approval_notify` job hands each one to the bundled plugins that take events ([apx-notify](https://github.com/actionplatform/apx-notify) posts them to Slack, Discord, Teams or a signed webhook): the envelope plus the event's `id`, one `plugin_event` job per plugin and destination its options route it to, retried with backoff. A plugin's message only links to the request; nothing is decided from it.
 
 With SMTP configured (`AP_SMTP_*`), the worker sends:
 

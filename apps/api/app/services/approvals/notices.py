@@ -94,6 +94,17 @@ def envelope(
     }
 
 
+def published(database: Database, event_id: str) -> tuple[str, dict[str, Any]] | None:
+    """The organization of an event and its envelope as plugins receive it, with the event's id; None once the event is gone."""
+    with database.session() as db:
+        event = RequestStore(db).get_event(event_id)
+
+        if event is None:
+            return None
+
+        return event.organization_id, {**loads(event.payload, {}), "id": event.id}
+
+
 class ApprovalNotices:
     """Records an event on its request and queues the e-mails it sends."""
 

@@ -35,3 +35,4 @@ class Kind(StrEnum):
     RELEASE_NOTES = "release_notes"
     APPROVAL_NOTIFY = "approval_notify"
     APPROVAL_SWEEP = "approval_sweep"
+    PLUGIN_EVENT = "plugin_event"
