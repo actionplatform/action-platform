@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.62.0 — 2026-11-30
+
+### Features
+- **api:** read the app's runtime against its repository and targets, and change it through a change run (#1470)
+- **identity:** sign ap-<org>-<app> per scope, keeping the old prefix where resources exist (#1372)
+- **api:** remember the scopes whose AWS resources carry the old prefix (#1372)
+- **api:** hand a deploy its repository without credentials as AP_REPOSITORY (#1372)
+- **core:** sign the platform's token for the scope a deploy runs in (#1372)
+- **scaffold:** give a cloud overlay the project's runtime (#1470)
+- **readiness:** check the runtime against the target, the repository and its deprecation (#1470)
+- **runtime:** read the language runtime from platform.toml and let a deploy target list the runtimes it runs (#1470)
+- **api:** lock an account after repeated wrong passwords (#622)
+- **api:** hold accounts with a password chosen by someone else to the password change (#622)
+
+### Bug Fixes
+- **api:** number the legacy-prefix migration after 0054 (#1372)
+
+### Docs
+- **web:** the Runtime card (#1470)
+- **api:** the runtime routes (#1470)
+- **runtime:** describe [project] runtime and the target's runtimes (#1470)
+
+### Tests
+- **architecture:** let the ABCs use the language runtime types (#1470)
+
+### Build
+- **deps:** require apx-aws-lambda 1.13.1 (#1372)
+
+### Style
+- **tests:** format the readable-prefix tests (#1372)
+
 ## v0.61.0 — 2026-11-29
 
 ### Features
