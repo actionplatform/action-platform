@@ -6,7 +6,6 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from action_platform.core.scopes import CRITICALITIES
 from app.core.db import DbSession
 from app.core.db.models import Project, User
 from app.core.errors import Invalid, NotFound, Unprocessable
@@ -20,6 +19,8 @@ from app.modules.governance.services.approvals.catalog import (
     BY_ID,
     MAX_EXPIRES_HOURS,
     MAX_REQUIRED,
+    criticalities_of,
+    default_hours,
     expires_hours,
 )
 from app.modules.governance.services.approvals.resolver import (
@@ -31,7 +32,6 @@ from app.modules.governance.services.approvals.resolver import (
 
 DEFAULT_RULES = {"email_approvers": True, "no_self_approval": True}
 DEFAULT_ROLES = ("maintainer",)
-DEPLOY_KINDS = ("deploy", "rollback")
 
 
 @dataclass(frozen=True)
@@ -50,10 +50,16 @@ class Effective:
         return self.rows[action][0]
 
     def expires_hours(self, action: str) -> int | None:
-        """The shortest expiry a saved layer sets, None when none sets one (the action's default)."""
-        chosen = [h for h in self.expiries(action) if h is not None]
+        """The expiry shown for `action`: the one layer's choice, or of the merged layers the shortest, an empty one counting as the action's shortest default; None when that is the default."""
+        layers = self.expiries(action)
 
-        return min(chosen) if chosen else None
+        if len(layers) == 1 or all(h is None for h in layers):
+            return layers[0]
+
+        floor = min(default_hours(action, c) for c in criticalities_of(action))
+        best = min(h or floor for h in layers)
+
+        return None if best == floor and None in layers else best
 
     def expiries(self, action: str) -> tuple[int | None, ...]:
         return self.limits.get(action) or (self.rows[action][1],)
@@ -136,11 +142,9 @@ def relaxing(
     if row["required"] < organization.required:
         found.append(f"{action}.required: at least {organization.required} approvals")
 
-    criticalities = CRITICALITIES if BY_ID[action].kind in DEPLOY_KINDS else (None,)
-
     if any(
         expires_hours(action, c, row["expires_hours"]) > expires_hours(action, c, hours)
-        for c in criticalities
+        for c in criticalities_of(action)
     ):
         found.append(f"{action}.expires_hours: no longer than the organization's")
 
@@ -329,13 +333,14 @@ class PolicyService:
         """Save the organization's policy, or `project`'s override; actions left out keep what applies now (an override starts from the organization's)."""
         project_id = project.id if project is not None else None
         current = self.effective(organization_id, project_id)
+        own = self.own(organization_id, project_id) if project_id else None
         merged: dict[str, dict[str, Any]] = {
             a: {
                 "enabled": current.rule(a).enabled,
                 "required": current.rule(a).required,
                 "roles": list(current.rule(a).roles),
                 "member_ids": list(current.rule(a).member_ids),
-                "expires_hours": current.expires_hours(a),
+                "expires_hours": own.rows[a][1] if own else current.expires_hours(a),
             }
             for a in ACTION_IDS
         }

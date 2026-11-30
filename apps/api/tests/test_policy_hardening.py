@@ -269,6 +269,34 @@ class HardenedTest(HardeningCase):
         self.assertIsNone(self.get().json()["organization"])
 
 
+class ExpiryTest(HardeningCase):
+    def test_a_shorter_expiry_on_the_scopes_a_row_covers_is_saved(self):
+        self.organization(row("deploy_test_low"))
+
+        res = self.put({"actions": [row("deploy_test_low", expires_hours=36)]}, "p1")
+
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertEqual(res.json()["ineffective"], [])
+
+    def test_saving_another_action_keeps_an_expiry_left_to_the_default(self):
+        from app.modules.governance.repositories.approvals import PolicyStore
+
+        self.organization(row("deploy_critical", expires_hours=48))
+        self.stored(deploy_critical=row("deploy_critical"))
+
+        res = self.put({"actions": [row("merge")]}, "p1")
+        self.assertEqual(res.status_code, 200, res.text)
+
+        with self.app.state.db.session() as s:
+            store = PolicyStore(s)
+            found = store.rows(store.policy_set(self.org["id"], "p1").id)
+
+            self.assertIsNone(found["deploy_critical"].expires_hours)
+
+        shown = {a["action"]: a for a in res.json()["actions"]}
+        self.assertIsNone(shown["deploy_critical"]["expires_hours"])
+
+
 class MergedTest(HardeningCase):
     """Overrides stored before the rule, or that the organization's policy outgrew since: what applies is never weaker than the organization's."""
 

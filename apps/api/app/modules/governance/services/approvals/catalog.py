@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from action_platform.core.scopes import CRITICALITIES
+
 APPROVER_ROLES = ("maintainer", "deployer", "developer")
 MAX_REQUIRED = 3
 MAX_EXPIRES_HOURS = 24 * 30
@@ -103,6 +105,18 @@ def deploy_action(criticality: str, rollback: bool = False) -> str:
         return "deploy_high_medium"
 
     return "deploy_test_low"
+
+
+def criticalities_of(action: str) -> tuple[str | None, ...]:
+    """The scope criticalities a request for `action` can carry: the deploy rows each cover theirs, a rollback any, the other actions none."""
+    found = {
+        "deploy_critical": ("critical",),
+        "deploy_high_medium": ("high", "medium"),
+        "deploy_test_low": ("test", "low"),
+        "rollback": CRITICALITIES,
+    }
+
+    return found.get(action, (None,))
 
 
 def default_hours(action: str, criticality: str | None) -> int:
