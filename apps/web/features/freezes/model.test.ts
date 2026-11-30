@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandLabel, barWidth, dayTitle, draftProblem, freezeReach, freezeWhen, heldText, monthLabel, shiftMonth, type FreezeDraft } from "./model";
+import { ALL_APPS, appFilter, bandLabel, barWidth, dayTitle, draftProblem, freezeReach, freezeWhen, heldText, monthLabel, shiftMonth, type FreezeDraft } from "./model";
 
 const draft = (over: Partial<FreezeDraft> = {}): FreezeDraft => ({ name: "Weekend", startsAt: "2026-11-27T18:00", endsAt: "2026-11-30T08:00", repeat: "weekly", criticalities: ["high"], appIds: [], projectId: "", ...over });
 
@@ -43,5 +43,10 @@ describe("freeze model", () => {
     expect(draftProblem(draft({ endsAt: "2026-12-05T18:01" }))).toMatch(/seven days/);
     expect(draftProblem(draft({ repeat: "none", endsAt: "2027-01-04T08:00" }))).toBeNull();
     expect(draftProblem(draft({ criticalities: [] }))).toMatch(/criticality/);
+  });
+
+  it("reads All apps as no filter and anything else as one app", () => {
+    expect(appFilter(ALL_APPS)).toBeNull();
+    expect(appFilter("a1")).toBe("a1");
   });
 });

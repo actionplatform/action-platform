@@ -100,3 +100,9 @@ export function draftProblem(draft: FreezeDraft): string | null {
   if (!draft.criticalities.length) return "Hold at least one scope criticality.";
   return null;
 }
+
+export const ALL_APPS = "";
+
+export function appFilter(value: string): string | null {
+  return value === ALL_APPS ? null : value;
+}

@@ -268,10 +268,10 @@ One row per action — deploy to critical, to high and medium, and to test and l
 
 Under **Governance** in the sidebar. A month, Monday first, in the organization's time zone (Settings → General → **Time zone**), with previous, next and **Today**:
 
-- **Deploys**: a bar per app on each day with the number of production deploys that day (scopes of criticality high or critical), from the deployment records of the projects you reach; the chips above the grid filter to one app.
+- **Deploys**: a bar per app on each day with the number of production deploys that day (scopes of criticality high or critical), from the deployment records of the projects you reach; the **App** selector above the grid (search by name) filters to one app, **All apps** shows them all.
 - **Freezes**: a red band per freeze on each day it covers — `from 18:00`, `all day`, `until 08:00`. A day whose deploys ran inside a freeze that is on now carries an alert icon.
 - **Day panel**: click a day for the freezes on it, how many of its deploys a freeze would have held, and the deploys per app with the count and the last version.
-- **Freezes list**: each freeze with when it holds and what it reaches, and a switch to turn it on or off. **New freeze** opens the form beside the month (name, from, to, once or every week, scope criticalities, apps, and every project or one project). An organization-wide freeze takes owner or admin; a project's freeze takes owner, admin or the maintainer of the team that owns it; everyone else reads. See [freezes](concept_freezes.md).
+- **Freezes list**: each freeze with when it holds and what it reaches, and a switch to turn it on or off. **New freeze** opens the form in place of the day panel, beside the month (under it on a small screen) (name, from, to, once or every week, scope criticalities, apps, and every project or one project). An organization-wide freeze takes owner or admin; a project's freeze takes owner, admin or the maintainer of the team that owns it; everyone else reads. See [freezes](concept_freezes.md).
 
 ## Team
 

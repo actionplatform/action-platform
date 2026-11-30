@@ -1,7 +1,7 @@
 "use client";
 
 import { Snowflake } from "lucide-react";
-import { type ReactNode, useState, useTransition } from "react";
+import { type ReactNode, useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
@@ -15,13 +15,22 @@ type Option = { id: string; name: string };
 type App = { id: string; name: string; project_id: string };
 
 const ORGANIZATION = "";
+const SIDE_BY_SIDE = "(min-width: 1280px)";
 
-export function FreezeForm({ apps, projects, organization, timezone, onCreated, onCancel }: { apps: App[]; projects: Option[]; organization: boolean; timezone: string; onCreated: () => void; onCancel: () => void }) {
+export function FreezeForm({ id, apps, projects, organization, timezone, onCreated, onCancel }: { id?: string; apps: App[]; projects: Option[]; organization: boolean; timezone: string; onCreated: () => void; onCancel: () => void }) {
   const [draft, setDraft] = useState<FreezeDraft>({ name: "", startsAt: "", endsAt: "", repeat: "none", criticalities: ["high", "critical"], appIds: [], projectId: organization ? ORGANIZATION : projects[0]?.id ?? ORGANIZATION });
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const panel = useRef<HTMLElement>(null);
+  const first = useRef<HTMLInputElement>(null);
   const set = (patch: Partial<FreezeDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const choices = apps.filter((a) => !draft.projectId || a.project_id === draft.projectId);
+
+  useEffect(() => {
+    const stacked = !window.matchMedia?.(SIDE_BY_SIDE).matches;
+    first.current?.focus({ preventScroll: stacked });
+    if (stacked) panel.current?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+  }, []);
 
   const toggle = <T extends string>(list: T[], value: T): T[] => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
 
@@ -48,13 +57,13 @@ export function FreezeForm({ apps, projects, organization, timezone, onCreated, 
   const scopes = [...(organization ? [{ value: ORGANIZATION, label: "Every project" }] : []), ...projects.map((p) => ({ value: p.id, label: p.name }))];
 
   return (
-    <Panel aria-labelledby="new-freeze">
+    <Panel ref={panel} id={id} aria-labelledby="new-freeze" className="scroll-mt-20 md:scroll-mt-6">
       <PanelHeader title={<span id="new-freeze" className="flex items-center gap-2"><Snowflake className="size-4 text-secondary" strokeWidth={1.75} /> New freeze</span>} description={`Times are ${timezone}.`} />
-      <PanelBody className="space-y-3">
+      <PanelBody className="@container space-y-3">
         <Field label="Name">
-          <Input value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="Weekend" maxLength={120} />
+          <Input ref={first} value={draft.name} onChange={(e) => set({ name: e.target.value })} placeholder="Weekend" maxLength={120} />
         </Field>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 @md:grid-cols-2">
           <Field label="From">
             <Input type="datetime-local" value={draft.startsAt} onChange={(e) => set({ startsAt: e.target.value })} />
           </Field>
@@ -91,11 +100,11 @@ export function FreezeForm({ apps, projects, organization, timezone, onCreated, 
           </fieldset>
         )}
         {error && <p role="alert" className="text-[13px] text-status-bad">{error}</p>}
-        <div className="flex flex-wrap gap-2 pt-1">
-          <Button onClick={submit} loading={pending}>Create</Button>
-          <Button variant="outline" onClick={onCancel} disabled={pending}>Cancel</Button>
-        </div>
       </PanelBody>
+      <footer className="flex flex-wrap justify-end gap-2 border-t border-border px-4 py-3">
+        <Button variant="outline" onClick={onCancel} disabled={pending}>Cancel</Button>
+        <Button onClick={submit} loading={pending}>Create freeze</Button>
+      </footer>
     </Panel>
   );
 }
