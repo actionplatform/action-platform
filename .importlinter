@@ -161,7 +161,6 @@ ignore_imports =
     app.services.auth.tokens -> sqlalchemy
     app.services.ci.service -> sqlalchemy
     app.services.deployments.ci -> sqlalchemy
-    app.services.deployments.env -> sqlalchemy
     app.services.deployments.identity -> sqlalchemy
     app.services.deployments.prompt -> sqlalchemy
     app.services.deployments.records -> sqlalchemy
@@ -169,9 +168,6 @@ ignore_imports =
     app.services.deployments.service -> sqlalchemy
     app.services.instance.health -> sqlalchemy
     app.services.integrations.connections.credentials -> sqlalchemy
-    app.services.integrations.plugins.checks -> sqlalchemy
-    app.services.integrations.plugins.connections -> sqlalchemy
-    app.services.integrations.plugins.options -> sqlalchemy
     app.services.jobs.journal -> sqlalchemy
     app.services.jobs.locks -> sqlalchemy
     app.services.jobs.logs -> sqlalchemy

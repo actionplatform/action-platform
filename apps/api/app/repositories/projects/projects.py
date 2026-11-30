@@ -30,6 +30,23 @@ class ProjectReach:
 
 
 class ProjectsReads(DirectoryBase):
+    def project_of(self, app: App) -> Project | None:
+        return self.db.get(Project, app.project_id)
+
+    def placement(
+        self, registry_id: str
+    ) -> tuple[App | None, Project | None, Organization | None]:
+        """The app the platform keeps under `registry_id`, its project and its organization; None for each the platform does not know."""
+        app = self.db.scalar(select(App).where(App.registry_id == registry_id))
+        project = self.db.get(Project, app.project_id) if app is not None else None
+        organization = (
+            self.db.get(Organization, project.organization_id)
+            if project is not None
+            else None
+        )
+
+        return app, project, organization
+
     @staticmethod
     def reachable(reach: ProjectReach) -> Select[tuple[Project]]:
         """The projects within `reach`, by organization name then project name."""

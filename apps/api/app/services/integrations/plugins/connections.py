@@ -8,14 +8,13 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
-from sqlalchemy import select
-
 from action_platform.core.exception import ConfigError
 from action_platform.core.targets import TargetSpec
 from action_platform.plugins import registry
 from action_platform.runtime.settings import settings
 from app.core.db import DbSession
-from app.core.db.models import Organization, PluginOption
+from app.core.db.models import Organization
+from app.repositories.integrations import PluginOptionStore
 
 PLATFORM = ""
 EVERY = "*"
@@ -49,16 +48,7 @@ def owner_of(
     if organization_id == PLATFORM:
         return PLATFORM
 
-    own = db.scalar(
-        select(PluginOption.key)
-        .where(
-            PluginOption.organization_id == organization_id,
-            PluginOption.plugin == slug,
-        )
-        .limit(1)
-    )
-
-    if own is not None:
+    if PluginOptionStore(db).has_any(organization_id, slug):
         return organization_id
 
     policy = policy or SharedConnections.from_settings()

@@ -13,6 +13,10 @@ from app.repositories.integrations.host_budget import (
 )
 from app.repositories.integrations.hosts import HostsReads, HostsWrites
 from app.repositories.integrations.oauth_apps import OAuthAppsReads, OAuthAppsWrites
+from app.repositories.integrations.plugin_options import (
+    PluginCheckStore,
+    PluginOptionStore,
+)
 from app.repositories.integrations.template_sources import (
     TemplateSourcesReads,
     TemplateSourcesWrites,
@@ -27,6 +31,8 @@ __all__ = [
     "HostsWrites",
     "OAuthAppsReads",
     "OAuthAppsWrites",
+    "PluginCheckStore",
+    "PluginOptionStore",
     "QuotaMeter",
     "ResponseStore",
     "TemplateSourcesReads",
