@@ -1,6 +1,7 @@
 import type { Schemas } from "./api";
 import { serviceAccess } from "./api/access";
 import { ai } from "./api/ai";
+import { approvalPolicies } from "./api/approval-policies";
 import { approvals } from "./api/approvals";
 import { aiFix } from "./api/ai-fix";
 import { changeRuns } from "./api/change-runs";
@@ -64,6 +65,14 @@ export type ApprovalList = Schemas["ApprovalList"];
 export type ApprovalCounts = Schemas["ApprovalCounts"];
 export type ApprovalApprover = Schemas["RequestApprover"];
 export type ApprovalDecision = Schemas["RequestDecision"];
+export type ApprovalPolicies = Schemas["ApprovalPolicies"];
+export type ApprovalPolicyAction = Schemas["PolicyAction"];
+export type ApprovalPoliciesChange = Schemas["ApprovalPoliciesChange"];
+export type ApprovalProjectPreview = Schemas["ProjectPreview"];
+export type ApprovalActionPreview = Schemas["ActionPreview"];
+export type ApprovalPreviewWarning = Schemas["PreviewWarning"];
+export type ApprovalPreviewPerson = Schemas["PreviewPerson"];
+export type ApprovalPreviewTeam = Schemas["PreviewTeam"];
 
 export type AccessAudit = Schemas["Audit"];
 export type ServiceAuditRow = Schemas["ServiceAudit"];
@@ -71,4 +80,4 @@ export type AccessWho = Schemas["Who"];
 export type AccessPlan = Schemas["Plan"];
 export type AccessChange = Schemas["Change"];
 
-export const v1 = { ...ai, ...aiFix, ...approvals, ...changeRuns, ...freezes, ...organization, ...projects, ...integrations, ...instance, ...jobs, ...serviceAccess, ...rollout, ...runtime };
+export const v1 = { ...ai, ...aiFix, ...approvals, ...approvalPolicies, ...changeRuns, ...freezes, ...organization, ...projects, ...integrations, ...instance, ...jobs, ...serviceAccess, ...rollout, ...runtime };
