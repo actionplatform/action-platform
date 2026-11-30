@@ -95,6 +95,8 @@ def host_access(
     writes: IntegrationsDep,
     providers: HostProvidersDep,
 ) -> dict:
+    allowed(caller, org, "org.manage")
+
     try:
         creds = writes.credentials_for(org.id, host_id)
     except ActionPlatformError as e:
