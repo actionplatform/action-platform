@@ -33,6 +33,7 @@ from app.core.db.models.jobs import Job, JobLog, Worker
 from app.core.db.models.organization import (
     ApiToken,
     ApiTokenClient,
+    AuditEvent,
     Invitation,
     Member,
     Organization,
@@ -78,6 +79,7 @@ __all__ = [
     "AppConfig",
     "AppProtection",
     "AppSnapshot",
+    "AuditEvent",
     "AwsLegacyPrefix",
     "BackMerge",
     "Base",

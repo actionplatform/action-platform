@@ -382,6 +382,29 @@ class DatabaseTest(TempCase):
             self.assertEqual(s.scalars(select(Freeze.name)).all(), ["Holidays"])
             self.assertEqual(s.scalars(select(ApprovalRequest.id)).all(), ["r1"])
 
+    def test_the_audit_event_migration_downgrades_and_upgrades_again(self):
+        from alembic import command
+
+        from app.core.db import Database
+
+        db = Database(self.url())
+        db.migrate()
+
+        def state() -> tuple[bool, set[str]]:
+            inspector = inspect(db.engine)
+
+            if "audit_event" not in inspector.get_table_names():
+                return False, set()
+
+            return True, {i["name"] for i in inspector.get_indexes("audit_event")}
+
+        self.assertEqual(state(), (True, {"ix_audit_event_org_at"}))
+        command.downgrade(db.config(), "0061")
+        self.assertEqual(state(), (False, set()))
+        command.upgrade(db.config(), "head")
+        self.assertEqual(state(), (True, {"ix_audit_event_org_at"}))
+        self.assertEqual(db.current_revision(), db.head_revision())
+
     def test_scopes_shipped_to_aws_keep_the_prefix_their_resources_carry(self):
         from alembic import command
         from sqlalchemy.orm import Session

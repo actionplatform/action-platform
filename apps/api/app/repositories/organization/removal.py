@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session as DbSession
 from app.core.db.models import (
     ApiToken,
     ApiTokenClient,
+    AuditEvent,
     CiHost,
     Invitation,
     Job,
@@ -63,6 +64,7 @@ class OrganizationRows:
             self.db.execute(delete(Team).where(Team.id.in_(team_ids)))
 
         for model in (
+            AuditEvent,
             Invitation,
             Member,
             SourceHost,
