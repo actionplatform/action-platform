@@ -19,12 +19,15 @@ const roles = [
   { id: "viewer", label: "Viewer", description: "Reads" },
 ];
 
-function team(canManageMembers: boolean) {
+type Row = { id: string; userId: string; name: string; email: string | null; role: string };
+const ANA: Row = { id: "u1", userId: "u1", name: "Ana", email: "ana@acme.io", role: "developer" };
+
+function team(canManageMembers: boolean, members: Row[] = [ANA]) {
   return (
     <TeamDetail
       team={{ id: "t1", name: "Platform", description: "" }}
-      members={[{ id: "u1", userId: "u1", name: "Ana", email: "ana@acme.io", role: "developer" }]}
-      membersPaging={{ total: 1, page: 1, per: 10 }}
+      members={members}
+      membersPaging={{ total: members.length, page: 1, per: 10 }}
       candidates={[]}
       projects={[]}
       candidatesProjects={[]}
@@ -59,6 +62,16 @@ describe("TeamDetail roles", () => {
     fireEvent.click(select);
     fireEvent.click(within(await screen.findByRole("listbox")).getByText("Viewer"));
     await waitFor(() => expect(changeTeamRole).toHaveBeenCalledWith("t1", "u1", "viewer"));
+  });
+
+  it("shows the e-mails the API sent and hides the column when it sent none", () => {
+    render(team(false, [ANA, { id: "u2", userId: "u2", name: "Bob", email: null, role: "viewer" }]));
+    expect(screen.getAllByRole("columnheader", { name: "Email" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("ana@acme.io").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Hidden").length).toBeGreaterThan(0);
+    cleanup();
+    render(team(false, [{ ...ANA, email: null }]));
+    expect(screen.queryByRole("columnheader", { name: "Email" })).toBeNull();
   });
 
   it("offers no add or remove to someone who cannot manage the team", () => {
