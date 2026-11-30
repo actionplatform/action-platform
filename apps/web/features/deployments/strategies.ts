@@ -257,9 +257,3 @@ export function rolloutOf(strategy: string, config: Config, safety: Safety, defa
   const plain = strategy === DEFAULT_STRATEGY && safety.auto_rollback === defaults.auto_rollback && safety.manual_approval === defaults.manual_approval && safety.skip_approval_on_first_deploy === defaults.skip_approval_on_first_deploy && safety.bake_seconds === defaults.bake_seconds;
   return plain ? {} : { strategy, strategy_config: config, safety };
 }
-
-export function rolloutProgress(steps: DeploymentStep[]): number {
-  if (steps.length === 0) return 0;
-  const done = steps.filter((s) => s.status === "succeeded" || s.status === "skipped").length;
-  return Math.round((done / steps.length) * 100);
-}
