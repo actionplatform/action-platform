@@ -122,6 +122,8 @@ describe("CalendarView", () => {
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["stackin-api"]);
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Search apps" }), { key: "Enter" });
 
+    expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "App" }));
+    expect((screen.getByRole("combobox", { name: "App" }) as HTMLButtonElement).disabled).toBe(false);
     await waitFor(() => expect(screen.getByRole("combobox", { name: "App" }).textContent).toContain("stackin-api"));
     expect(loadCalendar).toHaveBeenLastCalledWith("2026-11", "a1");
     expect(screen.getByRole("heading", { name: "Saturday, 28 November" })).toBeTruthy();

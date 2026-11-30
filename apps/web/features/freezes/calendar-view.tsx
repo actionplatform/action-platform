@@ -72,7 +72,7 @@ export function CalendarView({ initial, canCreateOrganization, manageableProject
           <Button variant="outline" size="icon" aria-label="Next month" onClick={() => load(shiftMonth(data.month, 1), app)} disabled={loading}><ChevronRight className="size-4" /></Button>
         </div>
         <Button variant="outline" size="sm" onClick={() => (data.month === todayMonth ? setSelected(data.today) : load(todayMonth, app, data.today))} disabled={loading}>Today</Button>
-        <Select aria-label="App" searchable searchLabel="Search apps" size="sm" className="w-48" value={app ?? ALL_APPS} options={appOptions} disabled={loading} onChange={(v) => load(data.month, appFilter(v), selected)} />
+        <Select aria-label="App" searchable searchLabel="Search apps" size="sm" className="w-48" value={app ?? ALL_APPS} options={appOptions} onChange={(v) => load(data.month, appFilter(v), selected)} />
         {canCreate && (
           <Button ref={newFreeze} size="sm" className="ml-auto" aria-expanded={creating} aria-controls={creating ? "new-freeze-form" : undefined} onClick={() => setCreating(true)}><Plus className="size-4" /> New freeze</Button>
         )}
