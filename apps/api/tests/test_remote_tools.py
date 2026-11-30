@@ -845,7 +845,7 @@ class HostToolsTest(AppToolsCase):
 
     def test_a_read_only_token_cannot_point_an_app_elsewhere(self):
         self.assertIn(
-            "app.flow",
+            "project.manage",
             self.refused(
                 self.server("read"), "set_app_host", id=self.registry_id, host="h1"
             ),

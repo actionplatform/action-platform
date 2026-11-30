@@ -74,7 +74,7 @@ Routes that are not workspaces live directly under `/api/v1` and are what the we
 | `POST projects/{id}/install {apps, type, ci, language, code, dry_run}` (queue the install job; answers `202` with the job id and the `poll` path) | `project.manage` |
 | `GET projects/{id}/install/plan?job` (the plan of a finished install dry run of the project, the newest unless `job` names one: `{job, finished_at, branch, apps: [{app_id, name, state, reason, skipped, plan}]}` with the apps the caller reaches; `404` without one) | `project.manage` |
 | `GET projects/{id}/adoption/{app_id}/prompt?job` (the Markdown brief to review that app's install plan and install it locally; `text/markdown`, or `{markdown}` when the caller accepts JSON; the plan is the app's entry in the finished dry run `job`, else the newest; `404` without one) | `project.manage` |
-| `PUT projects/{id}/apps/{id}/host` | `app.flow` |
+| `PUT projects/{id}/apps/{id}/host` | `project.manage` |
 | `POST projects/{id}/apps/{id}/imports` (copy releases and pull requests now) | `app.sync` |
 | `GET projects/{id}/apps/{id}/scopes` (the app's scopes with the vocabulary of kinds and criticalities), `POST … {name, kind, criticality}`, `PUT/DELETE …/scopes/{name}` (delete refused while a deploy to it runs) | read: reach; create, delete and a `PUT` that changes the criticality: `project.manage`; other `PUT`s: `app.release` |
 | `GET projects/{id}/apps/{id}/releases/{tag}/readiness` (the checks per scope), `POST … {stage?}` (queue a check for one stage or for `dev` and `prod`; answers the jobs and the rows, now *pending*) | read: reach; `POST`: `app.release` |

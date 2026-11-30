@@ -39,7 +39,7 @@ export function RepositoryPanel({ view, hosts = [], currentHost = null }: { view
           <p className="text-secondary">No remote is registered for this app.</p>
         )}
         {release && <p className="text-secondary">Releases follow <span className="text-foreground">{release}</span>.</p>}
-        {view.can["app.flow"] && (
+        {view.can["project.manage"] && (
           <div className="space-y-1.5">
             <div className="text-xs text-secondary">Source host</div>
             <Select value={host} onChange={changeHost} disabled={saving} placeholder="No host — public read only" options={[{ value: "", label: "No host" }, ...hosts.map((h) => ({ value: h.id, label: h.name, hint: h.kind }))]} aria-label="Source host" />

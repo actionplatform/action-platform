@@ -203,7 +203,7 @@ def set_app_host(
     writes: ProjectDirectoryDep,
     integrations: IntegrationsDep,
 ) -> schemas.AppHostRequest:
-    project = project_of(writes, caller, org, project_id, "app.flow")
+    project = project_of(writes, caller, org, project_id, "project.manage")
     app = app_of(writes, caller, project, app_id)
 
     if body.source_host_id and integrations.host(org.id, body.source_host_id) is None:
