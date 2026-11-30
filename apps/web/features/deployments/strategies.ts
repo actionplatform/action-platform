@@ -167,33 +167,63 @@ export function currentWeight(steps: DeploymentStep[]): number | null {
   return found;
 }
 
-const TRAFFIC_KINDS = ["shift", "replace"];
 const GROUPED_PAUSES = [undefined, "swap"];
 
-export const REMAINING = "remaining";
+export const SHIFTS = "shifts";
+
+export type Cycle = { weight: number; steps: DeploymentStep[] };
 
 export type TimelineItem =
   | { type: "step"; step: DeploymentStep }
-  | { type: "group"; label: string; from: number; to: number; steps: DeploymentStep[] };
+  | { type: "shifts"; cycles: Cycle[] };
 
-function groupable(step: DeploymentStep): boolean {
-  if (step.status !== "pending") return false;
-  if (TRAFFIC_KINDS.includes(step.kind) || step.kind === "health") return true;
+const isShift = (step: DeploymentStep) => step.kind === "shift" && stepWeight(step) !== null;
+
+function follows(step: DeploymentStep): boolean {
+  if (step.kind === "health") return true;
   return step.kind === "pause" && GROUPED_PAUSES.includes(step.params?.reason as string | undefined);
 }
 
 export function timelineOf(steps: DeploymentStep[]): TimelineItem[] {
-  const plain = steps.map((step): TimelineItem => ({ type: "step", step }));
-  const start = steps.findIndex((s, i) => TRAFFIC_KINDS.includes(s.kind) && steps.slice(i).every((n) => n.status === "pending"));
-  if (start < 0) return plain;
-  let end = start;
-  while (end < steps.length && groupable(steps[end])) end++;
-  const run = steps.slice(start, end);
-  const shifts = run.filter((s) => stepWeight(s) !== null);
-  if (shifts.length < 2) return plain;
-  const label = shifts.every((s) => s.kind === "replace") ? "Remaining batches" : "Remaining traffic shifts";
-  return [...plain.slice(0, start), { type: "group", label, from: stepWeight(shifts[0])!, to: stepWeight(shifts[shifts.length - 1])!, steps: run }, ...plain.slice(end)];
+  const items: TimelineItem[] = [];
+  let i = 0;
+  while (i < steps.length) {
+    if (!isShift(steps[i])) {
+      items.push({ type: "step", step: steps[i++] });
+      continue;
+    }
+    const start = i;
+    const cycles: Cycle[] = [];
+    while (i < steps.length && isShift(steps[i])) {
+      const cycle: DeploymentStep[] = [steps[i++]];
+      while (i < steps.length && follows(steps[i])) cycle.push(steps[i++]);
+      cycles.push({ weight: stepWeight(cycle[0])!, steps: cycle });
+    }
+    if (cycles.length >= 2) items.push({ type: "shifts", cycles });
+    else for (const step of steps.slice(start, i)) items.push({ type: "step", step });
+  }
+  return items;
 }
+
+export type GroupTone = StepTone | "pending";
+
+export function groupTone(steps: DeploymentStep[]): GroupTone {
+  const tones = steps.map((s) => (s.status === "pending" ? "pending" : stepTone(s.status)));
+  if (tones.includes("failed")) return "failed";
+  if (tones.includes("active")) return "active";
+  if (tones.includes("waiting")) return "waiting";
+  if (tones.every((t) => t === "pending")) return "pending";
+  if (tones.every((t) => t === "skipped")) return "skipped";
+  return tones.includes("pending") ? "active" : "done";
+}
+
+export function skippedTogether(steps: DeploymentStep[]): { reason: string | null } | null {
+  if (steps.length === 0 || !steps.every((s) => s.status === "skipped")) return null;
+  const reasons = new Set(steps.map((s) => s.result?.detail ?? null));
+  return reasons.size === 1 ? { reason: [...reasons][0] } : null;
+}
+
+export const cycleLabel = (cycle: Cycle): string => cycle.steps.map((s) => stepLabel(s.kind)).join(" · ");
 
 export const ACTIVE_STATES =["running", "paused", "awaiting_approval", "rolling_back"];
 

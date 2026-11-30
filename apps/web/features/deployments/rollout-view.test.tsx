@@ -26,11 +26,10 @@ describe("StepTimeline", () => {
   it("renders every step with its label and weight", () => {
     render(<StepTimeline steps={steps} />);
     const items = within(screen.getByRole("list", { name: "Deployment steps" })).getAllByRole("listitem");
-    expect(items).toHaveLength(5);
-    expect(items.map((i) => i.getAttribute("data-status"))).toEqual(["succeeded", "succeeded", "running", "pending", "failed"]);
+    expect(items.map((i) => i.getAttribute("data-status"))).toEqual(["succeeded", "group", "cycle", "succeeded", "running", "cycle", "pending", "failed"]);
     expect(screen.getByText("Deploy new version")).toBeInTheDocument();
-    expect(screen.getByText("5% target")).toBeInTheDocument();
-    expect(screen.getByText("25% target")).toBeInTheDocument();
+    expect(screen.getAllByText("5% target")).toHaveLength(2);
+    expect(screen.getAllByText("25% target")).toHaveLength(2);
     expect(screen.getByText("20s")).toBeInTheDocument();
     expect(screen.getByText("5m")).toBeInTheDocument();
   });
@@ -38,7 +37,7 @@ describe("StepTimeline", () => {
   it("expands a row to show the result detail", () => {
     render(<StepTimeline steps={steps} />);
     expect(screen.queryByText("p95 above budget")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Health check/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Health check/ }));
     expect(screen.getByText("p95 above budget")).toBeInTheDocument();
   });
 
@@ -83,8 +82,9 @@ describe("StepTimeline", () => {
       />,
     );
     const items = within(screen.getByRole("list", { name: "Deployment steps" })).getAllByRole("listitem");
-    expect(items.map((i) => i.getAttribute("data-status"))).toEqual(["succeeded", "skipped", "skipped", "succeeded", "skipped", "skipped", "skipped"]);
-    expect(screen.queryByText(/Remaining traffic shifts/)).not.toBeInTheDocument();
+    expect(items.map((i) => i.getAttribute("data-status"))).toEqual(["succeeded", "group", "cycle", "cycle", "cycle", "skipped"]);
+    expect(screen.getAllByText(reason)).toHaveLength(1);
+    for (const w of [5, 25, 100]) fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${w}% target`) }));
     expect(screen.getAllByText(reason)).toHaveLength(5);
     expect(screen.queryByText("5m")).not.toBeInTheDocument();
   });
