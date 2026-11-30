@@ -228,6 +228,27 @@ class RecreateTest(RolloutCase):
             ],
         )
 
+    def test_the_steps_of_several_deployments_come_in_one_read(self):
+        self.ops = None
+
+        self.deploy(safety={"manual_approval": True})
+        self.work()
+        row = self.deployment()
+
+        res = self.client.get(
+            f"{BASE}/deployments/steps",
+            params=[("deployment_id", row["id"]), ("deployment_id", "missing")],
+            headers=self.h(),
+        )
+
+        self.assertEqual(res.status_code, 200, res.text)
+        body = res.json()
+        self.assertEqual(
+            [(s["kind"], s["status"]) for s in body[row["id"]]],
+            self.steps(row["id"]),
+        )
+        self.assertNotIn("missing", body)
+
     def test_a_step_that_ran_keeps_the_job_that_ran_it(self):
         from app.core.db.models import Job
 

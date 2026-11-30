@@ -71,6 +71,7 @@ class AppInProject(BaseModel):
     registry_id: str
     source_host_id: str | None = None
     last_synced_at: UtcDateTime | None = None
+    tearing_down: bool = False
 
 
 class ProjectRow(BaseModel):

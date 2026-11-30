@@ -52,17 +52,26 @@ class RolloutStore:
             )
         )
 
-    def steps_of(self, deployment_ids: list[str]) -> dict[str, list[DeploymentStep]]:
-        """deployment id → its steps in order, for every deployment in `deployment_ids` that has any."""
+    def steps_of(
+        self, deployment_ids: list[str], app_id: str | None = None
+    ) -> dict[str, list[DeploymentStep]]:
+        """deployment id → its steps in order, for every deployment in `deployment_ids` that has any; only `app_id`'s deployments when given."""
         found: dict[str, list[DeploymentStep]] = {}
 
         if not deployment_ids:
             return found
 
+        stmt = select(DeploymentStep).where(
+            DeploymentStep.deployment_id.in_(deployment_ids)
+        )
+
+        if app_id is not None:
+            stmt = stmt.join(
+                Deployment, Deployment.id == DeploymentStep.deployment_id
+            ).where(Deployment.app_id == app_id)
+
         for step in self.db.scalars(
-            select(DeploymentStep)
-            .where(DeploymentStep.deployment_id.in_(deployment_ids))
-            .order_by(DeploymentStep.deployment_id, DeploymentStep.position)
+            stmt.order_by(DeploymentStep.deployment_id, DeploymentStep.position)
         ):
             found.setdefault(step.deployment_id, []).append(step)
 

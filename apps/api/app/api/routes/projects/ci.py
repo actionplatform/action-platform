@@ -46,12 +46,13 @@ def ci_runs(
     ci: CiDep,
     page: int = 1,
     per: int = 10,
-    branch: str | None = None,
+    ref: list[str] | None = Query(default=None),
+    sha: list[str] | None = Query(default=None),
 ) -> schemas.CiRuns:
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
-    return ci.page(org.id, app, page, per, branch=branch)
+    return ci.page(org.id, app, page, per, refs=ref, shas=sha)
 
 
 @router.put("/projects/{project_id}/apps/{app_id}/ci")
@@ -132,10 +133,12 @@ def pipeline_runs(
     job: str | None = None,
     status: str | None = None,
     limit: int = 50,
+    page: int | None = None,
+    per: int = 10,
 ) -> schemas.CiPipelines:
     app = app_of(writes, caller, project_of(writes, caller, org, project_id), app_id)
 
-    return pipelines.runs(org.id, app, job, status or None, limit)
+    return pipelines.runs(org.id, app, job, status or None, limit, page, per)
 
 
 @router.get("/projects/{project_id}/apps/{app_id}/ci/deploy-runs")

@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Collection
 from dataclasses import asdict
 
-from sqlalchemy import Select, select
+from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.context import Run
@@ -44,16 +45,25 @@ class CiRunStore:
         return len(remote)
 
     def page(
-        self, app_id: str, page: int, per: int, branch: str | None = None
+        self,
+        app_id: str,
+        page: int,
+        per: int,
+        refs: Collection[str] | None = None,
+        shas: Collection[str] | None = None,
     ) -> Page[CiRun]:
-        """The app's runs, newest first, `per` to a page; only `branch`'s when given."""
-        return paginate(self.db, self._of(app_id, branch), page, per)
+        """The app's runs, newest first, `per` to a page; only those on one of `refs` or at one of `shas` when either is given."""
+        return paginate(self.db, self._of(app_id, refs, shas), page, per)
 
     @staticmethod
-    def _of(app_id: str, branch: str | None) -> Select[CiRun]:
+    def _of(
+        app_id: str, refs: Collection[str] | None, shas: Collection[str] | None
+    ) -> Select[CiRun]:
         stmt = select(CiRun).where(CiRun.app_id == app_id)
 
-        if branch is not None:
-            stmt = stmt.where(CiRun.branch == branch)
+        if refs is not None or shas is not None:
+            stmt = stmt.where(
+                or_(CiRun.branch.in_(refs or []), CiRun.sha.in_(shas or []))
+            )
 
         return stmt.order_by(CiRun.number.desc())

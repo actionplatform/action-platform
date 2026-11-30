@@ -273,6 +273,17 @@ class PipelinesTest(PipelinesCase):
         ).json()
         self.assertEqual([r["number"] for r in failed["runs"]], [7])
 
+    def test_runs_come_one_page_at_a_time_with_the_total(self):
+        self.as_viewer()
+        second = self.client.get(
+            self.base, params={"page": 2, "per": 2}, headers=self.h()
+        ).json()
+
+        self.assertEqual(
+            [(r["job"], r["number"]) for r in second["runs"]], [(CI_JOB, 7)]
+        )
+        self.assertEqual((second["total"], second["page"], second["per"]), (3, 2, 2))
+
     def test_a_running_build_shows_the_tag_its_version_parameter_names(self):
         self.as_viewer()
         running = Run(

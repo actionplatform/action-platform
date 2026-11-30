@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 
 from action_platform.core.rollout import catalog
 from app.api.dependencies import (
@@ -54,6 +54,28 @@ def scope_strategies(
         schemas.ScopeStrategy.model_validate(row)
         for row in deployments(app.registry_id).strategies(app.registry_id, scope)
     ]
+
+
+@router.get(APP + "/deployments/steps")
+def steps_of_deployments(
+    project_id: str,
+    app_id: str,
+    request: Request,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    queue: QueueDep,
+    deployment_id: list[str] = Query(default=[]),
+) -> dict[str, list[schemas.StepRow]]:
+    """The steps of several of the app's deployments at once, by deployment id."""
+    project = project_of(writes, caller, org, project_id)
+    app = app_of(writes, caller, project, app_id)
+    found = Rollout(request.app.state.db, queue).steps_of(app.id, deployment_id)
+
+    return {
+        id: [schemas.StepRow.model_validate(s, from_attributes=True) for s in steps]
+        for id, steps in found.items()
+    }
 
 
 @router.get(DEPLOYMENT + "/steps")

@@ -96,6 +96,9 @@ class CiPipelines(BaseModel):
     jobs: list[CiJob]
     runs: list[CiPipelineRun]
     errors: list[CiJobError] = []
+    total: int = 0
+    page: int = 1
+    per: int = 0
 
 
 class CiCheck(BaseModel):

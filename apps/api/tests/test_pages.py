@@ -117,7 +117,7 @@ class PagesTest(GateCase):
         ).json()
         self.assertEqual([r["number"] for r in page3["runs"]], [5, 4, 3, 2, 1])
         main = self.client.get(
-            "/api/v1/projects/p1/apps/a1/ci?branch=main&per=1", headers=self.h()
+            "/api/v1/projects/p1/apps/a1/ci?ref=main&per=1", headers=self.h()
         ).json()
         self.assertEqual(
             (main["total"], [r["number"] for r in main["runs"]]), (5, [15])

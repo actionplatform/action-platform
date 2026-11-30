@@ -34,6 +34,7 @@ class ProjectView:
             team,
             apps.get(project.id, []),
             project.id in self.queue.projects_being_destroyed([org.id]),
+            self.queue.apps_being_destroyed([org.id]),
         )
 
     def across(
@@ -65,6 +66,7 @@ class ProjectView:
             [p.id for p in found.items], caller.app_id
         )
         tearing = self.queue.projects_being_destroyed(ids)
+        tearing_apps = self.queue.apps_being_destroyed(ids)
 
         return found.map(
             lambda p: self._row(
@@ -74,6 +76,7 @@ class ProjectView:
                 teams.get(p.team_id) if p.team_id else None,
                 apps.get(p.id, []),
                 p.id in tearing,
+                tearing_apps,
             )
         )
 
@@ -85,6 +88,7 @@ class ProjectView:
         team: Team | None,
         apps: list[App],
         tearing_down: bool,
+        tearing_apps: set[str],
     ) -> schemas.ProjectRow:
         moments = [project.created_at] + [
             m for a in apps for m in (a.created_at, a.last_synced_at) if m
@@ -103,6 +107,7 @@ class ProjectView:
                     registry_id=a.registry_id,
                     source_host_id=a.source_host_id,
                     last_synced_at=a.last_synced_at,
+                    tearing_down=a.id in tearing_apps,
                 )
                 for a in apps
             ],
