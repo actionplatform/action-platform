@@ -63,6 +63,8 @@ Jobs and their logs follow the project of the job's app (or project): the job ex
 | create a project | `project.manage`; see below |
 | give a project to another team | `project.manage` on the project and, on the target team, a maintainer (an owner or admin may pick any team); clearing the team takes `org.manage` |
 | delete a project, add and remove apps | `project.manage` on the project |
+| create, change, switch on/off and delete an organization-wide [freeze](concept_freezes.md); set the organization's time zone | `org.manage`: owner, admin |
+| the same for a project's freeze | `project.manage` on the project |
 
 **Creating a project** (`POST /projects`, `team_id`): an owner or admin picks any team or none; a member must name the team that owns it and be its maintainer (`422` without a team, `403` when not a maintainer there). A token limited to one project or app cannot create or reassign projects.
 
