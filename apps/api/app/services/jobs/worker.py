@@ -26,6 +26,7 @@ from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.source import configure_registry, get_registry
 from app.services.ai_fix.health import SandboxHealth, check_sandbox
 from app.services.ai_fix.sandbox import SandboxConfig
+from app.services.approvals import ApprovalSweep
 from app.services.integrations import plugins
 from app.services.integrations.hosts import AppHostCredentials
 from app.services.integrations.plugins import ConnectionSweep
@@ -152,6 +153,9 @@ class Worker:
         if not once and Kind.RETENTION_SWEEP in wanted:
             self._schedule_retention_sweep()
 
+        if not once and Kind.APPROVAL_SWEEP in wanted:
+            self._schedule_approval_sweep()
+
         with self.beating(wanted):
             if concurrency <= 1:
                 return self._run_serial(interval, once, wanted)
@@ -209,6 +213,12 @@ class Worker:
             ConnectionSweep(self.database, self.queue).schedule(FIRST_CHECK_SWEEP)
         except Exception:
             log.warning("connection sweep not scheduled", exc_info=True)
+
+    def _schedule_approval_sweep(self) -> None:
+        try:
+            ApprovalSweep(self.database, self.queue, None).schedule(timedelta(0))
+        except Exception:
+            log.warning("approval sweep not scheduled", exc_info=True)
 
     def _schedule_retention_sweep(self) -> None:
         try:
