@@ -57,6 +57,7 @@ from app.services.approvals import (
     ApprovalMail,
     ApprovalRequests,
     ApprovalSweep,
+    ChangeRunner,
     Held,
     Requester,
     published,
@@ -255,6 +256,32 @@ class JobHandlers:
 
     def plugin_event(self, payload: dict[str, Any]) -> Any:
         return deliver(self.database, self.sealer, payload)
+
+    def approval_run(self, payload: dict[str, Any]) -> Any:
+        """The change an approved request holds, run once while what it replaces is still what was shown."""
+        approval = str(payload["approval"])
+        approvals = ApprovalRequests(self.database, JobQueue(self.database))
+
+        if approvals.approved(approval) is None:
+            return {"approval": approval, "skipped": "the request is not approved"}
+
+        reason = approvals.moved(approval)
+
+        if reason is not None:
+            reason = f"{reason} after it was approved; ask again"
+            approvals.void(approval, reason)
+
+            return {"approval": approval, "cancelled": reason}
+
+        def run(done: Callable[[dict[str, Any]], None]) -> Any:
+            result = ChangeRunner(self.database).apply(
+                str(payload["organization_id"]), payload["change"]
+            )
+            done(result)
+
+            return result
+
+        return self._approved_run(approval, payload, run)
 
     def approval_sweep(self, payload: dict[str, Any]) -> Any:
         queue = JobQueue(self.database)
@@ -1504,6 +1531,7 @@ register(Kind.SYNC, lambda s: JobHandlers.of(s).sync)
 register(Kind.DESTROY_ORGANIZATION, lambda s: JobHandlers.of(s).destroy_organization)
 register(Kind.READINESS, lambda s: JobHandlers.of(s).readiness)
 register(Kind.RELEASE, lambda s: JobHandlers.of(s).release, locks=(WORKSPACE,))
+register(Kind.APPROVAL_RUN, lambda s: JobHandlers.of(s).approval_run)
 register(Kind.DEPLOY, lambda s: JobHandlers.of(s).deploy, locks=(DEPLOY,))
 register(Kind.MERGE, lambda s: JobHandlers.of(s).merge)
 register(Kind.PUSH, lambda s: JobHandlers.of(s).push)

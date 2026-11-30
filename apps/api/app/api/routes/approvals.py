@@ -1,6 +1,6 @@
 """Approvals: the requests waiting for a decision, and the policies that say which actions wait for an approval and who approves them.
 
-A request is listed and read by whoever may decide it and whoever made it, on a project they reach; anyone else gets 404. Deciding takes being one of the approvers the policy resolved to when the request opened — not its requester while another approver exists — and a token that may write. Every member of the organization reads the organization's policy; a project's exists only for whoever reaches the project. Saving the organization's policy takes `org.manage`; saving or dropping a project's override takes `project.manage` on that project."""
+A request is listed and read by whoever may decide it and whoever made it, on a project they reach (a change to a team is on no project: any token not limited to a project or app reaches it); anyone else gets 404. Deciding takes being one of the approvers the policy resolved to when the request opened — not its requester while another approver exists — and a token that may write. Every member of the organization reads the organization's policy; a project's exists only for whoever reaches the project. Saving the organization's policy takes `org.manage`; saving or dropping a project's override takes `project.manage` on that project."""
 
 from typing import Literal
 
@@ -127,6 +127,11 @@ def _reached(
     return [p.id for p in writes.projects_of(org.id) if caller.reaches(p)]
 
 
+def _narrowed(caller: Caller) -> bool:
+    """A token limited to one project or app, which reaches no request on a team."""
+    return bool(caller.project_id or caller.app_id)
+
+
 def _reached_request(
     requests: ApprovalRequests,
     writes: ProjectDirectory,
@@ -137,9 +142,15 @@ def _reached_request(
     """The request, when it is on a project (and app, for a token limited to one) the caller reaches; 404 otherwise."""
     row = requests.get(request_id)
 
+    reached = (
+        not _narrowed(caller)
+        if row.project_id is None
+        else row.project_id in _reached(writes, caller, org)
+    )
+
     if (
         row.organization_id != org.id
-        or row.project_id not in _reached(writes, caller, org)
+        or not reached
         or (caller.app_id and row.app_id != caller.app_id)
     ):
         raise HTTPException(404, "approval request not found")
@@ -187,7 +198,14 @@ def list_approvals(
 
     rows = [
         r
-        for r in requests.listed(org.id, caller.user.id, None, projects, kind)
+        for r in requests.listed(
+            org.id,
+            caller.user.id,
+            None,
+            projects,
+            kind,
+            unbound=project is None and not _narrowed(caller),
+        )
         if not (caller.app_id and r.app_id != caller.app_id)
     ]
     views = requests.views(rows, caller.user.id)

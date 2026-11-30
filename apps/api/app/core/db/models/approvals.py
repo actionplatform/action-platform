@@ -69,7 +69,7 @@ class ApprovalPolicy(Base):
 
 
 class ApprovalRequest(Base):
-    """An action waiting for a decision: what runs (`body`), what the approvers were shown (`snapshot`), the policy and the approvers it resolved to when it opened (`policy`, `approvers`), all JSON."""
+    """An action waiting for a decision, on a project (none for a change to a team): what runs (`body`), what the approvers were shown (`snapshot`), the policy and the approvers it resolved to when it opened (`policy`, `approvers`), all JSON."""
 
     __tablename__ = "approval_request"
     __table_args__ = (
@@ -82,8 +82,8 @@ class ApprovalRequest(Base):
     organization_id: Mapped[str] = mapped_column(
         KEY, ForeignKey("organization.id", ondelete="CASCADE"), nullable=False
     )
-    project_id: Mapped[str] = mapped_column(
-        KEY, ForeignKey("project.id", ondelete="CASCADE"), nullable=False
+    project_id: Mapped[str | None] = mapped_column(
+        KEY, ForeignKey("project.id", ondelete="CASCADE")
     )
     app_id: Mapped[str | None] = mapped_column(
         KEY, ForeignKey("app.id", ondelete="CASCADE")

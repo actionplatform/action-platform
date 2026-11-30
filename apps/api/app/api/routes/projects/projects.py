@@ -1,9 +1,12 @@
 """Projects: listing, creation, team assignment, deletion."""
 
 from fastapi import APIRouter, Request, Response
+from fastapi.responses import JSONResponse
 
 from app.api.dependencies import (
+    HELD,
     CallerDep,
+    HeldChangesDep,
     LegacyOrganizationQuery,
     OrganizationHeader,
     OrgDep,
@@ -17,7 +20,9 @@ from app.api.dependencies import (
     permitted,
     project_of,
     requested_org,
+    requester,
     required_org,
+    waiting,
 )
 from app.schemas import common, projects as schemas
 from app.schemas.briefs import BriefView
@@ -95,14 +100,16 @@ def create_project(
     return common.Created(id=project.id, name=project.name, slug=project.slug)
 
 
-@router.put("/projects/{project_id}/team")
+@router.put("/projects/{project_id}/team", responses=HELD, response_model=common.Ok)
 def set_project_team(
     project_id: str,
     body: schemas.ProjectTeam,
     caller: CallerDep,
     directory: ProjectDirectoryDep,
+    held: HeldChangesDep,
     x_organization: OrganizationHeader = None,
-) -> common.Ok:
+) -> common.Ok | JSONResponse:
+    """The team that owns the project. When the project's policy holds team membership changes, nothing changes yet: 202 with `approval` and `message`, and it happens once approved."""
     org = required_org(caller, x_organization, None)
     project = project_of(
         directory, caller, org, project_id, "project.manage", narrowed=False
@@ -113,23 +120,32 @@ def set_project_team(
     else:
         directory.owning_team(caller, org.id, body.team_id)
 
+    row = held.project_team(org.id, project.id, body.team_id or None, requester(caller))
+
+    if row is not None:
+        return waiting(row.id)
+
     directory.assign_project_team(org.id, project.id, body.team_id or None)
 
     return common.Ok()
 
 
-@router.post("/projects/team", include_in_schema=False)
+@router.post(
+    "/projects/team", include_in_schema=False, responses=HELD, response_model=common.Ok
+)
 def assign_project_team(
     body: schemas.ProjectTeamRequest,
     caller: CallerDep,
     directory: ProjectDirectoryDep,
+    held: HeldChangesDep,
     x_organization: OrganizationHeader = None,
-) -> common.Ok:
+) -> common.Ok | JSONResponse:
     return set_project_team(
         body.project_id,
         schemas.ProjectTeam(team_id=body.team_id),
         caller,
         directory,
+        held,
         x_organization,
     )
 

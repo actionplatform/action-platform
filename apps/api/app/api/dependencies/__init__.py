@@ -13,6 +13,7 @@ from app.api.dependencies.access import (
     team_managed,
 )
 from app.api.dependencies.briefs import brief_answer
+from app.api.dependencies.held import HELD, requester, waiting
 from app.api.dependencies.lookups import (
     app_of,
     host_row,
@@ -67,6 +68,7 @@ from app.api.dependencies.typed import (
     FlowDep,
     FreezesDep,
     GitStateDep,
+    HeldChangesDep,
     HostProvidersDep,
     ImportPagesDep,
     ImportsDep,
@@ -103,6 +105,10 @@ __all__ = [
     "FreezesDep",
     "ApprovalPoliciesDep",
     "ApprovalRequestsDep",
+    "HELD",
+    "HeldChangesDep",
+    "requester",
+    "waiting",
     "ChangeRunsDep",
     "DeployTargetsDep",
     "DeploymentsOfDep",

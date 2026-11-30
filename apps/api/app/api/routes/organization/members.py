@@ -1,19 +1,24 @@
 """Teams and members."""
 
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse
 
-from action_platform.core.access import ORG_ROLES, ROLE_LABELS
+from action_platform.core.access import ORG_ROLES, ROLE_LABELS, TEAM_ROLES
 from app.api.dependencies import (
+    HELD,
     CallerDep,
+    HeldChangesDep,
     LegacyOrganizationQuery,
     OrganizationDirectoryDep,
     OrganizationHeader,
     OrgDep,
     allowed,
     manageable,
+    requester,
     required_org,
     team_managed,
     team_role,
+    waiting,
 )
 from app.core.errors import Forbidden, Invalid
 from app.schemas import common, organization as schemas
@@ -84,22 +89,43 @@ def create_team(
     return common.Created(id=team.id, name=team.name, slug=team.slug)
 
 
-@router.post("/teams/{team_id}/members", status_code=201)
+@router.post(
+    "/teams/{team_id}/members",
+    status_code=201,
+    responses=HELD,
+    response_model=common.Ok,
+)
 def add_member_to_team(
     team_id: str,
     body: schemas.TeamMemberAdd,
     caller: CallerDep,
     directory: OrganizationDirectoryDep,
+    held: HeldChangesDep,
     x_organization: OrganizationHeader = None,
-) -> common.Ok:
+) -> common.Ok | JSONResponse:
+    """Put a member in the team with a role. When the organization's policy holds team membership changes, nothing changes yet: 202 with `approval` and `message`, and it happens once approved."""
     org = required_org(caller, x_organization, None)
     team_managed(caller, org, team_id)
+
+    if body.role not in TEAM_ROLES:
+        raise Invalid(f"team role must be one of {', '.join(TEAM_ROLES)}")
+
+    if directory.role_in(body.user_id, org.id) is None:
+        raise Invalid("not a member of the organization")
+
+    row = held.team_member(org.id, team_id, body.user_id, body.role, requester(caller))
+
+    if row is not None:
+        return waiting(row.id)
+
     directory.add_team_member(org.id, team_id, body.user_id, body.role)
 
     return common.Ok()
 
 
-@router.put("/teams/{team_id}/members/{user_id}")
+@router.put(
+    "/teams/{team_id}/members/{user_id}", responses=HELD, response_model=common.Ok
+)
 def set_team_member_role(
     team_id: str,
     user_id: str,
@@ -107,26 +133,46 @@ def set_team_member_role(
     org: OrgDep,
     caller: CallerDep,
     directory: OrganizationDirectoryDep,
-) -> common.Ok:
-    """The member's role in the team: viewer, developer, deployer or maintainer. Owners, admins and the team's maintainers change it."""
+    held: HeldChangesDep,
+) -> common.Ok | JSONResponse:
+    """The member's role in the team: viewer, developer, deployer or maintainer. Owners, admins and the team's maintainers change it. Held for an approval (202) when the organization's policy holds team membership changes."""
     team_managed(caller, org, team_id)
+
+    if body.role not in TEAM_ROLES:
+        raise Invalid(f"team role must be one of {', '.join(TEAM_ROLES)}")
+
+    row = held.team_member(
+        org.id, team_id, user_id, body.role, requester(caller), seated=True
+    )
+
+    if row is not None:
+        return waiting(row.id)
+
     directory.set_team_role(org.id, team_id, user_id, body.role)
 
     return common.Ok()
 
 
-@router.post("/teams/members", status_code=201, include_in_schema=False)
+@router.post(
+    "/teams/members",
+    status_code=201,
+    include_in_schema=False,
+    responses=HELD,
+    response_model=common.Ok,
+)
 def add_team_member(
     body: schemas.TeamMemberRequest,
     caller: CallerDep,
     directory: OrganizationDirectoryDep,
+    held: HeldChangesDep,
     x_organization: OrganizationHeader = None,
-) -> common.Ok:
+) -> common.Ok | JSONResponse:
     return add_member_to_team(
         body.team_id,
         schemas.TeamMemberAdd(user_id=body.user_id, role=body.role),
         caller,
         directory,
+        held,
         x_organization,
     )
 
@@ -201,16 +247,30 @@ def delete_team(
     writes.delete_team(org.id, team_id)
 
 
-@router.delete("/teams/{team_id}/members/{user_id}", status_code=204)
+@router.delete(
+    "/teams/{team_id}/members/{user_id}",
+    status_code=204,
+    responses=HELD,
+    response_model=None,
+)
 def remove_team_member(
     team_id: str,
     user_id: str,
     org: OrgDep,
     caller: CallerDep,
     writes: OrganizationDirectoryDep,
-) -> None:
+    held: HeldChangesDep,
+) -> JSONResponse | None:
+    """Take a member out of the team; held for an approval (202) when the organization's policy holds team membership changes."""
     team_managed(caller, org, team_id)
+    row = held.team_member(org.id, team_id, user_id, None, requester(caller))
+
+    if row is not None:
+        return waiting(row.id)
+
     writes.remove_team_member(org.id, team_id, user_id)
+
+    return None
 
 
 @router.delete("/members/{user_id}", status_code=204)

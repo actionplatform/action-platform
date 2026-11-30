@@ -73,8 +73,8 @@ ACTIONS = (
         "team_membership",
         "team_membership",
         "Team membership changes",
-        "Add a member, change a team role, remove a member",
-        False,
+        "Add a member, change a team role, remove a member, assign a project's team",
+        True,
         7 * DAY,
     ),
     Action(
