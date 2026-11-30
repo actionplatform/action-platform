@@ -92,7 +92,7 @@ class GovernanceJobs:
             approval,
             payload,
             lambda done: runner.apply(
-                str(payload["organization_id"]), payload["change"], done
+                str(payload["organization_id"]), payload["change"], done, approval
             ),
         )
 

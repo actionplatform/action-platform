@@ -8,10 +8,10 @@ from app.core.auth.secrets import Secrets
 from app.core.db import DbSession
 from app.core.db.models import Invitation, Organization, User
 from app.core.errors import Forbidden, Invalid, NotFound, Upstream
-from app.repositories.organization import OrganizationRepository
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.integrations.hosts.registry import HostProviders
 from app.services.integrations.hosts.state import OAuthState
+from app.services.organization.directory import OrganizationDirectory
 
 STATE_PREFIX = "invite."
 IDENTITY_SCOPES = {"github": "", "gitlab": "read_user"}
@@ -25,7 +25,7 @@ class InvitationProof:
         secrets: Secrets,
         providers: HostProviders,
     ) -> None:
-        self.directory = OrganizationRepository(db, sealer)
+        self.directory = OrganizationDirectory(db, sealer)
         self.integrations = IntegrationsDirectory(db, sealer, providers)
         self.providers = providers
         self.signer = OAuthState(secrets)
@@ -78,7 +78,7 @@ class InvitationProof:
         except ActionPlatformError as e:
             raise Upstream(str(e)) from e
 
-        return self.directory.accept_invitation(
+        return self.directory.accept(
             id, user, verified_login=login, verified_subject=subject
         )
 

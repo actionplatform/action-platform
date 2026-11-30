@@ -1,0 +1,68 @@
+"""The organization's audit trail: invitations, imports, members leaving or removed, team changes and the default branch protection, each with who did it."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from typing import Any
+
+from app.core.db import DbSession
+from app.repositories.organization.audit import AuditEvents, payload_of
+from app.schemas.common import Page, page_bounds
+from app.schemas.organization import AuditEventRow
+
+
+class AuditKind(StrEnum):
+    INVITATION_CREATED = "invitation.created"
+    INVITATION_ACCEPTED = "invitation.accepted"
+    INVITATION_CANCELLED = "invitation.cancelled"
+    ORGANIZATION_IMPORTED = "organization.imported"
+    MEMBER_REMOVED = "member.removed"
+    MEMBER_LEFT = "member.left"
+    TEAM_DELETED = "team.deleted"
+    TEAM_MEMBER_ADDED = "team.member_added"
+    TEAM_MEMBER_REMOVED = "team.member_removed"
+    TEAM_MEMBER_ROLE_CHANGED = "team.member_role_changed"
+    PROTECTION_DEFAULT_CHANGED = "protection.default_changed"
+
+
+class AuditTrail:
+    def __init__(self, db: DbSession) -> None:
+        self.events = AuditEvents(db)
+
+    def record(
+        self,
+        organization_id: str,
+        kind: AuditKind,
+        actor_id: str | None,
+        subject: str,
+        **payload: Any,
+    ) -> None:
+        self.events.add(
+            organization_id,
+            kind.value,
+            actor_id,
+            subject,
+            {k: v for k, v in payload.items() if v is not None},
+        )
+
+    def page(self, organization_id: str, page: int, per: int) -> Page[AuditEventRow]:
+        page, per, offset = page_bounds(page, per)
+        rows, total = self.events.page_of(organization_id, offset, per)
+
+        return Page(
+            items=[
+                AuditEventRow(
+                    id=row.id,
+                    kind=row.kind,
+                    actor_id=row.actor_id,
+                    actor=row.actor,
+                    subject=row.subject,
+                    payload=payload_of(row),
+                    at=row.at,
+                )
+                for row in rows
+            ],
+            total=total,
+            page=page,
+            per=per,
+        )

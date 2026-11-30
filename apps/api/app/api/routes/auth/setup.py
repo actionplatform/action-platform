@@ -46,6 +46,8 @@ def add_member(
     if invitation is None:
         return schemas.MemberAdded(user_id=user.id, existed=False)
 
+    directory.invited(invitation, session.user_id)
+
     if invitation.emailed_at is None:
         sender.send(directory, invitation.id)
 

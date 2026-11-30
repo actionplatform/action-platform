@@ -1,16 +1,17 @@
-"""The organization's people on one session: members, teams and invitations, with the rules an invitation follows."""
+"""The organization's people on one session: members, teams and invitations, with the rules an invitation follows and the audit events their changes leave."""
 
 from collections.abc import Sequence
-from typing import Protocol
+from typing import Any, Protocol
 from zoneinfo import available_timezones
 
 from action_platform.core.access import ADMIN_ROLES, ORG_ROLES, TEAM_ROLES
-from app.core.db.models import Invitation, User
+from app.core.db.models import Invitation, Organization, User
 from app.core.errors import Conflict, Invalid, NotFound
 from app.core.shared import people
 from app.repositories.organization import OrganizationRepository
 from app.repositories.organization.invitations import invitation_teams
 from app.schemas.organization import InvitationRow, TeamRole
+from app.services.organization.audit import AuditKind, AuditTrail
 from app.services.organization.invitation_email import email_state
 
 
@@ -78,20 +79,97 @@ class OrganizationDirectory(OrganizationRepository):
             email_state=email_state(invitation, emailing),
         )
 
-    def cancel_invitation(self, organization_id: str, id: str) -> None:
-        """Only a pending invitation is canceled; one already used, or canceled, stays as it is."""
+    @property
+    def audit(self) -> AuditTrail:
+        return AuditTrail(self.db)
+
+    def invite(
+        self,
+        organization_id: str,
+        actor_id: str,
+        email: str,
+        role: str,
+        teams: dict[str, str] | None,
+    ) -> Invitation:
+        invitation = self.create_invitation(
+            organization_id, actor_id, email, role, teams
+        )
+        self.invited(invitation, actor_id)
+
+        return invitation
+
+    def invited(self, invitation: Invitation, actor_id: str) -> None:
+        """Record that `actor_id` issued `invitation`."""
+        self.audit.record(
+            invitation.organization_id,
+            AuditKind.INVITATION_CREATED,
+            actor_id,
+            invitee(invitation),
+            role=invitation.role,
+            teams=self._seats_named(invitation),
+        )
+
+    def accept(
+        self,
+        id: str,
+        user: User,
+        verified_login: str | None = None,
+        verified_subject: str | None = None,
+    ) -> Organization:
+        organization = self.accept_invitation(
+            id, user, verified_login=verified_login, verified_subject=verified_subject
+        )
         found = self.invitation(id)
 
-        if (
-            found is not None
-            and found[0].organization_id == organization_id
-            and found[0].status != "pending"
-        ):
+        if found is not None:
+            self.audit.record(
+                organization.id,
+                AuditKind.INVITATION_ACCEPTED,
+                user.id,
+                invitee(found[0]),
+                role=found[0].role,
+                teams=self._seats_named(found[0]),
+            )
+
+        return organization
+
+    def cancel_invitation(
+        self, organization_id: str, id: str, actor_id: str | None = None
+    ) -> None:
+        """Only a pending invitation is canceled; one already used, or canceled, stays as it is."""
+        found = self.invitation(id)
+        mine = found is not None and found[0].organization_id == organization_id
+
+        if found is not None and mine and found[0].status != "pending":
             raise Conflict(
                 f"this invitation is {found[0].status}: only a pending one can be canceled"
             )
 
         super().cancel_invitation(organization_id, id)
+
+        if found is not None and mine:
+            self.audit.record(
+                organization_id,
+                AuditKind.INVITATION_CANCELLED,
+                actor_id,
+                invitee(found[0]),
+                role=found[0].role,
+            )
+
+    def remove(self, organization_id: str, user_id: str, actor_id: str) -> None:
+        """Take `user_id` out of the organization and its teams, by someone who manages it."""
+        role = self.role_in(user_id, organization_id)
+        user = self.users_by_id({user_id}).get(user_id)
+        self.remove_member(organization_id, user_id)
+        self.audit.record(
+            organization_id,
+            AuditKind.MEMBER_REMOVED,
+            actor_id,
+            people.label(user) or user_id,
+            member_id=user_id,
+            email=user.email if user else None,
+            role=role,
+        )
 
     def leave(self, organization_id: str, user_id: str) -> None:
         """Take `user_id` out of the organization and every team of it at their own request; the last owner stays."""
@@ -105,7 +183,115 @@ class OrganizationDirectory(OrganizationRepository):
                 "the organization needs at least one owner: make someone else an owner before leaving"
             )
 
+        user = self.users_by_id({user_id}).get(user_id)
         self.remove_member(organization_id, user_id)
+        self.audit.record(
+            organization_id,
+            AuditKind.MEMBER_LEFT,
+            user_id,
+            people.label(user) or user_id,
+            member_id=user_id,
+            email=user.email if user else None,
+            role=role,
+        )
+
+    def drop_team(self, organization_id: str, team_id: str, actor_id: str) -> None:
+        team = self.team(organization_id, team_id)
+        name = team.name if team is not None else team_id
+        self.delete_team(organization_id, team_id)
+        self.audit.record(
+            organization_id,
+            AuditKind.TEAM_DELETED,
+            actor_id,
+            name,
+            team={"id": team_id, "name": name},
+        )
+
+    def seat_in_team(
+        self,
+        organization_id: str,
+        team_id: str,
+        user_id: str,
+        role: str,
+        actor_id: str | None,
+        approval: str | None = None,
+    ) -> None:
+        """Put `user_id` in the team with `role`, or give them `role` when already in it. `approval` names the approved request that asked for it."""
+        before = self.team_role(team_id, user_id)
+        self.add_team_member(organization_id, team_id, user_id, role)
+        self._team_change(
+            organization_id, team_id, user_id, before, role, actor_id, approval
+        )
+
+    def change_team_role(
+        self,
+        organization_id: str,
+        team_id: str,
+        user_id: str,
+        role: str,
+        actor_id: str,
+    ) -> None:
+        before = self.team_role(team_id, user_id)
+        self.set_team_role(organization_id, team_id, user_id, role)
+        self._team_change(organization_id, team_id, user_id, before, role, actor_id)
+
+    def unseat_from_team(
+        self,
+        organization_id: str,
+        team_id: str,
+        user_id: str,
+        actor_id: str | None,
+        approval: str | None = None,
+    ) -> None:
+        before = self.team_role(team_id, user_id)
+        self.remove_team_member(organization_id, team_id, user_id)
+        self._team_change(
+            organization_id, team_id, user_id, before, None, actor_id, approval
+        )
+
+    def _team_change(
+        self,
+        organization_id: str,
+        team_id: str,
+        user_id: str,
+        before: str | None,
+        after: str | None,
+        actor_id: str | None,
+        approval: str | None = None,
+    ) -> None:
+        if before == after:
+            return
+
+        if after is None:
+            kind = AuditKind.TEAM_MEMBER_REMOVED
+        elif before is None:
+            kind = AuditKind.TEAM_MEMBER_ADDED
+        else:
+            kind = AuditKind.TEAM_MEMBER_ROLE_CHANGED
+
+        team = self.team(organization_id, team_id)
+        user = self.users_by_id({user_id}).get(user_id)
+        self.audit.record(
+            organization_id,
+            kind,
+            actor_id,
+            people.label(user) or user_id,
+            member_id=user_id,
+            team={"id": team_id, "name": team.name if team else team_id},
+            before=before,
+            after=after,
+            approved=True if approval else None,
+            approval=approval,
+        )
+
+    def _seats_named(self, invitation: Invitation) -> list[dict[str, Any]]:
+        names = {t.id: t.name for t in self.teams_of(invitation.organization_id)}
+
+        return [
+            {"id": team_id, "name": names[team_id], "role": role}
+            for team_id, role in invitation_teams(invitation).items()
+            if team_id in names
+        ]
 
     def change_timezone(self, organization_id: str, zone: str) -> str:
         """The zone freezes and the calendar are read in: an IANA name such as `America/Sao_Paulo`, or `UTC`."""
@@ -115,6 +301,14 @@ class OrganizationDirectory(OrganizationRepository):
             raise Invalid(f"{zone or 'an empty name'} is not a known time zone")
 
         return self.set_timezone(organization_id, zone)
+
+
+def invitee(invitation: Invitation) -> str:
+    """Who an invitation is for: the e-mail, or the code-host login."""
+    if invitation.email:
+        return invitation.email
+
+    return f"@{invitation.host_login}" if invitation.host_login else invitation.id
 
 
 __all__ = ["OrganizationDirectory"]

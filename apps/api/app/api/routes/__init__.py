@@ -39,6 +39,7 @@ from app.api.routes.integrations import (
     webhooks,
 )
 from app.api.routes.organization import (
+    audit as org_audit,
     identity as org_identity,
     invitations,
     members,
@@ -76,6 +77,7 @@ routers = [
     org_identity,
     members,
     invitations,
+    org_audit,
     settings,
     ai,
     template_sources,
