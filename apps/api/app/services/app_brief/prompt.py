@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import select
-
 from action_platform.core.flow import gitflow
 from app.core.db import DbSession
-from app.core.db.models import App, Deployment, Project, Release, Scope
+from app.core.db.models import App, Project
+from app.repositories.deployments import DeploymentHistory
+from app.repositories.releases import ReleaseStore
+from app.repositories.scopes import ScopeStore
 from app.schemas.ci import CiLink
 from app.services.briefs import Brief, compact, day, plural, repo_of
 from app.services.security.scan import deployed
@@ -90,11 +91,7 @@ class ContextPrompt:
         return out
 
     def _scopes(self, app: App, targets: list[Any]) -> list[str]:
-        scopes = list(
-            self.db.scalars(
-                select(Scope).where(Scope.app_id == app.id).order_by(Scope.name)
-            )
-        )
+        scopes = sorted(ScopeStore(self.db).for_app(app.id), key=lambda s: s.name)
         running = deployed(self.db, app.id)
 
         if not scopes and not targets:
@@ -166,12 +163,7 @@ class ContextPrompt:
         ]
 
     def _releases(self, app: App) -> list[str]:
-        rows = self.db.scalars(
-            select(Release)
-            .where(Release.app_id == app.id)
-            .order_by(Release.published_at.desc().nullslast(), Release.synced_at.desc())
-            .limit(RECENT)
-        )
+        rows = ReleaseStore(self.db).page(app.id, 0, RECENT)
 
         return [
             f"- `{r.tag}`"
@@ -182,14 +174,7 @@ class ContextPrompt:
         ] or ["No release yet."]
 
     def _deployments(self, app: App) -> list[str]:
-        rows = self.db.scalars(
-            select(Deployment)
-            .where(Deployment.app_id == app.id)
-            .order_by(
-                Deployment.started_at.desc().nullslast(), Deployment.synced_at.desc()
-            )
-            .limit(RECENT)
-        )
+        rows = DeploymentHistory(self.db).recent(app.id, RECENT)
 
         return [
             f"- `{d.version}` to `{d.stage or d.target}`: {d.status}, {day(d.started_at)}"

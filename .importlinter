@@ -147,8 +147,6 @@ source_modules =
 forbidden_modules =
     sqlalchemy
 ignore_imports =
-    app.services.ai_fix.runs -> sqlalchemy
-    app.services.app_brief.prompt -> sqlalchemy
     app.services.deployments.prompt -> sqlalchemy
     app.services.deployments.records -> sqlalchemy
     app.services.deployments.rollback_prompt -> sqlalchemy
