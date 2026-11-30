@@ -31,7 +31,7 @@ type Props<T> = {
   action?: ReactNode;
   newHref?: string | null;
   newLabel?: string;
-  empty: { icon: LucideIcon; title: string; text?: ReactNode };
+  empty: { icon: LucideIcon; title: string; text?: ReactNode; action?: ReactNode };
   pageKey?: string;
   rowClassName?: (row: T) => string | undefined;
   rowHref?: (row: T) => string;
@@ -162,6 +162,7 @@ export function DataTable<T>({ title, rows, paging: paged, rowKey, columns, noun
             <Icon className="mx-auto size-5 text-secondary" strokeWidth={1.5} />
             <div className="mt-3 text-sm font-medium">{empty.title}</div>
             {empty.text && <div className="mx-auto mt-0.5 max-w-md text-[13px] text-secondary">{empty.text}</div>}
+            {empty.action && <div className="mt-4">{empty.action}</div>}
           </li>
         )}
         {rows.map((row, i) => {
@@ -204,6 +205,7 @@ export function DataTable<T>({ title, rows, paging: paged, rowKey, columns, noun
                   <Icon className="mx-auto size-5 text-secondary" strokeWidth={1.5} />
                   <div className="mt-3 text-sm font-medium">{empty.title}</div>
                   {empty.text && <div className="mx-auto mt-0.5 max-w-md text-[13px] text-secondary">{empty.text}</div>}
+                  {empty.action && <div className="mt-4">{empty.action}</div>}
                 </td>
               </tr>
             )}
