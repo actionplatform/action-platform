@@ -45,6 +45,7 @@ from app.api.dependencies.services import (
 from app.api.dependencies.typed import (
     AiFixDep,
     AiSettingsDep,
+    ApprovalPoliciesDep,
     AppsDep,
     AuthDep,
     BackMergeDep,
@@ -99,6 +100,7 @@ __all__ = [
     "BackMergeDep",
     "CalendarDep",
     "FreezesDep",
+    "ApprovalPoliciesDep",
     "ChangeRunsDep",
     "DeployTargetsDep",
     "DeploymentsOfDep",

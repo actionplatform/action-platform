@@ -8,6 +8,13 @@ from app.core.db.models.activity import (
 )
 from app.core.db.models.ai import AiResult, AiSettings, AiUsage
 from app.core.db.models.ai_fix import AiFixRun
+from app.core.db.models.approvals import (
+    ApprovalDecision,
+    ApprovalEvent,
+    ApprovalPolicy,
+    ApprovalPolicySet,
+    ApprovalRequest,
+)
 from app.core.db.models.auth import Account, DeviceCode, Session, User, Verification
 from app.core.db.models.base import KEY, SHORT, Base, now
 from app.core.db.models.ci import CiHost, CiRun
@@ -79,6 +86,11 @@ __all__ = [
     "AppConfig",
     "AppProtection",
     "AppSnapshot",
+    "ApprovalDecision",
+    "ApprovalEvent",
+    "ApprovalPolicy",
+    "ApprovalPolicySet",
+    "ApprovalRequest",
     "AwsLegacyPrefix",
     "BackMerge",
     "Base",

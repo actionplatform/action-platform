@@ -158,3 +158,12 @@ forbidden_modules =
     app.repositories
     app.core.db.models
 allow_indirect_imports = True
+
+[importlinter:contract:approvals-decide]
+name = api: deployments and releases read approval requests through the repository; only the approvals context decides them
+type = forbidden
+source_modules =
+    app.services.deployments
+    app.services.releases
+forbidden_modules =
+    app.services.approvals

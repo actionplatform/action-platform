@@ -5,6 +5,7 @@ from fastapi import APIRouter
 from app.api.routes import (
     activity,
     ai,
+    approvals,
     apps,
     configuration,
     deployments,
@@ -111,6 +112,7 @@ routers = [
     jobs,
     protection,
     freezes,
+    approvals,
     security,
     plugins,
     plugin_checks,

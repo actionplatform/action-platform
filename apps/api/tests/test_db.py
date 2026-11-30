@@ -159,6 +159,28 @@ class DatabaseTest(TempCase):
         self.assertEqual(state(), (True, True))
         self.assertEqual(db.current_revision(), db.head_revision())
 
+    def test_the_approvals_migration_downgrades_and_upgrades_again(self):
+        from alembic import command
+
+        from app.core.db import Database
+
+        db = Database(self.url())
+        db.migrate()
+        tables = {
+            "approval_policy_set",
+            "approval_policy",
+            "approval_request",
+            "approval_decision",
+            "approval_event",
+        }
+
+        self.assertLessEqual(tables, set(inspect(db.engine).get_table_names()))
+        command.downgrade(db.config(), "0057")
+        self.assertEqual(tables & set(inspect(db.engine).get_table_names()), set())
+        command.upgrade(db.config(), "head")
+        self.assertLessEqual(tables, set(inspect(db.engine).get_table_names()))
+        self.assertEqual(db.current_revision(), db.head_revision())
+
     def test_scopes_shipped_to_aws_keep_the_prefix_their_resources_carry(self):
         from alembic import command
         from sqlalchemy.orm import Session
