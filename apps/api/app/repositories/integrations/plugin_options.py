@@ -65,6 +65,15 @@ class PluginOptionStore:
             )
         )
 
+    def of_organizations(self, organization_ids: Collection[str]) -> list[PluginOption]:
+        return list(
+            self.db.scalars(
+                select(PluginOption).where(
+                    PluginOption.organization_id.in_(organization_ids)
+                )
+            )
+        )
+
     def plugins_of(self, organization_ids: set[str]) -> list[str]:
         return list(
             self.db.scalars(
