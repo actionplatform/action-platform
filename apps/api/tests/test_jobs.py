@@ -267,6 +267,31 @@ class AsyncRouteTest(GateCase):
 
         self.assertEqual(res.status_code, 202, res.text)
 
+    def test_a_job_runs_for_its_organization(self):
+        from action_platform.plugins import current_organization
+        from app.services.jobs import registry
+        from app.services.jobs.worker import Worker
+
+        registry_id = self.register()
+        self.client.post(f"/api/v1/apps/{registry_id}/sync", json={}, headers=self.h())
+        seen: list[str] = []
+
+        def acting(payload):
+            seen.append(current_organization())
+
+            return {"ok": True}
+
+        original = registry._factories["sync"]
+        registry.register("sync", lambda s: acting)
+
+        try:
+            Worker(self.app.state.db, self.app.state.secrets, "test").run(once=True)
+        finally:
+            registry.register("sync", original)
+
+        self.assertEqual(seen, [self.org["id"]])
+        self.assertEqual(current_organization(), "")
+
     def test_what_the_worker_writes_can_be_followed_line_by_line(self):
         from action_platform.runtime.logging import emit, logger
         from app.services.jobs import registry

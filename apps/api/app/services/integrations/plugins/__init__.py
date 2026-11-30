@@ -7,7 +7,11 @@ from app.services.integrations.plugins.checks import (
     request_check,
 )
 from app.services.integrations.plugins.manager import PluginManager
-from app.services.integrations.plugins.options import DbOptions, reseal
+from app.services.integrations.plugins.options import (
+    DbOptions,
+    organization_options,
+    reseal,
+)
 
 __all__ = [
     "ConnectionChecks",
@@ -15,6 +19,7 @@ __all__ = [
     "DbOptions",
     "PluginManager",
     "checkable",
+    "organization_options",
     "request_check",
     "reseal",
 ]

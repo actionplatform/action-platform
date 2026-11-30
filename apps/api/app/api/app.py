@@ -28,7 +28,7 @@ from app.services.auth.google import GoogleConfig
 from app.services.auth.service import AuthService
 from app.services.integrations.hosts import AppHostCredentials
 from app.services.integrations.hosts.github_permissions import explain_for
-from app.services.integrations.plugins import DbOptions, reseal
+from app.services.integrations.plugins import organization_options, reseal
 from app.services.security import watch_deployments
 from app.services.wiring import forget_registry, repository_of, start_registry
 from app.services.workspace.git_auth import use_resolver
@@ -81,9 +81,7 @@ def build(
     app.state.secrets = Secrets(secret) if secret else None
     app.state.sealer = Sealer(app.state.secrets) if app.state.secrets else None
     use_resolver(AppHostCredentials(app.state.db, app.state.sealer))
-    registry.use_options(
-        lambda slug: DbOptions(app.state.db, slug, sealer=app.state.sealer)
-    )
+    registry.use_options(organization_options(app.state.db, app.state.sealer))
 
     if not app.state.db.behind() and (
         resealed := reseal(app.state.db, app.state.sealer)
