@@ -74,6 +74,24 @@ class OAuthAppsReads(DirectoryBase):
             if row.webhook_secret_encrypted
         }
 
+    def shares_app(self, organization_id: str, provider: str) -> bool:
+        """Whether another organization keeps the same app (same app id) as this one."""
+        row = self._oauth_row(organization_id, provider)
+
+        if row is None or not row.app_id:
+            return False
+
+        return (
+            self.db.scalar(
+                select(OAuthAppRow.organization_id).where(
+                    OAuthAppRow.provider == provider,
+                    OAuthAppRow.app_id == row.app_id,
+                    OAuthAppRow.organization_id != organization_id,
+                )
+            )
+            is not None
+        )
+
     def oauth_apps(self, organization_id: str) -> dict[str, OAuthApp | None]:
         return {
             provider: self.oauth_app(organization_id, provider)

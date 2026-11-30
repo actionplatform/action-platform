@@ -1,6 +1,6 @@
 """Deliveries from the code host, and the URL and secret each host signs them with."""
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 
 from action_platform.runtime.settings import settings
 from app.api.dependencies import (
@@ -96,8 +96,14 @@ def rotate_app_webhook(
     caller: CallerDep,
     writes: IntegrationsDep,
 ) -> schemas.WebhookSecret:
-    """A new secret for the organization's GitHub App; the old one stops verifying at once. Shown this once."""
+    """A new secret for the organization's GitHub App; the old one stops verifying at once. Shown this once. Refused (409) while another organization keeps the same app, since GitHub holds one secret per app."""
     allowed(caller, org, "org.manage")
+
+    if writes.shares_app(org.id, "github"):
+        raise HTTPException(
+            409,
+            "another organization uses this GitHub App too: create a GitHub App of your own to change its webhook secret",
+        )
 
     return schemas.WebhookSecret(
         url=f"{settings.api.public_url.rstrip('/')}/api/webhooks/github-app",
