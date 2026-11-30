@@ -1,6 +1,7 @@
 """Known secret shapes masked out of CI output before it leaves the platform, and the credentials a repository's url may carry."""
 
 import re
+from collections.abc import Iterable
 from urllib.parse import urlsplit, urlunsplit
 
 MASK = "****"
@@ -22,8 +23,12 @@ LABELLED = re.compile(
 )
 
 
-def redact(text: str) -> str:
-    """`text` with every known secret shape replaced by `MASK`."""
+def redact(text: str, known: Iterable[str] = ()) -> str:
+    """`text` with every `known` value and every known secret shape replaced by `MASK`."""
+    for value in sorted(known, key=len, reverse=True):
+        if value and value in text:
+            text = text.replace(value, MASK)
+
     for pattern in PATTERNS:
         text = pattern.sub(MASK, text)
 
