@@ -110,6 +110,24 @@ def plug_plugins_index(case: unittest.TestCase, found: dict | None = None) -> No
     case.addCleanup(setattr, manager, "unreadable_until", 0.0)
 
 
+def register_app(app, url: str) -> str:
+    """Registers `url` on `app`'s registry as the platform does when an app is added, and returns its registry id."""
+    from app.services.wiring import Wiring
+
+    state = app.state
+
+    return Wiring(state.db, state.sealer, state.public_url).apps().add(url, None)["id"]
+
+
+def registered_apps(app) -> list[dict]:
+    """Every app on `app`'s registry."""
+    from app.services.wiring import Wiring
+
+    state = app.state
+
+    return Wiring(state.db, state.sealer, state.public_url).apps().list()
+
+
 @unittest.skipUnless(TestClient, "fastapi is not installed")
 class ApiCase(TempCase):
     """`self.client` talks to a fresh API; `self.repo` / `self.url` are a platform project reachable as file://."""

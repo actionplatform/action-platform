@@ -5,6 +5,7 @@ from action_platform.core.flow.local import git as core_git
 from action_platform.core.scaffold import sources as core_sources
 from action_platform.core.scaffold.sources import LocalTemplateStore, TemplateSource
 from action_platform.testing.fixtures import git, template_repo
+from tests.support import register_app
 from tests.test_access import GateCase
 
 TOKEN_A = "tok-a"
@@ -134,13 +135,7 @@ class TemplateIsolationCase(GateCase):
     def register_in(self, organization_id: str, project_id: str, app_id: str) -> str:
         from app.core.db.models import App, Project
 
-        res = self.client.post(
-            "/api/apps",
-            json={"url": self.url},
-            headers={"authorization": "Bearer shared"},
-        )
-        assert res.status_code == 201, res.text
-        registry_id = res.json()["id"]
+        registry_id = register_app(self.app, self.url)
         with self.app.state.db.session() as s:
             s.add(
                 Project(

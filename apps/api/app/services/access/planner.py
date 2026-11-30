@@ -7,6 +7,8 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+import tomllib
+
 from action_platform.core.exception import ConfigError
 from action_platform.core.rollout import strategy as strategy_of, validate_safety
 from app.core.access.rules import (
@@ -18,6 +20,7 @@ from app.core.access.rules import (
 from app.core.db.models import Project
 from app.core.errors import Invalid, PasswordChangeRequired, Refused
 from app.repositories.configuration.config_store import ConfigStore
+from app.repositories.protection import ProtectionStore
 from app.services.access.caller import Caller, resolve_caller
 from app.services.access.directory import AccessDirectory
 from app.services.access.enrich import credentials_for, enrich
@@ -25,11 +28,13 @@ from app.services.access.job_dispatcher import JobDispatcher
 from app.services.access.target import Authorizer, Target
 from app.services.auth.service import AuthService
 from app.services.jobs import JobQueue
+from app.services.protection import enforce_of, stops_enforcing
 from app.services.releases import ReadinessRequests
 from app.services.scopes import ScopesService
 
 ANY_PROJECT = "-"
 DEPLOY_PATH = re.compile(r"^apps/[^/]+/deploy$")
+MANIFEST_PATH = re.compile(r"^apps/[^/]+/manifest$")
 
 
 @dataclass
@@ -128,6 +133,9 @@ class Planner:
                         caller.user.id,
                     )
 
+            if method == "PUT" and MANIFEST_PATH.match(path) and parsed is not None:
+                self._keeps_protection(caller, target, parsed)
+
             job_id = JobDispatcher(JobQueue(self.state.db)).job_for(
                 target.organization, target.app, caller, path, method, parsed
             )
@@ -208,6 +216,31 @@ class Planner:
             validate_safety(parsed.get("safety"))
         except ConfigError as e:
             raise Invalid(str(e)) from e
+
+    def _keeps_protection(self, caller: Caller, target: Target, parsed: dict) -> None:
+        """A platform.toml that stops enforcing branch protection on an app enforced now takes `project.manage`, as the protection route does."""
+        content = parsed.get("content")
+
+        if target.app is None or target.project is None or not isinstance(content, str):
+            return
+
+        try:
+            after = tomllib.loads(content)
+        except tomllib.TOMLDecodeError:
+            return
+
+        with self.state.db.session() as db:
+            default = ProtectionStore(db).default(target.project.organization_id)
+
+        now = enforce_of(ConfigStore(self.state.db).get(target.app.registry_id))
+
+        if not stops_enforcing(now, enforce_of(after), default):
+            return
+
+        ok, why = caller.may(target.project, "project.manage")
+
+        if not ok:
+            raise Refused(403, why)
 
     def _scope_names(self, app: Any) -> list[str]:
         with self.state.db.session() as db:

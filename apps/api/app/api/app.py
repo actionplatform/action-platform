@@ -45,6 +45,7 @@ OPEN_PATHS = {
     "/.well-known/jwks.json",
 }
 SELF_AUTHENTICATED = ("/api/v1/", "/api/auth/")
+CALLER_ONLY = "/api/apps"
 
 
 def build(
@@ -115,13 +116,23 @@ def build(
 
         @app.middleware("http")
         async def _require_token(request: Request, call_next):
+            path = request.url.path
+
             if (
-                request.url.path in OPEN_PATHS
-                or request.url.path.startswith(SELF_AUTHENTICATED)
+                path in OPEN_PATHS
+                or path.startswith(SELF_AUTHENTICATED)
                 or request.method == "OPTIONS"
                 or getattr(request.state, "caller", None) is not None
             ):
                 return await call_next(request)
+
+            if path == CALLER_ONLY or path.startswith(CALLER_ONLY + "/"):
+                return JSONResponse(
+                    status_code=401,
+                    content={
+                        "detail": "this route needs a signed-in caller: call it under /api/v1/projects/{project}/apps/{app}"
+                    },
+                )
 
             header = request.headers.get("authorization", "")
             given = header[7:] if header.lower().startswith("bearer ") else ""

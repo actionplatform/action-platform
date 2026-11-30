@@ -11,6 +11,7 @@ from tests.support import (
     migrated_url,
     plug_ci_server,
     plug_plugins_index,
+    register_app,
     seeded_repo,
 )
 
@@ -75,13 +76,7 @@ class GateCase(TempCase):
     def register(self) -> str:
         from app.core.db.models import App, Project
 
-        res = self.client.post(
-            "/api/apps",
-            json={"url": self.url},
-            headers={"authorization": "Bearer shared"},
-        )
-        assert res.status_code == 201, res.text
-        registry_id = res.json()["id"]
+        registry_id = register_app(self.app, self.url)
         with self.app.state.db.session() as s:
             s.add(
                 Project(id="p1", organization_id=self.org["id"], name="Web", slug="web")
@@ -639,8 +634,8 @@ class AppUnderProjectTest(GateCase):
         self.assertEqual(
             self.client.get(
                 f"/api/apps/{registry_id}", headers={"authorization": "Bearer shared"}
-            ).headers["deprecation"],
-            "true",
+            ).status_code,
+            401,
         )
 
     def test_a_sync_under_the_project_is_queued(self):
@@ -771,3 +766,84 @@ class OrganizationFromProjectTest(GateCase):
         res = self.client.get("/api/v1/teams", headers=self.h(self.every))
 
         self.assertEqual(res.status_code, 400)
+
+
+class LegacyAppsNeedACallerTest(GateCase):
+    ROLES = ("owner", "admin", "maintainer", "deployer", "developer", "viewer")
+
+    def seat(self, role: str) -> None:
+        from app.core.db.models import Member
+
+        if role in ("owner", "admin"):
+            with self.app.state.db.session() as s:
+                s.query(Member).update({"role": role})
+        else:
+            self.team_role(role)
+
+    def without_team(self) -> None:
+        from app.core.db.models import Member, TeamMember
+
+        with self.app.state.db.session() as s:
+            s.query(Member).update({"role": "member"})
+            s.query(TeamMember).filter_by(user_id=self.user_id).delete()
+
+    def direct(self, registry_id: str, headers: dict) -> list[int]:
+        return [
+            self.client.get(f"/api/apps/{registry_id}", headers=headers).status_code,
+            self.client.get(
+                f"/api/apps/{registry_id}/releases", headers=headers
+            ).status_code,
+            self.client.post(
+                f"/api/apps/{registry_id}/deploy",
+                json={"stage": "dev", "dry_run": False},
+                headers=headers,
+            ).status_code,
+            self.client.request(
+                "DELETE", f"/api/apps/{registry_id}", headers=headers
+            ).status_code,
+        ]
+
+    def test_no_role_reaches_an_app_with_the_shared_token_or_off_the_gate(self):
+        registry_id = self.register()
+        shared = {"authorization": "Bearer shared"}
+
+        for role in (*self.ROLES, "member without team"):
+            with self.subTest(role=role):
+                if role == "member without team":
+                    self.without_team()
+                else:
+                    self.seat(role)
+
+                self.assertEqual(self.direct(registry_id, shared), [401] * 4)
+                self.assertEqual(self.direct(registry_id, self.h()), [401] * 4)
+
+        self.assertEqual(
+            [
+                self.client.get("/api/apps", headers=shared).status_code,
+                self.client.post(
+                    "/api/apps", json={"url": self.url}, headers=shared
+                ).status_code,
+            ],
+            [401, 401],
+        )
+
+    def test_through_the_gate_each_role_gets_what_the_model_gives(self):
+        registry_id = self.register()
+
+        for role in self.ROLES:
+            with self.subTest(role=role):
+                self.seat(role)
+                res = self.client.get(
+                    f"/api/v1/projects/p1/apps/{registry_id}", headers=self.h()
+                )
+
+                self.assertEqual(res.status_code, 200, res.text)
+
+        self.without_team()
+
+        self.assertEqual(
+            self.client.get(
+                f"/api/v1/projects/p1/apps/{registry_id}", headers=self.h()
+            ).status_code,
+            404,
+        )

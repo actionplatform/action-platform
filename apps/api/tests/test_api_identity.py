@@ -49,8 +49,6 @@ class ApiIdentityTest(GateCase):
             value=lambda: {"probe": Probe},
         )
 
-    legacy = {"authorization": "Bearer shared"}
-
     def spy(self, module: str, name: str = "ActionPlatform") -> list:
         target = getattr(importlib.import_module(module), name)
         calls: list = []
@@ -77,9 +75,9 @@ class ApiIdentityTest(GateCase):
 
     def test_a_deploy_dry_run_hands_the_target_a_token(self):
         res = self.client.post(
-            f"/api/apps/{self.registry_id}/deploy",
+            f"{BASE}/deploy",
             json={"stage": "dev", "version": "1.2.3", "dry_run": True},
-            headers=self.legacy,
+            headers=self.h(),
         )
 
         self.assertEqual(res.status_code, 200, res.text)
@@ -98,9 +96,7 @@ class ApiIdentityTest(GateCase):
     def test_a_release_preview_is_built_with_an_identity(self):
         calls = self.spy("app.services.releases.service")
 
-        self.client.get(
-            f"/api/apps/{self.registry_id}/next-version", headers=self.legacy
-        )
+        self.client.get(f"{BASE}/next-version", headers=self.h())
 
         self.assertEqual(len(calls), 1)
         self.assert_signs_for_the_app(calls[0])

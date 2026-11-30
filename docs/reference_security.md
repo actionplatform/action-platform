@@ -35,7 +35,7 @@ The web app is a client of the API. Every permission decision is made by the API
 | Lifetime | 90 days; 30 days with the `admin` scope |
 | Scope and reach | `read`, `write`, `release`, `admin`; one organization or all, optionally one project or one app. Never more than the owner's role |
 | Visibility | **Team → Sessions** (the key icon *Connected apps* next to your name) lists each token, the programs seen using it and every browser session, all revocable |
-| Shared API secret | routes outside `/api/v1/` and `/api/auth/` require `Authorization: Bearer <AP_API_TOKEN>`, compared in constant time. The API refuses to start without it unless `AP_ALLOW_UNAUTHENTICATED=1`. Open paths: `/api/version`, `/api/health`, `/docs`, `/redoc`, `/openapi.json`, `/.well-known/openid-configuration`, `/.well-known/jwks.json` |
+| Shared API secret | routes outside `/api/v1/` and `/api/auth/` require `Authorization: Bearer <AP_API_TOKEN>`, compared in constant time; it is not an identity, so `/api/apps/*` refuses it and answers only a caller the `/api/v1` gate identified. The API refuses to start without it unless `AP_ALLOW_UNAUTHENTICATED=1`. Open paths: `/api/version`, `/api/health`, `/docs`, `/redoc`, `/openapi.json`, `/.well-known/openid-configuration`, `/.well-known/jwks.json` |
 
 ## Secrets at rest
 
