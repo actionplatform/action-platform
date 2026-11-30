@@ -5,7 +5,7 @@ Connect an AWS account once, then deploy any web app of the organization to Lamb
 ## Before you start
 
 - A hosted platform with a public HTTPS URL (`AP_PUBLIC_URL`). AWS fetches the platform's signing keys from `https://<platform>/.well-known/jwks.json`.
-- A `web` app in Python, Node, Go, Java, Kotlin or Ruby. Every `web` template of the official repository deploys to Lambda.
+- A `web` app in Python, Node, Go, Java or Kotlin. Every `web` template of the official repository deploys to Lambda except Ruby's: native gems built on the platform's Debian worker need a newer glibc than Lambda's Amazon Linux 2023, so readiness refuses a Ruby app. Deploy Ruby apps with docker.
 - An IAM user or role in the AWS account that may create IAM resources, for the one-time connect step. Not the root account.
 
 ## How it works

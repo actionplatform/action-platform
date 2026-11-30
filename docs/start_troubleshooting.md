@@ -53,7 +53,7 @@ What the platform says when it refuses something, what it means and what to do. 
 
 **Readiness says `template.yaml lacks the PermissionsBoundaryArn or RolePath parameter`** (`template.boundary`) — the app's overlay predates connected accounts. Apply it again: the app's **Settings › Deploy → Deploy target**, or `action-platform cloud set aws/lambda` ([Deploy to AWS Lambda](guide_aws_lambda.md)).
 
-**`sam build` fails with a missing tool (`go`, `mvn`, `bundle`…)** — the workers run on the `action-platform-worker` image, which carries Go, Node, JDK + Maven and Ruby; the `api` image has none of them. A worker started on the api image, or a self-built image without them, cannot build that language; use the published image or add the toolchain ([self-hosting](start_self_hosting.md)).
+**`sam build` fails with a missing tool (`go`, `mvn`…)** — the workers run on the `action-platform-worker` image, which carries Go, Node, JDK + Maven and Ruby; the `api` image has none of them. A worker started on the api image, or a self-built image without them, cannot build that language; use the published image or add the toolchain ([self-hosting](start_self_hosting.md)).
 
 **`no space left on device` on the worker** — clones, SAM build artifacts and images fill the host. `docker system prune` on the machine that runs the worker, and give `/var/lib/docker` room.
 
