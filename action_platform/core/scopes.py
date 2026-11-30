@@ -19,6 +19,7 @@ from action_platform.core.project_types import DEFAULT_SCOPE_KIND, scope_kind_fo
 CRITICALITIES = ("test", "low", "medium", "high", "critical")
 KINDS = ("web", "job", "worker", "static", "library")
 SHAPES = ("candidate", "stable", "hotfix")
+GUARDED = "medium"
 
 DEFAULT_POLICY: dict[str, frozenset[str]] = {
     "test": frozenset(SHAPES),
@@ -47,6 +48,11 @@ def rank(criticality: str) -> int:
         )
 
     return CRITICALITIES.index(criticality)
+
+
+def guarded(criticality: str) -> bool:
+    """Whether a scope of `criticality` is one whose deploys and configuration need the trust of deploying: `medium` or above."""
+    return criticality in CRITICALITIES and rank(criticality) >= rank(GUARDED)
 
 
 def shape_of(version: str, branch: str | None = None) -> str:

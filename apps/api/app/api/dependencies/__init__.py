@@ -3,6 +3,7 @@
 from app.api.dependencies.access import (
     allowed,
     get_caller,
+    guarded,
     legacy_surface,
     manageable,
     org_of,
@@ -159,6 +160,7 @@ __all__ = [
     "get_queue",
     "get_releases",
     "get_state_signer",
+    "guarded",
     "host_row",
     "legacy_surface",
     "manageable",

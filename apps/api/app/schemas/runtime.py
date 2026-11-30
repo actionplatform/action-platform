@@ -32,6 +32,7 @@ class RuntimeView(BaseModel):
     status: RuntimeState
     options: list[RuntimeOption] | None = None
     targets: list[RuntimeTarget]
+    guarded_targets: list[str]
 
 
 class RuntimeChange(BaseModel):

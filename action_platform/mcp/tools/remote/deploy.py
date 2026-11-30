@@ -73,7 +73,7 @@ def register(mcp: Any, remote: Remote) -> None:
         criticality: Criticality | None = None,
         kind: ScopeKind | None = None,
     ) -> schemas.Scopes:
-        """Change a scope's criticality or kind; what is not given stays. Needs app.configure. Raising the criticality narrows what the scope takes (medium and above refuse candidates). Show the change and ask first."""
+        """Change a scope's criticality or kind; what is not given stays. Changing the criticality needs project.manage, the kind alone app.release. Raising the criticality narrows what the scope takes (medium and above refuse candidates). Show the change and ask first."""
         project, app = app_in_project(remote, id)
         organization = org_of(project)
         current = next(
@@ -102,7 +102,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(mcp, annotations=DESTRUCTIVE)
     def delete_scope(id: AppId, name: ScopeName) -> schemas.Scopes:
-        """Delete a scope, so deploy no longer accepts it; refused while a deploy to it is running. Needs app.configure. Ask first."""
+        """Delete a scope, so deploy no longer accepts it; refused while a deploy to it is running. Needs project.manage. Ask first."""
         project, app = app_in_project(remote, id)
 
         return remote.delete_scope(project.id, app.id, name, org_of(project))
@@ -169,7 +169,7 @@ def register(mcp: Any, remote: Remote) -> None:
             Field(description="Default: the kind of the app's project type"),
         ] = None,
     ) -> schemas.Scopes:
-        """Create a scope for the app. Show the user what will exist before calling."""
+        """Create a scope for the app (needs project.manage). Show the user what will exist before calling."""
         project, app = app_in_project(remote, id)
         body = {"name": name, "criticality": criticality}
 
