@@ -652,12 +652,34 @@ class ApprovalRequests:
         if reason is not None:
             return "cancelled", f"{reason}; ask again"
 
+        frozen = self._frozen(store, app, row)
+
+        if frozen is not None:
+            return "cancelled", frozen
+
         if (before.get("readiness") or {}).get("verdict") == "pending" and after[
             "readiness"
         ]["verdict"] != "pending":
             store.update_snapshot(row, {**before, "readiness": after["readiness"]})
 
         return None, None
+
+    @staticmethod
+    def _frozen(store: RequestStore, app: App, row: ApprovalRequest) -> str | None:
+        """Why a deploy request can no longer ship: a freeze holds its scope now and the release is no hotfix; None otherwise."""
+        freezes = FreezesService(store.db)
+
+        if not row.criticality or freezes.is_hotfix(app, row.version):
+            return None
+
+        hold = freezes.hold(app, row.organization_id, row.criticality)
+
+        if hold is None:
+            return None
+
+        check = hold.check(row.scope or "")
+
+        return f"{check.id}: {check.detail}; only a hotfix release ships during a freeze, ask again once it lifts"
 
     def decide(
         self,

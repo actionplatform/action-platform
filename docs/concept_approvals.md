@@ -49,6 +49,7 @@ flowchart LR
 - The deployment uses the existing `approval` step and waits in `awaiting_approval`, for targets the platform runs and for those it dispatches to a pipeline (`run_by = "jenkins"` with `observe = false`, `run_by = "github_actions"`): the pipeline is not started before the approval.
 - The request keeps what the approvers see: the release's tag and commit, the newest release of its component, the newest commit of the app's branch, the readiness verdict and checks for the scope, the version live there, the deploy's dry run and its deployments. On approval the deploy runs exactly that, with `dry_run=false`.
 - A new release, a new commit on the app's branch, or a readiness verdict other than the one shown **cancels** the request: the deployment is aborted and the requester asks again. A readiness still being checked when the request opened is filled in when it finishes, without cancelling.
+- A freeze that starts holding the scope cancels the request of a release that is no hotfix, and its deployment is aborted.
 - A request expires when nobody decided it in time; its deployment is aborted.
 - `promote` on a deployment waiting for a request approves the request with the same rules; `abort` cancels it.
 
