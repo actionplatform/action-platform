@@ -11,6 +11,8 @@ from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.context import PullRequestReview, PullRequestRow
 from app.core.db.models import PullRequest
+from app.repositories.pagination import paginate
+from app.schemas.common import Page
 
 
 class PullRequestStore:
@@ -81,25 +83,17 @@ class PullRequestStore:
 
         self.db.flush()
 
-    def page(self, app_id: str, offset: int, limit: int) -> list[PullRequest]:
-        return list(
-            self.db.scalars(
-                select(PullRequest)
-                .where(PullRequest.app_id == app_id)
-                .order_by(PullRequest.updated_at.desc())
-                .offset(offset)
-                .limit(limit)
-            )
-        )
+    def page(
+        self, app_id: str, page: int, per: int, head: str | None = None
+    ) -> Page[PullRequest]:
+        """The app's pull requests, most recently updated first; only those from `head` when given."""
+        stmt = select(PullRequest).where(PullRequest.app_id == app_id)
 
-    def count(self, app_id: str) -> int:
-        return int(
-            self.db.scalar(
-                select(func.count())
-                .select_from(PullRequest)
-                .where(PullRequest.app_id == app_id)
-            )
-            or 0
+        if head is not None:
+            stmt = stmt.where(PullRequest.head == head)
+
+        return paginate(
+            self.db, stmt.order_by(PullRequest.updated_at.desc()), page, per
         )
 
     def newest_first(self, app_id: str) -> list[PullRequest]:

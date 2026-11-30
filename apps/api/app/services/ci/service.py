@@ -4,18 +4,15 @@ from __future__ import annotations
 
 import contextlib
 
-from sqlalchemy import func, select
-
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.exception import ProviderError
 from action_platform.providers.ci import build_ci_runner, embedded_ci_kind
 from app.core.auth.crypto import Sealer
 from app.core.db import DbSession
 from app.core.db.database import Sessions, within
-from app.core.db.models import App, CiRun
+from app.core.db.models import App
 from app.repositories.ci import CiRunStore
 from app.schemas.ci import CiLink, CiRunRow, CiRuns
-from app.schemas.common import page_bounds
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.workspace.app_context import AppContext
 
@@ -72,19 +69,19 @@ class CiService:
         page: int,
         per: int,
         error: str | None = None,
+        branch: str | None = None,
     ) -> CiRuns:
-        page, per, offset = page_bounds(page, per)
+        found = CiRunStore(self.db).page(app.id, page, per, branch)
 
         return CiRuns(
             link=self.link(organization_id, app),
             runs=[
-                CiRunRow.model_validate(r, from_attributes=True)
-                for r in self.runs(app.id, per, offset)
+                CiRunRow.model_validate(r, from_attributes=True) for r in found.items
             ],
             error=error,
-            total=self.count(app.id),
-            page=page,
-            per=per,
+            total=found.total,
+            page=found.page,
+            per=found.per,
         )
 
     def kind_of(self, organization_id: str, app: App) -> str:
@@ -132,25 +129,6 @@ class CiService:
 
     def sync_runs(self, organization_id: str, app: App, repo: str) -> int:
         return sync_runs(within(self.db), self.sealer, organization_id, app, repo)
-
-    def runs(self, app_id: str, limit: int = LIMIT, offset: int = 0) -> list[CiRun]:
-        return list(
-            self.db.scalars(
-                select(CiRun)
-                .where(CiRun.app_id == app_id)
-                .order_by(CiRun.number.desc())
-                .offset(offset)
-                .limit(limit)
-            )
-        )
-
-    def count(self, app_id: str) -> int:
-        return int(
-            self.db.scalar(
-                select(func.count()).select_from(CiRun).where(CiRun.app_id == app_id)
-            )
-            or 0
-        )
 
 
 def sync_runs(
