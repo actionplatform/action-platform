@@ -20,6 +20,7 @@ from app.core.access.rules import (
 )
 from app.core.db.models import Project
 from app.core.errors import Frozen, Invalid, PasswordChangeRequired, Refused
+from app.core.shared import people
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.protection import ProtectionStore
 from app.services.access.caller import Caller, resolve_caller
@@ -27,10 +28,11 @@ from app.services.access.directory import AccessDirectory
 from app.services.access.enrich import credentials_for, enrich
 from app.services.access.job_dispatcher import JobDispatcher
 from app.services.access.target import Authorizer, Target
+from app.services.approvals import ApprovalRequests, Requester, Requirement
 from app.services.auth.service import AuthService
 from app.services.configuration import ConfigGuard
 from app.services.deploy_targets import guarded_changes
-from app.services.freezes import FreezesService, held_for_approval
+from app.services.freezes import FreezesService
 from app.services.jobs import JobQueue
 from app.services.protection import enforce_of, stops_enforcing
 from app.services.releases import ReadinessRequests
@@ -57,8 +59,9 @@ class Plan:
 
 
 class Queued(Exception):
-    def __init__(self, job_id: str) -> None:
+    def __init__(self, job_id: str, approval: str | None = None) -> None:
         self.job_id = job_id
+        self.approval = approval
 
 
 class Planner:
@@ -146,6 +149,12 @@ class Planner:
                         caller.user.id,
                     )
 
+            need = (
+                self._approval(target, parsed)
+                if method == "POST" and DEPLOY_PATH.match(path) and parsed is not None
+                else None
+            )
+
             if method == "PUT" and MANIFEST_PATH.match(path) and parsed is not None:
                 self._keeps_protection(caller, target, parsed)
                 self._keeps_production(caller, target, parsed)
@@ -164,7 +173,12 @@ class Planner:
             )
 
             if job_id is not None:
-                raise Queued(job_id)
+                raise Queued(
+                    job_id,
+                    self._request(caller, target, parsed or {}, need, job_id)
+                    if need is not None
+                    else None,
+                )
 
             if parsed is not None:
                 parsed = enrich(
@@ -346,7 +360,7 @@ class Planner:
         parsed["reason"] = reason[:MAX_REASON]
 
     def _frozen(self, target: Target, parsed: dict) -> None:
-        """A deploy to a scope a freeze holds now fails the `scope.freeze` readiness check (409, code `frozen`), forced or not; a hotfix release passes and waits for an approval."""
+        """A deploy to a scope a freeze holds now fails the `scope.freeze` readiness check (409, code `frozen`), forced or not; a hotfix release passes, and `_approval` makes it wait for one."""
         if target.app is None or target.organization is None:
             return
 
@@ -363,8 +377,6 @@ class Planner:
             hotfix = freezes.is_hotfix(target.app, parsed.get("version"))
 
         if hotfix:
-            parsed["safety"] = held_for_approval(parsed.get("safety"))
-
             return
 
         check = hold.check(stage)
@@ -375,6 +387,71 @@ class Planner:
         raise Frozen(
             f"{parsed.get('version') or 'this release'} is not deployable to {stage} — {check.id}: {check.detail}. {check.fix}.{forced}"
         )
+
+    def _approval(self, target: Target, parsed: dict) -> Requirement | None:
+        """Whether a deploy waits for an approval, decided by the scope's policy, a freeze that lets only a hotfix through, or the request; when it does its safety gets the approval step, whatever the request sent."""
+        if (
+            parsed.get("dry_run") is not False
+            or target.app is None
+            or target.organization is None
+        ):
+            return None
+
+        with self.state.db.session() as db:
+            scope = ScopesService(db, ConfigStore(self.state.db)).get(
+                target.app, parsed["stage"]
+            )
+            need = self._requests().requirement(
+                db,
+                target.app,
+                target.organization.id,
+                parsed["stage"],
+                scope.criticality,
+                parsed.get("version"),
+                parsed.get("safety"),
+            )
+
+        if need is not None:
+            parsed["safety"] = need.safety
+
+        return need
+
+    def _request(
+        self,
+        caller: Caller,
+        target: Target,
+        parsed: dict,
+        need: Requirement,
+        job_id: str,
+    ) -> str | None:
+        """The approval request of a deploy job just queued, made by the caller — an agent session counts as the person who owns it."""
+        if target.app is None or target.organization is None:
+            return None
+
+        with self.state.db.session() as db:
+            return (
+                self._requests()
+                .open(
+                    db,
+                    need,
+                    target.app,
+                    target.organization.id,
+                    parsed["stage"],
+                    parsed.get("version"),
+                    job_id,
+                    Requester(
+                        caller.user.id,
+                        people.label(caller.user),
+                        caller.client or ("token" if caller.token_id else "web"),
+                        caller.token_id is not None,
+                    ),
+                    parsed,
+                )
+                .id
+            )
+
+    def _requests(self) -> ApprovalRequests:
+        return ApprovalRequests(self.state.db, JobQueue(self.state.db))
 
     def _guarded(self, app: Any, stage: str) -> bool:
         with self.state.db.session() as db:

@@ -74,6 +74,14 @@ class AccessGate:
                     "job": e.job_id,
                     "status": "queued",
                     "poll": f"/api/v1/jobs/{e.job_id}",
+                    **(
+                        {
+                            "approval": e.approval,
+                            "message": f"waiting for approval: {e.approval}",
+                        }
+                        if e.approval
+                        else {}
+                    ),
                 },
                 DEPRECATION if legacy else [],
             )

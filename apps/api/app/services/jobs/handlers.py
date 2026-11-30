@@ -45,6 +45,7 @@ from app.services.activity.back_merge import BackMergeService, BackMergeWatch
 from app.services.ai import AiTasks
 from app.services.ai_fix import AiFix
 from app.services.ai_fix.watch import AiFixWatch
+from app.services.approvals import ApprovalRequests, Requester
 from app.services.ci import sync_runs
 from app.services.configuration.change_flow import ChangeFlow
 from app.services.configuration.change_runs import ChangeRunWatch
@@ -557,6 +558,9 @@ class JobHandlers:
         credentials = self._host_credentials(ctx)
         service = self._deploy_service(ctx, request.stage, credentials)
 
+        if not request.dry_run:
+            request = self._held(ctx, payload, request)
+
         if not request.dry_run and stepped(request.strategy, request.safety):
             return self._rollout(ctx, payload, request, service, credentials)
 
@@ -587,6 +591,81 @@ class JobHandlers:
 
         return results
 
+    def _held(
+        self, ctx: JobContext, payload: dict[str, Any], request: DeployRequest
+    ) -> DeployRequest:
+        """The deploy with the approval step its scope's policy asks for, whatever path queued it; a deploy that waits without a request (queued by a change run, say) gets one, made by whoever queued it."""
+        if ctx.app is None or ctx.organization is None or not request.stage:
+            return request
+
+        approvals = ApprovalRequests(self.database, JobQueue(self.database))
+
+        with self.database.session() as db:
+            app = row_of(db, App, ctx.app.id)
+            criticality = (
+                ScopesService(db, self.configs).get(app, request.stage).criticality
+            )
+            need = approvals.requirement(
+                db,
+                app,
+                ctx.organization.id,
+                request.stage,
+                criticality,
+                request.version,
+                request.safety,
+            )
+
+            if need is None:
+                return request
+
+            if (
+                payload.get("job_id")
+                and approvals.for_deployment(payload["job_id"]) is None
+            ):
+                user = payload.get("user_id")
+                approvals.open(
+                    db,
+                    need,
+                    app,
+                    ctx.organization.id,
+                    request.stage,
+                    request.version,
+                    payload["job_id"],
+                    Requester(
+                        user or None,
+                        DeploymentRecords(db, self.sealer).actor_name(user),
+                        "platform",
+                        False,
+                    ),
+                    dict(ctx.body),
+                )
+
+        return request.model_copy(update={"safety": need.safety})
+
+    def _opened(
+        self,
+        ctx: JobContext,
+        payload: dict[str, Any],
+        request: DeployRequest,
+        service: DeploymentsService,
+        version: str,
+    ) -> None:
+        """The dry run an approver is shown, kept on the deploy's approval request, which opens with it."""
+        approvals = ApprovalRequests(self.database, JobQueue(self.database))
+
+        if approvals.for_deployment(payload.get("job_id")) is None:
+            return
+
+        try:
+            shown: Any = service.deploy(
+                ctx.registry_id,
+                request.model_copy(update={"dry_run": True, "version": version}),
+            )
+        except ActionPlatformError as e:
+            shown = {"ok": False, "error": str(e)}
+
+        approvals.attach(payload.get("job_id"), version, shown)
+
     def _rollout(
         self,
         ctx: JobContext,
@@ -609,6 +688,9 @@ class JobHandlers:
                 plans = service.plans(ctx.registry_id, request)
             except ActionPlatformError as e:
                 self._record_deploy_failure(ctx, payload, recorded, started, str(e))
+                ApprovalRequests(self.database, JobQueue(self.database)).fail(
+                    payload.get("job_id"), f"the deploy could not start: {e}"
+                )
 
                 raise
 
@@ -648,6 +730,9 @@ class JobHandlers:
             "app_id": payload.get("app_id"),
             "user_id": payload.get("user_id"),
         }
+        with auth.git_auth(credentials):
+            self._opened(ctx, payload, request, service, version)
+
         rollout = Rollout(self.database, JobQueue(self.database))
         started_rows = []
 
@@ -662,7 +747,20 @@ class JobHandlers:
                 {"id": rows[target], "target": target, "steps": len(steps)}
             )
 
-        return {"strategy": chosen.id, "version": version, "deployments": started_rows}
+        approval = ApprovalRequests(
+            self.database, JobQueue(self.database)
+        ).for_deployment(payload.get("job_id"))
+
+        return {
+            "strategy": chosen.id,
+            "version": version,
+            "deployments": started_rows,
+            **(
+                {"approval": approval, "message": f"waiting for approval: {approval}"}
+                if approval
+                else {}
+            ),
+        }
 
     def deploy_step(self, payload: dict[str, Any]) -> Any:
         """The current step of one deployment run step by step; it queues the next one itself."""
