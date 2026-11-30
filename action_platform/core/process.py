@@ -1,4 +1,4 @@
-"""Running a command whose output someone may be following: stdout and stderr merged, every line emitted to the log sink as it arrives, the tail kept for the error."""
+"""Running a command whose output someone may be following: stdout and stderr merged, every line emitted to the log sink as it arrives, the error excerpt kept."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from pathlib import Path
 from action_platform.runtime.logging import emit
 
 TAIL = 60
+EXCERPT = 450
 
 
 @dataclass
@@ -28,6 +29,33 @@ def resolve(args: list[str]) -> list[str]:
     found = shutil.which(args[0]) if args else None
 
     return [found, *args[1:]] if found else list(args)
+
+
+def excerpt(lines: list[str], limit: int = EXCERPT) -> str:
+    """The error part of a command's output: blank lines dropped, a line repeated by the tool kept once (its last place), then whole lines from the end while they fit in `limit` characters. A single line longer than `limit` is cut at a word with an ellipsis."""
+    seen: set[str] = set()
+    unique: list[str] = []
+
+    for line in reversed([x.rstrip() for x in lines if x.strip()]):
+        if line not in seen:
+            seen.add(line)
+            unique.append(line)
+
+    kept: list[str] = []
+    size = 0
+
+    for line in unique:
+        size += len(line) + (1 if kept else 0)
+
+        if size > limit:
+            break
+
+        kept.append(line)
+
+    if not kept and unique:
+        kept.append(unique[0][: limit - 1].rsplit(" ", 1)[0] + "…")
+
+    return "\n".join(reversed(kept))
 
 
 def stream(
@@ -59,7 +87,7 @@ def stream(
     process.stdout.close()
     code = process.wait()
 
-    return Completed(code, "\n".join(last))
+    return Completed(code, excerpt(list(last)))
 
 
 def _shown(arg: str) -> str:
