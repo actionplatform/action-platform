@@ -14,6 +14,7 @@ from action_platform.abc.plugin import ConnectionCheck, Plugin, Surface
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.wiring import wired
 from action_platform.plugins.options import FileOptions, Options
+from action_platform.plugins.scope import ScopedOptions
 from action_platform.plugins.state import PluginState
 from action_platform.runtime.logging import attach, logger
 
@@ -273,7 +274,7 @@ class Plugins:
         decorator = getattr(self, "_decorator", None)
         surface = Surface(
             core=Slots(row.slug),
-            options=self.options_for(row.slug),
+            options=ScopedOptions(row.slug, self.options_for),
             mcp=PluginTools(mcp, row.slug, self, decorator)
             if mcp is not None and decorator is not None
             else None,

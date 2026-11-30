@@ -7,10 +7,11 @@ An option the plugin declares with kind `secret` is sealed at rest (`{"$sealed":
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
-from action_platform.plugins import Credential, Options, registry
+from action_platform.plugins import Credential, Options, current_organization, registry
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
 from app.repositories.base import HOST_KINDS
@@ -198,3 +199,10 @@ class DbOptions(Options):
         secrets = secret_keys(self.slug)
 
         return sorted(key for key in self._merged() if key in secrets)
+
+
+def organization_options(
+    database: Database, sealer: Sealer | None
+) -> Callable[[str], Options]:
+    """The store a plugin reads inside a job: the options of the organization the job acts for, secrets opened with `sealer`; the platform's own outside one."""
+    return lambda slug: DbOptions(database, slug, current_organization(), sealer)

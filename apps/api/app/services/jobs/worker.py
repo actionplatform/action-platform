@@ -14,7 +14,7 @@ from datetime import timedelta
 from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
-from action_platform.plugins import registry as plugin_registry
+from action_platform.plugins import acting_for, registry as plugin_registry
 from action_platform.runtime import dispatch
 from action_platform.runtime.settings import settings
 from app.core.auth.crypto import Sealer
@@ -113,7 +113,7 @@ class Worker:
                 InvitationSender.from_env(os.environ, settings.api.public_url),
             )
         )
-        plugin_registry.use_options(lambda slug: plugins.DbOptions(database, slug))
+        plugin_registry.use_options(plugins.organization_options(database, self.sealer))
 
     def run(
         self,
@@ -441,7 +441,12 @@ class Worker:
 
         journal = JobJournal(self.database, job.id, self.stopping, self.following)
 
-        with self.logs.record(job.id), self.holding(job.id), dispatch.journal(journal):
+        with (
+            self.logs.record(job.id),
+            self.holding(job.id),
+            dispatch.journal(journal),
+            acting_for(job.organization_id or ""),
+        ):
             log.info("job %s %s starts (attempt %s)", job.kind, job.id, job.attempts)
 
             try:

@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 
 @dataclass
 class Surface:
-    """What a plugin registers on: the MCP server (tools come out as `<slug>_<name>`), the Typer app, the core's wiring where a slot can be replaced with a subclass, and `options` — the plugin's own key/value store, a file on a machine and a table on the hosted platform. `mcp` and `cli` are None in a process that has no such surface."""
+    """What a plugin registers on: the MCP server (tools come out as `<slug>_<name>`), the Typer app, the core's wiring where a slot can be replaced with a subclass, and `options` — the plugin's own key/value store, a file on a machine and a table on the hosted platform, where it reads the organization the running job acts for. `mcp` and `cli` are None in a process that has no such surface."""
 
     core: "Wiring"
     options: "Options"

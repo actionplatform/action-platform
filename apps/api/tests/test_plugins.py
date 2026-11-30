@@ -283,6 +283,36 @@ class PluginSecretsTest(GateCase):
 
         self.assertEqual(env["AP_VAULT_API_KEY"], "tok-123")
 
+    def test_inside_a_job_a_plugin_reads_its_organizations_options_opened(self):
+        from action_platform.plugins import acting_for
+        from app.services.integrations.plugins import DbOptions
+
+        DbOptions(
+            self.app.state.db, "vault", self.org["id"], self.app.state.sealer
+        ).set("api_key", "tok-123")
+
+        self.assertIsNone(registry.installed().options_for("vault").get("api_key"))
+
+        with acting_for(self.org["id"]):
+            options = registry.installed().options_for("vault")
+
+            self.assertEqual(options.get("api_key"), "tok-123")
+
+    def test_the_worker_opens_the_organizations_secrets(self):
+        from action_platform.plugins import acting_for
+        from app.services.integrations.plugins import DbOptions
+        from app.services.jobs.worker import Worker
+
+        DbOptions(
+            self.app.state.db, "vault", self.org["id"], self.app.state.sealer
+        ).set("api_key", "tok-123")
+        Worker(self.app.state.db, self.app.state.secrets, "test")
+
+        with acting_for(self.org["id"]):
+            options = registry.installed().options_for("vault")
+
+            self.assertEqual(options.all(), {"api_key": "tok-123"})
+
     def test_secrets_stored_in_plain_text_are_sealed_at_start(self):
         from app.core.db.models import PluginOption
         from app.services.integrations.plugins import reseal

@@ -1,12 +1,11 @@
 """The CI servers plugins bring, read through the CIRunner contract: which runner a machine is connected to, and the plain answers the `ci_*` tools and `action-platform ci` commands give — the same ones a plugin's own tools hand back.
 
-A server runner is built from three settings, read from the process environment (`AP_<KIND>_URL`, `AP_<KIND>_USER`, `AP_<KIND>_TOKEN`) and then the options of the plugin that registers it (`url`, `user`, `token`).
+A server runner is built from three settings, read from the process environment on a machine (`AP_<KIND>_URL`, `AP_<KIND>_USER`, `AP_<KIND>_TOKEN`) and then the options of the plugin that registers it (`url`, `user`, `token`) — on the hosted platform from the organization's options alone.
 """
 
 from __future__ import annotations
 
 import dataclasses
-import os
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
@@ -14,6 +13,7 @@ from typing import Any
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.exception import ConfigError, ProviderError
 from action_platform.core.security.redact import redact
+from action_platform.plugins.environment import hosted, machine_env
 from action_platform.plugins.options import FileOptions, Options
 from action_platform.providers.ci.factory import CI_RUNNERS, build_ci_runner, ci_kinds
 
@@ -26,12 +26,20 @@ def server_kinds() -> tuple[str, ...]:
 
 
 def setting(kind: str, key: str, options: Options | None = None) -> str | None:
-    found = os.environ.get(f"AP_{kind}_{key}".upper().replace("-", "_"))
+    found = machine_env().get(f"AP_{kind}_{key}".upper().replace("-", "_"))
 
     if not found:
-        found = (options or FileOptions(kind)).get(key)
+        found = stored(kind, options).get(key)
 
     return str(found) if found else None
+
+
+def stored(kind: str, options: Options | None) -> Options | dict[str, Any]:
+    """The options a setting falls back on: the ones handed over, else the plugin's file on a machine and nothing on the hosted platform."""
+    if options is not None:
+        return options
+
+    return {} if hosted() else FileOptions(kind)
 
 
 def runner(kind: str = "", options: Options | None = None) -> CIRunner:

@@ -13,6 +13,8 @@ from action_platform.abc.ci_runner import CIRunner, LogChunk, QueueItem
 from action_platform.cli.commands import ci as ci_cmd
 from action_platform.core.context import Cause, Change, Run
 from action_platform.core.exception import ConfigError, ProviderError
+from action_platform.core.security import destination
+from action_platform.core.security.destination import NetworkPolicy
 from action_platform.plugins import ci
 from action_platform.plugins.options import FileOptions
 from tests.mcp.support import HAS_MCP, McpCase
@@ -95,6 +97,30 @@ class Runner(unittest.TestCase):
             self.assertRaisesRegex(ConfigError, "AP_ACME_CI_URL"),
         ):
             ci.runner("acme_ci", options)
+
+    def test_the_platform_ignores_its_own_environment(self):
+        options = FileOptions("acme_ci", Path(self.tmp.name))
+        options.set("url", "https://from-organization")
+
+        with (
+            mock.patch.object(destination, "POLICY", [NetworkPolicy(enforce=True)]),
+            mock.patch.dict("os.environ", ENV),
+        ):
+            runner = ci.runner("acme_ci", options)
+
+        self.assertEqual(
+            (runner.base_url, runner.token), ("https://from-organization", None)
+        )
+
+    def test_the_platform_never_falls_back_on_the_options_file(self):
+        with (
+            mock.patch.object(destination, "POLICY", [NetworkPolicy(enforce=True)]),
+            mock.patch.object(ci, "FileOptions") as file_options,
+            self.assertRaisesRegex(ConfigError, "AP_ACME_CI_URL"),
+        ):
+            ci.runner("acme_ci")
+
+        file_options.assert_not_called()
 
     def test_no_server_installed_says_so(self):
         with (
