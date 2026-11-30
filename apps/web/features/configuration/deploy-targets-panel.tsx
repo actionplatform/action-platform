@@ -1,6 +1,6 @@
 "use client";
 
-import { Cloud, MoreHorizontal, Package, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { ArrowRightLeft, Cloud, MoreHorizontal, Package, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,7 @@ import { removeDeployTarget } from "./actions";
 import { ChangeRunDialog } from "./change-run-dialog";
 import type { ChangeFlow } from "./change-runs";
 import { DeployTargetDialog } from "./deploy-target-dialog";
+import { MigrateNameDialog } from "./migrate-name-dialog";
 import { kindOf, OVERLAY_LABEL, overlaps, runnerLabel, scopesLabel } from "./deploy-targets";
 
 type Props = { projectId: string; appId: string; data: DeployTargetList; can: boolean; grants: Grants; flow: ChangeFlow };
@@ -26,6 +27,7 @@ export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }
   const [editing, setEditing] = useState<DeployTargetRow | "new" | null>(null);
   const [removing, setRemoving] = useState<DeployTargetRow | null>(null);
   const [applying, setApplying] = useState<DeployTargetRow | null>(null);
+  const [migrating, setMigrating] = useState<DeployTargetRow | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [held, setHeld] = useState<Held | null>(null);
@@ -57,6 +59,9 @@ export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }
             {data.targets.map((t) => {
               const kind = kindOf(data, t.kind);
               const overlay = OVERLAY_LABEL[t.overlay];
+              const legacy = t.legacy_names ?? [];
+              const edit = can && (release || !t.guarded);
+              const migrate = release && legacy.length > 0 ? [{ label: "Migrate name", icon: <ArrowRightLeft className="size-4" strokeWidth={1.75} />, onSelect: () => setMigrating(t) }] : [];
               return (
                 <li key={t.name} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 text-sm">
                   <div className="flex min-w-0 flex-1 basis-56 items-center gap-2.5">
@@ -68,16 +73,19 @@ export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }
                   </div>
                   <div className="basis-40 text-[13px]"><span className="block text-xs text-secondary">Scopes</span>{scopesLabel(t.stages)}</div>
                   <div className="basis-48 text-[13px]"><span className="block text-xs text-secondary">Runs on</span>{runnerLabel(t)}</div>
-                  <div className="basis-36"><Badge tone={overlay.tone}>{overlay.label}</Badge></div>
-                  {can && (release || !t.guarded) && (
+                  <div className="flex basis-36 flex-wrap gap-1.5">
+                    <Badge tone={overlay.tone}>{overlay.label}</Badge>
+                    {legacy.length > 0 && <Badge tone="warning">{`Old name in ${legacy.join(", ")}`}</Badge>}
+                  </div>
+                  {(edit || migrate.length > 0) && (
                     <Menu
                       label={`Actions for ${t.name}`}
                       trigger={({ toggle, id }) => <Button size="sm" variant="ghost" aria-label={`Actions for ${t.name}`} aria-haspopup="menu" aria-controls={id} onClick={toggle}><MoreHorizontal className="size-4" strokeWidth={1.75} /></Button>}
                       items={[
-                        { label: "Edit", icon: <Pencil className="size-4" strokeWidth={1.75} />, onSelect: () => setEditing(t) },
-                        ...(t.overlay === "missing" ? [{ label: "Apply overlay", icon: <Upload className="size-4" strokeWidth={1.75} />, onSelect: () => setApplying(t) }] : []),
-                        "separator" as const,
-                        { label: "Remove", danger: true, icon: <Trash2 className="size-4" strokeWidth={1.75} />, onSelect: () => setRemoving(t) },
+                        ...(edit ? [{ label: "Edit", icon: <Pencil className="size-4" strokeWidth={1.75} />, onSelect: () => setEditing(t) }] : []),
+                        ...(edit && t.overlay === "missing" ? [{ label: "Apply overlay", icon: <Upload className="size-4" strokeWidth={1.75} />, onSelect: () => setApplying(t) }] : []),
+                        ...migrate,
+                        ...(edit ? ["separator" as const, { label: "Remove", danger: true, icon: <Trash2 className="size-4" strokeWidth={1.75} />, onSelect: () => setRemoving(t) }] : []),
                       ]}
                     />
                   )}
@@ -107,6 +115,7 @@ export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }
           onSaved={(next) => { setEditing(null); setError(null); setHeld(next); router.refresh(); }}
         />
       )}
+      {migrating && <MigrateNameDialog open onClose={() => setMigrating(null)} projectId={projectId} appId={appId} target={migrating} />}
       {applying && <ChangeRunDialog open onClose={() => setApplying(null)} projectId={projectId} appId={appId} can={grants} overlay={applying.name} defaultMode={flow.defaultMode} scopes={flow.scopes} />}
       <ConfirmDialog
         open={!!removing}

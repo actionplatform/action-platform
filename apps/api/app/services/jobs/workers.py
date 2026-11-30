@@ -16,6 +16,7 @@ NO_WORKER_AFTER = timedelta(minutes=2)
 DEPLOY_KINDS = (
     "deploy",
     "deploy_step",
+    "migrate_name",
     "readiness",
     "destroy",
     "destroy_project",

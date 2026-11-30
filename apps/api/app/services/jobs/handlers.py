@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import asdict
 from typing import Any
 
 from action_platform.abc.ci_runner import CIRunner
@@ -70,6 +71,8 @@ from app.services.deployments import (
     DeployEnv,
     DeploymentRecords,
     DeploymentsService,
+    MigrationRun,
+    NameMigration,
     Rollout,
     stepped,
     sync_observed,
@@ -980,13 +983,17 @@ class JobHandlers:
             }
 
     def _deploy_service(
-        self, ctx: JobContext, stage: str | None, credentials: Any
+        self,
+        ctx: JobContext,
+        stage: str | None,
+        credentials: Any,
+        prefix: str | None = None,
     ) -> DeploymentsService:
         identity = AppIdentity(self.database, self.sealer, settings.api.public_url)
 
         return DeploymentsService(
             self.registry,
-            identity=identity.minter(ctx.organization, ctx.app, stage),
+            identity=identity.minter(ctx.organization, ctx.app, stage, prefix),
             **self._deploy_env(ctx.organization, ctx.app),
             credentials=credentials,
             ci=self._ci_runners(ctx),
@@ -1201,6 +1208,34 @@ class JobHandlers:
                 else {}
             ),
         }
+
+    def migrate_name(self, payload: dict[str, Any]) -> Any:
+        """Migrate name of one scope: its AWS targets deployed, checked and recorded under the app's own prefix, without the project, then the old resources deleted."""
+        ctx = self.context(payload)
+        app, organization = ctx.require_app(), ctx.require_organization()
+        scope = str(ctx.body.get("stage") or "")
+        credentials = self._host_credentials(ctx)
+        migration = NameMigration(
+            self.database,
+            self.sealer,
+            self.configs,
+            lambda prefix: self._deploy_service(ctx, scope, credentials, prefix),
+        )
+
+        with self.database.session() as db:
+            actor = DeploymentRecords(db, self.sealer).actor_name(
+                payload.get("user_id")
+            )
+
+        with auth.git_auth(credentials):
+            move = migration.run(
+                app,
+                organization.slug,
+                scope,
+                MigrationRun(payload["job_id"], actor, now()),
+            )
+
+        return asdict(move)
 
     def deploy_step(self, payload: dict[str, Any]) -> Any:
         """The current step of one deployment run step by step; it queues the next one itself."""
@@ -1542,6 +1577,7 @@ register(Kind.DEPLOY, lambda s: JobHandlers.of(s).deploy, locks=(DEPLOY,))
 register(Kind.MERGE, lambda s: JobHandlers.of(s).merge)
 register(Kind.PUSH, lambda s: JobHandlers.of(s).push)
 register(Kind.DEPLOY_STEP, lambda s: JobHandlers.of(s).deploy_step, locks=(DEPLOY,))
+register(Kind.MIGRATE_NAME, lambda s: JobHandlers.of(s).migrate_name, locks=(DEPLOY,))
 register(Kind.DESTROY, lambda s: JobHandlers.of(s).destroy, locks=(WORKSPACE,))
 register(Kind.DESTROY_PROJECT, lambda s: JobHandlers.of(s).destroy_project)
 register(Kind.IMPORT, lambda s: JobHandlers.of(s).import_activity)

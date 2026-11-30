@@ -1935,6 +1935,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets/{name}/migrate-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["migrate_name_api_v1_projects__project_id__apps__app_id__deploy_targets__name__migrate_name_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets/{name}/overlay": {
         parameters: {
             query?: never;
@@ -5035,6 +5051,7 @@ export interface components {
                 [key: string]: unknown;
             };
             legacy: boolean;
+            legacy_names?: string[];
             overlay: "not_needed" | "missing" | "pending" | "applied";
             overlay_name?: string | null;
             guarded: boolean;
@@ -5894,6 +5911,10 @@ export interface components {
             merged: boolean;
             merge_sha?: string | null;
         };
+        MigrateNameRequest: {
+            scope: string;
+            dry_run: boolean;
+        };
         MissingCommit: {
             sha: string;
             subject: string;
@@ -5906,6 +5927,25 @@ export interface components {
             apps: string[];
             project: string;
             dry_run: boolean;
+        };
+        NameMoveTarget: {
+            target: string;
+            kind: string;
+            version: string;
+            old?: {
+                [key: string]: string;
+            };
+            url?: string | null;
+        };
+        NameMoveView: {
+            scope: string;
+            old_prefix: string;
+            new_prefix: string;
+            targets: components["schemas"]["NameMoveTarget"][];
+            dry_run: boolean;
+            job?: string | null;
+            status?: string | null;
+            poll?: string | null;
         };
         Named: {
             id: string;
@@ -11820,6 +11860,51 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RollbackPromptView"];
                     "text/markdown": unknown;
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    migrate_name_api_v1_projects__project_id__apps__app_id__deploy_targets__name__migrate_name_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MigrateNameRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NameMoveView"];
+                };
+            };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NameMoveView"];
                 };
             };
             422: {

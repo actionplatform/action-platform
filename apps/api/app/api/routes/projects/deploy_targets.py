@@ -1,5 +1,8 @@
 """The deploy targets of an app: where its releases go, which scopes each serves, who runs it."""
 
+from dataclasses import asdict
+from typing import Any
+
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 
@@ -9,8 +12,10 @@ from app.api.dependencies import (
     DbDep,
     DeployTargetsDep,
     HeldChangesDep,
+    NameMigrationsDep,
     OrgDep,
     ProjectDirectoryDep,
+    QueueDep,
     SnapshotDep,
     app_of,
     guarded,
@@ -20,17 +25,24 @@ from app.api.dependencies import (
 )
 from app.api.dependencies.briefs import brief_answer
 from app.api.dependencies.services import get_app_context
+from app.core.errors import Invalid
 from app.schemas.deploy_targets import (
     DeployTargetList,
     DeployTargetRequest,
+    MigrateNameRequest,
+    NameMoveView,
     RollbackPromptView,
 )
+from app.services.access.job_dispatcher import JobDispatcher
 from app.services.deployments.rollback_prompt import RollbackPrompt
 from app.services.workspace.app_context import AppContext
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
 BASE = "/projects/{project_id}/apps/{app_id}/deploy-targets"
+QUEUED: dict[int | str, dict[str, Any]] = {
+    202: {"model": NameMoveView, "description": "the migration was queued"}
+}
 
 
 @router.get(BASE)
@@ -73,6 +85,41 @@ def rollback_prompt(
     )
 
     return brief_answer(request, markdown, RollbackPromptView)
+
+
+@router.post(BASE + "/{name:path}/migrate-name", responses=QUEUED)
+def migrate_name(
+    project_id: str,
+    app_id: str,
+    name: str,
+    body: MigrateNameRequest,
+    response: Response,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    queue: QueueDep,
+    migrations: NameMigrationsDep,
+) -> NameMoveView:
+    """Migrate name of `scope`: for a scope whose AWS resources carry `ap-<org>-<project>-<app>`, every aws/lambda and aws/amplify target serving it gets its current release deployed under the app's own prefix, without the project, checked, and recorded as the URL the platform keeps for the target and scope; only then are the old resources deleted and the scope uses the new name from then on. Refused, with the reason, for a scope already on the new name, when the old resources own a custom domain, and when they hold data. `dry_run` (the default) answers the plan; `dry_run: false` queues the migration as a job (202), recorded as a deployment of each target and in the app's jobs. Needs app.release."""
+    project = project_of(writes, caller, org, project_id, "app.release")
+    app = app_of(writes, caller, project, app_id)
+    move = migrations(app.registry_id).plan(app, org.slug, body.scope)
+
+    if name not in [t.target for t in move.targets]:
+        raise Invalid(f"{name} is not an AWS target serving {body.scope}")
+
+    if body.dry_run:
+        return NameMoveView(**asdict(move))
+
+    job = JobDispatcher(queue).migrate_name(org, app, caller, body.scope)
+    response.status_code = 202
+
+    return NameMoveView(
+        **{**asdict(move), "dry_run": False},
+        job=job,
+        status="queued",
+        poll=f"/api/v1/jobs/{job}",
+    )
 
 
 @router.post(BASE, status_code=201, responses=HELD, response_model=DeployTargetList)

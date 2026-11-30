@@ -44,6 +44,13 @@ SHAPES: dict[str, Any] = {
     "add_app": {"id": "d1", "registry_id": "a1", "name": "orders"},
     "init": {"id": "d1", "registry_id": "a1", "name": "orders", "pushed": True},
     "remove_app": {"removed": ["d1"], "repositories": []},
+    "migrate_name": {
+        "scope": "prod",
+        "old_prefix": "ap-acme-shop-orders",
+        "new_prefix": "ap-acme-orders",
+        "targets": [{"target": "api", "kind": "aws/lambda", "version": "1.2.3"}],
+        "dry_run": True,
+    },
     "removal": {
         "id": "d1",
         "registry_id": "a1",
@@ -310,6 +317,13 @@ class FakeRemote:
 
 CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
     ("list_apps", {}, "apps", (), {"organization": None}),
+    (
+        "migrate_name",
+        {"id": "a1", "target": "api", "scope": "prod"},
+        "migrate_name",
+        ("p1", "d1", "api", "prod", True),
+        {},
+    ),
     (
         "fix_with_ai",
         {"project": "shop", "app": "orders", "kind": "security"},
@@ -1539,6 +1553,7 @@ CONCERNS = {
         "record_deployment",
         "deploy_fix_prompt",
         "rollback_prompt",
+        "migrate_name",
     },
     "jobs": {"job_status", "job_logs"},
     "ci": {
