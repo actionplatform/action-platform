@@ -273,15 +273,21 @@ class JobHandlers:
 
             return {"approval": approval, "cancelled": reason}
 
-        def run(done: Callable[[dict[str, Any]], None]) -> Any:
-            result = ChangeRunner(self.database).apply(
-                str(payload["organization_id"]), payload["change"]
-            )
-            done(result)
+        runner = ChangeRunner(
+            self.database,
+            self.sealer,
+            self.registry,
+            self.configs,
+            JobQueue(self.database),
+        )
 
-            return result
-
-        return self._approved_run(approval, payload, run)
+        return self._approved_run(
+            approval,
+            payload,
+            lambda done: runner.apply(
+                str(payload["organization_id"]), payload["change"], done
+            ),
+        )
 
     def approval_sweep(self, payload: dict[str, Any]) -> Any:
         queue = JobQueue(self.database)

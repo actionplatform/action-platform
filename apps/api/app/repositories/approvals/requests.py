@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from app.core.db.models import (
     App,
+    AppConfig,
     ApprovalDecision,
     ApprovalEvent,
     ApprovalRequest,
@@ -19,6 +20,7 @@ from app.core.db.models import (
     PullRequest,
     Release,
     ReleaseReadiness,
+    Scope,
     Team,
     TeamMember,
     User,
@@ -309,6 +311,22 @@ class RequestStore:
             .where(TeamMember.team_id == team_id, TeamMember.user_id == user_id)
             .limit(1)
         ).first()
+
+    def scope_of(self, app_id: str, name: str) -> dict[str, str] | None:
+        row = self.db.scalar(
+            select(Scope).where(Scope.app_id == app_id, Scope.name == name)
+        )
+
+        if row is None:
+            return None
+
+        return {"name": row.name, "kind": row.kind, "criticality": row.criticality}
+
+    def config_of(self, registry_id: str) -> dict:
+        """The app's stored configuration, as the configuration store keeps it."""
+        row = self.db.get(AppConfig, registry_id)
+
+        return loads(row.data, {}) if row is not None else {}
 
     def pull_base(self, app_id: str, number: int) -> str | None:
         """The branch an imported pull request of the app targets."""

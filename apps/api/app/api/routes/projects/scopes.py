@@ -1,9 +1,12 @@
 """The scopes of an app: where its releases are deployed, each with a kind and a criticality."""
 
 from fastapi import APIRouter, Response
+from fastapi.responses import JSONResponse
 
 from app.api.dependencies import (
+    HELD,
     CallerDep,
+    HeldChangesDep,
     OrgDep,
     ProjectDirectoryDep,
     QueueDep,
@@ -11,6 +14,8 @@ from app.api.dependencies import (
     app_of,
     permitted,
     project_of,
+    requester,
+    waiting,
 )
 from app.schemas import projects as schemas
 from app.services.scopes import ScopesService
@@ -44,7 +49,12 @@ def scopes(
     return _page(service, app)
 
 
-@router.post("/projects/{project_id}/apps/{app_id}/scopes", status_code=201)
+@router.post(
+    "/projects/{project_id}/apps/{app_id}/scopes",
+    status_code=201,
+    responses=HELD,
+    response_model=schemas.Scopes,
+)
 def create_scope(
     project_id: str,
     app_id: str,
@@ -53,15 +63,29 @@ def create_scope(
     caller: CallerDep,
     writes: ProjectDirectoryDep,
     service: ScopesDep,
-) -> schemas.Scopes:
+    held: HeldChangesDep,
+) -> schemas.Scopes | JSONResponse:
+    """Add a scope; 202 with `approval` when the project's policy holds app settings changes."""
     project = project_of(writes, caller, org, project_id, "project.manage")
     app = app_of(writes, caller, project, app_id)
+    service.check(app, body.model_dump())
+    row = held.app_setting(
+        org.id, app, "scope.create", body.name, body.model_dump(), requester(caller)
+    )
+
+    if row is not None:
+        return waiting(row.id)
+
     service.create(app, body.model_dump(), caller.user.id)
 
     return _page(service, app)
 
 
-@router.put("/projects/{project_id}/apps/{app_id}/scopes/{name}")
+@router.put(
+    "/projects/{project_id}/apps/{app_id}/scopes/{name}",
+    responses=HELD,
+    response_model=schemas.Scopes,
+)
 def update_scope(
     project_id: str,
     app_id: str,
@@ -71,16 +95,35 @@ def update_scope(
     caller: CallerDep,
     writes: ProjectDirectoryDep,
     service: ScopesDep,
-) -> schemas.Scopes:
+    held: HeldChangesDep,
+) -> schemas.Scopes | JSONResponse:
+    """Change a scope; 202 with `approval` when the project's policy holds app settings changes."""
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
     permitted(caller, project, service.update_permission(app, name, body.model_dump()))
+    service.check(app, body.model_dump(), name)
+    row = held.app_setting(
+        org.id,
+        app,
+        "scope.update",
+        name,
+        {**body.model_dump(), "name": name},
+        requester(caller),
+    )
+
+    if row is not None:
+        return waiting(row.id)
+
     service.update(app, name, body.model_dump())
 
     return _page(service, app)
 
 
-@router.delete("/projects/{project_id}/apps/{app_id}/scopes/{name}", status_code=204)
+@router.delete(
+    "/projects/{project_id}/apps/{app_id}/scopes/{name}",
+    status_code=204,
+    responses=HELD,
+)
 def delete_scope(
     project_id: str,
     app_id: str,
@@ -90,9 +133,17 @@ def delete_scope(
     writes: ProjectDirectoryDep,
     service: ScopesDep,
     queue: QueueDep,
+    held: HeldChangesDep,
 ) -> Response:
+    """Remove a scope; 202 with `approval` when the project's policy holds app settings changes."""
     project = project_of(writes, caller, org, project_id, "project.manage")
     app = app_of(writes, caller, project, app_id)
+    service.get(app, name)
+    row = held.app_setting(org.id, app, "scope.delete", name, None, requester(caller))
+
+    if row is not None:
+        return waiting(row.id)
+
     service.delete(
         app,
         name,

@@ -82,7 +82,7 @@ ACTIONS = (
         "app_settings",
         "App settings changes",
         "Scopes, deploy targets, branch protection",
-        False,
+        True,
         7 * DAY,
     ),
 )
