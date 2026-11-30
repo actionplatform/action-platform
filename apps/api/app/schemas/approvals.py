@@ -164,7 +164,7 @@ class RequestDecision(BaseModel):
 
 
 class ApprovalRequestView(BaseModel):
-    """A request and what its approvers were shown. `snapshot` holds the release (`tag`, `sha`), `newest_release`, the branch `head`, `readiness` (`verdict`, `failing`, `checks`), `live_version`, the deploy's `dry_run` and its `deployments`; `policy` the policy it opened with. `requested_via` names the program of an agent session (`agent` true), `web`, or `platform` for a deploy the platform queued itself."""
+    """A request and what its approvers were shown. `snapshot` holds the release (`tag`, `sha`), `newest_release`, the branch `head`, `readiness` (`verdict`, `failing`, `checks`), `live_version`, the deploy's `dry_run` and its `deployments`; for a release the `branch`, its `sha`, the `current` and `next` versions and the release's `dry_run`; once an approved request ran, its `outcome` (`ok`, `job`, and the result or `error`). `job_id` is the job that last ran for it; `policy` the policy it opened with. `requested_via` names the program of an agent session (`agent` true), `web`, or `platform` for a deploy the platform queued itself."""
 
     id: str
     kind: ApprovalKind
@@ -177,6 +177,7 @@ class ApprovalRequestView(BaseModel):
     scope: str | None
     criticality: str | None
     version: str | None
+    job_id: str | None = None
     requested_by: RequestPerson | None
     requested_via: str | None
     agent: bool

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 import tomllib
@@ -26,9 +26,9 @@ from app.repositories.protection import ProtectionStore
 from app.services.access.caller import Caller, resolve_caller
 from app.services.access.directory import AccessDirectory
 from app.services.access.enrich import credentials_for, enrich
-from app.services.access.job_dispatcher import JobDispatcher
+from app.services.access.job_dispatcher import JobDispatcher, dry_run
 from app.services.access.target import Authorizer, Target
-from app.services.approvals import ApprovalRequests, Requester, Requirement
+from app.services.approvals import ApprovalRequests, Held, Requester, Requirement
 from app.services.auth.service import AuthService
 from app.services.configuration import ConfigGuard
 from app.services.deploy_targets import guarded_changes
@@ -40,6 +40,7 @@ from app.services.scopes import ScopesService
 
 ANY_PROJECT = "-"
 DEPLOY_PATH = re.compile(r"^apps/[^/]+/deploy$")
+RELEASE_PATH = re.compile(r"^apps/[^/]+/release$")
 MAX_REASON = 1000
 MANIFEST_PATH = re.compile(r"^apps/[^/]+/manifest$")
 CLOUD_PATH = re.compile(r"^apps/[^/]+/cloud$")
@@ -167,6 +168,14 @@ class Planner:
                 if method == "POST" and REWRITE_PATH.match(path)
                 else None
             )
+
+            if (
+                method == "POST"
+                and RELEASE_PATH.match(path)
+                and parsed is not None
+                and not dry_run(parsed)
+            ):
+                self._hold_release(caller, target, path, method, parsed)
 
             job_id = JobDispatcher(JobQueue(self.state.db)).job_for(
                 target.organization, target.app, caller, path, method, parsed
@@ -416,6 +425,77 @@ class Planner:
 
         return need
 
+    def _hold_release(
+        self, caller: Caller, target: Target, path: str, method: str, parsed: dict
+    ) -> None:
+        """A release the policy holds runs its dry run as the job, which opens the request; it answers 202 with the request."""
+        app = target.app
+
+        if app is None or target.organization is None:
+            return
+
+        branch = parsed.get("branch")
+        self._hold(
+            caller,
+            target,
+            Held(
+                "release",
+                target.organization.id,
+                f"{app.name} release" + (f" from {branch}" if branch else ""),
+                {"kind": "release", "payload": {}},
+                {"branch": branch, "level": parsed.get("level") or "patch"},
+                app.project_id,
+                app.id,
+            ),
+            path,
+            method,
+            parsed,
+        )
+
+    def _hold(
+        self,
+        caller: Caller,
+        target: Target,
+        held: Held,
+        path: str,
+        method: str,
+        parsed: dict,
+    ) -> None:
+        """When the policy holds the call: a request made by the caller, the dry run queued as its job (`Queued` with both); nothing otherwise."""
+        requests = self._requests()
+
+        if (
+            target.app is None
+            or target.organization is None
+            or not requests.holds(held.organization_id, held.project_id, held.action)
+        ):
+            return
+
+        dispatcher = JobDispatcher(JobQueue(self.state.db))
+        payload = dispatcher.run_payload(
+            target.organization, target.app, caller, path, method, parsed
+        )
+        kind = held.run["kind"]
+        row = requests.hold(
+            replace(held, run={"kind": kind, "payload": payload}),
+            self._requester(caller),
+            opened=False,
+        )
+        job_id = dispatcher.held(kind, payload, row.id)
+        requests.track(row.id, job_id)
+
+        raise Queued(job_id, row.id)
+
+    @staticmethod
+    def _requester(caller: Caller) -> Requester:
+        """An agent session counts as the person who owns it."""
+        return Requester(
+            caller.user.id,
+            people.label(caller.user),
+            caller.client or ("token" if caller.token_id else "web"),
+            caller.token_id is not None,
+        )
+
     def _request(
         self,
         caller: Caller,
@@ -439,12 +519,7 @@ class Planner:
                     parsed["stage"],
                     parsed.get("version"),
                     job_id,
-                    Requester(
-                        caller.user.id,
-                        people.label(caller.user),
-                        caller.client or ("token" if caller.token_id else "web"),
-                        caller.token_id is not None,
-                    ),
+                    self._requester(caller),
                     parsed,
                 )
                 .id

@@ -20,6 +20,7 @@ from app.core.db.models import App, Organization, Project, Release
 from app.core.shared.clock import now
 from app.core.shared.credentials import Credentials
 from app.core.shared.urls import GitUrl
+from app.repositories.approvals import loads
 from app.repositories.base import row_of
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.integrations.host_budget import (
@@ -106,6 +107,7 @@ from app.services.security import PushScan, SecurityFix, SecurityScan, SecurityS
 from app.services.security.sweep import scan_payload
 from app.services.workspace import git_auth as auth
 from app.services.workspace.app_context import AppContext
+from app.services.workspace.host import host_refs
 from app.services.workspace.remote_snapshot import from_host
 from app.services.workspace.snapshot import SnapshotService
 
@@ -326,6 +328,109 @@ class JobHandlers:
     def release(self, payload: dict[str, Any]) -> Any:
         ctx = self.context(payload)
         request = ReleaseRequest(**ctx.body)
+        approval = payload.get("approval")
+
+        if approval and not payload.get("approved"):
+            return self._release_shown(ctx, request, approval)
+
+        if approval:
+            stale = self._release_moved(ctx, request, approval)
+
+            if stale is not None:
+                return stale
+
+        if not approval:
+            return self._release(ctx, payload, request)
+
+        approvals = ApprovalRequests(self.database, JobQueue(self.database))
+
+        try:
+            result = self._release(ctx, payload, request)
+        except Exception as e:
+            approvals.ran(
+                approval, {"job": payload.get("job_id"), "ok": False, "error": str(e)}
+            )
+
+            raise
+
+        approvals.ran(
+            approval,
+            {"job": payload.get("job_id"), "ok": True, "next": result.get("next")},
+        )
+
+        return result
+
+    def _release_plan(self, ctx: JobContext, request: ReleaseRequest) -> dict:
+        """The release's dry run and the commit its branch is at, which an approval holds on to."""
+        plan = ReleasesService(self.registry).release(
+            ctx.registry_id, request.model_copy(update={"dry_run": True})
+        )
+        refs = host_refs(self.registry.get(ctx.registry_id).url, request.credentials)
+
+        return {
+            "branch": plan.get("branch"),
+            "sha": refs.branches.get(plan.get("branch") or ""),
+            "next": plan.get("next"),
+            "current": plan.get("current"),
+            "prerelease": plan.get("prerelease"),
+            "dry_run": plan,
+        }
+
+    def _release_shown(
+        self, ctx: JobContext, request: ReleaseRequest, approval: str
+    ) -> dict:
+        """A release the policy holds: its dry run shown on the request, nothing released."""
+        approvals = ApprovalRequests(self.database, JobQueue(self.database))
+
+        try:
+            shown = self._release_plan(ctx, request)
+        except Exception as e:
+            approvals.void(approval, f"the release could not be planned: {e}")
+
+            raise
+
+        name = ctx.app.name if ctx.app is not None else ctx.registry_id
+        approvals.show(
+            approval, shown, f"{name} {shown['next']} from {shown['branch']}"
+        )
+
+        return {
+            **shown["dry_run"],
+            "approval": approval,
+            "message": f"waiting for approval: {approval}",
+        }
+
+    def _release_moved(
+        self, ctx: JobContext, request: ReleaseRequest, approval: str
+    ) -> dict | None:
+        """An approved release runs only while its branch and next version are the ones shown; otherwise its request is cancelled."""
+        approvals = ApprovalRequests(self.database, JobQueue(self.database))
+        row = approvals.approved(approval)
+
+        if row is None:
+            return {"approval": approval, "skipped": "the request is not approved"}
+
+        shown = loads(row.snapshot, {})
+        now = self._release_plan(ctx, request)
+        reason = None
+
+        if shown.get("sha") and now["sha"] != shown["sha"]:
+            reason = f"a new commit landed on {now['branch']} after it was approved; ask again"
+        elif shown.get("next") and now["next"] != shown["next"]:
+            reason = (
+                f"the next version is {now['next']} now, not {shown['next']}; ask again"
+            )
+
+        if reason is None:
+            return None
+
+        approvals.void(approval, reason)
+
+        return {"approval": approval, "cancelled": reason}
+
+    def _release(
+        self, ctx: JobContext, payload: dict[str, Any], request: ReleaseRequest
+    ) -> Any:
         identity = AppIdentity(self.database, self.sealer, settings.api.public_url)
         describe = (
             None

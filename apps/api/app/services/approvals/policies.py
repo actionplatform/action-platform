@@ -244,13 +244,17 @@ class PolicyService:
             raise NotFound("this project follows the organization's policy")
 
     def resolve(self, project: Project, rule: Rule) -> Resolution:
-        team = project.team_id
+        return self.resolve_on(project.organization_id, project.team_id, rule)
 
+    def resolve_on(
+        self, organization_id: str, team: str | None, rule: Rule
+    ) -> Resolution:
+        """Who `rule` resolves to in `team`; with no team, the organization's owners and admins."""
         return resolve(
             rule,
             team,
             self._people(self.people.roster(team)) if team else [],
-            self._people(self.people.admins(project.organization_id)),
+            self._people(self.people.admins(organization_id)),
         )
 
     @staticmethod

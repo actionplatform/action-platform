@@ -58,7 +58,7 @@ ACTIONS = (
         "release",
         "Release",
         "Create a version and a tag",
-        False,
+        True,
         2 * DAY,
     ),
     Action(

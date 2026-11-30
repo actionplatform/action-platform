@@ -17,6 +17,7 @@ from app.core.shared import people
 from app.core.shared.clock import now
 from app.repositories.approvals import RequestStore, loads
 from app.repositories.releases import ReadinessStore, verdict
+from app.services.approvals.basis import moved
 from app.services.approvals.catalog import BY_ID, deploy_action, expires_hours
 from app.services.approvals.notices import (
     CANCELLED,
@@ -27,12 +28,20 @@ from app.services.approvals.notices import (
     ApprovalNotices,
 )
 from app.services.approvals.policies import PolicyService
-from app.services.approvals.resolver import ESCALATION, eligible, may_decide
+from app.services.approvals.resolver import (
+    ESCALATION,
+    Resolution,
+    Rule,
+    eligible,
+    may_decide,
+)
 from app.services.deployments import Rollout
 from app.services.freezes import FreezesService, held_for_approval
 
 PENDING = "pending"
-HISTORY = ("approved", "rejected", "expired", "cancelled")
+APPROVED = "approved"
+HISTORY = (APPROVED, "rejected", "expired", "cancelled")
+DEPLOYS = ("deploy", "rollback")
 STATUSES = (PENDING, *HISTORY)
 MAX_NOTE = 2000
 
@@ -58,6 +67,21 @@ class Requirement:
     held: bool
     asked: bool
     safety: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class Held:
+    """A call a policy holds: the row it answers to, where it acts, what its approvers see (`shown`) and the job that runs once they approve (`run`: `kind` and `payload`)."""
+
+    action: str
+    organization_id: str
+    title: str
+    run: dict[str, Any]
+    shown: dict[str, Any]
+    project_id: str | None = None
+    app_id: str | None = None
+    team_id: str | None = None
+    version: str | None = None
 
 
 def older(version: str | None, live: str | None) -> bool:
@@ -245,6 +269,145 @@ class ApprovalRequests:
             }
         )
 
+    def holds(self, organization_id: str, project_id: str | None, action: str) -> bool:
+        """Whether the policy that applies to `project_id` (the organization's with none) holds `action` for an approval."""
+        with self.database.session() as db:
+            return (
+                PolicyService(db)
+                .effective(organization_id, project_id)
+                .rule(action)
+                .enabled
+            )
+
+    def hold(
+        self, held: Held, requester: Requester, opened: bool = True
+    ) -> ApprovalRequest:
+        """The request for a call the policy holds, with the approvers it resolves to now; `opened` False waits for the job that shows its dry run (`show`)."""
+        with self.database.session() as db:
+            store = RequestStore(db)
+            service = PolicyService(db)
+            policy = service.effective(held.organization_id, held.project_id)
+            rule = policy.rule(held.action)
+            found = self._resolved(store, service, held, rule)
+            row = store.create(
+                {
+                    "organization_id": held.organization_id,
+                    "project_id": held.project_id,
+                    "app_id": held.app_id,
+                    "kind": BY_ID[held.action].kind,
+                    "action": held.action,
+                    "version": held.version,
+                    "title": held.title,
+                    "requested_by": requester.user_id,
+                    "requested_via": requester.via,
+                    "agent": requester.agent,
+                    "body": held.run,
+                    "snapshot": held.shown,
+                    "policy": {
+                        **policy.snapshot(held.action),
+                        "escalated": found.escalated,
+                        "team_id": held.team_id,
+                        "warnings": [w.code for w in found.warnings],
+                    },
+                    "approvers": [a.as_dict() for a in found.approvers],
+                    "required": rule.required,
+                    "expires_at": now()
+                    + timedelta(
+                        hours=expires_hours(
+                            held.action, None, policy.expires_hours(held.action)
+                        )
+                    ),
+                    "opened_at": now() if opened else None,
+                }
+            )
+            db.expunge(row)
+
+        if opened:
+            self.notices.emit(row.id, REQUESTED)
+
+        return row
+
+    @staticmethod
+    def _resolved(
+        store: RequestStore, service: PolicyService, held: Held, rule: Rule
+    ) -> Resolution:
+        project = store.project(held.project_id)
+
+        if project is not None:
+            return service.resolve(project, rule)
+
+        return service.resolve_on(held.organization_id, held.team_id, rule)
+
+    def track(self, request_id: str, job_id: str) -> None:
+        with self.database.session() as db:
+            row = RequestStore(db).lock(request_id)
+
+            if row is not None:
+                row.job_id = job_id
+
+    def show(
+        self,
+        request_id: str,
+        shown: dict[str, Any],
+        title: str | None = None,
+        version: str | None = None,
+    ) -> None:
+        """What the job that holds a call learnt in its dry run, kept on the request, which opens with it."""
+        with self.database.session() as db:
+            store = RequestStore(db)
+            row = store.lock(request_id)
+
+            if row is None or row.status != PENDING:
+                return
+
+            opening = row.opened_at is None
+            row.opened_at = row.opened_at or now()
+            row.title = title or row.title
+            row.version = version or row.version
+            store.update_snapshot(row, {**loads(row.snapshot, {}), **shown})
+
+        if opening:
+            self.notices.emit(request_id, REQUESTED)
+
+    def approved(self, request_id: str) -> ApprovalRequest | None:
+        """The request when it was approved and still waits to run; None otherwise."""
+        with self.database.session() as db:
+            row = RequestStore(db).get(request_id)
+
+            if row is None or row.status != APPROVED:
+                return None
+
+            if loads(row.snapshot, {}).get("outcome") is not None:
+                return None
+
+            db.expunge(row)
+
+            return row
+
+    def ran(self, request_id: str, outcome: dict[str, Any]) -> None:
+        """What running an approved request did, kept on it."""
+        with self.database.session() as db:
+            store = RequestStore(db)
+            row = store.lock(request_id)
+
+            if row is not None:
+                store.update_snapshot(
+                    row, {**loads(row.snapshot, {}), "outcome": outcome}
+                )
+
+    def void(self, request_id: str, reason: str) -> None:
+        """A pending or approved request whose call can no longer run as shown: cancelled, and the requester asks again."""
+        with self.database.session() as db:
+            store = RequestStore(db)
+            row = store.lock(request_id)
+
+            if row is None or row.status not in (PENDING, APPROVED):
+                return
+
+            store.settle(row, "cancelled", reason)
+
+        self.notices.emit(request_id, CANCELLED)
+
     def attach(
         self,
         job_id: str | None,
@@ -379,8 +542,11 @@ class ApprovalRequests:
 
             store.settle(row, status, reason)
             job_id = row.job_id
+            kind = row.kind
 
-        self._stop(job_id, f"approval {status}: {reason}")
+        if kind in DEPLOYS:
+            self._stop(job_id, f"approval {status}: {reason}")
+
         self.notices.emit(request_id, CANCELLED)
 
         return status
@@ -410,6 +576,11 @@ class ApprovalRequests:
     ) -> tuple[str | None, str | None]:
         if now() >= row.expires_at:
             return "expired", "nobody decided before it expired"
+
+        if row.kind not in DEPLOYS:
+            reason = moved(store, row) if row.opened_at is not None else None
+
+            return ("cancelled", f"{reason}; ask again") if reason else (None, None)
 
         app = store.app(row.app_id)
 
@@ -478,21 +649,41 @@ class ApprovalRequests:
                 store.settle(row, "approved")
 
             job_id = row.job_id
+            kind = row.kind
 
         if outcome is not None:
             self.notices.emit(request_id, DECIDED)
 
-        if outcome == "approved":
+        if outcome == "approved" and kind not in DEPLOYS:
+            self._run(request_id)
+        elif outcome == "approved":
             with self.database.session() as db:
                 ids = [d.id for d in RequestStore(db).deployments_of_job(job_id)]
 
             Rollout(self.database, self.queue).approved(ids, name, text)
-        elif outcome == "rejected":
+        elif outcome == "rejected" and kind in DEPLOYS:
             self._stop(
                 job_id, "approval rejected" + (f": {text}" if text else ""), name
             )
 
         return self.get(request_id)
+
+    def _run(self, request_id: str) -> None:
+        """Queue the job an approved request holds, exactly as it was shown, with dry_run false."""
+        with self.database.session() as db:
+            row = RequestStore(db).lock(request_id)
+
+            if row is None:
+                return
+
+            run = loads(row.body, {})
+            job = self.queue.enqueue(
+                run["kind"],
+                {**run["payload"], "approval": row.id, "approved": True},
+                organization_id=row.organization_id,
+                app_id=row.app_id,
+            )
+            row.job_id = job.id
 
     def cancel(self, request_id: str, reason: str, actor: str | None = None) -> None:
         with self.database.session() as db:
@@ -560,6 +751,7 @@ class ApprovalRequests:
             "scope": row.scope,
             "criticality": row.criticality,
             "version": row.version,
+            "job_id": row.job_id,
             "requested_by": (
                 {
                     "user_id": requester.id,
