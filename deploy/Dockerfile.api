@@ -90,7 +90,7 @@ RUN pip install --no-cache-dir "poetry>=1.8" poetry-plugin-export "uv>=0.8" \
  && ln -s /usr/share/maven/bin/mvn /usr/local/bin/mvn \
  && /usr/local/cargo/bin/rustup target add aarch64-unknown-linux-musl x86_64-unknown-linux-musl \
  && python -c "import ap_build as b; b.static_php('arm64'); b.static_php('x86_64'); b.composer()" \
- && chown -R app:app /usr/local/bundle /usr/local/cargo /usr/local/rustup /opt/ap-build
+ && chown -R app:app /home/app /usr/local/bundle /usr/local/cargo /usr/local/rustup /opt/ap-build
 
 ENV PATH=/opt/java/openjdk/bin:/usr/local/go/bin:/home/app/go/bin:/usr/local/cargo/bin:$PATH \
     GOPATH=/home/app/go \
