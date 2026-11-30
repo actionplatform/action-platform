@@ -76,9 +76,7 @@ class PagesTest(GateCase):
             "/api/v1/projects/p1/apps/a1/pull-requests?head=feature/3&per=1",
             headers=self.h(),
         ).json()
-        self.assertEqual(
-            (one["total"], [p["number"] for p in one["items"]]), (1, [4])
-        )
+        self.assertEqual((one["total"], [p["number"] for p in one["items"]]), (1, [4]))
 
     def test_ci_runs_page(self):
         from unittest import mock
