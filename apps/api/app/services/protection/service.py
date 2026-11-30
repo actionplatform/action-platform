@@ -95,10 +95,9 @@ class ProtectionService:
 
     def weakens(self, organization_id: str, app: App, enforce: bool | None) -> bool:
         """Whether setting `enforce` stops enforcing an app that is enforced now."""
-        default = self.organization_default(organization_id)
-        after = default if enforce is None else enforce
-
-        return self.spec(app).resolved(default) and not after
+        return stops_enforcing(
+            self.spec(app).enforce, enforce, self.organization_default(organization_id)
+        )
 
     def view(self, organization_id: str, app: App) -> dict[str, Any]:
         spec = self.spec(app)
@@ -458,6 +457,21 @@ class ProtectionService:
             return spec.branches, (), f"cannot read {repo} on {creds.kind}: {e}"
 
         return branches, checks, None
+
+
+def enforce_of(data: dict | None) -> bool | None:
+    """`[gitflow.protection] enforce` in a stored configuration; None when it does not say or cannot be read, as `ProtectionService.spec` reads it."""
+    try:
+        return ProtectionSpec.parse((data or {}).get("gitflow")).enforce
+    except ConfigError:
+        return None
+
+
+def stops_enforcing(now: bool | None, after: bool | None, default: bool) -> bool:
+    """Whether `enforce` going from `now` to `after` ends enforcement; None follows the organization's `default`."""
+    return (default if now is None else now) and not (
+        default if after is None else after
+    )
 
 
 def ci_checks(

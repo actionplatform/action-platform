@@ -444,6 +444,39 @@ class ProtectionTest(GateCase):
         )
         self.assertIn("Ana", off["detail"])
 
+    def write_manifest(self, enforce: str) -> int:
+        content = (
+            '[source_host]\nkind = "gitlab"\nrepo = "acme/demo"\n\n'
+            f"[gitflow.protection]\nenforce = {enforce}\n"
+        )
+
+        return self.client.put(
+            "/api/v1/projects/p1/apps/a1/manifest",
+            json={"content": content},
+            headers=self.h(),
+        ).status_code
+
+    def test_platform_toml_cannot_turn_enforcement_off_without_project_manage(self):
+        expected = {
+            "owner": 200,
+            "admin": 200,
+            "maintainer": 200,
+            "deployer": 403,
+            "developer": 403,
+            "viewer": 403,
+            "teamless": 404,
+        }
+
+        for role, status in expected.items():
+            with self.subTest(role=role):
+                self.seat(role)
+                self.assertEqual(self.write_manifest("false"), status)
+
+        self.seat("developer")
+        self.assertEqual(self.write_manifest("true"), 200)
+        self.assertEqual(self.write_manifest('"off"'), 403)
+        self.assertTrue(self.client.get(BASE, headers=self.h()).json()["enforce"])
+
     def test_organization_default_covers_apps_without_a_setting(self):
         res = self.client.put(
             "/api/v1/settings/protection", json={"enforce": True}, headers=self.h()
