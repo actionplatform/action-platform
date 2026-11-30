@@ -2,8 +2,6 @@
 
 import secrets
 
-from sqlalchemy import select
-
 from action_platform.core.access import (
     ADMIN_ROLES,
     DEFAULT_SCOPES,
@@ -12,11 +10,9 @@ from action_platform.core.access import (
     parse_scopes,
 )
 from app.core.db.models import (
-    App,
     DeviceCode,
     Project,
     Session,
-    TeamMember,
     User,
 )
 from app.services.auth.base import (
@@ -52,9 +48,7 @@ class Device(AuthBase):
         return code
 
     def device_request(self, user_code: str) -> DeviceCode | None:
-        return self.db.scalar(
-            select(DeviceCode).where(DeviceCode.user_code == user_code.strip().upper())
-        )
+        return self.store.device_by_user_code(user_code.strip().upper())
 
     def device_status(self, code: DeviceCode) -> str:
         return "expired" if code.expires_at < now() else code.status
@@ -113,13 +107,8 @@ class Device(AuthBase):
         if self.role_in(user_id, project.organization_id) in ADMIN_ROLES:
             return True
 
-        return project.team_id is not None and bool(
-            self.db.scalar(
-                select(TeamMember.id).where(
-                    TeamMember.team_id == project.team_id,
-                    TeamMember.user_id == user_id,
-                )
-            )
+        return project.team_id is not None and self.store.in_team(
+            project.team_id, user_id
         )
 
     def _narrow(self, grant: Grant, allowed: list[str], user_id: str) -> Grant:
@@ -132,12 +121,7 @@ class Device(AuthBase):
             return Grant(scope, "*")
 
         project = (
-            self.db.scalar(
-                select(Project).where(
-                    Project.id == grant.project_id,
-                    Project.organization_id == grant.organization_id,
-                )
-            )
+            self.store.project_in(grant.organization_id or "", grant.project_id)
             if grant.project_id
             else None
         )
@@ -145,11 +129,7 @@ class Device(AuthBase):
         if grant.project_id and (project is None or not self._sees(user_id, project)):
             raise AuthError("invalid", "that project is not in the organization")
 
-        if grant.app_id and not self.db.scalar(
-            select(App.id)
-            .join(Project, Project.id == App.project_id)
-            .where(App.id == grant.app_id, Project.id == grant.project_id)
-        ):
+        if grant.app_id and not self.store.app_in(grant.project_id or "", grant.app_id):
             raise AuthError("invalid", "that app is not in the project")
 
         return Grant(scope, grant.organization_id, grant.project_id, grant.app_id)
@@ -194,9 +174,7 @@ class Device(AuthBase):
     def device_token(
         self, device_code: str, client_id: str | None
     ) -> tuple[Session, str]:
-        code = self.db.scalar(
-            select(DeviceCode).where(DeviceCode.device_code == device_code)
-        )
+        code = self.store.device_by_code(device_code)
 
         if code is None or (
             code.client_id and client_id and code.client_id != client_id

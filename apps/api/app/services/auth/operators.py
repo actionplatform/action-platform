@@ -2,10 +2,8 @@
 
 import secrets
 
-from sqlalchemy import select
-
 from action_platform.core.access import ROLES, TEAM_ROLES
-from app.core.db.models import Member, Organization, OrganizationSlugAlias, User
+from app.core.db.models import Organization, User
 from app.repositories.organization import OrganizationRepository
 from app.services.auth.base import EMAIL, PASSWORD_MIN, AuthBase, now
 from app.services.auth.errors import AuthError
@@ -14,16 +12,12 @@ from app.services.auth.errors import AuthError
 class Operators(AuthBase):
     def users(self) -> list[tuple[User, list[tuple[Organization, str]]]]:
         """Every user with the organizations they belong to and their role there, oldest first."""
-        users = self.db.scalars(select(User).order_by(User.created_at)).all()
+        users = self.store.users_oldest_first()
         memberships: dict[str, list[tuple[Organization, str]]] = {
             u.id: [] for u in users
         }
 
-        for member, organization in self.db.execute(
-            select(Member, Organization)
-            .join(Organization, Organization.id == Member.organization_id)
-            .order_by(Organization.name)
-        ):
+        for member, organization in self.store.memberships():
             memberships.setdefault(member.user_id, []).append(
                 (organization, member.role)
             )
@@ -31,7 +25,7 @@ class Operators(AuthBase):
         return [(u, memberships[u.id]) for u in users]
 
     def user_by_email(self, email: str) -> User:
-        user = self.db.scalar(select(User).where(User.email == email.strip().lower()))
+        user = self.store.user_by_email(email.strip().lower())
 
         if user is None:
             raise AuthError("not_found", f"no user with the email {email.strip()}", 404)
@@ -39,18 +33,7 @@ class Operators(AuthBase):
         return user
 
     def organization_by_slug(self, slug: str) -> Organization:
-        organization = self.db.scalar(
-            select(Organization).where(
-                (Organization.slug == slug.strip().lower()) | (Organization.id == slug)
-            )
-        ) or self.db.scalar(
-            select(Organization)
-            .join(
-                OrganizationSlugAlias,
-                OrganizationSlugAlias.organization_id == Organization.id,
-            )
-            .where(OrganizationSlugAlias.slug == slug.strip().lower())
-        )
+        organization = self.store.organization_by_ref(slug)
 
         if organization is None:
             raise AuthError("not_found", f"no organization {slug.strip()}", 404)
@@ -82,7 +65,7 @@ class Operators(AuthBase):
                 "weak_password", f"password needs at least {PASSWORD_MIN} characters"
             )
 
-        if self.db.scalar(select(User).where(User.email == email)):
+        if self.store.user_by_email(email):
             raise AuthError("exists", "an account with this email already exists", 409)
 
         user = self.new_user(name, email, password or secrets.token_urlsafe(32))

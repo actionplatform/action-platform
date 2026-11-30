@@ -2,8 +2,6 @@
 
 from datetime import timedelta, timezone
 
-from sqlalchemy import select, update
-
 from action_platform.core.access import (
     Grant,
     grantable_scopes,
@@ -12,9 +10,6 @@ from app.core.auth import jwt
 from app.core.db.models import (
     ApiToken,
     ApiTokenClient,
-    App,
-    Organization,
-    Project,
     Session,
 )
 from app.services.auth.base import (
@@ -169,11 +164,7 @@ class Tokens(AuthBase):
             return
 
         moment = now()
-        seen = self.db.scalar(
-            select(ApiTokenClient).where(
-                ApiTokenClient.token_id == token.id, ApiTokenClient.name == name
-            )
-        )
+        seen = self.store.token_client(token.id, name)
 
         if seen is None:
             self.db.add(
@@ -190,27 +181,18 @@ class Tokens(AuthBase):
 
     def target_name(self, kind: str, id: str | None) -> str | None:
         """The name of the organization, project or app a token is limited to; None when it names none or the row is gone."""
-        model = {"organization": Organization, "project": Project, "app": App}[kind]
-
         if not id:
             return None
 
-        return self.db.scalar(select(model.name).where(model.id == id))
+        return self.store.name_of(kind, id)
 
     def tokens_of(
         self, user_id: str, organization_id: str | None = None
     ) -> list[ApiToken]:
-        query = select(ApiToken).where(
-            ApiToken.user_id == user_id,
-            ApiToken.revoked_at.is_(None),
-            ApiToken.expires_at > now(),
-        )
-
-        if organization_id:
-            query = query.where(ApiToken.organization_id == organization_id)
-
         return sorted(
-            self.db.scalars(query).all(), key=lambda t: t.created_at, reverse=True
+            self.store.live_tokens(user_id, now(), organization_id),
+            key=lambda t: t.created_at,
+            reverse=True,
         )
 
     def clients_of(self, tokens: list[ApiToken]) -> dict[str, list[ApiTokenClient]]:
@@ -219,9 +201,7 @@ class Tokens(AuthBase):
         if not tokens:
             return out
 
-        for client in self.db.scalars(
-            select(ApiTokenClient).where(ApiTokenClient.token_id.in_(list(out)))
-        ):
+        for client in self.store.clients_of(list(out)):
             out[client.token_id].append(client)
 
         for clients in out.values():
@@ -241,16 +221,7 @@ class Tokens(AuthBase):
         return True
 
     def revoke_tokens_of(self, user_id: str) -> int:
-        moment = now()
-        result = self.db.execute(
-            update(ApiToken)
-            .where(
-                ApiToken.user_id == user_id,
-                ApiToken.revoked_at.is_(None),
-                ApiToken.expires_at > moment,
-            )
-            .values(revoked_at=moment)
-        )
+        revoked = self.store.revoke_tokens(user_id, now())
         self.db.flush()
 
-        return result.rowcount or 0
+        return revoked

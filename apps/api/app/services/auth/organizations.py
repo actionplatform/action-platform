@@ -1,7 +1,5 @@
 """The organizations a user belongs to and the one the session is on."""
 
-from sqlalchemy import select
-
 from action_platform.core.access import (
     ROLES,
     TEAM_ROLES,
@@ -112,9 +110,9 @@ class Organizations(AuthBase):
         if not name or not slug:
             raise AuthError("invalid", "name and slug are required")
 
-        if self.db.scalar(
-            select(Organization).where(Organization.slug == slug)
-        ) or self.db.get(OrganizationSlugAlias, slug):
+        if self.store.organization_by_slug(slug) or self.db.get(
+            OrganizationSlugAlias, slug
+        ):
             raise AuthError(
                 "exists", "an organization with this slug already exists", 409
             )
@@ -173,7 +171,7 @@ class Organizations(AuthBase):
             raise AuthError("invalid", "enter a valid email")
 
         moment = now()
-        user = self.db.scalar(select(User).where(User.email == email))
+        user = self.store.user_by_email(email)
         existed = user is not None
 
         if user is None:

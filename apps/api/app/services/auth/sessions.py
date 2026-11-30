@@ -1,9 +1,6 @@
 """Browser sessions: opened on sign in, read from a cookie or a bearer, listed and revoked."""
 
-from sqlalchemy import delete, select
-
 from app.core.db.models import (
-    Member,
     Session,
     User,
 )
@@ -29,12 +26,7 @@ class Sessions(AuthBase):
             raise AuthError("disabled", "this account is disabled", 403)
 
         moment = now()
-        active = self.db.scalar(
-            select(Member.organization_id)
-            .where(Member.user_id == user.id)
-            .order_by(Member.created_at)
-            .limit(1)
-        )
+        active = self.store.first_organization_of(user.id)
         session = Session(
             id=new_id(),
             token=_token(32),
@@ -63,7 +55,7 @@ class Sessions(AuthBase):
         if not token:
             return None
 
-        session = self.db.scalar(select(Session).where(Session.token == token))
+        session = self.store.session_by_token(token)
 
         if session is None:
             return None
@@ -93,18 +85,14 @@ class Sessions(AuthBase):
         return session
 
     def sign_out(self, token: str) -> None:
-        session = self.db.scalar(select(Session).where(Session.token == token))
+        session = self.store.session_by_token(token)
 
         if session:
             self.db.delete(session)
             self.db.flush()
 
     def sessions_of(self, user_id: str) -> list[Session]:
-        rows = self.db.scalars(
-            select(Session).where(
-                Session.user_id == user_id, Session.expires_at > now()
-            )
-        ).all()
+        rows = self.store.live_sessions(user_id, now())
 
         return sorted(rows, key=lambda s: s.updated_at, reverse=True)
 
@@ -121,13 +109,8 @@ class Sessions(AuthBase):
 
     def end_sessions(self, user_id: str, keep: str | None = None) -> int:
         """Delete every session of the user but `keep`; the count of the ones that were live."""
-        query = delete(Session).where(Session.user_id == user_id)
-
-        if keep:
-            query = query.where(Session.id != keep)
-
         live = sum(1 for s in self.sessions_of(user_id) if s.id != keep)
-        self.db.execute(query)
+        self.store.delete_sessions(user_id, keep)
         self.db.flush()
 
         return live
