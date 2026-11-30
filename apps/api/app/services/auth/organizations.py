@@ -155,8 +155,13 @@ class Organizations(AuthBase):
         password: str,
         role: str,
     ) -> tuple[User, bool]:
-        if not can(self.role_in(session.user_id, organization_id), "org.manage"):
+        mine = self.role_in(session.user_id, organization_id)
+
+        if not can(mine, "org.manage"):
             raise Forbidden("only owners and admins can add members")
+
+        if role == "owner" and mine != "owner":
+            raise Forbidden("only an owner may give or take the owner role")
 
         if role not in ROLES and role not in TEAM_ROLES:
             raise AuthError(
