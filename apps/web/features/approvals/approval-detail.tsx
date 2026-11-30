@@ -55,6 +55,7 @@ export function ApprovalDetail({ approval, now = Date.now() }: { approval: Appro
               {approval.version && <Row label="Version"><span className="font-mono">{approval.version}</span></Row>}
               {deploy && snap.tag && <Row label="Tag"><span className="font-mono">{snap.tag}</span></Row>}
               {deploy && sha && <Row label="Commit"><span className="font-mono" title={snap.sha ?? undefined}>{sha}</span></Row>}
+              {deploy && snap.reason && <Row label="Hotfix reason"><span className="break-words">{snap.reason}</span></Row>}
               {deploy && <Row label="Live now"><span className="font-mono">{snap.liveVersion ?? "nothing deployed"}</span></Row>}
               <Row label="Requested by"><span className="inline-flex items-center gap-1.5">{approval.agent && <Bot aria-hidden className="size-4 text-secondary" strokeWidth={1.75} />}{requesterOf(approval)}</span></Row>
               <Row label="Requested"><When iso={approval.created_at} now={now} /></Row>

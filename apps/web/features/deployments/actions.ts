@@ -4,12 +4,12 @@ import { failed, type Result } from "@/lib/result";
 import { refreshProject } from "@/lib/revalidate";
 import { api, type DeployResult, type Rollout } from "@/lib/api";
 import { requireOrg, requireSignedIn } from "@/lib/session";
-import { v1 } from "@/lib/v1";
+import { type ApprovalProjectPreview, v1 } from "@/lib/v1";
 import { rolloutsOf, runRolloutsOf } from "./load";
 import type { RunsStatus, RunStatus } from "./poll";
 import type { Control, DeploymentStep, StrategyDef, StrategySupport, JsonSchema } from "./strategies";
 
-export async function startDeploy(projectId: string, registryId: string, stage: string, dryRun: boolean, version: string, forced: string | null = null, rollout: Rollout = {}): Promise<Result<{ job: string; approval: string | null } | { dryRun: true; rows: DeployResult[] }>> {
+export async function startDeploy(projectId: string, registryId: string, stage: string, dryRun: boolean, version: string, forced: string | null = null, rollout: Rollout = {}, asked: string | null = null): Promise<Result<{ job: string; approval: string | null } | { dryRun: true; rows: DeployResult[] }>> {
   await requireOrg();
   if (!version) return { ok: false, error: "A deploy ships a release: pick one." };
   try {
@@ -19,13 +19,22 @@ export async function startDeploy(projectId: string, registryId: string, stage: 
       if (refused) return { ok: false, error: refused.error ?? `${refused.target} failed preflight` };
       return { ok: true, data: { dryRun: true, rows } };
     }
-    const data = await api.apps.deployAsync(projectId, registryId, stage, version, forced, rollout);
+    const data = await api.apps.deployAsync(projectId, registryId, stage, version, forced, rollout, asked);
     return { ok: true, data: { job: data.job, approval: data.approval ?? null } };
   } catch (e) {
     return failed(e);
   }
 }
 
+export async function deployApprovers(projectId: string): Promise<Result<ApprovalProjectPreview | null>> {
+  await requireOrg();
+  try {
+    const found = await v1.approvalPreview(projectId);
+    return { ok: true, data: found.items.find((p) => p.project_id === projectId) ?? null };
+  } catch (e) {
+    return failed(e);
+  }
+}
 
 export async function deployJob(projectId: string, id: string): Promise<Result<{ status: string; error: string | null; results: DeployResult[] }>> {
   await requireOrg();

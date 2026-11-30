@@ -120,6 +120,7 @@ export type Snapshot = {
   liveVersion: string | null;
   readiness: Readiness | null;
   dryRun: DryRunRow[] | null;
+  reason: string | null;
 };
 
 function text(value: unknown): string | null {
@@ -156,6 +157,7 @@ export function snapshotOf(raw: Record<string, unknown> | null | undefined): Sna
     liveVersion: text(s.live_version),
     readiness: r ? { verdict: text(r.verdict) ?? "pending", failing: Array.isArray(r.failing) ? r.failing.map(String) : [], checks } : null,
     dryRun: rows,
+    reason: text(s.reason),
   };
 }
 

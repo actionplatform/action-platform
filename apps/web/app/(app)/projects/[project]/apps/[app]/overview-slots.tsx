@@ -34,6 +34,7 @@ export async function ActivitySlot({ events, base }: { events: Promise<Dashboard
 
 export async function ReadinessSlot({ view, protection, policy, freezes, settingsHref }: { view: AppView; protection: Promise<Protection | null>; policy: Promise<ApprovalPolicies | null>; freezes: Promise<FreezeList | null>; settingsHref: string }) {
   const [rules, approvals, windows] = await Promise.all([protection, policy, freezes]);
-  const data = { protection: rules, approvals: approvals ? deployApprovalsOf(approvals) : null, freezes: windows ? { items: freezesReaching(windows.items, view.projectId, view.appId, wallClock(new Date(), windows.timezone)), timezone: windows.timezone } : null };
-  return <ReadinessPanel data={data} settingsHref={settingsHref} policiesHref={`/policies?project=${view.projectId}`} calendarHref="/calendar" />;
+  const now = windows ? wallClock(new Date(), windows.timezone) : "";
+  const data = { protection: rules, approvals: approvals ? deployApprovalsOf(approvals) : null, freezes: windows ? { items: freezesReaching(windows.items, view.projectId, view.appId, now), timezone: windows.timezone, now } : null };
+  return <ReadinessPanel data={data} settingsHref={settingsHref} policiesHref={`/policies?project=${view.projectId}`} calendarHref="/calendar" requestHref={view.can["app.release"] ? `/projects/${view.projectId}/apps/${view.appId}/deployments/new` : null} />;
 }
