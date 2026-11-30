@@ -12,6 +12,7 @@ export const projects = {
   moveApps: async (apps: string[], project: string) => unwrap(await post("/api/v1/apps/move", { apps, project, dry_run: false })) as MoveOut,
   appRemoval: async (projectId: string, appId: string) => unwrap(await get("/api/v1/projects/{project_id}/apps/{app_id}/removal", { project_id: projectId, app_id: appId })) as RemovalOut,
   projects: async (organizationId: string | null = null) => unwrap(await client.GET("/api/v1/projects", { headers: organizationId ? { "X-Organization": organizationId } : {} })) as Schemas["ProjectRow"][],
+  project: async (projectId: string) => unwrap(await client.GET("/api/v1/projects/{project_id}", { params: { path: { project_id: projectId } } })),
   createProject: async (name: string, description = "", teamId: string | null = null) => unwrap(await client.POST("/api/v1/projects", { body: { name, description, team_id: teamId } })),
   deleteProject: async (id: string, repositories = false, cloud = false) =>
     unwrap(await client.DELETE("/api/v1/projects/{project_id}", { params: { path: { project_id: id }, query: { repositories, cloud } } })),
@@ -28,10 +29,10 @@ export const projects = {
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/context-prompt", { params: { path: { project_id: projectId, app_id: appId } }, headers: { Accept: "application/json" } })) as Schemas["BriefView"],
   releasesPage: async (projectId: string, appId: string, page: number, per: number) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/releases", { params: { path: { project_id: projectId, app_id: appId }, query: { page, per } } })),
-  pullRequestsPage: async (projectId: string, appId: string, page: number, per: number) =>
-    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/pull-requests", { params: { path: { project_id: projectId, app_id: appId }, query: { page, per } } })),
-  ci: async (projectId: string, appId: string, page = 1, per = 10) =>
-    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/ci", { params: { path: { project_id: projectId, app_id: appId }, query: { page, per } } })),
+  pullRequestsPage: async (projectId: string, appId: string, page: number, per: number, head: string | null = null) =>
+    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/pull-requests", { params: { path: { project_id: projectId, app_id: appId }, query: { page, per, head: head ?? undefined } } })),
+  ci: async (projectId: string, appId: string, page = 1, per = 10, branch: string | null = null) =>
+    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/ci", { params: { path: { project_id: projectId, app_id: appId }, query: { page, per, branch: branch ?? undefined } } })),
   startCi: async (projectId: string, appId: string, ref: string) =>
     unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/ci/run", { params: { path: { project_id: projectId, app_id: appId } }, body: { ref } })),
   syncCi: async (projectId: string, appId: string, page = 1, per = 10) =>
