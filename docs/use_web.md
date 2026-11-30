@@ -136,10 +136,9 @@ The header carries the name, the branch, **Last synced** and **Sync** (or **Push
 
 ### Overview
 
-Branch, version, latest tag and deploy target on top; below, the operational column — the **current branch** card, **Environments**, **Recent activity**, git-flow health of the branch and its commits (when the audit finds problems, **Copy fix prompt** hands any coding agent a brief to fix them and audit again), last commits — and a side column with **Readiness**, **Ownership**, **Dependencies** and source and automation. One column on a phone.
+Branch, version, latest tag and deploy target on top; below, the operational column — **Repository health** (git-flow health of the branch and its commits; when the audit finds problems, **Copy fix prompt** hands any coding agent a brief to fix them and audit again), the **current branch** card and **Recent activity** — and a side column with **Readiness**, **Ownership**, **Dependencies** and source and automation. One column on a phone.
 
-- **Environments** lists each registered scope with its criticality, the version of its latest shipped deployment (success, verified or unverified) per target — a tag never counts as running — and the last deployment's status, version (linking to it) and time. A scope with no deployment says **Not deployed**; one whose last shipped deployment is older than the 200 the page reads says **Not in recent history**. With no scope registered it says so, with **Add a scope** for `project.manage`.
-- **Recent activity** merges the app's latest deployment events (starts, approvals, rollbacks, results) and releases, newest first.
+- **Recent activity** merges the app's latest deployment events (starts, approvals, rollbacks, results) and releases, newest first, three at most; **Deployments** links to the full history.
 - **Readiness** says whether the code host enforces git-flow for the app — **Active**, **Partly active**, **Drifted**, **Pending**, **Not active** with the host's reason, or **Not enforced** — with a link to Settings; the deploy actions the project's approval policy holds and how many approvals each needs, or **Not required**; and the enabled freezes that reach the app and have not ended, in the organization's time zone.
 - **Ownership** names the project's team, or says none owns it, with **Assign a team** for `project.manage`.
 - **Dependencies** lists the services `platform.toml` declares, with their provider.
