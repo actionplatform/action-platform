@@ -6,7 +6,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from action_platform.core.process import resolve, stream
+from action_platform.core.process import excerpt, resolve, stream
 from action_platform.runtime.logging import attach, capture, emit, logger
 from action_platform.testing.fixtures import TempCase
 
@@ -120,3 +120,33 @@ class ResolveTest(TempCase):
 
         self.on_path(tool.parent)
         self.assertTrue(resolve(["faketool"])[0].lower().endswith(".cmd"))
+
+
+class ExcerptTest(unittest.TestCase):
+    def test_a_block_the_tool_repeats_is_kept_once(self):
+        block = [
+            "Running CustomMakeBuilder:MakeBuild",
+            "Error: Make Failed: Ruby 3.3.12",
+        ]
+
+        self.assertEqual(
+            excerpt(["$ make", *block, "", *block, *block]),
+            "$ make\n" + "\n".join(block),
+        )
+
+    def test_the_cut_falls_on_a_line_and_keeps_the_end(self):
+        lines = [f"line number {i:02d} of the output" for i in range(40)]
+        out = excerpt(lines, limit=100)
+
+        self.assertLessEqual(len(out), 100)
+        self.assertTrue(out.endswith(lines[-1]))
+        self.assertTrue(all(line in lines for line in out.splitlines()))
+
+    def test_one_line_over_the_limit_is_cut_at_a_word(self):
+        self.assertEqual(excerpt(["alpha beta gamma delta"], limit=14), "alpha beta…")
+
+    def test_stream_failure_output_is_the_excerpt(self):
+        code = "import sys\nfor _ in range(4): print('Error: boom')\nsys.exit(1)"
+        result = stream([sys.executable, "-u", "-c", code])
+
+        self.assertEqual(result.output, "Error: boom")
