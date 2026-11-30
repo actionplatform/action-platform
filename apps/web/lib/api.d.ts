@@ -5529,7 +5529,7 @@ export interface components {
         MemberRow: {
             user_id: string;
             name: string;
-            email: string;
+            email?: string | null;
             role: string;
             role_label: string;
             teams: components["schemas"]["TeamRole"][];
@@ -6349,7 +6349,7 @@ export interface components {
         TeamMemberRow: {
             userId: string;
             name: string;
-            email: string;
+            email?: string | null;
             role: string;
             role_label: string;
         };

@@ -12,10 +12,11 @@ import { type Role, type RoleInfo } from "@/lib/permissions";
 import { type RoleOption as TeamRoleOption } from "./team-role-select";
 import { type SeatTeam, type Seats, TeamSeats } from "./team-seats";
 import { addMember, changeRole, inviteMember, kickMember, resendInvitation, revokeInvitation, type InvitationSent } from "./actions";
+import { EmailCell } from "./email-cell";
 import { invitationEmail, invitationEmailNotice } from "./invitation-email";
 
 type MemberTeam = { id: string; name: string; role: string; roleLabel: string };
-type Member = { id: string; userId: string; name: string; email: string; role: string; teams: MemberTeam[] };
+type Member = { id: string; userId: string; name: string; email: string | null; role: string; teams: MemberTeam[] };
 type Pending = { id: string; email: string | null; login: string | null; teams: string[]; teamRoles: MemberTeam[]; role: string | null; inviter: string; expiresAt: string; emailState: string; emailError: string | null };
 
 type RoleOption = { value: string; label: string; hint: string };
@@ -60,8 +61,8 @@ export function MembersPanel({ org, members, paging, invitations, me, canManage,
         action={canManage ? <><Button size="sm" variant="outline" onClick={() => setInviting(true)}><Link2 className="size-3.5" strokeWidth={2} /> Copy invite link</Button><Button size="sm" onClick={() => setAdding(true)}><UserPlus className="size-3.5" strokeWidth={2} /> Add member</Button></> : undefined}
         empty={{ icon: UserPlus, title: "No members yet", text: "Add a member or share the invite link." }}
         columns={[
-          { key: "member", label: "Member", width: 26, render: (m) => <Inline><span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-background text-[11px] font-semibold">{initials(m.name || m.email)}</span><Cell className="font-medium">{m.name}</Cell>{m.userId === me && <Badge className="h-5 shrink-0 px-1.5 text-[11px]">You</Badge>}</Inline> },
-          { key: "email", label: "Email", width: 24, hideBelow: "lg", render: (m) => <Cell muted title={m.email}>{m.email}</Cell> },
+          { key: "member", label: "Member", width: 26, render: (m) => <Inline><span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-background text-[11px] font-semibold">{initials(m.name || m.email || "")}</span><Cell className="font-medium">{m.name}</Cell>{m.userId === me && <Badge className="h-5 shrink-0 px-1.5 text-[11px]">You</Badge>}</Inline> },
+          ...(members.some((m) => m.email && m.userId !== me) ? [{ key: "email", label: "Email", width: 24, hideBelow: "lg" as const, render: (m: Member) => <EmailCell email={m.email} /> }] : []),
           { key: "role", label: "Role", width: 20, render: role },
           { key: "teams", label: "Teams and roles", width: 22, hideBelow: "md", render: memberTeams },
           { key: "actions", label: "Actions", width: 8, actions: true, render: (m) => canManage ? <button type="button" title="Remove member" aria-label={`Remove ${m.name}`} disabled={pending || m.userId === me} onClick={() => setRemoving(m)} className={buttonVariants({ variant: "ghost", size: "icon" })}><UserMinus className="size-4" strokeWidth={1.75} /></button> : null },
