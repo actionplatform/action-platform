@@ -200,6 +200,34 @@ class JobDispatcher:
 
         return job.id
 
+    def migrate_name(
+        self, organization: OrganizationRef, app: App, caller: Caller, scope: str
+    ) -> str:
+        """Migrate name of `scope` on the worker; refused while a deployment run step by step holds the scope for someone."""
+        held = self.queue.held_rollout(app.id, scope)
+
+        if held in WAITS_FOR_SOMEONE:
+            raise Conflict(
+                f"a deployment to {scope} is {held.replace('_', ' ')}; promote, resume or abort it first"
+            )
+
+        job = self.queue.enqueue(
+            Kind.MIGRATE_NAME,
+            self._payload(
+                organization,
+                app,
+                caller,
+                f"apps/{app.registry_id}/migrate-name",
+                "POST",
+                {"stage": scope, "dry_run": False},
+            ),
+            organization_id=organization.id,
+            app_id=app.id,
+            dedupe_key=f"{Kind.MIGRATE_NAME}:{scope}",
+        )
+
+        return job.id
+
     def destroy_project(
         self,
         organization: OrganizationRef,

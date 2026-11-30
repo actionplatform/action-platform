@@ -21,6 +21,7 @@ from app.services.deployments import (
     AppIdentity,
     DeployEnv,
     DeploymentsService,
+    NameMigration,
 )
 from app.services.integrations.hosts import AppHostCredentials
 from app.services.integrations.webhooks import Webhooks
@@ -93,14 +94,17 @@ class Wiring:
             ).of_registry,
         )
 
-    def deployments(self, db: DbSession, registry_id: str) -> DeploymentsService:
+    def deployments(
+        self, db: DbSession, registry_id: str, prefix: str | None = None
+    ) -> DeploymentsService:
+        """The deployments of the app; its AWS names signed with `prefix` when given."""
         guard = DeployEnv(self.database, self.sealer).of_registry(registry_id)
 
         return DeploymentsService(
             self.registry,
             identity=AppIdentity(
                 self.database, self.sealer, self.public_url
-            ).of_registry(registry_id),
+            ).of_registry(registry_id, prefix=prefix),
             env=dict(guard.env),
             configs=self.configs,
             credentials=AppHostCredentials(self.database, self.sealer).of_registry(
@@ -108,6 +112,14 @@ class Wiring:
             ),
             ci=AppCiRunners(db, self.sealer).of_registry(registry_id),
             guard=guard,
+        )
+
+    def name_migration(self, db: DbSession, registry_id: str) -> NameMigration:
+        return NameMigration(
+            self.database,
+            self.sealer,
+            self.configs,
+            lambda prefix: self.deployments(db, registry_id, prefix),
         )
 
     def import_gateway(self, writes: ImportDirectory, queue: JobQueue) -> ImportGateway:

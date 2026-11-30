@@ -90,6 +90,8 @@ export const projects = {
     unwrap(await client.PUT("/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets/{name}", { params: { path: { project_id: projectId, app_id: appId, name } }, body })),
   removeDeployTarget: async (projectId: string, appId: string, name: string) =>
     unwrap(await client.DELETE("/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets/{name}", { params: { path: { project_id: projectId, app_id: appId, name } } })),
+  migrateName: async (projectId: string, appId: string, target: string, scope: string, dryRun: boolean) =>
+    unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets/{name}/migrate-name", { params: { path: { project_id: projectId, app_id: appId, name: target } }, body: { scope, dry_run: dryRun } })) as Schemas["NameMoveView"],
   applyTargetOverlay: async (projectId: string, appId: string, name: string) =>
     unwrap(await client.PUT("/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets/{name}/overlay", { params: { path: { project_id: projectId, app_id: appId, name } } })),
   readiness: async (projectId: string, appId: string, tag: string) =>

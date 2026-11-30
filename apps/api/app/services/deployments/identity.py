@@ -31,8 +31,9 @@ class AppIdentity:
         organization: Organization | None,
         app: App | None,
         stage: str | None = None,
+        prefix: str | None = None,
     ) -> ScopedSigner | None:
-        """What `ctx.identity_token(audience)` calls with the deploy's stage, or `stage` when it has none — None when the platform cannot sign. The prefix is `aws_app_prefix`, `ap-<org>--<app>-`, unless the scope's AWS resources were made under the old one."""
+        """What `ctx.identity_token(audience)` calls with the deploy's stage, or `stage` when it has none — None when the platform cannot sign. The prefix is `prefix` when given, else `aws_app_prefix`, `ap-<org>--<app>-`, unless the scope's AWS resources were made under the old one."""
         if organization is None or app is None or self.sealer is None:
             return None
 
@@ -43,7 +44,13 @@ class AppIdentity:
         project_slug = project.slug if project else None
         subject = subject_for(organization.slug, project_slug, app.name)
         issuer = IdentityIssuer(self.database, self.sealer, self.issuer_url)
-        prefix = aws_app_prefix(organization.slug, app.name)
+        readable = aws_app_prefix(organization.slug, app.name)
+
+        def prefix_of(scope: str | None) -> str:
+            if prefix:
+                return prefix
+
+            return legacy.get(scope, readable) if scope else readable
 
         def sign(audience: str, scope: str | None) -> str:
             scope = scope or stage
@@ -51,7 +58,7 @@ class AppIdentity:
             return issuer.mint(
                 subject,
                 audience,
-                prefix=legacy.get(scope, prefix) if scope else prefix,
+                prefix=prefix_of(scope),
                 organization=organization.slug,
                 project=project_slug,
                 app=app.name,
@@ -61,13 +68,13 @@ class AppIdentity:
         return ScopedSigner(sign)
 
     def of_registry(
-        self, registry_id: str, stage: str | None = None
+        self, registry_id: str, stage: str | None = None, prefix: str | None = None
     ) -> ScopedSigner | None:
         """The signer for the app the platform keeps under `registry_id`; None when it does not know the app."""
         with self.database.session() as db:
             app, _, organization = ProjectsRepository(db).placement(registry_id)
 
-        return self.minter(organization, app, stage)
+        return self.minter(organization, app, stage, prefix)
 
     def for_organization(
         self, organization: OrganizationRef

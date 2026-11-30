@@ -18,7 +18,11 @@ from app.services.configuration.change_runs import ChangeRunService
 from app.services.configuration.commit import CommitService
 from app.services.configuration.service import ConfigurationService
 from app.services.deploy_targets import DeployTargetsService, RuntimeService
-from app.services.deployments import DeploymentRecords, DeploymentsService
+from app.services.deployments import (
+    DeploymentRecords,
+    DeploymentsService,
+    NameMigration,
+)
 from app.services.freezes import CalendarService, FreezesService
 from app.services.integrations.connections import (
     ConnectionProviders,
@@ -171,6 +175,21 @@ def get_deployments_of(
     db: DbSession = Depends(get_db), wiring: Wiring = Depends(get_wiring)
 ) -> DeploymentsOf:
     return DeploymentsOf(wiring, db)
+
+
+class NameMigrationsOf:
+    def __init__(self, wiring: Wiring, db: DbSession) -> None:
+        self.wiring = wiring
+        self.db = db
+
+    def __call__(self, registry_id: str) -> NameMigration:
+        return self.wiring.name_migration(self.db, registry_id)
+
+
+def get_name_migrations(
+    db: DbSession = Depends(get_db), wiring: Wiring = Depends(get_wiring)
+) -> NameMigrationsOf:
+    return NameMigrationsOf(wiring, db)
 
 
 def get_deployments(

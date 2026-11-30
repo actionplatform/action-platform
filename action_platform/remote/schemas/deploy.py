@@ -101,6 +101,25 @@ class Deployments(Open):
     error: str | None = None
 
 
+class NameMoveTarget(Open):
+    target: str
+    kind: str
+    version: str
+    old: dict[str, str] = Field(default_factory=dict)
+    url: str | None = None
+
+
+class NameMove(Open):
+    scope: str
+    old_prefix: str
+    new_prefix: str
+    targets: list[NameMoveTarget]
+    dry_run: bool
+    job: str | None = None
+    status: str | None = None
+    poll: str | None = None
+
+
 class Diagnosis(BaseModel):
     target: str
     ok: bool

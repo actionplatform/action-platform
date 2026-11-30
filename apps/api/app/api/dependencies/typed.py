@@ -14,6 +14,7 @@ from app.api.dependencies.access import (
 from app.api.dependencies.held import get_held_changes
 from app.api.dependencies.services import (
     DeploymentsOf,
+    NameMigrationsOf,
     get_ai_fix,
     get_ai_settings,
     get_app_service,
@@ -42,6 +43,7 @@ from app.api.dependencies.services import (
     get_import_pages,
     get_integrations,
     get_invitation_sender,
+    get_name_migrations,
     get_organization_directory,
     get_organization_removal,
     get_pipelines,
@@ -124,6 +126,7 @@ AiFixDep = Annotated[AiFix, Depends(get_ai_fix)]
 AiSettingsDep = Annotated[AiSettingsService, Depends(get_ai_settings)]
 ImportPagesDep = Annotated[ImportPages, Depends(get_import_pages)]
 DeploymentsOfDep = Annotated[DeploymentsOf, Depends(get_deployments_of)]
+NameMigrationsDep = Annotated[NameMigrationsOf, Depends(get_name_migrations)]
 IntegrationsDep = Annotated[IntegrationsDirectory, Depends(get_integrations)]
 HostProvidersDep = Annotated[HostProviders, Depends(get_host_providers)]
 ConnectionProvidersDep = Annotated[

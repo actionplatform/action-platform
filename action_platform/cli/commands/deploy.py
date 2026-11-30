@@ -14,7 +14,7 @@ from action_platform.core.exception import ActionPlatformError, DeployError
 from action_platform.core.facade import ActionPlatform
 from action_platform.core.files import CONFIG_FILE
 from action_platform.remote.client import Remote
-from action_platform.remote.schemas import AppRef, ProjectRow
+from action_platform.remote.schemas import AppRef, NameMove, ProjectRow
 from action_platform.runtime.logging import logger
 
 console = Console()
@@ -221,3 +221,46 @@ def record(
         project.id, row.id, target, version, stage, url, None, not failed
     )
     console.print(f"recorded {d.target} {d.version} {d.status}")
+
+
+def migrate_name(
+    target: str = typer.Argument(
+        ..., help="An aws/lambda or aws/amplify target of the app"
+    ),
+    scope: str = typer.Option(
+        ..., "--scope", help="A scope still under ap-<org>-<project>-<app>"
+    ),
+    app: str | None = APP,
+    dry_run: bool = typer.Option(
+        True,
+        "--dry-run/--migrate",
+        help="Show the plan (default); --migrate deploys the new name, checks it and deletes the old resources",
+    ),
+) -> None:
+    """Move a scope's AWS resources to the app's own prefix, without the project: the current release deployed and checked under the new name, recorded, and only then the old resources deleted. Refused while the old resources hold data or own a custom domain."""
+    remote, project, row = _remote_app(app)
+    move = remote.migrate_name(project.id, row.id, target, scope, dry_run)
+    _print_move(move)
+
+
+def _print_move(move: NameMove) -> None:
+    console.print(
+        f"[bold]{escape(move.scope)}[/bold] {escape(move.old_prefix)} → {escape(move.new_prefix)}"
+    )
+
+    for t in move.targets:
+        old = ", ".join(f"{k}: {v}" for k, v in t.old.items())
+        console.print(
+            f"  {escape(t.target)} {t.kind} {t.version}"
+            + (f"  [dim]{escape(old)}[/dim]" if old else "")
+            + (f"  {t.url}" if t.url else "")
+        )
+
+    if move.dry_run:
+        console.print("dry run: run again with --migrate")
+    elif move.job and move.status not in (None, "done"):
+        console.print(
+            f"migration is {move.status}: action-platform jobs logs {move.job} --follow"
+        )
+    else:
+        console.print("[green]migrated[/green]: the old resources are deleted")

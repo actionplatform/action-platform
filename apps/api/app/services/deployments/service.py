@@ -281,6 +281,13 @@ class DeploymentsService:
             for stage in stages or tuple(s["name"] for s in self._scopes(id)):
                 tool.destroy(stage=stage)
 
-    def diagnose(self, id: str, stage: str | None) -> list[dict]:
+    def diagnose(
+        self, id: str, stage: str | None, target: str | None = None
+    ) -> list[dict]:
         with self._at_head(id) as tool:
-            return [asdict(r) for r in tool.diagnose(stage=stage)]
+            return [asdict(r) for r in tool.diagnose(target=target, stage=stage)]
+
+    def delete(self, id: str, target: str, stage: str) -> None:
+        """What `target` runs in `stage` torn down."""
+        with self._at_head(id) as tool:
+            tool.destroy(target=target, stage=stage)

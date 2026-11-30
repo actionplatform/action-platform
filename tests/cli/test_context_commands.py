@@ -14,6 +14,7 @@ from action_platform.remote.schemas import (
     Deployments,
     Job,
     JobLogs,
+    NameMove,
     ProjectRow,
     Removed,
 )
@@ -67,6 +68,24 @@ class Platform:
                 ],
             }
         ).deployments[0]
+
+    def migrate_name(self, project, app, target, scope, dry_run):
+        self.calls.append(("migrate-name", project, app, target, scope, dry_run))
+
+        return NameMove(
+            scope=scope,
+            old_prefix="ap-acme-shop-orders",
+            new_prefix="ap-acme-orders",
+            targets=[
+                {
+                    "target": target,
+                    "kind": "aws/lambda",
+                    "version": "1.2.3",
+                    "old": {"stack": "ap-acme-shop-orders-prod"},
+                }
+            ],
+            dry_run=dry_run,
+        )
 
     def job(self, id):
         self.calls.append(("job", id))
@@ -154,6 +173,35 @@ class ContextCommandsTest(TempCase):
         self.assertEqual(
             self.platform.calls, [("record", "p1", "d1", "web", "1.3.0", True)]
         )
+
+    def test_deployments_migrate_name_is_a_dry_run_by_default(self):
+        result = self.run_cli(
+            "deployments", "migrate-name", "api", "--scope", "prod", "--app", "r1"
+        )
+
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("ap-acme-shop-orders → ap-acme-orders", result.output)
+        self.assertIn("run again with --migrate", result.output)
+        self.assertEqual(
+            self.platform.calls,
+            [("migrate-name", "p1", "d1", "api", "prod", True)],
+        )
+
+    def test_deployments_migrate_name_migrates_when_asked(self):
+        result = self.run_cli(
+            "deployments",
+            "migrate-name",
+            "api",
+            "--scope",
+            "prod",
+            "--app",
+            "r1",
+            "--migrate",
+        )
+
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("migrated", result.output)
+        self.assertEqual(self.platform.calls[-1][-1], False)
 
     def test_deploy_record_is_a_hidden_alias_with_a_notice(self):
         result = self.run_cli("deploy-record", "web", "1.3.0", "--app", "r1")

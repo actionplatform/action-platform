@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.db.models import AwsLegacyPrefix
@@ -21,3 +21,17 @@ class AwsLegacyPrefixes:
         )
 
         return {stage: prefix for stage, prefix in rows}
+
+    def of_scope(self, app_id: str, stage: str) -> str | None:
+        return self.db.scalar(
+            select(AwsLegacyPrefix.prefix).where(
+                AwsLegacyPrefix.app_id == app_id, AwsLegacyPrefix.stage == stage
+            )
+        )
+
+    def drop(self, app_id: str, stage: str) -> None:
+        self.db.execute(
+            delete(AwsLegacyPrefix).where(
+                AwsLegacyPrefix.app_id == app_id, AwsLegacyPrefix.stage == stage
+            )
+        )
