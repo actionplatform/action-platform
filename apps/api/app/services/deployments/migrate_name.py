@@ -286,7 +286,7 @@ def refuse_owned_domains(target: str, scope: str, details: dict[str, str]) -> No
     """Conflict when the old resources own a custom domain, or when the target cannot say whether they do."""
     if DOMAINS not in details:
         raise Conflict(
-            f"the plugin of {target} does not say which custom domains its resources own: update it before migrating {scope}"
+            f"{target} does not say which custom domains its old resources own: update its plugin, and for aws/amplify the AWS connect stack, before migrating {scope}"
         )
 
     owned = [d for d in details[DOMAINS].split(",") if d]

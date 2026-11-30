@@ -246,7 +246,7 @@ class MigrateNameTest(GateCase):
         res = self.migrate()
 
         self.assertEqual(res.status_code, 409, res.text)
-        self.assertIn("update it", res.json()["detail"])
+        self.assertIn("update its plugin", res.json()["detail"])
 
     def test_a_failed_health_check_leaves_the_old_resources_serving(self):
         self.account.healthy = False
