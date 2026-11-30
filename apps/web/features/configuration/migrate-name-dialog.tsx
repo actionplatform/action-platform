@@ -40,7 +40,7 @@ export function MigrateNameDialog({ open, onClose, projectId, appId, target }: P
       open={open}
       onClose={() => { if (!pending) onClose(); }}
       title={`Migrate the name of ${target.name}`}
-      description="The scope's current release is deployed under ap-<org>-<app> and its health checked; that deployment becomes the URL the platform records. Only then are the resources under the old name deleted."
+      description="The scope's current release is deployed under the app's own prefix, without the project, and its health checked; that deployment becomes the URL the platform records. Only then are the resources under the old name deleted. Refused while they hold data or own a custom domain."
       footer={queued ? <Button onClick={onClose}>Close</Button> : (
         <>
           <Button variant="ghost" onClick={onClose} disabled={pending}>Cancel</Button>
