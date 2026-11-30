@@ -21,10 +21,20 @@ A weekly window crosses midnight and weekends as written: Friday 18:00 → Monda
 `POST apps/{id}/deploy` asks, before anything is queued, which enabled freezes reach the app's project, hold the scope's criticality and the app, and are on at that moment. When one is:
 
 - the deploy (a dry run too) answers `409` with code `frozen`: `scope.freeze: <names> hold deploys to <scope> until <when> (<zone>)`;
-- a **hotfix** release (shape `hotfix`, cut from a `hotfix/*` branch) passes and opens an [approval request](concept_approvals.md) from the deploy policy of the scope's criticality, even when that row is off: the deployment waits in `awaiting_approval` until the policy's approvers approve it;
+- a **hotfix** release (shape `hotfix`, cut from a `hotfix/*` branch) passes and opens an [approval request](concept_approvals.md) from the deploy policy of the scope's criticality, even when that row is off: the deployment waits in `awaiting_approval` until the policy's approvers approve it. The release's shape is the trigger, not a flag: no other release asks for an approval during a freeze. The deploy (`dry_run: false`) names a `reason` (`400` without one), kept on the request as `snapshot.reason` and shown to the approvers, in their e-mail too;
 - a forced deploy does not pass: `force: true` answers the same `409` (code `frozen`) for every role; only a hotfix release gets through a freeze.
 
 The check is decided when it is read, never stored with the release: a freeze that lifts unblocks the release without a re-check. The readiness of a release (`GET …/releases/{tag}/readiness`) adds the `scope.freeze` check to each checked scope a freeze holds now, blocking (the scope reads **Blocked**, and the deploy form offers no *Deploy anyway*), or as a warning for a hotfix release.
+
+## Request approval
+
+Where the web shows a freeze, it offers the way through it, to people who may deploy (`app.release`):
+
+- the deploy page: for a hotfix release a freeze holds, the primary action is **Request approval**, with a required reason; it opens the request and goes to `/approvals/<id>`. When nobody resolves as an approver of the scope's deploy row (an empty role, no approver selected), the action is off and says so, since such a request would stay blocked until it expires. For any other release the page says only a hotfix release can ask;
+- a release's readiness: a scope the freeze holds for a hotfix release links **Request approval** to the deploy page with the release and the scope picked;
+- the app Overview, **Readiness**: a freeze that is on now reads **On now**, says which scopes are held and links **Request approval** to the deploy page.
+
+The MCP `deploy` and `rollback` tools take `reason`; their `409` (code `frozen`) names the same path.
 
 ## Who manages freezes
 
