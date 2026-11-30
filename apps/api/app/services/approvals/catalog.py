@@ -66,7 +66,7 @@ ACTIONS = (
         "merge",
         "Merge to the default branch",
         "Promotion and hotfix pull requests",
-        False,
+        True,
         2 * DAY,
     ),
     Action(

@@ -10,6 +10,7 @@ from typing import Any
 import tomllib
 
 from action_platform.core.exception import ConfigError
+from action_platform.core.flow.gitflow import STABLE
 from action_platform.core.rollout import strategy as strategy_of, validate_safety
 from action_platform.core.scopes import guarded
 from app.core.access.rules import (
@@ -41,6 +42,7 @@ from app.services.scopes import ScopesService
 ANY_PROJECT = "-"
 DEPLOY_PATH = re.compile(r"^apps/[^/]+/deploy$")
 RELEASE_PATH = re.compile(r"^apps/[^/]+/release$")
+MERGE_PATH = re.compile(r"^apps/[^/]+/merge$")
 MAX_REASON = 1000
 MANIFEST_PATH = re.compile(r"^apps/[^/]+/manifest$")
 CLOUD_PATH = re.compile(r"^apps/[^/]+/cloud$")
@@ -176,6 +178,14 @@ class Planner:
                 and not dry_run(parsed)
             ):
                 self._hold_release(caller, target, path, method, parsed)
+
+            if (
+                method == "POST"
+                and MERGE_PATH.match(path)
+                and parsed is not None
+                and not dry_run(parsed)
+            ):
+                self._hold_merge(caller, target, path, method, parsed)
 
             job_id = JobDispatcher(JobQueue(self.state.db)).job_for(
                 target.organization, target.app, caller, path, method, parsed
@@ -444,6 +454,42 @@ class Planner:
                 f"{app.name} release" + (f" from {branch}" if branch else ""),
                 {"kind": "release", "payload": {}},
                 {"branch": branch, "level": parsed.get("level") or "patch"},
+                app.project_id,
+                app.id,
+            ),
+            path,
+            method,
+            parsed,
+        )
+
+    def _hold_merge(
+        self, caller: Caller, target: Target, path: str, method: str, parsed: dict
+    ) -> None:
+        """A merge into the stable branch the policy holds runs its dry run as the job, which opens the request; a pull request the platform has not imported yet is held by its merge job."""
+        app = target.app
+
+        if app is None or target.organization is None:
+            return
+
+        try:
+            number = int(parsed.get("number") or 0)
+        except (TypeError, ValueError):
+            return
+
+        base = self._requests().pull_base(app.id, number)
+
+        if base not in STABLE:
+            return
+
+        self._hold(
+            caller,
+            target,
+            Held(
+                "merge",
+                target.organization.id,
+                f"{app.name} #{number} → {base}",
+                {"kind": "merge", "payload": {}},
+                {"number": number, "base": base},
                 app.project_id,
                 app.id,
             ),

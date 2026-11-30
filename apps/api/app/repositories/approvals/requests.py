@@ -16,6 +16,7 @@ from app.core.db.models import (
     Deployment,
     Organization,
     Project,
+    PullRequest,
     Release,
     ReleaseReadiness,
     User,
@@ -280,6 +281,14 @@ class RequestStore:
                 ReleaseReadiness.stage == stage,
             )
         )
+
+    def pull_base(self, app_id: str, number: int) -> str | None:
+        """The branch an imported pull request of the app targets."""
+        return self.db.scalars(
+            select(PullRequest.base)
+            .where(PullRequest.app_id == app_id, PullRequest.number == number)
+            .limit(1)
+        ).first()
 
     def branch_sha(self, registry_id: str, branch: str, since: datetime) -> str | None:
         """The short sha the app's snapshot saw at the tip of `branch`, when it was taken after `since`."""

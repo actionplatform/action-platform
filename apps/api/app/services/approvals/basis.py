@@ -12,27 +12,42 @@ def short(sha: str | None) -> str:
     return (sha or "")[:7]
 
 
-def _release(store: RequestStore, row: ApprovalRequest, shown: dict) -> str | None:
+def _tip(store: RequestStore, row: ApprovalRequest, branch: str | None) -> str | None:
     app = store.app(row.app_id)
-    branch = shown.get("branch")
 
-    if app is None:
+    if app is None or not branch or row.opened_at is None:
+        return None
+
+    return store.branch_sha(app.registry_id, branch, row.opened_at)
+
+
+def _release(store: RequestStore, row: ApprovalRequest, shown: dict) -> str | None:
+    if store.app(row.app_id) is None:
         return "the app is gone"
 
-    now = (
-        store.branch_sha(app.registry_id, branch, row.opened_at)
-        if branch and row.opened_at
-        else None
-    )
+    now = _tip(store, row, shown.get("branch"))
 
     if now and shown.get("sha") and short(now) != short(shown["sha"]):
-        return f"a new commit landed on {branch}"
+        return f"a new commit landed on {shown['branch']}"
+
+    return None
+
+
+def _merge(store: RequestStore, row: ApprovalRequest, shown: dict) -> str | None:
+    if store.app(row.app_id) is None:
+        return "the app is gone"
+
+    now = _tip(store, row, shown.get("head"))
+
+    if now and shown.get("sha") and short(now) != short(shown["sha"]):
+        return f"the head of #{shown.get('number')} moved"
 
     return None
 
 
 BASES: dict[str, Callable[[RequestStore, ApprovalRequest, dict], str | None]] = {
     "release": _release,
+    "merge": _merge,
 }
 
 

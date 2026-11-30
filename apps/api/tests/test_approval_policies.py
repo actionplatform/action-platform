@@ -199,6 +199,7 @@ class ReadTest(PolicyCase):
                 "deploy_test_low",
                 "rollback",
                 "release",
+                "merge",
             },
         )
         self.assertEqual(
