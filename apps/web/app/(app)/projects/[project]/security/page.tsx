@@ -24,8 +24,15 @@ export default async function SecurityPage({ params, searchParams }: { params: P
   if (!project) notFound();
 
   try {
-    const [report, apps, trend, ai] = await Promise.all([security.report(project.id, filter, page, per), security.apps(project.id), security.trend(project.id, 5), aiFixStatus()]);
-    const everything = filter === "all" && report.items.length === report.total ? report : await security.report(project.id, "all", 1, ACCEPTED_SCAN);
+    const firstOfAll = filter === "all" && page === 1;
+    const [report, apps, trend, ai, all] = await Promise.all([
+      security.report(project.id, filter, page, per),
+      security.apps(project.id),
+      security.trend(project.id, 5),
+      aiFixStatus(),
+      firstOfAll ? null : security.report(project.id, "all", 1, ACCEPTED_SCAN),
+    ]);
+    const everything = all ?? (report.items.length === report.total ? report : await security.report(project.id, "all", 1, ACCEPTED_SCAN));
 
     return (
       <>

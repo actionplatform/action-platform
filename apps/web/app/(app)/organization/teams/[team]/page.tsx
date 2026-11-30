@@ -17,10 +17,9 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
   const { team: teamId } = await params;
   const query = pageQuery(await searchParams, "members");
   const { session, org } = await requireOrg();
-  const team = await teamById(org.id, teamId);
+  const [team, members, orgMembers, projects, allProjects, mine, catalog] = await Promise.all([teamById(org.id, teamId), teamMembersOf(teamId), membersOf(), projectsOfTeam(org.id, teamId), projectsOf(org.id), myTeamsOf(), v1.access()]);
   if (!team) notFound();
 
-  const [members, orgMembers, projects, allProjects, mine, catalog] = await Promise.all([teamMembersOf(team.id), membersOf(), projectsOfTeam(org.id, team.id), projectsOf(org.id), myTeamsOf(), v1.access()]);
   const canManage = !!session.grants["org.manage"];
   const canManageMembers = managesTeam(session.role, team.id, mine);
   const inTeam = new Set(members.map((m) => m.userId));

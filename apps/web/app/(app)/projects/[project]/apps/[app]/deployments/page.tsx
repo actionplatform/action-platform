@@ -11,8 +11,11 @@ export default async function DeploymentsPage({ params, searchParams }: { params
   if (!loaded.ok) return null;
   const { view } = loaded;
   const base = `/projects/${view.projectId}/apps/${view.appId}`;
-  const jobs = await v1.jobsPage(view.registryId, "deploy,destroy", page, per).catch(() => ({ items: [], total: 0, page, per }));
-  const [rollouts, pairs] = await Promise.all([runRolloutsOf(view.projectId, view.appId), rollbackPairsOf(view.projectId, view.appId)]);
+  const [jobs, rollouts, pairs] = await Promise.all([
+    v1.jobsPage(view.registryId, "deploy,destroy", page, per).catch(() => ({ items: [], total: 0, page, per })),
+    runRolloutsOf(view.projectId, view.appId),
+    rollbackPairsOf(view.projectId, view.appId),
+  ]);
   const canDeploy = !!view.can["app.release"] && !!view.repositoryUrl;
   return (
     <div className="flex flex-col gap-4">

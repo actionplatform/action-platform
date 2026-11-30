@@ -15,7 +15,7 @@ function renderApp(pathname: string) {
   render(
     <ScopeProvider>
       <AppScopeMarker projectId="p1" projectName="Shop" appId="a1" appName="api" />
-      <Sidebar versions={{ web: "1", api: "1", lib: "1" }} user={{ name: "Ana", email: "ana@example.com" }} org={org} orgs={[org]} />
+      <Sidebar versions={<span>web 1</span>} user={{ name: "Ana", email: "ana@example.com" }} org={org} orgs={[org]} />
     </ScopeProvider>,
   );
   return within(screen.getAllByRole("navigation", { name: "api" })[0]);

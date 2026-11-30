@@ -41,6 +41,19 @@ class QueueTest(TempCase):
             queue.enqueue(Kind.SYNC, {}, app_id="a1", dedupe_key="sync").id, job.id
         )
 
+    def test_apps_being_destroyed_are_those_with_a_live_destroy_job_in_the_organization(
+        self,
+    ):
+        queue = self.queue()
+        queue.enqueue("destroy", {}, organization_id="o1", app_id="a1")
+        done = queue.enqueue("destroy", {}, organization_id="o1", app_id="a2")
+        queue.enqueue("destroy", {}, organization_id="o2", app_id="a3")
+        queue.enqueue("release", {}, organization_id="o1", app_id="a4")
+        queue.finish(done.id, {})
+
+        self.assertEqual(queue.apps_being_destroyed(["o1"]), {"a1"})
+        self.assertEqual(queue.apps_being_destroyed(["o9"]), set())
+
     def test_user_work_is_claimed_before_scheduled_work_then_oldest_first(self):
         from app.services.jobs.queue import LOWEST, SCHEDULED, USER
 

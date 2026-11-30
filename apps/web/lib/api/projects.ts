@@ -7,6 +7,7 @@ export type RemovalOut = { id: string; registry_id: string; name: string; lost: 
 const post = (path: string, body: unknown) => (client as unknown as { POST: (p: string, o: unknown) => Promise<{ data?: unknown; error?: unknown; response: Response }> }).POST(path, { body });
 const get = (path: string, params: Record<string, string>) => (client as unknown as { GET: (p: string, o: unknown) => Promise<{ data?: unknown; error?: unknown; response: Response }> }).GET(path, { params: { path: params } });
 
+
 export const projects = {
   moveApp: async (app: string, project: string) => unwrap(await post("/api/v1/apps/{app}/move".replace("{app}", encodeURIComponent(app)), { project, dry_run: false })) as MoveOut,
   moveApps: async (apps: string[], project: string) => unwrap(await post("/api/v1/apps/move", { apps, project, dry_run: false })) as MoveOut,
@@ -31,14 +32,14 @@ export const projects = {
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/releases", { params: { path: { project_id: projectId, app_id: appId }, query: { page, per } } })),
   pullRequestsPage: async (projectId: string, appId: string, page: number, per: number, head: string | null = null) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/pull-requests", { params: { path: { project_id: projectId, app_id: appId }, query: { page, per, head: head ?? undefined } } })),
-  ci: async (projectId: string, appId: string, page = 1, per = 10, branch: string | null = null) =>
-    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/ci", { params: { path: { project_id: projectId, app_id: appId }, query: { page, per, branch: branch ?? undefined } } })),
+  ci: async (projectId: string, appId: string, page = 1, per = 10, only?: { refs: string[]; shas: string[] }) =>
+    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/ci", { params: { path: { project_id: projectId, app_id: appId }, query: { page, per, ...(only ? { ref: only.refs, sha: only.shas } : {}) } } })),
   startCi: async (projectId: string, appId: string, ref: string) =>
     unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/ci/run", { params: { path: { project_id: projectId, app_id: appId } }, body: { ref } })),
   syncCi: async (projectId: string, appId: string, page = 1, per = 10) =>
     unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/ci/sync", { params: { path: { project_id: projectId, app_id: appId }, query: { page, per } } })),
-  pipelines: async (projectId: string, appId: string, job: string | null, status: string | null, limit = 100) =>
-    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/ci/runs", { params: { path: { project_id: projectId, app_id: appId }, query: { job: job ?? undefined, status: status ?? undefined, limit } } })),
+  pipelines: async (projectId: string, appId: string, job: string | null, status: string | null, page = 1, per = 10) =>
+    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/ci/runs", { params: { path: { project_id: projectId, app_id: appId }, query: { job: job ?? undefined, status: status ?? undefined, page, per } } })),
   deployRuns: async (projectId: string, appId: string, q: { stage: string | null; version: string; since: string | null; until: string | null; urls: string[] }) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/ci/deploy-runs", { params: { path: { project_id: projectId, app_id: appId }, query: { stage: q.stage ?? undefined, version: q.version, since: q.since ?? undefined, until: q.until ?? undefined, url: q.urls } } })),
   pipelineRun: async (projectId: string, appId: string, job: string, number: number) =>

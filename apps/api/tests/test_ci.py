@@ -139,6 +139,32 @@ class CiTest(GateCase):
             [(7, "failure"), (6, "failure")],
         )
 
+    def test_runs_filter_to_the_given_branches_and_shas(self):
+        self.register()
+        host_id = self.add_jenkins()
+        base = "/api/v1/projects/p1/apps/a1/ci"
+        self.client.put(
+            base, json={"ci_host_id": host_id, "job": "team/app/main"}, headers=self.h()
+        )
+        found = [
+            Run(number=1, status="success", branch="v1.0.0", sha="aaa"),
+            Run(number=2, status="success", branch="main", sha="bbb"),
+            Run(number=3, status="success", branch="main", sha="ccc"),
+        ]
+
+        with mock.patch("tests.support.ServerRunner.runs", return_value=found):
+            self.client.post(f"{base}/sync", headers=self.h())
+
+        body = self.client.get(
+            base, params=[("ref", "v1.0.0"), ("sha", "ccc")], headers=self.h()
+        ).json()
+
+        self.assertEqual([r["number"] for r in body["runs"]], [3, 1])
+        self.assertEqual(body["total"], 2)
+
+        none = self.client.get(base, params=[("ref", "nope")], headers=self.h()).json()
+        self.assertEqual((none["runs"], none["total"]), ([], 0))
+
     def test_sync_reports_the_provider_error(self):
         self.register()
         host_id = self.add_jenkins()

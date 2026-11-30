@@ -14,7 +14,7 @@ from tests.support import counted_queries, migrated_url
 EARLY = datetime(2026, 1, 1)
 LATER = datetime(2026, 2, 1)
 LATEST = datetime(2026, 3, 1)
-QUERY_BOUND = 4
+QUERY_BOUND = 5
 
 
 def caller(*orgs, project_id=None, app_id=None, role="owner", memberships=()):
@@ -94,6 +94,24 @@ class ProjectViewTest(TempCase):
         )
         self.o1 = self.session.get(Organization, "o1")
         self.o2 = self.session.get(Organization, "o2")
+
+    def test_an_app_with_a_live_destroy_job_is_flagged(self):
+        with self.database.session() as s:
+            s.add(
+                Job(
+                    id="j2",
+                    kind="destroy",
+                    status="running",
+                    organization_id="o1",
+                    app_id="a1",
+                    payload="{}",
+                )
+            )
+
+        first, second = self.view.rows(caller(self.o1), self.o1).items
+
+        self.assertTrue(first.apps[0].tearing_down)
+        self.assertTrue(all(not a.tearing_down for a in second.apps))
 
     def test_rows_join_team_and_apps(self):
         first, second = self.view.rows(caller(self.o1), self.o1).items

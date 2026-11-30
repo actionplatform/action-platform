@@ -17,7 +17,7 @@ function renderRail(defaultExpanded = false, pathname = "/dashboard") {
     <>
       <input aria-label="Search" />
       <ScopeProvider>
-        <Sidebar versions={{ web: "1", api: "1", lib: "1" }} user={{ name: "Ana Souza", email: "ana@example.com" }} org={org} orgs={[org]} defaultExpanded={defaultExpanded} />
+        <Sidebar versions={<span>web 1</span>} user={{ name: "Ana Souza", email: "ana@example.com" }} org={org} orgs={[org]} defaultExpanded={defaultExpanded} />
       </ScopeProvider>
     </>,
   );

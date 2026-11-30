@@ -3,7 +3,7 @@
 import { KeyRound, LogOut } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { signOut } from "@/lib/auth-actions";
 import { cn } from "@/lib/utils";
 
@@ -38,7 +38,7 @@ function initials(name: string) {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase() || "?";
 }
 
-export function RailUserMenu({ name, email, versions, expanded = false }: User & { versions: { web: string; api: string; lib: string }; expanded?: boolean }) {
+export function RailUserMenu({ name, email, versions, expanded = false }: User & { versions: ReactNode; expanded?: boolean }) {
   const out = useSignOut();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -87,9 +87,7 @@ export function RailUserMenu({ name, email, versions, expanded = false }: User &
           </button>
           <div className="my-1 h-px bg-border" />
           <div className="flex flex-wrap gap-x-3 px-2.5 py-2 font-mono text-[11px] text-muted-foreground">
-            <span>web {versions.web}</span>
-            <span>api {versions.api}</span>
-            <span>lib {versions.lib}</span>
+            {versions}
           </div>
         </div>
       )}

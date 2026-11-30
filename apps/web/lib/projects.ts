@@ -41,6 +41,10 @@ export async function appsOf(projectId: string): Promise<App[]> {
   return row ? row.apps.map((a) => app(a, projectId)) : [];
 }
 
+export async function appRowsOf(projectId: string): Promise<ProjectRow["apps"]> {
+  return (await projectRow(projectId))?.apps ?? [];
+}
+
 export async function appById(projectId: string, id: string): Promise<App | null> {
   return (await appsOf(projectId)).find((a) => a.id === id) ?? null;
 }

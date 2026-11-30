@@ -15,6 +15,7 @@ from action_platform.core.targets import TargetSpec
 from app.core.db.models import App, RegistryEntry
 from app.core.errors import Invalid, NotFound, Upstream
 from app.schemas import ci as schemas
+from app.schemas.common import page_bounds
 from app.services.ci.service import CiService
 from app.services.ci.trigger import clean_trigger
 from app.services.workspace.app_context import AppContext
@@ -239,6 +240,8 @@ class Pipelines:
         job: str | None = None,
         status: str | None = None,
         limit: int = 50,
+        page: int | None = None,
+        per: int = 10,
     ) -> schemas.CiPipelines:
         kind = self.ci.kind_of(organization_id, app)
         jobs = self.jobs(organization_id, app, kind)
@@ -266,11 +269,21 @@ class Pipelines:
 
         rows.sort(key=lambda r: (started(r), r.number), reverse=True)
 
+        if page is None:
+            shown = rows[: max(1, min(limit, MAX_RUNS))]
+            page, per = 1, len(shown)
+        else:
+            page, per, offset = page_bounds(page, per)
+            shown = rows[offset : offset + per]
+
         return schemas.CiPipelines(
             kind=kind,
             jobs=jobs,
-            runs=rows[: max(1, min(limit, MAX_RUNS))],
+            runs=shown,
             errors=errors,
+            total=len(rows),
+            page=page,
+            per=per,
         )
 
     def deploy_runs(

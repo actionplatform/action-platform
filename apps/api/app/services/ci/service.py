@@ -69,9 +69,10 @@ class CiService:
         page: int,
         per: int,
         error: str | None = None,
-        branch: str | None = None,
+        refs: list[str] | None = None,
+        shas: list[str] | None = None,
     ) -> CiRuns:
-        found = CiRunStore(self.db).page(app.id, page, per, branch)
+        found = CiRunStore(self.db).page(app.id, page, per, refs, shas)
 
         return CiRuns(
             link=self.link(organization_id, app),

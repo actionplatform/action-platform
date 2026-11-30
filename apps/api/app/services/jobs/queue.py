@@ -13,6 +13,7 @@ from app.core.db.database import Database
 from app.core.db.models import Deployment, Job, Worker
 from app.core.shared.clock import now
 from app.repositories.deployments import RolloutStore
+from app.repositories.jobs import JobApps
 from app.services.jobs.kinds import Kind
 from app.services.jobs.locks import keys_of
 from app.services.jobs.registry import locks_of
@@ -377,6 +378,11 @@ class JobQueue:
             )
 
             return {str(loads(j.payload).get("project_id") or "") for j in rows} - {""}
+
+    def apps_being_destroyed(self, organization_ids: list[str]) -> set[str]:
+        """The apps of the organizations with a `destroy` job still queued or running."""
+        with self.database.session() as s:
+            return JobApps(s).with_jobs(Kind.DESTROY, LIVE, organization_ids)
 
     def claim(
         self,

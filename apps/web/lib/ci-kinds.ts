@@ -45,7 +45,7 @@ export type CiJob = { name: string; kind: CiJobKind; label: string };
 
 export type PipelineRun = { job: string; number: number; status: CiRunStatus; name: string | null; url: string | null; branch: string | null; sha: string | null; trigger: string | null; startedAt: string | null; durationMs: number | null };
 
-export type Pipelines = { kind: string; jobs: CiJob[]; runs: PipelineRun[]; errors: { job: string; error: string }[] };
+export type Pipelines = { kind: string; jobs: CiJob[]; runs: PipelineRun[]; errors: { job: string; error: string }[]; total: number; page: number; per: number };
 
 export type CiStage = { id: string; name: string; status: CiRunStatus; startedAt: string | null; durationMs: number | null; parentId: string | null };
 
@@ -93,7 +93,7 @@ function ciJob(j: Schemas["CiJob"]): CiJob {
 }
 
 export function pipelines(row: Schemas["CiPipelines"]): Pipelines {
-  return { kind: row.kind, jobs: row.jobs.map(ciJob), runs: row.runs.map(pipelineRun), errors: (row.errors ?? []).map((e) => ({ job: e.job, error: e.error })) };
+  return { kind: row.kind, jobs: row.jobs.map(ciJob), runs: row.runs.map(pipelineRun), errors: (row.errors ?? []).map((e) => ({ job: e.job, error: e.error })), total: row.total ?? row.runs.length, page: row.page ?? 1, per: row.per ?? row.runs.length };
 }
 
 export function pipelineRunDetail(row: Schemas["CiRunDetail"]): PipelineRunDetail {

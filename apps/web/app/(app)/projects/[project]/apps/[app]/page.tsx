@@ -21,7 +21,7 @@ export default async function OverviewPage({ params, searchParams }: { params: P
   const { view } = loaded;
   const base = appPath(view.projectId, view.appId, "");
   const settingsHref = appPath(view.projectId, view.appId, "settings");
-  const ci = ciOf(view.projectId, view.appId, 1, 1, view.branch).catch(() => null);
+  const ci = ciOf(view.projectId, view.appId, 1, 1, { refs: [view.branch], shas: [] }).catch(() => null);
   const pulls = pullRequestsPage(view.projectId, view.appId, 1, OPEN_PULLS, view.branch).then((p) => p.items).catch(() => []);
   const protection = protectionOf(view.projectId, view.appId);
   const runs = v1.changeRuns(view.projectId, view.appId, 1).catch(() => null);

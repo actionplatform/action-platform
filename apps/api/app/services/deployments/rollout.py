@@ -636,6 +636,16 @@ class Rollout:
         row.error = None
         self._end(store, row, "success")
 
+    def steps_of(
+        self, app_id: str, deployment_ids: list[str]
+    ) -> dict[str, list[DeploymentStep]]:
+        """The steps of each of the app's deployments in `deployment_ids`, from one query."""
+        with self.database.session() as db:
+            found = RolloutStore(db).steps_of(deployment_ids, app_id)
+            db.expunge_all()
+
+            return found
+
     def state(
         self, app_id: str, deployment_id: str
     ) -> tuple[Deployment, list[DeploymentStep]]:
