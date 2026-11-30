@@ -157,6 +157,13 @@ def register(mcp: Any, remote: Remote) -> None:
         return schemas.Ok()
 
     @tool(mcp, annotations=DESTRUCTIVE)
+    def leave_organization(organization: OrgId = None) -> schemas.Ok:
+        """Take the person this token acts as out of the organization: they lose every project and team here, and their tokens stop reaching it; their account stays. The last owner cannot leave; a read-only token or one limited to a project or app cannot either. Ask first."""
+        remote.leave_organization(organization=organization)
+
+        return schemas.Ok()
+
+    @tool(mcp, annotations=DESTRUCTIVE)
     def remove_team_member(
         team_id: Annotated[str, Field(description="Team id from list_teams")],
         user_id: UserId,
