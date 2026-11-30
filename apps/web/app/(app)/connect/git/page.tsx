@@ -1,6 +1,7 @@
 import { Download } from "lucide-react";
 import { headers } from "next/headers";
 import Link from "next/link";
+import { PluginSection } from "@/components/layout/plugin-section";
 import { Panel, PanelHeader } from "@/components/ui/panel";
 import { hostAccess } from "@/lib/host-access";
 import { oauthApps } from "@/lib/oauth";
@@ -55,6 +56,7 @@ export default async function GitPage({ searchParams }: { searchParams: Promise<
             <span><span className="font-medium">Import from GitHub</span> <span className="text-secondary">— bring the repositories, teams, people and projects in.</span></span>
           </Link>
         )}
+        <PluginSection groups={["access", "other"]} title="Other plugins" description="Installed plugins that belong to no other Connect page." />
       </div>
     </>
   );

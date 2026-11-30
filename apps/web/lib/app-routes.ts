@@ -20,6 +20,11 @@ export const APP_REDIRECTS: { source: string; destination: string; permanent: bo
   { source: `${APP}/activity/new`, destination: `${APP}/pull-requests/new`, permanent: true },
 ];
 
-export const CONNECT_REDIRECTS: { source: string; destination: string; permanent: boolean }[] = [
+type Redirect = { source: string; destination: string; permanent: boolean; has?: { type: "query"; key: string; value?: string }[] };
+
+export const CONNECT_REDIRECTS: Redirect[] = [
   { source: "/connect/deploy", destination: "/connect/cloud", permanent: true },
+  { source: "/admin", has: [{ type: "query", key: "tab", value: "instance" }], destination: "/settings?tab=status", permanent: true },
+  { source: "/admin", destination: "/connect/git", permanent: true },
+  { source: "/plugins", destination: "/connect/git", permanent: true },
 ];

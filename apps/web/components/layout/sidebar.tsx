@@ -11,7 +11,7 @@ import { RAIL_SHORTCUT, saveRail, typingTarget } from "@/lib/rail";
 import type { Org } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { OrgSwitcher } from "./org-switcher";
-import { type Destination, type NavCounts, countLabel, groupDestinations, pageActive, visibleDestinations } from "./nav";
+import { type Destination, type NavCounts, DESTINATIONS, countLabel, groupDestinations, pageActive } from "./nav";
 import { type AppScope, useScope } from "./scope";
 import { RailUserMenu, UserMenu } from "./user-menu";
 
@@ -29,16 +29,15 @@ const on = "border-border bg-surface-selected text-foreground";
 const off = "border-transparent text-secondary hover:bg-surface-hover hover:text-foreground";
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground";
 
-type Props = { versions: ReactNode; user: { name: string; email: string }; org: Org; orgs: Org[]; showAdmin?: boolean; defaultExpanded?: boolean; counts?: NavCounts };
+type Props = { versions: ReactNode; user: { name: string; email: string }; org: Org; orgs: Org[]; defaultExpanded?: boolean; counts?: NavCounts };
 
-export function Sidebar({ versions, user, org, orgs, showAdmin = false, defaultExpanded = false, counts = {} }: Props) {
+export function Sidebar({ versions, user, org, orgs, defaultExpanded = false, counts = {} }: Props) {
   const pathname = usePathname();
   const { scope } = useScope();
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const destinations = visibleDestinations(showAdmin);
   const isActive = (href: string) => pageActive(pathname, href);
-  const current = destinations.find((d) => isActive(d.href));
+  const current = DESTINATIONS.find((d) => isActive(d.href));
   const section = !scope && current?.pages ? current : null;
   const panelOpen = !!scope || !!section;
   const panelLabel = scope ? `${scope.appName} pages` : section ? `${section.label} pages` : undefined;
@@ -84,7 +83,7 @@ export function Sidebar({ versions, user, org, orgs, showAdmin = false, defaultE
         <AppNav scope={scope} pathname={pathname} />
       ) : (
         <nav aria-label="Main" className="flex-1 overflow-y-auto py-2">
-          {destinations.map((d) => (
+          {DESTINATIONS.map((d) => (
             <div key={d.href}>
               <Link href={d.href} aria-current={isActive(d.href) ? "page" : undefined} className={cn(link, isActive(d.href) ? on : off)}>
                 <d.icon className="size-[18px]" strokeWidth={1.75} />
@@ -131,7 +130,7 @@ export function Sidebar({ versions, user, org, orgs, showAdmin = false, defaultE
           )}
           <nav aria-label="Main" className={cn("mt-3.5 flex min-h-0 flex-1 flex-col overflow-y-auto py-0.5", expanded ? "gap-3" : "items-center gap-1.5")}>
             {expanded
-              ? groupDestinations(destinations).map((g) => (
+              ? groupDestinations(DESTINATIONS).map((g) => (
                   <div key={g.name} role="group" aria-label={g.name} className="flex flex-col gap-0.5">
                     <div className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{g.name}</div>
                     {g.items.map((d) => (
@@ -139,7 +138,7 @@ export function Sidebar({ versions, user, org, orgs, showAdmin = false, defaultE
                     ))}
                   </div>
                 ))
-              : destinations.map((d) => (
+              : DESTINATIONS.map((d) => (
                   <Tooltip key={d.href} label={d.label}>
                     <RailLink destination={d} active={isActive(d.href)} count={counts[d.href]} />
                   </Tooltip>

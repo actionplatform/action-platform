@@ -340,7 +340,7 @@ Build servers of their own, per organization: name, base URL, username and API t
 
 ### Cloud
 
-One card per plugin the platform runs, with its version: each kind's page under Connect shows its own, and **Admin → Plugins** lists every one (`org.manage`). **Configure** opens the settings the plugin declares, kept per organization; a plugin that failed to load shows the error. There is no marketplace: a plugin ships inside the platform's image ([plugins](use_plugins.md)).
+One card per plugin the platform runs, with its version, on its kind's page under Connect (Cloud, CI, Observability, Notifications); one that fits none of them shows under **Other plugins** on Connect → Git. **Configure** opens the settings the plugin declares, kept per organization; a plugin that failed to load shows the error. There is no marketplace: a plugin ships inside the platform's image ([plugins](use_plugins.md)).
 
 **AWS Lambda** asks for the account ID of the connected AWS account's IAM-only stack (the deploy role's ARN works too); every deploy of the organization assumes it. Connecting the account: the [apx-aws-lambda](https://github.com/actionplatform/apx-aws-lambda) README; how it works: [identity](concept_identity.md).
 
@@ -392,7 +392,7 @@ The approval page (`/device`) names the client, shows the code to compare with t
 
 ## Old paths
 
-`/settings/people`, `/settings/members` → `/organization/members` · `/settings/people/teams`, `/teams` → `/organization/teams` · `/settings/access` → `/organization/access` · `/settings/instance`, `/admin?tab=instance` → `/settings?tab=status` · `/settings/hosts`, `/settings/integrations` → `/connect/git` · `/integrations`, `/integrations/hosts`, `/settings/gitflow` → `/settings` · `/integrations/cloud`, `/plugins` → `/admin?tab=plugins` · `/settings/api`, `/settings/developers`, `/account` → `/organization/sessions` · `/organization/ci` → `/connect/ci?tab=activity` · `/connect/deploy` → `/connect/cloud`.
+`/settings/people`, `/settings/members` → `/organization/members` · `/settings/people/teams`, `/teams` → `/organization/teams` · `/settings/access` → `/organization/access` · `/settings/instance`, `/admin?tab=instance` → `/settings?tab=status` · `/admin`, `/plugins` → `/connect/git` · `/settings/hosts`, `/settings/integrations` → `/connect/git` · `/integrations`, `/integrations/hosts`, `/settings/gitflow` → `/settings` · `/integrations/cloud` → `/connect/cloud` · `/settings/api`, `/settings/developers`, `/account` → `/organization/sessions` · `/organization/ci` → `/connect/ci?tab=activity` · `/connect/deploy` → `/connect/cloud`.
 
 Inside an app: `…/settings/ci` and `…/ci/connect` → `…/settings?tab=ci` · `…/settings/scopes`, `…/settings/scopes/new`, `…/settings/scopes/<name>` → `…/scopes/…` · `…/settings/configuration` and `…/configuration` → `…/settings?tab=general` · `…/activity/new` → `…/pull-requests/new`.
 

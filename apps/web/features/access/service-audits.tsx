@@ -63,7 +63,7 @@ export function ServiceAudits({ audit }: { audit: AccessAudit }) {
   if (audit.services.length === 0) {
     return (
       <Panel>
-        <EmptyState icon={ShieldCheck} title="No service to manage" text="Connect GitHub under Connect → Git, or configure a plugin that manages access under Admin → Plugins." />
+        <EmptyState icon={ShieldCheck} title="No service to manage" text="Connect GitHub under Connect → Git, or configure the plugin of the service under Connect." />
       </Panel>
     );
   }

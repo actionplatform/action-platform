@@ -60,7 +60,7 @@ A plugin's options are one connection: an organization reads one owner's set who
 
 ## Index
 
-The web app lists the plugins the platform runs under **Admin → Plugins**, and each kind's page under **Connect** (Cloud, CI, Observability…) shows the cards of its plugins — the settings a plugin declares behind **Configure**. The index stays a CLI matter (`action-platform plugin search`, `plugin index list`, `plugin index add`).
+The web app shows each plugin on its kind's page under **Connect** (Cloud, CI, Observability…) — the settings a plugin declares behind **Configure**. The index stays a CLI matter (`action-platform plugin search`, `plugin index list`, `plugin index add`).
 
 An index is a directory of `<slug>.json` files served over HTTPS — the official one is `actionplatform/plugins-index` on GitHub raw. Each file names the PyPI package, the latest version, the repository, `min_core`, a `verified` flag (someone read the code) and what the plugin `needs` (hosts it talks to, environment variables it reads — shown before you accept). Anyone can publish another index and add it with `plugin index add`.
 
