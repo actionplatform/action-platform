@@ -20,26 +20,37 @@ function row(name: string) {
 describe("PolicyEditor", () => {
   afterEach(() => { cleanup(); savePolicies.mockReset(); dropOverride.mockReset(); });
 
-  it("lists the eight actions and marks the ones not enforced yet", () => {
+  it("lists the eight actions, every one held by the platform", () => {
     render(<PolicyEditor policy={policyOf()} preview={[previewOf()]} projects={projects} people={people} project={null} />);
-    expect(screen.getAllByRole("switch", { name: /^Require approval/ })).toHaveLength(8);
-    for (const name of ["Release", "Merge to the default branch", "Team membership changes", "App settings changes"]) {
-      expect(row(name).getByText("Not enforced yet")).toBeInTheDocument();
-      expect(screen.getByRole("switch", { name: `Require approval: ${name}` })).toBeDisabled();
-    }
-    expect(row("Rollback").queryByText("Not enforced yet")).toBeNull();
+    const switches = screen.getAllByRole("switch", { name: /^Require approval/ });
+    expect(switches).toHaveLength(8);
+    for (const s of switches) expect(s).toBeEnabled();
+    expect(screen.queryByText("Not enforced yet")).toBeNull();
   });
 
-  it("lets an action not enforced yet be switched off, never on", () => {
+  it("switches on a release, merge, team or settings approval and resolves its approvers", () => {
+    render(<PolicyEditor policy={policyOf()} preview={[previewOf()]} projects={projects} people={people} project={null} />);
+    for (const name of ["Release", "Merge to the default branch", "Team membership changes", "App settings changes"]) {
+      const toggle = screen.getByRole("switch", { name: `Require approval: ${name}` });
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-checked", "true");
+      expect(row(name).getByText(/Resolves to 1 person: Fernando/)).toBeInTheDocument();
+      expect(row(name).getByText(/A request expires after/)).toBeInTheDocument();
+    }
+  });
+
+  it("lets an action the API marks not enforced be switched off, never on", () => {
     const stored = policyOf({}, ["deploy_critical", "release"]);
-    render(<PolicyEditor policy={stored} preview={[previewOf()]} projects={projects} people={people} project={null} />);
+    const held = { ...stored, actions: stored.actions.map((a) => (a.action === "release" ? { ...a, enforced: false } : a)) };
+    render(<PolicyEditor policy={held} preview={[previewOf()]} projects={projects} people={people} project={null} />);
+    expect(row("Release").getByText("Not enforced yet")).toBeInTheDocument();
+    expect(row("Rollback").queryByText("Not enforced yet")).toBeNull();
     const release = screen.getByRole("switch", { name: "Require approval: Release" });
     expect(release).toBeEnabled();
     expect(row("Release").queryByText(/Resolves to/)).toBeNull();
     fireEvent.click(release);
     expect(release).toHaveAttribute("aria-checked", "false");
     expect(release).toBeDisabled();
-    expect(row("Deploy to critical scopes").getByText(/Resolves to 1 person: Fernando/)).toBeInTheDocument();
   });
 
   it("recomputes the preview of an unsaved change and saves it", async () => {

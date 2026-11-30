@@ -5,10 +5,10 @@ const CATALOG: [ApprovalPolicyAction["action"], ApprovalPolicyAction["kind"], st
   ["deploy_high_medium", "deploy", "Deploy to high and medium scopes", true, 48],
   ["deploy_test_low", "deploy", "Deploy to test and low scopes", true, 48],
   ["rollback", "rollback", "Rollback", true, 48],
-  ["release", "release", "Release", false, 48],
-  ["merge", "merge", "Merge to the default branch", false, 48],
-  ["team_membership", "team_membership", "Team membership changes", false, 168],
-  ["app_settings", "app_settings", "App settings changes", false, 168],
+  ["release", "release", "Release", true, 48],
+  ["merge", "merge", "Merge to the default branch", true, 48],
+  ["team_membership", "team_membership", "Team membership changes", true, 168],
+  ["app_settings", "app_settings", "App settings changes", true, 168],
 ];
 
 export function policyOf(over: Partial<ApprovalPolicies> = {}, enabled: string[] = ["deploy_critical"]): ApprovalPolicies {
