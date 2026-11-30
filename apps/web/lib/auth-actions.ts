@@ -4,14 +4,15 @@ import { clearSessionCookie, requestClient, sessionCookie, setSessionCookie } fr
 import { authApi, isAuthError } from "./auth-api";
 import { failed, type Result } from "./result";
 
-export async function signIn(email: string, password: string): Promise<Result> {
+export async function signIn(email: string, password: string): Promise<Result<{ mustChangePassword: boolean }>> {
   try {
     const { ip, userAgent } = await requestClient();
     const signed = await authApi.signIn({ email, password, ip_address: ip, user_agent: userAgent }, ip);
     await setSessionCookie(signed.session.cookie, signed.session.expires_at);
-    return { ok: true, data: null };
+    return { ok: true, data: { mustChangePassword: !!signed.user.must_change_password } };
   } catch (e) {
     if (isAuthError(e, 401)) return { ok: false, error: "email or password is wrong" };
+    if (isAuthError(e, 429) && e.code === "account_locked") return { ok: false, error: e.message };
     if (isAuthError(e, 429)) return { ok: false, error: "too many attempts, wait a minute" };
     return failed(e);
   }
