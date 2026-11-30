@@ -102,7 +102,8 @@ class CiTest(GateCase):
 
         before = self.client.get(base, headers=self.h()).json()
         self.assertEqual(
-            before["link"], {"kind": "none", "ci_host_id": None, "job": ""}
+            before["link"],
+            {"kind": "none", "ci_host_id": None, "job": "", "deploys": False},
         )
         self.assertEqual(before["runs"], [])
 
@@ -112,7 +113,12 @@ class CiTest(GateCase):
         self.assertEqual(res.status_code, 200, res.text)
         self.assertEqual(
             res.json(),
-            {"kind": "jenkins", "ci_host_id": host_id, "job": "team/app/main"},
+            {
+                "kind": "jenkins",
+                "ci_host_id": host_id,
+                "job": "team/app/main",
+                "deploys": False,
+            },
         )
 
         with mock.patch("tests.support.ServerRunner.runs", return_value=RUNS) as runs:

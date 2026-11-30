@@ -28,7 +28,7 @@ A person has an **organization role** (`owner`, `admin` or `member`) and, in eac
 | `org.manage` | members, invitations, creating, renaming and deleting teams, source hosts, commit identity, settings, plugin options, imports, [service access](concept_service_access.md) | the organization role: `owner`, `admin` |
 | `team.manage` | a team's members and their team role | the organization role (`owner`, `admin`), or the role in that team (`maintainer`) |
 | `project.manage` | create and delete projects, add and remove apps, install the platform files, turn an app's branch protection off, create and delete scopes and change their criticality | the role on the project: `owner`, `admin`, `maintainer` |
-| `app.release` | create releases and deploy them, merge pull requests | the role on the project: `owner`, `admin`, `maintainer`, `deployer` |
+| `app.release` | create releases and deploy them, merge pull requests, change the app's CI job, start a CI job that deploys or a run off a work branch | the role on the project: `owner`, `admin`, `maintainer`, `deployer` |
 | `app.configure` | edit `platform.toml`, deploy target and services, commit the changes; a deploy target serving a scope of criticality `medium` or above, and the runtime of an app with one, need `app.release` | the role on the project: the above, plus `developer` |
 | `app.flow` | start branches, check out, push, open pull requests | the role on the project: the above, plus `developer` |
 | `app.sync` | sync the workspace with the source host | the role on the project: the above, plus `developer` |

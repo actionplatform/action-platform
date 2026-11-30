@@ -26,6 +26,7 @@ class CiLink(BaseModel):
     kind: str
     ci_host_id: str | None = None
     job: str = ""
+    deploys: bool = False
 
 
 class CiLinkRequest(BaseModel):

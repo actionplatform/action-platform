@@ -19,7 +19,7 @@ export type CiHost = { id: string; kind: CiHostKind; name: string; baseUrl: stri
 
 export type CiRun = { id: string; source: string; number: number; status: CiRunStatus; name: string | null; url: string | null; branch: string | null; sha: string | null; trigger: string | null; startedAt: string | null; durationMs: number | null; syncedAt: string };
 
-export type CiLink = { kind: string; ciHostId: string | null; job: string };
+export type CiLink = { kind: string; ciHostId: string | null; job: string; deploys: boolean };
 
 export type CiState = { link: CiLink; runs: CiRun[]; error: string | null; total: number; page: number; per: number };
 
@@ -32,7 +32,7 @@ export function ciRun(r: CiRunRow): CiRun {
 }
 
 export function ciState(row: CiRunsRow): CiState {
-  return { link: { kind: row.link.kind, ciHostId: row.link.ci_host_id ?? null, job: row.link.job ?? "" }, runs: row.runs.map(ciRun), error: row.error ?? null, total: row.total ?? row.runs.length, page: row.page ?? 1, per: row.per ?? 10 };
+  return { link: { kind: row.link.kind, ciHostId: row.link.ci_host_id ?? null, job: row.link.job ?? "", deploys: !!row.link.deploys }, runs: row.runs.map(ciRun), error: row.error ?? null, total: row.total ?? row.runs.length, page: row.page ?? 1, per: row.per ?? 10 };
 }
 
 export function runOfRelease(runs: CiRun[], release: { tag: string; version: string; sha: string | null }): CiRun | null {
