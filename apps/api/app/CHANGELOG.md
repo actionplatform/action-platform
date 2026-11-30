@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.76.0 — 2026-11-30
+
+### Features
+- **api:** read the app's runtime against its repository and targets, and change it through a change run (#1470)
+- **api:** let a change run start with a title of its own (#1470)
+- **identity:** sign ap-<org>-<app> per scope, keeping the old prefix where resources exist (#1372)
+- **api:** remember the scopes whose AWS resources carry the old prefix (#1372)
+- **api:** hand a deploy its repository without credentials as AP_REPOSITORY (#1372)
+- **api:** lock an account after repeated wrong passwords (#622)
+- **api:** hold accounts with a password chosen by someone else to the password change (#622)
+- **plugins:** read plugin settings from the organization's options on the hosted platform (#619)
+
+### Bug Fixes
+- **api:** number the legacy-prefix migration after 0054 (#1372)
+- **api:** skip repository hooks on the install job's commit and push (#1456)
+
+### Refactoring
+- **api:** clear the last mypy errors in apps/api (#1374)
+- **api:** type the repositories, auth mixins and job handlers (#1374)
+- **api:** fold ActiveJobs into JobStore (#1454)
+- **api:** type the route boundary with the read-only refs (#1374)
+- **api:** replace raw SQL text() with SQLAlchemy constructs (#1452)
+
 ## v0.75.1 — 2026-11-29
 
 ### Refactoring
