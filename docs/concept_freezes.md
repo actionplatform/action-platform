@@ -21,7 +21,7 @@ A weekly window crosses midnight and weekends as written: Friday 18:00 → Monda
 `POST apps/{id}/deploy` asks, before anything is queued, which enabled freezes reach the app's project, hold the scope's criticality and the app, and are on at that moment. When one is:
 
 - the deploy (a dry run too) answers `409` with code `frozen`: `scope.freeze: <names> hold deploys to <scope> until <when> (<zone>)`;
-- a **hotfix** release (shape `hotfix`, cut from a `hotfix/*` branch) passes, with `safety.manual_approval` set and `skip_approval_on_first_deploy` cleared: the deployment waits in `awaiting_approval` until it is promoted;
+- a **hotfix** release (shape `hotfix`, cut from a `hotfix/*` branch) passes and opens an [approval request](concept_approvals.md) from the deploy policy of the scope's criticality, even when that row is off: the deployment waits in `awaiting_approval` until the policy's approvers approve it;
 - a forced deploy does not pass: `force: true` answers the same `409` (code `frozen`) for every role; only a hotfix release gets through a freeze.
 
 The check is decided when it is read, never stored with the release: a freeze that lifts unblocks the release without a re-check. The readiness of a release (`GET …/releases/{tag}/readiness`) adds the `scope.freeze` check to each checked scope a freeze holds now, blocking (the scope reads **Blocked**, and the deploy form offers no *Deploy anyway*), or as a warning for a hotfix release.
