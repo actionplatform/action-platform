@@ -13,8 +13,8 @@ from typing import Any
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.exception import ConfigError, ProviderError
 from action_platform.core.security.redact import redact
-from action_platform.plugins.environment import hosted, machine_env
-from action_platform.plugins.options import FileOptions, Options
+from action_platform.plugins.environment import machine_env, stored_options
+from action_platform.plugins.options import Options
 from action_platform.providers.ci.factory import CI_RUNNERS, build_ci_runner, ci_kinds
 
 KEYS = ("url", "user", "token")
@@ -29,17 +29,9 @@ def setting(kind: str, key: str, options: Options | None = None) -> str | None:
     found = machine_env().get(f"AP_{kind}_{key}".upper().replace("-", "_"))
 
     if not found:
-        found = stored(kind, options).get(key)
+        found = stored_options(kind, options).get(key)
 
     return str(found) if found else None
-
-
-def stored(kind: str, options: Options | None) -> Options | dict[str, Any]:
-    """The options a setting falls back on: the ones handed over, else the plugin's file on a machine and nothing on the hosted platform."""
-    if options is not None:
-        return options
-
-    return {} if hosted() else FileOptions(kind)
 
 
 def runner(kind: str = "", options: Options | None = None) -> CIRunner:

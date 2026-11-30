@@ -115,7 +115,9 @@ class Runner(unittest.TestCase):
     def test_the_platform_never_falls_back_on_the_options_file(self):
         with (
             mock.patch.object(destination, "POLICY", [NetworkPolicy(enforce=True)]),
-            mock.patch.object(ci, "FileOptions") as file_options,
+            mock.patch(
+                "action_platform.plugins.environment.FileOptions"
+            ) as file_options,
             self.assertRaisesRegex(ConfigError, "AP_ACME_CI_URL"),
         ):
             ci.runner("acme_ci")
