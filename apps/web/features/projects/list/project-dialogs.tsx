@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { Select } from "@/components/ui/select";
 import { TypeToConfirm } from "@/components/ui/type-to-confirm";
-import { DangerIcon, DeleteRepositoryOption } from "@/features/projects";
+import { DangerIcon } from "@/components/ui/danger-icon";
+import { DeleteRepositoryOption } from "@/components/ui/delete-repository-option";
 import { assignTeam, removeProject } from "./actions";
 
 export type ProjectRef = { id: string; name: string; teamId: string | null; apps: number };
