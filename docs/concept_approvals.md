@@ -2,7 +2,7 @@
 
 An **approval policy** says, per action, whether it waits for an approval, who approves it and how many approvals it needs. An **approval request** is one action waiting for that decision. The policy decides, never the request: a deploy cannot opt out of an approval its scope's policy asks for.
 
-Today the platform holds **deploys, rollbacks, releases, merges to the default branch and team membership changes** for an approval. App settings changes have a row in the policy, marked `enforced: false`, and are not held yet.
+The platform holds every action of the policy for an approval: deploys, rollbacks, releases, merges to the default branch, team membership changes and app settings changes. Each row is `enforced: true`.
 
 ## Policies
 
@@ -17,7 +17,7 @@ An organization has one policy; a project may keep its own, which replaces the o
 | `release` | create a version and a tag | yes | 48 h |
 | `merge` | merge to the default branch (promotion and hotfix pull requests) | yes | 48 h |
 | `team_membership` | add a member, change a team role, remove a member, assign a project's team | yes | 7 days |
-| `app_settings` | scopes, deploy targets, branch protection | no | 7 days |
+| `app_settings` | scopes, deploy targets, branch protection | yes | 7 days |
 
 Each row: `enabled`, `roles` (`maintainer`, `deployer`, `developer` — never `viewer`), `member_ids` (members of the team that owns the project), `required` approvals (1 to 3), and `expires_hours` (1 to 720, empty for the default). The rules of a policy: `email_approvers` (the approvers get an e-mail when a request opens, and a reminder) and `no_self_approval` (the requester cannot approve their own request, unless they are its only approver).
 
@@ -74,6 +74,14 @@ flowchart LR
 - The request keeps the `change` (`team.add`, `team.role`, `team.remove`, `project.team`), the `team`, `member` or `project`, and the value it replaces (`before`) and sets (`after`).
 - A request on no project is listed for its approvers and requester through any token not limited to a project or app.
 - On the last approval the change runs as an `approval_run` job, exactly as shown. A current value other than `before`, while it waits or when it is about to run, cancels the request.
+
+## A settings change that waits
+
+- `POST`, `PUT` and `DELETE` on an app's `scopes` and `deploy-targets`, and `PUT …/protection`, follow the app's project's policy. When `app_settings` is on, nothing changes: the call answers `202` with `approval` and `message: "waiting for approval: <id>"`.
+- The call is checked first as it would be run: the permission it needs, a production scope's `app.release`, a scope that exists or is new, a target the configuration accepts. A refused change opens no request.
+- The request keeps the `change` (`scope.create`, `scope.update`, `scope.delete`, `target.add`, `target.update`, `target.remove`, `protection.set`), the `app`, the scope or target `name`, the value it replaces (`before`: the scope, the target as stored, or `enforce`) and the one it sets (`after`).
+- On the last approval an `approval_run` job applies it exactly as shown; a deploy target change takes a new snapshot of the app, and protection turned on queues its `protection` job. A current value other than `before`, while it waits or when it is about to run, cancels the request.
+- A change written straight into `platform.toml` (`PUT apps/{id}/manifest`, a configuration commit) is not held: it goes through a pull request, which `merge` holds when it targets the default branch.
 
 ## Deciding
 
