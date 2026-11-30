@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { JobRow } from "@/lib/v1";
-import { canRedeploy, deploymentHref, elapsed, releaseTag, statusOf, versionOf } from "./job-state";
+import { canRedeploy, deploymentHref, elapsed, listedStatus, releaseTag, statusOf, versionOf } from "./job-state";
 
 const job = (over: Partial<JobRow>): JobRow => ({ id: "j1", kind: "deploy", status: "done", attempts: 1, created_at: "2026-11-27T03:00:00Z", updated_at: "2026-11-27T03:01:00Z", ...over }) as JobRow;
 
@@ -9,6 +9,15 @@ describe("job state", () => {
     expect(statusOf(job({ result: [{ ok: false, target: "dev", version: "1.2.0" }] })).label).toBe("Failed");
     expect(statusOf(job({ result: [{ ok: true, target: "dev", version: "1.2.0" }] })).label).toBe("Successful");
     expect(statusOf(job({ status: "queued", no_worker: true })).label).toBe("No worker running");
+  });
+
+  it("lists a rollout that still waits by its own state, whatever the strategy", () => {
+    const done = job({ result: [{ ok: true, target: "test", version: "0.1.2" }] });
+    expect(listedStatus(done, { strategy: "recreate", status: "awaiting_approval" }).label).toBe("Awaiting approval");
+    expect(listedStatus(done, { strategy: "recreate", status: "paused" }).label).toBe("Paused");
+    expect(listedStatus(done, { strategy: "canary", status: "rolled_back" }).label).toBe("Rolled back");
+    expect(listedStatus(done, { strategy: "recreate", status: "success" }).label).toBe("Successful");
+    expect(listedStatus(done).label).toBe("Successful");
   });
 
   it("offers Redeploy only for a deploy with a version and the permission", () => {
