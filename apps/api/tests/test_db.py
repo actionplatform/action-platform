@@ -249,6 +249,98 @@ class DatabaseTest(TempCase):
         self.assertTrue(nullable())
         self.assertEqual(db.current_revision(), db.head_revision())
 
+    def test_the_oauth_app_migration_copies_the_platform_apps_to_their_organizations(
+        self,
+    ):
+        from alembic import command
+        from sqlalchemy import text
+
+        from app.core.db import Database
+
+        db = Database(self.url())
+        db.migrate()
+        command.downgrade(db.config(), "0060")
+
+        with db.engine.begin() as c:
+            for id, slug, at in (
+                ("o-old", "old", "2026-01-01 00:00:00"),
+                ("o-gl", "gl", "2026-02-01 00:00:00"),
+                ("o-gh", "gh", "2026-03-01 00:00:00"),
+                ("o-none", "none", "2026-04-01 00:00:00"),
+            ):
+                c.execute(
+                    text(
+                        "INSERT INTO organization (id, name, slug, created_at) VALUES (:id, :slug, :slug, :at)"
+                    ),
+                    {"id": id, "slug": slug, "at": at},
+                )
+
+            for id, org, kind in (
+                ("h-gh", "o-gh", "github"),
+                ("h-gl", "o-gl", "gitlab"),
+            ):
+                c.execute(
+                    text(
+                        "INSERT INTO source_host (id, organization_id, kind, name, token_encrypted, auth_kind, created_at) VALUES (:id, :org, :kind, :kind, 't', 'oauth', CURRENT_TIMESTAMP)"
+                    ),
+                    {"id": id, "org": org, "kind": kind},
+                )
+
+            for provider, key in (
+                ("github", "pem"),
+                ("gitlab", None),
+                ("bitbucket", None),
+            ):
+                c.execute(
+                    text(
+                        "INSERT INTO oauth_app (provider, client_id, client_secret_encrypted, app_id, private_key_encrypted, webhook_secret_encrypted, updated_at) VALUES (:p, :p, 'sealed', :app, :key, :hook, CURRENT_TIMESTAMP)"
+                    ),
+                    {
+                        "p": provider,
+                        "app": "77" if key else None,
+                        "key": key,
+                        "hook": "hook" if key else None,
+                    },
+                )
+
+        command.upgrade(db.config(), "head")
+
+        with db.engine.begin() as c:
+            rows = c.execute(
+                text(
+                    "SELECT organization_id, provider, app_id, private_key_encrypted, webhook_secret_encrypted FROM oauth_app ORDER BY provider, organization_id"
+                )
+            ).all()
+
+        self.assertEqual(
+            [tuple(r) for r in rows],
+            [
+                ("o-old", "bitbucket", None, None, None),
+                ("o-gh", "github", "77", "pem", "hook"),
+                ("o-gl", "gitlab", None, None, None),
+            ],
+        )
+
+        command.downgrade(db.config(), "0060")
+
+        with db.engine.begin() as c:
+            back = c.execute(
+                text(
+                    "SELECT provider, client_id, app_id, private_key_encrypted, webhook_secret_encrypted FROM oauth_app ORDER BY provider"
+                )
+            ).all()
+
+        self.assertEqual(
+            [tuple(r) for r in back],
+            [
+                ("bitbucket", "bitbucket", None, None, None),
+                ("github", "github", "77", "pem", "hook"),
+                ("gitlab", "gitlab", None, None, None),
+            ],
+        )
+        command.upgrade(db.config(), "head")
+        self.assertEqual(db.current_revision(), db.head_revision())
+
     def test_the_module_schemas_are_the_ones_the_models_declare(self):
         from app.core.db import Base
         from app.core.db.database import MODULE_SCHEMAS

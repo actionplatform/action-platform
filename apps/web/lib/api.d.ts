@@ -9531,7 +9531,9 @@ export interface operations {
     oauth_apps_api_v1_oauth_apps_get: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
@@ -9543,6 +9545,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OAuthAppRow"][];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

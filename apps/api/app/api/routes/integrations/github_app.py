@@ -32,13 +32,13 @@ def github_install(
     providers: HostProvidersDep,
 ) -> schemas.OAuthStarted:
     allowed(caller, org, "org.manage")
-    app = writes.oauth_app("github")
+    app = writes.oauth_app(org.id, "github")
 
     if app is None or not app.slug:
         raise HTTPException(400, "GitHub App is not configured")
 
     if providers.github.app_exists(app.slug) is False:
-        writes.clear_oauth_app("github")
+        writes.clear_oauth_app(org.id, "github")
         writes.db.commit()
 
         raise HTTPException(409, GITHUB_APP_DELETED)
@@ -63,8 +63,8 @@ def github_manifest(
 ) -> schemas.Manifest:
     allowed(caller, org, "org.manage")
 
-    if writes.app_key("github") is not None:
-        app = writes.oauth_app("github")
+    if writes.app_key(org.id, "github") is not None:
+        app = writes.oauth_app(org.id, "github")
 
         if (
             app is None
@@ -73,7 +73,7 @@ def github_manifest(
         ):
             raise HTTPException(409, "a GitHub app is already configured")
 
-        writes.clear_oauth_app("github")
+        writes.clear_oauth_app(org.id, "github")
 
     return_to = body.return_to or "/settings"
     state = get_state_signer(request).sign(org.id, return_to, caller.user.id)
@@ -92,7 +92,7 @@ def github_manifest(
         target=f"{target}?state={state}",
         state=state,
         manifest=providers.github.manifest(
-            body.origin.rstrip("/"), body.host, return_to
+            body.origin.rstrip("/"), body.host, return_to, org.slug or org.id
         ),
     )
 
@@ -123,7 +123,7 @@ def github_manifest_callback(
         )
 
     try:
-        slug = HostConnector(writes, providers).create_github_app(body.code)
+        slug = HostConnector(writes, providers).create_github_app(org.id, body.code)
     except HostConnectError as e:
         return schemas.OAuthFinished(
             return_to=state["returnTo"], query={"oauth_error": str(e)}

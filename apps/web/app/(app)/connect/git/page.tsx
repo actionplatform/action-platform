@@ -17,7 +17,7 @@ export default async function GitPage({ searchParams }: { searchParams: Promise<
   const { session, org } = await requireOrg();
   const query = await searchParams;
   const canManage = !!session.grants["org.manage"];
-  const [hosts, apps] = await Promise.all([hostsOf(org.id), oauthApps()]);
+  const [hosts, apps] = await Promise.all([hostsOf(org.id), canManage ? oauthApps() : null]);
   const access = Object.fromEntries(await Promise.all(hosts.filter((h) => canManage && h.kind !== "generic").map(async (h) => [h.id, await hostAccess(org.id, h.id)] as const)));
   const origin = publicOrigin(await headers());
   const connected = { github: [] as string[], gitlab: [] as string[], bitbucket: [] as string[] };
@@ -32,16 +32,20 @@ export default async function GitPage({ searchParams }: { searchParams: Promise<
           <div className="space-y-3 p-4">
             {query.connected && <div className="text-sm text-secondary">Connected {query.connected}.</div>}
             {query.github_app && <div className="text-sm text-secondary">GitHub App <code className="font-mono">{query.github_app}</code> created. Install it, then connect.</div>}
-            <ConnectHosts
-              configured={{ github: apps.github.configured, gitlab: apps.gitlab.configured, bitbucket: apps.bitbucket.configured }}
-              connected={connected}
-              origin={origin}
-              orgId={org.id}
-              returnTo="/connect/git"
-              githubApp={apps.github.slug ?? null}
-              githubAppKey={!apps.github.configured || !!apps.github.has_app_key}
-              error={query.oauth_error ?? null}
-            />
+            {apps ? (
+              <ConnectHosts
+                configured={{ github: apps.github.configured, gitlab: apps.gitlab.configured, bitbucket: apps.bitbucket.configured }}
+                connected={connected}
+                origin={origin}
+                orgId={org.id}
+                returnTo="/connect/git"
+                githubApp={apps.github.slug ?? null}
+                githubAppKey={!apps.github.configured || !!apps.github.has_app_key}
+                error={query.oauth_error ?? null}
+              />
+            ) : (
+              <p className="text-sm text-secondary">Owners and admins connect the organization&apos;s code hosts and set up its OAuth apps.</p>
+            )}
           </div>
         </Panel>
         <SourceHosts hosts={hosts} access={access} canManage={canManage} />

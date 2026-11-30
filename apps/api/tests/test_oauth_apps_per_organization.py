@@ -1,0 +1,255 @@
+"""Each organization keeps its own OAuth apps and GitHub App: only its owners and admins read and change them, and nothing of one reaches another."""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+
+from tests.roles import ROLES, RoleCase
+from tests.support import register_app
+
+GITLAB = {"client_id": "acme-cid", "client_secret": "acme-sec"}
+MANAGERS = ("owner", "admin")
+
+
+class OAuthAppsPerOrganizationTest(RoleCase):
+    def setUp(self):
+        from app.core.db.models import Session
+
+        super().setUp()
+        self.register()
+        self.bob = self.outsider()
+        self.beta = self.client.get("/api/v1/me", headers=self.h(self.bob)).json()[
+            "organization"
+        ]["id"]
+
+        with self.app.state.db.session() as s:
+            s.query(Session).filter_by(token=self.session).update(
+                {"active_organization_id": self.org["id"]}
+            )
+
+    def rows(self, token: str | None = None) -> dict[str, dict]:
+        res = self.client.get("/api/v1/oauth/apps", headers=self.h(token))
+        assert res.status_code == 200, res.text
+
+        return {r["provider"]: r for r in res.json()}
+
+    def save(self, body: dict, token: str | None = None) -> int:
+        return self.client.put(
+            "/api/v1/oauth/apps/gitlab", json=body, headers=self.h(token)
+        ).status_code
+
+    def test_only_owners_and_admins_read_and_change_their_apps(self):
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.as_role(role)
+                manager = role in MANAGERS
+
+                self.assertEqual(
+                    self.client.get("/api/v1/oauth/apps", headers=self.h()).status_code,
+                    200 if manager else 403,
+                )
+                self.assertEqual(self.save(GITLAB), 204 if manager else 403)
+                self.assertEqual(
+                    self.client.delete(
+                        "/api/v1/oauth/apps/gitlab", headers=self.h()
+                    ).status_code,
+                    204 if manager else 403,
+                )
+                self.assertEqual(
+                    self.client.post(
+                        "/api/v1/oauth/apps/github/webhook", headers=self.h()
+                    ).status_code,
+                    400 if manager else 403,
+                )
+
+    def test_a_token_needs_the_admin_scope_and_no_narrowing(self):
+        self.assertEqual(self.save(GITLAB, self.token("read write release")), 403)
+        self.assertEqual(
+            self.save(GITLAB, self.token("read write release admin project:p1")), 403
+        )
+        self.assertEqual(self.save(GITLAB, self.token("read write release admin")), 204)
+
+    def test_an_app_saved_in_one_organization_is_not_seen_or_used_by_another(self):
+        self.assertEqual(self.save(GITLAB), 204)
+
+        self.assertTrue(self.rows()["gitlab"]["configured"])
+        self.assertEqual(self.rows()["gitlab"]["client_id"], "acme-cid")
+        self.assertFalse(self.rows(self.bob)["gitlab"]["configured"])
+        self.assertIsNone(self.rows(self.bob)["gitlab"]["client_id"])
+        started = self.client.post(
+            "/api/v1/oauth/gitlab/start",
+            json={"origin": "https://ap.example.com"},
+            headers=self.h(self.bob),
+        )
+        self.assertEqual(started.status_code, 400, started.text)
+        self.assertIn("not configured", started.json()["detail"])
+
+    def test_each_organization_changes_and_clears_only_its_own(self):
+        self.assertEqual(self.save(GITLAB), 204)
+        self.assertEqual(
+            self.save({"client_id": "beta-cid", "client_secret": "beta-sec"}, self.bob),
+            204,
+        )
+
+        self.assertEqual(self.rows()["gitlab"]["client_id"], "acme-cid")
+        self.assertEqual(self.rows(self.bob)["gitlab"]["client_id"], "beta-cid")
+
+        self.client.delete("/api/v1/oauth/apps/gitlab", headers=self.h(self.bob))
+
+        self.assertFalse(self.rows(self.bob)["gitlab"]["configured"])
+        self.assertEqual(self.rows()["gitlab"]["client_id"], "acme-cid")
+
+    def test_rotating_the_github_app_webhook_secret_stays_in_the_organization(self):
+        github = {"client_id": "Iv1", "client_secret": "sec"}
+        self.client.put("/api/v1/oauth/apps/github", json=github, headers=self.h())
+        self.client.put(
+            "/api/v1/oauth/apps/github", json=github, headers=self.h(self.bob)
+        )
+
+        self.assertEqual(
+            self.client.post(
+                "/api/v1/oauth/apps/github/webhook", headers=self.h()
+            ).status_code,
+            201,
+        )
+
+        self.assertTrue(
+            self.client.get(
+                "/api/v1/oauth/apps/github/webhook", headers=self.h()
+            ).json()["configured"]
+        )
+        self.assertFalse(
+            self.client.get(
+                "/api/v1/oauth/apps/github/webhook", headers=self.h(self.bob)
+            ).json()["configured"]
+        )
+
+    def test_a_github_app_shared_with_another_organization_keeps_its_secret(self):
+        from app.core.db.models import OAuthApp
+
+        with self.app.state.db.session() as s:
+            for organization_id in (self.org["id"], self.beta):
+                s.add(
+                    OAuthApp(
+                        organization_id=organization_id,
+                        provider="github",
+                        client_id="Iv1",
+                        client_secret_encrypted=self.app.state.sealer.seal("sec"),
+                        app_id="77",
+                    )
+                )
+
+        res = self.client.post("/api/v1/oauth/apps/github/webhook", headers=self.h())
+
+        self.assertEqual(res.status_code, 409, res.text)
+        self.assertIn("another organization", res.json()["detail"])
+
+
+class GithubAppRoutingTest(RoleCase):
+    def setUp(self):
+        super().setUp()
+        self.register()
+        self.bob = self.outsider()
+        self.beta = self.client.get("/api/v1/me", headers=self.h(self.bob)).json()[
+            "organization"
+        ]["id"]
+        self.track("p1", "a1", self.org["id"], "h1")
+        self.track("p2", "a2", self.beta, "h2")
+
+    def track(self, project: str, app: str, organization_id: str, host: str) -> None:
+        from app.core.db.models import App, Project, RegistryEntry, SourceHost
+
+        if project != "p1":
+            registry_id = register_app(self.app, self.url)
+
+            with self.app.state.db.session() as s:
+                s.add(
+                    Project(
+                        id=project,
+                        organization_id=organization_id,
+                        name=project,
+                        slug=project,
+                    )
+                )
+                s.add(
+                    App(id=app, project_id=project, registry_id=registry_id, name=app)
+                )
+
+        with self.app.state.db.session() as s:
+            s.add(
+                SourceHost(
+                    id=host,
+                    organization_id=organization_id,
+                    kind="github",
+                    name="GitHub",
+                    auth_kind="token",
+                    token_encrypted=self.app.state.sealer.seal("ghp"),
+                )
+            )
+            row = s.get(App, app)
+            row.source_host_id = host
+            s.get(
+                RegistryEntry, row.registry_id
+            ).url = "https://github.com/acme/demo.git"
+
+    def github_app(self, organization_id: str, app_id: str, secret: str) -> None:
+        from app.core.db.models import OAuthApp
+
+        with self.app.state.db.session() as s:
+            s.add(
+                OAuthApp(
+                    organization_id=organization_id,
+                    provider="github",
+                    client_id=f"Iv1-{organization_id}",
+                    client_secret_encrypted=self.app.state.sealer.seal("sec"),
+                    slug="ap",
+                    app_id=app_id,
+                    webhook_secret_encrypted=self.app.state.sealer.seal(secret),
+                )
+            )
+
+    def deliver(self, app_id: str, secret: str):
+        body = json.dumps({"repository": {"full_name": "acme/demo"}}).encode()
+        signature = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+
+        return self.client.post(
+            "/api/v1/webhooks/github-app",
+            content=body,
+            headers={
+                "x-github-event": "push",
+                "x-github-hook-installation-target-id": app_id,
+                "x-hub-signature-256": f"sha256={signature}",
+                "content-type": "application/json",
+            },
+        )
+
+    def queued_apps(self, res) -> list[str]:
+        from app.core.db.models import Job
+
+        assert res.status_code == 202, res.text
+
+        with self.app.state.db.session() as s:
+            return sorted(s.get(Job, id).app_id for id in res.json()["queued"])
+
+    def test_a_delivery_reaches_only_the_organization_whose_app_signed_it(self):
+        self.github_app(self.org["id"], "77", "acme-hook")
+        self.github_app(self.beta, "88", "beta-hook")
+
+        self.assertEqual(self.queued_apps(self.deliver("77", "acme-hook")), ["a1"])
+        self.assertEqual(self.queued_apps(self.deliver("88", "beta-hook")), ["a2"])
+        self.assertEqual(self.deliver("77", "beta-hook").status_code, 403)
+        self.assertEqual(self.deliver("99", "acme-hook").status_code, 404)
+
+    def test_a_shared_app_reaches_each_organization_whose_secret_matches(self):
+        self.github_app(self.org["id"], "77", "acme-hook")
+        self.github_app(self.beta, "77", "beta-hook")
+
+        self.assertEqual(self.queued_apps(self.deliver("77", "acme-hook")), ["a1"])
+        self.assertEqual(self.queued_apps(self.deliver("77", "beta-hook")), ["a2"])
+
+    def test_an_app_kept_without_its_id_still_takes_its_deliveries(self):
+        self.github_app(self.org["id"], None, "acme-hook")
+
+        self.assertEqual(self.queued_apps(self.deliver("77", "acme-hook")), ["a1"])

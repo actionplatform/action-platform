@@ -27,7 +27,7 @@ class ConnectionConnector:
         user_id: str | None = None,
     ) -> None:
         """Trade the code for tokens and store them. Raises HostConnectError with the problem to show."""
-        app = self.writes.oauth_app(kind)
+        app = self.writes.oauth_app(org.id, kind)
         provider = self.providers.get(kind)
 
         if app is None:

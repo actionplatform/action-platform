@@ -1,6 +1,6 @@
 """Deliveries from the code host, and the URL and secret each host signs them with."""
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
 
 from action_platform.runtime.settings import settings
 from app.api.dependencies import (
@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/v1", tags=["management"])
 async def receive_app(
     request: Request, webhooks: WebhooksDep
 ) -> schemas.WebhookReceived:
-    """The platform's GitHub App calls this for every installation; the signature is the only credential."""
+    """Each organization's GitHub App calls this for every installation; the app id and the signature are the only credentials."""
     body = await request.body()
     headers = {k.lower(): v for k, v in request.headers.items()}
     result = webhooks.receive_app(headers, body)
@@ -85,7 +85,7 @@ def app_webhook(
 
     return schemas.WebhookInfo(
         url=f"{settings.api.public_url.rstrip('/')}/api/webhooks/github-app",
-        configured=writes.app_webhook_secret("github") is not None,
+        configured=writes.app_webhook_secret(org.id, "github") is not None,
         kind="github",
     )
 
@@ -96,11 +96,17 @@ def rotate_app_webhook(
     caller: CallerDep,
     writes: IntegrationsDep,
 ) -> schemas.WebhookSecret:
-    """A new secret for the platform's GitHub App; the old one stops verifying at once. Shown this once."""
+    """A new secret for the organization's GitHub App; the old one stops verifying at once. Shown this once. Refused (409) while another organization keeps the same app, since GitHub holds one secret per app."""
     allowed(caller, org, "org.manage")
+
+    if writes.shares_app(org.id, "github"):
+        raise HTTPException(
+            409,
+            "another organization uses this GitHub App too: create a GitHub App of your own to change its webhook secret",
+        )
 
     return schemas.WebhookSecret(
         url=f"{settings.api.public_url.rstrip('/')}/api/webhooks/github-app",
-        secret=writes.rotate_app_webhook_secret("github"),
+        secret=writes.rotate_app_webhook_secret(org.id, "github"),
         kind="github",
     )

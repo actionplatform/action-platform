@@ -22,7 +22,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
 
   const initialStep = !status.dbOk ? 1 : !status.hasUser ? 2 : status.hasOrg ? 4 : 3;
   const none = { configured: false, slug: null as string | null };
-  const apps = session && status.hasOrg ? await oauthApps() : { github: none, gitlab: none, bitbucket: none };
+  const apps = session && status.hasOrg && session.grants["org.manage"] ? await oauthApps() : { github: none, gitlab: none, bitbucket: none };
 
   return (
     <div className="min-h-screen flex items-center justify-center p-6">

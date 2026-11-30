@@ -34,7 +34,7 @@ class InvitationProof:
         """Where the browser goes to sign in to the code host as the invited login."""
         invitation = self._pending_login_invitation(id)
         provider = self.providers.get(invitation.host_kind or "")
-        app = self.integrations.oauth_app(provider.kind)
+        app = self.integrations.oauth_app(invitation.organization_id, provider.kind)
 
         if app is None:
             raise Invalid(
@@ -66,7 +66,7 @@ class InvitationProof:
 
         invitation = self._pending_login_invitation(id)
         provider = self.providers.get(invitation.host_kind or "")
-        app = self.integrations.oauth_app(provider.kind)
+        app = self.integrations.oauth_app(invitation.organization_id, provider.kind)
 
         if app is None:
             raise Invalid(f"{provider.label} sign-in is not configured")

@@ -62,6 +62,9 @@ class ServiceConnection(Base):
 class OAuthApp(Base):
     __tablename__ = "oauth_app"
 
+    organization_id: Mapped[str] = mapped_column(
+        KEY, ForeignKey("organization.id", ondelete="CASCADE"), primary_key=True
+    )
     provider: Mapped[str] = mapped_column(SHORT, primary_key=True)
     client_id: Mapped[str] = mapped_column(Text, nullable=False)
     client_secret_encrypted: Mapped[str] = mapped_column(Text, nullable=False)

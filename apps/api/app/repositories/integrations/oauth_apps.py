@@ -1,8 +1,10 @@
-"""The OAuth apps the platform uses to connect code hosts."""
+"""The OAuth apps and GitHub App each organization connects its code hosts and services with."""
 
 from __future__ import annotations
 
 import secrets
+
+from sqlalchemy import or_, select
 
 from app.core.db.models import OAuthApp as OAuthAppRow
 from app.core.shared.clock import now
@@ -15,8 +17,12 @@ from app.repositories.base import (
 
 
 class OAuthAppsReads(DirectoryBase):
-    def oauth_app(self, provider: str) -> OAuthApp | None:
-        row = self.db.get(OAuthAppRow, provider)
+    def _oauth_row(self, organization_id: str, provider: str) -> OAuthAppRow | None:
+        return self.db.get(OAuthAppRow, (organization_id, provider))
+
+    def oauth_app(self, organization_id: str, provider: str) -> OAuthApp | None:
+        """The organization's app for `provider`, else the one the deployment sets in the environment (`GITHUB_CLIENT_ID`…)."""
+        row = self._oauth_row(organization_id, provider)
 
         if row is not None and self.sealer is not None:
             return OAuthApp(
@@ -28,8 +34,8 @@ class OAuthAppsReads(DirectoryBase):
 
         return OAuthApp.from_env(provider)
 
-    def app_key(self, provider: str) -> AppKey | None:
-        row = self.db.get(OAuthAppRow, provider)
+    def app_key(self, organization_id: str, provider: str) -> AppKey | None:
+        row = self._oauth_row(organization_id, provider)
 
         if (
             row is None
@@ -41,21 +47,62 @@ class OAuthAppsReads(DirectoryBase):
 
         return AppKey(row.app_id, self.sealer.open(row.private_key_encrypted), row.slug)
 
-    def app_webhook_secret(self, provider: str) -> str | None:
-        row = self.db.get(OAuthAppRow, provider)
+    def app_webhook_secret(self, organization_id: str, provider: str) -> str | None:
+        row = self._oauth_row(organization_id, provider)
 
         if row is None or self.sealer is None or not row.webhook_secret_encrypted:
             return None
 
         return self.sealer.open(row.webhook_secret_encrypted)
 
-    def oauth_apps(self) -> dict[str, OAuthApp | None]:
-        return {provider: self.oauth_app(provider) for provider in PROVIDERS}
+    def app_webhook_secrets(self, provider: str, app_id: str | None) -> dict[str, str]:
+        """organization id → the webhook secret it keeps for the app `app_id` of `provider`, or for an app saved without its id, for routing a delivery to the organizations that hold it."""
+        if self.sealer is None:
+            return {}
+
+        rows = self.db.scalars(
+            select(OAuthAppRow).where(
+                OAuthAppRow.provider == provider,
+                or_(OAuthAppRow.app_id == app_id, OAuthAppRow.app_id.is_(None)),
+                OAuthAppRow.webhook_secret_encrypted.is_not(None),
+            )
+        )
+
+        return {
+            row.organization_id: self.sealer.open(row.webhook_secret_encrypted)
+            for row in rows
+            if row.webhook_secret_encrypted
+        }
+
+    def shares_app(self, organization_id: str, provider: str) -> bool:
+        """Whether another organization keeps the same app (same app id) as this one."""
+        row = self._oauth_row(organization_id, provider)
+
+        if row is None or not row.app_id:
+            return False
+
+        return (
+            self.db.scalar(
+                select(OAuthAppRow.organization_id).where(
+                    OAuthAppRow.provider == provider,
+                    OAuthAppRow.app_id == row.app_id,
+                    OAuthAppRow.organization_id != organization_id,
+                )
+            )
+            is not None
+        )
+
+    def oauth_apps(self, organization_id: str) -> dict[str, OAuthApp | None]:
+        return {
+            provider: self.oauth_app(organization_id, provider)
+            for provider in PROVIDERS
+        }
 
 
 class OAuthAppsWrites(OAuthAppsReads):
     def save_oauth_app(
         self,
+        organization_id: str,
         provider: str,
         client_id: str,
         client_secret: str,
@@ -77,7 +124,9 @@ class OAuthAppsWrites(OAuthAppsReads):
         if not client_id or not client_secret:
             raise DirectoryError("client id and secret are required")
 
-        row = self.db.get(OAuthAppRow, provider) or OAuthAppRow(provider=provider)
+        row = self._oauth_row(organization_id, provider) or OAuthAppRow(
+            organization_id=organization_id, provider=provider
+        )
         row.client_secret_encrypted = self.sealer.seal(client_secret)
         row.base_url = (base_url or "").strip() or None
         same_app = row.client_id == client_id
@@ -100,11 +149,11 @@ class OAuthAppsWrites(OAuthAppsReads):
 
         return OAuthApp(client_id, client_secret, row.base_url, row.slug)
 
-    def rotate_app_webhook_secret(self, provider: str) -> str:
+    def rotate_app_webhook_secret(self, organization_id: str, provider: str) -> str:
         if self.sealer is None:
             raise DirectoryError("auth secret is not configured")
 
-        row = self.db.get(OAuthAppRow, provider)
+        row = self._oauth_row(organization_id, provider)
 
         if row is None:
             raise DirectoryError(f"no {provider} app is configured")
@@ -116,8 +165,8 @@ class OAuthAppsWrites(OAuthAppsReads):
 
         return secret
 
-    def clear_oauth_app(self, provider: str) -> None:
-        row = self.db.get(OAuthAppRow, provider)
+    def clear_oauth_app(self, organization_id: str, provider: str) -> None:
+        row = self._oauth_row(organization_id, provider)
 
         if row is not None:
             self.db.delete(row)

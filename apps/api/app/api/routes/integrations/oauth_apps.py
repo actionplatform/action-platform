@@ -1,4 +1,4 @@
-"""The OAuth apps (client id and secret per provider) the platform connects code hosts and services with."""
+"""The OAuth apps (client id and secret per provider) each organization connects its code hosts and services with."""
 
 from fastapi import APIRouter
 
@@ -18,14 +18,17 @@ router = APIRouter(prefix="/api/v1", tags=["management"])
 
 @router.get("/oauth/apps")
 def oauth_apps(
+    org: OrgDep,
     caller: CallerDep,
     writes: IntegrationsDep,
     providers: HostProvidersDep,
     services: ConnectionProvidersDep,
 ) -> list[schemas.OAuthAppRow]:
+    """The organization's own OAuth apps, one per provider (`org.manage`)."""
+    allowed(caller, org, "org.manage")
     rows = []
 
-    for provider, app in writes.oauth_apps().items():
+    for provider, app in writes.oauth_apps(org.id).items():
         host = (
             services.get(provider) if provider in services else providers.get(provider)
         )
@@ -37,7 +40,7 @@ def oauth_apps(
                 client_id=app.client_id if app else None,
                 base_url=app.base_url if app else None,
                 slug=app.slug if app else None,
-                has_app_key=writes.app_key(provider) is not None,
+                has_app_key=writes.app_key(org.id, provider) is not None,
                 scopes=scopes_for(provider, host.scopes),
                 callback_hint=host.callback_hint,
             )
@@ -55,7 +58,9 @@ def save_oauth_app(
     writes: IntegrationsDep,
 ) -> None:
     allowed(caller, org, "org.manage")
-    writes.save_oauth_app(provider, body.client_id, body.client_secret, body.base_url)
+    writes.save_oauth_app(
+        org.id, provider, body.client_id, body.client_secret, body.base_url
+    )
 
 
 @router.delete("/oauth/apps/{provider}", status_code=204)
@@ -66,4 +71,4 @@ def clear_oauth_app(
     writes: IntegrationsDep,
 ) -> None:
     allowed(caller, org, "org.manage")
-    writes.clear_oauth_app(provider)
+    writes.clear_oauth_app(org.id, provider)

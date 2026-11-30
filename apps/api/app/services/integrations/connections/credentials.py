@@ -63,7 +63,7 @@ class FreshConnections(ConnectionsReads, OAuthAppsReads):
     def _refresh_connection(
         self, row: ServiceConnection, sealer: Sealer, refresh: str
     ) -> None:
-        app = self.oauth_app(row.kind)
+        app = self.oauth_app(row.organization_id, row.kind)
 
         if app is None:
             raise CredentialsError(

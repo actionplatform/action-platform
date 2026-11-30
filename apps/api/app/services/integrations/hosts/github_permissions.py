@@ -61,13 +61,15 @@ def explain(error: Exception, slug: str | None) -> str:
     return f"{error} {remedy(permissions_url(slug) if slug else None)}"
 
 
-def explain_for(database: Any, sealer: Any, error: Exception) -> str:
-    """`explain` with the slug of the platform's GitHub App, read from the database when there is one."""
+def explain_for(
+    database: Any, sealer: Any, error: Exception, organization_id: str | None
+) -> str:
+    """`explain` with the slug of the organization's GitHub App, read from the database when there is one."""
     slug = None
 
-    if database is not None:
+    if database is not None and organization_id:
         with database.session() as session:
-            found = OAuthAppsReads(session, sealer).oauth_app("github")
+            found = OAuthAppsReads(session, sealer).oauth_app(organization_id, "github")
             slug = found.slug if found else None
 
     return explain(error, slug)

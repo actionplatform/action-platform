@@ -82,7 +82,9 @@ class FreshCredentials(HostsReads, OAuthAppsReads):
         return None
 
     def _refresh_host(self, host: SourceHost, sealer: Sealer, refresh: str) -> None:
-        token, refreshed, expires_at = self._refresh(host.kind, sealer.open(refresh))
+        token, refreshed, expires_at = self._refresh(
+            host.organization_id, host.kind, sealer.open(refresh)
+        )
         host.token_encrypted = sealer.seal(token)
 
         if refreshed:
@@ -92,9 +94,9 @@ class FreshCredentials(HostsReads, OAuthAppsReads):
         self.db.flush()
 
     def _refresh(
-        self, kind: str, refresh_token: str
+        self, organization_id: str, kind: str, refresh_token: str
     ) -> tuple[str, str | None, datetime | None]:
-        app = self.oauth_app(kind)
+        app = self.oauth_app(organization_id, kind)
 
         if app is None:
             raise CredentialsError(

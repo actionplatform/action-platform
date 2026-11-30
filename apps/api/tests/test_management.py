@@ -529,7 +529,14 @@ class HostsAndSettingsTest(GateCase):
 
         with self.app.state.db.session() as s:
             IntegrationsDirectory(s, self.app.state.sealer).save_oauth_app(
-                "github", "gh-cid", "gh-sec", None, "ap", app_id="1", private_key="pem"
+                self.org["id"],
+                "github",
+                "gh-cid",
+                "gh-sec",
+                None,
+                "ap",
+                app_id="1",
+                private_key="pem",
             )
         with mock.patch.object(GithubProvider, "app_exists", return_value=True):
             self.assertEqual(

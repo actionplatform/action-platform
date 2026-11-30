@@ -53,7 +53,9 @@ class ImportGateway:
     ) -> tuple[list[dict[str, Any]], str | None]:
         """What the host's token can see, and on GitHub where to install the GitHub App when something is missing."""
         creds = self.credentials(org, host_id)
-        github_app = self.writes.oauth_app("github") if creds.kind == "github" else None
+        github_app = (
+            self.writes.oauth_app(org.id, "github") if creds.kind == "github" else None
+        )
 
         try:
             rows = client.directory_for(creds).organizations()

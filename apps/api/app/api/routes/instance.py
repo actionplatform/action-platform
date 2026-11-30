@@ -55,7 +55,7 @@ def instance_health(
             sentry_api=service.sentry(),
             oauth_apps=[
                 schemas.OAuthAppState(provider=p, configured=a is not None)
-                for p, a in writes.oauth_apps().items()
+                for p, a in writes.oauth_apps(org.id).items()
             ],
         ),
     )

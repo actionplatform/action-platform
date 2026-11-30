@@ -112,4 +112,4 @@ class ImportContext:
 
     def can_prove_login(self, host_kind: str) -> bool:
         """Whether an invitee can verify a login on this host: the platform has its OAuth app."""
-        return self.writes.oauth_app(host_kind) is not None
+        return self.writes.oauth_app(self.organization_id, host_kind) is not None

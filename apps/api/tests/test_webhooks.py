@@ -49,6 +49,7 @@ class WebhooksTest(GateCase):
             content=body,
             headers={
                 "x-github-event": event,
+                "x-github-hook-installation-target-id": "77",
                 "x-hub-signature-256": sig,
                 "content-type": "application/json",
             },
@@ -80,7 +81,11 @@ class WebhooksTest(GateCase):
         bad = self.client.post(
             f"/api/v1/webhooks/{host_id}",
             content=b"{}",
-            headers={"x-github-event": "push", "x-hub-signature-256": "sha256=nope"},
+            headers={
+                "x-github-event": "push",
+                "x-github-hook-installation-target-id": "77",
+                "x-hub-signature-256": "sha256=nope",
+            },
         )
         self.assertEqual(bad.status_code, 403)
 
@@ -161,8 +166,10 @@ class WebhooksTest(GateCase):
         with self.app.state.db.session() as s:
             s.add(
                 OAuthApp(
+                    organization_id=self.org["id"],
                     provider="github",
                     client_id="Iv1",
+                    app_id="77",
                     client_secret_encrypted=self.app.state.sealer.seal("sec"),
                     slug="ap",
                     webhook_secret_encrypted=self.app.state.sealer.seal(secret),
@@ -180,7 +187,11 @@ class WebhooksTest(GateCase):
         bad = self.client.post(
             "/api/v1/webhooks/github-app",
             content=b"{}",
-            headers={"x-github-event": "push", "x-hub-signature-256": "sha256=nope"},
+            headers={
+                "x-github-event": "push",
+                "x-github-hook-installation-target-id": "77",
+                "x-hub-signature-256": "sha256=nope",
+            },
         )
         self.assertEqual(bad.status_code, 403)
 

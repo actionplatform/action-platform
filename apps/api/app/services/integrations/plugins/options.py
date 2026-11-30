@@ -158,7 +158,11 @@ class DbOptions(Options):
         if creds is None:
             return None
 
-        app = reads.oauth_app(kind) if host.auth_kind == "oauth" else None
+        app = (
+            reads.oauth_app(self.organization_id, kind)
+            if host.auth_kind == "oauth"
+            else None
+        )
 
         return Credential(
             kind=kind,

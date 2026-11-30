@@ -17,7 +17,14 @@ class GithubAppGoneTest(GateCase):
     def store(self) -> None:
         with self.app.state.db.session() as s:
             IntegrationsDirectory(s, self.app.state.sealer).save_oauth_app(
-                "github", "cid", "sec", None, "ap", app_id="1", private_key="pem"
+                self.org["id"],
+                "github",
+                "cid",
+                "sec",
+                None,
+                "ap",
+                app_id="1",
+                private_key="pem",
             )
 
     def configured(self) -> bool:
