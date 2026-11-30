@@ -39,6 +39,7 @@ from app.services.integrations.hosts.github_app import (
     GithubApp,
     Installation,
 )
+from app.services.organization import AuditKind, AuditTrail
 from app.services.workspace.app_context import AppContext
 from app.services.workspace.host import host_reader, host_refs
 
@@ -162,9 +163,23 @@ class ProtectionService:
 
         return self.view(organization_id, app)
 
-    def set_default(self, organization_id: str, enforce: bool) -> None:
+    def set_default(
+        self, organization_id: str, enforce: bool, actor_id: str | None = None
+    ) -> None:
         with self.sessions() as db:
-            ProtectionStore(db).set_default(organization_id, enforce)
+            store = ProtectionStore(db)
+            before = store.default(organization_id)
+            store.set_default(organization_id, enforce)
+
+            if before != enforce:
+                AuditTrail(db).record(
+                    organization_id,
+                    AuditKind.PROTECTION_DEFAULT_CHANGED,
+                    actor_id,
+                    "default branch protection",
+                    before=before,
+                    after=enforce,
+                )
 
     def check(self, organization_id: str, app: App) -> ProtectionState:
         """What the host enforces now; stored for the pages."""

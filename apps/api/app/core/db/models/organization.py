@@ -1,4 +1,4 @@
-"""Organizations, their members, invitations, teams and settings."""
+"""Organizations, their members, invitations, teams, settings and audit events."""
 
 from datetime import datetime
 
@@ -203,3 +203,23 @@ class ApiTokenClient(Base):
         DateTime, nullable=False, default=now, server_default=func.now()
     )
     token: Mapped[ApiToken] = relationship(foreign_keys=[token_id])
+
+
+class AuditEvent(Base):
+    """`invitation.created`, `member.removed`, `team.member_added`… in an organization: who did it, to whom or what, and a JSON payload."""
+
+    __tablename__ = "audit_event"
+    __table_args__ = (Index("ix_audit_event_org_at", "organization_id", "at"),)
+
+    id: Mapped[str] = mapped_column(KEY, primary_key=True)
+    organization_id: Mapped[str] = mapped_column(
+        KEY, ForeignKey("organization.id", ondelete="CASCADE"), nullable=False
+    )
+    kind: Mapped[str] = mapped_column(SHORT, nullable=False)
+    actor_id: Mapped[str | None] = mapped_column(KEY)
+    actor: Mapped[str | None] = mapped_column(Text)
+    subject: Mapped[str] = mapped_column(Text, nullable=False)
+    payload: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=now, server_default=func.now()
+    )

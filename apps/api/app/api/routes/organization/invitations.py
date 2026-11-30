@@ -51,7 +51,7 @@ def invite(
         raise Forbidden("only an owner may give or take the owner role")
 
     role, teams = writes.invitation_seats(org.id, body.role, body.team_ids, body.teams)
-    i = writes.create_invitation(org.id, caller.user.id, body.email, role, teams)
+    i = writes.invite(org.id, caller.user.id, body.email, role, teams)
 
     if i.emailed_at is None:
         sender.send(writes, i.id)
@@ -98,4 +98,4 @@ def cancel_invitation(
     writes: OrganizationDirectoryDep,
 ) -> None:
     allowed(caller, org, "org.manage")
-    writes.cancel_invitation(org.id, id)
+    writes.cancel_invitation(org.id, id, caller.user.id)

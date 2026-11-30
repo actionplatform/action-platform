@@ -122,6 +122,13 @@ class TeamsReads(MembersReads):
             )
         )
 
+    def team_role(self, team_id: str, user_id: str) -> str | None:
+        return self.db.scalar(
+            select(TeamMember.role).where(
+                TeamMember.team_id == team_id, TeamMember.user_id == user_id
+            )
+        )
+
     def seats_of(self, organization_id: str) -> dict[str, list[tuple[Team, str]]]:
         """user id → each team of the organization they are in, with their role there."""
         seats: dict[str, list[tuple[Team, str]]] = {}

@@ -20,7 +20,6 @@ from app.modules.governance.services.approvals.requests import (
 )
 from app.modules.governance.services.freezes import FreezesService
 from app.repositories.configuration.config_store import ConfigStore
-from app.repositories.organization import OrganizationRepository
 from app.repositories.projects import ProjectsRepository
 from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.source import get_registry
@@ -28,6 +27,7 @@ from app.schemas.deploy_targets import DeployTargetRequest
 from app.services.deploy_targets import DeployTargetsService
 from app.services.jobs import JobQueue
 from app.services.jobs.kinds import Kind
+from app.services.organization import OrganizationDirectory
 from app.services.protection import ProtectionService
 from app.services.protection.sweep import reconcile_payload
 from app.services.scopes import ScopesService
@@ -251,15 +251,16 @@ class ChangeRunner:
         organization_id: str,
         change: dict[str, Any],
         done: Callable[[dict[str, Any]], None],
+        approval: str | None = None,
     ) -> dict[str, Any]:
-        """Run `change`; `done` hears of it once it is written, before what follows it (a new snapshot of the app, the protection job), which never undoes it."""
+        """Run `change`; `done` hears of it once it is written, before what follows it (a new snapshot of the app, the protection job), which never undoes it. `approval` is the request that asked for it: a team change is recorded as its requester's, approved."""
         op = change.get("op")
         follow: Callable[[], None] | None = None
 
         if op in SCOPE_OPS or op in TARGET_OPS or op == "protection.set":
             follow = self._setting(organization_id, change)
         else:
-            self._team(organization_id, change)
+            self._team(organization_id, change, approval)
 
         with self.database.session() as db:
             result = {"change": op, "now": current(RequestStore(db), change)}
@@ -274,22 +275,32 @@ class ChangeRunner:
 
         return result
 
-    def _team(self, organization_id: str, change: dict[str, Any]) -> None:
+    def _team(
+        self, organization_id: str, change: dict[str, Any], approval: str | None
+    ) -> None:
         op = change.get("op")
 
         with self.database.session() as db:
-            teams = OrganizationRepository(db)
+            teams = OrganizationDirectory(db)
+            request = RequestStore(db).get(approval) if approval else None
+            requester = request.requested_by if request is not None else None
 
             if op in ("team.add", "team.role"):
-                teams.add_team_member(
+                teams.seat_in_team(
                     organization_id,
                     change["team_id"],
                     change["user_id"],
                     change["role"],
+                    requester,
+                    approval,
                 )
             elif op == "team.remove":
-                teams.remove_team_member(
-                    organization_id, change["team_id"], change["user_id"]
+                teams.unseat_from_team(
+                    organization_id,
+                    change["team_id"],
+                    change["user_id"],
+                    requester,
+                    approval,
                 )
             elif op == "project.team":
                 ProjectsRepository(db).assign_project_team(

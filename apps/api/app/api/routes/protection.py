@@ -133,7 +133,7 @@ def set_protection_default(
     db: DbDep,
 ) -> schemas.ProtectionDefault:
     allowed(caller, org, "org.manage")
-    protection.set_default(org.id, body.enforce)
+    protection.set_default(org.id, body.enforce, caller.user.id)
     db.commit()
 
     if body.enforce:

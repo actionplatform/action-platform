@@ -22,6 +22,7 @@ from app.core.db.database import Database
 from app.core.errors import Forbidden, Invalid
 from app.repositories.organization import OrganizationRepository
 from app.services.integrations.plugins.options import DbOptions
+from app.services.organization import OrganizationDirectory as Members
 from app.services.service_access.github import KIND as GITHUB, GitHubConnection
 
 MAPPING = ("access", "mapping")
@@ -87,7 +88,9 @@ class OrganizationDirectory(Directory):
 
     def remove(self, person: Person) -> None:
         self.check_remove(person)
-        self.repo.remove_member(self.organization_id, person.user_id)
+        Members(self.repo.db).remove(
+            self.organization_id, person.user_id, self.caller_id
+        )
 
 
 class ServiceAccess:

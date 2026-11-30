@@ -26,6 +26,7 @@ export const organization = {
   invite: async (email: string, role: string, teams: { team_id: string; role: string }[] = []) => unwrap(await client.POST("/api/v1/invitations", { body: { email, role, teams, team_ids: [] } })),
   resendInvitation: async (id: string) => unwrap(await client.POST("/api/v1/invitations/{id}/resend", { params: { path: { id } } })),
   cancelInvitation: async (id: string) => unwrap(await client.DELETE("/api/v1/invitations/{id}", { params: { path: { id } } })),
+  auditEvents: async (q: PageQuery) => unwrap(await client.GET("/api/v1/audit-events", { params: { query: q } })) as Paged<Schemas["AuditEventRow"]>,
   updateOrganization: async (body: { name?: string; slug?: string }) => unwrap(await client.PATCH("/api/v1/organization", { body })),
   gitAuthor: async () => unwrap(await client.GET("/api/v1/settings/git-author")),
   setGitAuthor: async (name: string, email: string) => unwrap(await client.PUT("/api/v1/settings/git-author", { body: { name, email } })),

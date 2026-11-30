@@ -18,6 +18,7 @@ export type ProjectRow = Schemas["ProjectRow"];
 export type TeamRow = Schemas["TeamRow"];
 export type MemberRow = Schemas["MemberRow"];
 export type InvitationRow = Schemas["InvitationRow"];
+export type AuditEventRow = Schemas["AuditEventRow"];
 export type HostRow = Schemas["HostRow"];
 export type OAuthAppRow = Schemas["OAuthAppRow"];
 export type ConnectionRow = Schemas["ConnectionRow"];

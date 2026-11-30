@@ -54,7 +54,7 @@ def accept_invitation(
     session: SessionRef = Depends(current_session),
 ) -> schemas.OrganizationOut:
     identity = auth.identity_of(session)
-    organization = directory.accept_invitation(id, identity.user)
+    organization = directory.accept(id, identity.user)
     auth.set_active_organization(session, organization.id)
 
     return organization_out(organization)

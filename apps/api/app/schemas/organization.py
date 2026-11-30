@@ -1,6 +1,7 @@
-"""The organization as its members see it: identity, access, members, teams, invitations, settings, template sources."""
+"""The organization as its members see it: identity, access, members, teams, invitations, settings, template sources, audit events."""
 
 import re
+from typing import Any
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -248,3 +249,15 @@ class AddTemplateSource(BaseModel):
     name: str
     url: str
     ref: str | None = ""
+
+
+class AuditEventRow(BaseModel):
+    """`kind` names what happened (`invitation.created`, `member.removed`, `team.member_role_changed`…); `actor` is who did it (none for the platform), `subject` who or what it touched, `payload` the details: `role`, `team`, `before`, `after`, `approval`, an import's counts."""
+
+    id: str
+    kind: str
+    actor_id: str | None = None
+    actor: str | None = None
+    subject: str
+    payload: dict[str, Any] = {}
+    at: UtcDateTime

@@ -15,6 +15,7 @@ from action_platform.core.flow.gitflow import STABLE as STABLE_BRANCHES
 from action_platform.core.release.tags import join_tag
 from action_platform.core.rollout import strategy as strategy_of, validate_safety
 from action_platform.core.scopes import shape_of
+from action_platform.core.security.redact import redact
 from action_platform.runtime import dispatch
 from action_platform.runtime.settings import settings
 from app.core.auth.crypto import Sealer
@@ -98,6 +99,7 @@ from app.services.jobs.locks import (
 from app.services.jobs.queue import LOWEST, JobQueue, retried
 from app.services.jobs.registry import JobServices, register
 from app.services.jobs.retention import RetentionSweep
+from app.services.organization import AuditKind, AuditTrail
 from app.services.organization.removal import OrganizationRemoval
 from app.services.projects.adoption import BulkInstall, InstallOptions
 from app.services.projects.apps import AppService
@@ -1511,6 +1513,38 @@ class JobHandlers:
         return "; ".join(f"{k}: {v}" for k, v in observed.items() if v) or None
 
     def import_organization(self, payload: dict[str, Any]) -> Any:
+        """Run the import, then leave its `organization.imported` audit event: the counts it brought, or why it failed."""
+        try:
+            summary = self._import_organization(payload)
+        except Exception as e:
+            if not retried(e, payload):
+                self._imported(payload, outcome="failed", error=redact(str(e))[:500])
+
+            raise
+
+        self._imported(
+            payload,
+            outcome="succeeded",
+            counts={k: len(v) for k, v in summary.items() if isinstance(v, list)},
+        )
+
+        return summary
+
+    def _imported(self, payload: dict[str, Any], **details: Any) -> None:
+        try:
+            with self.database.session() as db:
+                AuditTrail(db).record(
+                    payload["organization_id"],
+                    AuditKind.ORGANIZATION_IMPORTED,
+                    payload.get("inviter_id"),
+                    str(payload.get("organization") or ""),
+                    host_id=payload.get("host_id"),
+                    **details,
+                )
+        except Exception:
+            log.warning("recording the import's audit event", exc_info=True)
+
+    def _import_organization(self, payload: dict[str, Any]) -> dict[str, Any]:
         with self.database.session() as db:
             writes = ImportDirectory(db, self.sealer)
             creds = writes.credentials_for(

@@ -115,7 +115,7 @@ def add_member_to_team(
     if row is not None:
         return waiting(row.id)
 
-    directory.add_team_member(org.id, team_id, body.user_id, body.role)
+    directory.seat_in_team(org.id, team_id, body.user_id, body.role, caller.user.id)
 
     return common.Ok()
 
@@ -145,7 +145,7 @@ def set_team_member_role(
     if row is not None:
         return waiting(row.id)
 
-    directory.set_team_role(org.id, team_id, user_id, body.role)
+    directory.change_team_role(org.id, team_id, user_id, body.role, caller.user.id)
 
     return common.Ok()
 
@@ -241,7 +241,7 @@ def delete_team(
     writes: OrganizationDirectoryDep,
 ) -> None:
     allowed(caller, org, "org.manage")
-    writes.delete_team(org.id, team_id)
+    writes.drop_team(org.id, team_id, caller.user.id)
 
 
 @router.delete(
@@ -265,7 +265,7 @@ def remove_team_member(
     if row is not None:
         return waiting(row.id)
 
-    writes.remove_team_member(org.id, team_id, user_id)
+    writes.unseat_from_team(org.id, team_id, user_id, caller.user.id)
 
     return None
 
@@ -285,7 +285,7 @@ def remove_member(
     ):
         raise Forbidden("only an owner may remove an owner")
 
-    writes.remove_member(org.id, user_id)
+    writes.remove(org.id, user_id, caller.user.id)
 
 
 @router.post("/organization/leave", status_code=204)
