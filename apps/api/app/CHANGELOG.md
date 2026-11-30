@@ -1,3 +1,25 @@
+## v0.75.0 — 2026-11-30
+
+### Features
+- **jobs:** a daily retention sweep deletes finished jobs older than `AP_JOB_RETENTION_DAYS` (default 30) with their log lines, keeping every job a deployment, release check, change run or Fix with AI run references, and forgets cached host answers from before the same moment (#1390)
+- **apps:** `GET /projects/{id}/apps/{app}/view` answers an app page from one snapshot read; `GET /projects/{id}` returns one project row; `pull-requests?head=` and `ci?branch=` filters (#1357)
+- **polling:** `GET /dashboard/in-progress` and `GET /projects/{id}/security/scan` give the web small status reads (#1352)
+
+### Fixes
+- **rollout:** a first deploy and an already-live redeploy run their waits and health checks (#1398)
+- **deploy:** applying the docker overlay fills the image, and with GitHub Actions the workflow, that the form left empty (#1391)
+- **worker:** Lambda apps build with Python 3.14, Node 26 and Java 25 (Temurin 25, Maven 3.9), matching the templates and apx-aws-lambda's runtimes (#1416)
+
+### Performance
+- **lists:** deployments, projects, teams and jobs list in a fixed number of queries (#1387)
+- **api:** the migration head is read once, deploy-target providers load once per plugin registry state and connection owners resolve in one query (#1355)
+
+### Refactoring
+- **api:** routes reach data only through services; services import no sqlalchemy, plugin options, connection checks and deployment lookups move to repositories, and the instance health asks the database whether it is reachable (#1364, #1365, #1401, #1402)
+
+### Dependencies
+- **deps:** action-platform 0.60.0, apx-aws-amplify 1.1.1, apx-aws-lambda 1.13.0 (#1420)
+
 ## v0.74.0 — 2026-11-29
 
 ### Features
