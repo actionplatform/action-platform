@@ -26,11 +26,18 @@ from action_platform.remote.schemas import (
 
 
 def _deploy_body(
-    stage: str | None, dry_run: bool, version: str | None, target: str | None
+    stage: str | None,
+    dry_run: bool,
+    version: str | None,
+    target: str | None,
+    reason: str | None = None,
 ) -> dict:
     body = {"stage": stage, "dry_run": dry_run, "version": version}
 
-    return body if target is None else {**body, "target": target}
+    if target is not None:
+        body["target"] = target
+
+    return body if reason is None else {**body, "reason": reason}
 
 
 class DeployAPI(JobsAPI):
@@ -42,19 +49,20 @@ class DeployAPI(JobsAPI):
         version: str | None = None,
         wait: float = JOB_WAIT_SECONDS,
         target: str | None = None,
+        reason: str | None = None,
     ) -> list[DeployResult] | JobQueued:
-        """A dry run answers inline; a deploy runs as a job on the platform's worker, followed until it ends or `wait` seconds pass. `target` ships that deploy target alone."""
+        """A dry run answers inline; a deploy runs as a job on the platform's worker, followed until it ends or `wait` seconds pass. `target` ships that deploy target alone; `reason` is what a hotfix deployed during a freeze tells its approvers."""
         if dry_run:
             return _as(
                 list[DeployResult],
                 self._call(
                     "POST",
                     f"projects/-/apps/{id}/deploy",
-                    _deploy_body(stage, True, version, target),
+                    _deploy_body(stage, True, version, target, reason),
                 ),
             )
 
-        queued = self.deploy_later(id, stage, version, target)
+        queued = self.deploy_later(id, stage, version, target, reason)
 
         if queued.approval:
             return queued
@@ -67,11 +75,12 @@ class DeployAPI(JobsAPI):
         stage: str | None = None,
         version: str | None = None,
         target: str | None = None,
+        reason: str | None = None,
     ) -> JobQueued:
         """The deploy as a job on the platform's worker; follow it with `job` and `job_logs`."""
         return self._queue(
             f"projects/-/apps/{id}/deploy",
-            _deploy_body(stage, False, version, target),
+            _deploy_body(stage, False, version, target, reason),
         )
 
     def diagnose(self, id: str, stage: str | None = None) -> list[Diagnosis]:
