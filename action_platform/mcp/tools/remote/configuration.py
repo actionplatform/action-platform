@@ -51,7 +51,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> schemas.ConfigurationChanged:
-        """Add services/<name>/ to the clone. Commit afterwards with commit_changes."""
+        """Add services/<name>/ to the clone. Commit afterwards with commit_changes. Needs app.configure; when the clone's [deploy] it saves adds, removes or edits a deploy target serving a scope of criticality medium or above, it needs app.release."""
         return remote.add_service(id, name, provider, source)
 
     @tool(mcp, annotations=REACHES_OUT)

@@ -28,6 +28,7 @@ from app.services.access.enrich import credentials_for, enrich
 from app.services.access.job_dispatcher import JobDispatcher
 from app.services.access.target import Authorizer, Target
 from app.services.auth.service import AuthService
+from app.services.configuration import ConfigGuard
 from app.services.deploy_targets import guarded_changes
 from app.services.jobs import JobQueue
 from app.services.protection import enforce_of, stops_enforcing
@@ -39,6 +40,7 @@ DEPLOY_PATH = re.compile(r"^apps/[^/]+/deploy$")
 MAX_REASON = 1000
 MANIFEST_PATH = re.compile(r"^apps/[^/]+/manifest$")
 CLOUD_PATH = re.compile(r"^apps/[^/]+/cloud$")
+REWRITE_PATH = re.compile(r"^apps/[^/]+/(services|install)$")
 
 
 @dataclass
@@ -50,6 +52,7 @@ class Plan:
     credentials: dict[str, Any] | None = None
     path: str = ""
     nested: bool = False
+    guard: ConfigGuard | None = None
 
 
 class Queued(Exception):
@@ -148,6 +151,12 @@ class Planner:
             if method in ("PUT", "POST") and CLOUD_PATH.match(path):
                 self._release(caller, target, self._guarded_scopes(target.app))
 
+            guard = (
+                self._guard(caller, target)
+                if method == "POST" and REWRITE_PATH.match(path)
+                else None
+            )
+
             job_id = JobDispatcher(JobQueue(self.state.db)).job_for(
                 target.organization, target.app, caller, path, method, parsed
             )
@@ -197,6 +206,7 @@ class Planner:
                 credentials,
                 path,
                 nested is not None or listed is not None,
+                guard,
             )
 
     @staticmethod
@@ -273,6 +283,18 @@ class Planner:
             target,
             guarded_changes(self._guarded_scopes(target.app), before, after),
         )
+
+    def _guard(self, caller: Caller, target: Target) -> ConfigGuard | None:
+        """For a route that rewrites the configuration from the clone: the check its new configuration passes against the stored one, as `PUT …/manifest` does."""
+        scopes = self._guarded_scopes(target.app)
+
+        if not scopes:
+            return None
+
+        def guard(before: dict, after: dict) -> None:
+            self._release(caller, target, guarded_changes(scopes, before, after))
+
+        return guard
 
     @staticmethod
     def _release(caller: Caller, target: Target, scopes: list[str]) -> None:
