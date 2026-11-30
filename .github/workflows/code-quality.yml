@@ -69,6 +69,25 @@ jobs:
           python="$(poetry run python -c 'import sys; print(sys.executable)')"
           cd apps/api && PYTHONPATH=.:../.. "$python" -c "import sys; from importlinter.cli import lint_imports_command; sys.argv = ['lint-imports', '--config', '../../.importlinter']; sys.exit(lint_imports_command())"
 
+  api-types:
+    needs: changes
+    if: needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.cache/pypoetry
+          key: api-py-${{ runner.os }}-${{ hashFiles('poetry.lock', 'apps/api/pyproject.toml') }}
+          restore-keys: api-py-${{ runner.os }}-
+      - uses: actionplatform/ci-github/setup@v1
+      - run: poetry run pip install -e apps/api
+      - run: |
+          python="$(poetry run python -c 'import sys; print(sys.executable)')"
+          cd apps/api && "$python" -m mypy
+
   types:
     needs: changes
     if: needs.changes.outputs.lib == 'true'
