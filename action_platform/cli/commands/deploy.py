@@ -14,7 +14,14 @@ from action_platform.core.exception import ActionPlatformError, DeployError
 from action_platform.core.facade import ActionPlatform
 from action_platform.core.files import CONFIG_FILE
 from action_platform.remote.client import Remote
-from action_platform.remote.schemas import AppRef, NameMove, ProjectRow
+from action_platform.remote.link import linked
+from action_platform.remote.schemas import (
+    AppRef,
+    DeployResult,
+    JobQueued,
+    NameMove,
+    ProjectRow,
+)
 from action_platform.runtime.logging import logger
 
 console = Console()
@@ -33,6 +40,11 @@ APP = typer.Option(
     "--app",
     help="App id or name on the platform; default: this repository's project name",
 )
+REASON = typer.Option(
+    None,
+    "--reason",
+    help="Why it ships now; on a linked project the platform's approvers read it, and a hotfix during a freeze needs one",
+)
 SYNC = typer.Option(
     False,
     "--sync",
@@ -44,6 +56,36 @@ def _tool() -> ActionPlatform:
     return open_project()
 
 
+def queued(answer: JobQueued, action: str, server: str) -> None:
+    """Print a job the platform queued: the approval it waits for, or how to follow it."""
+    if answer.approval:
+        console.print(f"waiting for approval: {escape(answer.approval)}")
+    else:
+        console.print(
+            f"{action} is {answer.status} on {escape(server)}: "
+            f"action-platform jobs logs {answer.job} --follow"
+        )
+
+
+def _handed(answer: list[DeployResult] | JobQueued, action: str, server: str) -> None:
+    """Print what the platform answered to a deploy or rollback it runs; a failed target fails the command."""
+    if isinstance(answer, JobQueued):
+        queued(answer, action, server)
+        return
+
+    for r in answer:
+        mark = "ok" if r.ok else "[red]failed[/red]"
+        console.print(
+            f"[bold]{escape(r.target)}[/bold] {mark} {escape(r.version)}"
+            + (f" {escape(r.url)}" if r.url else "")
+        )
+
+    failed = next((r for r in answer if not r.ok), None)
+
+    if failed:
+        raise DeployError(failed.error or f"{failed.target} failed")
+
+
 def run(
     target: str | None = TARGET,
     stage: str | None = STAGE,
@@ -53,8 +95,17 @@ def run(
         "--version",
         help="Release to ship (tag v<version>); default: the tag HEAD sits on",
     ),
+    reason: str | None = REASON,
 ) -> None:
-    """Ship a release to the [deploy] target in platform.toml — a tag, never a working tree."""
+    """Ship a release to the [deploy] target in platform.toml — a tag, never a working tree. On a project linked to the platform you are logged in to, the platform ships it, with its freezes and approval policies."""
+    link = linked(Path.cwd())
+
+    if link:
+        _handed(
+            link.deploy(stage, dry_run, version, target, reason), "deploy", link.server
+        )
+        return
+
     for r in _tool().deploy(
         target=target, dry_run=dry_run, stage=stage, version=version
     ):
@@ -72,8 +123,19 @@ def rollback(
     ),
     target: str | None = TARGET,
     stage: str | None = STAGE,
+    reason: str | None = REASON,
 ) -> None:
-    """Return the target to a previous version."""
+    """Return the target to a previous version. On a project linked to the platform you are logged in to, the platform deploys that earlier release, with its freezes and approval policies."""
+    link = linked(Path.cwd())
+
+    if link:
+        _handed(
+            link.rollback(to_version, target, stage, reason=reason),
+            "rollback",
+            link.server,
+        )
+        return
+
     try:
         _tool().rollback(target=target, to_version=to_version, stage=stage)
     except NotImplementedError as e:

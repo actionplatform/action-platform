@@ -2,10 +2,20 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import typer
+from rich.console import Console
+from rich.markup import escape
 
 from action_platform.bootstrap import project
+from action_platform.cli.commands.deploy import queued
+from action_platform.core.exception import ActionPlatformError
+from action_platform.remote.link import Link, linked
+from action_platform.remote.schemas import JobQueued
 from action_platform.runtime.logging import logger
+
+console = Console()
 
 
 def run(
@@ -23,7 +33,13 @@ def run(
         help="Release one [components.<name>] of platform.toml (tag <name>/vX.Y.Z) instead of the repository",
     ),
 ) -> None:
-    """Bump version, generate changelog, tag, and publish release. Off main/master it cuts an rc. On main, master or develop the bump lands through a release/X.Y.Z pull request merged once its checks pass, and the merge commit is tagged."""
+    """Bump version, generate changelog, tag, and publish release. Off main/master it cuts an rc. On main, master or develop the bump lands through a release/X.Y.Z pull request merged once its checks pass, and the merge commit is tagged. On a project linked to the platform you are logged in to, the platform cuts it from this branch, with its approval policies."""
+    link = linked(Path.cwd())
+
+    if link:
+        _remote(link, level, dry_run, rc, component)
+        return
+
     ctx = project().release(
         level=level, dry_run=dry_run, prerelease=rc, component=component
     )
@@ -35,3 +51,27 @@ def run(
         logger.info("pull request: %s", ctx.pull_request)
 
     logger.info("release done: %s", ctx.next_version)
+
+
+def _remote(
+    link: Link, level: str, dry_run: bool, rc: bool | None, component: str | None
+) -> None:
+    if rc is not None:
+        raise ActionPlatformError(
+            f"{link.server} cuts an rc off main/master and a stable release on them: "
+            "drop --rc/--stable"
+        )
+
+    answer = link.release(level, dry_run, component)
+
+    if isinstance(answer, JobQueued):
+        queued(answer, "release", link.server)
+        return
+
+    for number, step in enumerate(answer.steps, 1):
+        console.print(f"{'would' if dry_run else 'did'} {number}. {escape(step)}")
+
+    if answer.pull_request:
+        console.print(f"pull request: {escape(answer.pull_request)}")
+
+    console.print(f"release {'planned' if dry_run else 'done'}: {answer.next}")
