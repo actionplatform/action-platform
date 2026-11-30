@@ -131,11 +131,18 @@ def add_deploy_target(
     service: DeployTargetsDep,
     held: HeldChangesDep,
 ) -> DeployTargetList | JSONResponse:
-    """Add a deploy target; 202 with `approval` when the project's policy holds app settings changes."""
+    """Add a deploy target; 202 with `approval` when the project's policy holds app settings changes; 409 (`frozen`) when it would serve a scope a freeze holds now."""
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
     guarded(caller, project, service.guarded_scopes(app, None, body.stages))
     service.check(app, body, None)
+    service.unfrozen(
+        app,
+        org.id,
+        f"adding deploy target {body.name or body.kind}",
+        None,
+        body.stages,
+    )
     row = held.app_setting(
         org.id,
         app,
@@ -166,10 +173,11 @@ def apply_overlay(
     service: DeployTargetsDep,
     held: HeldChangesDep,
 ) -> DeployTargetList:
-    """Apply a target's overlay; 409 while the project's policy holds app settings changes, since it rewrites the stored target: change the target with `overlay: true`, which opens the request."""
+    """Apply a target's overlay; 409 while the project's policy holds app settings changes, since it rewrites the stored target: change the target with `overlay: true`, which opens the request; 409 (`frozen`) while a freeze holds a scope it serves."""
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
     guarded(caller, project, service.guarded_scopes(app, name))
+    service.unfrozen(app, org.id, f"applying the overlay of {name}", name)
 
     if held.requests.holds(org.id, app.project_id, "app_settings"):
         raise Conflict(
@@ -195,11 +203,18 @@ def update_deploy_target(
     service: DeployTargetsDep,
     held: HeldChangesDep,
 ) -> DeployTargetList | JSONResponse:
-    """Change a deploy target; 202 with `approval` when the project's policy holds app settings changes."""
+    """Change a deploy target; 202 with `approval` when the project's policy holds app settings changes; 409 (`frozen`) when it serves, or would serve, a scope a freeze holds now."""
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
     guarded(caller, project, service.guarded_scopes(app, name, body.stages))
     service.check(app, body, name)
+    service.unfrozen(
+        app,
+        org.id,
+        f"changing deploy target {name}",
+        name,
+        body.stages,
+    )
     row = held.app_setting(
         org.id, app, "target.update", name, body.model_dump(), requester(caller)
     )
@@ -225,10 +240,11 @@ def remove_deploy_target(
     service: DeployTargetsDep,
     held: HeldChangesDep,
 ) -> Response:
-    """Remove a deploy target; 202 with `approval` when the project's policy holds app settings changes."""
+    """Remove a deploy target; 202 with `approval` when the project's policy holds app settings changes; 409 (`frozen`) while a freeze holds a scope it serves."""
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
     guarded(caller, project, service.guarded_scopes(app, name))
+    service.unfrozen(app, org.id, f"removing deploy target {name}", name)
     row = held.app_setting(org.id, app, "target.remove", name, None, requester(caller))
 
     if row is not None:
