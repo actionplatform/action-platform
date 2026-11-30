@@ -22,11 +22,11 @@ from app.core.auth.secrets import Secrets
 from app.core.db.database import Database
 from app.core.db.models import Job
 from app.core.shared.clock import now
+from app.modules.governance import ApprovalJob, ApprovalSweep
 from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.source import configure_registry, get_registry
 from app.services.ai_fix.health import SandboxHealth, check_sandbox
 from app.services.ai_fix.sandbox import SandboxConfig
-from app.services.approvals import ApprovalSweep
 from app.services.integrations import plugins
 from app.services.integrations.hosts import AppHostCredentials
 from app.services.integrations.plugins import ConnectionSweep
@@ -153,7 +153,7 @@ class Worker:
         if not once and Kind.RETENTION_SWEEP in wanted:
             self._schedule_retention_sweep()
 
-        if not once and Kind.APPROVAL_SWEEP in wanted:
+        if not once and ApprovalJob.SWEEP in wanted:
             self._schedule_approval_sweep()
 
         with self.beating(wanted):

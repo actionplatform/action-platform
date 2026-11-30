@@ -4,9 +4,7 @@ from fastapi import APIRouter, Response
 from fastapi.responses import JSONResponse
 
 from app.api.dependencies import (
-    HELD,
     CallerDep,
-    HeldChangesDep,
     OrgDep,
     ProjectDirectoryDep,
     QueueDep,
@@ -14,9 +12,8 @@ from app.api.dependencies import (
     app_of,
     permitted,
     project_of,
-    requester,
-    waiting,
 )
+from app.modules.governance.api import HELD, HeldChangesDep, requester, waiting
 from app.schemas import projects as schemas
 from app.services.scopes import ScopesService
 

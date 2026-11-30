@@ -7,7 +7,6 @@ from fastapi import APIRouter, Query, Request
 from app.api.dependencies import (
     CallerDep,
     DbDep,
-    FreezesDep,
     OrgDep,
     ProjectDirectoryDep,
     QueueDep,
@@ -17,8 +16,9 @@ from app.api.dependencies import (
     project_of,
 )
 from app.core.errors import Invalid
+from app.modules.governance import FreezesService
+from app.modules.governance.api import FreezesDep
 from app.schemas import projects as schemas
-from app.services.freezes import FreezesService
 from app.services.releases import ReadinessPrompt, ReadinessRequests
 from app.services.scopes import ScopesService
 

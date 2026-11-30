@@ -1,4 +1,4 @@
-"""Which callable runs which job kind — filled by the contexts that own the kinds, read by the worker. A context registers at import; the worker imports the contexts."""
+"""Which callable runs which job kind — filled by the contexts that own the kinds, read by the worker. A context registers at import, a module through its register_jobs(); the worker imports the contexts and the handler table calls the modules'."""
 
 from __future__ import annotations
 

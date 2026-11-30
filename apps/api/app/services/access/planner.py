@@ -22,6 +22,13 @@ from app.core.access.rules import (
 from app.core.db.models import Project
 from app.core.errors import Frozen, Invalid, PasswordChangeRequired, Refused
 from app.core.shared import people
+from app.modules.governance import (
+    ApprovalRequests,
+    FreezesService,
+    Held,
+    Requester,
+    Requirement,
+)
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.protection import ProtectionStore
 from app.services.access.caller import Caller, resolve_caller
@@ -29,11 +36,9 @@ from app.services.access.directory import AccessDirectory
 from app.services.access.enrich import credentials_for, enrich
 from app.services.access.job_dispatcher import JobDispatcher, dry_run
 from app.services.access.target import Authorizer, Target
-from app.services.approvals import ApprovalRequests, Held, Requester, Requirement
 from app.services.auth.service import AuthService
 from app.services.configuration import ConfigGuard
 from app.services.deploy_targets import guarded_changes
-from app.services.freezes import FreezesService
 from app.services.jobs import JobQueue
 from app.services.protection import enforce_of, stops_enforcing
 from app.services.releases import ReadinessRequests

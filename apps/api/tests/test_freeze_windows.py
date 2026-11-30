@@ -6,7 +6,7 @@ import unittest
 from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
-from app.services.freezes import Band, Window, bands, holding
+from app.modules.governance.services.freezes import Band, Window, bands, holding
 
 SAO_PAULO = ZoneInfo("America/Sao_Paulo")
 PROD = frozenset({"high", "critical"})

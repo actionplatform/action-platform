@@ -100,7 +100,7 @@ class PluginEventsTest(NoticeCase):
     def events_rows(self, id: str) -> list[str]:
         from sqlalchemy import select
 
-        from app.core.db.models import ApprovalEvent
+        from app.modules.governance.models import ApprovalEvent
 
         with self.app.state.db.session() as s:
             return list(
@@ -170,7 +170,7 @@ class PluginEventsTest(NoticeCase):
         self.assertEqual(decided["decisions"][-1]["note"], "not today")
 
     def test_an_event_handed_over_again_is_delivered_once_per_route(self):
-        from app.services.jobs.handlers import JobHandlers
+        from app.modules.governance.jobs import GovernanceJobs
         from app.services.jobs.registry import JobServices
 
         self.configure(url="https://chat.test/hook", events="approval.requested")
@@ -178,7 +178,7 @@ class PluginEventsTest(NoticeCase):
         self.work()
         event_id = self.events_rows(id)[0]
 
-        handlers = JobHandlers.of(JobServices(self.app.state.db, None, None))
+        handlers = GovernanceJobs.of(JobServices(self.app.state.db, None, None))
         again = handlers.approval_notify({"request_id": id, "event_id": event_id})
         self.work()
 

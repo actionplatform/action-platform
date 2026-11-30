@@ -34,9 +34,9 @@ class FreezeGateCase(DeployGateCase):
         end: timedelta = timedelta(hours=2),
         zone: str = "UTC",
     ) -> str:
-        from app.core.db.models import Freeze
         from app.core.shared.clock import now, zone_of
-        from app.services.freezes.windows import local_of
+        from app.modules.governance.models import Freeze
+        from app.modules.governance.services.freezes.windows import local_of
 
         with self.app.state.db.session() as s:
             local = local_of(now(), zone_of(zone))

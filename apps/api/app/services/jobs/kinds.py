@@ -1,4 +1,4 @@
-"""Every job kind the queue knows: the ones a worker runs and the ones that only record a call."""
+"""The job kinds of the contexts still in the layers: the ones a worker runs and the ones that only record a call. A module's own are in its kinds.py."""
 
 from enum import StrEnum
 
@@ -34,7 +34,4 @@ class Kind(StrEnum):
     CONNECTION_SWEEP = "connection_sweep"
     MOVE = "move"
     RELEASE_NOTES = "release_notes"
-    APPROVAL_NOTIFY = "approval_notify"
-    APPROVAL_SWEEP = "approval_sweep"
-    APPROVAL_RUN = "approval_run"
     PLUGIN_EVENT = "plugin_event"

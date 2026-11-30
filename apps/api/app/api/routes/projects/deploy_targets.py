@@ -7,11 +7,9 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from app.api.dependencies import (
-    HELD,
     CallerDep,
     DbDep,
     DeployTargetsDep,
-    HeldChangesDep,
     NameMigrationsDep,
     OrgDep,
     ProjectDirectoryDep,
@@ -20,12 +18,11 @@ from app.api.dependencies import (
     app_of,
     guarded,
     project_of,
-    requester,
-    waiting,
 )
 from app.api.dependencies.briefs import brief_answer
 from app.api.dependencies.services import get_app_context
 from app.core.errors import Invalid
+from app.modules.governance.api import HELD, HeldChangesDep, requester, waiting
 from app.schemas.deploy_targets import (
     DeployTargetList,
     DeployTargetRequest,

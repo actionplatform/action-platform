@@ -52,8 +52,8 @@ class CountsTest(ApprovalCase):
         )
 
     def test_a_decided_request_leaves_to_decide_and_an_expired_one_pending(self):
-        from app.core.db.models import ApprovalRequest
         from app.core.shared.clock import now
+        from app.modules.governance.models import ApprovalRequest
 
         self.policy("deploy_high_medium", roles=["maintainer", "deployer"], required=2)
         id = self.requested(token=self.caio)
@@ -72,7 +72,7 @@ class CountsTest(ApprovalCase):
     def test_the_counts_build_no_request(self):
         from unittest import mock
 
-        from app.services.approvals import ApprovalRequests
+        from app.modules.governance.services.approvals import ApprovalRequests
 
         self.policy("deploy_high_medium")
         self.requested()

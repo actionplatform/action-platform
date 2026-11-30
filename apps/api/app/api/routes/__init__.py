@@ -5,11 +5,9 @@ from fastapi import APIRouter
 from app.api.routes import (
     activity,
     ai,
-    approvals,
     apps,
     configuration,
     deployments,
-    freezes,
     identity,
     insights,
     instance,
@@ -65,6 +63,7 @@ from app.api.routes.projects import (
     runtime as project_runtime,
     scopes as project_scopes,
 )
+from app.modules.governance.api import approvals_routes, freezes_routes
 
 routers = [
     sessions,
@@ -111,8 +110,8 @@ routers = [
     templates,
     jobs,
     protection,
-    freezes,
-    approvals,
+    freezes_routes,
+    approvals_routes,
     security,
     plugins,
     plugin_checks,

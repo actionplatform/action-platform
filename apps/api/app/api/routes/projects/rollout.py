@@ -6,7 +6,6 @@ from fastapi import APIRouter, Query, Request, Response
 
 from action_platform.core.rollout import catalog
 from app.api.dependencies import (
-    ApprovalRequestsDep,
     CallerDep,
     DeploymentsOfDep,
     OrgDep,
@@ -18,6 +17,7 @@ from app.api.dependencies import (
 )
 from app.core.errors import NotFound
 from app.core.shared import people
+from app.modules.governance.api import ApprovalRequestsDep
 from app.schemas import deployments as schemas
 from app.services.deployments import Rollout, traffic_for
 

@@ -23,7 +23,14 @@ from app.core.db.models import App, Organization, Project, Release
 from app.core.shared.clock import now
 from app.core.shared.credentials import Credentials
 from app.core.shared.urls import GitUrl
-from app.repositories.approvals import loads
+from app.modules.governance import (
+    ApprovalRequests,
+    Held,
+    Requester,
+    approved_run,
+    loads,
+)
+from app.modules.governance.jobs import register_jobs as register_governance_jobs
 from app.repositories.base import row_of
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.integrations.host_budget import (
@@ -54,15 +61,6 @@ from app.services.activity.back_merge import BackMergeService, BackMergeWatch
 from app.services.ai import AiTasks
 from app.services.ai_fix import AiFix
 from app.services.ai_fix.watch import AiFixWatch
-from app.services.approvals import (
-    ApprovalMail,
-    ApprovalRequests,
-    ApprovalSweep,
-    ChangeRunner,
-    Held,
-    Requester,
-    published,
-)
 from app.services.ci import sync_runs
 from app.services.configuration.change_flow import ChangeFlow
 from app.services.configuration.change_runs import ChangeRunWatch
@@ -83,7 +81,6 @@ from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.integrations.plugins import (
     ConnectionChecks,
     ConnectionSweep,
-    PluginEvents,
     deliver,
 )
 from app.services.jobs.context import JobContext
@@ -96,7 +93,7 @@ from app.services.jobs.locks import (
     JobLocks,
     keys_of,
 )
-from app.services.jobs.queue import LOWEST, MAX_ATTEMPTS, JobQueue
+from app.services.jobs.queue import LOWEST, JobQueue, retried
 from app.services.jobs.registry import JobServices, register
 from app.services.jobs.retention import RetentionSweep
 from app.services.organization.removal import OrganizationRemoval
@@ -237,67 +234,8 @@ class JobHandlers:
 
         return {"plugin": found["plugin"], "status": found["status"]}
 
-    def approval_notify(self, payload: dict[str, Any]) -> Any:
-        found = published(self.database, str(payload["event_id"]))
-        queued = (
-            PluginEvents(self.database, JobQueue(self.database), self.sealer).emit(
-                *found
-            )
-            if found is not None
-            else 0
-        )
-        mailer = getattr(self.invites, "mailer", None)
-        mail = (
-            ApprovalMail(self.database, mailer, settings.api.public_url)
-            if mailer is not None
-            else ApprovalMail.from_env(self.database, settings.api.public_url)
-        )
-
-        sent = mail.send(str(payload["request_id"]), str(payload["event_id"]))
-
-        return {**sent, "plugins": queued}
-
     def plugin_event(self, payload: dict[str, Any]) -> Any:
         return deliver(self.database, self.sealer, payload)
-
-    def approval_run(self, payload: dict[str, Any]) -> Any:
-        """The change an approved request holds, run once while what it replaces is still what was shown."""
-        approval = str(payload["approval"])
-        approvals = ApprovalRequests(self.database, JobQueue(self.database))
-
-        if approvals.approved(approval) is None:
-            return {"approval": approval, "skipped": "the request is not approved"}
-
-        reason = approvals.moved(approval)
-
-        if reason is not None:
-            reason = f"{reason} after it was approved; ask again"
-            approvals.void(approval, reason)
-
-            return {"approval": approval, "cancelled": reason}
-
-        runner = ChangeRunner(
-            self.database,
-            self.sealer,
-            self.registry,
-            self.configs,
-            JobQueue(self.database),
-        )
-
-        return self._approved_run(
-            approval,
-            payload,
-            lambda done: runner.apply(
-                str(payload["organization_id"]), payload["change"], done
-            ),
-        )
-
-    def approval_sweep(self, payload: dict[str, Any]) -> Any:
-        queue = JobQueue(self.database)
-
-        return ApprovalSweep(
-            self.database, queue, ApprovalRequests(self.database, queue)
-        ).run()
 
     def connection_sweep(self, payload: dict[str, Any]) -> Any:
         return ConnectionSweep(self.database, JobQueue(self.database)).run()
@@ -392,36 +330,7 @@ class JobHandlers:
 
             return result
 
-        return self._approved_run(approval, payload, run)
-
-    def _approved_run(
-        self,
-        approval: str,
-        payload: dict[str, Any],
-        run: Callable[[Callable[[dict[str, Any]], None]], Any],
-    ) -> Any:
-        """Run an approved request's call once: marked running first, cleared when the worker tries again before the call took effect; `run` reports its outcome through `done` as soon as it took effect, and an error after that leaves it."""
-        approvals = ApprovalRequests(self.database, JobQueue(self.database))
-        job = payload.get("job_id")
-        approvals.ran(approval, {"job": job, "running": True})
-        finished: list[bool] = []
-
-        def done(summary: dict[str, Any]) -> None:
-            finished.append(True)
-            approvals.ran(approval, {"job": job, "ok": True, **summary})
-
-        try:
-            return run(done)
-        except Exception as e:
-            if not finished:
-                approvals.ran(
-                    approval,
-                    None
-                    if retried(e, payload)
-                    else {"job": job, "ok": False, "error": str(e)},
-                )
-
-            raise
+        return approved_run(self.database, approval, payload, run)
 
     def _release_plan(self, ctx: JobContext, request: ReleaseRequest) -> dict:
         """The release's dry run and the commit its branch is at, which an approval holds on to."""
@@ -583,7 +492,8 @@ class JobHandlers:
     ) -> Any:
         """The merge an approval allows: only the head commit and base it showed; a pull request that moved since is cancelled, not merged."""
         try:
-            return self._approved_run(
+            return approved_run(
+                self.database,
                 approval,
                 payload,
                 lambda done: self._merge(
@@ -1560,19 +1470,10 @@ class JobHandlers:
         return AiTasks(self.database, self.sealer, self.registry).run(payload)
 
 
-def retried(error: Exception, payload: dict[str, Any]) -> bool:
-    """The worker runs the job again: an unexpected error with attempts left, not a refusal."""
-    if isinstance(error, ActionPlatformError):
-        return False
-
-    return int(payload.get("attempt") or MAX_ATTEMPTS) < MAX_ATTEMPTS
-
-
 register(Kind.SYNC, lambda s: JobHandlers.of(s).sync)
 register(Kind.DESTROY_ORGANIZATION, lambda s: JobHandlers.of(s).destroy_organization)
 register(Kind.READINESS, lambda s: JobHandlers.of(s).readiness)
 register(Kind.RELEASE, lambda s: JobHandlers.of(s).release, locks=(WORKSPACE,))
-register(Kind.APPROVAL_RUN, lambda s: JobHandlers.of(s).approval_run)
 register(Kind.DEPLOY, lambda s: JobHandlers.of(s).deploy, locks=(DEPLOY,))
 register(Kind.MERGE, lambda s: JobHandlers.of(s).merge)
 register(Kind.PUSH, lambda s: JobHandlers.of(s).push)
@@ -1597,8 +1498,7 @@ register(Kind.AI_FIX, lambda s: JobHandlers.of(s).ai_fix)
 register(Kind.BACK_MERGE, lambda s: JobHandlers.of(s).back_merge)
 register(Kind.CONNECTION_CHECK, lambda s: JobHandlers.of(s).connection_check)
 register(Kind.CONNECTION_SWEEP, lambda s: JobHandlers.of(s).connection_sweep)
-register(Kind.APPROVAL_NOTIFY, lambda s: JobHandlers.of(s).approval_notify)
 register(Kind.PLUGIN_EVENT, lambda s: JobHandlers.of(s).plugin_event)
-register(Kind.APPROVAL_SWEEP, lambda s: JobHandlers.of(s).approval_sweep)
 register(Kind.AI_TASK, lambda s: JobHandlers.of(s).ai_task)
 register(Kind.CHANGE_RUN, lambda s: JobHandlers.of(s).change_run)
+register_governance_jobs()

@@ -29,14 +29,14 @@ class NoticeCase(ApprovalCase):
         self.setenv("AP_PUBLIC_URL", "https://ap.example.com")
         self.outbox = Outbox()
         self.patch(
-            "app.services.approvals.notices.mailer_from_env",
+            "app.modules.governance.services.approvals.notices.mailer_from_env",
             value=lambda env: self.outbox,
         )
 
     def events(self, id: str) -> list[tuple[str, dict]]:
         from sqlalchemy import select
 
-        from app.core.db.models import ApprovalEvent
+        from app.modules.governance.models import ApprovalEvent
 
         with self.app.state.db.session() as s:
             return [
@@ -52,7 +52,10 @@ class NoticeCase(ApprovalCase):
         return [(m.to, m.subject) for m in self.outbox.sent]
 
     def sweep(self) -> None:
-        from app.services.approvals import ApprovalRequests, ApprovalSweep
+        from app.modules.governance.services.approvals import (
+            ApprovalRequests,
+            ApprovalSweep,
+        )
         from app.services.jobs import JobQueue
 
         queue = JobQueue(self.app.state.db)
@@ -62,8 +65,8 @@ class NoticeCase(ApprovalCase):
         self.work()
 
     def expires_in(self, id: str, delta: timedelta) -> None:
-        from app.core.db.models import ApprovalRequest
         from app.core.shared.clock import now
+        from app.modules.governance.models import ApprovalRequest
 
         with self.app.state.db.session() as s:
             s.get(ApprovalRequest, id).expires_at = now() + delta
@@ -94,7 +97,7 @@ class OpenedTest(NoticeCase):
 
     def test_the_policy_can_keep_approvers_off_email(self):
         from app.core.db.models import Project
-        from app.services.approvals import PolicyService
+        from app.modules.governance.services.approvals import PolicyService
 
         with self.app.state.db.session() as s:
             PolicyService(s).save(
@@ -224,7 +227,8 @@ class SweepTest(NoticeCase):
 
     def test_without_smtp_nothing_is_sent_and_nothing_fails(self):
         self.patch(
-            "app.services.approvals.notices.mailer_from_env", value=lambda env: None
+            "app.modules.governance.services.approvals.notices.mailer_from_env",
+            value=lambda env: None,
         )
         self.policy("deploy_high_medium")
         id = self.requested()

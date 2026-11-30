@@ -34,13 +34,13 @@ class SettingsCase(ApprovalCase):
         return body["approval"]
 
     def scope(self, name: str) -> dict | None:
-        from app.repositories.approvals import RequestStore
+        from app.modules.governance.repositories.approvals import RequestStore
 
         with self.app.state.db.session() as s:
             return RequestStore(s).scope_of("a1", name)
 
     def target_named(self, name: str) -> dict | None:
-        from app.services.approvals.basis import target_of
+        from app.modules.governance.services.approvals.basis import target_of
 
         return target_of(self.configs.get(self.registry_id) or {}, name)
 
@@ -113,7 +113,7 @@ class HeldSettingsTest(SettingsCase):
         self.assertIsNone(self.target_named("mock"))
 
     def test_a_target_the_platform_would_refuse_is_refused_before_any_request(self):
-        from app.core.db.models import ApprovalRequest
+        from app.modules.governance.models import ApprovalRequest
 
         self.policy("app_settings")
         res = self.client.post(
@@ -293,7 +293,7 @@ class AfterTheChangeTest(SettingsCase):
             )
         )
         self.patch(
-            "app.services.approvals.changes.SnapshotService.take",
+            "app.modules.governance.services.approvals.changes.SnapshotService.take",
             value=lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no clone")),
         )
         self.approve(id)
