@@ -22,7 +22,7 @@ def _preview(
 ) -> schemas.ImportPreview:
     allowed(caller, org, "org.manage")
 
-    return imports.preview(org, host, login)
+    return schemas.ImportPreview.model_validate(imports.preview(org, host, login))
 
 
 def _enqueue(

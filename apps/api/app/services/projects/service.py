@@ -6,12 +6,13 @@ from action_platform.core.exception import ActionPlatformError
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.security.origin import Origin
 from app.core.db.database import within
-from app.core.db.models import App, Organization, Project
+from app.core.db.models import App, Project
 from app.core.errors import Conflict, Invalid
 from app.core.shared.urls import GitUrl
 from app.repositories.base import DEFAULT_GIT_AUTHOR
 from app.repositories.projects import AppFootprint
 from app.schemas import InitRequest, InstallSpec, SourceCredentials
+from app.schemas.refs import OrganizationRef
 from app.services.activity import ActivityService
 from app.services.integrations.hosts import HostCredentials
 from app.services.projects.apps import AppService
@@ -35,7 +36,7 @@ class ProjectService:
 
     def add_app(
         self,
-        org: Organization,
+        org: OrganizationRef,
         project: Project,
         url: str,
         install: InstallSpec | None,
@@ -82,7 +83,7 @@ class ProjectService:
 
     def init_app(
         self,
-        org: Organization,
+        org: OrganizationRef,
         project: Project,
         body: InitRequest,
         source_host_id: str | None,
@@ -125,20 +126,20 @@ class ProjectService:
         return app, result
 
     def delete(
-        self, org: Organization, project: Project, repositories: bool
+        self, org: OrganizationRef, project: Project, repositories: bool
     ) -> tuple[list[str], list[str]]:
         """Remove the project and its apps from the platform; with `repositories`, delete their repositories on the host first."""
         return self._removal().project(org, project, repositories)
 
     def delete_app(
-        self, org: Organization, project: Project, app: App, repository: bool
+        self, org: OrganizationRef, project: Project, app: App, repository: bool
     ) -> tuple[list[str], list[str]]:
         return self._removal().app(org, project, app, repository)
 
     def _removal(self) -> ProjectRemoval:
         return ProjectRemoval(within(self.writes.db), self.writes.sealer, self.apps)
 
-    def removal(self, org: Organization, app: App) -> dict[str, Any]:
+    def removal(self, org: OrganizationRef, app: App) -> dict[str, Any]:
         """What removing `app` loses, and whether its repository has platform.toml: without one it cannot be added again until the platform is installed on it."""
         kept = AppFootprint(self.writes.db).of(app)
         drafts = self.apps.registry.drafts
@@ -177,7 +178,7 @@ class ProjectService:
             "warnings": [NO_MANIFEST] if manifest is False else [],
         }
 
-    def _has_manifest(self, org: Organization, app: App) -> bool | None:
+    def _has_manifest(self, org: OrganizationRef, app: App) -> bool | None:
         """Whether the repository has platform.toml, read from the host, else from a checkout; None when neither can tell."""
         try:
             entry = self.apps.registry.get(app.registry_id)
@@ -213,7 +214,7 @@ class ProjectService:
         except ActionPlatformError:
             return None
 
-    def sync_activity(self, org: Organization, app: App) -> dict[str, str | None]:
+    def sync_activity(self, org: OrganizationRef, app: App) -> dict[str, str | None]:
         """Import releases and pull requests again, attaching a host to the app when its url says which. The tags come from the app's snapshot, built from the host when it has none; a failure to read them is reported with the others."""
         self.writes.relink_app_host(org.id, app)
         creds = self.writes.for_app(org.id, app)

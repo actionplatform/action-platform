@@ -16,6 +16,7 @@ from app.core.db.models import Organization, Project, User
 from app.core.errors import Forbidden
 from app.repositories.organization import OrganizationRepository
 from app.repositories.projects import ProjectReach
+from app.schemas.refs import ProjectRef
 from app.services.auth.service import AuthService
 
 
@@ -112,7 +113,7 @@ class Caller:
     def is_admin(self, organization_id: str | None) -> bool:
         return self.role_in(organization_id) in ADMIN_ROLES
 
-    def project_role(self, project: Project) -> str | None:
+    def project_role(self, project: ProjectRef) -> str | None:
         """The role that decides what the caller does on `project`: owner or admin from the organization, else their role in the team that owns it; None when that is no role at all."""
         role = self.role_in(project.organization_id)
 
@@ -162,7 +163,7 @@ class Caller:
             for p in PROJECT_PERMISSIONS
         }
 
-    def may(self, project: Project, permission: str | None) -> tuple[bool, str]:
+    def may(self, project: ProjectRef, permission: str | None) -> tuple[bool, str]:
         role = self.project_role(project)
 
         if permission and not can(role, permission):

@@ -27,6 +27,7 @@ from app.core.errors import Gone, Invalid, NotFound
 from app.core.shared.urls import GitUrl
 from app.repositories.ai import AiResultStore, AiStore
 from app.schemas import SourceCredentials
+from app.schemas.refs import OrganizationRef
 from app.services.access.caller import Caller
 from app.services.access.job_dispatcher import JobDispatcher
 from app.services.ai import (
@@ -96,7 +97,7 @@ class ReleaseNotesService:
 
     def apply(
         self,
-        organization: Organization,
+        organization: OrganizationRef,
         app: App,
         caller: Caller,
         tag: str,

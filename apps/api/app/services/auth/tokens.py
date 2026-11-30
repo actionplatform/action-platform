@@ -10,8 +10,8 @@ from app.core.auth import jwt
 from app.core.db.models import (
     ApiToken,
     ApiTokenClient,
-    Session,
 )
+from app.schemas.refs import SessionRef
 from app.services.auth.base import (
     ADMIN_TOKEN_TTL,
     AUDIENCE,
@@ -29,7 +29,7 @@ from app.services.auth.errors import (
 
 class Tokens(AuthBase):
     def issue_token(
-        self, session: Session, grant: Grant, name: str
+        self, session: SessionRef, grant: Grant, name: str
     ) -> tuple[ApiToken, str]:
         if grant.organization_id is None:
             grant = Grant(

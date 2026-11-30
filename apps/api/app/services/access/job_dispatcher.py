@@ -10,6 +10,7 @@ from pydantic import TypeAdapter, ValidationError
 from app.core.db.models import App, Organization
 from app.core.errors import Conflict, Invalid
 from app.schemas import PushBranchRequest
+from app.schemas.refs import OrganizationRef
 from app.services.access.caller import Caller
 from app.services.jobs import JobQueue
 from app.services.jobs.kinds import Kind
@@ -42,7 +43,7 @@ class JobDispatcher:
 
     def _payload(
         self,
-        organization: Organization,
+        organization: OrganizationRef,
         app: App,
         caller: Caller,
         path: str,
@@ -112,7 +113,7 @@ class JobDispatcher:
 
     def audit(
         self,
-        organization: Organization,
+        organization: OrganizationRef,
         app: App,
         caller: Caller,
         kind: str,
@@ -140,7 +141,7 @@ class JobDispatcher:
         return job.id
 
     def destroy_app(
-        self, organization: Organization, app: App, caller: Caller, repository: bool
+        self, organization: OrganizationRef, app: App, caller: Caller, repository: bool
     ) -> str:
         """Tear the app's stacks down on the worker, then remove the app — the deletion the web asks for with cloud cleanup."""
         job = self.queue.enqueue(
@@ -161,7 +162,11 @@ class JobDispatcher:
         return job.id
 
     def destroy_project(
-        self, organization: Organization, project: Any, caller: Caller, repository: bool
+        self,
+        organization: OrganizationRef,
+        project: Any,
+        caller: Caller,
+        repository: bool,
     ) -> str:
         """Every app's stacks down on the worker, then the project off the platform."""
         job = self.queue.enqueue(
@@ -182,7 +187,11 @@ class JobDispatcher:
         return job.id
 
     def destroy_organization(
-        self, organization: Organization, caller: Caller, repository: bool, confirm: str
+        self,
+        organization: OrganizationRef,
+        caller: Caller,
+        repository: bool,
+        confirm: str,
     ) -> str:
         """Every app's stacks down on the worker, then the organization and everything it owned off the platform."""
         job = self.queue.enqueue(

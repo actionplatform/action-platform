@@ -1,10 +1,11 @@
 """The projects a caller sees — those their teams own, every one for an owner or admin — each with its team, the apps within reach, the caller's role and permissions on it, when it last moved and whether it is being torn down."""
 
-from app.core.db.models import App, Organization, Project, Team
+from app.core.db.models import App, Project, Team
 from app.repositories.pagination import paginate
 from app.repositories.projects import ProjectsRepository
 from app.schemas import common, projects as schemas
 from app.schemas.common import Page
+from app.schemas.refs import OrganizationRef
 from app.services.access.caller import Caller
 from app.services.jobs import JobQueue
 
@@ -15,13 +16,17 @@ class ProjectView:
         self.queue = queue
 
     def rows(
-        self, caller: Caller, org: Organization, page: int | None = None, per: int = 10
+        self,
+        caller: Caller,
+        org: OrganizationRef,
+        page: int | None = None,
+        per: int = 10,
     ) -> Page[schemas.ProjectRow]:
         """The organization's projects within the caller's reach."""
         return self._listed(caller, [org], False, page, per)
 
     def row(
-        self, caller: Caller, org: Organization, project: Project
+        self, caller: Caller, org: OrganizationRef, project: Project
     ) -> schemas.ProjectRow:
         """One project the caller already reaches."""
         team = self.directory.team(org.id, project.team_id) if project.team_id else None
@@ -48,7 +53,7 @@ class ProjectView:
     def _listed(
         self,
         caller: Caller,
-        orgs: list[Organization],
+        orgs: list[OrganizationRef],
         tag: bool,
         page: int | None,
         per: int,
@@ -83,7 +88,7 @@ class ProjectView:
     @staticmethod
     def _row(
         caller: Caller,
-        org: Organization | None,
+        org: OrganizationRef | None,
         project: Project,
         team: Team | None,
         apps: list[App],

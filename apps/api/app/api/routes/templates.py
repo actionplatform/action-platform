@@ -25,19 +25,19 @@ def version(request: Request) -> Version:
 
 @router.get("/matrix")
 def matrix() -> Matrix:
-    return service.matrix()
+    return Matrix.model_validate(service.matrix())
 
 
 @router.post("/matrix")
 def matrix_with_sources(
     body: SourcesRequest,
 ) -> Matrix:
-    return service.matrix(body.sources)
+    return Matrix.model_validate(service.matrix(body.sources))
 
 
 @router.get("/gitflow/rules")
 def gitflow_rules() -> GitflowRules:
-    return service.gitflow_rules()
+    return GitflowRules.model_validate(service.gitflow_rules())
 
 
 @router.get(

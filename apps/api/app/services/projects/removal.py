@@ -5,8 +5,9 @@ import contextlib
 from action_platform.core.exception import ActionPlatformError
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Sessions
-from app.core.db.models import App, Organization, Project
+from app.core.db.models import App, Project
 from app.schemas import SourceCredentials
+from app.schemas.refs import OrganizationRef
 from app.services.projects.apps import AppService
 from app.services.projects.organization_import.directory import ImportDirectory
 
@@ -22,7 +23,7 @@ class ProjectRemoval:
         self.apps = apps
 
     def app(
-        self, org: Organization, project: Project, app: App, repository: bool
+        self, org: OrganizationRef, project: Project, app: App, repository: bool
     ) -> Removed:
         """(registry ids removed, repositories deleted on the host)."""
         deleted = self._delete_repositories(org, [app]) if repository else []
@@ -34,7 +35,7 @@ class ProjectRemoval:
         return [app.registry_id], deleted
 
     def project(
-        self, org: Organization, project: Project, repositories: bool
+        self, org: OrganizationRef, project: Project, repositories: bool
     ) -> Removed:
         """(registry ids removed, repositories deleted on the host)."""
         with self.sessions() as db:
@@ -49,7 +50,7 @@ class ProjectRemoval:
 
         return registry_ids, deleted
 
-    def _delete_repositories(self, org: Organization, apps: list[App]) -> list[str]:
+    def _delete_repositories(self, org: OrganizationRef, apps: list[App]) -> list[str]:
         with self.sessions() as db:
             writes = ImportDirectory(db, self.sealer)
             doomed: list[tuple[App, SourceCredentials]] = [

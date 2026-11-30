@@ -8,6 +8,7 @@ from app.core.db.models import Organization
 from app.core.errors import Forbidden, Invalid
 from app.repositories.organization.removal import OrganizationRows
 from app.repositories.workspace.registry import Registry
+from app.schemas.refs import OrganizationRef
 from app.services.projects import ProjectService
 from app.services.projects.apps import AppService
 from app.services.projects.organization_import.directory import ImportDirectory
@@ -24,7 +25,7 @@ class OrganizationRemoval:
         self.directory = ImportDirectory(db, sealer)
 
     def check(
-        self, organization: Organization, user_id: str, confirm: str | None
+        self, organization: OrganizationRef, user_id: str, confirm: str | None
     ) -> None:
         if self.directory.role_in(user_id, organization.id) != "owner":
             raise Forbidden("only an owner can delete the organization")
@@ -36,7 +37,7 @@ class OrganizationRemoval:
 
     def delete(
         self,
-        organization: Organization,
+        organization: OrganizationRef,
         user_id: str,
         confirm: str | None,
         repositories: bool,
@@ -52,7 +53,11 @@ class OrganizationRemoval:
             deleted.extend(repos)
 
         OrganizationRows(self.db).forget(organization.id)
-        self.db.delete(organization)
+        row = self.db.get(Organization, organization.id)
+
+        if row is not None:
+            self.db.delete(row)
+
         self.db.flush()
         TemplateRepos.forget(organization.id)
 

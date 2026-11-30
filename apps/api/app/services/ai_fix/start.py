@@ -5,9 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 from app.core.db import DbSession
-from app.core.db.models import AiFixRun, App, Organization, Project
+from app.core.db.models import AiFixRun, App, Project
 from app.core.errors import Conflict, Unprocessable
 from app.schemas.ai_fix import AiFixRequest
+from app.schemas.refs import OrganizationRef
 from app.services.ai_fix.runs import (
     check_available,
     fix_pull_request,
@@ -31,7 +32,7 @@ class Starter:
         self,
         db: DbSession,
         pipelines: Pipelines,
-        organization: Organization,
+        organization: OrganizationRef,
         project: Project,
         app: App,
         body: AiFixRequest,

@@ -45,6 +45,13 @@ httpx = "^0.28.1"
 [tool.poetry.group.code-quality.dependencies]
 ruff = "^0.9.0"
 
+[tool.mypy]
+python_version = "3.12"
+files = ["app"]
+follow_imports = "silent"
+ignore_missing_imports = true
+plugins = ["pydantic.mypy"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

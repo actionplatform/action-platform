@@ -15,6 +15,7 @@ from app.core.db.models import (
     Session,
     User,
 )
+from app.schemas.refs import DeviceCodeRef, SessionRef
 from app.services.auth.base import (
     DEVICE_INTERVAL,
     DEVICE_TTL,
@@ -50,11 +51,11 @@ class Device(AuthBase):
     def device_request(self, user_code: str) -> DeviceCode | None:
         return self.store.device_by_user_code(user_code.strip().upper())
 
-    def device_status(self, code: DeviceCode) -> str:
+    def device_status(self, code: DeviceCodeRef) -> str:
         return "expired" if code.expires_at < now() else code.status
 
     def device_grant(
-        self, session: Session, user_code: str, grant: Grant
+        self, session: SessionRef, user_code: str, grant: Grant
     ) -> DeviceCode:
         code = self.device_request(user_code)
 
@@ -134,7 +135,7 @@ class Device(AuthBase):
 
         return Grant(scope, grant.organization_id, grant.project_id, grant.app_id)
 
-    def device_approve(self, session: Session, user_code: str) -> DeviceCode:
+    def device_approve(self, session: SessionRef, user_code: str) -> DeviceCode:
         code = self.device_request(user_code)
 
         if code is None:
@@ -158,7 +159,7 @@ class Device(AuthBase):
 
         return code
 
-    def device_deny(self, session: Session, user_code: str) -> DeviceCode:
+    def device_deny(self, session: SessionRef, user_code: str) -> DeviceCode:
         code = self.device_request(user_code)
 
         if code is None:

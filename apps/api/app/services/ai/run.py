@@ -13,6 +13,7 @@ from app.core.db.database import Database
 from app.core.db.models import App, Organization
 from app.core.errors import Forbidden, NotFound
 from app.repositories.ai import AiResultStore, AiStore
+from app.schemas.refs import OrganizationRef
 from app.services.ai.factory import ProviderFactory
 from app.services.ai.tasks import AiSource, task_spec
 from app.services.integrations.hosts import HostCredentials
@@ -23,7 +24,7 @@ log = logging.getLogger("action_platform.ai")
 
 OFF = "AI is off for this organization: an admin turns it on in Settings, AI"
 
-Files = Callable[[Organization, App], AbstractContextManager[RepoView]]
+Files = Callable[[OrganizationRef, App], AbstractContextManager[RepoView]]
 
 
 def payload_of(
@@ -142,7 +143,7 @@ class AiTasks:
         return {**outcome, "reused": False, "result_id": result_id}
 
     def _head(
-        self, organization: Organization, app: App
+        self, organization: OrganizationRef, app: App
     ) -> AbstractContextManager[RepoView]:
         with self.database.session() as db:
             directory = IntegrationsDirectory(db, self.sealer)

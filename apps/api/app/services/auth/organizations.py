@@ -17,6 +17,7 @@ from app.core.db.models import (
 )
 from app.repositories.base import DirectoryError
 from app.repositories.organization import OrganizationRepository
+from app.schemas.refs import SessionRef
 from app.services.auth.base import (
     EMAIL,
     PASSWORD_MIN,
@@ -48,9 +49,10 @@ class Organizations(AuthBase):
 
         return OrganizationRepository(self.db).role_in(user_id, organization_id)
 
-    def identity_of(self, session: Session) -> Identity:
+    def identity_of(self, session: SessionRef) -> Identity:
         return self.identity_among(
-            session, OrganizationRepository(self.db).organizations_of(session.user_id)
+            self.session_row(session),
+            OrganizationRepository(self.db).organizations_of(session.user_id),
         )
 
     def identity_among(
@@ -81,7 +83,7 @@ class Organizations(AuthBase):
         return Identity(user, session, organization, role)
 
     def set_active_organization(
-        self, session: Session, organization_id: str
+        self, session: SessionRef, organization_id: str
     ) -> Organization:
         organization = self.db.get(Organization, organization_id)
 
@@ -91,14 +93,14 @@ class Organizations(AuthBase):
         ):
             raise Forbidden("you are not a member of this organization")
 
-        session.active_organization_id = organization_id
+        self.session_row(session).active_organization_id = organization_id
         self.db.flush()
 
         return organization
 
     def create_organization(
         self,
-        session: Session,
+        session: SessionRef,
         name: str,
         slug: str,
         git_author_name: str | None = None,
@@ -142,14 +144,14 @@ class Organizations(AuthBase):
                 )
             )
 
-        session.active_organization_id = organization.id
+        self.session_row(session).active_organization_id = organization.id
         self.db.flush()
 
         return organization
 
     def add_member_account(
         self,
-        session: Session,
+        session: SessionRef,
         organization_id: str,
         name: str,
         email: str,

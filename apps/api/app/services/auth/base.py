@@ -11,6 +11,8 @@ from app.core.auth.secrets import Secrets
 from app.core.db import DbSession
 from app.core.db.models import Organization, Session, User
 from app.repositories.auth import AuthStore
+from app.schemas.refs import SessionRef
+from app.services.auth.errors import Unauthenticated
 
 SESSION_TTL = timedelta(days=7)
 SESSION_REFRESH_AFTER = timedelta(days=1)
@@ -45,7 +47,7 @@ class Identity:
     """Who a request is: the user, the session it rides on, the organization it acts in and the role there."""
 
     user: User
-    session: Session | None
+    session: Session
     organization: Organization | None
     role: str | None
 
@@ -58,6 +60,14 @@ class AuthBase:
         self.secrets = secrets
         self.verification_uri = verification_uri
         self.store = AuthStore(db)
+
+    def session_row(self, session: SessionRef) -> Session:
+        row = self.db.get(Session, session.id)
+
+        if row is None:
+            raise Unauthenticated()
+
+        return row
 
     def team_roles(self, user_id: str, organization_id: str) -> list[str]:
         """The user's role in each team of the organization."""
