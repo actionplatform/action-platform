@@ -83,6 +83,31 @@ class PluginEventsTest(NoticeCase):
                 for j in s.scalars(select(Job).where(Job.kind == "plugin_event"))
             ]
 
+    def attempts(self) -> dict[str, int]:
+        from sqlalchemy import select
+
+        from app.core.db.models import Job
+
+        with self.app.state.db.session() as s:
+            return {
+                json.loads(j.payload)["route"]: j.attempts
+                for j in s.scalars(select(Job).where(Job.kind == "plugin_event"))
+            }
+
+    def events_rows(self, id: str) -> list[str]:
+        from sqlalchemy import select
+
+        from app.core.db.models import ApprovalEvent
+
+        with self.app.state.db.session() as s:
+            return list(
+                s.scalars(
+                    select(ApprovalEvent.id)
+                    .where(ApprovalEvent.request_id == id)
+                    .order_by(ApprovalEvent.at)
+                )
+            )
+
     def test_each_route_gets_the_envelope_with_the_organizations_options(self):
         self.configure(url="https://chat.test/hook", events="approval.requested")
         id = self.requested()
@@ -105,6 +130,19 @@ class PluginEventsTest(NoticeCase):
         rows = self.deliveries()
         self.assertEqual({(s, o) for s, o, _ in rows}, {("done", self.org["id"])})
         self.assertNotIn("chat.test", json.dumps([p for _, _, p in rows]))
+        self.assertIn("$sealed", self.option_row("url"))
+
+    def option_row(self, key: str) -> str:
+        from sqlalchemy import select
+
+        from app.core.db.models import PluginOption
+
+        with self.app.state.db.session() as s:
+            return s.scalars(
+                select(PluginOption.value).where(
+                    PluginOption.plugin == "chat", PluginOption.key == key
+                )
+            ).one()
 
     def test_a_kind_the_options_leave_out_queues_nothing(self):
         self.configure(url="https://chat.test/hook", events="approval.decided")
@@ -127,6 +165,23 @@ class PluginEventsTest(NoticeCase):
         decided = self.chat.sent[0][3]
         self.assertEqual(decided["request"]["status"], "rejected")
         self.assertEqual(decided["decisions"][-1]["note"], "not today")
+
+    def test_an_event_handed_over_again_is_delivered_once_per_route(self):
+        from app.services.jobs.handlers import JobHandlers
+        from app.services.jobs.registry import JobServices
+
+        self.configure(url="https://chat.test/hook", events="approval.requested")
+        id = self.requested()
+        self.work()
+        event_id = self.events_rows(id)[0]
+
+        handlers = JobHandlers.of(JobServices(self.app.state.db, None, None))
+        again = handlers.approval_notify({"request_id": id, "event_id": event_id})
+        self.work()
+
+        self.assertEqual(again["plugins"], 0)
+        self.assertEqual(len(self.chat.sent), 2)
+        self.assertEqual(len(self.deliveries()), 2)
 
     def test_without_options_nothing_is_queued_and_the_mail_still_goes(self):
         self.requested()

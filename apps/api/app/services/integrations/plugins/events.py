@@ -10,6 +10,7 @@ from action_platform.core.exception import ActionPlatformError
 from action_platform.plugins import registry
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
+from app.repositories.jobs import JobStore
 from app.services.integrations.plugins.options import DbOptions
 from app.services.jobs.kinds import Kind
 from app.services.jobs.queue import JobQueue
@@ -26,7 +27,7 @@ class PluginEvents:
         self.sealer = sealer
 
     def emit(self, organization_id: str, event: Mapping[str, Any]) -> int:
-        """Queue `event` for every listening plugin whose options route it. Never raises: a plugin that fails to route is logged and skipped."""
+        """Queue `event` for every listening plugin whose options route it, once per route even when the event is handed over again. A plugin that fails to route is logged and skipped."""
         queued = 0
 
         for row in registry.installed().listeners():
@@ -40,6 +41,11 @@ class PluginEvents:
                 continue
 
             for route in dict.fromkeys(routes):
+                key = f"{event.get('id')}:{row.slug}:{route}"
+
+                if self._queued(key):
+                    continue
+
                 self.queue.enqueue(
                     Kind.PLUGIN_EVENT,
                     {
@@ -49,11 +55,15 @@ class PluginEvents:
                         "event": dict(event),
                     },
                     organization_id=organization_id,
-                    dedupe_key=f"{event.get('id')}:{row.slug}:{route}",
+                    dedupe_key=key,
                 )
                 queued += 1
 
         return queued
+
+    def _queued(self, key: str) -> bool:
+        with self.database.session() as db:
+            return bool(JobStore(db).deduped(Kind.PLUGIN_EVENT, None, key))
 
 
 def deliver(
