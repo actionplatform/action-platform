@@ -20,6 +20,22 @@ class ProjectView:
         """The organization's projects within the caller's reach."""
         return self._listed(caller, [org], False, page, per)
 
+    def row(
+        self, caller: Caller, org: Organization, project: Project
+    ) -> schemas.ProjectRow:
+        """One project the caller already reaches."""
+        team = self.directory.team(org.id, project.team_id) if project.team_id else None
+        apps = self.directory.apps_by_project([project.id], caller.app_id)
+
+        return self._row(
+            caller,
+            None,
+            project,
+            team,
+            apps.get(project.id, []),
+            project.id in self.queue.projects_being_destroyed([org.id]),
+        )
+
     def across(
         self, caller: Caller, page: int | None = None, per: int = 10
     ) -> Page[schemas.ProjectRow]:

@@ -47,6 +47,17 @@ def projects(
     return answered(found, page)
 
 
+@router.get("/projects/{project_id}")
+def project(
+    project_id: str,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    view: ProjectViewDep,
+) -> schemas.ProjectRow:
+    return view.row(caller, org, project_of(writes, caller, org, project_id))
+
+
 @router.get(
     "/projects/{project_id}/context/prompt",
     response_model=BriefView,
