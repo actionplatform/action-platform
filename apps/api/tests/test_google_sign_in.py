@@ -194,6 +194,24 @@ class GoogleCallbackTest(GoogleCase):
         self.assertEqual(res.json()["user"]["name"], "Bia")
         self.assertEqual(res.json()["next"], f"/invite/{invitation}")
 
+    def test_an_invitation_whose_inviter_lost_the_power_creates_no_user(self):
+        from app.core.db.models import Member, User
+
+        self.invite("bia@example.com")
+
+        with self.app.state.db.session() as db:
+            db.query(Member).update({"role": "member"})
+
+        self.token = id_token(sub="google-bia", email="bia@example.com", name="Bia")
+
+        res = self.google()
+
+        self.assertEqual(res.status_code, 403, res.text)
+        self.assertIn("no longer valid", res.json()["detail"])
+
+        with self.app.state.db.session() as db:
+            self.assertIsNone(db.query(User).filter_by(email="bia@example.com").first())
+
     def test_before_setup_google_cannot_create_the_first_user(self):
         res = self.google()
 
