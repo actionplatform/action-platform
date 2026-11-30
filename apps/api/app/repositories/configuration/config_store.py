@@ -62,15 +62,19 @@ class ConfigStore:
 
         return self.set(registry_id, data, digest)
 
-    def adopt(self, registry_id: str, root: Path) -> bool:
-        """On sync: when the clone's platform.toml differs from the one last imported or exported, it replaces what the platform keeps. Returns whether it did."""
+    def adopt(self, registry_id: str, root: Path, keep: bool = False) -> bool:
+        """On sync: when the clone's platform.toml differs from the one last imported or exported, it replaces what the platform keeps; with `keep` (a work branch or a pending edit), the stored deploy targets and branch protection stay. Returns whether it did."""
         file = root / CONFIG_FILE
 
         return self.adopt_text(
-            registry_id, file.read_text(encoding="utf-8") if file.exists() else None
+            registry_id,
+            file.read_text(encoding="utf-8") if file.exists() else None,
+            keep,
         )
 
-    def adopt_text(self, registry_id: str, text: str | None) -> bool:
+    def adopt_text(
+        self, registry_id: str, text: str | None, keep: bool = False
+    ) -> bool:
         """`adopt` for a platform.toml read from the host instead of a clone."""
         if text is None:
             return False
@@ -86,6 +90,9 @@ class ConfigStore:
             return False
 
         data = tomllib.loads(text)
+
+        if keep and stored is not None:
+            data = _keeping(data, stored)
 
         if stored is not None and _tables(data) == _tables(stored):
             self.set(registry_id, stored, digest)
@@ -156,6 +163,29 @@ class ConfigStore:
 
 def _digest(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _keeping(data: dict, stored: dict) -> dict:
+    """`data` with the deploy targets and branch protection of `stored`."""
+    kept = {k: v for k, v in data.items() if k != "deploy"}
+
+    if "deploy" in stored:
+        kept["deploy"] = stored["deploy"]
+
+    gitflow = {
+        k: v for k, v in (data.get("gitflow") or {}).items() if k != "protection"
+    }
+    protection = (stored.get("gitflow") or {}).get("protection")
+
+    if protection is not None:
+        gitflow["protection"] = protection
+
+    if gitflow:
+        kept["gitflow"] = gitflow
+    else:
+        kept.pop("gitflow", None)
+
+    return kept
 
 
 def _tables(data: dict) -> dict:

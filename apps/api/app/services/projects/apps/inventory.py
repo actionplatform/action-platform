@@ -166,7 +166,14 @@ class AppInventory(AppsBase):
             auth.git_auth(credentials),
             Workspaces(self.registry).scratch(id) as (_, root),
         ):
-            if self.configs.adopt(id, root):
+            work = self.registry.get(id)
+
+            if self.configs.adopt(
+                id,
+                root,
+                work.branch not in ("", work.default_branch)
+                or CONFIG_FILE in self.registry.drafts.paths(id),
+            ):
                 log.info("configuration of %s taken from platform.toml", id)
 
             snapshot = SnapshotService(self.registry, self.configs).take(id, root)
