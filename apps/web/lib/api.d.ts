@@ -1327,22 +1327,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/projects/{project_id}/apps/{app_id}/imports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["sync_imports_api_v1_projects__project_id__apps__app_id__imports_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/projects/{project_id}/apps/{app_id}/releases": {
         parameters: {
             query?: never;
@@ -1369,6 +1353,22 @@ export interface paths {
         get: operations["pull_requests_api_v1_projects__project_id__apps__app_id__pull_requests_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["sync_imports_api_v1_projects__project_id__apps__app_id__imports_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9665,38 +9665,6 @@ export interface operations {
             };
         };
     };
-    sync_imports_api_v1_projects__project_id__apps__app_id__imports_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Organization"?: string | null;
-            };
-            path: {
-                project_id: string;
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Imports"];
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     releases_api_v1_projects__project_id__apps__app_id__releases_get: {
         parameters: {
             query?: {
@@ -9755,6 +9723,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PullRequestPage"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_imports_api_v1_projects__project_id__apps__app_id__imports_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Imports"];
                 };
             };
             422: {
