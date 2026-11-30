@@ -10,6 +10,7 @@ from app.api.dependencies import (
     ProjectDirectoryDep,
     SnapshotDep,
     app_of,
+    guarded,
     project_of,
 )
 from app.api.dependencies.briefs import brief_answer
@@ -82,6 +83,7 @@ def add_deploy_target(
 ) -> DeployTargetList:
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
+    guarded(caller, project, service.guarded_scopes(app, None, body.stages))
     service.add(app, body)
     snapshot.take(app.registry_id)
 
@@ -101,6 +103,7 @@ def apply_overlay(
 ) -> DeployTargetList:
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
+    guarded(caller, project, service.guarded_scopes(app, name))
     service.apply_overlay(app, name)
     snapshot.take(app.registry_id)
 
@@ -121,6 +124,7 @@ def update_deploy_target(
 ) -> DeployTargetList:
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
+    guarded(caller, project, service.guarded_scopes(app, name, body.stages))
     service.update(app, name, body)
     snapshot.take(app.registry_id)
 
@@ -140,6 +144,7 @@ def remove_deploy_target(
 ) -> Response:
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
+    guarded(caller, project, service.guarded_scopes(app, name))
     service.remove(app, name)
     snapshot.take(app.registry_id)
 

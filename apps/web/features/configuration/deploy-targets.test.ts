@@ -3,7 +3,7 @@ import type { DeployTargetList, DeployTargetRow } from "@/lib/v1";
 import { formOf, overlaps, refusal, requestOf, runnerLabel, scopesLabel } from "./deploy-targets";
 
 function row(patch: Partial<DeployTargetRow>): DeployTargetRow {
-  return { name: "aws/lambda", kind: "aws/lambda", run_by: "platform", stages: [], workflow: "", job: "", version_parameter: "", stage_parameter: "", observe: null, options: {}, legacy: false, overlay: "not_needed", overlay_name: null, ...patch };
+  return { name: "aws/lambda", kind: "aws/lambda", run_by: "platform", stages: [], workflow: "", job: "", version_parameter: "", stage_parameter: "", observe: null, options: {}, legacy: false, overlay: "not_needed", overlay_name: null, guarded: false, ...patch };
 }
 
 function list(targets: DeployTargetRow[]): DeployTargetList {
@@ -14,6 +14,7 @@ function list(targets: DeployTargetRow[]): DeployTargetList {
       { kind: "pypi", label: "pypi", source: "builtin", plugin: null, connected: true, reason: null, overlay: null, icon: null, description: "" },
     ],
     scopes: ["dev", "prod"],
+    guarded_scopes: ["prod"],
     runners: ["platform", "github_actions"],
     overlaps: {},
     pending: false,
@@ -75,5 +76,13 @@ describe("refusal", () => {
 
   it("treats an app without scopes as every scope", () => {
     expect(refusal({ ...form, stages: [] }, { ...data, scopes: [], targets: [row({})] }, null)).toMatch(/every scope/);
+  });
+
+  it("keeps a role without release off the scopes of criticality medium or above", () => {
+    const pypi = { ...form, kind: "pypi", name: "pypi" };
+    expect(refusal({ ...pypi, stages: ["prod"] }, data, null, false)).toMatch(/prod is of criticality medium or above/);
+    expect(refusal({ ...pypi, stages: [] }, data, null, false)).toMatch(/prod is of criticality medium or above/);
+    expect(refusal({ ...pypi, stages: ["dev"] }, data, null, false)).toBeNull();
+    expect(refusal({ ...pypi, stages: ["prod"] }, data, null, true)).toBeNull();
   });
 });

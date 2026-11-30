@@ -4704,6 +4704,7 @@ export interface components {
             targets: components["schemas"]["DeployTargetRow"][];
             kinds: components["schemas"]["DeployKindRow"][];
             scopes: string[];
+            guarded_scopes: string[];
             runners: string[];
             overlaps: {
                 [key: string]: string[];
@@ -4741,6 +4742,7 @@ export interface components {
             legacy: boolean;
             overlay: "not_needed" | "missing" | "pending" | "applied";
             overlay_name?: string | null;
+            guarded: boolean;
         };
         DeploymentControl: {
             deployment: components["schemas"]["DeploymentRow"];
@@ -6123,6 +6125,7 @@ export interface components {
             status: "unset" | "ok" | "unsupported" | "mismatch" | "deprecating";
             options?: components["schemas"]["RuntimeOption"][] | null;
             targets: components["schemas"]["RuntimeTarget"][];
+            guarded_targets: string[];
         };
         ScopeInfo: {
             id: string;

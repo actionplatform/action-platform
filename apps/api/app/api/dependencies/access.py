@@ -65,6 +65,19 @@ def permitted(caller: Caller, project: ProjectRef, permission: str) -> None:
         raise HTTPException(403, why)
 
 
+def guarded(caller: Caller, project: ProjectRef, scopes: list[str]) -> None:
+    """A change that reaches scopes of criticality medium or above (`scopes`) needs app.release."""
+    if not scopes:
+        return
+
+    ok, why = caller.may(project, "app.release")
+
+    if not ok:
+        raise HTTPException(
+            403, f"this changes what {', '.join(scopes)} run (medium or above): {why}"
+        )
+
+
 def team_managed(caller: Caller, org: OrganizationRef, team_id: str) -> None:
     """Changing who is in a team and with what role: an owner or admin, or a maintainer of that team; the token needs the admin scope and must not be limited to one project or app."""
     if caller.is_admin(org.id):

@@ -546,7 +546,7 @@ class ScopeToolsTest(AppToolsCase):
         ):
             with self.subTest(tool=tool):
                 self.assertIn(
-                    "app.configure",
+                    "project.manage",
                     self.refused(server, tool, id=self.registry_id, **args),
                 )
 

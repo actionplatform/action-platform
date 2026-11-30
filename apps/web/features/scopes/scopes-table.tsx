@@ -12,7 +12,7 @@ import { ACCEPTS, type Criticality, type Scope } from "@/lib/scope-kinds";
 import { CriticalityBadge } from "./criticality-badge";
 import { deleteScope } from "./actions";
 
-export function ScopesTable({ scopes, projectId, appId, canEdit, newHref }: { scopes: Scope[]; projectId: string; appId: string; canEdit: boolean; newHref?: string | null }) {
+export function ScopesTable({ scopes, projectId, appId, canEdit, canManage, newHref }: { scopes: Scope[]; projectId: string; appId: string; canEdit: boolean; canManage: boolean; newHref?: string | null }) {
   const router = useRouter();
   const page = usePaged(scopes);
   const [removing, setRemoving] = useState<Scope | null>(null);
@@ -21,7 +21,7 @@ export function ScopesTable({ scopes, projectId, appId, canEdit, newHref }: { sc
 
   const actions = (s: Scope) => [
     ...(canEdit ? [{ label: "Edit", onSelect: () => router.push(`${newHref?.replace(/\/new$/, "") ?? ""}/${encodeURIComponent(s.name)}`) }] : []),
-    ...(canEdit ? [{ label: "Delete", onSelect: () => { setError(null); setRemoving(s); } }] : []),
+    ...(canManage ? [{ label: "Delete", onSelect: () => { setError(null); setRemoving(s); } }] : []),
   ];
 
   return (
@@ -33,7 +33,7 @@ export function ScopesTable({ scopes, projectId, appId, canEdit, newHref }: { sc
         paging={page}
         rowKey={(s) => s.id}
         noun={["scope", "scopes"]}
-        newHref={canEdit ? newHref : null}
+        newHref={canManage ? newHref : null}
         newLabel="New scope"
         empty={{ icon: Target, title: "No scopes yet", text: "No scope, no deploy: create one with New scope." }}
         columns={[
