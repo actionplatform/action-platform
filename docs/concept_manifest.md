@@ -10,6 +10,7 @@ stack = "python"
 template = "fastapi"
 ci = "github"
 language = "python"
+runtime = "python3.12"
 
 [source_host]
 kind = "github"
@@ -29,7 +30,7 @@ enforce = true
 
 | Table | Keys | Who reads it |
 |---|---|---|
-| `[project]` | `name`, `type` (web, static, worker, job, automation, library, cli, mobile, desktop, docs, plugin, empty, or any type a templates repository adds — it picks the default [scope kind](concept_scopes.md#kinds)), `stack`, `template`, `language`, `ci` (github, gitlab, jenkins, bitbucket), `description` | templates, CI scripts (`language` picks the setup/check commands), the web app |
+| `[project]` | `name`, `type` (web, static, worker, job, automation, library, cli, mobile, desktop, docs, plugin, empty, or any type a templates repository adds — it picks the default [scope kind](concept_scopes.md#kinds)), `stack`, `template`, `language`, `runtime` (the language runtime the app runs on, e.g. `python3.12`, `nodejs22.x`), `ci` (github, gitlab, jenkins, bitbucket), `description` | templates, CI scripts (`language` picks the setup/check commands), the overlays and builds (`runtime`), readiness, the web app |
 | `[source_host]` | `kind` (github, gitlab, bitbucket, generic), `repo` (`owner/name`), `base_url` (self-hosted) | `init --push`, `release`, `pr` |
 | `[release]` | `strategy = "semver"` (default), `changelog = "conventional"` (default) | `release` |
 | `[deploy]` | `target` (`aws/lambda` and `dokploy` from their plugins; `docker`, `pypi`, `npm`, `packagist`, `go` built in) plus target-specific keys | `deploy`, `rollback`, `diagnose`, `destroy` |
