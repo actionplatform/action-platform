@@ -30,6 +30,20 @@ class ProjectReach:
 
 
 class ProjectsReads(DirectoryBase):
+    def app_of_registry(self, registry_id: str) -> App | None:
+        return self.db.scalar(select(App).where(App.registry_id == registry_id))
+
+    def first_app_names(self, organization_id: str) -> tuple[str, str] | None:
+        """(project slug, app name) of the organization's first app by slug then name; None when it has none."""
+        found = self.db.execute(
+            select(Project.slug, App.name)
+            .join(App, App.project_id == Project.id)
+            .where(Project.organization_id == organization_id)
+            .order_by(Project.slug, App.name)
+        ).first()
+
+        return (found[0], found[1]) if found else None
+
     def project_of(self, app: App) -> Project | None:
         return self.db.get(Project, app.project_id)
 
@@ -37,7 +51,7 @@ class ProjectsReads(DirectoryBase):
         self, registry_id: str
     ) -> tuple[App | None, Project | None, Organization | None]:
         """The app the platform keeps under `registry_id`, its project and its organization; None for each the platform does not know."""
-        app = self.db.scalar(select(App).where(App.registry_id == registry_id))
+        app = self.app_of_registry(registry_id)
         project = self.db.get(Project, app.project_id) if app is not None else None
         organization = (
             self.db.get(Organization, project.organization_id)
