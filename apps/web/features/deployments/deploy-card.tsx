@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { targetsOf } from "./targets";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Hint } from "@/components/ui/hint";
+import { Field, Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import type { DeployResult, Release } from "@/lib/api";
 import type { ReadinessRow } from "@/lib/releases";
@@ -21,6 +22,7 @@ import type { AppView } from "@/features/projects";
 import { readiness as fetchReadiness } from "@/features/readiness/actions";
 import { LiveLog } from "@/features/jobs";
 import { RunAlert, summarize } from "./run-alert";
+import { forceBlocker } from "./force";
 import { deploymentHref } from "./job-state";
 import { type Config, type JsonSchema, type Safety, type StrategyDef, type StrategySupport, DEFAULT_STRATEGY, FALLBACK_SAFETY, FALLBACK_STRATEGIES, configError, defaultsOf, labelOf, rolloutOf, safetyDefaults, safetyError, supportOf } from "./strategies";
 import { SafetyFields, SchemaForm, StrategyPicker } from "./strategy-form";
@@ -37,6 +39,8 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
   const version = releases.find((r) => r.tag === tag)?.version ?? "";
   const [dryRun, setDryRun] = useState(false);
   const [force, setForce] = useState(false);
+  const [reason, setReason] = useState("");
+  const canForce = !!view.can["project.manage"];
   const [readiness, setReadiness] = useState<ReadinessRow[] | null>(null);
   const dry = useRef(false);
   const [strategies, setStrategies] = useState<StrategyDef[]>(FALLBACK_STRATEGIES);
@@ -74,7 +78,7 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
     return () => { alive = false; };
   }, [tag, view.projectId, view.appId]);
 
-  useEffect(() => { setForce(false); }, [tag, stage]);
+  useEffect(() => { setForce(false); setReason(""); }, [tag, stage]);
 
   const ready = readiness?.find((r) => r.stage === stage) ?? null;
   const blocked = ready?.verdict === "blocked";
@@ -92,7 +96,7 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
   );
 
   const action = useAction<never, Outcome>({
-    run: () => startDeploy(view.projectId, view.registryId, stage, dry.current, version, force, rollout),
+    run: () => startDeploy(view.projectId, view.registryId, stage, dry.current, version, force ? reason.trim() : null, rollout),
     poll,
     onStarted: (job) => { if (!dry.current) router.push(deploymentHref(`/projects/${view.projectId}/apps/${view.appId}`, job)); },
     onDone: () => router.refresh(),
@@ -116,8 +120,9 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
   const live = liveStages.includes(stage);
   const shape = tag ? shapeOf(tag) : null;
   const refused = !!scope && !!shape && !ACCEPTS[scope.criticality as Criticality]?.includes(shape);
-  const canDeploy = !!target && !!scope && view.can["app.release"] && !!view.repositoryUrl && !!tag && !refused && (!blocked || force) && !formError;
-  const blocker = scopes.length === 0 ? "No scope, no deploy: create one under Scopes." : !target ? "Pick a deploy target in the app Settings first." : !view.can["app.release"] ? "Your role cannot deploy." : !view.repositoryUrl ? "This app has no remote." : releases.length === 0 ? "A deploy ships a release: create one in Releases first." : refused ? `${tag} is a ${shape} release; ${stage} is ${scope!.criticality} and takes ${ACCEPTS[scope!.criticality as Criticality].join(", ")} only.` : formError ? formError : blocked && !force ? `${tag} is not deployable to ${stage}: fix the checks below, re-check on the release page, or deploy anyway.` : null;
+  const forced = forceBlocker({ tag, stage, blocked, canForce, force, reason });
+  const canDeploy = !!target && !!scope && view.can["app.release"] && !!view.repositoryUrl && !!tag && !refused && !forced && !formError;
+  const blocker = scopes.length === 0 ? "No scope, no deploy: create one under Scopes." : !target ? "Pick a deploy target in the app Settings first." : !view.can["app.release"] ? "Your role cannot deploy." : !view.repositoryUrl ? "This app has no remote." : releases.length === 0 ? "A deploy ships a release: create one in Releases first." : refused ? `${tag} is a ${shape} release; ${stage} is ${scope!.criticality} and takes ${ACCEPTS[scope!.criticality as Criticality].join(", ")} only.` : formError ? formError : forced;
   const timelineHref = `/projects/${view.projectId}/apps/${view.appId}/releases/${encodeURIComponent(tag)}`;
 
   const launch = (asDryRun: boolean) => {
@@ -159,11 +164,16 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
                   {warnings.slice(0, 3).map((c, i) => <li key={`${c.id}-${i}`}><span className="font-mono text-xs">{c.id}</span> — {c.detail}</li>)}
                 </ul>
               )}
-              {blocked && (
+              {blocked && canForce && (
                 <label className="mt-2 flex items-center gap-2 text-[13px]">
                   <input type="checkbox" className="size-4 accent-foreground" checked={force} onChange={(e) => setForce(e.target.checked)} />
                   Deploy anyway — I understand the checks failed.
                 </label>
+              )}
+              {blocked && canForce && force && (
+                <Field label="Reason" hint="Kept on the deployment and in its job.">
+                  <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder="Hotfix for the outage; the failing check is a known false positive" />
+                </Field>
               )}
             </div>
           )}

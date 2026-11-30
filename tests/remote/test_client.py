@@ -136,6 +136,34 @@ class LoginTest(LoginCase):
         self.assertEqual(caught.exception.code, "authorization_pending")
         self.assertEqual(caught.exception.detail, "Authorization pending")
 
+    def test_reads_the_code_the_api_sends_with_its_detail(self):
+        import io
+        import urllib.error
+
+        body = json.dumps(
+            {
+                "detail": {
+                    "code": "readiness_pending",
+                    "detail": "v1.2.3 has no passing readiness check for prod yet",
+                }
+            }
+        ).encode()
+        err = urllib.error.HTTPError("u", 409, "Conflict", {}, io.BytesIO(body))
+        self.patch(
+            client.destination,
+            "urlopen",
+            lambda *a, **k: (_ for _ in ()).throw(err),
+        )
+
+        with self.assertRaises(client.RemoteError) as caught:
+            client._request("POST", "https://p.example/x", {})
+
+        self.assertEqual(caught.exception.code, "readiness_pending")
+        self.assertEqual(
+            caught.exception.detail,
+            "v1.2.3 has no passing readiness check for prod yet",
+        )
+
     def test_a_failure_while_reading_the_answer_names_the_url(self):
         import http.client
 

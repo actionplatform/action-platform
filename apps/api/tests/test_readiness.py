@@ -87,7 +87,13 @@ class ReadinessTest(GateCase):
         )
         forced = self.client.post(
             f"/api/v1/apps/{self.registry_id}/deploy",
-            json={"stage": "prod", "version": "1.2.3", "dry_run": False, "force": True},
+            json={
+                "stage": "prod",
+                "version": "1.2.3",
+                "dry_run": False,
+                "force": True,
+                "reason": "known false positive",
+            },
             headers=headers,
         )
 

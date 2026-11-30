@@ -65,12 +65,14 @@ class DeploymentRecords:
         db: DbSession,
         sealer: Sealer | None,
         context: AppContext | None = None,
+        force_reason: str | None = None,
     ) -> None:
         self.db = db
         self.sealer = sealer
         self.directory = IntegrationsDirectory(db, sealer)
         self.releases = ReleaseStore(db)
         self.context = context
+        self.force_reason = force_reason
 
     def _context(self) -> AppContext:
         if self.context is None:
@@ -177,6 +179,9 @@ class DeploymentRecords:
 
         for key, value in fields.items():
             setattr(row, key, value)
+
+        if self.force_reason:
+            row.force_reason = self.force_reason
 
         if row.version:
             row.release_id = self.releases.for_version(

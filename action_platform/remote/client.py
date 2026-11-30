@@ -122,6 +122,9 @@ def _request(
             payload = {"detail": raw.decode(errors="replace") or e.reason}
         if not isinstance(payload, dict):
             payload = {"detail": str(payload)}
+        coded = payload.get("detail")
+        if isinstance(coded, dict):
+            payload = {"detail": coded.get("detail"), "error": coded.get("code")}
         detail = redact(
             str(
                 payload.get("detail")

@@ -9,17 +9,17 @@ import { rolloutsOf, runRolloutsOf } from "./load";
 import type { RunsStatus, RunStatus } from "./poll";
 import type { Control, DeploymentStep, StrategyDef, StrategySupport, JsonSchema } from "./strategies";
 
-export async function startDeploy(projectId: string, registryId: string, stage: string, dryRun: boolean, version: string, force = false, rollout: Rollout = {}): Promise<Result<{ job: string } | { dryRun: true; rows: DeployResult[] }>> {
+export async function startDeploy(projectId: string, registryId: string, stage: string, dryRun: boolean, version: string, forced: string | null = null, rollout: Rollout = {}): Promise<Result<{ job: string } | { dryRun: true; rows: DeployResult[] }>> {
   await requireOrg();
   if (!version) return { ok: false, error: "A deploy ships a release: pick one." };
   try {
     if (dryRun) {
-      const rows = (await api.apps.preflight(projectId, registryId, stage, version, force)) as DeployResult[];
+      const rows = (await api.apps.preflight(projectId, registryId, stage, version, forced)) as DeployResult[];
       const refused = rows.find((r) => !r.ok);
       if (refused) return { ok: false, error: refused.error ?? `${refused.target} failed preflight` };
       return { ok: true, data: { dryRun: true, rows } };
     }
-    const data = await api.apps.deployAsync(projectId, registryId, stage, version, force, rollout);
+    const data = await api.apps.deployAsync(projectId, registryId, stage, version, forced, rollout);
     return { ok: true, data: { job: data.job } };
   } catch (e) {
     return failed(e);

@@ -621,7 +621,9 @@ class JobHandlers:
             raise ActionPlatformError("a deployment run step by step needs its app")
 
         with self.database.session() as db:
-            records = DeploymentRecords(db, self.sealer)
+            records = DeploymentRecords(
+                db, self.sealer, force_reason=request.forced_reason
+            )
             actor = records.actor_name(payload.get("user_id"))
             rows = {
                 row.target: row.id
@@ -701,7 +703,9 @@ class JobHandlers:
             return
 
         with self.database.session() as db:
-            records = DeploymentRecords(db, self.sealer)
+            records = DeploymentRecords(
+                db, self.sealer, force_reason=request.forced_reason
+            )
             records.record_platform(
                 row_of(db, App, ctx.app.id),
                 self.configs.config_of(ctx.registry_id),
@@ -723,7 +727,9 @@ class JobHandlers:
             return
 
         with self.database.session() as db:
-            records = DeploymentRecords(db, self.sealer)
+            records = DeploymentRecords(
+                db, self.sealer, force_reason=request.forced_reason
+            )
             records.record_start(
                 row_of(db, App, ctx.app.id),
                 self.configs.config_of(ctx.registry_id),
@@ -747,7 +753,9 @@ class JobHandlers:
             return
 
         with self.database.session() as db:
-            records = DeploymentRecords(db, self.sealer)
+            records = DeploymentRecords(
+                db, self.sealer, force_reason=request.forced_reason
+            )
             records.record_failure(
                 row_of(db, App, ctx.app.id),
                 self.configs.config_of(ctx.registry_id),

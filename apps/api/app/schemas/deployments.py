@@ -17,9 +17,15 @@ class DeployRequest(BaseModel):
     version: str | None = None
     target: str | None = None
     force: bool = False
+    reason: str | None = None
     strategy: str | None = None
     strategy_config: dict[str, Any] | None = None
     safety: dict[str, Any] | None = None
+
+    @property
+    def forced_reason(self) -> str | None:
+        """Why the deploy was forced past a blocked readiness; None when it was not forced."""
+        return ((self.reason or "").strip() or None) if self.force else None
 
 
 def _json(value: Any) -> Any:
@@ -94,6 +100,7 @@ class DeploymentRow(BaseModel):
     strategy_config: dict[str, Any] | None = None
     safety: dict[str, Any] | None = None
     operations: list[str] | None = None
+    force_reason: str | None = None
     traffic: Traffic | None = None
 
     @field_validator("strategy_config", "safety", "operations", mode="before")

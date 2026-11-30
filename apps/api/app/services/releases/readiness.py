@@ -16,7 +16,7 @@ from action_platform.core.flow.sync import listed, stable_of
 from action_platform.core.release.tags import join_tag
 from app.core.db.database import Database
 from app.core.db.models import App, Release
-from app.core.errors import Conflict, NotFound
+from app.core.errors import Conflict, Invalid, NotFound, ReadinessPending
 from app.core.shared.urls import GitUrl
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.releases import ReadinessStore, ReleaseStore, verdict
@@ -240,10 +240,25 @@ class ReadinessRequests:
         )[0]
 
     def assert_deployable(
-        self, app: App, version: str | None, stage: str, force: bool
+        self,
+        app: App,
+        version: str | None,
+        stage: str,
+        force: bool,
+        guarded: bool = False,
+        organization_id: str | None = None,
+        user_id: Any = None,
     ) -> None:
-        """A deploy of a release whose readiness for `stage` failed is refused unless forced; a release never checked, or still being checked, passes."""
-        if force or not version:
+        """A deploy of a release whose readiness for `stage` failed is refused unless forced. On a `guarded` scope (criticality medium or above) a deploy also names a release the platform knows, and one never checked there is checked first: the check is queued and the deploy refused until it passes. Elsewhere a release never checked, or still being checked, passes."""
+        if force:
+            return
+
+        if not version:
+            if guarded:
+                raise Invalid(
+                    f"{stage} is of criticality medium or above: a deploy there names the release to ship"
+                )
+
             return
 
         with self.database.session() as db:
@@ -253,22 +268,37 @@ class ReadinessRequests:
             )
 
             if release is None:
+                if guarded:
+                    raise Conflict(
+                        f"{version} is not a release of {app.name} the platform knows: sync the app, then deploy"
+                    )
+
                 return
 
             row = ReadinessStore(db).get(release.id, stage)
+            found = verdict(row) if row is not None else None
+            release_id, tag = release.id, release.tag
 
-            if row is None or verdict(row) != "blocked":
-                return
+            if found == "blocked" and row is not None:
+                blocking = [
+                    c
+                    for c in ReadinessStore.checks_of(row)
+                    if not c.get("ok") and c.get("severity", "error") == "error"
+                ]
+                reasons = "; ".join(
+                    f"{c.get('id')}: {c.get('detail')}" for c in blocking[:3]
+                )
 
-            blocking = [
-                c
-                for c in ReadinessStore.checks_of(row)
-                if not c.get("ok") and c.get("severity", "error") == "error"
-            ]
-            reasons = "; ".join(
-                f"{c.get('id')}: {c.get('detail')}" for c in blocking[:3]
-            )
+                raise Conflict(
+                    f"{tag} is not deployable to {stage} — {reasons}. Fix it and re-check, or force the deploy."
+                )
 
-            raise Conflict(
-                f"{release.tag} is not deployable to {stage} — {reasons}. Fix it and re-check, or force the deploy."
-            )
+        if not guarded or found == "ok":
+            return
+
+        if found is None and organization_id is not None:
+            self.request(organization_id, app, release_id, tag, (stage,), user_id)
+
+        raise ReadinessPending(
+            f"{tag} has no passing readiness check for {stage} yet: the check is running; deploy again once it passes"
+        )

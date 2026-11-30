@@ -78,7 +78,7 @@ An app starts with no scope, and **no scope, no deploy**. Open the app's **Scope
 
 Open **Deployments → New deployment**. Pick the release `X.Y.Z-rc.N` and the scope `dev`. **Run preflight** runs the checks only. **Deploy to dev** queues the job, and the deploy log follows the worker.
 
-A blocked release does not deploy until you tick *Deploy anyway*; the API answers `409` the same way without `force`.
+A blocked release does not deploy until a maintainer, an admin or an owner ticks *Deploy anyway* and writes the reason; the API answers `409` the same way without `force` and its `reason`.
 
 For production, merge to `main`, cut the stable `X.Y.Z` there and deploy it to `prod`. A candidate aimed at `prod` is refused by the `scope.release-shape` check.
 

@@ -118,6 +118,24 @@ class DatabaseTest(TempCase):
         self.assertNotIn("ix_job_claim", job)
         self.assertEqual(db.current_revision(), db.head_revision())
 
+    def test_the_force_reason_migration_downgrades_and_upgrades_again(self):
+        from alembic import command
+
+        from app.core.db import Database
+
+        db = Database(self.url())
+        db.migrate()
+
+        def columns() -> set[str]:
+            return {c["name"] for c in inspect(db.engine).get_columns("deployment")}
+
+        self.assertIn("force_reason", columns())
+        command.downgrade(db.config(), "0055")
+        self.assertNotIn("force_reason", columns())
+        command.upgrade(db.config(), "head")
+        self.assertIn("force_reason", columns())
+        self.assertEqual(db.current_revision(), db.head_revision())
+
     def test_scopes_shipped_to_aws_keep_the_prefix_their_resources_carry(self):
         from alembic import command
         from sqlalchemy.orm import Session
@@ -126,7 +144,6 @@ class DatabaseTest(TempCase):
         from app.core.db.models import (
             App,
             AwsLegacyPrefix,
-            Deployment,
             Organization,
             Project,
         )
@@ -134,25 +151,44 @@ class DatabaseTest(TempCase):
         db = Database(self.url())
         command.upgrade(db.config(), "0054")
 
-        def shipped(id: str, kind: str, stage: str | None, status: str) -> Deployment:
-            return Deployment(
-                id=id,
-                app_id="a1",
-                target=id,
-                kind=kind,
-                stage=stage,
-                version="1.0.0",
-                status=status,
-                executor="platform",
-                external_ref=id,
-            )
+        def shipped(id: str, kind: str, stage: str | None, status: str) -> dict:
+            return {
+                "id": id,
+                "app_id": "a1",
+                "target": id,
+                "kind": kind,
+                "stage": stage,
+                "version": "1.0.0",
+                "status": status,
+                "executor": "platform",
+                "external_ref": id,
+            }
+
+        deployment = table(
+            "deployment",
+            *(
+                column(name)
+                for name in (
+                    "id",
+                    "app_id",
+                    "target",
+                    "kind",
+                    "stage",
+                    "version",
+                    "status",
+                    "executor",
+                    "external_ref",
+                )
+            ),
+        )
 
         with Session(db.engine) as s:
             s.add(Organization(id="o1", name="Acme", slug="acme"))
             s.add(Project(id="p1", organization_id="o1", name="Web", slug="web"))
             s.add(App(id="a1", project_id="p1", registry_id="r1", name="demo"))
             s.flush()
-            s.add_all(
+            s.execute(
+                deployment.insert(),
                 [
                     shipped("d1", "aws/lambda", "prod", "success"),
                     shipped("d2", "aws/amplify", "prod", "verified"),
@@ -160,7 +196,7 @@ class DatabaseTest(TempCase):
                     shipped("d4", "aws/lambda", "test", "failure"),
                     shipped("d5", "dokploy", "staging", "success"),
                     shipped("d6", "aws/lambda", None, "success"),
-                ]
+                ],
             )
             s.commit()
 
