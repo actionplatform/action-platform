@@ -78,6 +78,7 @@ SINCE: dict[str, str] = {
     "list_scopes": "0.26.0",
     "list_teams": "0.6.8",
     "merge_pull_request": "0.49.0",
+    "migrate_name": "0.63.0",
     "move_app": "0.56.0",
     "open_pull_request": "0.5.0",
     "open_security_fix_pr": "0.48.0",

@@ -78,6 +78,8 @@ SHARED = {
     "LogLine": "LogLine",
     "Me": "Me",
     "MemberRow": "MemberRow",
+    "NameMove": "NameMoveView",
+    "NameMoveTarget": "NameMoveTarget",
     "OrganizationRow": "OrganizationRow",
     "AppSecurity": "AppSecurity",
     "AppSecurityList": "AppSecurityList",

@@ -15,6 +15,7 @@ from action_platform.remote.schemas import (
     DeployResult,
     Diagnosis,
     JobQueued,
+    NameMove,
     ReadinessQueued,
     ReadinessRow,
     Scopes,
@@ -241,3 +242,34 @@ class DeployAPI(JobsAPI):
         )
 
         return str((body or {}).get("markdown", ""))
+
+    def migrate_name(
+        self,
+        project: str,
+        app: str,
+        target: str,
+        scope: str,
+        dry_run: bool = True,
+        wait: float = JOB_WAIT_SECONDS,
+    ) -> NameMove:
+        """Migrate name of `scope`: a dry run answers the plan; otherwise the migration runs as a job on the worker, followed until it ends or `wait` seconds pass."""
+        answer = _as(
+            NameMove,
+            self._call(
+                "POST",
+                f"projects/{project}/apps/{app}/deploy-targets/{quote(target, safe='/')}/migrate-name",
+                {"scope": scope, "dry_run": dry_run},
+            ),
+        )
+
+        if dry_run or answer.job is None:
+            return answer
+
+        queued = JobQueued(job=answer.job, poll=answer.poll or "", status=answer.status)
+        followed = self._followed(queued, NameMove, wait)
+
+        return (
+            answer.model_copy(update={"status": followed.status})
+            if isinstance(followed, JobQueued)
+            else followed
+        )

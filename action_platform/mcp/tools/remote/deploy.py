@@ -245,6 +245,30 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.deploy(id, stage, dry_run, tag, target=target)
 
+    @tool(mcp, annotations=DESTRUCTIVE)
+    def migrate_name(
+        id: AppId,
+        target: Annotated[
+            str,
+            Field(
+                description="An aws/lambda or aws/amplify target from list_deployments"
+            ),
+        ],
+        scope: Annotated[
+            str,
+            Field(
+                description="A scope whose AWS resources still carry ap-<org>-<project>-<app>"
+            ),
+        ],
+        dry_run: Annotated[
+            bool, Field(description="true answers the plan and changes nothing")
+        ] = True,
+    ) -> schemas.NameMove:
+        """Move a scope's AWS resources from the old name `ap-<org>-<project>-<app>` to `ap-<org>-<app>`, as a rollout: every aws/lambda and aws/amplify target serving the scope gets its current release deployed under the new name, its health checked, and that deployment recorded as the URL the platform keeps for the target and scope; only after all of that succeeded are the old resources deleted, and the scope uses the new name from then on. Refused, with the reason, for a scope already on the new name and when a custom domain belongs to the old resources; a failed deploy or health check leaves the old resources serving. Defaults to a dry run that answers the plan (the old and new prefix, each target's release and old resources); show it and ask, then call again with dry_run=false, which runs as a job on the worker (followed here), recorded as a deployment and in the app's jobs. Needs app.release."""
+        project, app = app_in_project(remote, id)
+
+        return remote.migrate_name(project.id, app.id, target, scope, dry_run)
+
     @tool(mcp, annotations=READ_ONLY)
     def diagnose(id: AppId, stage: str | None = None) -> list[schemas.Diagnosis]:
         """Health, status and URL of what is deployed."""

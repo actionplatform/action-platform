@@ -1,4 +1,4 @@
-"""`action-platform deployments [list | record]` — what arrived at the app's targets on the hosted platform."""
+"""`action-platform deployments [list | record | migrate-name]` — what arrived at the app's targets on the hosted platform."""
 
 from __future__ import annotations
 
@@ -25,3 +25,4 @@ def main(
 
 app.command("list")(deploy_cmd.deployments)
 app.command("record")(deploy_cmd.record)
+app.command("migrate-name")(deploy_cmd.migrate_name)
