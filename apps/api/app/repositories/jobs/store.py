@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session as DbSession
 from app.core.db.models import Deployment, Job, Worker
 
 FOLLOWING = '"dispatched"'
+LIVE = ("queued", "running")
 
 
 def busy() -> Any:
@@ -28,6 +29,24 @@ class JobStore:
     def queued_of_kind(self, kind: str) -> str | None:
         return self.db.scalar(
             select(Job.id).where(Job.kind == kind, Job.status == "queued")
+        )
+
+    def any_live(self, kind: str, app_ids: Sequence[str]) -> bool:
+        """Whether a job of `kind` is queued or running for any of the apps."""
+        if not app_ids:
+            return False
+
+        return (
+            self.db.scalar(
+                select(Job.id)
+                .where(
+                    Job.kind == kind,
+                    Job.app_id.in_(app_ids),
+                    Job.status.in_(LIVE),
+                )
+                .limit(1)
+            )
+            is not None
         )
 
     def deduped(
