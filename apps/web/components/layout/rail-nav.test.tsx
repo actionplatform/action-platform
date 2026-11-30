@@ -10,11 +10,11 @@ vi.mock("@/lib/auth-actions", () => ({ signOut: vi.fn() }));
 
 const org = { id: "o1", name: "Acme", slug: "acme" };
 
-function renderAt(pathname: string, showAdmin = false, counts: Record<string, number> = {}) {
+function renderAt(pathname: string, counts: Record<string, number> = {}) {
   nav.pathname = pathname;
   render(
     <ScopeProvider>
-      <Sidebar versions={<span>web 1</span>} user={{ name: "Ana Souza", email: "ana@example.com" }} org={org} orgs={[org]} showAdmin={showAdmin} counts={counts} />
+      <Sidebar versions={<span>web 1</span>} user={{ name: "Ana Souza", email: "ana@example.com" }} org={org} orgs={[org]} counts={counts} />
     </ScopeProvider>,
   );
   return within(screen.getAllByRole("navigation", { name: "Main" })[0]);
@@ -39,11 +39,11 @@ describe("Rail", () => {
   });
 
   it("shows how many approvals wait for the caller on Approvals", () => {
-    const rail = renderAt("/dashboard", false, { "/approvals": 3 });
+    const rail = renderAt("/dashboard", { "/approvals": 3 });
     const link = rail.getByRole("link", { name: "Approvals, 3 waiting" });
     expect(link).toHaveTextContent("3");
     cleanup();
-    expect(renderAt("/dashboard", false, { "/approvals": 0 }).getByRole("link", { name: "Approvals" })).not.toHaveTextContent(/\d/);
+    expect(renderAt("/dashboard", { "/approvals": 0 }).getByRole("link", { name: "Approvals" })).not.toHaveTextContent(/\d/);
   });
 
   it("marks only the destination of the route as current", () => {
@@ -51,11 +51,10 @@ describe("Rail", () => {
     expect(rail.getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.getAttribute("aria-label"))).toEqual(["Projects"]);
   });
 
-  it("hides Admin unless allowed", () => {
-    expect(renderAt("/dashboard").queryByRole("link", { name: "Admin" })).toBeNull();
-    cleanup();
-    const rail = renderAt("/admin", true);
-    expect(rail.getByRole("link", { name: "Admin" })).toHaveAttribute("aria-current", "page");
+  it("has no Admin destination; plugins live under Connect", () => {
+    const rail = renderAt("/dashboard");
+    expect(rail.queryByRole("link", { name: "Admin" })).toBeNull();
+    expect(rail.queryByRole("link", { name: "Connect" })).toHaveAttribute("href", "/connect");
   });
 
   it("opens the Connect panel on a deep link and highlights the sub-page", () => {

@@ -37,4 +37,15 @@ describe("connect redirects", () => {
   it("sends the old Deploy page to Cloud permanently", () => {
     expect(CONNECT_REDIRECTS).toContainEqual({ source: "/connect/deploy", destination: "/connect/cloud", permanent: true });
   });
+
+  it("sends the removed Admin and Plugins pages to Connect", () => {
+    expect(CONNECT_REDIRECTS).toContainEqual({ source: "/admin", destination: "/connect", permanent: true });
+    expect(CONNECT_REDIRECTS).toContainEqual({ source: "/plugins", destination: "/connect", permanent: true });
+  });
+
+  it("keeps the old Admin instance tab on Settings, ahead of the Admin catch-all", () => {
+    const instance = CONNECT_REDIRECTS.findIndex((r) => r.source === "/admin" && r.has?.some((h) => h.key === "tab" && h.value === "instance"));
+    expect(CONNECT_REDIRECTS[instance]?.destination).toBe("/settings?tab=status");
+    expect(instance).toBeLessThan(CONNECT_REDIRECTS.findIndex((r) => r.source === "/admin" && !r.has));
+  });
 });

@@ -26,7 +26,7 @@ const config: NextConfig = {
       { source: "/settings/integrations", destination: "/connect/git", permanent: true },
       { source: "/integrations", destination: "/settings", permanent: true },
       { source: "/integrations/hosts", destination: "/settings", permanent: true },
-      { source: "/integrations/cloud", destination: "/plugins", permanent: true },
+      { source: "/integrations/cloud", destination: "/connect/cloud", permanent: true },
       { source: "/settings/gitflow", destination: "/settings", permanent: true },
       { source: "/settings/api", destination: "/organization/sessions", permanent: true },
       { source: "/settings/developers", destination: "/organization/sessions", permanent: true },

@@ -11,7 +11,7 @@ import { RAIL_SHORTCUT, saveRail, typingTarget } from "@/lib/rail";
 import type { Org } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { OrgSwitcher } from "./org-switcher";
-import { type Destination, type NavCounts, countLabel, groupDestinations, pageActive, visibleDestinations } from "./nav";
+import { type Destination, type NavCounts, DESTINATIONS, countLabel, groupDestinations, pageActive } from "./nav";
 import { type AppScope, useScope } from "./scope";
 import { RailUserMenu, UserMenu } from "./user-menu";
 
@@ -29,14 +29,14 @@ const on = "border-border bg-surface-selected text-foreground";
 const off = "border-transparent text-secondary hover:bg-surface-hover hover:text-foreground";
 const focus = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground";
 
-type Props = { versions: ReactNode; user: { name: string; email: string }; org: Org; orgs: Org[]; showAdmin?: boolean; defaultExpanded?: boolean; counts?: NavCounts };
+type Props = { versions: ReactNode; user: { name: string; email: string }; org: Org; orgs: Org[]; defaultExpanded?: boolean; counts?: NavCounts };
 
-export function Sidebar({ versions, user, org, orgs, showAdmin = false, defaultExpanded = false, counts = {} }: Props) {
+export function Sidebar({ versions, user, org, orgs, defaultExpanded = false, counts = {} }: Props) {
   const pathname = usePathname();
   const { scope } = useScope();
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(defaultExpanded);
-  const destinations = visibleDestinations(showAdmin);
+  const destinations = DESTINATIONS;
   const isActive = (href: string) => pageActive(pathname, href);
   const current = destinations.find((d) => isActive(d.href));
   const section = !scope && current?.pages ? current : null;
