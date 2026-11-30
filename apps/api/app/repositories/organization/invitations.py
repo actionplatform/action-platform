@@ -70,6 +70,7 @@ class InvitationsWrites(InvitationsReads, TeamsWrites):
         for invitation, _ in self.invitations_of(organization_id):
             if invitation.email == email:
                 self.add_invitation_teams(invitation, teams or {})
+                invitation.inviter_id = inviter_id
 
                 return invitation
 
@@ -100,6 +101,7 @@ class InvitationsWrites(InvitationsReads, TeamsWrites):
                 and (invitation.host_login or "").lower() == login.lower()
             ):
                 self.add_invitation_teams(invitation, teams or {})
+                invitation.inviter_id = inviter_id
 
                 self.bind_invitation_host_user(invitation, host_user_id)
 
@@ -196,8 +198,10 @@ class InvitationsWrites(InvitationsReads, TeamsWrites):
 
         self.db.flush()
 
-    def renew_invitation(self, organization_id: str, id: str) -> Invitation:
-        """Same invitation, same link, a fresh expiry."""
+    def renew_invitation(
+        self, organization_id: str, id: str, inviter_id: str
+    ) -> Invitation:
+        """Same invitation, same link, a fresh expiry, issued again by `inviter_id`."""
         invitation = self.db.scalar(
             select(Invitation).where(
                 Invitation.id == id,
@@ -210,6 +214,7 @@ class InvitationsWrites(InvitationsReads, TeamsWrites):
             raise DirectoryError("invitation not found")
 
         invitation.expires_at = now() + INVITATION_TTL
+        invitation.inviter_id = inviter_id
         self.db.flush()
 
         return invitation
