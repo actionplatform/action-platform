@@ -318,7 +318,8 @@ class JsonFetchTest(unittest.TestCase):
 
     def test_parses_the_document(self):
         with mock.patch(
-            "urllib.request.urlopen", return_value=self.response(b'{"a": 1}')
+            "action_platform.core.security.destination.urlopen",
+            return_value=self.response(b'{"a": 1}'),
         ):
             self.assertEqual(
                 PipelinePublishedTarget._json("https://x/y.json"), {"a": 1}
@@ -328,17 +329,25 @@ class JsonFetchTest(unittest.TestCase):
         def fail(code):
             return urllib.error.HTTPError("https://x", code, "x", {}, io.BytesIO())
 
-        with mock.patch("urllib.request.urlopen", side_effect=fail(404)):
+        with mock.patch(
+            "action_platform.core.security.destination.urlopen", side_effect=fail(404)
+        ):
             self.assertIsNone(PipelinePublishedTarget._json("https://x/y.json"))
 
         with (
-            mock.patch("urllib.request.urlopen", side_effect=fail(500)),
+            mock.patch(
+                "action_platform.core.security.destination.urlopen",
+                side_effect=fail(500),
+            ),
             self.assertRaises(ProviderError),
         ):
             PipelinePublishedTarget._json("https://x/y.json")
 
         with (
-            mock.patch("urllib.request.urlopen", return_value=self.response(b"<html>")),
+            mock.patch(
+                "action_platform.core.security.destination.urlopen",
+                return_value=self.response(b"<html>"),
+            ),
             self.assertRaises(ProviderError),
         ):
             PipelinePublishedTarget._json("https://x/y.json")

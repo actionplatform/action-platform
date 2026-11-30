@@ -100,7 +100,7 @@ class PipelinePublishedTarget(DeployTarget):
         )
 
         try:
-            with urllib.request.urlopen(req, timeout=30) as res:
+            with destination.urlopen(req, timeout=30) as res:
                 return json.loads(res.read())
         except urllib.error.HTTPError as e:
             if e.code in (401, 403, 404):
