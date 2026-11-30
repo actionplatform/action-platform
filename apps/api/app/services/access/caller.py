@@ -113,6 +113,23 @@ class Caller:
     def is_admin(self, organization_id: str | None) -> bool:
         return self.role_in(organization_id) in ADMIN_ROLES
 
+    def owns_instance(self) -> bool:
+        """Whether the caller sees the instance, as Admin → Instance does: `owner` of the organization it acts in (of any of its organizations with every one in reach), with a token that may manage it and is not limited to a project or app."""
+        if self.project_id or self.app_id:
+            return False
+
+        if self.all_organizations:
+            acting = [org.id for org, _ in self.organizations]
+        elif self.organization is not None:
+            acting = [self.organization.id]
+        else:
+            return False
+
+        return any(
+            self.role_in(org) == "owner" and self.allows(org, "org.manage")[0]
+            for org in acting
+        )
+
     def project_role(self, project: ProjectRef) -> str | None:
         """The role that decides what the caller does on `project`: owner or admin from the organization, else their role in the team that owns it; None when that is no role at all."""
         role = self.role_in(project.organization_id)
