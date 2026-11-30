@@ -6,12 +6,11 @@ import random
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import or_, select
-
 from app.core.db.database import Database
-from app.core.db.models import App, Project
+from app.core.db.models import App
 from app.core.shared.clock import now
 from app.repositories.integrations.host_budget import blocked_until, host_key_of
+from app.repositories.projects import ProjectsRepository
 from app.services.jobs.kinds import Kind
 from app.services.jobs.queue import LOWEST
 
@@ -62,13 +61,7 @@ class SyncSweep:
         at = now()
 
         with self.database.session() as s:
-            due = s.execute(
-                select(App, Project.organization_id)
-                .join(Project, Project.id == App.project_id)
-                .where(or_(App.next_sync_at.is_(None), App.next_sync_at <= at))
-                .order_by(App.next_sync_at.is_not(None), App.next_sync_at)
-                .limit(BATCH)
-            ).all()
+            due = ProjectsRepository(s).due_for_sync(at, BATCH)
             wanted = []
             deferred = 0
             blocked: dict[str, datetime | None] = {}

@@ -5,13 +5,12 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from sqlalchemy import select
-
 from action_platform.core.ai.masking import redact
 from action_platform.core.flow import gitflow
 from app.core.db import DbSession
 from app.core.db.models import App, Job, Organization, Project
 from app.core.errors import NotFound
+from app.repositories.jobs import JobHistory
 from app.services.briefs import Brief, compact, plural, repo_of
 from app.services.jobs.kinds import Kind
 from app.services.projects.adoption.install import MESSAGE, UPDATE_MESSAGE
@@ -26,16 +25,7 @@ def dry_runs(
     db: DbSession, org: Organization, project: Project, job_id: str | None = None
 ) -> list[tuple[Job, dict[str, Any]]]:
     """The project's finished install dry runs with their results, newest first; only the one named when `job_id` is given."""
-    query = select(Job).where(
-        Job.kind == Kind.INSTALL,
-        Job.organization_id == org.id,
-        Job.status == "done",
-    )
-
-    if job_id:
-        jobs = list(db.scalars(query.where(Job.id == job_id)))
-    else:
-        jobs = list(db.scalars(query.order_by(Job.created_at.desc()).limit(LOOKBACK)))
+    jobs = JobHistory(db).done(Kind.INSTALL, org.id, job_id, LOOKBACK)
 
     out = []
 

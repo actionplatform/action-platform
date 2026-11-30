@@ -5,11 +5,9 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy import select
-
 from action_platform.core.exception import ActionPlatformError
 from app.core.db import DbSession
-from app.core.db.models import App, Invitation, Project, User
+from app.core.db.models import Invitation, Project, User
 from app.core.shared.urls import GitUrl
 from app.repositories.workspace.registry import Registry
 from app.services.projects.organization_import.directory import ImportDirectory
@@ -74,11 +72,7 @@ class ImportContext:
 
     def known_repositories(self) -> dict[str, str]:
         """owner/name (lowercase) → project name, for every app already in the organization."""
-        rows = self.db.execute(
-            select(App.registry_id, Project.name)
-            .join(Project, Project.id == App.project_id)
-            .where(Project.organization_id == self.organization_id)
-        ).all()
+        rows = self.writes.repositories_of(self.organization_id)
         known = {}
 
         for registry_id, project_name in rows:
@@ -95,22 +89,13 @@ class ImportContext:
         return known
 
     def users_by_email(self, emails: list[str]) -> dict[str, User]:
-        if not emails:
-            return {}
-
-        rows = self.db.scalars(select(User).where(User.email.in_(emails)))
-
-        return {u.email.lower(): u for u in rows}
+        return self.writes.users_by_email(emails)
 
     def member_ids(self) -> set[str]:
         return {user.id for _, user in self.writes.members_of(self.organization_id)}
 
     def project_named(self, name: str) -> Project | None:
-        return self.db.scalar(
-            select(Project).where(
-                Project.organization_id == self.organization_id, Project.name == name
-            )
-        )
+        return self.writes.project_named(self.organization_id, name)
 
     def pending_invitations(self, host_kind: str) -> dict[str, Invitation]:
         """Pending invitations of the organization keyed by email and by host login (both lowercase)."""
