@@ -639,6 +639,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["audit_events_api_v1_audit_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organization": {
         parameters: {
             query?: never;
@@ -4506,6 +4522,17 @@ export interface components {
             imported?: string[];
             services: components["schemas"]["ServiceAudit"][];
         };
+        AuditEventRow: {
+            id: string;
+            kind: string;
+            actor_id?: string | null;
+            actor?: string | null;
+            subject: string;
+            payload: {
+                [key: string]: unknown;
+            };
+            at: string;
+        };
         AuditPage: {
             organization_members: number;
             imported?: string[];
@@ -6061,6 +6088,12 @@ export interface components {
         OrganizationUpdate: {
             name?: string | null;
             slug?: string | null;
+        };
+        Page_AuditEventRow_: {
+            items: components["schemas"]["AuditEventRow"][];
+            total: number;
+            page: number;
+            per: number;
         };
         Page_BrowserSessionOut_: {
             items: components["schemas"]["BrowserSessionOut"][];
@@ -8467,6 +8500,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    audit_events_api_v1_audit_events_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                per?: number;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Page_AuditEventRow_"];
+                };
             };
             422: {
                 headers: {
