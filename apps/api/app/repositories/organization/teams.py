@@ -51,6 +51,16 @@ class TeamsReads(DirectoryBase):
             )
         }
 
+    def users_by_email(self, emails: list[str]) -> dict[str, User]:
+        """email (lowercase) → user, for the emails that have an account."""
+        if not emails:
+            return {}
+
+        return {
+            u.email.lower(): u
+            for u in self.db.scalars(select(User).where(User.email.in_(emails)))
+        }
+
     def users_by_id(self, user_ids: set[str]) -> dict[str, User]:
         if not user_ids:
             return {}

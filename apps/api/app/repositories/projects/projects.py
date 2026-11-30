@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 
 from sqlalchemy import Select, false, or_, select
 
@@ -30,6 +31,37 @@ class ProjectReach:
 
 
 class ProjectsReads(DirectoryBase):
+    def repositories_of(self, organization_id: str) -> list[tuple[str, str]]:
+        """(registry id, project name) of every app of the organization."""
+        return [
+            (registry_id, project_name)
+            for registry_id, project_name in self.db.execute(
+                select(App.registry_id, Project.name)
+                .join(Project, Project.id == App.project_id)
+                .where(Project.organization_id == organization_id)
+            )
+        ]
+
+    def project_named(self, organization_id: str, name: str) -> Project | None:
+        return self.db.scalar(
+            select(Project).where(
+                Project.organization_id == organization_id, Project.name == name
+            )
+        )
+
+    def due_for_sync(self, at: datetime, limit: int) -> list[tuple[App, str]]:
+        """Up to `limit` apps whose next sync is due at `at`, never synced first, with their organization id."""
+        return [
+            (app, organization_id)
+            for app, organization_id in self.db.execute(
+                select(App, Project.organization_id)
+                .join(Project, Project.id == App.project_id)
+                .where(or_(App.next_sync_at.is_(None), App.next_sync_at <= at))
+                .order_by(App.next_sync_at.is_not(None), App.next_sync_at)
+                .limit(limit)
+            )
+        ]
+
     def apps_with_organization(self) -> list[tuple[App, str]]:
         """Every app with the id of the organization its project belongs to."""
         return [
