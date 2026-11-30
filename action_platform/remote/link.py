@@ -150,8 +150,13 @@ def linked(root: Path) -> Link | None:
     if creds is None:
         return None
 
-    repo = Repository(root)
-    key = repo_key(repo.remote_url() if repo.exists() else "")
+    top = next((p for p in (root, *root.parents) if (p / ".git").exists()), None)
+
+    if top is None:
+        return None
+
+    repo = Repository(top)
+    key = repo_key(repo.remote_url())
 
     if not key:
         return None

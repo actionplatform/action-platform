@@ -55,6 +55,16 @@ class LinkedTest(TempCase):
         self.assertEqual(link.server, "https://p.example")
         self.assertEqual(link.branch, "main")
 
+    def test_a_folder_inside_the_checkout_is_linked(self):
+        self.login()
+        nested = self.repo / "apps" / "api"
+        nested.mkdir(parents=True)
+
+        link = linked(nested)
+
+        assert link is not None
+        self.assertEqual(link.app.id, "r1")
+
     def test_a_remote_no_app_has_is_not_linked(self):
         self.login()
         self.answer = [{**APPS[0], "url": "https://github.com/acme/other.git"}]
