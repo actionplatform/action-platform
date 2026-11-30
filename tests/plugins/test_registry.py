@@ -230,6 +230,30 @@ class PluginsTest(TempCase):
 
         self.assertEqual(len(self.example.seen), 1)
 
+    def test_only_a_plugin_that_routes_events_listens(self):
+        class Listener(Plugin):
+            slug = "listener"
+
+            def routes(self, event, options):
+                return ["somewhere"]
+
+        listener = Listener()
+        plugins = Plugins(
+            [
+                Loaded(self.example, "apx-example", "1.0.0"),
+                Loaded(listener, "apx-listener", "1.0.0"),
+            ],
+            self.state,
+        )
+
+        self.assertFalse(registry.listens(self.example))
+        self.assertEqual(self.example.routes({"kind": "approval.requested"}, {}), [])
+        self.assertEqual([r.slug for r in plugins.listeners()], ["listener"])
+
+        plugins.disable("listener")
+
+        self.assertEqual(plugins.listeners(), [])
+
 
 class ExcludedTemplateTest(TempCase):
     def test_an_overlay_is_refused_for_an_excluded_template(self):
