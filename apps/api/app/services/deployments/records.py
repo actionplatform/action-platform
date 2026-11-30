@@ -6,8 +6,6 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, select
-
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.config import Config
 from action_platform.core.context import DeployResult, Run
@@ -17,10 +15,15 @@ from action_platform.providers.ci import build_ci_runner
 from app.core.auth.crypto import Sealer
 from app.core.db import DbSession
 from app.core.db.database import Sessions, within
-from app.core.db.models import App, CiRun, Deployment, User
+from app.core.db.models import App, Deployment, User
 from app.core.shared import people
 from app.core.shared.clock import now
-from app.repositories.deployments import DeploymentHistory, VerificationStore
+from app.repositories.ci import CiRunStore
+from app.repositories.deployments import (
+    DeploymentHistory,
+    DeploymentRows,
+    VerificationStore,
+)
 from app.repositories.pagination import paginate
 from app.repositories.releases.store import ReleaseStore
 from app.schemas.deployments import (
@@ -159,14 +162,7 @@ class DeploymentRecords:
         external_ref: str,
         **fields: Any,
     ) -> Deployment:
-        row = self.db.scalar(
-            select(Deployment).where(
-                Deployment.app_id == app.id,
-                Deployment.target == spec.name,
-                Deployment.executor == executor,
-                Deployment.external_ref == external_ref,
-            )
-        )
+        row = DeploymentRows(self.db).by_ref(app.id, spec.name, executor, external_ref)
 
         if row is None:
             row = Deployment(
@@ -389,14 +385,7 @@ class DeploymentRecords:
     def _ci_run_id(
         self, app_id: str, source: str, number: int, url: str | None = None
     ) -> str | None:
-        query = select(CiRun.id).where(
-            CiRun.app_id == app_id, CiRun.source == source, CiRun.number == number
-        )
-
-        if url:
-            query = query.where(CiRun.url == url)
-
-        return self.db.scalar(query)
+        return CiRunStore(self.db).id_of(app_id, source, number, url)
 
     def sync_observed(
         self, organization_id: str, app: App, config: Config, repo: str
@@ -451,43 +440,20 @@ class DeploymentRecords:
     def _shipped(
         self, app: App, spec: TargetSpec, version: str, stage: str | None
     ) -> bool:
-        query = select(Deployment.id).where(
-            Deployment.app_id == app.id,
-            Deployment.target == spec.name,
-            Deployment.executor == "platform",
-            Deployment.version == version,
+        return DeploymentRows(self.db).shipped_by_platform(
+            app.id, spec.name, version, stage
         )
-
-        if stage is not None:
-            query = query.where(
-                (Deployment.stage == stage) | Deployment.stage.is_(None)
-            )
-
-        return self.db.scalar(query.limit(1)) is not None
 
     def _drop_observed_copy(self, app: App, spec: TargetSpec, ref: str) -> None:
-        self.db.execute(
-            delete(Deployment).where(
-                Deployment.app_id == app.id,
-                Deployment.target == spec.name,
-                Deployment.executor == spec.run_by,
-                Deployment.external_ref == ref,
-            )
-        )
+        DeploymentRows(self.db).drop(app.id, spec.name, spec.run_by, ref)
 
     def _drop_unserved(self, app: App, spec: TargetSpec) -> None:
         """Rows an earlier sync recorded for runs of a stage the target does not serve."""
         if not spec.stages:
             return
 
-        self.db.execute(
-            delete(Deployment).where(
-                Deployment.app_id == app.id,
-                Deployment.target == spec.name,
-                Deployment.executor == spec.run_by,
-                Deployment.stage.is_not(None),
-                Deployment.stage.not_in(spec.stages),
-            )
+        DeploymentRows(self.db).drop_outside(
+            app.id, spec.name, spec.run_by, spec.stages
         )
 
     def verify(self, app: App, config: Config) -> None:

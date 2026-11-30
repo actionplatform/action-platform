@@ -7,8 +7,6 @@ import re
 from dataclasses import dataclass, field
 from functools import cmp_to_key
 
-from sqlalchemy import select
-
 from action_platform.abc.source_host import ListsChangedFiles
 from action_platform.core import rest
 from action_platform.core.ai.masking import redact
@@ -19,10 +17,11 @@ from action_platform.core.targets import TargetSpec
 from action_platform.core.vulnerabilities.packages import compare
 from app.core.auth.crypto import Sealer
 from app.core.db import DbSession
-from app.core.db.models import App, Deployment, Release, Scope
+from app.core.db.models import App, Deployment, Release
 from app.core.db.models.deployments import SHIPPED_STATUSES
 from app.core.errors import NotFound
 from app.core.shared.urls import GitUrl
+from app.repositories.deployments import DeploymentRows
 from app.services.briefs import Brief, compact, day, fence, plural, repo_of
 from app.services.integrations.hosts import HostCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
@@ -130,14 +129,11 @@ class RollbackPrompt:
         return brief.markdown()
 
     def _rows(self, app: App, spec: TargetSpec, stage: str | None) -> list[Deployment]:
-        query = select(Deployment).where(
-            Deployment.app_id == app.id, Deployment.target == spec.name
+        return sorted(
+            DeploymentRows(self.db).of_target(app.id, spec.name, stage),
+            key=_when,
+            reverse=True,
         )
-        query = query.where(
-            Deployment.stage == stage if stage else Deployment.stage.is_(None)
-        )
-
-        return sorted(self.db.scalars(query), key=_when, reverse=True)
 
     def _shipped(self, row: Deployment, spec: TargetSpec) -> Shipped:
         release = self.db.get(Release, row.release_id) if row.release_id else None
@@ -180,13 +176,7 @@ class RollbackPrompt:
         if compare(low, high) >= 0:
             return [current.release] if current.release else []
 
-        rows = self.db.scalars(
-            select(Release).where(
-                Release.app_id == app.id,
-                Release.component == spec.component,
-                Release.draft.is_(False),
-            )
-        )
+        rows = DeploymentRows(self.db).releases_of(app.id, spec.component)
         found = [
             r
             for r in rows
@@ -199,9 +189,7 @@ class RollbackPrompt:
         if not stage:
             return None
 
-        return self.db.scalar(
-            select(Scope.criticality).where(Scope.app_id == app.id, Scope.name == stage)
-        )
+        return DeploymentRows(self.db).criticality(app.id, stage)
 
     def _migrations(
         self,

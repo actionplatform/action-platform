@@ -20,6 +20,18 @@ class CiRunStore:
     def __init__(self, db: DbSession) -> None:
         self.db = db
 
+    def id_of(
+        self, app_id: str, source: str, number: int, url: str | None = None
+    ) -> str | None:
+        query = select(CiRun.id).where(
+            CiRun.app_id == app_id, CiRun.source == source, CiRun.number == number
+        )
+
+        if url:
+            query = query.where(CiRun.url == url)
+
+        return self.db.scalar(query)
+
     def upsert(self, app_id: str, source: str, remote: list[Run]) -> int:
         """Each of `remote` written over the row with its source and number, or added."""
         by_number = {
