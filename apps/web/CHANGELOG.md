@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.73.0 — 2026-11-30
+
+### Features
+- **web:** remove the Admin page; plugins are configured only under Connect (#1631)
+- **api:** audit events for invitations, imports, members, teams and default protection (#1626)
+
 ## v0.72.0 — 2026-11-30
 
 ### Features
