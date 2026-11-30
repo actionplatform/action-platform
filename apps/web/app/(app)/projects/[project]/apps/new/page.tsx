@@ -58,7 +58,7 @@ export default async function NewAppPage({ params, searchParams }: { params: Pro
           <AddForm projectId={project.id} types={matrix.types.filter((t) => t.id !== "empty")} stacks={matrix.stacks} />
         </div>
       )}
-      <Wizard matrix={matrix} preset={preset} projectId={project?.id ?? null} projects={projects.filter((p) => p.permissions["project.manage"]).map((p) => ({ id: p.id, name: p.name }))} hosts={hosts.map((h) => ({ id: h.id, name: h.name, kind: h.kind, defaultOwner: h.defaultOwner, owners: [...owners[h.id].accounts], installUrl: owners[h.id].installUrl, problem: owners[h.id].problem }))} />
+      <Wizard matrix={matrix} preset={preset} projectId={project && project.permissions["project.manage"] ? project.id : null} projects={projects.filter((p) => p.permissions["project.manage"]).map((p) => ({ id: p.id, name: p.name }))} hosts={hosts.map((h) => ({ id: h.id, name: h.name, kind: h.kind, defaultOwner: h.defaultOwner, owners: [...owners[h.id].accounts], installUrl: owners[h.id].installUrl, problem: owners[h.id].problem }))} />
     </>
   );
 }
