@@ -63,7 +63,7 @@ class RemoteSnapshot:
         self.configs.adopt_text(
             id,
             toml,
-            branch != (refs.default_branch or entry.default_branch)
+            entry.branch not in ("", refs.default_branch, entry.default_branch)
             or CONFIG_FILE in drafts,
         )
         config = self.configs.resolve_text(id, toml)

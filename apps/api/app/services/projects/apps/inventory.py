@@ -171,7 +171,7 @@ class AppInventory(AppsBase):
             if self.configs.adopt(
                 id,
                 root,
-                work.checked_out != work.default_branch
+                work.branch not in ("", work.default_branch)
                 or CONFIG_FILE in self.registry.drafts.paths(id),
             ):
                 log.info("configuration of %s taken from platform.toml", id)
