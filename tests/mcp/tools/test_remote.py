@@ -1466,6 +1466,7 @@ CONCERNS = {
     },
     "insights": {"insights"},
     "freezes": {"list_freezes"},
+    "approvals": {"list_approvals", "decide_approval"},
     "ai_fix": {"fix_with_ai", "ai_fix_run"},
     "change_runs": {"apply_overlay", "change_run"},
     "directory": {
@@ -1648,6 +1649,50 @@ WIRE_FREEZES = {
     "manageable_projects": [],
 }
 
+WIRE_REQUEST = {
+    "id": "r1",
+    "kind": "deploy",
+    "action": "deploy_critical",
+    "title": "orders 1.2.3 → prod",
+    "status": "pending",
+    "project": {"id": "p1", "name": "Shop"},
+    "team": {"id": "t1", "name": "Core"},
+    "app": {"id": "d1", "name": "orders"},
+    "scope": "prod",
+    "criticality": "critical",
+    "version": "1.2.3",
+    "requested_by": {"user_id": "u1", "name": "Ana"},
+    "requested_via": "claude-code",
+    "agent": True,
+    "created_at": "2026-11-30T10:00:00",
+    "opened_at": "2026-11-30T10:00:05",
+    "expires_at": "2026-12-01T10:00:00",
+    "decided_at": None,
+    "emailed_at": None,
+    "reason": None,
+    "required": 1,
+    "approvals": 0,
+    "escalated": False,
+    "approvers": [
+        {
+            "user_id": "u2",
+            "name": "Bea",
+            "rules": ["team_role:maintainer"],
+            "decision": None,
+            "eligible": True,
+        }
+    ],
+    "decisions": [],
+    "policy": {"source": "organization"},
+    "snapshot": {"tag": "v1.2.3"},
+    "can_decide": True,
+    "why_not": None,
+}
+WIRE_APPROVALS = {
+    "items": [WIRE_REQUEST],
+    "counts": {"pending": 1, "history": 0, "to_decide": 1},
+}
+
 
 @unittest.skipUnless(HAS_MCP, "mcp is not installed")
 class RemoteToolsOverTheWireTest(TempCase):
@@ -1671,6 +1716,21 @@ class RemoteToolsOverTheWireTest(TempCase):
 
             if path.endswith("/freezes"):
                 return WIRE_FREEZES
+
+            if path.endswith("/approvals"):
+                return WIRE_APPROVALS
+
+            if path.endswith(("/approve", "/reject")):
+                return {**WIRE_REQUEST, "status": "approved"}
+
+            if path.endswith("/deploy") and body and body.get("dry_run") is False:
+                return {
+                    "job": "j9",
+                    "status": "queued",
+                    "poll": "/api/v1/jobs/j9",
+                    "approval": "r1",
+                    "message": "waiting for approval: r1",
+                }
 
             if path.endswith("/insights"):
                 return {
@@ -1741,6 +1801,49 @@ class RemoteToolsOverTheWireTest(TempCase):
         self.assertEqual(found["timezone"], "America/Sao_Paulo")
 
         return [f["id"] for f in found["items"]]
+
+    def test_list_approvals_reads_the_pending_requests(self):
+        found = self.call("list_approvals", {})
+        method, url, body, _ = self.sent[-1]
+
+        self.assertEqual(
+            (method, url, body),
+            ("GET", "https://p.example/api/v1/approvals?status=pending", None),
+        )
+        self.assertEqual(found["counts"]["to_decide"], 1)
+        self.assertEqual(found["items"][0]["id"], "r1")
+
+    def test_list_approvals_of_a_project(self):
+        self.call("list_approvals", {"project": "shop", "status": "history"})
+
+        self.assertEqual(
+            self.sent[-1][1],
+            "https://p.example/api/v1/approvals?status=history&project=p1",
+        )
+        self.assertEqual(self.sent[-1][3], "o2")
+
+    def test_decide_approval_posts_the_decision_and_the_note(self):
+        for decision in ("approve", "reject"):
+            with self.subTest(decision=decision):
+                self.call(
+                    "decide_approval", {"id": "r1", "decision": decision, "note": "ok"}
+                )
+
+                self.assertEqual(
+                    self.sent[-1][:3],
+                    (
+                        "POST",
+                        f"https://p.example/api/v1/approvals/r1/{decision}",
+                        {"note": "ok"},
+                    ),
+                )
+
+    def test_a_deploy_waiting_for_approval_answers_with_the_request(self):
+        found = self.call("deploy", {"id": "a1", "stage": "prod", "dry_run": False})
+
+        self.assertEqual(found["approval"], "r1")
+        self.assertEqual(found["message"], "waiting for approval: r1")
+        self.assertFalse(any("/jobs/" in url for _, url, _, _ in self.sent))
 
     def test_list_freezes_reads_every_freeze_the_caller_sees(self):
         self.assertEqual(
