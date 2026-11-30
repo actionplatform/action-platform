@@ -90,7 +90,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> schemas.AppHost:
-        """Choose which connected code host, and so which token, the app's clone, pushes and pull requests use (needs app.flow) — the fix when a private repository answers 401."""
+        """Choose which connected code host, and so which token, the app's clone, pushes and pull requests use (needs project.manage) — the fix when a private repository answers 401."""
         project, app = app_in_project(remote, id)
 
         return remote.set_app_host(project.id, app.id, host, org_of(project))
