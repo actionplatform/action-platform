@@ -9,9 +9,11 @@ from sqlalchemy.orm import Session as DbSession
 from app.core.db.models import (
     App,
     ApprovalDecision,
+    ApprovalEvent,
     ApprovalRequest,
     AppSnapshot,
     Deployment,
+    Organization,
     Project,
     Release,
     ReleaseReadiness,
@@ -174,6 +176,43 @@ class RequestStore:
             row.reason = reason[:2000]
 
         self.db.flush()
+
+    def event(
+        self, row: ApprovalRequest, kind: str, payload: dict[str, Any]
+    ) -> ApprovalEvent:
+        found = ApprovalEvent(
+            id=new_id(),
+            organization_id=row.organization_id,
+            request_id=row.id,
+            kind=kind,
+            payload=dumps(payload),
+            at=now(),
+        )
+        self.db.add(found)
+        self.db.flush()
+
+        return found
+
+    def get_event(self, event_id: str) -> ApprovalEvent | None:
+        return self.db.get(ApprovalEvent, event_id)
+
+    def events(self, request_id: str) -> list[ApprovalEvent]:
+        return list(
+            self.db.scalars(
+                select(ApprovalEvent)
+                .where(ApprovalEvent.request_id == request_id)
+                .order_by(ApprovalEvent.at)
+            )
+        )
+
+    def organization(self, organization_id: str) -> Organization | None:
+        return self.db.get(Organization, organization_id)
+
+    def users(self, user_ids: list[str]) -> list[User]:
+        if not user_ids:
+            return []
+
+        return list(self.db.scalars(select(User).where(User.id.in_(user_ids))))
 
     def update_snapshot(self, row: ApprovalRequest, snapshot: dict[str, Any]) -> None:
         row.snapshot = dumps(snapshot)

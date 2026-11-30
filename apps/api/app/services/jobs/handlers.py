@@ -45,7 +45,12 @@ from app.services.activity.back_merge import BackMergeService, BackMergeWatch
 from app.services.ai import AiTasks
 from app.services.ai_fix import AiFix
 from app.services.ai_fix.watch import AiFixWatch
-from app.services.approvals import ApprovalRequests, Requester
+from app.services.approvals import (
+    ApprovalMail,
+    ApprovalRequests,
+    ApprovalSweep,
+    Requester,
+)
 from app.services.ci import sync_runs
 from app.services.configuration.change_flow import ChangeFlow
 from app.services.configuration.change_runs import ChangeRunWatch
@@ -211,6 +216,23 @@ class JobHandlers:
         ).run(organization, payload["plugin"])
 
         return {"plugin": found["plugin"], "status": found["status"]}
+
+    def approval_notify(self, payload: dict[str, Any]) -> Any:
+        mailer = getattr(self.invites, "mailer", None)
+        mail = (
+            ApprovalMail(self.database, mailer, settings.api.public_url)
+            if mailer is not None
+            else ApprovalMail.from_env(self.database, settings.api.public_url)
+        )
+
+        return mail.send(str(payload["request_id"]), str(payload["event_id"]))
+
+    def approval_sweep(self, payload: dict[str, Any]) -> Any:
+        queue = JobQueue(self.database)
+
+        return ApprovalSweep(
+            self.database, queue, ApprovalRequests(self.database, queue)
+        ).run()
 
     def connection_sweep(self, payload: dict[str, Any]) -> Any:
         return ConnectionSweep(self.database, JobQueue(self.database)).run()
@@ -1120,5 +1142,7 @@ register(Kind.AI_FIX, lambda s: JobHandlers.of(s).ai_fix)
 register(Kind.BACK_MERGE, lambda s: JobHandlers.of(s).back_merge)
 register(Kind.CONNECTION_CHECK, lambda s: JobHandlers.of(s).connection_check)
 register(Kind.CONNECTION_SWEEP, lambda s: JobHandlers.of(s).connection_sweep)
+register(Kind.APPROVAL_NOTIFY, lambda s: JobHandlers.of(s).approval_notify)
+register(Kind.APPROVAL_SWEEP, lambda s: JobHandlers.of(s).approval_sweep)
 register(Kind.AI_TASK, lambda s: JobHandlers.of(s).ai_task)
 register(Kind.CHANGE_RUN, lambda s: JobHandlers.of(s).change_run)

@@ -7,6 +7,12 @@ from app.services.approvals.catalog import (
     deploy_action,
     expires_hours,
 )
+from app.services.approvals.notices import (
+    EVENTS,
+    ApprovalMail,
+    ApprovalNotices,
+    ApprovalSweep,
+)
 from app.services.approvals.policies import Effective, PolicyService
 from app.services.approvals.requests import (
     HISTORY,
@@ -32,6 +38,10 @@ __all__ = [
     "ACTION_IDS",
     "APPROVER_ROLES",
     "ESCALATION",
+    "EVENTS",
+    "ApprovalMail",
+    "ApprovalNotices",
+    "ApprovalSweep",
     "HISTORY",
     "PENDING",
     "STATUSES",
