@@ -34,11 +34,12 @@ class HostProviders:
 
     @property
     def github(self) -> GithubProvider:
-        return self.by_kind["github"]
+        provider = self.get("github")
 
-    @property
-    def bitbucket(self) -> BitbucketProvider:
-        return self.by_kind["bitbucket"]
+        if not isinstance(provider, GithubProvider):
+            raise ProviderError("the github provider does not speak to GitHub")
+
+        return provider
 
 
 def host_providers() -> HostProviders:

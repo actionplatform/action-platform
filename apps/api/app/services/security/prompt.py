@@ -252,7 +252,9 @@ def per_version(items: Sequence[dict[str, Any]]) -> list[tuple[str, str | None]]
     for installed in missing:
         found.setdefault(installed, None)
 
-    return sorted(found.items(), key=cmp_to_key(lambda a, b: compare(a[0], b[0])))
+    by_version = cmp_to_key(compare)
+
+    return sorted(found.items(), key=lambda pair: by_version(pair[0]))
 
 
 def _split(pairs: list[tuple[str, str | None]]) -> bool:

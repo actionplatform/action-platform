@@ -25,6 +25,7 @@ from app.core.db.models import App, BackMerge, Organization, Project
 from app.core.shared.clock import now
 from app.core.shared.urls import GitUrl
 from app.repositories.activity import ACTIVE, BackMerges, missing_of
+from app.repositories.base import row_of
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.organization.organizations import OrganizationsReads
 from app.repositories.projects import ProjectsRepository
@@ -171,8 +172,8 @@ class BackMergeService:
             if app is None:
                 raise ActionPlatformError(f"no app {app_id}")
 
-            project = db.get(Project, app.project_id)
-            organization = db.get(Organization, project.organization_id)
+            project = row_of(db, Project, app.project_id)
+            organization = row_of(db, Organization, project.organization_id)
             directory = IntegrationsDirectory(db, self.sealer)
             creds = directory.for_app(organization.id, app)
             mode = OrganizationsReads(db).back_merge_of(organization.id)

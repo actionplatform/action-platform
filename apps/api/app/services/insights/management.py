@@ -525,7 +525,7 @@ class Management:
         }
 
     def _scorecard(self, facts: Facts) -> list[dict[str, Any]]:
-        rows = []
+        rows: list[dict[str, Any]] = []
         for project in facts.projects:
             apps = facts.apps_by_project.get(project.id, [])
             ids = {a.id for a in apps}
@@ -621,7 +621,7 @@ class Management:
         start = datetime.combine(facts.weeks[0], datetime.min.time())
         window = m.Window(start, facts.at + timedelta(seconds=1))
         names = {a.id: a.name for a in facts.apps}
-        out = []
+        out: list[dict[str, Any]] = []
 
         for project in sorted(
             facts.projects,
@@ -653,7 +653,7 @@ class Management:
         return out
 
     def _ci(self, facts: Facts) -> list[dict[str, Any]]:
-        rows = []
+        rows: list[dict[str, Any]] = []
 
         for app in facts.apps:
             runs = [

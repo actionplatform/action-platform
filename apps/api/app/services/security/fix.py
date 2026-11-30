@@ -40,6 +40,7 @@ from app.core.db.models import (
 )
 from app.core.shared.clock import now
 from app.repositories.activity import PullRequestStore
+from app.repositories.base import row_of
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.security import SecurityStore
 from app.repositories.workspace.registry import Registry
@@ -247,8 +248,8 @@ class SecurityFix:
             if app is None:
                 raise ActionPlatformError(f"no app {app_id}")
 
-            project = db.get(Project, app.project_id)
-            organization = db.get(Organization, project.organization_id)
+            project = row_of(db, Project, app.project_id)
+            organization = row_of(db, Organization, project.organization_id)
             directory = IntegrationsDirectory(db, self.sealer)
             credentials = HostCredentials(directory).for_app(
                 organization.id, app, with_author=True
@@ -285,7 +286,7 @@ class SecurityFix:
     def _existing(self, target: Target) -> dict[str, Any] | None:
         try:
             ActivityService(self.database.session).sync_pull_requests(
-                target.app.id, target.credentials, target.repo
+                target.app.id, target.credentials.host(), target.repo
             )
         except ProviderError as e:
             log.info("pull requests not refreshed: %s", e)
@@ -298,7 +299,12 @@ class SecurityFix:
     def _open(
         self, target: Target, root: Path, base: str, head: str, title: str, body: str
     ) -> PRRef:
-        host = ActivityService.source_for(target.credentials, target.repo)
+        credentials = target.credentials.host()
+        host = (
+            ActivityService.source_for(credentials, target.repo)
+            if credentials
+            else None
+        )
 
         if host is None:
             raise ActionPlatformError(

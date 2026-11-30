@@ -26,6 +26,7 @@ from app.core.db.database import Database
 from app.core.db.models import App, Organization, Project
 from app.core.shared.clock import now
 from app.core.shared.urls import GitUrl
+from app.repositories.base import row_of
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.deployments import DeploymentHistory
 from app.repositories.integrations.host_budget import (
@@ -90,7 +91,7 @@ def where(app: App, registry: Registry, configs: ConfigStore) -> tuple[str, str,
         url, branch = "", ""
 
     if not repo and url:
-        repo = GitUrl(url).repo
+        repo = GitUrl(url).repo or ""
 
     return repo, url, branch
 
@@ -134,8 +135,8 @@ class SecurityScan:
             if app is None:
                 raise ActionPlatformError(f"no app {app_id}")
 
-            project = db.get(Project, app.project_id)
-            organization = db.get(Organization, project.organization_id)
+            project = row_of(db, Project, app.project_id)
+            organization = row_of(db, Organization, project.organization_id)
             directory = IntegrationsDirectory(db, self.sealer)
             credentials = HostCredentials(directory).for_app(organization.id, app)
             scopes = deployed(db, app.id)

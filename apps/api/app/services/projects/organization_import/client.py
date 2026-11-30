@@ -1,5 +1,6 @@
 """What a code-host token sees: the GitHub directory, and the one for each host kind."""
 
+from collections.abc import Callable
 from typing import Any
 
 from action_platform.core.exception import ProviderError
@@ -20,7 +21,7 @@ MEMBERS_HINT = (
 
 
 def directory_for(creds: Credentials) -> HostDirectory:
-    kinds = {
+    kinds: dict[str, Callable[[Credentials], HostDirectory]] = {
         "github": GithubDirectory,
         "gitlab": GitlabDirectory,
         "bitbucket": BitbucketDirectory,

@@ -93,9 +93,9 @@ class CiService:
             return host.kind if host else "none"
 
         host_id = self.directory.app_host_id(organization_id, app)
-        host = self.directory.host(organization_id, host_id) if host_id else None
+        source = self.directory.host(organization_id, host_id) if host_id else None
 
-        return embedded_ci_kind(host.kind if host else None)
+        return embedded_ci_kind(source.kind if source else None)
 
     def host_runner(
         self, organization_id: str, ci_host_id: str, repo: str | None = None

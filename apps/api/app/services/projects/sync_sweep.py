@@ -72,10 +72,8 @@ class SyncSweep:
                 if key not in blocked:
                     blocked[key] = blocked_until(self.database, key, at)
 
-                if blocked[key] is not None:
-                    app.next_sync_at = blocked[key] + timedelta(
-                        seconds=random.uniform(0, 60)
-                    )
+                if (until := blocked[key]) is not None:
+                    app.next_sync_at = until + timedelta(seconds=random.uniform(0, 60))
                     deferred += 1
                     continue
 

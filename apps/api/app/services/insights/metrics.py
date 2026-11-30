@@ -92,21 +92,19 @@ def change_failure_rate(deploys: Sequence[Any]) -> float | None:
 
 def restores(deploys: Iterable[Any]) -> list[tuple[datetime, float]]:
     """Each run of failures of one app on one scope that a shipped deployment ended: when it started and how many seconds it lasted."""
-    lanes: dict[tuple[str, str], list[Any]] = {}
+    lanes: dict[tuple[str, str], list[tuple[datetime, Any]]] = {}
 
     for d in deploys:
-        if d.status in COUNTED and moment_of(d) is not None:
-            lanes.setdefault((d.app_id, d.stage or ""), []).append(d)
+        if d.status in COUNTED and (moment := moment_of(d)) is not None:
+            lanes.setdefault((d.app_id, d.stage or ""), []).append((moment, d))
 
     out = []
 
     for rows in lanes.values():
-        rows.sort(key=moment_of)
+        rows.sort(key=lambda row: row[0])
         failed_at: datetime | None = None
 
-        for d in rows:
-            at = moment_of(d)
-
+        for at, d in rows:
             if d.status in FAILED:
                 failed_at = failed_at or at
             elif failed_at is not None:

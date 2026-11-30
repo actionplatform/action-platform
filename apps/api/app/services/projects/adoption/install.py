@@ -191,7 +191,13 @@ class BulkInstall:
     ) -> InstallOptions:
         fields = {k: v for k, v in override.items() if k in SETTINGS}
 
-        return replace(options, **fields, chosen=options.chosen | set(fields))
+        return replace(
+            options,
+            type=fields.get("type", options.type),
+            language=fields.get("language", options.language),
+            ci=fields.get("ci", options.ci),
+            chosen=options.chosen | set(fields),
+        )
 
     def _targets(
         self,

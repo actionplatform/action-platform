@@ -9,7 +9,7 @@ from action_platform.core.wiring import wired
 from app.core.errors import Conflict, Invalid
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
-from app.schemas import CommitRequest
+from app.schemas import CommitBranch, CommitRequest
 from app.services.workspace import git_auth as auth
 from app.services.workspace.checkout import Workspaces
 from app.services.workspace.snapshot import SnapshotService
@@ -36,7 +36,7 @@ class CommitService:
                 raise Conflict("nothing to commit")
 
             if body.branch:
-                branch = self._branch_with_changes(repo, body)
+                branch = self._branch_with_changes(repo, body.branch)
             else:
                 branch = repo.branch
                 problem = gitflow.check_protected(
@@ -69,9 +69,7 @@ class CommitService:
 
         return result
 
-    def _branch_with_changes(self, repo: Repository, body: CommitRequest) -> str:
-        spec = body.branch
-
+    def _branch_with_changes(self, repo: Repository, spec: CommitBranch) -> str:
         with repo.stashed():
             try:
                 branch = wired.gitflow(repo).start(
