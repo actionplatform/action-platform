@@ -8,6 +8,7 @@ from typing import Any
 from unittest import mock
 
 from action_platform.core.context import PRRef
+from action_platform.core.flow import hooks
 from action_platform.core.flow.workflow import GitFlow
 from action_platform.testing.fixtures import git, template_repo
 from app.core.db.models import RegistryEntry
@@ -265,6 +266,14 @@ class AdoptionTest(AdoptionCase):
             )
 
         self.assertEqual(self.states()["shop"]["state"], "installed")
+
+    def test_the_install_commit_and_push_never_run_the_repository_hooks(self):
+        self.patch(hooks, "interpreter", lambda: str(self.tmp_path / "gone"))
+
+        result = self.install(dry_run=False, apps=["a-shop"])
+
+        self.assertEqual(result["shop"]["state"], "pr_open", result["shop"])
+        self.assertIn("chore/platform", self.branches("shop"))
 
     def test_only_the_apps_named_run(self):
         result = self.install(apps=["a-docs"])
