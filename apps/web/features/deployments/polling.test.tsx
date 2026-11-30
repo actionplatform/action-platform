@@ -12,7 +12,7 @@ import { DeploymentView } from "./deployment-view";
 import { DeploymentsTable } from "./deployments-table";
 import type { RolloutView } from "./rollout-panel";
 
-const job = (status: string): JobRow => ({ id: "j1", kind: "deploy", status, attempts: 1, created_at: "2026-11-28T10:00:00Z", updated_at: "2026-11-28T10:00:00Z", started_at: "2026-11-28T10:00:00Z" });
+const job = (status: string): JobRow => ({ id: "j1", kind: "deploy", status, attempts: 1, no_worker: false, created_at: "2026-11-28T10:00:00Z", updated_at: "2026-11-28T10:00:00Z", started_at: "2026-11-28T10:00:00Z" });
 
 const rollout = (status: string): RolloutView => ({ id: "d1", target: "lambda", status, strategy: "canary", steps: [{ id: "s0", position: 0, kind: "shift", status: "running" }] });
 
