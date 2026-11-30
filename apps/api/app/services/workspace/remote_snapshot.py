@@ -60,7 +60,12 @@ class RemoteSnapshot:
             return self.reader.file(self.repo, branch, path)
 
         toml = read(CONFIG_FILE)
-        self.configs.adopt_text(id, toml)
+        self.configs.adopt_text(
+            id,
+            toml,
+            branch != (refs.default_branch or entry.default_branch)
+            or CONFIG_FILE in drafts,
+        )
         config = self.configs.resolve_text(id, toml)
         tags = self.reader.tags(self.repo)
         tagged = any(fnmatch.fnmatch(t.name, VERSION_TAG) for t in tags)

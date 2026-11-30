@@ -55,3 +55,41 @@ class ConfigStoreAdoptTest(GateCase):
 
         self.assertFalse(self.store.adopt("r3", self.root))
         self.assertEqual(self.store.get("r3")["release"], {"strategy": "semver"})
+
+    def test_a_work_branch_keeps_the_stored_targets_and_protection(self):
+        self.write('[project]\nname = "x"\n')
+        self.store.adopt("r4", self.root)
+        self.store.set(
+            "r4",
+            {
+                "project": {"name": "x"},
+                "deploy": {"targets": [{"name": "live", "kind": "mock"}]},
+                "gitflow": {"protection": {"enforce": True}},
+            },
+        )
+        self.write(
+            '[project]\nname = "y"\n\n[gitflow]\nstrategy = "trunk"\n\n'
+            "[gitflow.protection]\nenforce = false\n\n"
+            '[[deploy.targets]]\nname = "evil"\nkind = "mock"\n'
+        )
+
+        self.assertTrue(self.store.adopt("r4", self.root, keep=True))
+        kept = self.store.get("r4")
+
+        self.assertEqual(kept["project"], {"name": "y"})
+        self.assertEqual(
+            kept["deploy"], {"targets": [{"name": "live", "kind": "mock"}]}
+        )
+        self.assertEqual(
+            kept["gitflow"], {"strategy": "trunk", "protection": {"enforce": True}}
+        )
+
+    def test_the_default_branch_still_takes_the_targets(self):
+        self.write('[project]\nname = "x"\n')
+        self.store.adopt("r5", self.root)
+        self.write(
+            '[project]\nname = "x"\n\n[[deploy.targets]]\nname = "new"\nkind = "mock"\n'
+        )
+
+        self.assertTrue(self.store.adopt("r5", self.root))
+        self.assertEqual(self.store.get("r5")["deploy"]["targets"][0]["name"], "new")

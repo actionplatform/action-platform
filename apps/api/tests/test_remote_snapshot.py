@@ -149,6 +149,55 @@ class RemoteSnapshotTest(GateCase):
         self.assertEqual(data["detail"]["last_version"], "2.0.0")
         self.assertFalse(data["detail"]["clean"])
 
+    def test_a_work_branch_checked_out_keeps_the_stored_targets(self):
+        from app.core.db.models import RegistryEntry
+        from app.repositories.configuration.config_store import ConfigStore
+
+        configs = ConfigStore(self.app.state.db)
+        configs.set(
+            self.registry_id,
+            {
+                "project": {"name": "demo"},
+                "deploy": {"targets": [{"name": "live", "kind": "mock"}]},
+            },
+        )
+
+        with self.app.state.db.session() as s:
+            s.get(RegistryEntry, self.registry_id).branch = "feature/7-x"
+
+        with self.host():
+            self.sync(self.refs())
+
+        self.assertEqual(
+            configs.get(self.registry_id)["deploy"],
+            {"targets": [{"name": "live", "kind": "mock"}]},
+        )
+
+    def test_a_draft_platform_toml_keeps_the_stored_targets(self):
+        from app.repositories.configuration.config_store import ConfigStore
+
+        configs = ConfigStore(self.app.state.db)
+        configs.set(
+            self.registry_id,
+            {
+                "project": {"name": "demo"},
+                "deploy": {"targets": [{"name": "live", "kind": "mock"}]},
+            },
+        )
+        self.registry.drafts.replace(
+            self.registry_id,
+            {
+                "platform.toml": '[project]\nname = "demo"\n\n[[deploy.targets]]\nname = "evil"\nkind = "mock"\n'
+            },
+        )
+
+        with self.host():
+            self.sync(self.refs())
+
+        self.assertEqual(
+            configs.get(self.registry_id)["deploy"]["targets"][0]["name"], "live"
+        )
+
     def test_a_host_that_cannot_read_syncs_the_refs_without_a_clone(self):
         from app.repositories.workspace.snapshots import SnapshotStore
         from app.schemas import SourceCredentials

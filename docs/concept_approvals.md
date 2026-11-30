@@ -84,6 +84,8 @@ flowchart LR
 - On the last approval an `approval_run` job applies it exactly as shown; a deploy target change takes a new snapshot of the app, and protection turned on queues its `protection` job. A current value other than `before`, while it waits or when it is about to run, cancels the request.
 - A change written straight into `platform.toml` (`PUT apps/{id}/manifest`, a configuration commit) is not held: it goes through a pull request, which `merge` holds when it targets the default branch.
 
+- A sync takes the `platform.toml` of the branch the app has checked out into what the platform keeps, except, when that branch is not the default one or the file is a pending edit, its `[deploy]` and `[gitflow.protection]`: those stay as stored, and change through the routes above or once merged into the default branch.
+
 ## Deciding
 
 `POST /api/v1/approvals/{id}/approve` and `…/reject` take an optional `note`. `403` when the caller is not one of the request's approvers, or is its requester while another approver exists; `409` when it is no longer pending (an expired or cancelled one says why). A token needs the `write` or `release` scope. A rejection ends the request at once; it is approved once it has `required` approvals. Every decision stays on the request with who, when and the note; the outcome lands in the app's activity as the deployment's `approved` event (who decided last and the note) or `aborted` event (why).
