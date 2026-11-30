@@ -6,11 +6,13 @@ import { useCallback, useEffect, useState } from "react";
 import { ActionField, ActionFields, ActionForm, ActionSteps, ActionSummary, Running } from "@/components/ui/action-form";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
+import { HeldNotice } from "@/components/ui/held-notice";
 import { Hint } from "@/components/ui/hint";
 import { Input, Textarea } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import type { ReleasePreview } from "@/lib/api";
+import type { Held } from "@/lib/types";
 import { useAction } from "@/lib/use-action";
 import { nextVersion, previewRelease, releaseJob, runRelease } from "@/features/releases/actions";
 import type { AppView } from "@/features/projects";
@@ -85,9 +87,15 @@ export function ReleaseCard({ view }: { view: AppView }) {
     [view.projectId],
   );
 
+  const [held, setHeld] = useState<Held | null>(null);
   const action = useAction<ReleasePreview, ReleasePreview>({
     preview: () => previewRelease(view.projectId, view.registryId, level, switching ? branch : null, component || null),
-    run: () => runRelease(view.projectId, view.appId, view.registryId, level, switching ? branch : null, { name: name.trim() || null, notes: notes.trim() || null, component: component || null }),
+    run: async () => {
+      setHeld(null);
+      const r = await runRelease(view.projectId, view.appId, view.registryId, level, switching ? branch : null, { name: name.trim() || null, notes: notes.trim() || null, component: component || null });
+      if (r.ok) setHeld(r.data.held);
+      return r;
+    },
     poll,
     whileAway: "The release runs on the platform: check the Releases list in a moment.",
     onDone: () => { setNotes(""); setNameTouched(false); router.refresh(); },
@@ -111,7 +119,8 @@ export function ReleaseCard({ view }: { view: AppView }) {
       summary={[{ label: "Current", value: current }, { label: "Next", value: next }, { label: "Tag", value: `${tagPrefix}${next}` }, { label: "Kind", value: stable ? "stable" : "pre-release (rc)" }]}
       alerts={
         <>
-          {action.step === "polling" && <Running label="Cutting the release" detail={`${next} from ${branch}`} />}
+          {held && <HeldNotice held={held} />}
+          {action.step === "polling" && <Running label={held ? "Preparing the dry run for the approvers" : "Cutting the release"} detail={`${next} from ${branch}`} />}
           {action.job && <LiveLog jobId={action.job} live={action.step === "polling"} title="Release log" />}
           {action.result && !action.result.dry_run && <RunAlert tone="success" title={`Released ${action.result.next}`} summary={`Tag ${tagPrefix}${action.result.next} pushed and published from ${action.result.branch}.`} />}
           {action.error && <RunAlert tone="danger" title="Release failed" summary={summarize(action.error)} log={action.error} />}
