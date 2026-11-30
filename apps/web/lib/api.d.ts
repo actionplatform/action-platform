@@ -2959,6 +2959,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approval-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["approval_policies_api_v1_approval_policies_get"];
+        put: operations["save_approval_policies_api_v1_approval_policies_put"];
+        post?: never;
+        delete: operations["drop_approval_policies_api_v1_approval_policies_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval-policies/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["preview_approval_policies_api_v1_approval_policies_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_approvals_api_v1_approvals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_approval_api_v1_approvals__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approve_api_v1_approvals__request_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/{request_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["reject_api_v1_approvals__request_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/security": {
         parameters: {
             query?: never;
@@ -3900,6 +3996,17 @@ export interface components {
             scopes: components["schemas"]["ScopeInfo"][];
             default_scopes: string[];
         };
+        ActionPreview: {
+            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
+            enabled: boolean;
+            required: number;
+            approvers: components["schemas"]["ResolvedApprover"][];
+            count: number;
+            escalated: boolean;
+            sole_approver: boolean;
+            text: string;
+            warnings: components["schemas"]["PreviewWarning"][];
+        };
         ActiveDeployment: {
             app_id: string;
             app: string;
@@ -4267,6 +4374,74 @@ export interface components {
         };
         AppSecurityList: {
             items: components["schemas"]["AppSecurity"][];
+        };
+        ApprovalCounts: {
+            pending: number;
+            history: number;
+            to_decide: number;
+        };
+        ApprovalDecisionRequest: {
+            note?: string | null;
+        };
+        ApprovalList: {
+            items: components["schemas"]["ApprovalRequestView"][];
+            counts: components["schemas"]["ApprovalCounts"];
+        };
+        ApprovalPolicies: {
+            project_id: string | null;
+            source: "project" | "organization" | "default";
+            overridden: boolean;
+            rules: components["schemas"]["ApprovalRules"];
+            actions: components["schemas"]["PolicyAction"][];
+            updated_at: string | null;
+            updated_by: string | null;
+            can_edit: boolean;
+        };
+        ApprovalPoliciesChange: {
+            rules?: components["schemas"]["ApprovalRules"] | null;
+            actions: components["schemas"]["PolicyActionChange"][];
+        };
+        ApprovalPreview: {
+            items: components["schemas"]["ProjectPreview"][];
+        };
+        ApprovalRequestView: {
+            id: string;
+            kind: "deploy" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
+            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
+            title: string;
+            status: "pending" | "approved" | "rejected" | "expired" | "cancelled";
+            project: components["schemas"]["Named"];
+            team: components["schemas"]["Named"] | null;
+            app: components["schemas"]["Named"] | null;
+            scope: string | null;
+            criticality: string | null;
+            version: string | null;
+            requested_by: components["schemas"]["RequestPerson"] | null;
+            requested_via: string | null;
+            agent: boolean;
+            created_at: string;
+            opened_at: string | null;
+            expires_at: string;
+            decided_at: string | null;
+            emailed_at: string | null;
+            reason: string | null;
+            required: number;
+            approvals: number;
+            escalated: boolean;
+            approvers: components["schemas"]["RequestApprover"][];
+            decisions: components["schemas"]["RequestDecision"][];
+            policy: {
+                [key: string]: unknown;
+            };
+            snapshot: {
+                [key: string]: unknown;
+            };
+            can_decide: boolean;
+            why_not: string | null;
+        };
+        ApprovalRules: {
+            email_approvers: boolean;
+            no_self_approval: boolean;
         };
         AppsMoved: {
             dry_run: boolean;
@@ -5930,6 +6105,42 @@ export interface components {
         Plugins: {
             plugins: components["schemas"]["PluginRow"][];
         };
+        PolicyAction: {
+            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
+            kind: "deploy" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
+            label: string;
+            hint: string;
+            enforced: boolean;
+            enabled: boolean;
+            required: number;
+            roles: ("maintainer" | "deployer" | "developer")[];
+            member_ids: string[];
+            expires_hours: number | null;
+            default_expires_hours: number;
+        };
+        PolicyActionChange: {
+            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
+            enabled: boolean;
+            required: number;
+            roles: ("maintainer" | "deployer" | "developer")[];
+            member_ids: string[];
+            expires_hours?: number | null;
+        };
+        PreviewPerson: {
+            user_id: string;
+            name: string;
+            role: string;
+        };
+        PreviewTeam: {
+            id: string;
+            name: string;
+            members: components["schemas"]["PreviewPerson"][];
+        };
+        PreviewWarning: {
+            code: "no_approver" | "empty_role" | "not_in_team" | "required_exceeds" | "escalated" | "no_people";
+            message: string;
+            role?: string | null;
+        };
         ProjectInstallPlan: {
             job: string;
             finished_at?: string | null;
@@ -5960,6 +6171,14 @@ export interface components {
         ProjectPick: {
             number: number | string;
             project_id?: string | null;
+        };
+        ProjectPreview: {
+            project_id: string;
+            project_name: string;
+            source: "project" | "organization" | "default";
+            team: components["schemas"]["PreviewTeam"] | null;
+            escalation: components["schemas"]["PreviewPerson"][];
+            actions: components["schemas"]["ActionPreview"][];
         };
         ProjectRef: {
             id: string;
@@ -6227,9 +6446,33 @@ export interface components {
             dependabot_alerts?: boolean | null;
             dependabot_security_updates?: string | null;
         };
+        RequestApprover: {
+            user_id: string;
+            name: string;
+            rules: string[];
+            decision: ("approved" | "rejected") | null;
+            eligible: boolean;
+        };
+        RequestDecision: {
+            user_id: string;
+            name: string | null;
+            decision: "approved" | "rejected";
+            note: string | null;
+            via: string | null;
+            at: string;
+        };
+        RequestPerson: {
+            user_id: string;
+            name: string;
+        };
         ResetPasswordRequest: {
             token: string;
             password: string;
+        };
+        ResolvedApprover: {
+            user_id: string;
+            name: string;
+            rules: string[];
         };
         RoleInfo: {
             id: string;
@@ -13953,6 +14196,266 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Calendar"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approval_policies_api_v1_approval_policies_get: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPolicies"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_approval_policies_api_v1_approval_policies_put: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalPoliciesChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPolicies"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drop_approval_policies_api_v1_approval_policies_delete: {
+        parameters: {
+            query: {
+                project: string;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_approval_policies_api_v1_approval_policies_preview_get: {
+        parameters: {
+            query?: {
+                project?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPreview"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_approvals_api_v1_approvals_get: {
+        parameters: {
+            query?: {
+                status?: ("pending" | "history" | "approved" | "rejected" | "expired" | "cancelled") | null;
+                project?: string | null;
+                kind?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalList"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_approval_api_v1_approvals__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalRequestView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_api_v1_approvals__request_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDecisionRequest"] | null;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalRequestView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_api_v1_approvals__request_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDecisionRequest"] | null;
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalRequestView"];
                 };
             };
             422: {

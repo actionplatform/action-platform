@@ -43,6 +43,7 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
   const canForce = !!view.can["project.manage"];
   const [readiness, setReadiness] = useState<ReadinessRow[] | null>(null);
   const dry = useRef(false);
+  const approval = useRef<string | null>(null);
   const [strategies, setStrategies] = useState<StrategyDef[]>(FALLBACK_STRATEGIES);
   const [safetySchema, setSafetySchema] = useState<JsonSchema>(FALLBACK_SAFETY);
   const [support, setSupport] = useState<StrategySupport[] | null>(null);
@@ -98,9 +99,14 @@ export function DeployCard({ view, releases: published, liveStages = [], scopes 
   );
 
   const action = useAction<never, Outcome>({
-    run: () => startDeploy(view.projectId, view.registryId, stage, dry.current, version, force && !frozen ? reason.trim() : null, rollout),
+    run: async () => {
+      approval.current = null;
+      const r = await startDeploy(view.projectId, view.registryId, stage, dry.current, version, force && !frozen ? reason.trim() : null, rollout);
+      if (r.ok && "approval" in r.data) approval.current = r.data.approval;
+      return r;
+    },
     poll,
-    onStarted: (job) => { if (!dry.current) router.push(deploymentHref(`/projects/${view.projectId}/apps/${view.appId}`, job)); },
+    onStarted: (job) => { if (!dry.current) router.push(deploymentHref(`/projects/${view.projectId}/apps/${view.appId}`, job, approval.current)); },
     onDone: () => router.refresh(),
   });
 

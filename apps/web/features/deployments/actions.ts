@@ -9,7 +9,7 @@ import { rolloutsOf, runRolloutsOf } from "./load";
 import type { RunsStatus, RunStatus } from "./poll";
 import type { Control, DeploymentStep, StrategyDef, StrategySupport, JsonSchema } from "./strategies";
 
-export async function startDeploy(projectId: string, registryId: string, stage: string, dryRun: boolean, version: string, forced: string | null = null, rollout: Rollout = {}): Promise<Result<{ job: string } | { dryRun: true; rows: DeployResult[] }>> {
+export async function startDeploy(projectId: string, registryId: string, stage: string, dryRun: boolean, version: string, forced: string | null = null, rollout: Rollout = {}): Promise<Result<{ job: string; approval: string | null } | { dryRun: true; rows: DeployResult[] }>> {
   await requireOrg();
   if (!version) return { ok: false, error: "A deploy ships a release: pick one." };
   try {
@@ -20,7 +20,7 @@ export async function startDeploy(projectId: string, registryId: string, stage: 
       return { ok: true, data: { dryRun: true, rows } };
     }
     const data = await api.apps.deployAsync(projectId, registryId, stage, version, forced, rollout);
-    return { ok: true, data: { job: data.job } };
+    return { ok: true, data: { job: data.job, approval: data.approval ?? null } };
   } catch (e) {
     return failed(e);
   }

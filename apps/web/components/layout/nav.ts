@@ -1,4 +1,4 @@
-import { Bell, CalendarDays, Cloud, FolderGit2, GitBranch, KeyRound, LayoutDashboard, LayoutTemplate, Plug, Radar, Settings, Shield, ShieldCheck, Users, UsersRound, Workflow } from "lucide-react";
+import { Bell, CalendarDays, ClipboardCheck, Cloud, FolderGit2, GitBranch, KeyRound, LayoutDashboard, LayoutTemplate, Plug, Radar, Settings, Shield, ShieldCheck, Users, UsersRound, Workflow } from "lucide-react";
 
 import type { LucideIcon } from "lucide-react";
 
@@ -25,12 +25,20 @@ export const DESTINATIONS: Destination[] = [
   { href: "/dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard, group: "Workspace" },
   { href: "/projects", label: "Projects", short: "Projects", icon: FolderGit2, group: "Workspace" },
   { href: "/templates", label: "Templates", short: "Templates", icon: LayoutTemplate, group: "Workspace" },
+  { href: "/approvals", label: "Approvals", short: "Approvals", icon: ClipboardCheck, group: "Governance", hint: "Requests waiting for a decision" },
   { href: "/calendar", label: "Calendar", short: "Calendar", icon: CalendarDays, group: "Governance", hint: "Production deploys and freeze windows" },
   { href: "/connect", label: "Connect", short: "Connect", icon: Plug, group: "Integrations", hint: "Code hosts, pipelines and destinations", pages: CONNECT_PAGES },
   { href: "/organization", label: "Team", short: "Team", icon: Users, group: "Organization", hint: "People and what they can do", pages: ORGANIZATION_PAGES },
   { href: "/settings", label: "Settings", short: "Settings", icon: Settings, group: "Organization" },
   { href: "/admin", label: "Admin", short: "Admin", icon: Shield, admin: true, group: "Organization" },
 ];
+
+export type NavCounts = Partial<Record<string, number>>;
+
+export function countLabel(count: number | undefined): string | null {
+  if (!count || count < 1) return null;
+  return count > 99 ? "99+" : String(count);
+}
 
 export function visibleDestinations(showAdmin: boolean): Destination[] {
   return DESTINATIONS.filter((d) => !d.admin || showAdmin);
