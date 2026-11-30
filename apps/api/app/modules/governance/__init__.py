@@ -1,4 +1,4 @@
-"""Governance: approval policies, approval requests and freezes. The rest of the API imports only what this package exports; each name loads its module on first access, so a context governance itself imports can import this package back."""
+"""Governance: approval policies, approval requests and freezes; the one import the rest of the API makes."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from importlib import import_module
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from app.modules.governance.kinds import ApprovalKind
+    from app.modules.governance.kinds import ApprovalJob
     from app.modules.governance.repositories.approvals import RequestStore, loads
     from app.modules.governance.schemas.freezes import TimezoneSetting
     from app.modules.governance.services.approvals import (
@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from app.modules.governance.services.freezes import FreezesService
 
 LAZY = {
-    "ApprovalKind": "app.modules.governance.kinds",
+    "ApprovalJob": "app.modules.governance.kinds",
     "RequestStore": "app.modules.governance.repositories.approvals",
     "loads": "app.modules.governance.repositories.approvals",
     "TimezoneSetting": "app.modules.governance.schemas.freezes",
@@ -34,7 +34,7 @@ LAZY = {
 }
 
 __all__ = [
-    "ApprovalKind",
+    "ApprovalJob",
     "ApprovalRequests",
     "ApprovalSweep",
     "FreezesService",

@@ -16,7 +16,7 @@ from app.core.shared import people
 from app.core.shared.clock import now
 from app.core.shared.email_layout import Action, Content, Strong, origin, render
 from app.core.shared.mail import Mail, Mailer, mailer_from_env
-from app.modules.governance.kinds import ApprovalKind
+from app.modules.governance.kinds import ApprovalJob
 from app.modules.governance.models import ApprovalEvent, ApprovalRequest
 from app.modules.governance.repositories.approvals import RequestStore, loads
 from app.modules.governance.services.approvals.catalog import BY_ID
@@ -130,7 +130,7 @@ class ApprovalNotices:
             found, organization_id = event.id, row.organization_id
 
         self.queue.enqueue(
-            ApprovalKind.NOTIFY,
+            ApprovalJob.NOTIFY,
             {"request_id": request_id, "event_id": found},
             organization_id=organization_id,
         )
@@ -384,7 +384,7 @@ class ApprovalSweep:
         self.requests = requests
 
     def schedule(self, after: timedelta = timedelta(minutes=5)) -> None:
-        self.queue.enqueue_next(ApprovalKind.SWEEP, after, SCHEDULED)
+        self.queue.enqueue_next(ApprovalJob.SWEEP, after, SCHEDULED)
 
     def run(self) -> dict[str, int]:
         self.schedule()

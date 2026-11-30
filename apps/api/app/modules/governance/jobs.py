@@ -6,7 +6,7 @@ from typing import Any
 
 from action_platform.runtime.settings import settings
 from app.core.auth.crypto import Sealer
-from app.modules.governance.kinds import ApprovalKind
+from app.modules.governance.kinds import ApprovalJob
 from app.modules.governance.services.approvals import (
     ApprovalMail,
     ApprovalRequests,
@@ -105,6 +105,6 @@ class GovernanceJobs:
 
 
 def register_jobs() -> None:
-    register(ApprovalKind.RUN, lambda s: GovernanceJobs.of(s).approval_run)
-    register(ApprovalKind.NOTIFY, lambda s: GovernanceJobs.of(s).approval_notify)
-    register(ApprovalKind.SWEEP, lambda s: GovernanceJobs.of(s).approval_sweep)
+    register(ApprovalJob.RUN, lambda s: GovernanceJobs.of(s).approval_run)
+    register(ApprovalJob.NOTIFY, lambda s: GovernanceJobs.of(s).approval_notify)
+    register(ApprovalJob.SWEEP, lambda s: GovernanceJobs.of(s).approval_sweep)

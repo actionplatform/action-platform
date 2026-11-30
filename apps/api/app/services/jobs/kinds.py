@@ -1,4 +1,4 @@
-"""Every job kind the queue knows: the ones a worker runs and the ones that only record a call."""
+"""The job kinds of the contexts still in the layers: the ones a worker runs and the ones that only record a call. A module's own are in its kinds.py."""
 
 from enum import StrEnum
 

@@ -9,7 +9,7 @@ from typing import Any
 from app.core.db.models import App
 from app.core.errors import Invalid, NotFound
 from app.core.shared import people
-from app.modules.governance.kinds import ApprovalKind
+from app.modules.governance.kinds import ApprovalJob
 from app.modules.governance.models import ApprovalRequest
 from app.modules.governance.repositories.approvals import RequestStore
 from app.modules.governance.services.approvals.basis import current
@@ -223,7 +223,7 @@ class HeldChanges:
     @staticmethod
     def _run(organization_id: str, change: dict[str, Any]) -> dict[str, Any]:
         return {
-            "kind": ApprovalKind.RUN,
+            "kind": ApprovalJob.RUN,
             "payload": {"organization_id": organization_id, "change": change},
         }
 
