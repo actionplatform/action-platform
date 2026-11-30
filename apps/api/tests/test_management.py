@@ -5,6 +5,7 @@ from __future__ import annotations
 from unittest import mock
 
 from app.services.integrations.hosts import GithubProvider
+from tests.support import registered_apps
 from tests.test_access import GateCase
 
 
@@ -39,12 +40,7 @@ class ProjectsAndAppsTest(GateCase):
         self.assertEqual(
             self.client.get("/api/v1/projects", headers=self.h()).json(), []
         )
-        self.assertEqual(
-            self.client.get(
-                "/api/apps", headers={"authorization": "Bearer shared"}
-            ).json(),
-            [],
-        )
+        self.assertEqual(registered_apps(self.app), [])
 
     def test_adding_an_app_again_answers_it_and_another_project_is_refused(self):
         web, api = (

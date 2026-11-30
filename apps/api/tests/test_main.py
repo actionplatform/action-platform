@@ -45,10 +45,37 @@ class ApiTokenTest(ApiCase):
         )
         self.assertEqual(
             guarded.get(
-                "/api/apps", headers={"authorization": "Bearer s3cret"}
+                "/api/matrix", headers={"authorization": "Bearer nope"}
+            ).status_code,
+            401,
+        )
+        self.assertEqual(
+            guarded.get(
+                "/api/gitflow/rules", headers={"authorization": "Bearer s3cret"}
             ).status_code,
             200,
         )
+
+    def test_the_shared_token_alone_never_reaches_an_app(self):
+        from app.api.app import build
+
+        guarded = TestClient(build(token="s3cret", database_url="sqlite://"))
+        shared = {"authorization": "Bearer s3cret"}
+
+        for method, path in (
+            ("GET", "/api/apps"),
+            ("POST", "/api/apps"),
+            ("GET", "/api/apps/any"),
+            ("GET", "/api/apps/any/releases"),
+            ("POST", "/api/apps/any/deploy"),
+            ("PUT", "/api/apps/any/manifest"),
+            ("DELETE", "/api/apps/any"),
+        ):
+            with self.subTest(method=method, path=path):
+                res = guarded.request(method, path, headers=shared, json={})
+
+                self.assertEqual(res.status_code, 401, res.text)
+                self.assertIn("/api/v1/projects", res.json()["detail"])
 
 
 class SentryTest(ApiCase):
