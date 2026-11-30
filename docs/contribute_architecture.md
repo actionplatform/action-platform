@@ -143,7 +143,7 @@ app/shared/       what every module builds on and that holds no business rule
 Rules, enforced by `.importlinter`:
 
 1. A module imports another only through its package (`from app.modules.governance import FreezesService`), never a file inside it (`modules-independent`). The rest of the API does the same (`modules-internals`); `app.api` alone imports a module's `api` package, and only that package (`modules-http`, `modules-http-internals`); the worker's handler table alone imports its `jobs` (`modules-jobs`).
-2. Inside a module, `api | jobs → services → repositories → schemas → models` (`modules-layers`); services raise domain errors and build no SQL, routes reach no repository or model — the same contracts as the layers.
+2. Inside a module, `api | jobs → services → repositories → schemas → models` (`modules-layers`); services raise domain errors and build no SQL, routes reach no repository or model, and below the routes nothing imports `app.api`, below the services nothing imports `app.services` (`modules-below-api`, `modules-data-below-services`) — the same contracts as the layers.
 3. `core` and `shared` import no module (`shared-below-modules`).
 4. Each table has one owning module, declared in that module's `models/`.
 5. Job kinds belong to the module that runs them.
