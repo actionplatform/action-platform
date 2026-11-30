@@ -125,6 +125,26 @@ class OAuthAppsPerOrganizationTest(RoleCase):
             ).json()["configured"]
         )
 
+    def test_a_github_app_shared_with_another_organization_keeps_its_secret(self):
+        from app.core.db.models import OAuthApp
+
+        with self.app.state.db.session() as s:
+            for organization_id in (self.org["id"], self.beta):
+                s.add(
+                    OAuthApp(
+                        organization_id=organization_id,
+                        provider="github",
+                        client_id="Iv1",
+                        client_secret_encrypted=self.app.state.sealer.seal("sec"),
+                        app_id="77",
+                    )
+                )
+
+        res = self.client.post("/api/v1/oauth/apps/github/webhook", headers=self.h())
+
+        self.assertEqual(res.status_code, 409, res.text)
+        self.assertIn("another organization", res.json()["detail"])
+
 
 class GithubAppRoutingTest(RoleCase):
     def setUp(self):
