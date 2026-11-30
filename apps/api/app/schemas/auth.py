@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from app.schemas.common import AppRef, Named, UtcDateTime
+from app.schemas.organization import InvitationRow
 
 
 class SignUpRequest(BaseModel):
@@ -96,6 +97,7 @@ class AddMemberRequest(BaseModel):
 class MemberAdded(BaseModel):
     user_id: str
     existed: bool
+    invitation: InvitationRow | None = None
 
 
 class DeviceCodeRequest(BaseModel):
