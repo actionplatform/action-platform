@@ -22,7 +22,7 @@ def register(mcp: Any, remote: Remote) -> None:
     def write_manifest(
         id: AppId, content: Annotated[str, Field(description="Full platform.toml")]
     ) -> schemas.ConfigurationChanged:
-        """Replace platform.toml in the clone. Validated as TOML; commit afterwards with commit_changes."""
+        """Replace platform.toml in the clone. Validated as TOML; commit afterwards with commit_changes. Needs app.configure; adding, removing or editing a deploy target that serves a scope of criticality medium or above, or changing [project] runtime while one does, needs app.release."""
         return remote.write_manifest(id, content)
 
     @tool(mcp, annotations=REACHES_OUT)
@@ -36,7 +36,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> schemas.ConfigurationChanged:
-        """Apply a deploy overlay to the clone and set [deploy] target. Commit afterwards with commit_changes."""
+        """Apply a deploy overlay to the clone and set [deploy] target. Commit afterwards with commit_changes. The target serves every scope, so an app with a scope of criticality medium or above needs app.release."""
         return remote.set_cloud(id, target, source)
 
     @tool(mcp, annotations=REACHES_OUT)
