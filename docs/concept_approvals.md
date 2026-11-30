@@ -82,7 +82,7 @@ flowchart LR
 - The call is checked first as it would be run: the permission it needs, a production scope's `app.release`, a scope that exists or is new, a target the configuration accepts. A refused change opens no request.
 - The request keeps the `change` (`scope.create`, `scope.update`, `scope.delete`, `target.add`, `target.update`, `target.remove`, `protection.set`), the `app`, the scope or target `name`, the value it replaces (`before`: the scope, the target as stored, or `enforce`) and the one it sets (`after`).
 - On the last approval an `approval_run` job applies it exactly as shown; a deploy target change takes a new snapshot of the app, and protection turned on queues its `protection` job. A current value other than `before`, while it waits or when it is about to run, cancels the request.
-- A change written straight into `platform.toml` (`PUT apps/{id}/manifest`, a configuration commit) is not held: it goes through a pull request, which `merge` holds when it targets the default branch.
+- While `app_settings` is on, no other route changes the deploy targets or branch protection: `PUT apps/{id}/manifest` whose `[deploy]` or `[gitflow.protection] enforce` differs from the stored ones, `POST …/services` and `POST …/install` that would rewrite them, `PUT`/`POST …/cloud` (it always writes a deploy target) and `PUT …/deploy-targets/{name}/overlay` (it rewrites the stored target) answer `409` naming the held route to use (a target change with `overlay: true` applies the overlay once approved). A `platform.toml` edit that leaves both alone is saved as before.
 
 ## Deciding
 

@@ -20,7 +20,7 @@ from app.core.access.rules import (
     project_listing,
 )
 from app.core.db.models import Project
-from app.core.errors import Frozen, Invalid, PasswordChangeRequired, Refused
+from app.core.errors import Conflict, Frozen, Invalid, PasswordChangeRequired, Refused
 from app.core.shared import people
 from app.modules.governance import (
     ApprovalRequests,
@@ -52,6 +52,16 @@ MAX_REASON = 1000
 MANIFEST_PATH = re.compile(r"^apps/[^/]+/manifest$")
 CLOUD_PATH = re.compile(r"^apps/[^/]+/cloud$")
 REWRITE_PATH = re.compile(r"^apps/[^/]+/(services|install)$")
+HELD_SETTINGS = "the approval policy holds changes to this app's deploy targets and branch protection, and {what}: change them through Deploy targets or Branch protection, which open the request"
+
+
+def settings_changed(before: dict, after: dict) -> bool:
+    """Whether a configuration changes the deploy targets or branch protection the app settings policy holds."""
+    return (before.get("deploy") or {}) != (after.get("deploy") or {}) or enforce_of(
+        before
+    ) != enforce_of(after)
+
+
 COMMIT_PATH = re.compile(r"^apps/[^/]+/commit$")
 
 
@@ -167,6 +177,7 @@ class Planner:
             if method == "PUT" and MANIFEST_PATH.match(path) and parsed is not None:
                 self._keeps_protection(caller, target, parsed)
                 self._keeps_production(caller, target, parsed)
+                self._keeps_settings(target, parsed)
 
             if (
                 method == "POST"
@@ -178,6 +189,7 @@ class Planner:
 
             if method in ("PUT", "POST") and CLOUD_PATH.match(path):
                 self._release(caller, target, self._guarded_scopes(target.app))
+                self._settings_held(target, "setting the cloud writes a deploy target")
 
             guard = (
                 self._guard(caller, target)
@@ -336,14 +348,48 @@ class Planner:
     def _guard(self, caller: Caller, target: Target) -> ConfigGuard | None:
         """For a route that rewrites the configuration from the clone: the check its new configuration passes against the stored one, as `PUT …/manifest` does."""
         scopes = self._guarded_scopes(target.app)
+        held = self._holds_settings(target)
 
-        if not scopes:
+        if not scopes and not held:
             return None
 
         def guard(before: dict, after: dict) -> None:
             self._release(caller, target, guarded_changes(scopes, before, after))
 
+            if held and settings_changed(before, after):
+                raise Conflict(HELD_SETTINGS.format(what="this change rewrites them"))
+
         return guard
+
+    def _holds_settings(self, target: Target) -> bool:
+        if target.app is None or target.organization is None:
+            return False
+
+        return self._requests().holds(
+            target.organization.id, target.app.project_id, "app_settings"
+        )
+
+    def _settings_held(self, target: Target, what: str) -> None:
+        """A route that always writes the deploy targets is refused while the project's policy holds app settings changes."""
+        if self._holds_settings(target):
+            raise Conflict(HELD_SETTINGS.format(what=what))
+
+    def _keeps_settings(self, target: Target, parsed: dict) -> None:
+        """A platform.toml whose deploy targets or branch protection differ from the stored ones is refused while the project's policy holds app settings changes: the deploy-target and protection routes ask for the approval."""
+        content = parsed.get("content")
+
+        if target.app is None or not isinstance(content, str):
+            return
+
+        try:
+            after = tomllib.loads(content)
+        except tomllib.TOMLDecodeError:
+            return
+
+        before = ConfigStore(self.state.db).get(target.app.registry_id) or {}
+
+        if settings_changed(before, after) and self._holds_settings(target):
+            raise Conflict(HELD_SETTINGS.format(what="this platform.toml changes them"))
 
     @staticmethod
     def _release(caller: Caller, target: Target, scopes: list[str]) -> None:

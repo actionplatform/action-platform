@@ -21,7 +21,7 @@ from app.api.dependencies import (
 )
 from app.api.dependencies.briefs import brief_answer
 from app.api.dependencies.services import get_app_context
-from app.core.errors import Invalid
+from app.core.errors import Conflict, Invalid
 from app.modules.governance.api import HELD, HeldChangesDep, requester, waiting
 from app.schemas.deploy_targets import (
     DeployTargetList,
@@ -164,10 +164,18 @@ def apply_overlay(
     writes: ProjectDirectoryDep,
     snapshot: SnapshotDep,
     service: DeployTargetsDep,
+    held: HeldChangesDep,
 ) -> DeployTargetList:
+    """Apply a target's overlay; 409 while the project's policy holds app settings changes, since it rewrites the stored target: change the target with `overlay: true`, which opens the request."""
     project = project_of(writes, caller, org, project_id, "app.configure")
     app = app_of(writes, caller, project, app_id)
     guarded(caller, project, service.guarded_scopes(app, name))
+
+    if held.requests.holds(org.id, app.project_id, "app_settings"):
+        raise Conflict(
+            f"the approval policy holds changes to this app's deploy targets and the overlay rewrites {name}: change it with overlay on, which opens the request"
+        )
+
     service.apply_overlay(app, name)
     snapshot.take(app.registry_id)
 
