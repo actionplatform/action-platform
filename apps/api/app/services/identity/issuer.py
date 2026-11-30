@@ -40,12 +40,17 @@ class IdentityIssuer:
         self.sealer = sealer
         self.issuer = issuer.rstrip("/")
 
-    def key(self) -> SigningKey:
-        """The signing key, made and sealed on first use."""
+    def _sealer(self) -> Sealer:
         if self.sealer is None:
             raise IdentityError(
                 "AP_AUTH_SECRET is not set: nothing to seal the signing key with"
             )
+
+        return self.sealer
+
+    def key(self) -> SigningKey:
+        """The signing key, made and sealed on first use."""
+        sealer = self._sealer()
 
         with self.database.session() as s:
             row = s.query(SigningKey).order_by(SigningKey.created_at.desc()).first()
@@ -69,7 +74,7 @@ class IdentityIssuer:
             )
             row = SigningKey(
                 kid=secrets.token_hex(8),
-                private_sealed=self.sealer.seal(private_pem),
+                private_sealed=sealer.seal(private_pem),
                 public_pem=public_pem,
             )
             s.add(row)
@@ -81,6 +86,10 @@ class IdentityIssuer:
     def jwks(self) -> dict[str, Any]:
         row = self.key()
         public = serialization.load_pem_public_key(row.public_pem.encode())
+
+        if not isinstance(public, rsa.RSAPublicKey):
+            raise IdentityError("the signing key is not an RSA key")
+
         numbers = public.public_numbers()
 
         return {
@@ -133,8 +142,12 @@ class IdentityIssuer:
 
         row = self.key()
         private = serialization.load_pem_private_key(
-            self.sealer.open(row.private_sealed).encode(), password=None
+            self._sealer().open(row.private_sealed).encode(), password=None
         )
+
+        if not isinstance(private, rsa.RSAPrivateKey):
+            raise IdentityError("the signing key is not an RSA key")
+
         now = int(time.time())
         header = {"alg": "RS256", "typ": "JWT", "kid": row.kid}
         payload = {

@@ -15,12 +15,12 @@ from app.core.db.models import (
 from app.core.shared.clock import now
 from app.core.shared.ids import new_id, slugify
 from app.repositories.base import (
-    DirectoryBase,
     DirectoryError,
 )
+from app.repositories.organization.members import MembersReads
 
 
-class TeamsReads(DirectoryBase):
+class TeamsReads(MembersReads):
     def team(self, organization_id: str, team_id: str) -> Team | None:
         return self.db.scalar(
             select(Team).where(
@@ -29,7 +29,7 @@ class TeamsReads(DirectoryBase):
         )
 
     @staticmethod
-    def teams_listing(organization_id: str) -> Select[tuple[Team]]:
+    def teams_listing(organization_id: str) -> Select[Team]:
         return (
             select(Team)
             .where(Team.organization_id == organization_id)

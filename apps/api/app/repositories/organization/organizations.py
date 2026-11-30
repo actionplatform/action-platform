@@ -16,16 +16,17 @@ from app.core.shared.clock import now
 from app.repositories.base import (
     DEFAULT_GIT_AUTHOR,
     EMAIL,
-    DirectoryBase,
     DirectoryError,
 )
+from app.repositories.organization.members import MembersReads
+from app.repositories.organization.teams import TeamsWrites
 
 MANUAL = "manual"
 CHANGE_FLOWS = (MANUAL, "automatic")
 BACK_MERGE_MODES = ("auto", "manual")
 
 
-class OrganizationsReads(DirectoryBase):
+class OrganizationsReads(MembersReads):
     def organizations_of(self, user_id: str) -> list[tuple[Organization, str | None]]:
         rows = self.db.execute(
             select(Organization, Member.role)
@@ -76,15 +77,6 @@ class OrganizationsReads(DirectoryBase):
                 ).where(OrganizationSlugAlias.organization_id.in_(organization_ids))
             )
         }
-
-    def role_in(self, user_id: str, organization_id: str) -> str | None:
-        return normalize_role(
-            self.db.scalar(
-                select(Member.role).where(
-                    Member.user_id == user_id, Member.organization_id == organization_id
-                )
-            )
-        )
 
     def members_of(self, organization_id: str) -> list[tuple[Member, User]]:
         rows = self.db.execute(
@@ -144,7 +136,7 @@ class OrganizationsReads(DirectoryBase):
         return row.back_merge if row and row.back_merge in BACK_MERGE_MODES else "auto"
 
 
-class OrganizationsWrites(OrganizationsReads):
+class OrganizationsWrites(OrganizationsReads, TeamsWrites):
     def remove_member(self, organization_id: str, user_id: str) -> None:
         member = self.db.scalar(
             select(Member).where(

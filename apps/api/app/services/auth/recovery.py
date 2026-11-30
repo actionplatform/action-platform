@@ -8,8 +8,9 @@ from app.core.auth.passwords import hash_password, verify_password
 from app.core.db.models import Account, User, Verification
 from app.core.shared.email_layout import Action, Content, origin, render
 from app.core.shared.mail import Mail
-from app.services.auth.base import PASSWORD_MIN, PROVIDER, AuthBase, new_id, now
+from app.services.auth.base import PASSWORD_MIN, PROVIDER, new_id, now
 from app.services.auth.errors import AuthError
+from app.services.auth.tokens import Tokens
 
 RESET_TTL = timedelta(minutes=30)
 LINK_TTL = timedelta(hours=24)
@@ -41,7 +42,7 @@ def reset_mail(user: User, link: str) -> Mail:
     return Mail(user.email, "Reset your Action Platform password", text, html)
 
 
-class Recovery(AuthBase):
+class Recovery(Tokens):
     def request_password_reset(self, email: str) -> tuple[User, str] | None:
         """The user and a fresh reset token when `email` belongs to an account with a password; None otherwise, so the caller answers the same either way."""
         user = self.store.user_by_email(email.strip().lower())

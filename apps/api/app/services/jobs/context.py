@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from action_platform.core.exception import ActionPlatformError
 from app.core.access.rules import rule_for
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
@@ -23,6 +24,18 @@ class JobContext:
     @property
     def registry_id(self) -> str:
         return self.payload["registry_id"]
+
+    def require_app(self) -> App:
+        if self.app is None:
+            raise ActionPlatformError("the job's app no longer exists")
+
+        return self.app
+
+    def require_organization(self) -> Organization:
+        if self.organization is None:
+            raise ActionPlatformError("the job's organization no longer exists")
+
+        return self.organization
 
     @classmethod
     def of(

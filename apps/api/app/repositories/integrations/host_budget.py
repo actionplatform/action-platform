@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.rest import Cached, Limit
 from app.core.db.models import HostBudget, HostResponse, now
+from app.repositories.base import affected
 
 RESERVE = 50
 
@@ -131,10 +132,7 @@ def _upsert(database: Any, model: Any, key: Any, values: dict[str, Any]) -> None
 
 def forget_responses(db: DbSession, before: datetime) -> int:
     """Delete the cached answers stored before `before`; how many went."""
-    return (
-        db.execute(delete(HostResponse).where(HostResponse.stored_at < before)).rowcount
-        or 0
-    )
+    return affected(db, delete(HostResponse).where(HostResponse.stored_at < before))
 
 
 def _primary_key(model: Any) -> list[str]:

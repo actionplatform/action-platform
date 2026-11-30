@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import re
 from datetime import timedelta
+from typing import TypeVar
 
+from sqlalchemy import CursorResult, Executable
 from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.exception import ActionPlatformError
@@ -27,8 +29,28 @@ HOST_LABELS = {
 }
 
 
+Row = TypeVar("Row")
+
+
 class DirectoryError(ActionPlatformError):
     pass
+
+
+def row_of(db: DbSession, model: type[Row], key: str) -> Row:
+    """The row of `model` with primary key `key`; one that is gone is an error."""
+    row = db.get(model, key)
+
+    if row is None:
+        raise DirectoryError(f"{model.__name__.lower()} {key} not found")
+
+    return row
+
+
+def affected(db: DbSession, statement: Executable) -> int:
+    """How many rows an UPDATE or DELETE touched."""
+    result = db.execute(statement)
+
+    return result.rowcount if isinstance(result, CursorResult) else 0
 
 
 class DirectoryBase:

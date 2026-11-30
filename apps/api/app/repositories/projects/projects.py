@@ -15,9 +15,9 @@ from app.core.db.models import (
 from app.core.shared.clock import now
 from app.core.shared.ids import new_id, slugify
 from app.repositories.base import (
-    DirectoryBase,
     DirectoryError,
 )
+from app.repositories.organization.teams import TeamsReads
 
 
 @dataclass(frozen=True)
@@ -30,7 +30,7 @@ class ProjectReach:
     project_id: str | None = None
 
 
-class ProjectsReads(DirectoryBase):
+class ProjectsReads(TeamsReads):
     def repositories_of(self, organization_id: str) -> list[tuple[str, str]]:
         """(registry id, project name) of every app of the organization."""
         return [
@@ -105,7 +105,7 @@ class ProjectsReads(DirectoryBase):
         return app, project, organization
 
     @staticmethod
-    def reachable(reach: ProjectReach) -> Select[tuple[Project]]:
+    def reachable(reach: ProjectReach) -> Select[Project]:
         """The projects within `reach`, by organization name then project name."""
         query = (
             select(Project)

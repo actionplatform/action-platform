@@ -12,7 +12,6 @@ from app.core.db.models import (
 from app.services.auth.base import (
     PASSWORD_MIN,
     PROVIDER,
-    AuthBase,
     new_id,
     now,
 )
@@ -20,9 +19,10 @@ from app.services.auth.errors import (
     AuthError,
     Forbidden,
 )
+from app.services.auth.sessions import Sessions
 
 
-class Accounts(AuthBase):
+class Accounts(Sessions):
     def user_count(self) -> int:
         return self.store.user_count()
 

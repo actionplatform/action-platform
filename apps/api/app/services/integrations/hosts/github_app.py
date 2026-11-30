@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from urllib.parse import quote
 
 from cryptography.hazmat.primitives import hashes, serialization
-from cryptography.hazmat.primitives.asymmetric import padding
+from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 from action_platform.core.exception import ProviderError
 from app.core.shared.credentials import AppKey
@@ -94,6 +94,9 @@ class GithubApp:
             raise ProviderError(
                 "the GitHub App's stored private key cannot be read"
             ) from e
+
+        if not isinstance(key, rsa.RSAPrivateKey):
+            raise ProviderError("the GitHub App's stored private key is not an RSA key")
 
         signature = key.sign(body, padding.PKCS1v15(), hashes.SHA256())
 

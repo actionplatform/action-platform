@@ -20,7 +20,6 @@ from app.services.auth.base import (
     DEVICE_INTERVAL,
     DEVICE_TTL,
     USER_CODE_ALPHABET,
-    AuthBase,
     new_id,
     now,
 )
@@ -28,9 +27,11 @@ from app.services.auth.errors import (
     AuthError,
     Forbidden,
 )
+from app.services.auth.organizations import Organizations
+from app.services.auth.sessions import Sessions
 
 
-class Device(AuthBase):
+class Device(Organizations, Sessions):
     def device_code(self, client_id: str | None, scope: str | None) -> DeviceCode:
         moment = now()
         code = DeviceCode(

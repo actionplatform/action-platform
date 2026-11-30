@@ -24,8 +24,13 @@ from app.core.db.models import (
     User,
     Verification,
 )
+from app.repositories.base import affected
 
-NAMED = {"organization": Organization, "project": Project, "app": App}
+NAMED: dict[str, type[Organization] | type[Project] | type[App]] = {
+    "organization": Organization,
+    "project": Project,
+    "app": App,
+}
 
 
 class AuthStore:
@@ -210,17 +215,16 @@ class AuthStore:
         )
 
     def revoke_tokens(self, user_id: str, moment: datetime) -> int:
-        result = self.db.execute(
+        return affected(
+            self.db,
             update(ApiToken)
             .where(
                 ApiToken.user_id == user_id,
                 ApiToken.revoked_at.is_(None),
                 ApiToken.expires_at > moment,
             )
-            .values(revoked_at=moment)
+            .values(revoked_at=moment),
         )
-
-        return result.rowcount or 0
 
     def forget_verifications(self, identifier: str) -> None:
         self.db.execute(

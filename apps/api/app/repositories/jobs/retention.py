@@ -17,6 +17,7 @@ from app.core.db.models import (
     JobLog,
     ReleaseReadiness,
 )
+from app.repositories.base import affected
 
 BATCH = 500
 REFERENCES: tuple[Any, ...] = (
@@ -61,4 +62,4 @@ class JobRetention:
         )
 
     def _delete(self, statement: Any) -> int:
-        return self.db.execute(statement).rowcount or 0
+        return affected(self.db, statement)

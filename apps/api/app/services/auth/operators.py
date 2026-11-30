@@ -5,11 +5,12 @@ import secrets
 from action_platform.core.access import ROLES, TEAM_ROLES
 from app.core.db.models import Organization, User
 from app.repositories.organization import OrganizationRepository
-from app.services.auth.base import EMAIL, PASSWORD_MIN, AuthBase, now
+from app.services.auth.accounts import Accounts
+from app.services.auth.base import EMAIL, PASSWORD_MIN, now
 from app.services.auth.errors import AuthError
 
 
-class Operators(AuthBase):
+class Operators(Accounts):
     def users(self) -> list[tuple[User, list[tuple[Organization, str]]]]:
         """Every user with the organizations they belong to and their role there, oldest first."""
         users = self.store.users_oldest_first()
