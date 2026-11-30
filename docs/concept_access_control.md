@@ -8,7 +8,7 @@ A person has an **organization role** (`owner`, `admin` or `member`) and, in eac
 
 | Role | What it is |
 |---|---|
-| `owner` | everything an `admin` has, plus what only an owner may do: give or take the `owner` role, invite or remove an owner, delete the organization, see the instance's health under Admin → Instance. At least one per organization; the last one cannot be demoted or removed |
+| `owner` | everything an `admin` has, plus what only an owner may do: give or take the `owner` role, invite or remove an owner, delete the organization, see the platform's status for the organization under Settings → Status. At least one per organization; the last one cannot be demoted or removed |
 | `admin` | every permission, on the organization and on every project and app |
 | `member` | no organization permission; what a member does on a project comes from their role in the team that owns it |
 
@@ -51,7 +51,7 @@ A project the caller has no role on **does not exist for them**: every route ans
 - **A member without a team** sees no project; they stay in the organization and see its teams and members.
 - **E-mail addresses** in the member and team listings are shown to owners and admins, to the member themself, and to the maintainers of a team the member is in; everyone else sees names and roles only.
 
-Jobs and their logs follow the project of the job's app (or project): the job exists for whoever reaches that project. A job about neither, or about a project already deleted, exists for owners, admins and whoever queued it. A job of no organization (the scheduled sweeps: `protection_sweep`, `retention_sweep`, `sync_sweep`…) exists only for those who see Admin → Instance: an `owner` of the organization they act in, with a token that may manage it and is not limited to a project or app; anyone else gets `404` for it and its logs.
+Jobs and their logs follow the project of the job's app (or project): the job exists for whoever reaches that project. A job about neither, or about a project already deleted, exists for owners, admins and whoever queued it. A job of no organization (the scheduled sweeps: `protection_sweep`, `retention_sweep`, `sync_sweep`…) works across every organization at once and its result and log cannot be split per organization, so it exists for no one: every caller gets `404` for it and its logs. The jobs a sweep queues for an app belong to that app's organization and follow the rule above.
 
 ## Per-organization configuration
 
