@@ -93,6 +93,13 @@ class ProtectionService:
     def enforced(self, organization_id: str, app: App) -> bool:
         return self.spec(app).resolved(self.organization_default(organization_id))
 
+    def weakens(self, organization_id: str, app: App, enforce: bool | None) -> bool:
+        """Whether setting `enforce` stops enforcing an app that is enforced now."""
+        default = self.organization_default(organization_id)
+        after = default if enforce is None else enforce
+
+        return self.spec(app).resolved(default) and not after
+
     def view(self, organization_id: str, app: App) -> dict[str, Any]:
         spec = self.spec(app)
 

@@ -368,6 +368,82 @@ class ProtectionTest(GateCase):
         )
         self.assertEqual(self.gitlab.host.calls, [])
 
+    def seat(self, role: str) -> None:
+        from app.core.db.models import TeamMember
+
+        self.configure({"gitflow": {"protection": {"enforce": True}}})
+
+        with self.app.state.db.session() as s:
+            if role == "teamless":
+                seat_everywhere(s, "member")
+                s.query(TeamMember).delete()
+            else:
+                seat_everywhere(s, role)
+
+    def turn(self, enforce: bool | None) -> int:
+        return self.client.put(
+            BASE, json={"enforce": enforce}, headers=self.h()
+        ).status_code
+
+    def test_turning_enforcement_off_needs_project_manage(self):
+        expected = {
+            "owner": 200,
+            "admin": 200,
+            "maintainer": 200,
+            "deployer": 403,
+            "developer": 403,
+            "viewer": 403,
+            "teamless": 404,
+        }
+
+        for role, status in expected.items():
+            with self.subTest(role=role):
+                self.seat(role)
+                self.assertEqual(self.turn(False), status)
+
+    def test_turning_enforcement_on_stays_with_app_configure(self):
+        expected = {
+            "owner": 200,
+            "admin": 200,
+            "maintainer": 200,
+            "deployer": 200,
+            "developer": 200,
+            "viewer": 403,
+            "teamless": 404,
+        }
+
+        for role, status in expected.items():
+            with self.subTest(role=role):
+                self.seat(role)
+                self.assertEqual(self.turn(True), status)
+
+    def test_falling_back_to_a_default_that_is_off_counts_as_turning_off(self):
+        self.seat("developer")
+
+        self.assertEqual(self.turn(None), 403)
+
+        with self.app.state.db.session() as s:
+            seat_everywhere(s, "owner")
+
+        self.client.put(
+            "/api/v1/settings/protection", json={"enforce": True}, headers=self.h()
+        )
+        self.seat("developer")
+
+        self.assertEqual(self.turn(None), 200)
+
+    def test_a_maintainer_turning_it_off_is_recorded_with_their_name(self):
+        self.seat("maintainer")
+
+        self.assertEqual(self.turn(False), 200)
+        self.assertFalse(self.client.get(BASE, headers=self.h()).json()["enforce"])
+
+        events = self.activity()
+        off = next(
+            e for e in events if e["title"] == "Branch protection no longer enforced"
+        )
+        self.assertIn("Ana", off["detail"])
+
     def test_organization_default_covers_apps_without_a_setting(self):
         res = self.client.put(
             "/api/v1/settings/protection", json={"enforce": True}, headers=self.h()
