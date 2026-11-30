@@ -3,9 +3,10 @@
 import { failed, type Result } from "@/lib/result";
 import { revalidatePath } from "next/cache";
 import { refreshProject } from "@/lib/revalidate";
-import { CI_HOST_KINDS, type CiArtifact, type CiHostKind, type CiLogChunk, type CiState, type CiTestReport, ciState, logChunk, testReport } from "@/lib/ci";
-import { requireOrg } from "@/lib/session";
+import { CI_HOST_KINDS, type CiArtifact, type CiHostKind, type CiLogChunk, type CiState, type CiTestReport, ciState, logChunk, pipelineRunOf, testReport } from "@/lib/ci";
+import { requireOrg, requireSignedIn } from "@/lib/session";
 import { v1 } from "@/lib/v1";
+import { progressOf, type RunProgress } from "./poll";
 
 export async function createCiHost(_prev: { error?: string } | null, formData: FormData): Promise<{ error?: string } | null> {
   await requireOrg();
@@ -109,6 +110,15 @@ export async function readCiArtifacts(projectId: string, appId: string, job: str
   try {
     const r = await v1.pipelineArtifacts(projectId, appId, job, number);
     return { ok: true, data: r.artifacts.map((a) => ({ path: a.path, size: a.size ?? null })) };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+export async function ciRunStatus(projectId: string, appId: string, job: string, number: number): Promise<Result<RunProgress>> {
+  await requireSignedIn();
+  try {
+    return { ok: true, data: progressOf(await pipelineRunOf(projectId, appId, job, number)) };
   } catch (e) {
     return failed(e);
   }

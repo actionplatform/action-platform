@@ -4,7 +4,7 @@ import { failed, type Result } from "@/lib/result";
 import { refreshProject } from "@/lib/revalidate";
 import { api } from "@/lib/api";
 import { type ChangeMergeRow, type ChangeMode, type ChangeRunRow, type DeployTargetList, type DeployTargetRequest, v1 } from "@/lib/v1";
-import { requireOrg } from "@/lib/session";
+import { requireOrg, requireSignedIn } from "@/lib/session";
 
 export async function saveManifest(projectId: string, registryId: string, content: string): Promise<Result<{ content: string; mirrored?: boolean | null }>> {
   await requireOrg();
@@ -149,6 +149,15 @@ export async function mergeChangeRun(projectId: string, appId: string, runId: st
   }
 }
 
+
+export async function changeRunStatus(projectId: string, appId: string, runId: string): Promise<Result<ChangeRunRow>> {
+  await requireSignedIn();
+  try {
+    return { ok: true, data: await v1.changeRun(projectId, appId, runId) };
+  } catch (e) {
+    return failed(e);
+  }
+}
 
 export async function setChangeFlow(mode: ChangeMode): Promise<Result<ChangeMode>> {
   await requireOrg();

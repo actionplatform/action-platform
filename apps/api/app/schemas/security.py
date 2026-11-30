@@ -131,6 +131,11 @@ class SecurityScanQueued(BaseModel):
     jobs: list[str]
 
 
+class SecurityScanState(BaseModel):
+    scanning: bool
+    scanned_at: UtcDateTime | None = None
+
+
 class AcceptRiskRequest(BaseModel):
     vuln_id: str = Field(min_length=1, max_length=255)
     app_id: str | None = None

@@ -2,12 +2,14 @@
 
 import { Hourglass, RefreshCw } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { type PipelineRunDetail, logDownloadHref, runHref } from "@/lib/ci-kinds";
 import { formatDurationMs, relativeTime } from "@/lib/time";
+import { useStatusPoll } from "@/lib/use-poll";
 import { cn } from "@/lib/utils";
+import { ciRunStatus } from "./actions";
+import { progressOf, progressSignature } from "./poll";
 import { ArtifactsPanel } from "./artifacts-panel";
 import { Console } from "./console";
 import { AiUnavailable } from "@/features/ai";
@@ -39,7 +41,6 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
 }
 
 export function RunView({ projectId, appId, base, repositoryUrl, detail, tab: initial, embedded = false, aiFix = false, aiFixUnavailable }: Props) {
-  const router = useRouter();
   const { run } = detail;
   const live = run.status === "running" || run.status === "queued";
   const [node, setNode] = useState<string | null>(null);
@@ -47,11 +48,8 @@ export function RunView({ projectId, appId, base, repositoryUrl, detail, tab: in
   const tab = embedded ? picked : initial;
   const stage = detail.stages?.find((s) => s.id === node) ?? null;
 
-  useEffect(() => {
-    if (!live) return;
-    const t = setInterval(() => router.refresh(), REFRESH_MS);
-    return () => clearInterval(t);
-  }, [live, router]);
+  const read = useCallback(() => ciRunStatus(projectId, appId, run.job, run.number), [projectId, appId, run.job, run.number]);
+  useStatusPoll({ enabled: live, ms: REFRESH_MS, read, signature: progressSignature, current: progressSignature(progressOf(detail)) });
 
   const tabs: { id: Tab; label: string; shown: boolean }[] = [
     { id: "log", label: "Log", shown: detail.supports.log },

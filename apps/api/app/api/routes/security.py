@@ -105,6 +105,20 @@ def project_security_prompt(
     return brief_answer(request, markdown, schemas.FixPromptView)
 
 
+@router.get("/projects/{project_id}/security/scan")
+def project_security_scan(
+    project_id: str,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectsRepoDep,
+    db: DbDep,
+) -> schemas.SecurityScanState:
+    """Whether a scan of the project is queued or running, and when the last one finished."""
+    _, apps = _scope(writes, org, caller, project_id)
+
+    return schemas.SecurityScanState(**SecurityView(db).scan_state(apps))
+
+
 @router.post("/projects/{project_id}/security/scan", status_code=202)
 def scan_project_security(
     project_id: str,

@@ -263,6 +263,16 @@ class SecurityView:
             "per_page": per_page,
         }
 
+    def scan_state(self, apps: Sequence[App]) -> dict[str, Any]:
+        ids = [a.id for a in apps]
+
+        return {
+            "scanning": self.scanning(ids),
+            "scanned_at": max(
+                (s.scanned_at for s in self.store.scans(ids).values()), default=None
+            ),
+        }
+
     def scanning(self, ids: Sequence[str]) -> bool:
         if not ids:
             return False
