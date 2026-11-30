@@ -90,6 +90,11 @@ class RolloutCase(GateCase):
             for job in s.query(Job).filter(Job.status == "queued"):
                 job.run_after = past
 
+    def settle(self) -> None:
+        for _ in range(20):
+            self.due()
+            self.work()
+
     def deployment(self) -> dict:
         rows = self.client.get(f"{BASE}/deployments", headers=self.h()).json()
         self.assertEqual(len(rows["deployments"]), 1, rows)
@@ -775,27 +780,33 @@ class FirstDeployTest(RolloutCase):
     LEFT = [
         ("deploy_new", "succeeded"),
         ("shift", "skipped"),
-        ("pause", "skipped"),
+        ("pause", "succeeded"),
         ("health", "succeeded"),
         ("shift", "skipped"),
-        ("pause", "skipped"),
-        ("health", "skipped"),
+        ("pause", "succeeded"),
+        ("health", "succeeded"),
         ("shift", "skipped"),
-        ("health", "skipped"),
+        ("health", "succeeded"),
         ("retire_old", "skipped"),
     ]
 
-    def test_a_canary_to_a_scope_with_nothing_live_deploys_checks_health_and_ends(self):
+    def test_a_canary_to_a_scope_with_nothing_live_deploys_waits_checks_health_and_ends(
+        self,
+    ):
         from action_platform.core.rollout import FIRST_DEPLOY
 
         self.ops.answer("deploy_new", alone())
         self.deploy(strategy="canary", strategy_config=self.CONFIG)
         self.work()
+        self.assertEqual(self.deployment()["status"], "running")
+        self.settle()
         row = self.deployment()
 
         self.assertEqual(row["status"], "success")
         self.assertEqual(self.steps(row["id"]), self.LEFT)
-        self.assertEqual(self.ops.called(), ["deploy_new", "health"])
+        self.assertEqual(
+            self.ops.called(), ["deploy_new", "health", "health", "health"]
+        )
         self.assertEqual(set(self.details(row["id"])), {FIRST_DEPLOY})
         self.assertEqual(self.queued_steps(), [])
         self.assertEqual(
@@ -826,10 +837,11 @@ class FirstDeployTest(RolloutCase):
         )
         self.deploy(strategy="blue_green")
         self.work()
+        self.settle()
         row = self.deployment()
 
         self.assertEqual(row["status"], "success")
-        self.assertEqual(self.ops.called(), ["deploy_new", "health"])
+        self.assertEqual(self.ops.called()[:2], ["deploy_new", "health"])
         self.assertEqual(
             (
                 row["traffic"]["current_percent"],
@@ -846,6 +858,7 @@ class FirstDeployTest(RolloutCase):
         self.ops.answer("shift", alone())
         self.deploy(strategy="canary", strategy_config=self.CONFIG)
         self.work()
+        self.settle()
         row = self.deployment()
 
         self.assertEqual(row["status"], "success")
@@ -854,12 +867,12 @@ class FirstDeployTest(RolloutCase):
             [
                 ("deploy_new", "succeeded"),
                 ("shift", "succeeded"),
-                ("pause", "skipped"),
-                ("health", "succeeded"),
-                *self.LEFT[4:],
+                *self.LEFT[2:],
             ],
         )
-        self.assertEqual(self.ops.called(), ["deploy_new", "shift", "health"])
+        self.assertEqual(
+            self.ops.called(), ["deploy_new", "shift", "health", "health", "health"]
+        )
 
     def test_a_second_deploy_runs_every_shift(self):
         self.deploy()
@@ -891,6 +904,7 @@ class FirstDeployTest(RolloutCase):
         self.ops.answer("deploy_new", alone())
         self.deploy(strategy="canary", strategy_config=self.CONFIG)
         self.work()
+        self.settle()
         row = next(r for r in self.rows() if r["strategy"] == "canary")
 
         self.assertEqual(row["status"], "success")
@@ -928,14 +942,18 @@ class FirstDeployApprovalTest(RolloutCase):
         from action_platform.core.rollout import APPROVAL_SKIPPED, FIRST_DEPLOY
 
         self.ops.answer("deploy_new", alone())
-        row = self.canary(skip_approval_on_first_deploy=True)
+        self.canary(skip_approval_on_first_deploy=True)
+        self.settle()
+        row = next(r for r in self.rows() if r["strategy"] == "canary")
 
         approval = self.approval(row["id"])
         self.assertEqual(row["status"], "success")
         self.assertEqual(approval["status"], "skipped")
         self.assertEqual(approval["result"]["detail"], APPROVAL_SKIPPED)
         self.assertEqual(set(self.details(row["id"])), {FIRST_DEPLOY, APPROVAL_SKIPPED})
-        self.assertEqual(self.ops.called(), ["deploy_new", "health"])
+        self.assertEqual(
+            self.ops.called(), ["deploy_new", "health", "health", "health"]
+        )
 
     def test_on_a_second_deploy_still_waits_for_approval(self):
         self.deploy()

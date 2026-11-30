@@ -388,16 +388,19 @@ class ServesAloneTest(unittest.TestCase):
             )
         )
 
-    def test_needless_keeps_one_health_check_and_leaves_approvals(self):
+    def test_needless_picks_the_steps_that_move_traffic_or_retire(self):
         plan = strategy("canary").plan(None)[1:]
         left = [s.kind for s in plan]
-        skipped = needless(left, checked=False)
+        skipped = needless(left)
 
         self.assertEqual(
-            [k for i, k in enumerate(left) if i not in skipped], ["health"]
+            {k for i, k in enumerate(left) if i not in skipped}, {"pause", "health"}
         )
-        self.assertEqual(needless(["approval", "health", "shift"], True), [1, 2])
-        self.assertEqual(needless(["approval", "health", "shift"], False), [2])
+        self.assertEqual(
+            {k for i, k in enumerate(left) if i in skipped},
+            {"shift", "replace", "retire_old"} & set(left),
+        )
+        self.assertEqual(needless(["approval", "health", "shift"]), [2])
 
 
 class StrategyReadinessTest(TempCase):
