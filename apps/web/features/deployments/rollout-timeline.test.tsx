@@ -32,6 +32,15 @@ function canary(statuses: string[]): DeploymentStep[] {
 const active = () => canary(["succeeded", "running"]);
 const steps = () => within(screen.getByRole("list", { name: "Deployment steps" }));
 
+function reachable(): number {
+  for (let again = true; again; ) {
+    const closed = steps().queryAllByRole("button").filter((b) => b.getAttribute("aria-expanded") === "false" && /target|Traffic shifts/.test(b.textContent ?? "") && !/^Shift traffic/.test(b.textContent ?? ""));
+    again = closed.length > 0;
+    for (const b of closed) fireEvent.click(b);
+  }
+  return steps().getAllByRole("listitem").filter((li) => !["group", "cycle"].includes(li.getAttribute("data-status") ?? "")).length;
+}
+
 describe("rollout timeline", () => {
   it("opens the running step on its live log and shows its target", () => {
     render(<StepTimeline steps={active()} />);
@@ -42,26 +51,24 @@ describe("rollout timeline", () => {
     expect(log).toHaveAttribute("data-live", "true");
   });
 
-  it("groups the remaining repetitive shifts, collapsed, and keeps the final steps visible", () => {
+  it("groups the repeated cycles under an open Traffic shifts, collapsed per target", () => {
     render(<StepTimeline steps={active()} />);
-    const group = screen.getByRole("button", { name: /Remaining traffic shifts\s*· 20%–100%/ });
-    expect(group).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("20% target")).not.toBeInTheDocument();
-    expect(screen.getByText("Retire old version")).toBeInTheDocument();
-    expect(screen.getByText("5m · bake")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Traffic shifts/ })).toHaveAttribute("aria-expanded", "true");
+    for (const w of [20, 50, 100]) expect(screen.getByRole("button", { name: new RegExp(`^${w}% target`) })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: /^10% target/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /^50% target\s*Shift traffic · Wait · Health check$/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^100% target\s*Shift traffic · Health check$/ })).toBeInTheDocument();
     const top = steps().getAllByRole("listitem").filter((li) => li.parentElement === screen.getByRole("list", { name: "Deployment steps" }));
-    expect(top.map((li) => li.getAttribute("data-status"))).toEqual(["succeeded", "running", "pending", "pending", "group", "pending", "pending"]);
+    expect(top.map((li) => li.getAttribute("data-status"))).toEqual(["succeeded", "group", "pending", "pending"]);
+    expect(screen.getByText("5m · bake")).toBeInTheDocument();
+    expect(screen.queryByText("Skipped")).not.toBeInTheDocument();
   });
 
-  it("expands the group to every shift, wait and health check in order", () => {
+  it("expands a target to its real steps in order", () => {
     render(<StepTimeline steps={active()} />);
-    fireEvent.click(screen.getByRole("button", { name: /Remaining traffic shifts/ }));
-    const inner = within(screen.getByRole("list", { name: "Remaining traffic shifts 20%–100%" })).getAllByRole("listitem");
-    expect(inner.map((li) => li.textContent?.replace(/\s+/g, " ").trim())).toEqual([
-      "Shift traffic20% target", "Wait1m", "Health check",
-      "Shift traffic50% target", "Wait1m", "Health check",
-      "Shift traffic100% target", "Health check",
-    ]);
+    fireEvent.click(screen.getByRole("button", { name: /^50% target/ }));
+    const inner = within(screen.getByRole("list", { name: "50% target steps" })).getAllByRole("listitem");
+    expect(inner.map((li) => li.textContent?.replace(/\s+/g, " ").trim())).toEqual(["Shift traffic50% target", "Wait1m", "Health check"]);
   });
 
   it("puts every toggle in the tab order as a native button with its state", () => {
@@ -77,7 +84,7 @@ describe("rollout timeline", () => {
     }
   });
 
-  it("expands and collapses steps and the group with Enter and Space", async () => {
+  it("expands and collapses steps, the group and a target with Enter and Space", async () => {
     const user = userEvent.setup();
     render(<StepTimeline steps={active()} />);
     await user.tab();
@@ -89,17 +96,17 @@ describe("rollout timeline", () => {
     await user.keyboard(" ");
     expect(deploy).toHaveAttribute("aria-expanded", "false");
     await user.tab();
-    const shift = screen.getByRole("button", { name: /Shift traffic.*10% target/ });
-    expect(shift).toHaveFocus();
-    await user.keyboard(" ");
-    expect(shift).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByTestId("log")).not.toBeInTheDocument();
-    await user.tab();
-    const group = screen.getByRole("button", { name: /Remaining traffic shifts/ });
+    const group = screen.getByRole("button", { name: /Traffic shifts/ });
     expect(group).toHaveFocus();
+    await user.tab();
+    const target = screen.getByRole("button", { name: /^10% target/ });
+    expect(target).toHaveFocus();
+    await user.keyboard(" ");
+    expect(target).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByTestId("log")).not.toBeInTheDocument();
     await user.keyboard("{Enter}");
-    expect(group).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText("20% target")).toBeInTheDocument();
+    expect(target).toHaveAttribute("aria-expanded", "true");
+    group.focus();
     await user.keyboard(" ");
     expect(group).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("20% target")).not.toBeInTheDocument();
@@ -107,44 +114,68 @@ describe("rollout timeline", () => {
 
   it("keeps what the person opened or closed across a refresh", () => {
     const { rerender } = render(<StepTimeline steps={canary(["succeeded", "running"])} />);
-    fireEvent.click(screen.getByRole("button", { name: /Shift traffic.*10% target/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^10% target/ }));
     fireEvent.click(screen.getByRole("button", { name: /Deploy new version/ }));
-    fireEvent.click(screen.getByRole("button", { name: /Remaining traffic shifts/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^50% target/ }));
     rerender(<StepTimeline steps={canary(["succeeded", "running"])} />);
-    expect(screen.getByRole("button", { name: /Shift traffic.*10% target/ })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: /^10% target/ })).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByRole("button", { name: /Deploy new version/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /^50% target/ })).toHaveAttribute("aria-expanded", "true");
     rerender(<StepTimeline steps={canary(["succeeded", "succeeded", "succeeded", "succeeded", "running"])} />);
-    expect(screen.getByRole("button", { name: /Shift traffic.*10% target/ })).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByRole("button", { name: /Deploy new version/ })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("button", { name: /Shift traffic.*20% target/ })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("button", { name: /Remaining traffic shifts\s*· 50%–100%/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /^10% target/ })).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByRole("button", { name: /^20% target/ })).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("lists every step of a completed rollout with no group", () => {
+  it("keeps a completed rollout's cycles collapsed and every step reachable", () => {
     const done = canary(Array(14).fill("succeeded"));
     render(<StepTimeline steps={done} />);
-    expect(screen.queryByRole("button", { name: /Remaining/ })).not.toBeInTheDocument();
-    expect(steps().getAllByRole("listitem")).toHaveLength(14);
-    expect(screen.queryByTestId("log")).not.toBeInTheDocument();
+    for (const w of [10, 20, 50, 100]) expect(screen.getByRole("button", { name: new RegExp(`^${w}% target`) })).toHaveAttribute("aria-expanded", "false");
+    expect(reachable()).toBe(14);
   });
 
-  it("shows a failed step and leaves the steps after it reachable", () => {
+  it("opens the failing cycle and leaves every step reachable", () => {
     const failed = canary(["succeeded", "succeeded", "succeeded", "failed"]);
     failed[3].result = { ok: false, detail: "p95 above budget" };
     render(<StepTimeline steps={failed} />);
+    expect(screen.getByRole("button", { name: /^10% target/ })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: /^20% target/ })).toHaveAttribute("aria-expanded", "false");
     expect(steps().getAllByRole("listitem").find((li) => li.getAttribute("data-status") === "failed")).toBeDefined();
-    fireEvent.click(screen.getByRole("button", { name: /Health check/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Health check/ }));
     expect(screen.getByTestId("log")).toHaveAttribute("data-live", "false");
     expect(screen.getByText("p95 above budget")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Remaining traffic shifts\s*· 20%–100%/ }));
-    expect(screen.getByText("100% target")).toBeInTheDocument();
+    expect(reachable()).toBe(14);
   });
 
-  it("groups only a repetitive sequence and renders other strategies as received", () => {
+  it("shows a partial execution with its skipped and pending steps on their own rows", () => {
+    const partial = canary(["succeeded", "succeeded", "succeeded", "succeeded", "skipped", "skipped", "skipped", "pending"]);
+    partial[4].result = { detail: "operator skipped" };
+    render(<StepTimeline steps={partial} />);
+    expect(screen.queryByText("Skipped")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^20% target/ }));
+    expect(screen.getByText("operator skipped")).toBeInTheDocument();
+    expect(reachable()).toBe(14);
+  });
+
+  it("says once that every step of the group was skipped for the same reason", () => {
+    const reason = "the new version already serves all traffic: no previous version to shift traffic from";
+    const skipped = canary(["succeeded", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped", "skipped"]);
+    for (let i = 1; i <= 11; i++) skipped[i].result = { detail: reason };
+    render(<StepTimeline steps={skipped} />);
+    expect(screen.getAllByText("Skipped")).toHaveLength(1);
+    expect(screen.getAllByText(reason)).toHaveLength(1);
+    for (const w of [10, 20, 50, 100]) fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${w}% target`) }));
+    expect(screen.getAllByText(reason)).toHaveLength(1);
+    expect(reachable()).toBe(14);
+  });
+
+  it("keeps a single cycle and other strategies flat", () => {
     expect(timelineOf([step(0, "deploy_new", "running"), step(1, "retire_old", "pending")]).every((i) => i.type === "step")).toBe(true);
-    expect(timelineOf([step(0, "shift", "running", { params: { weight: 50 } }), step(1, "shift", "pending", { params: { weight: 100 } })]).every((i) => i.type === "step")).toBe(true);
-    const rolling = timelineOf([step(0, "replace", "running", { params: { upto: 25 } }), step(1, "replace", "pending", { params: { upto: 50 } }), step(2, "replace", "pending", { params: { upto: 100 } })]);
-    expect(rolling[1]).toMatchObject({ type: "group", label: "Remaining batches", from: 50, to: 100 });
+    expect(timelineOf([step(0, "shift", "running", { params: { weight: 50 } }), step(1, "pause", "pending", { params: { seconds: 5 } }), step(2, "shift", "pending", { params: { weight: 100 } })])[0]).toMatchObject({ type: "shifts" });
+    expect(timelineOf([step(0, "shift", "running", { params: { weight: 100 } }), step(1, "health", "pending")]).every((i) => i.type === "step")).toBe(true);
+    expect(timelineOf([step(0, "replace", "running", { params: { upto: 25 } }), step(1, "replace", "pending", { params: { upto: 50 } })]).every((i) => i.type === "step")).toBe(true);
+    render(<StepTimeline steps={[step(0, "deploy_new", "succeeded"), step(1, "health", "succeeded"), step(2, "shift", "succeeded", { params: { weight: 100 } }), step(3, "retire_old", "succeeded")]} />);
+    expect(screen.queryByRole("button", { name: /Traffic shifts/ })).not.toBeInTheDocument();
+    expect(steps().getAllByRole("listitem")).toHaveLength(4);
   });
 });
 
@@ -189,7 +220,7 @@ describe("rollout panel", () => {
     const found = active();
     found[1] = { ...found[1], target_percent: 15 };
     render(<StepTimeline steps={found} />);
-    expect(screen.getByText("15% target")).toBeInTheDocument();
+    expect(screen.getAllByText("15% target").length).toBeGreaterThan(0);
   });
 
   it("keeps Pause and Abort on a running rollout", () => {

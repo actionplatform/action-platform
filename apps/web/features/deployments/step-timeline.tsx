@@ -1,11 +1,12 @@
 "use client";
 
-import { Check, ChevronRight, Circle, CircleDashed, Layers, Loader2, Pause, X } from "lucide-react";
+import { Check, ChevronRight, Circle, CircleDashed, Loader2, Pause, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { Badge } from "@/components/ui/badge";
 import { LiveLog } from "@/features/jobs";
 import { cn } from "@/lib/utils";
 import { when } from "./job-state";
-import { type DeploymentStep, REMAINING, type StepTone, stepDetail, stepLabel, stepTone, stepWeight, timelineOf } from "./strategies";
+import { type Cycle, type DeploymentStep, type GroupTone, SHIFTS, type StepTone, cycleLabel, groupTone, skippedTogether, stepDetail, stepLabel, stepTone, stepWeight, timelineOf } from "./strategies";
 
 type Look = { icon: typeof Check; className: string; spin?: boolean };
 
@@ -45,9 +46,11 @@ function Marker({ icon: Icon, className, spin }: Look) {
   );
 }
 
-function Item({ last, status, look, children }: { last: boolean; status?: string; look: Look; children: ReactNode }) {
+const lookOf = (tone: GroupTone): Look => (tone === "pending" ? PENDING : ICONS[tone]);
+
+function Item({ last, status, look, nested, children }: { last: boolean; status?: string; look: Look; nested?: boolean; children: ReactNode }) {
   return (
-    <li className="relative pl-9" data-status={status}>
+    <li className={cn("relative", nested ? "pl-8" : "pl-9")} data-status={status}>
       {!last && <span aria-hidden className="absolute bottom-0 left-[11px] top-[29px] border-l border-dotted border-border-hover" />}
       <Marker {...look} />
       {children}
@@ -79,9 +82,9 @@ function Details({ step }: { step: DeploymentStep }) {
   return <pre className="mb-2 ml-2 max-h-60 overflow-auto rounded-lg border border-border bg-background p-3 font-mono text-xs leading-5 text-secondary [overflow-wrap:anywhere] whitespace-pre-wrap">{[detail, json].filter(Boolean).join("\n\n")}</pre>;
 }
 
-function Row({ step, last, open, onToggle }: { step: DeploymentStep; last: boolean; open: boolean; onToggle: () => void }) {
+function Row({ step, last, open, quiet, onToggle }: { step: DeploymentStep; last: boolean; open: boolean; quiet?: boolean; onToggle: () => void }) {
   const weight = stepWeight(step);
-  const note = stepDetail(step);
+  const note = quiet && step.status === "skipped" ? null : stepDetail(step);
   const time = timing(step);
   const more = expandable(step);
   const content = (
@@ -93,9 +96,54 @@ function Row({ step, last, open, onToggle }: { step: DeploymentStep; last: boole
     </>
   );
   return (
-    <Item last={last} status={step.status} look={step.status === "pending" ? PENDING : ICONS[stepTone(step.status)]}>
+    <Item last={last} status={step.status} nested={quiet !== undefined} look={step.status === "pending" ? PENDING : ICONS[stepTone(step.status)]}>
       {more ? <Toggle open={open} onToggle={onToggle}>{content}</Toggle> : <div className={HEADER}>{content}</div>}
       {open && more && <Details step={step} />}
+    </Item>
+  );
+}
+
+const needsAttention = (steps: DeploymentStep[]) => steps.some((s) => s.status === "failed" || isActive(s));
+
+type Controls = { openOf: (step: DeploymentStep) => boolean; flip: (key: string, open: boolean) => void };
+
+function Shifts({ cycles, last, chosen, controls, toggle }: { cycles: Cycle[]; last: boolean; chosen: Record<string, boolean>; controls: Controls; toggle: (key: string, open: boolean) => void }) {
+  const all = cycles.flatMap((c) => c.steps);
+  const skipped = skippedTogether(all);
+  const open = chosen[SHIFTS] ?? true;
+  return (
+    <Item last={last} status="group" look={lookOf(groupTone(all))}>
+      <Toggle open={open} onToggle={() => toggle(SHIFTS, open)}>
+        <span className="font-medium">Traffic shifts</span>
+        {skipped && <Badge>Skipped</Badge>}
+        <span className="ml-auto" />
+      </Toggle>
+      {skipped?.reason && <p className="ml-2 text-[13px] text-secondary">{skipped.reason}</p>}
+      {open && (
+        <ol aria-label="Traffic shifts" className="pb-1">
+          {cycles.map((cycle, i) => {
+            const key = `${SHIFTS}:${cycle.weight}:${i}`;
+            const cycleOpen = chosen[key] ?? needsAttention(cycle.steps);
+            return (
+              <Item key={key} nested last={i === cycles.length - 1} status="cycle" look={lookOf(groupTone(cycle.steps))}>
+                <div className="border-t border-border-subtle first:border-t-0">
+                  <Toggle open={cycleOpen} onToggle={() => toggle(key, cycleOpen)}>
+                    <span className="shrink-0 font-medium">{cycle.weight}% target</span>
+                    <span className="ml-auto min-w-0 truncate text-[13px] text-secondary">{cycleLabel(cycle)}</span>
+                  </Toggle>
+                  {cycleOpen && (
+                    <ol aria-label={`${cycle.weight}% target steps`}>
+                      {cycle.steps.map((s, j) => (
+                        <Row key={s.id} step={s} last={j === cycle.steps.length - 1} quiet={!!skipped} open={controls.openOf(s)} onToggle={() => controls.flip(s.id, controls.openOf(s))} />
+                      ))}
+                    </ol>
+                  )}
+                </div>
+              </Item>
+            );
+          })}
+        </ol>
+      )}
     </Item>
   );
 }
@@ -106,25 +154,15 @@ export function StepTimeline({ steps }: { steps: DeploymentStep[] }) {
   const items = timelineOf(steps);
   const openOf = (step: DeploymentStep) => expandable(step) && (chosen[step.id] ?? isActive(step));
   const toggle = (key: string, open: boolean) => setChosen((c) => ({ ...c, [key]: !open }));
-  const row = (step: DeploymentStep, last: boolean) => <Row key={step.id} step={step} last={last} open={openOf(step)} onToggle={() => toggle(step.id, openOf(step))} />;
+  const controls: Controls = { openOf, flip: toggle };
 
   return (
     <ol aria-label="Deployment steps">
       {items.map((item, i) => {
         const last = i === items.length - 1;
-        if (item.type === "step") return row(item.step, last);
-        const open = chosen[REMAINING] ?? false;
-        const range = item.from === item.to ? `${item.to}%` : `${item.from}%–${item.to}%`;
-        return (
-          <Item key={REMAINING} last={last} status="group" look={{ ...PENDING, icon: Layers }}>
-            <Toggle open={open} onToggle={() => toggle(REMAINING, open)}>
-              <span className="font-medium">{item.label}</span>
-              <span className="shrink-0 font-mono text-xs text-secondary">· {range}</span>
-              <span className="ml-auto shrink-0 text-xs text-secondary">{item.steps.length} steps</span>
-            </Toggle>
-            {open && <ol aria-label={`${item.label} ${range}`} className="pb-1">{item.steps.map((s, j) => row(s, j === item.steps.length - 1))}</ol>}
-          </Item>
-        );
+        if (item.type === "shifts") return <Shifts key={SHIFTS} cycles={item.cycles} last={last} chosen={chosen} controls={controls} toggle={toggle} />;
+        const step = item.step;
+        return <Row key={step.id} step={step} last={last} open={openOf(step)} onToggle={() => toggle(step.id, openOf(step))} />;
       })}
     </ol>
   );
