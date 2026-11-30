@@ -32,14 +32,14 @@ The check is decided when it is read, never stored with the release: a freeze th
 
 While a freeze holds a scope, the scope cannot leave it: `PUT …/scopes/{name}` with a criticality no freeze on now holds, and `DELETE …/scopes/{name}`, answer `409` (code `frozen`) for every role, and an approved [app settings](concept_approvals.md) request that would do it runs nothing. A criticality the freeze also holds, and every other scope, change as usual.
 
-Its deploy targets stay as they are too: a target that serves a held scope, before or after the change, cannot be repointed to other scopes, edited, removed or have its overlay applied, and no new target can start serving a held scope. Every route that writes the deploy targets answers `409` (code `frozen`, the freeze's `scope.freeze` detail) for every role:
+Its deploy targets stay as they are too: a target that serves a held scope, before or after the change, cannot be repointed to other scopes, edited, removed or have its overlay applied, and no new target can start serving a held scope. These routes answer `409` (code `frozen`, the freeze's `scope.freeze` detail) for every role:
 
 - `POST …/deploy-targets`, `PUT …/deploy-targets/{name}`, `DELETE …/deploy-targets/{name}`, `PUT …/deploy-targets/{name}/overlay`;
-- `PUT apps/{id}/manifest` whose `[deploy]` adds, removes or edits a target serving a held scope, or changes `[project] runtime` while one does;
+- `PUT apps/{id}/manifest` whose `[deploy]` adds, removes or edits a target serving a held scope;
 - `PUT`/`POST apps/{id}/cloud` (it writes a target serving every scope) and `POST apps/{id}/services` when its template rewrites such a target;
 - an approved [app settings](concept_approvals.md) request that would do it runs nothing, and a held scope opens no request.
 
-A target that serves only scopes no freeze holds changes as usual. A target with no `stages` serves every scope, so it is held as soon as any of the app's scopes is.
+A target that serves only scopes no freeze holds changes as usual. A target with no `stages` serves every scope, so it is held as soon as any of the app's scopes is. A `platform.toml` merged into the default branch is still taken by the next sync, as for [app settings](concept_approvals.md): hold those merges with the `merge` approval policy.
 
 ## Request approval
 

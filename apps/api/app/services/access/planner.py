@@ -408,7 +408,7 @@ class Planner:
         touched = (
             list(holds)
             if before is None or after is None
-            else guarded_changes(list(holds), before, after)
+            else guarded_changes(list(holds), before, after, runtime=False)
         )
         FreezesService.keeps_targets(holds, touched, change)
 
