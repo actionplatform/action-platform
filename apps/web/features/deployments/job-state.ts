@@ -51,8 +51,19 @@ export function elapsed(job: JobRow, now: number): string {
   return end === null ? "—" : elapsedSince(job.started_at ?? job.created_at, end);
 }
 
-export function deploymentHref(base: string, id: string): string {
-  return `${base}/deployments/${encodeURIComponent(id)}`;
+export function deploymentHref(base: string, id: string, approval: string | null = null): string {
+  return `${base}/deployments/${encodeURIComponent(id)}${approval ? `?approval=${encodeURIComponent(approval)}` : ""}`;
+}
+
+export function approvalOf(job: JobRow, asked: string | string[] | undefined = undefined): string | null {
+  const given = Array.isArray(asked) ? asked[0] : asked;
+  if (given) return given;
+  const result = job.result;
+  if (result && typeof result === "object" && !Array.isArray(result)) {
+    const found = (result as { approval?: unknown }).approval;
+    if (typeof found === "string" && found) return found;
+  }
+  return null;
 }
 
 export function releaseTag(version: string): string {

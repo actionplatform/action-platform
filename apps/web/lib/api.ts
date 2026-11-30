@@ -73,7 +73,7 @@ export function unwrap<T>(res: { data?: T; error?: unknown; response: Response }
 }
 
 export type Rollout = { strategy?: string; strategy_config?: Record<string, unknown>; safety?: Record<string, unknown> };
-type Queued = { job: string; status: string; poll: string };
+type Queued = { job: string; status: string; poll: string; approval?: string };
 
 export const api = {
   version: async () => unwrap(await client.GET("/api/version")),

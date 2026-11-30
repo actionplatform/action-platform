@@ -7,7 +7,8 @@ import { appPath } from "@/lib/app-routes";
 import { type CiDeployRun, type PipelineRunDetail, deployRunsOf, pipelineRunOf } from "@/lib/ci";
 import { v1 } from "@/lib/v1";
 import { RunView } from "@/features/ci";
-import { DeploymentView } from "@/features/deployments";
+import { WaitingForApproval } from "@/features/approvals";
+import { DeploymentView, approvalOf } from "@/features/deployments";
 import { failedOf, rolloutsOf } from "@/features/deployments/load";
 import { loadApp } from "@/features/projects/load";
 
@@ -34,8 +35,15 @@ async function ciRunsOf(projectId: string, appId: string, job: Awaited<ReturnTyp
   }
 }
 
-export default async function DeploymentPage({ params }: { params: Promise<{ project: string; app: string; id: string }> }) {
-  const { project, app, id } = await params;
+async function approvalBanner(id: string | null, appId: string) {
+  if (!id) return null;
+  const found = await v1.approval(id).catch(() => null);
+  if (!found || found.app?.id !== appId) return null;
+  return <WaitingForApproval id={found.id} approval={found} />;
+}
+
+export default async function DeploymentPage({ params, searchParams }: { params: Promise<{ project: string; app: string; id: string }>; searchParams: Promise<{ approval?: string | string[] }> }) {
+  const [{ project, app, id }, query] = await Promise.all([params, searchParams]);
   const [loaded, job] = await Promise.all([
     loadApp(project, app),
     v1.job(decodeURIComponent(id)).catch((e) => {
@@ -47,11 +55,11 @@ export default async function DeploymentPage({ params }: { params: Promise<{ pro
   const { view } = loaded;
   if (job.app_id !== view.appId || (job.kind !== "deploy" && job.kind !== "destroy")) notFound();
   const base = appPath(view.projectId, view.appId, "");
-  const [ci, rollouts, failed] = await Promise.all([ciRunsOf(view.projectId, view.appId, job), rolloutsOf(view.projectId, view.appId, job.id), failedOf(view.projectId, view.appId, job.id)]);
+  const [ci, rollouts, failed, approval] = await Promise.all([ciRunsOf(view.projectId, view.appId, job), rolloutsOf(view.projectId, view.appId, job.id), failedOf(view.projectId, view.appId, job.id), approvalBanner(approvalOf(job, query.approval), view.appId)]);
   return (
     <div className="space-y-4">
       <Link href={appPath(view.projectId, view.appId, "deployments")} className="inline-flex items-center gap-1.5 text-[13px] text-secondary hover:text-foreground"><ArrowLeft className="size-3.5" strokeWidth={1.75} /> Deployments</Link>
-      <DeploymentView job={job} base={base} projectId={view.projectId} appId={view.appId} rollouts={rollouts} failed={failed} registryId={view.registryId} canDeploy={!!view.can["app.release"] && !!view.repositoryUrl}>
+      <DeploymentView job={job} base={base} projectId={view.projectId} appId={view.appId} rollouts={rollouts} failed={failed} registryId={view.registryId} canDeploy={!!view.can["app.release"] && !!view.repositoryUrl} approval={approval}>
         {ci.error && <Panel><PanelBody className="text-[13px] text-secondary">CI run: {ci.error}</PanelBody></Panel>}
         {ci.runs.map(({ run, detail, error }) => (
           <section key={`${run.run.job}#${run.run.number}`} aria-label={`CI run of ${run.target}`} className="space-y-2">

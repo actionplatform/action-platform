@@ -15,7 +15,7 @@ import type { JobRow } from "@/lib/v1";
 import { LiveLog } from "@/features/jobs";
 import { runStatus, startDeploy } from "./actions";
 import { DeployFixPromptButton } from "./fix-prompt";
-import { type FailedDeployment, canRedeploy, elapsed, errorOf, releaseTag, rowsOf, statusOf, typeOf, versionOf, when } from "./job-state";
+import { type FailedDeployment, canRedeploy, deploymentHref, elapsed, errorOf, releaseTag, rowsOf, statusOf, typeOf, versionOf, when } from "./job-state";
 import { summarize } from "./run-alert";
 import { runSignature } from "./poll";
 import { RolloutPanel, type RolloutView } from "./rollout-panel";
@@ -107,7 +107,7 @@ function Results({ rows }: { rows: DeployResult[] }) {
   );
 }
 
-export function DeploymentView({ job, base, projectId, appId, registryId, canDeploy, rollouts = [], failed = [], children }: { job: JobRow; base: string; projectId: string; appId: string; registryId: string; canDeploy: boolean; rollouts?: RolloutView[]; failed?: FailedDeployment[]; children?: ReactNode }) {
+export function DeploymentView({ job, base, projectId, appId, registryId, canDeploy, rollouts = [], failed = [], approval, children }: { job: JobRow; base: string; projectId: string; appId: string; registryId: string; canDeploy: boolean; rollouts?: RolloutView[]; failed?: FailedDeployment[]; approval?: ReactNode; children?: ReactNode }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -131,11 +131,12 @@ export function DeploymentView({ job, base, projectId, appId, registryId, canDep
       setError(null);
       const r = await startDeploy(projectId, registryId, job.stage ?? "", !!job.dry_run, job.version ?? version ?? "");
       if (!r.ok) { setError(r.error); return; }
-      router.push(`${base}/deployments${"job" in r.data ? `/${encodeURIComponent(r.data.job)}` : ""}`);
+      router.push("job" in r.data ? deploymentHref(base, r.data.job, r.data.approval) : `${base}/deployments`);
     });
 
   return (
     <div className="space-y-4">
+      {approval}
       <Panel>
         <PanelHeader
           title={<>{kind} <span className="font-mono font-normal text-secondary">{job.id.slice(0, 8)}</span><Badge tone={status.tone}>{status.label}</Badge></>}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { JobRow } from "@/lib/v1";
-import { canRedeploy, deploymentHref, elapsed, listedStatus, releaseTag, statusOf, versionOf } from "./job-state";
+import { approvalOf, canRedeploy, deploymentHref, elapsed, listedStatus, releaseTag, statusOf, versionOf } from "./job-state";
 
 const job = (over: Partial<JobRow>): JobRow => ({ id: "j1", kind: "deploy", status: "done", attempts: 1, created_at: "2026-11-27T03:00:00Z", updated_at: "2026-11-27T03:01:00Z", ...over }) as JobRow;
 
@@ -47,5 +47,13 @@ describe("elapsed", () => {
 
   it("shows a dash for a job that has not run", () => {
     expect(elapsed(job({ status: "queued" }), now)).toBe("—");
+  });
+
+  it("carries the approval a deploy waits for into its page", () => {
+    expect(deploymentHref("/projects/p/apps/a", "j1", "r 1")).toBe("/projects/p/apps/a/deployments/j1?approval=r%201");
+    expect(deploymentHref("/projects/p/apps/a", "j1")).toBe("/projects/p/apps/a/deployments/j1");
+    expect(approvalOf(job({}), "r1")).toBe("r1");
+    expect(approvalOf(job({ result: { strategy: "recreate", approval: "r2" } }))).toBe("r2");
+    expect(approvalOf(job({ result: [{ ok: true, target: "prod" }] }))).toBeNull();
   });
 });
