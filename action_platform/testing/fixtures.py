@@ -56,7 +56,7 @@ class MemoryKeyring(KeyringBackend):
 
 
 class TempCase(unittest.TestCase):
-    """A fresh temporary directory in `self.tmp_path` and an isolated copy of the environment per test."""
+    """A fresh temporary directory in `self.tmp_path` and an isolated copy of the environment per test, logged in nowhere."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -66,6 +66,13 @@ class TempCase(unittest.TestCase):
         env = mock.patch.dict(os.environ)
         env.start()
         self.addCleanup(env.stop)
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        self.setenv("AP_HOME", home.name)
+
+        for name in ("AP_SERVER", "AP_TOKEN", "AP_SCOPE", "AP_PROFILE"):
+            self.delenv(name)
+
         self.keyring = MemoryKeyring()
         self.use_keyring(self.keyring)
         self.setenv("GIT_AUTHOR_NAME", "t")
