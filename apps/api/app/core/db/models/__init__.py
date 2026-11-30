@@ -13,6 +13,7 @@ from app.core.db.models.base import KEY, SHORT, Base, now
 from app.core.db.models.ci import CiHost, CiRun
 from app.core.db.models.configuration import AppConfig, AppSnapshot, ChangeRun
 from app.core.db.models.deployments import (
+    AwsLegacyPrefix,
     Deployment,
     DeploymentEvent,
     DeploymentStep,
@@ -77,6 +78,7 @@ __all__ = [
     "AppConfig",
     "AppProtection",
     "AppSnapshot",
+    "AwsLegacyPrefix",
     "BackMerge",
     "Base",
     "ChangeRun",

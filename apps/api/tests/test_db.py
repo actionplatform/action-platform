@@ -118,6 +118,65 @@ class DatabaseTest(TempCase):
         self.assertNotIn("ix_job_claim", job)
         self.assertEqual(db.current_revision(), db.head_revision())
 
+    def test_scopes_shipped_to_aws_keep_the_prefix_their_resources_carry(self):
+        from alembic import command
+        from sqlalchemy.orm import Session
+
+        from app.core.db import Database
+        from app.core.db.models import (
+            App,
+            AwsLegacyPrefix,
+            Deployment,
+            Organization,
+            Project,
+        )
+
+        db = Database(self.url())
+        command.upgrade(db.config(), "0053")
+
+        def shipped(id: str, kind: str, stage: str | None, status: str) -> Deployment:
+            return Deployment(
+                id=id,
+                app_id="a1",
+                target=id,
+                kind=kind,
+                stage=stage,
+                version="1.0.0",
+                status=status,
+                executor="platform",
+                external_ref=id,
+            )
+
+        with Session(db.engine) as s:
+            s.add(Organization(id="o1", name="Acme", slug="acme"))
+            s.add(Project(id="p1", organization_id="o1", name="Web", slug="web"))
+            s.add(App(id="a1", project_id="p1", registry_id="r1", name="demo"))
+            s.flush()
+            s.add_all(
+                [
+                    shipped("d1", "aws/lambda", "prod", "success"),
+                    shipped("d2", "aws/amplify", "prod", "verified"),
+                    shipped("d3", "aws/amplify", "dev", "unverified"),
+                    shipped("d4", "aws/lambda", "test", "failure"),
+                    shipped("d5", "dokploy", "staging", "success"),
+                    shipped("d6", "aws/lambda", None, "success"),
+                ]
+            )
+            s.commit()
+
+        command.upgrade(db.config(), "head")
+
+        with Session(db.engine) as s:
+            found = {
+                (row.app_id, row.stage, row.prefix)
+                for row in s.scalars(select(AwsLegacyPrefix))
+            }
+
+        self.assertEqual(
+            found,
+            {("a1", "prod", "ap-acme-web-demo"), ("a1", "dev", "ap-acme-web-demo")},
+        )
+
     def test_web_created_schema_is_adopted_not_recreated(self):
         from app.core.db import Base, Database
         from app.core.db.models import (
