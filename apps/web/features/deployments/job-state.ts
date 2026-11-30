@@ -57,13 +57,12 @@ export function deploymentHref(base: string, id: string, approval: string | null
 
 export function approvalOf(job: JobRow, asked: string | string[] | undefined = undefined): string | null {
   const given = Array.isArray(asked) ? asked[0] : asked;
-  if (given) return given;
   const result = job.result;
   if (result && typeof result === "object" && !Array.isArray(result)) {
     const found = (result as { approval?: unknown }).approval;
     if (typeof found === "string" && found) return found;
   }
-  return null;
+  return given || null;
 }
 
 export function releaseTag(version: string): string {

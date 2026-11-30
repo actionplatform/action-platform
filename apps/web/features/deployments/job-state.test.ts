@@ -55,5 +55,6 @@ describe("elapsed", () => {
     expect(approvalOf(job({}), "r1")).toBe("r1");
     expect(approvalOf(job({ result: { strategy: "recreate", approval: "r2" } }))).toBe("r2");
     expect(approvalOf(job({ result: [{ ok: true, target: "prod" }] }))).toBeNull();
+    expect(approvalOf(job({ result: { approval: "r2" } }), "r9")).toBe("r2");
   });
 });
