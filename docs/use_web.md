@@ -358,11 +358,13 @@ Two tabs: **General** and **Git rules**.
 
 ### General
 
-The organization's name, slug and your role, the commit identity and the delete card.
+The organization's name, slug and your role, the commit identity, the leave card and the delete card.
 
 **Time zone**: the zone freeze windows and the Calendar are read in (`UTC` until set; owners and admins change it). Freezes keep their wall-clock hours when it changes.
 
 Name and email the platform commits with on its clone (releases, configuration), chosen in Setup and editable here. Stored per organization; every commit the platform makes carries it.
+
+**Leave organization**, for every member: the button asks for a confirmation in place, then takes you out of the organization and its teams and opens the projects of your next organization, or the page to create one when none is left. The last owner cannot leave (the button is disabled and says so); make someone else an owner first.
 
 At the bottom of Settings → General, an **owner** can delete the organization: type its slug, choose whether the repositories on the code hosts go too and whether the deploy stacks are torn down first (a job on the worker; the organization leaves when every stack is gone), confirm. Projects, apps, members, teams, invitations, connected hosts, CI servers, template sources, plugin options, tokens and history go with it; sessions pointing at it move to your next organization. `DELETE /api/v1/organizations/{id}?confirm=<slug>&repositories&cloud` is the API.
 

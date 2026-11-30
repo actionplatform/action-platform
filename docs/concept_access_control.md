@@ -60,6 +60,7 @@ Jobs and their logs follow the project of the job's app (or project): the job ex
 | create, rename and delete teams | `org.manage`: owner, admin |
 | add, remove and change the role of a team's members | `team.manage`: owner, admin, or a `maintainer` of that team; the token needs the `admin` scope and must not be limited to a project or app |
 | members, invitations, `PATCH members/{user}` (organization role), removing a member | `org.manage`: owner, admin (only an owner gives, takes or removes `owner`) |
+| leave the organization (`POST /organization/leave`): their team seats in it go too, and their tokens stop reaching it since roles are read on every request | the member themself, any role, except the last owner; a token must be able to write and not be limited to a project or app |
 | create a project | `project.manage`; see below |
 | give a project to another team | `project.manage` on the project and, on the target team, a maintainer (an owner or admin may pick any team); clearing the team takes `org.manage` |
 | delete a project, add and remove apps | `project.manage` on the project |
