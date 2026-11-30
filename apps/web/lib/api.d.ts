@@ -4464,6 +4464,8 @@ export interface components {
             updated_at: string | null;
             updated_by: string | null;
             can_edit: boolean;
+            organization?: components["schemas"]["PolicyFloor"] | null;
+            ineffective: string[];
         };
         ApprovalPoliciesChange: {
             rules?: components["schemas"]["ApprovalRules"] | null;
@@ -5222,6 +5224,14 @@ export interface components {
         FixPullRequest: {
             number: number;
             url: string;
+        };
+        FloorAction: {
+            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
+            enabled: boolean;
+            required: number;
+            roles: ("maintainer" | "deployer" | "developer")[];
+            member_ids: string[];
+            expires_hours: number | null;
         };
         ForgotPasswordRequest: {
             email: string;
@@ -6231,6 +6241,10 @@ export interface components {
             member_ids: string[];
             expires_hours?: number | null;
         };
+        PolicyFloor: {
+            rules: components["schemas"]["ApprovalRules"];
+            actions: components["schemas"]["FloorAction"][];
+        };
         PreviewPerson: {
             user_id: string;
             name: string;
@@ -6242,7 +6256,7 @@ export interface components {
             members: components["schemas"]["PreviewPerson"][];
         };
         PreviewWarning: {
-            code: "no_approver" | "empty_role" | "not_in_team" | "required_exceeds" | "escalated" | "no_people";
+            code: "no_approver" | "empty_role" | "not_in_team" | "required_exceeds" | "escalated" | "no_people" | "outside_organization";
             message: string;
             role?: string | null;
         };

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from app.modules.governance.services.approvals.catalog import APPROVER_ROLES
 
@@ -19,10 +19,13 @@ class Person:
 
 @dataclass(frozen=True)
 class Rule:
+    """One action of a policy; `within` is the organization's row a project's override hardens, whose approvers bound its own."""
+
     enabled: bool
     required: int
     roles: tuple[str, ...]
     member_ids: tuple[str, ...]
+    within: Rule | None = None
 
 
 @dataclass(frozen=True)
@@ -81,9 +84,12 @@ def resolve(
     roster: list[Person],
     admins: list[Person],
 ) -> Resolution:
-    """The approvers of `rule` on a project owned by `team` (its `roster`, each with their team role); a project with no team escalates to the organization's `admins`. A role with nobody in it escalates nowhere."""
+    """The approvers of `rule` on a project owned by `team` (its `roster`, each with their team role); a project with no team escalates to the organization's `admins`. A role with nobody in it escalates nowhere. With `within`, only the approvers the organization's row also resolves to remain."""
     if team is None:
         return _escalated(rule, admins)
+
+    if rule.within is not None:
+        return _bounded(rule, rule.within, team, roster, admins)
 
     warnings: list[Warning] = []
     rules: dict[str, list[str]] = {}
@@ -138,6 +144,25 @@ def resolve(
     ]
 
     return Resolution(found, False, warnings + _short(rule, len(found)))
+
+
+def _bounded(
+    rule: Rule, within: Rule, team: str, roster: list[Person], admins: list[Person]
+) -> Resolution:
+    own = resolve(replace(rule, within=None), team, roster, admins)
+    allowed = set(resolve(within, team, roster, admins).ids)
+    kept = [a for a in own.approvers if a.user_id in allowed]
+    warnings = [w for w in own.warnings if w.code != "required_exceeds"]
+
+    if len(kept) < len(own.approvers):
+        warnings.append(
+            Warning(
+                "outside_organization",
+                "An approver the project names is not one the organization's policy resolves to: they add no approver.",
+            )
+        )
+
+    return Resolution(kept, False, warnings + _short(rule, len(kept)))
 
 
 def _escalated(rule: Rule, admins: list[Person]) -> Resolution:

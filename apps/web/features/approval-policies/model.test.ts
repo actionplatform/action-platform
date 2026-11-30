@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { policyOf, previewOf } from "./fixtures";
-import { type ProjectResolution, type Resolution, type RuleDraft, addApprover, approverOptions, changeOf, changedActions, clampRequired, draftOf, expiryText, followers, groupResolutions, isDirty, resolutions, resolve, soleText, sourceText } from "./model";
+import { type ProjectResolution, type Resolution, type RuleDraft, addApprover, approverOptions, floorOf, ineffectiveText, locks, changeOf, changedActions, clampRequired, draftOf, expiryText, followers, groupResolutions, isDirty, resolutions, resolve, soleText, sourceText } from "./model";
 
 const team = previewOf().team!;
 const escalation = previewOf().escalation;
@@ -127,7 +127,7 @@ describe("labels", () => {
   it("says where the policy comes from", () => {
     expect(sourceText({ project_id: null, source: "default" }, null)).toBe("Nothing saved yet: no action waits for an approval.");
     expect(sourceText({ project_id: "p1", source: "organization" }, "core")).toBe("core follows the organization's policy. Saving here gives it its own.");
-    expect(sourceText({ project_id: "p1", source: "project" }, "core")).toBe("core keeps its own policy, in place of the organization's.");
+    expect(sourceText({ project_id: "p1", source: "project" }, "core")).toBe("core keeps its own policy, which can only make the organization's stricter.");
   });
 
   it("states how long a request stays open", () => {
@@ -194,5 +194,34 @@ describe("grouping the projects a rule resolves to", () => {
     expect(groups[1].sole).toBeNull();
     const escalated = resolve(rule(), null, [{ user_id: "u9", name: "Olga", role: "owner" }], true);
     expect(groupResolutions([at("d", escalated)])[0].sole).toBeNull();
+  });
+});
+
+describe("an override over the organization's policy", () => {
+  const floor = { action: "release" as const, enabled: true, required: 2, roles: ["maintainer" as const, "deployer" as const], member_ids: [], expires_hours: 12 };
+  const policy = policyOf({ project_id: "p1", organization: { rules: { email_approvers: true, no_self_approval: false }, actions: [floor] } });
+
+  it("finds the organization's row and locks what would relax it", () => {
+    expect(floorOf(policy, "release")).toEqual(floor);
+    expect(floorOf(policy, "merge")).toBeNull();
+    expect(floorOf(policyOf(), "release")).toBeNull();
+    expect(locks(floorOf(policy, "release"))).toEqual({ enabled: true, minRequired: 2 });
+    expect(locks(null)).toEqual({ enabled: false, minRequired: 1 });
+  });
+
+  it("offers only the approvers the organization's row resolves to", () => {
+    const options = approverOptions(rule({ roles: [] }), [{ user_id: "u1", name: "Fernando" }, { user_id: "u2", name: "Ana" }, { user_id: "u5", name: "Dora" }], floor, team);
+    expect(options.map((o) => o.value)).toEqual(["role:maintainer", "role:deployer", "member:u1", "member:u2"]);
+  });
+
+  it("resolves to the approvers both rows reach and warns about the rest", () => {
+    const r = resolve(rule({ roles: ["maintainer"], member_ids: ["u2"] }), team, escalation, true, { ...floor, roles: ["maintainer"] });
+    expect(r.approvers.map((a) => a.user_id)).toEqual(["u1"]);
+    expect(r.warnings.map((w) => w.code)).toContain("outside_organization");
+  });
+
+  it("names the saved fields the organization's policy overrides", () => {
+    expect(ineffectiveText([])).toBeNull();
+    expect(ineffectiveText(["release.enabled", "rules.no_self_approval"])).toBe("Set by the organization policy, so not applied here: release.enabled, rules.no_self_approval.");
   });
 });

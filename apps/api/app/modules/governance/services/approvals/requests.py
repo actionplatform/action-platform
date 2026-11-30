@@ -250,7 +250,7 @@ class ApprovalRequests:
         rule = policy.rule(need.action)
         found = service.resolve(project, rule)
         hours = expires_hours(
-            need.action, need.criticality, policy.expires_hours(need.action)
+            need.action, need.criticality, *policy.expiries(need.action)
         )
         kind = BY_ID[need.action].kind
         live = store.live_version(app.id, stage)
@@ -340,7 +340,7 @@ class ApprovalRequests:
                     "expires_at": now()
                     + timedelta(
                         hours=expires_hours(
-                            held.action, None, policy.expires_hours(held.action)
+                            held.action, None, *policy.expiries(held.action)
                         )
                     ),
                     "opened_at": now() if opened else None,

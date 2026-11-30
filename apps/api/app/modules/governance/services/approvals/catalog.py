@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from action_platform.core.scopes import CRITICALITIES
+
 APPROVER_ROLES = ("maintainer", "deployer", "developer")
 MAX_REQUIRED = 3
 MAX_EXPIRES_HOURS = 24 * 30
@@ -105,12 +107,28 @@ def deploy_action(criticality: str, rollback: bool = False) -> str:
     return "deploy_test_low"
 
 
-def expires_hours(action: str, criticality: str | None, chosen: int | None) -> int:
-    """How long a request stays open: the policy's choice, else 24 h on a critical or high scope and the action's default otherwise."""
-    if chosen:
-        return chosen
+def criticalities_of(action: str) -> tuple[str | None, ...]:
+    """The scope criticalities a request for `action` can carry: the deploy rows each cover theirs, a rollback any, the other actions none."""
+    found = {
+        "deploy_critical": ("critical",),
+        "deploy_high_medium": ("high", "medium"),
+        "deploy_test_low": ("test", "low"),
+        "rollback": CRITICALITIES,
+    }
 
+    return found.get(action, (None,))
+
+
+def default_hours(action: str, criticality: str | None) -> int:
+    """24 h on a critical or high scope for a deploy or rollback, the action's default otherwise."""
     if BY_ID[action].kind in ("deploy", "rollback") and criticality in SHORT_LIVED:
         return DAY
 
     return BY_ID[action].expires_hours
+
+
+def expires_hours(action: str, criticality: str | None, *chosen: int | None) -> int:
+    """How long a request stays open: the shortest of what each policy layer chose, a layer choosing nothing counting as the default."""
+    default = default_hours(action, criticality)
+
+    return min([c or default for c in chosen] or [default])

@@ -73,7 +73,7 @@ Migration `0061` moved the platform-wide apps there: each was copied to every or
 | create, change, switch on/off and delete an organization-wide [freeze](concept_freezes.md); set the organization's time zone | `org.manage`: owner, admin |
 | the same for a project's freeze | `project.manage` on the project |
 | save the organization's [approval policy](concept_approvals.md) | `org.manage`: owner, admin |
-| save or drop a project's approval policy | `project.manage` on the project |
+| save or drop a project's approval policy, which can only harden the organization's | `project.manage` on the project |
 | approve or reject an approval request | the approvers its policy resolved to when it opened, with a token that may write — see below |
 
 **Creating a project** (`POST /projects`, `team_id`): an owner or admin picks any team or none; a member must name the team that owns it and be its maintainer (`422` without a team, `403` when not a maintainer there). A token limited to one project or app cannot create or reassign projects.

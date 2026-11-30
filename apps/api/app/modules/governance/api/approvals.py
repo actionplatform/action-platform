@@ -48,7 +48,7 @@ def approval_policies(
     service: ApprovalPoliciesDep,
     project: str | None = None,
 ) -> schemas.ApprovalPolicies:
-    """The organization's policy, or with `project` the one that applies to that project: its own override, else the organization's."""
+    """The organization's policy, or with `project` the one that applies to that project: its own override merged with the organization's (the stricter value of each field wins), else the organization's."""
     if project is None:
         return schemas.ApprovalPolicies(
             **service.view(org.id, None), can_edit=_manages_organization(caller, org)
@@ -70,7 +70,7 @@ def save_approval_policies(
     service: ApprovalPoliciesDep,
     project: str | None = None,
 ) -> schemas.ApprovalPolicies:
-    """Save the organization's policy (`org.manage`), or with `project` that project's override (`project.manage` there). New requests follow it; open ones keep the policy they opened with."""
+    """Save the organization's policy (`org.manage`), or with `project` that project's override (`project.manage` there), which can only harden the organization's: 422 naming each field that would relax it. New requests follow it; open ones keep the policy they opened with."""
     if project is None:
         allowed(caller, org, "org.manage")
         target = None

@@ -302,10 +302,10 @@ class PolicyDecidesTest(ApprovalCase):
         self.assertIn("approval", self.deploy("edge").json())
 
     def test_a_project_override_decides_for_its_project(self):
-        self.policy("deploy_high_medium")
-        self.policy("deploy_high_medium", "p1", enabled=False)
+        self.policy("deploy_critical")
+        self.policy("deploy_high_medium", "p1")
 
-        self.assertNotIn("approval", self.deploy().json())
+        self.assertIn("approval", self.deploy().json())
 
     def test_a_dry_run_never_opens_a_request(self):
         from app.modules.governance.models import ApprovalRequest

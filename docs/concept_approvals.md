@@ -8,7 +8,44 @@ The CLI's `deploy`, `rollback` and `release` and the local MCP server's tools of
 
 ## Policies
 
-An organization has one policy; a project may keep its own, which replaces the organization's for that project (`source` says which applies: `project`, `organization`, or `default` when nothing was saved). With nothing saved no action waits, as before approvals existed.
+An organization has one policy; a project may keep its own, which can only make the organization's stricter for that project (`source` says which applies: `project`, `organization`, or `default` when nothing was saved). With nothing saved no action waits, as before approvals existed.
+
+### A project's policy only hardens the organization's
+
+What applies to a project with its own policy is the organization's policy merged with the project's, the stricter value of each field winning. The merge happens every time a policy is read, so a stricter organization policy saved later wins over every stored override, and an override saved before this rule never weakens the organization's.
+
+| Field | Stricter value | `PUT` refuses (`422`) |
+|---|---|---|
+| `enabled` | on in either | off where the organization has it on |
+| `required` | the higher one | fewer than the organization's |
+| `expires_hours` | the shorter one, per scope criticality (empty counts as the action's default: 24 h for a deploy or rollback to a critical or high scope) | longer than the organization's on any criticality |
+| `no_self_approval`, `email_approvers` | on in either | off where the organization has it on |
+| approvers (`roles`, `member_ids`) | the project's approvers that the organization's row also resolves to | a role the organization's row does not name, or a member who is neither named by it nor holds one of its roles in the project's team |
+
+- An action the organization leaves off is the project's to decide: it may hold it with any approvers.
+- An action the organization holds and the project's row leaves off (an override saved before this rule) applies the organization's row as it is.
+- When both hold an action, a request resolves to the people both rows resolve to on the project: the project's approvers, minus anyone the organization's row would not reach. When the two sets do not meet, the action resolves to nobody and its requests stay blocked until they expire (the safer reading: neither policy is widened to make room for the other). The preview warns with `outside_organization`.
+- `PUT /api/v1/approval-policies?project=` answers `422` naming every field that would relax the organization's (`release.required: at least 2 approvals; rules.no_self_approval: …`) and saves nothing. With nothing saved for the organization, its defaults (`no_self_approval` and `email_approvers` on) are what a project hardens.
+- `GET /api/v1/approval-policies?project=` answers what applies (merged), `organization` (the policy it hardens) and `ineffective`: the fields of the stored override that would relax it and so do not apply. The Policies page, on a project, keeps those controls on with **Set by the organization policy**, offers only approvers the organization's row reaches, and lists the ineffective fields.
+
+Overrides already stored are not rewritten: nothing is migrated, the merge makes their relaxing fields ineffective, and dropping or saving the override again clears them. To count the stored overrides that relax their organization's switches, approvals or rules (read only):
+
+```sql
+SELECT count(*) FROM approval_policy_set p
+JOIN approval_policy_set o ON o.organization_id = p.organization_id AND o.project_id IS NULL
+WHERE p.project_id IS NOT NULL AND (
+  (o.no_self_approval AND NOT p.no_self_approval)
+  OR (o.email_approvers AND NOT p.email_approvers)
+  OR EXISTS (
+    SELECT 1 FROM approval_policy op
+    LEFT JOIN approval_policy pp ON pp.set_id = p.id AND pp.action = op.action
+    WHERE op.set_id = o.id AND op.enabled
+      AND (pp.id IS NULL OR NOT pp.enabled OR pp.required < op.required)
+  )
+);
+```
+
+Approvers and expiries depend on the team and the defaults; `ineffective` on each project's policy names those.
 
 | Action | Kind | Held today | Default expiry |
 |---|---|---|---|
@@ -23,7 +60,7 @@ An organization has one policy; a project may keep its own, which replaces the o
 
 Each row: `enabled`, `roles` (`maintainer`, `deployer`, `developer` — never `viewer`), `member_ids` (members of the team that owns the project), `required` approvals (1 to 3), and `expires_hours` (1 to 720, empty for the default). The rules of a policy: `email_approvers` (the approvers get an e-mail when a request opens, and a reminder) and `no_self_approval` (the requester cannot approve their own request, unless they are its only approver).
 
-Saving the organization's policy takes `org.manage`; saving or dropping a project's takes `project.manage` on that project. New requests follow the saved policy; an open request keeps the one it opened with.
+Saving the organization's policy takes `org.manage`; saving or dropping a project's takes `project.manage` on that project, and a project's can only harden the organization's. New requests follow the saved policy; an open request keeps the one it opened with.
 
 ## Who approves
 
