@@ -21,6 +21,13 @@ from action_platform.remote.schemas.ai import (
     AiTaskUsage,
 )
 from action_platform.remote.schemas.ai_fix import AiFixQueued, AiFixRun
+from action_platform.remote.schemas.approvals import (
+    ApprovalApprover,
+    ApprovalCounts,
+    ApprovalDecision,
+    ApprovalRequest,
+    Approvals,
+)
 from action_platform.remote.schemas.apps import (
     AppAdded,
     AppDetail,
@@ -305,4 +312,9 @@ __all__ = [
     "Version",
     "FreezeRow",
     "Freezes",
+    "ApprovalApprover",
+    "ApprovalCounts",
+    "ApprovalDecision",
+    "ApprovalRequest",
+    "Approvals",
 ]

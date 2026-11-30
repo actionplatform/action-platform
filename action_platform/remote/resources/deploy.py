@@ -50,9 +50,12 @@ class DeployAPI(JobsAPI):
                 ),
             )
 
-        return self._followed(
-            self.deploy_later(id, stage, version, target), list[DeployResult], wait
-        )
+        queued = self.deploy_later(id, stage, version, target)
+
+        if queued.approval:
+            return queued
+
+        return self._followed(queued, list[DeployResult], wait)
 
     def deploy_later(
         self,

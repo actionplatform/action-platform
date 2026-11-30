@@ -69,6 +69,8 @@ SINCE: dict[str, str] = {
     "list_ci_hosts": "0.34.0",
     "list_deployments": "0.19.0",
     "list_freezes": "0.63.0",
+    "list_approvals": "0.63.0",
+    "decide_approval": "0.63.0",
     "list_hosts": "0.34.0",
     "list_import_organizations": "0.34.0",
     "list_invitations": "0.34.0",
