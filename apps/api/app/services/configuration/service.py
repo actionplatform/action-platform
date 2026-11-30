@@ -139,8 +139,12 @@ class ConfigurationService:
             raise Invalid(f"unknown service: {name}")
 
         with self._editing(id) as root:
+            file = root / CONFIG_FILE
+            deploy = _deploy_of(_read(file))
             wired.scaffolder().apply_service(repo, service, root, provider=provider)
-            self._remember(id, root, guard=guard)
+            self._remember(
+                id, root, deploy=_deploy_of(_read(file)) != deploy, guard=guard
+            )
 
         return {
             "name": name,
@@ -182,3 +186,7 @@ class ConfigurationService:
 
 def _read(file: Path) -> str | None:
     return file.read_text(encoding="utf-8") if file.exists() else None
+
+
+def _deploy_of(text: str | None) -> dict:
+    return tomllib.loads(text).get("deploy") or {} if text else {}

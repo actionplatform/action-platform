@@ -11,6 +11,7 @@ import tomllib
 
 from action_platform.core.exception import ConfigError
 from action_platform.core.flow.gitflow import STABLE
+from action_platform.core.manifest.manifest import dump_toml
 from action_platform.core.rollout import strategy as strategy_of, validate_safety
 from action_platform.core.scopes import guarded
 from app.core.access.rules import (
@@ -55,11 +56,21 @@ REWRITE_PATH = re.compile(r"^apps/[^/]+/(services|install)$")
 HELD_SETTINGS = "the approval policy holds changes to this app's deploy targets and branch protection, and {what}: change them through Deploy targets or Branch protection, which open the request"
 
 
+def held_tables(config: dict) -> dict:
+    """The deploy targets and branch protection of a configuration, as platform.toml renders them."""
+    return tomllib.loads(
+        dump_toml(
+            {
+                "deploy": config.get("deploy") or {},
+                "protection": (config.get("gitflow") or {}).get("protection") or {},
+            }
+        )
+    )
+
+
 def settings_changed(before: dict, after: dict) -> bool:
     """Whether a configuration changes the deploy targets or branch protection the app settings policy holds."""
-    return (before.get("deploy") or {}) != (after.get("deploy") or {}) or enforce_of(
-        before
-    ) != enforce_of(after)
+    return held_tables(before) != held_tables(after)
 
 
 COMMIT_PATH = re.compile(r"^apps/[^/]+/commit$")
@@ -192,7 +203,7 @@ class Planner:
                 self._settings_held(target, "setting the cloud writes a deploy target")
 
             guard = (
-                self._guard(caller, target)
+                self._guard(caller, target, path.endswith("/services"))
                 if method == "POST" and REWRITE_PATH.match(path)
                 else None
             )
@@ -345,10 +356,12 @@ class Planner:
             guarded_changes(self._guarded_scopes(target.app), before, after),
         )
 
-    def _guard(self, caller: Caller, target: Target) -> ConfigGuard | None:
-        """For a route that rewrites the configuration from the clone: the check its new configuration passes against the stored one, as `PUT …/manifest` does."""
+    def _guard(
+        self, caller: Caller, target: Target, stores: bool = False
+    ) -> ConfigGuard | None:
+        """For a route that rewrites the configuration from the clone: the check its new configuration passes against the stored one, as `PUT …/manifest` does; one that `stores` it straight away also waits for the app settings approval."""
         scopes = self._guarded_scopes(target.app)
-        held = self._holds_settings(target)
+        held = stores and self._holds_settings(target)
 
         if not scopes and not held:
             return None

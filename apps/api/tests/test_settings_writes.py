@@ -52,6 +52,30 @@ class ManifestTest(SettingsWritesCase):
 
         self.assertEqual(res.status_code, 409, res.text)
 
+    def test_protected_branches_through_platform_toml_are_refused_too(self):
+        self.policy("app_settings")
+
+        res = self.write(
+            self.config(gitflow={"protection": {"enforce": True, "branches": ["x"]}})
+        )
+
+        self.assertEqual(res.status_code, 409, res.text)
+
+    def test_the_stored_configuration_written_back_unchanged_goes_through(self):
+        stored = self.config(
+            deploy={
+                "targets": [
+                    {"name": "mock", "kind": "mock", "retries": 2, "env": {"A": "1"}}
+                ]
+            }
+        )
+        self.configs.set(self.registry_id, stored)
+        self.policy("app_settings")
+
+        res = self.write(stored)
+
+        self.assertEqual(res.status_code, 200, res.text)
+
     def test_a_change_to_anything_else_goes_through(self):
         self.policy("app_settings")
 

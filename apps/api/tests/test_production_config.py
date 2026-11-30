@@ -781,3 +781,49 @@ class InstallPermissionsTest(RewritePermissionsCase):
                 self.assertEqual(
                     self.install().status_code, self.expected(role, CONFIGURERS, 201)
                 )
+
+
+class HeldServiceTest(ServicePermissionsTest):
+    def hold(self) -> None:
+        from app.modules.governance.services.approvals import PolicyService
+
+        with self.app.state.db.session() as s:
+            PolicyService(s).save(
+                self.org["id"],
+                None,
+                {"email_approvers": False, "no_self_approval": True},
+                [{"action": "app_settings", "enabled": True, "roles": ["maintainer"]}],
+                None,
+            )
+
+    def test_a_service_that_rewrites_the_targets_waits_for_the_approval(self):
+        self.hold()
+        self.reset()
+        self.as_role("owner")
+        self.written = self.config(target("preview", "dev"))
+
+        res = self.add()
+
+        self.assertEqual(res.status_code, 409, res.text)
+        self.assertIn("Deploy targets", res.text)
+
+    def test_a_service_that_leaves_the_targets_alone_is_added(self):
+        import tomllib
+
+        from action_platform.core.files import CONFIG_FILE
+        from app.repositories.workspace.source import get_registry
+        from app.services.workspace import Workspaces
+
+        self.hold()
+        self.reset()
+        self.as_role("owner")
+
+        with Workspaces(get_registry()).scratch(self.registry_id) as (_, root):
+            before = (root / CONFIG_FILE).read_text(encoding="utf-8")
+
+        self.written = {**tomllib.loads(before), "services": {"cache": {}}}
+
+        res = self.add()
+
+        self.assertEqual(res.status_code, 201, res.text)
+        self.assertEqual(self.stored_workflow(), "live.yml")
