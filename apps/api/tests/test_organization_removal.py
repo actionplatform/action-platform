@@ -4,6 +4,7 @@ import unittest
 
 from sqlalchemy import select
 
+from tests.support import registered_apps
 from tests.test_access import GateCase
 
 try:
@@ -55,12 +56,7 @@ class OrganizationRemovalTest(GateCase):
                 )
             )
 
-        self.assertEqual(
-            self.client.get(
-                "/api/apps", headers={"authorization": "Bearer shared"}
-            ).json(),
-            [],
-        )
+        self.assertEqual(registered_apps(self.app), [])
 
     def test_a_non_owner_is_refused(self):
         from app.core.db.models import Member

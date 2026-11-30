@@ -98,7 +98,7 @@ There is no previous-key fallback: rotating the secret on purpose has the same e
 
 ### `AP_API_TOKEN`
 
-Only the API reads it: requests without a session or a token of their own must present it as `Authorization: Bearer` (your scripts or monitoring, if any). The web app and the workers in the compose files do not send it. No data depends on it.
+Only the API reads it: requests without a session or a token of their own must present it as `Authorization: Bearer` to read the catalog (`/api/matrix`, `/api/gitflow/rules`, `/api/templates/prompt`); no app route accepts it, `/api/apps/*` answers only a caller signed in through `/api/v1`. The web app and the workers in the compose files do not send it. No data depends on it.
 
 ```bash
 openssl rand -hex 32 > secrets/api_token
