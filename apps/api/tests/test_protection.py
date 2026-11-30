@@ -529,6 +529,7 @@ class GithubProtectionTest(GateCase):
         with self.app.state.db.session() as s:
             s.add(
                 OAuthApp(
+                    organization_id=self.org["id"],
                     provider="github",
                     client_id="Iv1.abc",
                     client_secret_encrypted=sealer.seal("secret"),
@@ -823,17 +824,20 @@ class StoredAppKeyTest(GateCase):
 
         with self.app.state.db.session() as s:
             writes = IntegrationsDirectory(s, self.app.state.sealer)
+            org = self.org["id"]
             writes.save_oauth_app(
-                "github", "Iv1.a", "s", None, "ap", app_id="1", private_key="pem"
+                org, "github", "Iv1.a", "s", None, "ap", app_id="1", private_key="pem"
             )
-            self.assertNotEqual(s.get(OAuthApp, "github").private_key_encrypted, "pem")
-            self.assertEqual(writes.app_key("github").private_key, "pem")
+            self.assertNotEqual(
+                s.get(OAuthApp, (org, "github")).private_key_encrypted, "pem"
+            )
+            self.assertEqual(writes.app_key(org, "github").private_key, "pem")
 
-            writes.save_oauth_app("github", "Iv1.a", "s2", None)
-            self.assertEqual(writes.app_key("github").app_id, "1")
+            writes.save_oauth_app(org, "github", "Iv1.a", "s2", None)
+            self.assertEqual(writes.app_key(org, "github").app_id, "1")
 
-            writes.save_oauth_app("github", "Iv1.other", "s3", None)
-            self.assertIsNone(writes.app_key("github"))
+            writes.save_oauth_app(org, "github", "Iv1.other", "s3", None)
+            self.assertIsNone(writes.app_key(org, "github"))
 
 
 if __name__ == "__main__":

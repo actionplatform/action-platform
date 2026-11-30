@@ -25,7 +25,7 @@ class FakeWrites:
         self.usernames = []
         self.saved = []
 
-    def oauth_app(self, provider):
+    def oauth_app(self, organization_id, provider):
         return self.app
 
     def connect_oauth_host(self, *args, username=None):
@@ -93,13 +93,15 @@ class CreateGithubAppTest(unittest.TestCase):
             },
         ):
             self.assertEqual(
-                HostConnector(writes, host_providers()).create_github_app("c"), "ap"
+                HostConnector(writes, host_providers()).create_github_app("o1", "c"),
+                "ap",
             )
 
         self.assertEqual(
             writes.saved,
             [
                 (
+                    "o1",
                     "github",
                     "i",
                     "s",
@@ -123,7 +125,7 @@ class CreateGithubAppTest(unittest.TestCase):
             ),
             self.assertRaisesRegex(HostConnectError, "creation failed"),
         ):
-            HostConnector(writes, host_providers()).create_github_app("c")
+            HostConnector(writes, host_providers()).create_github_app("o1", "c")
 
         self.assertEqual(writes.saved, [])
 
