@@ -146,7 +146,6 @@ source_modules =
     app.services
 forbidden_modules =
     sqlalchemy
-ignore_imports =
 allow_indirect_imports = True
 
 [importlinter:contract:api-no-persistence]
