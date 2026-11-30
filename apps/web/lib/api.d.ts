@@ -3007,6 +3007,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approvals/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["approval_counts_api_v1_approvals_counts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approvals/{request_id}": {
         parameters: {
             query?: never;
@@ -4383,6 +4399,10 @@ export interface components {
         ApprovalDecisionRequest: {
             note?: string | null;
         };
+        ApprovalHeld: {
+            approval: string;
+            message: string;
+        };
         ApprovalList: {
             items: components["schemas"]["ApprovalRequestView"][];
             counts: components["schemas"]["ApprovalCounts"];
@@ -4410,12 +4430,13 @@ export interface components {
             action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
             title: string;
             status: "pending" | "approved" | "rejected" | "expired" | "cancelled";
-            project: components["schemas"]["Named"];
+            project: components["schemas"]["Named"] | null;
             team: components["schemas"]["Named"] | null;
             app: components["schemas"]["Named"] | null;
             scope: string | null;
             criticality: string | null;
             version: string | null;
+            job_id?: string | null;
             requested_by: components["schemas"]["RequestPerson"] | null;
             requested_via: string | null;
             agent: boolean;
@@ -8036,6 +8057,14 @@ export interface operations {
                     "application/json": components["schemas"]["Ok"];
                 };
             };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8072,6 +8101,14 @@ export interface operations {
                     "application/json": components["schemas"]["Ok"];
                 };
             };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -8096,6 +8133,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -9928,6 +9973,14 @@ export interface operations {
                     "application/json": components["schemas"]["Ok"];
                 };
             };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11565,6 +11618,14 @@ export interface operations {
                     "application/json": components["schemas"]["Scopes"];
                 };
             };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11602,6 +11663,14 @@ export interface operations {
                     "application/json": components["schemas"]["Scopes"];
                 };
             };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11627,6 +11696,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -11699,6 +11776,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeployTargetList"];
+                };
+            };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
                 };
             };
             422: {
@@ -11807,6 +11892,14 @@ export interface operations {
                     "application/json": components["schemas"]["DeployTargetList"];
                 };
             };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -11832,6 +11925,14 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -13946,6 +14047,14 @@ export interface operations {
                     "application/json": components["schemas"]["Protection"];
                 };
             };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -14355,6 +14464,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApprovalList"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approval_counts_api_v1_approvals_counts_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalCounts"];
                 };
             };
             422: {

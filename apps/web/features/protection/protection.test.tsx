@@ -103,6 +103,16 @@ describe("ProtectionPanel", () => {
     expect(screen.getByRole("radio", { name: "Off" })).toHaveAttribute("aria-checked", "true");
   });
 
+  it("keeps the setting and links the request when the change waits for an approval", async () => {
+    setProtection.mockResolvedValue({ ok: true, held: { approval: "r8", message: "waiting for approval: r8" } });
+    render(<ProtectionPanel projectId="p" appId="a" initial={protection()} canEdit canDisable />);
+    fireEvent.click(screen.getByRole("radio", { name: "Off" }));
+    const notice = await screen.findByRole("status", { name: "Waiting for approval" });
+    expect(notice.querySelector("a")).toHaveAttribute("href", "/approvals/r8");
+    expect(screen.getByRole("radio", { name: "On" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByText(/no longer enforced/)).toBeNull();
+  });
+
   it("offers the action that removes the reason, never a token field", () => {
     const failed = { ...protection().state!, active: false, error: "the GitHub App ap-acme is not installed on acme/demo", fix: { label: "Install ap-acme", url: "https://github.com/apps/ap-acme/installations/new" } };
     render(<ProtectionPanel projectId="p" appId="a" initial={protection({ state: failed })} canEdit canDisable />);

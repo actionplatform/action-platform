@@ -46,7 +46,7 @@ export function ApprovalDetail({ approval, now = Date.now() }: { approval: Appro
               <p className="text-sm text-secondary">{kindEffect(approval.kind)}</p>
             </div>
             <dl className="grid grid-cols-[minmax(96px,140px)_minmax(0,1fr)] gap-x-4 gap-y-2.5 text-sm">
-              <Row label="Project">{approval.project.name}{approval.team ? <span className="text-secondary">, team {approval.team.name}</span> : <span className="text-secondary">, no team</span>}</Row>
+              {approval.project ? <Row label="Project">{approval.project.name}{approval.team ? <span className="text-secondary">, team {approval.team.name}</span> : <span className="text-secondary">, no team</span>}</Row> : <Row label="Team">{approval.team?.name ?? "None"}</Row>}
               {approval.app && <Row label="App">{approval.app.name}</Row>}
               {approval.scope && <Row label="Scope"><span className="font-mono">{approval.scope}</span>{approval.criticality && <span className="text-secondary">, {approval.criticality}</span>}</Row>}
               {approval.version && <Row label="Version"><span className="font-mono">{approval.version}</span></Row>}

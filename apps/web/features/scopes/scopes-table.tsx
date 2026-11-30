@@ -6,9 +6,11 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Cell, DataTable } from "@/components/ui/data-table";
 import { ConfirmDialog } from "@/components/ui/dialog";
+import { HeldNotice } from "@/components/ui/held-notice";
 import { Menu } from "@/components/ui/menu";
 import { usePaged } from "@/lib/use-paged";
 import { ACCEPTS, type Criticality, type Scope } from "@/lib/scope-kinds";
+import type { Held } from "@/lib/types";
 import { CriticalityBadge } from "./criticality-badge";
 import { deleteScope } from "./actions";
 
@@ -17,15 +19,17 @@ export function ScopesTable({ scopes, projectId, appId, canEdit, canManage, newH
   const page = usePaged(scopes);
   const [removing, setRemoving] = useState<Scope | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [held, setHeld] = useState<Held | null>(null);
   const [pending, start] = useTransition();
 
   const actions = (s: Scope) => [
     ...(canEdit ? [{ label: "Edit", onSelect: () => router.push(`${newHref?.replace(/\/new$/, "") ?? ""}/${encodeURIComponent(s.name)}`) }] : []),
-    ...(canManage ? [{ label: "Delete", onSelect: () => { setError(null); setRemoving(s); } }] : []),
+    ...(canManage ? [{ label: "Delete", onSelect: () => { setError(null); setHeld(null); setRemoving(s); } }] : []),
   ];
 
   return (
     <>
+      {held && <HeldNotice held={held} className="mb-4" />}
       <DataTable
         title="Scopes"
         description="Where this app's releases are deployed. Criticality decides which releases a scope accepts."
@@ -56,6 +60,7 @@ export function ScopesTable({ scopes, projectId, appId, canEdit, canManage, newH
           if (!removing) return;
           const r = await deleteScope(projectId, appId, removing.name);
           if (!r.ok) { setError(r.error); return; }
+          if ("held" in r) setHeld(r.held);
           setRemoving(null);
           router.refresh();
         })}

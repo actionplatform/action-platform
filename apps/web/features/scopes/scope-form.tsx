@@ -4,11 +4,13 @@ import { Save, Target } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { ActionField, ActionFields, ActionForm } from "@/components/ui/action-form";
+import { HeldNotice } from "@/components/ui/held-notice";
 import { Hint } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { SegmentedControl } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { ACCEPTS, CRITICALITY, type Criticality, type Scope, type Scopes } from "@/lib/scope-kinds";
+import type { Held } from "@/lib/types";
 import { RunAlert, summarize } from "@/features/deployments";
 import { CriticalityBadge } from "./criticality-badge";
 import { createScope, updateScope } from "./actions";
@@ -30,6 +32,7 @@ export function ScopeForm({ projectId, appId, base, vocabulary, scope = null, ca
   const [kind, setKind] = useState(scope?.kind ?? vocabulary.default_kind);
   const [criticality, setCriticality] = useState<Criticality>((scope?.criticality as Criticality) ?? "low");
   const [error, setError] = useState<string | null>(null);
+  const [held, setHeld] = useState<Held | null>(null);
   const [pending, start] = useTransition();
 
   const validName = SLUG.test(name.trim());
@@ -38,9 +41,11 @@ export function ScopeForm({ projectId, appId, base, vocabulary, scope = null, ca
 
   const save = () => start(async () => {
     setError(null);
+    setHeld(null);
     const body = { name: name.trim(), kind, criticality };
     const r = editing ? await updateScope(projectId, appId, scope!.name, body) : await createScope(projectId, appId, body);
     if (!r.ok) { setError(r.error); return; }
+    if ("held" in r) { setHeld(r.held); return; }
     router.push(`${base}/scopes`);
     router.refresh();
   });
@@ -51,7 +56,7 @@ export function ScopeForm({ projectId, appId, base, vocabulary, scope = null, ca
       primary={{ label: editing ? "Save scope" : "Create scope", icon: editing ? Save : Target, onClick: save, disabled: !!blocker, busy: pending, busyLabel: "Saving…" }}
       blocker={error ? null : blocker}
       summary={[{ label: "Name", value: name || "—" }, { label: "Kind", value: kind }, { label: "Criticality", value: meta.label }, { label: "Accepts", value: ACCEPTS[criticality].join(", ") }]}
-      alerts={error ? <RunAlert tone="danger" title="Could not save the scope" summary={summarize(error)} log={error} /> : undefined}
+      alerts={error ? <RunAlert tone="danger" title="Could not save the scope" summary={summarize(error)} log={error} /> : held ? <HeldNotice held={held} /> : undefined}
     >
       <ActionFields>
         <ActionField label="Name" hint={<Hint text="Unique within the app: dev, staging, prod-eu, nightly-jobs. The plugin sees it as the stage — aws/lambda names the stack <prefix>-<name>." />}>
