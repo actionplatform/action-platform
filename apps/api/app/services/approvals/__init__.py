@@ -20,6 +20,7 @@ from app.services.approvals.requests import (
     PENDING,
     STATUSES,
     ApprovalRequests,
+    Held,
     Requester,
     Requirement,
 )
@@ -47,6 +48,7 @@ __all__ = [
     "PENDING",
     "STATUSES",
     "ApprovalRequests",
+    "Held",
     "Requester",
     "Requirement",
     "Approver",

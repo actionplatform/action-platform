@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
@@ -221,8 +222,8 @@ class RequestStore:
     def app(self, app_id: str | None) -> App | None:
         return self.db.get(App, app_id) if app_id else None
 
-    def project(self, project_id: str) -> Project | None:
-        return self.db.get(Project, project_id)
+    def project(self, project_id: str | None) -> Project | None:
+        return self.db.get(Project, project_id) if project_id else None
 
     def user(self, user_id: str | None) -> User | None:
         return self.db.get(User, user_id) if user_id else None
@@ -279,6 +280,21 @@ class RequestStore:
                 ReleaseReadiness.stage == stage,
             )
         )
+
+    def branch_sha(self, registry_id: str, branch: str, since: datetime) -> str | None:
+        """The short sha the app's snapshot saw at the tip of `branch`, when it was taken after `since`."""
+        row = self.db.get(AppSnapshot, registry_id)
+
+        if row is None or row.taken_at < since:
+            return None
+
+        branches = loads(row.data, {}).get("branches")
+
+        for found in branches if isinstance(branches, list) else []:
+            if isinstance(found, dict) and found.get("name") == branch:
+                return str(found.get("sha") or "") or None
+
+        return None
 
     def head(self, registry_id: str) -> str | None:
         """The newest commit of the app's branch, as its last snapshot saw it."""

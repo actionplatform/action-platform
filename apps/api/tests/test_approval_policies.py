@@ -193,7 +193,13 @@ class ReadTest(PolicyCase):
         enforced = {a["action"] for a in body["actions"] if a["enforced"]}
         self.assertEqual(
             enforced,
-            {"deploy_critical", "deploy_high_medium", "deploy_test_low", "rollback"},
+            {
+                "deploy_critical",
+                "deploy_high_medium",
+                "deploy_test_low",
+                "rollback",
+                "release",
+            },
         )
         self.assertEqual(
             body["rules"], {"email_approvers": True, "no_self_approval": True}
