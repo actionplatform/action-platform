@@ -27,7 +27,7 @@ A person has an **organization role** (`owner`, `admin` or `member`) and, in eac
 |---|---|---|
 | `org.manage` | members, invitations, creating, renaming and deleting teams, source hosts, commit identity, settings, plugin options, imports, [service access](concept_service_access.md) | the organization role: `owner`, `admin` |
 | `team.manage` | a team's members and their team role | the organization role (`owner`, `admin`), or the role in that team (`maintainer`) |
-| `project.manage` | create and delete projects, add and remove apps, install the platform files | the role on the project: `owner`, `admin`, `maintainer` |
+| `project.manage` | create and delete projects, add and remove apps, install the platform files, turn an app's branch protection off | the role on the project: `owner`, `admin`, `maintainer` |
 | `app.release` | create releases and deploy them, merge pull requests | the role on the project: `owner`, `admin`, `maintainer`, `deployer` |
 | `app.configure` | edit `platform.toml`, deploy target and services, commit the changes | the role on the project: the above, plus `developer` |
 | `app.flow` | start branches, check out, push, open pull requests | the role on the project: the above, plus `developer` |
