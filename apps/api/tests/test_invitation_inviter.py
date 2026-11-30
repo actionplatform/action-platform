@@ -201,3 +201,62 @@ class InviterPowerTest(RoleCase):
         id = self.invite_new("erin@example.com")
 
         self.assertEqual(self.sign_up("erin@example.com", id).status_code, 201)
+
+    def dan(self) -> str:
+        """The session of Dan, a second admin of Acme."""
+        from app.core.db.models import User
+
+        added = self.client.post(
+            "/api/auth/members",
+            json={
+                "organization_id": self.org["id"],
+                "name": "Dan",
+                "email": "dan@example.com",
+                "password": "password1",
+                "role": "admin",
+            },
+            headers=self.h(),
+        )
+        assert added.status_code == 201, added.text
+
+        with self.app.state.db.session() as s:
+            s.query(User).filter_by(email="dan@example.com").update(
+                {"must_change_password": False}
+            )
+
+        return self.client.post(
+            "/api/auth/sign-in",
+            json={"email": "dan@example.com", "password": "password1"},
+        ).json()["session"]["token"]
+
+    def test_inviting_again_reissues_a_dead_invitation_under_the_new_inviter(self):
+        dan = self.dan()
+        id = self.invite("admin")
+        self.as_role("developer")
+        self.assertEqual(self.accept(id).status_code, 400)
+
+        again = self.client.post(
+            "/api/v1/invitations",
+            json={"email": "carol@example.com", "role": "admin"},
+            headers=self.h(dan),
+        )
+
+        self.assertEqual(again.status_code, 201, again.text)
+        self.assertEqual((again.json()["id"], again.json()["inviter"]), (id, "Dan"))
+        self.assertEqual(self.accept(id).status_code, 200)
+
+    def test_resending_reissues_the_invitation_under_whoever_resends_it(self):
+        from tests.test_invitation_email import Outbox
+
+        dan = self.dan()
+        self.app.state.mailer = Outbox()
+        id = self.invite("admin")
+        self.as_role("developer")
+
+        resent = self.client.post(
+            f"/api/v1/invitations/{id}/resend", headers=self.h(dan)
+        )
+
+        self.assertEqual(resent.status_code, 200, resent.text)
+        self.assertEqual(resent.json()["inviter"], "Dan")
+        self.assertEqual(self.accept(id).status_code, 200)
