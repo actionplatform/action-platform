@@ -3,7 +3,7 @@
 import { failed, type Result } from "@/lib/result";
 import { refreshProject } from "@/lib/revalidate";
 import { api } from "@/lib/api";
-import { type ChangeMergeRow, type ChangeMode, type ChangeRunRow, type DeployTargetList, type DeployTargetRequest, v1 } from "@/lib/v1";
+import { type ChangeMergeRow, type ChangeMode, type ChangeRunRow, type DeployTargetList, type DeployTargetRequest, type NameMoveRow, v1 } from "@/lib/v1";
 import { requireOrg, requireSignedIn } from "@/lib/session";
 
 export async function saveManifest(projectId: string, registryId: string, content: string): Promise<Result<{ content: string; mirrored?: boolean | null }>> {
@@ -117,6 +117,18 @@ export async function removeDeployTarget(projectId: string, appId: string, name:
     await v1.removeDeployTarget(projectId, appId, name);
     refreshProject(projectId);
     return { ok: true, data: null };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+
+export async function migrateName(projectId: string, appId: string, target: string, scope: string, dryRun: boolean): Promise<Result<NameMoveRow>> {
+  await requireOrg();
+  try {
+    const data = await v1.migrateName(projectId, appId, target, scope, dryRun);
+    if (!dryRun) refreshProject(projectId);
+    return { ok: true, data };
   } catch (e) {
     return failed(e);
   }

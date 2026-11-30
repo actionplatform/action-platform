@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DeployTargetList, DeployTargetRow } from "@/lib/v1";
 
-const actions = vi.hoisted(() => ({ addDeployTarget: vi.fn(), updateDeployTarget: vi.fn(), removeDeployTarget: vi.fn(), startChangeRun: vi.fn() }));
+const actions = vi.hoisted(() => ({ addDeployTarget: vi.fn(), updateDeployTarget: vi.fn(), removeDeployTarget: vi.fn(), startChangeRun: vi.fn(), migrateName: vi.fn() }));
 const refresh = vi.hoisted(() => vi.fn());
 const push = vi.hoisted(() => vi.fn());
 vi.mock("./actions", () => actions);
@@ -70,6 +70,45 @@ describe("DeployTargetsPanel", () => {
     expect(screen.getByText("Applied")).toBeInTheDocument();
     expect(screen.queryByText(/is served by/)).toBeNull();
     expect(screen.getByRole("button", { name: "Add target" })).toBeEnabled();
+  });
+
+  it("offers Migrate name for a scope still under the old AWS name", async () => {
+    const plan = { scope: "prod", old_prefix: "ap-acme-web-demo", new_prefix: "ap-acme-demo", targets: [{ target: "aws/lambda", kind: "aws/lambda", version: "1.2.3", old: { stack: "ap-acme-web-demo-prod" }, url: null }], dry_run: true };
+    actions.migrateName.mockResolvedValueOnce({ ok: true, data: plan }).mockResolvedValueOnce({ ok: true, data: { ...plan, dry_run: false, job: "job-1", status: "queued" } });
+    mount(data([row({ legacy_names: ["prod"] })]));
+
+    expect(screen.getByText("Old name in prod")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Actions for aws/lambda" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Migrate name" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+
+    await waitFor(() => expect(actions.migrateName).toHaveBeenCalledWith("p1", "a1", "aws/lambda", "prod", true));
+    expect(await screen.findByText("stack: ap-acme-web-demo-prod")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Migrate name" }));
+
+    await waitFor(() => expect(actions.migrateName).toHaveBeenLastCalledWith("p1", "a1", "aws/lambda", "prod", false));
+    expect(await screen.findByRole("status")).toHaveTextContent("job-1");
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("shows why Migrate name refuses and offers no way past it", async () => {
+    actions.migrateName.mockResolvedValueOnce({ ok: false, error: "the old resources of aws/lambda in prod own the custom domain api.example.com" });
+    mount(data([row({ legacy_names: ["prod"] })]));
+
+    fireEvent.click(screen.getByRole("button", { name: "Actions for aws/lambda" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Migrate name" }));
+    fireEvent.click(screen.getByRole("button", { name: "Preview" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("api.example.com");
+    expect(screen.queryByRole("button", { name: "Migrate name" })).toBeNull();
+  });
+
+  it("offers no Migrate name without app.release or an old name", async () => {
+    mount(data([row()]));
+
+    fireEvent.click(screen.getByRole("button", { name: "Actions for aws/lambda" }));
+    await screen.findByRole("menuitem", { name: "Edit" });
+    expect(screen.queryByRole("menuitem", { name: "Migrate name" })).toBeNull();
   });
 
   it("shows no actions to a role that cannot configure", () => {

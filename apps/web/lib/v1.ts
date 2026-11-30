@@ -44,6 +44,7 @@ export type DeployTargetList = Schemas["DeployTargetList"];
 export type DeployTargetRow = Schemas["DeployTargetRow"];
 export type DeployKindRow = Schemas["DeployKindRow"];
 export type DeployTargetRequest = Schemas["DeployTargetRequest"];
+export type NameMoveRow = Schemas["NameMoveView"];
 export type ChangeRunRow = Schemas["ChangeRunView"];
 export type ChangeRunList = Schemas["ChangeRunList"];
 export type ChangeMergeRow = Schemas["ChangeMerge"];
