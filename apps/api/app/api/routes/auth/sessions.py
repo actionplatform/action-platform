@@ -10,6 +10,7 @@ from app.api.routes.auth.support import (
     current_session,
     identity_out,
     limited,
+    password_attempt,
     signed,
     signed_in_session,
 )
@@ -60,9 +61,10 @@ def sign_in(
     body: schemas.SignInRequest,
     auth: AuthDep,
 ) -> schemas.Signed:
-    user, session = auth.sign_in(
-        body.email, body.password, body.ip_address, body.user_agent
-    )
+    with password_attempt(body.email):
+        user, session = auth.sign_in(
+            body.email, body.password, body.ip_address, body.user_agent
+        )
 
     return signed(auth, user, session)
 

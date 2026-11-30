@@ -21,12 +21,13 @@ class AuthCase(TempCase):
     def setUp(self):
         super().setUp()
         from app.api.app import build
-        from app.api.routes.auth.support import LIMITS
+        from app.api.routes.auth.support import ACCOUNT_LOCKOUT, LIMITS
 
         self.setenv("AP_HOME", str(self.tmp_path / "home"))
         self.setenv("AP_ALLOW_UNAUTHENTICATED", "1")
         for limiter in LIMITS.values():
             limiter.hits.clear()
+        ACCOUNT_LOCKOUT.reset()
         self.app = build(
             database_url=migrated_url(self.tmp_path / "auth.db"),
             auth_secret="s3cret",
@@ -574,10 +575,10 @@ class TokensTest(AuthCase):
 class LimitsTest(AuthCase):
     def test_sign_in_is_rate_limited_per_ip(self):
         self.sign_up()
-        for _ in range(10):
+        for n in range(10):
             self.client.post(
                 "/api/auth/sign-in",
-                json={"email": "ana@example.com", "password": "wrong"},
+                json={"email": f"ghost{n}@example.com", "password": "wrong"},
                 headers={"X-Forwarded-For": "10.0.0.9"},
             )
         blocked = self.client.post(
