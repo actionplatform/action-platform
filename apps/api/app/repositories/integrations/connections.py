@@ -30,6 +30,15 @@ class ConnectionsReads(DirectoryBase):
             )
         )
 
+    def connection_locked(self, row: ServiceConnection) -> ServiceConnection:
+        """The row again, held until the transaction ends, so two calls never spend the same refresh token."""
+        return self.db.execute(
+            select(ServiceConnection)
+            .where(ServiceConnection.id == row.id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
+        ).scalar_one()
+
 
 class ConnectionsWrites(ConnectionsReads):
     def save_connection(
