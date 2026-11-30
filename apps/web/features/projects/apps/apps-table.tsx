@@ -1,15 +1,18 @@
 "use client";
 
-import { Layers } from "lucide-react";
+import { Layers, SearchX } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Cell, DataTable, type PageState } from "@/components/ui/data-table";
+import { Button } from "@/components/ui/button";
 import type { AppRow } from "@/lib/api";
+import { AppSearch, useAppQuery } from "./app-search";
 import { RemoveButton } from "./remove-button";
 
 type Item = { id: string; name: string; registryId: string; tearing: boolean };
 
-export function AppsTable({ projectId, apps, paging, rows, manage }: { projectId: string; apps: Item[]; paging: PageState; rows: Record<string, AppRow>; manage: boolean }) {
+export function AppsTable({ projectId, apps, paging, rows, manage, query = "" }: { projectId: string; apps: Item[]; paging: PageState; rows: Record<string, AppRow>; manage: boolean; query?: string }) {
+  const { setQuery } = useAppQuery("apps");
   return (
     <DataTable
       title="Apps"
@@ -18,7 +21,10 @@ export function AppsTable({ projectId, apps, paging, rows, manage }: { projectId
       pageKey="apps"
       rowKey={(a) => a.id}
       noun={["app", "apps"]}
-      empty={{ icon: Layers, title: "No apps yet", text: "Create one with New app, from a template or an existing repository." }}
+      action={<AppSearch pageKey="apps" />}
+      empty={query
+        ? { icon: SearchX, title: `No apps match "${query}"`, text: "Try another name or repository.", action: <Button size="sm" variant="outline" onClick={() => setQuery("")}>Clear search</Button> }
+        : { icon: Layers, title: "No apps yet", text: "Create one with New app, from a template or an existing repository." }}
       columns={[
         {
           key: "name",

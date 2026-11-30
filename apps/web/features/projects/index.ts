@@ -10,6 +10,7 @@ export { PendingChangesBanner, SummaryGrid } from "./summary-grid";
 export { Wizard } from "./wizard/wizard";
 export { AddForm } from "./apps/add-form";
 export { AppsTable } from "./apps/apps-table";
+export { filterApps, searchQuery } from "./apps/filter";
 export { LiveList } from "./apps/live-list";
 export { NewProjectForm } from "./list/new-project-form";
 export { ProjectSettings } from "./list/project-settings";
