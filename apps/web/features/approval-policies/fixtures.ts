@@ -21,6 +21,8 @@ export function policyOf(over: Partial<ApprovalPolicies> = {}, enabled: string[]
     updated_at: "2026-11-30T09:00:00Z",
     updated_by: "Fernando",
     can_edit: true,
+    organization: null,
+    ineffective: [],
     ...over,
   };
 }

@@ -130,4 +130,28 @@ describe("PolicyEditor", () => {
     render(<PolicyEditor policy={policyOf()} preview={[previewOf(), previewOf({ project_id: "p2", project_name: "ops", source: "project" })]} projects={projects} people={people} project={null} />);
     expect(screen.getByText(/Keep their own policy, so this one does not apply to them: ops/)).toBeInTheDocument();
   });
+
+  it("locks in project scope what would relax the organization's policy", () => {
+    const floor = { action: "release" as const, enabled: true, required: 2, roles: ["maintainer" as const], member_ids: [], expires_hours: null };
+    const policy = policyOf({ project_id: "p1", source: "project", overridden: true, organization: { rules: { email_approvers: false, no_self_approval: true }, actions: [floor] }, ineffective: ["release.enabled"] }, ["deploy_critical", "release"]);
+    const actions = policy.actions.map((a) => (a.action === "release" ? { ...a, required: 2 } : a));
+    render(<PolicyEditor policy={{ ...policy, actions }} preview={[previewOf({ source: "project" })]} projects={projects} people={people} project="p1" />);
+
+    const release = row("Release");
+    expect(screen.getByRole("switch", { name: "Require approval: Release" })).toBeDisabled();
+    expect(release.getByText(/Set by the organization policy/)).toBeInTheDocument();
+    expect(release.getByRole("button", { name: "Fewer approvals" })).toBeDisabled();
+    expect(release.getByRole("button", { name: "More approvals" })).toBeEnabled();
+    expect(screen.getByRole("switch", { name: "Require approval: Rollback" })).toBeEnabled();
+
+    expect(screen.getByRole("switch", { name: "The requester cannot approve their own request" })).toBeDisabled();
+    expect(screen.getByRole("switch", { name: "E-mail the approvers when a request opens" })).toBeEnabled();
+    expect(screen.getByText("Set by the organization policy, so not applied here: release.enabled.")).toBeInTheDocument();
+  });
+
+  it("locks nothing for the organization's own policy", () => {
+    render(<PolicyEditor policy={policyOf()} preview={[previewOf()]} projects={projects} people={people} project={null} />);
+    expect(screen.queryByText(/Set by the organization policy/)).toBeNull();
+    for (const s of screen.getAllByRole("switch")) expect(s).toBeEnabled();
+  });
 });

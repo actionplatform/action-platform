@@ -13,6 +13,21 @@ export type Rules = ApprovalPolicies["rules"];
 export type Draft = { rules: Rules; actions: Record<string, RuleDraft> };
 
 export type Approver = { user_id: string; name: string; rules: string[] };
+export type Floor = NonNullable<ApprovalPolicies["organization"]>["actions"][number];
+
+export const LOCKED_HINT = "Set by the organization policy";
+
+export function floorOf(policy: Pick<ApprovalPolicies, "organization">, action: string): Floor | null {
+  return policy.organization?.actions.find((a) => a.action === action && a.enabled) ?? null;
+}
+
+export function locks(floor: Floor | null): { enabled: boolean; minRequired: number } {
+  return { enabled: floor !== null, minRequired: floor?.required ?? MIN_REQUIRED };
+}
+
+export function ineffectiveText(fields: string[]): string | null {
+  return fields.length ? `${LOCKED_HINT}, so not applied here: ${fields.join(", ")}.` : null;
+}
 export type Resolution = { approvers: Approver[]; count: number; escalated: boolean; sole_approver: boolean; text: string; warnings: ApprovalPreviewWarning[] };
 
 export function isRole(value: string): value is ApproverRole {
@@ -79,7 +94,16 @@ function short(required: number, count: number): ApprovalPreviewWarning[] {
   return count && required > count ? [{ code: "required_exceeds", message: `Needs ${required} approvals but only ${count} can approve.`, role: null }] : [];
 }
 
-export function resolve(rule: RuleDraft, team: ApprovalPreviewTeam | null, escalation: ApprovalPreviewPerson[], noSelfApproval: boolean): Resolution {
+export function resolve(rule: RuleDraft, team: ApprovalPreviewTeam | null, escalation: ApprovalPreviewPerson[], noSelfApproval: boolean, within: Floor | null = null): Resolution {
+  if (within && team) {
+    const own = resolve(rule, team, escalation, noSelfApproval);
+    const allowed = new Set(resolve({ ...within, roles: within.roles.filter(isRole), enabled: true }, team, escalation, noSelfApproval).approvers.map((a) => a.user_id));
+    const kept = own.approvers.filter((a) => allowed.has(a.user_id));
+    const warnings = own.warnings.filter((w) => w.code !== "required_exceeds");
+    if (kept.length < own.approvers.length) warnings.push({ code: "outside_organization", message: "An approver the project names is not one the organization's policy resolves to: they add no approver.", role: null });
+    return finish(kept, false, [...warnings, ...short(rule.required, kept.length)], rule.required, noSelfApproval);
+  }
+
   if (!team) {
     const approvers = escalation.map((p) => ({ user_id: p.user_id, name: p.name, rules: ["escalation:org_owners_admins"] }));
     const warnings: ApprovalPreviewWarning[] = [{ code: "escalated", message: "No team owns this project: its requests go to the organization's owners and admins.", role: null }];
@@ -133,11 +157,11 @@ export function followers(items: ApprovalProjectPreview[], project: string | nul
   return project ? items.filter((i) => i.project_id === project) : items.filter((i) => i.source !== "project");
 }
 
-export function resolutions(items: ApprovalProjectPreview[], action: string, draft: Draft, saved: Draft): ProjectResolution[] {
+export function resolutions(items: ApprovalProjectPreview[], action: string, draft: Draft, saved: Draft, within: Floor | null = null): ProjectResolution[] {
   const recompute = rulesChanged(draft, saved) || !sameRule(draft.actions[action], saved.actions[action]);
   return items.map((item) => {
     const server = item.actions.find((a) => a.action === action);
-    const resolution = !recompute && server ? fromServer(server) : resolve(draft.actions[action], item.team ?? null, item.escalation, draft.rules.no_self_approval);
+    const resolution = !recompute && server ? fromServer(server) : resolve(draft.actions[action], item.team ?? null, item.escalation, draft.rules.no_self_approval, within);
     return { projectId: item.project_id, projectName: item.project_name, resolution };
   });
 }
@@ -195,9 +219,12 @@ export function groupResolutions(resolved: ProjectResolution[]): ResolutionGroup
 
 export type ApproverOption ={ value: string; label: string; hint: string };
 
-export function approverOptions(rule: RuleDraft, people: { user_id: string; name: string }[]): ApproverOption[] {
-  const roles = APPROVER_ROLES.filter((r) => !rule.roles.includes(r)).map((r) => ({ value: `role:${r}`, label: ROLE_LABELS[r], hint: "Team role" }));
-  const members = people.filter((p) => !rule.member_ids.includes(p.user_id)).map((p) => ({ value: `member:${p.user_id}`, label: p.name, hint: "Member" }));
+export function approverOptions(rule: RuleDraft, people: { user_id: string; name: string }[], floor: Floor | null = null, team: ApprovalPreviewTeam | null = null): ApproverOption[] {
+  const allowedRole = (r: string) => !floor || (floor.roles as string[]).includes(r);
+  const seats = new Map((team?.members ?? []).map((m) => [m.user_id, m.role]));
+  const allowedMember = (id: string) => !floor || floor.member_ids.includes(id) || allowedRole(seats.get(id) ?? "");
+  const roles = APPROVER_ROLES.filter((r) => !rule.roles.includes(r) && allowedRole(r)).map((r) => ({ value: `role:${r}`, label: ROLE_LABELS[r], hint: "Team role" }));
+  const members = people.filter((p) => !rule.member_ids.includes(p.user_id) && allowedMember(p.user_id)).map((p) => ({ value: `member:${p.user_id}`, label: p.name, hint: "Member" }));
   return [...roles, ...members];
 }
 
@@ -215,7 +242,7 @@ export function addApprover(rule: RuleDraft, value: string): RuleDraft {
 
 export function sourceText(policy: Pick<ApprovalPolicies, "project_id" | "source">, projectName: string | null): string {
   if (!policy.project_id) return policy.source === "default" ? "Nothing saved yet: no action waits for an approval." : "Every project without its own policy follows this one.";
-  if (policy.source === "project") return `${projectName ?? "This project"} keeps its own policy, in place of the organization's.`;
+  if (policy.source === "project") return `${projectName ?? "This project"} keeps its own policy, which can only make the organization's stricter.`;
   return `${projectName ?? "This project"} follows the organization's policy. Saving here gives it its own.`;
 }
 
