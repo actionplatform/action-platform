@@ -237,7 +237,7 @@ def migrate_name(
         help="Show the plan (default); --migrate deploys the new name, checks it and deletes the old resources",
     ),
 ) -> None:
-    """Move a scope's AWS resources to `ap-<org>-<app>`: the current release deployed and checked under the new name, recorded, and only then the old resources deleted."""
+    """Move a scope's AWS resources to the app's own prefix, without the project: the current release deployed and checked under the new name, recorded, and only then the old resources deleted. Refused while the old resources hold data or own a custom domain."""
     remote, project, row = _remote_app(app)
     move = remote.migrate_name(project.id, row.id, target, scope, dry_run)
     _print_move(move)
