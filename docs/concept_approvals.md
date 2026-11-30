@@ -2,7 +2,7 @@
 
 An **approval policy** says, per action, whether it waits for an approval, who approves it and how many approvals it needs. An **approval request** is one action waiting for that decision. The policy decides, never the request: a deploy cannot opt out of an approval its scope's policy asks for.
 
-Today the platform holds **deploys and rollbacks** for an approval. Releases, merges to the default branch, team membership changes and app settings changes have a row in the policy, marked `enforced: false`, and are not held yet.
+Today the platform holds **deploys, rollbacks and releases** for an approval. Merges to the default branch, team membership changes and app settings changes have a row in the policy, marked `enforced: false`, and are not held yet.
 
 ## Policies
 
@@ -14,7 +14,7 @@ An organization has one policy; a project may keep its own, which replaces the o
 | `deploy_high_medium` | deploy to a scope of criticality `high` or `medium` | yes | 24 h on `high`, 48 h on `medium` |
 | `deploy_test_low` | deploy to a scope of criticality `test` or `low` | yes | 48 h |
 | `rollback` | deploy of a release older than the one the scope runs | yes | 24 h on `critical` and `high`, 48 h otherwise |
-| `release` | create a version and a tag | no | 48 h |
+| `release` | create a version and a tag | yes | 48 h |
 | `merge` | merge to the default branch (promotion and hotfix pull requests) | no | 48 h |
 | `team_membership` | add a member, change a team role, remove a member | no | 7 days |
 | `app_settings` | scopes, deploy targets, branch protection | no | 7 days |
@@ -51,6 +51,13 @@ flowchart LR
 - A new release, a new commit on the app's branch, or a readiness verdict other than the one shown **cancels** the request: the deployment is aborted and the requester asks again. A readiness still being checked when the request opened is filled in when it finishes, without cancelling.
 - A request expires when nobody decided it in time; its deployment is aborted.
 - `promote` on a deployment waiting for a request approves the request with the same rules; `abort` cancels it.
+
+## A release that waits
+
+- `POST apps/{id}/release` with `dry_run: false`, when the policy that applies to the app's project holds `release`, releases nothing: it opens a request, queues the release's dry run as its job, and answers `202` with `job`, `approval` and `message: "waiting for approval: <id>"`. The job's result carries the dry run and both fields.
+- The request opens when that job finishes. It keeps what the approvers see: the `branch`, the commit it is at (`sha`), the `current` and `next` versions and the release's `dry_run` (changelog and steps); its title is `<app> <next> from <branch>`.
+- On the last approval the release runs as a new job with `dry_run: false`, exactly as asked. That job plans it again first: a branch at another commit or another next version cancels the request and releases nothing. What it did lands on the request as `snapshot.outcome` (`ok`, `job`, `next` or `error`), and the request's `job_id` names it.
+- A new commit on the branch, as the app's last sync saw it, cancels a pending request.
 
 ## Deciding
 
