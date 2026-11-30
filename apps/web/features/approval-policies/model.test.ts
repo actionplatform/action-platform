@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { policyOf, previewOf } from "./fixtures";
-import { type RuleDraft, addApprover, approverOptions, changeOf, changedActions, clampRequired, draftOf, expiryText, followers, isDirty, resolutions, resolve, soleText, sourceText } from "./model";
+import { type ProjectResolution, type Resolution, type RuleDraft, addApprover, approverOptions, changeOf, changedActions, clampRequired, draftOf, expiryText, followers, groupResolutions, isDirty, resolutions, resolve, soleText, sourceText } from "./model";
 
 const team = previewOf().team!;
 const escalation = previewOf().escalation;
@@ -135,5 +135,64 @@ describe("labels", () => {
     expect(expiryText(rule(), { kind: "deploy", default_expires_hours: 48 })).toBe("A request expires after 1 day on a critical or high scope, 2 days otherwise (default).");
     expect(expiryText(rule({ expires_hours: 6 }), { kind: "deploy", default_expires_hours: 48 })).toBe("A request expires after 6 hours.");
     expect(expiryText(rule(), { kind: "team_membership", default_expires_hours: 168 })).toBe("A request expires after 7 days (default).");
+  });
+});
+
+describe("grouping the projects a rule resolves to", () => {
+  const fernando = resolve(rule(), team, escalation, true);
+  const at = (projectId: string, resolution: Resolution, projectName = projectId): ProjectResolution => ({ projectId, projectName, resolution });
+
+  it("puts projects that resolve alike in one group, in the order they come", () => {
+    const groups = groupResolutions(Array.from({ length: 11 }, (_, i) => at(`p${i}`, fernando, `app-${i}`)));
+    expect(groups).toHaveLength(1);
+    expect(groups[0].projects.map((p) => p.name)).toEqual(Array.from({ length: 11 }, (_, i) => `app-${i}`));
+    expect(groups[0].summary).toBe("11 projects · 1 eligible approver: Fernando");
+    expect(groups[0].warn).toBe(false);
+  });
+
+  it("splits projects whose approvers differ", () => {
+    const both = resolve(rule({ roles: ["maintainer", "deployer"] }), team, escalation, true);
+    const groups = groupResolutions([at("a", fernando), at("b", both), at("c", fernando)]);
+    expect(groups.map((g) => g.projects.map((p) => p.id))).toEqual([["a", "c"], ["b"]]);
+    expect(groups[1].summary).toBe("1 project · 2 eligible approvers: Ana, Fernando");
+  });
+
+  it("keeps projects nobody can approve in their own group", () => {
+    const nobody = resolve(rule({ roles: ["developer"] }), team, escalation, true);
+    const groups = groupResolutions([at("a", fernando), at("b", nobody), at("c", nobody)]);
+    expect(groups).toHaveLength(2);
+    expect(groups[1]).toMatchObject({ warn: true, summary: "2 projects · No eligible approver · 1 warning" });
+    expect(groups[1].problems.map((w) => w.code)).toEqual(["empty_role"]);
+  });
+
+  it("splits the same people under different conditions", () => {
+    const short = resolve(rule({ required: 2 }), team, escalation, true);
+    const free = resolve(rule(), team, escalation, false);
+    const escalated = resolve(rule(), null, [{ user_id: "u1", name: "Fernando", role: "owner" }], true);
+    const groups = groupResolutions([at("a", fernando), at("b", short), at("c", free), at("d", escalated)]);
+    expect(groups).toHaveLength(4);
+    expect(groups.map((g) => g.summary)).toEqual([
+      "1 project · 1 eligible approver: Fernando",
+      "1 project · 1 eligible approver: Fernando · 1 warning",
+      "1 project · 1 eligible approver: Fernando",
+      "1 project · 1 eligible approver: Fernando · escalated to owners and admins",
+    ]);
+    expect(groups[1].warn).toBe(true);
+  });
+
+  it("pluralizes projects, approvers and warnings", () => {
+    const two = resolve(rule({ roles: ["maintainer", "deployer"], required: 3, member_ids: ["u7", "u8"] }), team, escalation, true);
+    const [g] = groupResolutions([at("a", two), at("b", two)]);
+    expect(g.summary).toBe("2 projects · 2 eligible approvers: Ana, Fernando · 3 warnings");
+    expect(groupResolutions([at("a", fernando)])[0].summary).toBe("1 project · 1 eligible approver: Fernando");
+  });
+
+  it("states the self-approval exception once per group, only where it applies", () => {
+    const free = resolve(rule(), team, escalation, false);
+    const groups = groupResolutions([at("a", fernando), at("b", fernando), at("c", free)]);
+    expect(groups[0].sole).toBe("Only Fernando can approve, so they also approve their own requests.");
+    expect(groups[1].sole).toBeNull();
+    const escalated = resolve(rule(), null, [{ user_id: "u9", name: "Olga", role: "owner" }], true);
+    expect(groupResolutions([at("d", escalated)])[0].sole).toBeNull();
   });
 });
