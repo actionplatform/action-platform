@@ -136,6 +136,29 @@ class DatabaseTest(TempCase):
         self.assertIn("force_reason", columns())
         self.assertEqual(db.current_revision(), db.head_revision())
 
+    def test_the_freeze_migration_downgrades_and_upgrades_again(self):
+        from alembic import command
+
+        from app.core.db import Database
+
+        db = Database(self.url())
+        db.migrate()
+
+        def state() -> tuple[bool, bool]:
+            inspector = inspect(db.engine)
+            settings = {
+                c["name"] for c in inspector.get_columns("organization_setting")
+            }
+
+            return "freeze" in inspector.get_table_names(), "timezone" in settings
+
+        self.assertEqual(state(), (True, True))
+        command.downgrade(db.config(), "0056")
+        self.assertEqual(state(), (False, False))
+        command.upgrade(db.config(), "head")
+        self.assertEqual(state(), (True, True))
+        self.assertEqual(db.current_revision(), db.head_revision())
+
     def test_scopes_shipped_to_aws_keep_the_prefix_their_resources_carry(self):
         from alembic import command
         from sqlalchemy.orm import Session

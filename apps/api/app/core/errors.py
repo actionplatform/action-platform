@@ -45,6 +45,12 @@ class ReadinessPending(Conflict):
     code = "readiness_pending"
 
 
+class Frozen(Conflict):
+    """A deploy to a scope a freeze window holds now."""
+
+    code = "frozen"
+
+
 class Gone(ServiceError):
     status = 410
 

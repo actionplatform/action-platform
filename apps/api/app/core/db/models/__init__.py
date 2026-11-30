@@ -18,6 +18,7 @@ from app.core.db.models.deployments import (
     DeploymentEvent,
     DeploymentStep,
 )
+from app.core.db.models.freezes import Freeze
 from app.core.db.models.integrations import (
     HostBudget,
     HostResponse,
@@ -89,6 +90,7 @@ __all__ = [
     "DeploymentStep",
     "DeviceCode",
     "Draft",
+    "Freeze",
     "HostBudget",
     "HostResponse",
     "Invitation",
