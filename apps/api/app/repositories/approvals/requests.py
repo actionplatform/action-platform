@@ -1,0 +1,254 @@
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session as DbSession
+
+from app.core.db.models import (
+    App,
+    ApprovalDecision,
+    ApprovalRequest,
+    AppSnapshot,
+    Deployment,
+    Project,
+    Release,
+    ReleaseReadiness,
+    User,
+)
+from app.core.db.models.deployments import SHIPPED_STATUSES
+from app.core.shared.clock import now
+from app.core.shared.ids import new_id
+
+OPEN = "pending"
+
+
+def dumps(value: Any) -> str:
+    return json.dumps(value, default=str, sort_keys=True)
+
+
+def loads(value: str | None, default: Any) -> Any:
+    try:
+        found = json.loads(value or "")
+    except ValueError:
+        return default
+
+    return found if isinstance(found, type(default)) else default
+
+
+class RequestStore:
+    def __init__(self, db: DbSession) -> None:
+        self.db = db
+
+    def create(self, values: dict[str, Any]) -> ApprovalRequest:
+        row = ApprovalRequest(id=new_id(), created_at=now(), status=OPEN)
+
+        for key, value in values.items():
+            setattr(
+                row,
+                key,
+                dumps(value)
+                if key in ("body", "snapshot", "policy", "approvers")
+                else value,
+            )
+
+        self.db.add(row)
+        self.db.flush()
+
+        return row
+
+    def get(self, request_id: str) -> ApprovalRequest | None:
+        return self.db.get(ApprovalRequest, request_id)
+
+    def lock(self, request_id: str) -> ApprovalRequest | None:
+        return self.db.scalar(
+            select(ApprovalRequest)
+            .where(ApprovalRequest.id == request_id)
+            .with_for_update()
+        )
+
+    def for_job(self, job_id: str | None) -> ApprovalRequest | None:
+        if not job_id:
+            return None
+
+        return self.db.scalars(
+            select(ApprovalRequest)
+            .where(ApprovalRequest.job_id == job_id)
+            .order_by(ApprovalRequest.created_at.desc())
+            .limit(1)
+        ).first()
+
+    def of_organization(
+        self,
+        organization_id: str,
+        statuses: tuple[str, ...] | None = None,
+        project_ids: list[str] | None = None,
+        kind: str | None = None,
+        limit: int = 500,
+    ) -> list[ApprovalRequest]:
+        query = select(ApprovalRequest).where(
+            ApprovalRequest.organization_id == organization_id
+        )
+
+        if statuses:
+            query = query.where(ApprovalRequest.status.in_(statuses))
+
+        if project_ids is not None:
+            query = query.where(ApprovalRequest.project_id.in_(project_ids))
+
+        if kind:
+            query = query.where(ApprovalRequest.kind == kind)
+
+        return list(
+            self.db.scalars(
+                query.order_by(ApprovalRequest.created_at.desc()).limit(limit)
+            )
+        )
+
+    def open(self, limit: int = 500) -> list[ApprovalRequest]:
+        return list(
+            self.db.scalars(
+                select(ApprovalRequest)
+                .where(ApprovalRequest.status == OPEN)
+                .order_by(ApprovalRequest.expires_at)
+                .limit(limit)
+            )
+        )
+
+    def decisions(self, request_id: str) -> list[ApprovalDecision]:
+        return list(
+            self.db.scalars(
+                select(ApprovalDecision)
+                .where(ApprovalDecision.request_id == request_id)
+                .order_by(ApprovalDecision.at)
+            )
+        )
+
+    def decisions_of(self, request_ids: list[str]) -> dict[str, list[ApprovalDecision]]:
+        found: dict[str, list[ApprovalDecision]] = {}
+
+        if not request_ids:
+            return found
+
+        for row in self.db.scalars(
+            select(ApprovalDecision)
+            .where(ApprovalDecision.request_id.in_(request_ids))
+            .order_by(ApprovalDecision.at)
+        ):
+            found.setdefault(row.request_id, []).append(row)
+
+        return found
+
+    def decide(
+        self,
+        request_id: str,
+        user_id: str,
+        name: str | None,
+        decision: str,
+        note: str | None,
+        via: str | None,
+    ) -> ApprovalDecision:
+        row = ApprovalDecision(
+            id=new_id(),
+            request_id=request_id,
+            user_id=user_id,
+            name=name,
+            decision=decision,
+            note=note,
+            via=via,
+            at=now(),
+        )
+        self.db.add(row)
+        self.db.flush()
+
+        return row
+
+    def settle(
+        self, row: ApprovalRequest, status: str, reason: str | None = None
+    ) -> None:
+        row.status = status
+        row.decided_at = now()
+
+        if reason:
+            row.reason = reason[:2000]
+
+        self.db.flush()
+
+    def update_snapshot(self, row: ApprovalRequest, snapshot: dict[str, Any]) -> None:
+        row.snapshot = dumps(snapshot)
+        self.db.flush()
+
+    def app(self, app_id: str | None) -> App | None:
+        return self.db.get(App, app_id) if app_id else None
+
+    def project(self, project_id: str) -> Project | None:
+        return self.db.get(Project, project_id)
+
+    def user(self, user_id: str | None) -> User | None:
+        return self.db.get(User, user_id) if user_id else None
+
+    def deployments_of_job(self, job_id: str | None) -> list[Deployment]:
+        if not job_id:
+            return []
+
+        return list(
+            self.db.scalars(
+                select(Deployment)
+                .where(Deployment.job_id == job_id)
+                .order_by(Deployment.target)
+            )
+        )
+
+    def live_version(self, app_id: str, stage: str) -> str | None:
+        """The version the newest successful deployment of the app left on `stage`."""
+        return self.db.scalars(
+            select(Deployment.version)
+            .where(
+                Deployment.app_id == app_id,
+                Deployment.stage == stage,
+                Deployment.status.in_(SHIPPED_STATUSES),
+            )
+            .order_by(Deployment.finished_at.desc(), Deployment.started_at.desc())
+            .limit(1)
+        ).first()
+
+    def release(self, app_id: str, version: str) -> Release | None:
+        bare = version.lstrip("v")
+
+        return self.db.scalars(
+            select(Release)
+            .where(
+                Release.app_id == app_id,
+                Release.tag.in_((version, bare, f"v{bare}")),
+            )
+            .limit(1)
+        ).first()
+
+    def newest_release(self, app_id: str, component: str) -> str | None:
+        return self.db.scalars(
+            select(Release.tag)
+            .where(Release.app_id == app_id, Release.component == component)
+            .order_by(Release.published_at.desc(), Release.synced_at.desc())
+            .limit(1)
+        ).first()
+
+    def readiness(self, release_id: str, stage: str) -> ReleaseReadiness | None:
+        return self.db.scalar(
+            select(ReleaseReadiness).where(
+                ReleaseReadiness.release_id == release_id,
+                ReleaseReadiness.stage == stage,
+            )
+        )
+
+    def head(self, registry_id: str) -> str | None:
+        """The newest commit of the app's branch, as its last snapshot saw it."""
+        row = self.db.get(AppSnapshot, registry_id)
+        commits = loads(row.data, {}).get("commits") if row is not None else None
+
+        if not isinstance(commits, list) or not commits:
+            return None
+
+        first = commits[0]
+
+        return str(first.get("sha") or "") or None if isinstance(first, dict) else None
