@@ -9,8 +9,6 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
-
 from action_platform.abc.source_host import (
     CreatesBranches,
     MergesPullRequests,
@@ -29,6 +27,7 @@ from app.core.shared.urls import GitUrl
 from app.repositories.activity import ACTIVE, BackMerges, missing_of
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.organization.organizations import OrganizationsReads
+from app.repositories.projects import ProjectsRepository
 from app.repositories.workspace.registry import Registry
 from app.schemas import SourceCredentials
 from app.services.activity.merge import MergeService
@@ -473,7 +472,7 @@ class BackMergeService:
 def pending_note(database: Database, registry_id: str) -> str:
     """What a release refused for a develop behind the stable branch is told when a back-merge is already open; empty otherwise."""
     with database.session() as db:
-        app = db.scalar(select(App).where(App.registry_id == registry_id))
+        app = ProjectsRepository(db).app_of_registry(registry_id)
         row = BackMerges(db).open_of(app.id) if app is not None else None
 
         if row is None:
