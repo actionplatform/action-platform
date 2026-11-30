@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.78.0 — 2026-11-30
+
+### Features
+- **api:** migrate name moves a scope's AWS resources to ap-<org>-<app> (#1373)
+
+### Bug Fixes
+- **naming:** sign ap-<org>--<app>- so one app's prefix never starts another's names (#1507) (#1510)
+- **api:** refuse Migrate name when the old resources hold data (#1373)
+- **api:** name the connect stack when a target cannot say which domains it owns (#1373)
+
+### Docs
+- **api:** list each Migrate name refusal in the route's description (#1373)
+
 ## v0.77.0 — 2026-11-30
 
 ### Features
