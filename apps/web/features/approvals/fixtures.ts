@@ -1,0 +1,48 @@
+import type { ApprovalRow } from "@/lib/v1";
+
+export function approvalRow(over: Partial<ApprovalRow> = {}): ApprovalRow {
+  return {
+    id: "r1",
+    kind: "deploy",
+    action: "deploy_critical",
+    title: "stackin-api 0.71.0 → prod",
+    status: "pending",
+    project: { id: "p1", name: "stackin-core" },
+    team: { id: "t1", name: "platform" },
+    app: { id: "a1", name: "stackin-api" },
+    scope: "prod",
+    criticality: "critical",
+    version: "0.71.0",
+    requested_by: { user_id: "u2", name: "Ana" },
+    requested_via: "web",
+    agent: false,
+    created_at: "2026-11-30T10:00:00Z",
+    opened_at: "2026-11-30T10:01:00Z",
+    expires_at: "2026-12-01T10:00:00Z",
+    decided_at: null,
+    emailed_at: "2026-11-30T10:01:00Z",
+    reason: null,
+    required: 1,
+    approvals: 0,
+    escalated: false,
+    approvers: [
+      { user_id: "u1", name: "Bruno", rules: ["team_role:maintainer"], decision: null, eligible: true },
+      { user_id: "u2", name: "Ana", rules: ["team_role:deployer"], decision: null, eligible: false },
+    ],
+    decisions: [],
+    policy: { source: "organization", action: "deploy_critical", enabled: true, required: 1, roles: ["maintainer"], member_ids: [], escalated: false },
+    snapshot: {
+      tag: "v0.71.0",
+      sha: "abcdef1234567890",
+      newest_release: "v0.71.0",
+      head: "abcdef1234567890",
+      live_version: "0.70.3",
+      readiness: { verdict: "ok", failing: [], checks: [{ id: "ci.green", ok: true, detail: "CI passed" }, { id: "db.migrations", ok: false, severity: "warning", detail: "Has database migrations" }] },
+      dry_run: [{ target: "prod-lambda", ok: true, version: "0.71.0" }],
+      deployments: [],
+    },
+    can_decide: true,
+    why_not: null,
+    ...over,
+  };
+}
