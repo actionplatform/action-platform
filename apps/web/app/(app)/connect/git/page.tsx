@@ -18,7 +18,7 @@ export default async function GitPage({ searchParams }: { searchParams: Promise<
   const query = await searchParams;
   const canManage = !!session.grants["org.manage"];
   const [hosts, apps] = await Promise.all([hostsOf(org.id), oauthApps()]);
-  const access = Object.fromEntries(await Promise.all(hosts.filter((h) => h.kind !== "generic").map(async (h) => [h.id, await hostAccess(org.id, h.id)] as const)));
+  const access = Object.fromEntries(await Promise.all(hosts.filter((h) => canManage && h.kind !== "generic").map(async (h) => [h.id, await hostAccess(org.id, h.id)] as const)));
   const origin = publicOrigin(await headers());
   const connected = { github: [] as string[], gitlab: [] as string[], bitbucket: [] as string[] };
   for (const host of hosts) if (host.authKind === "oauth" && host.login && host.kind in connected) connected[host.kind as keyof typeof connected].push(host.login);

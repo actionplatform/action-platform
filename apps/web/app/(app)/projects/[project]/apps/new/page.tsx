@@ -14,7 +14,8 @@ type Search = { type?: string; stack?: string; template?: string; source?: strin
 export default async function NewAppPage({ params, searchParams }: { params: Promise<{ project: string }>; searchParams: Promise<Search> }) {
   const { project: projectId } = await params;
   const query = await searchParams;
-  const { org } = await requireOrg();
+  const { session, org } = await requireOrg();
+  const canProbe = !!session.grants["org.manage"];
 
   const fixed = projectId !== "_";
   const project = fixed ? await projectById(org.id, projectId) : null;
@@ -23,7 +24,7 @@ export default async function NewAppPage({ params, searchParams }: { params: Pro
   const owners: Record<string, { accounts: { account: string; ok: boolean; why: string | null }[]; installUrl: string | null; problem: string | null }> = Object.fromEntries(
     await Promise.all(
       hosts.map(async (h) => {
-        if (h.kind === "generic") return [h.id, { accounts: [] as { account: string; ok: boolean; why: string | null }[], installUrl: null as string | null, problem: null as string | null }] as const;
+        if (!canProbe || h.kind === "generic") return [h.id, { accounts: [] as { account: string; ok: boolean; why: string | null }[], installUrl: null as string | null, problem: null as string | null }] as const;
         const access = await hostAccess(org.id, h.id);
         if (!access.ok) return [h.id, { accounts: [], installUrl: null, problem: access.error }] as const;
         const seen = new Set<string>();
