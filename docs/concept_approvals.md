@@ -4,6 +4,8 @@ An **approval policy** says, per action, whether it waits for an approval, who a
 
 The platform holds every action of the policy for an approval: deploys, rollbacks, releases, merges to the default branch, team membership changes and app settings changes. Each row is `enforced: true`.
 
+The CLI's `deploy`, `rollback` and `release` and the local MCP server's tools of the same names obey it on a [linked project](use_cli.md#on-a-linked-project) (logged in, and the checkout's git remote is an app on the platform): they run on the platform and a held one prints `waiting for approval: <id>`; `merge` always goes through the platform. An unlinked project runs them locally, with no approval.
+
 ## Policies
 
 An organization has one policy; a project may keep its own, which replaces the organization's for that project (`source` says which applies: `project`, `organization`, or `default` when nothing was saved). With nothing saved no action waits, as before approvals existed.
