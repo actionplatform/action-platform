@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Check that every `action-platform-api` command a compose file runs on an image parses on that image."""
+"""Check that every `action-platform-api` command a compose file runs on an image parses on that image, or on the code checked out here."""
 
 from __future__ import annotations
 
+import argparse
 import json
 import re
 import subprocess
@@ -53,26 +54,43 @@ def commands(compose: str, image_var: str) -> list[tuple[str, list[str]]]:
     return found
 
 
+def parse(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "image_var", help="the variable naming the image, e.g. AP_IMAGE_WORKER"
+    )
+    where = parser.add_mutually_exclusive_group(required=True)
+    where.add_argument("--image", help="run the commands in this image with docker")
+    where.add_argument(
+        "--local",
+        action="store_true",
+        help=f"run the commands with the {PROGRAM} installed here",
+    )
+    parser.add_argument("files", nargs="+", metavar="COMPOSE")
+
+    return parser.parse_args(argv)
+
+
+def runner(image: str | None) -> list[str]:
+    return ["docker", "run", "--rm", image] if image else []
+
+
 def main(argv: list[str]) -> int:
-    if len(argv) < 3:
-        print("usage: compose_commands.py IMAGE_VAR IMAGE COMPOSE...", file=sys.stderr)
-
-        return 2
-
-    image_var, image, files = argv[0], argv[1], argv[2:]
+    args = parse(argv)
+    prefix = runner(args.image)
     failed = 0
 
-    for path in files:
-        for service, args in commands(
-            Path(path).read_text(encoding="utf-8"), image_var
+    for path in args.files:
+        for service, command in commands(
+            Path(path).read_text(encoding="utf-8"), args.image_var
         ):
             run = subprocess.run(
-                ["docker", "run", "--rm", image, *args, "--help"],
+                [*prefix, *command, "--help"],
                 capture_output=True,
                 text=True,
             )
             status = "ok" if run.returncode == 0 else "FAILED"
-            print(f"{status}: {path} {service}: {' '.join(args)}")
+            print(f"{status}: {path} {service}: {' '.join(command)}")
 
             if run.returncode != 0:
                 failed += 1
