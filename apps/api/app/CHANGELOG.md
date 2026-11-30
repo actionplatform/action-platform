@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.80.0 — 2026-11-30
+
+### Features
+- request approval for a hotfix during a freeze (#1581) (#1595)
+- **api:** a member leaves an organization on their own (#1603) (#1612)
+
+### Bug Fixes
+- **api:** hide the sweeps and the deployment's settings from every organization (#1594) (#1614)
+- **api:** store OAuth apps and the GitHub App per organization (#1594) (#1613)
+- **api:** changing an app's code host needs project.manage (#1600) (#1605)
+- **api:** refuse an invitation whose inviter may no longer issue it (#1601) (#1607)
+- **api:** a sync keeps the stored deploy targets and protection of a work branch (#1610) (#1611)
+- **api:** platform.toml, cloud and overlay writes wait for the app settings approval (#1585) (#1609)
+- **api:** invite an existing account instead of seating it (#1602) (#1608)
+- **api:** an automatic change run waits for the merge and release approvals (#1584) (#1606)
+- **api:** a freeze holds a deploy when its job runs (#1582) (#1597)
+- **api:** an approval request cancelled on a first deploy records its event (#1604)
+- **api:** a scope a freeze holds cannot be lowered or removed out of it (#1598)
+
 ## v0.79.1 — 2026-11-30
 
 ### Bug Fixes
