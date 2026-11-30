@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import subprocess
 import tempfile
 from dataclasses import dataclass, field, replace
@@ -86,6 +87,11 @@ def reason_of(error: BaseException) -> str:
         return f"no permission: {line}"
 
     return line
+
+
+def without_hooks(repo: Repository) -> None:
+    """Stop the hooks the installer writes from running on the job's own commit and push."""
+    repo.run(["config", "core.hooksPath", os.devnull])
 
 
 def settings_of(text: str) -> dict[str, str]:
@@ -329,6 +335,7 @@ class BulkInstall:
 
             flow.start("chore", options.code, push=False)
             plan = installer.apply()
+            without_hooks(repo)
             repo.add_all()
             repo.commit(MESSAGE)
 
@@ -371,6 +378,7 @@ class BulkInstall:
             }
 
         plan = installer.apply()
+        without_hooks(repo)
         repo.add_all()
         repo.commit(UPDATE_MESSAGE)
         opened = self._opened(target, options, flow, root, plan, base, "update")
