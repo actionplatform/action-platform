@@ -1,7 +1,9 @@
 # Two images from one file: `api` (target api) serves HTTP with Python and git only;
 # `worker` (target worker) adds the toolchains the deploy targets build with.
 FROM golang:1.23-bookworm@sha256:167053a2bb901972bf2c1611f8f52c44d5fe7e762e5cab213708d82c421614db AS go
-FROM node:22-bookworm-slim@sha256:48e4b67d85f87bd551df43704e24d252f56cc5f8e9718841aace50f19948f0f9 AS node
+FROM node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9 AS node
+FROM python:3.14-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604 AS python314
+FROM maven:3.9-eclipse-temurin-25@sha256:93b8a14ea2f412782e4e842651273b4d903e35cc496284f178fbbe2d67d00976 AS java
 FROM ruby:3.3-slim-bookworm@sha256:c7ea4b75f15a694054ce0ca7a42e9ce511115f7099d7c2f4381fccaa36c64c46 AS ruby
 FROM docker:27.5.1-cli@sha256:851f91d241214e7c6db86513b270d58776379aacc5eb9c4a87e5b47115e3065c AS docker
 FROM rust:1.90-slim-bookworm@sha256:64232e656c058f4468e8d024e990acff04f0fd5a5c0a88a574dc37773d7325c9 AS rust
@@ -42,7 +44,7 @@ FROM base AS worker
 
 RUN apt-get update -qq \
  && apt-get install -y --no-install-recommends make zip build-essential pkg-config \
-      openjdk-21-jdk-headless maven libyaml-dev libgmp-dev libssl-dev libffi-dev zlib1g-dev \
+      libyaml-dev libgmp-dev libssl-dev libffi-dev zlib1g-dev \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=go /usr/local/go /usr/local/go
@@ -53,6 +55,11 @@ COPY --from=dotnet9 /usr/share/dotnet /usr/share/dotnet
 COPY --from=dotnet10 /usr/share/dotnet /usr/share/dotnet
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
+COPY --from=python314 /usr/local/bin/python3.14 /usr/local/bin/python3.14
+COPY --from=python314 /usr/local/lib/python3.14 /usr/local/lib/python3.14
+COPY --from=python314 /usr/local/lib/libpython3.14.so* /usr/local/lib/
+COPY --from=java /opt/java/openjdk /opt/java/openjdk
+COPY --from=java /usr/share/maven /usr/share/maven
 COPY --from=ruby /usr/local/bin/ruby /usr/local/bin/gem /usr/local/bin/bundle /usr/local/bin/bundler /usr/local/bin/
 COPY --from=ruby /usr/local/lib/ruby /usr/local/lib/ruby
 COPY --from=ruby /usr/local/lib/libruby.so* /usr/local/lib/
@@ -68,6 +75,9 @@ RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 ENV RUSTUP_HOME=/usr/local/rustup \
     CARGO_HOME=/usr/local/cargo \
     AP_CACHE=/opt/ap-build \
+    AP_PYTHON=3.14 \
+    JAVA_HOME=/opt/java/openjdk \
+    MAVEN_HOME=/usr/share/maven \
     DOTNET_ROOT=/usr/share/dotnet \
     DOTNET_CLI_TELEMETRY_OPTOUT=1 \
     DOTNET_NOLOGO=1 \
@@ -77,11 +87,12 @@ RUN pip install --no-cache-dir "poetry>=1.8" poetry-plugin-export "uv>=0.8" \
       cargo-zigbuild==0.22.3 ziglang==0.13.0.post1 \
       "ap-build @ git+https://github.com/actionplatform/images-base@v0.4.0" \
  && ln -s /usr/share/dotnet/dotnet /usr/local/bin/dotnet \
+ && ln -s /usr/share/maven/bin/mvn /usr/local/bin/mvn \
  && /usr/local/cargo/bin/rustup target add aarch64-unknown-linux-musl x86_64-unknown-linux-musl \
  && python -c "import ap_build as b; b.static_php('arm64'); b.static_php('x86_64'); b.composer()" \
  && chown -R app:app /usr/local/bundle /usr/local/cargo /usr/local/rustup /opt/ap-build
 
-ENV PATH=/usr/local/go/bin:/home/app/go/bin:/usr/local/cargo/bin:$PATH \
+ENV PATH=/opt/java/openjdk/bin:/usr/local/go/bin:/home/app/go/bin:/usr/local/cargo/bin:$PATH \
     GOPATH=/home/app/go \
     GEM_HOME=/usr/local/bundle \
     BUNDLE_SILENCE_ROOT_WARNING=1 \
