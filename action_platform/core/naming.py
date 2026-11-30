@@ -26,8 +26,8 @@ def fit(head: str, tail: str, limit: int) -> str:
 
 
 def aws_app_prefix(organization: str, app: str) -> str:
-    """`ap-<org>-<app>`, every slug whole: the prefix a connected AWS account scopes an app's new resources by."""
-    return f"ap-{organization}-{app}"
+    """`ap-<org>--<app>-`, every slug whole: the prefix a connected AWS account scopes an app's new resources by, named `<prefix>-<scope>`. Slugs never hold `--`, so `ap-<org>--<app>--` is the start of this app's names only, and never of names made before, which have the project right after `ap-<org>-`."""
+    return f"ap-{organization}--{app}-"
 
 
 def aws_prefix(organization: str, project: str, app: str) -> str:
