@@ -69,41 +69,52 @@ class IdentityTest(GateCase):
         )
         self.assertEqual(subject_for("acme", None, None), "org:acme")
 
-    def test_an_aws_token_about_an_app_carries_its_prefix_as_a_session_tag(self):
+    def test_an_aws_token_carries_its_prefix_as_a_session_tag(self):
         issuer = IdentityIssuer(
             self.app.state.db, self.app.state.sealer, "https://platform.example.com"
         )
         claims = dict(organization="acme", project="shop", app="orders")
 
         aws = json.loads(
-            _b64d(issuer.mint("org:acme", "sts.amazonaws.com", **claims).split(".")[1])
+            _b64d(
+                issuer.mint(
+                    "org:acme", "sts.amazonaws.com", prefix="ap-acme-orders", **claims
+                ).split(".")[1]
+            )
         )
         other = json.loads(
-            _b64d(issuer.mint("org:acme", "https://proxy", **claims).split(".")[1])
+            _b64d(
+                issuer.mint(
+                    "org:acme", "https://proxy", prefix="ap-acme-orders", **claims
+                ).split(".")[1]
+            )
         )
 
         self.assertEqual(
             aws["https://aws.amazon.com/tags"],
-            {"principal_tags": {"action-platform:prefix": ["ap-acme-shop-orders"]}},
+            {"principal_tags": {"action-platform:prefix": ["ap-acme-orders"]}},
         )
+        self.assertNotIn("prefix", aws)
         self.assertNotIn("https://aws.amazon.com/tags", other)
 
-    def test_a_long_app_is_tagged_with_its_fitted_prefix(self):
-        tags = aws_session_tags(
-            organization="actionplatform-playground",
-            project="playground-web",
-            app="web-python-flask",
+    def test_a_token_about_an_app_from_the_api_is_tagged_with_its_readable_prefix(
+        self,
+    ):
+        self.register()
+        res = self.client.post(
+            "/api/v1/identity/token",
+            json={"audience": "sts.amazonaws.com", "project_id": "p1", "app_id": "a1"},
+            headers=self.h(),
         )
+
+        self.assertEqual(res.status_code, 200, res.text)
+        claims = json.loads(_b64d(res.json()["token"].split(".")[1]))
 
         self.assertEqual(
-            tags["https://aws.amazon.com/tags"]["principal_tags"],
-            {
-                "action-platform:prefix": [
-                    "ap-actionplatform-playground-playground-web-we-3b2cd3"
-                ]
-            },
+            claims["https://aws.amazon.com/tags"]["principal_tags"],
+            {"action-platform:prefix": [f"ap-{claims['organization']}-demo"]},
         )
 
-    def test_a_token_about_the_whole_organization_carries_no_session_tag(self):
-        self.assertEqual(aws_session_tags(organization="acme"), {})
-        self.assertEqual(aws_session_tags(organization="acme", project="shop"), {})
+    def test_a_token_without_a_prefix_carries_no_session_tag(self):
+        self.assertEqual(aws_session_tags(None), {})
+        self.assertEqual(aws_session_tags(""), {})

@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, HTTPException, Request
 
+from action_platform.core.naming import aws_app_prefix
 from app.api.dependencies import (
     CallerDep,
     OrgDep,
@@ -85,6 +86,7 @@ def identity_token(
         organization=org.slug,
         project=project.slug if project else None,
         app=app.name if app else None,
+        prefix=aws_app_prefix(org.slug, app.name) if app else None,
         actor=caller.user.email,
         scopes=scopes,
     )
