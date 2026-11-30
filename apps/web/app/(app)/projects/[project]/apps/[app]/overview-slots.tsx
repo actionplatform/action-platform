@@ -3,13 +3,13 @@ import type { Protection } from "@/lib/protection";
 import type { StoredPullRequest } from "@/lib/pull-requests";
 import type { BackMergeRow, ChangeRunList } from "@/lib/v1";
 import { BackMergeBanner, CurrentBranchCard, OpenedBanner } from "@/features/activity";
-import { ChangeRunCard } from "@/features/configuration";
+import { ChangeRunCard, needsAttention } from "@/features/configuration";
 import type { AppView } from "@/features/projects";
 import { ProtectionSummary } from "@/features/protection";
 
 export async function ChangeRunSlot({ view, runs }: { view: AppView; runs: Promise<ChangeRunList | null> }) {
   const run = (await runs)?.items[0] ?? null;
-  return run && <div className="mt-4"><ChangeRunCard projectId={view.projectId} appId={view.appId} can={view.can} run={run} /></div>;
+  return run && needsAttention(run) &&<div className="mt-4"><ChangeRunCard projectId={view.projectId} appId={view.appId} can={view.can} run={run} /></div>;
 }
 
 export async function BackMergeSlot({ row }: { row: Promise<BackMergeRow | null> }) {

@@ -23,6 +23,10 @@ export function isActive(run: Pick<ChangeRunRow, "status">): boolean {
   return ACTIVE.has(run.status);
 }
 
+export function needsAttention(run: Pick<ChangeRunRow, "status">): boolean {
+  return run.status !== "done";
+}
+
 function currentOf(run: ChangeRunRow): string | null {
   if (run.status === "waiting_ci") return "ci";
   if (run.status === "releasing") return run.release_tag ? "deploy" : "release";

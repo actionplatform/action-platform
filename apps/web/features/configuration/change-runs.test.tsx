@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh }
 
 import { ChangeFlowCard } from "./change-flow-card";
 import { ChangeRunCard } from "./change-run-card";
-import { mergeBlocker, startBlocker, timelineOf } from "./change-runs";
+import { mergeBlocker, needsAttention, startBlocker, timelineOf } from "./change-runs";
 
 const ALL: Grants = { "org.manage": true, "project.manage": true, "team.manage": true, "app.release": true, "app.configure": true, "app.flow": true, "app.sync": true };
 const DEVELOPER: Grants = { ...ALL, "org.manage": false, "project.manage": false, "team.manage": false, "app.release": false };
@@ -54,6 +54,15 @@ describe("timelineOf", () => {
   it("stops a manual run's merge when a review is missing", () => {
     const r = run({ mode: "manual", status: "blocked", events: [...run().events.slice(0, 4), ev("merge_blocked", "#90 cannot be merged: 1 approving review required")] });
     expect(states(r)).toContain("merged:stopped");
+  });
+});
+
+describe("needsAttention", () => {
+  it("drops a finished run and keeps every other status", () => {
+    expect(needsAttention(run({ status: "done" }))).toBe(false);
+    for (const status of ["queued", "running", "waiting_ci", "releasing", "deploying", "open", "blocked", "failed"] as const) {
+      expect(needsAttention(run({ status }))).toBe(true);
+    }
   });
 });
 
