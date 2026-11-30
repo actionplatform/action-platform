@@ -31,9 +31,9 @@ export function ConfigurationPanels({ view, clouds, targets, flow }: { view: App
       {!view.can["app.configure"] && <div className="rounded-lg border border-border bg-surface px-4 py-3 text-[13px] text-secondary">Your role can view the configuration but not change it.</div>}
       {view.workingTree === "dirty" && view.can["app.configure"] && <CommitBar view={view} flow={flow} />}
       <DeployTargetsPanel projectId={view.projectId} appId={view.appId} data={targets} can={!!view.can["app.configure"]} grants={view.can} flow={flow} />
-      {(targets.targets.length === 0 || (targets.targets.length === 1 && targets.targets[0].legacy)) && <DeployTargetPanel view={view} clouds={clouds} />}
+      {(targets.targets.length === 0 || (targets.targets.length === 1 && targets.targets[0].legacy)) && <DeployTargetPanel view={view} clouds={clouds} guarded={targets.guarded_scopes} />}
       <ServicesPanel view={view} />
-      <ManifestPanel key={view.manifest} view={view} />
+      <ManifestPanel key={view.manifest} view={view} scopes={targets.guarded_scopes} serving={targets.targets.filter((t) => t.guarded).map((t) => t.name)} />
     </div>
   );
 }
@@ -151,7 +151,7 @@ function CommitBar({ view, flow }: { view: AppView; flow: ChangeFlow }) {
   );
 }
 
-function DeployTargetPanel({ view, clouds }: { view: AppView; clouds: CloudOption[] }) {
+function DeployTargetPanel({ view, clouds, guarded }: { view: AppView; clouds: CloudOption[]; guarded: string[] }) {
   const router = useRouter();
   const current = typeof view.deploy.target === "string" ? String(view.deploy.target) : null;
   const [name, setName] = useState(current ?? clouds[0]?.name ?? "");
@@ -161,7 +161,7 @@ function DeployTargetPanel({ view, clouds }: { view: AppView; clouds: CloudOptio
     run: () => setCloudTarget(view.projectId, view.registryId, chosen!.name, chosen!.source),
     onDone: () => router.refresh(),
   });
-  const blocker = !can ? "Your role cannot change the configuration." : clouds.length === 0 ? `No overlay supports ${view.type ?? "this type"} / ${view.language ?? "this language"}.` : chosen && chosen.name === current ? "Already the target." : null;
+  const blocker = !can ? "Your role cannot change the configuration." : !view.can["app.release"] && guarded.length > 0 ? `${guarded.join(", ")} ${guarded.length === 1 ? "is" : "are"} medium or above and the overlay's target serves every scope: setting it needs release permission.` : clouds.length === 0 ? `No overlay supports ${view.type ?? "this type"} / ${view.language ?? "this language"}.` : chosen && chosen.name === current ? "Already the target." : null;
 
   return (
     <ActionForm
@@ -201,7 +201,7 @@ function ServicesPanel({ view }: { view: AppView }) {
   );
 }
 
-function ManifestPanel({ view }: { view: AppView }) {
+function ManifestPanel({ view, scopes, serving }: { view: AppView; scopes: string[]; serving: string[] }) {
   const router = useRouter();
   const [content, setContent] = useState(view.manifest);
   const [error, setError] = useState<string | null>(null);
@@ -225,6 +225,7 @@ function ManifestPanel({ view }: { view: AppView }) {
       <PanelBody className="space-y-2">
         <textarea value={content} onChange={(e) => setContent(e.target.value)} readOnly={!canEdit} spellCheck={false} rows={Math.max(12, content.split("\n").length + 1)} className="w-full rounded-md px-3 py-2 font-mono text-xs leading-5" />
         {error && <div className="rounded-md border border-foreground px-3 py-2 text-sm">{error}</div>}
+        {canEdit && !view.can["app.release"] && scopes.length > 0 && <p className="text-xs text-secondary">Adding, removing or editing a deploy target that serves <span className="font-mono">{scopes.join(", ")}</span> (criticality medium or above){serving.length > 0 && <>, or changing <span className="font-mono">[project] runtime</span> while <span className="font-mono">{serving.join(", ")}</span> {serving.length === 1 ? "serves" : "serve"} them,</>} needs release permission. Other edits save as usual.</p>}
         <p className="text-xs text-muted-foreground">TOML, validated on save. Saving changes the platform&apos;s copy at once — no commit needed. <span className="font-mono">Export to repository</span> writes platform.toml into the clone as a pending change to commit.</p>
       </PanelBody>
     </Panel>

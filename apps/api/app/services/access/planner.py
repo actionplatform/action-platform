@@ -28,6 +28,7 @@ from app.services.access.enrich import credentials_for, enrich
 from app.services.access.job_dispatcher import JobDispatcher
 from app.services.access.target import Authorizer, Target
 from app.services.auth.service import AuthService
+from app.services.deploy_targets import guarded_changes
 from app.services.jobs import JobQueue
 from app.services.protection import enforce_of, stops_enforcing
 from app.services.releases import ReadinessRequests
@@ -37,6 +38,7 @@ ANY_PROJECT = "-"
 DEPLOY_PATH = re.compile(r"^apps/[^/]+/deploy$")
 MAX_REASON = 1000
 MANIFEST_PATH = re.compile(r"^apps/[^/]+/manifest$")
+CLOUD_PATH = re.compile(r"^apps/[^/]+/cloud$")
 
 
 @dataclass
@@ -141,6 +143,10 @@ class Planner:
 
             if method == "PUT" and MANIFEST_PATH.match(path) and parsed is not None:
                 self._keeps_protection(caller, target, parsed)
+                self._keeps_production(caller, target, parsed)
+
+            if method in ("PUT", "POST") and CLOUD_PATH.match(path):
+                self._release(caller, target, self._guarded_scopes(target.app))
 
             job_id = JobDispatcher(JobQueue(self.state.db)).job_for(
                 target.organization, target.app, caller, path, method, parsed
@@ -247,6 +253,50 @@ class Planner:
 
         if not ok:
             raise Refused(403, why)
+
+    def _keeps_production(self, caller: Caller, target: Target, parsed: dict) -> None:
+        """A platform.toml that adds, removes or edits a deploy target serving a scope of criticality medium or above, or changes the runtime while one does, takes `app.release`, as the deploy-target and runtime routes do."""
+        content = parsed.get("content")
+
+        if target.app is None or not isinstance(content, str):
+            return
+
+        try:
+            after = tomllib.loads(content)
+        except tomllib.TOMLDecodeError:
+            return
+
+        before = ConfigStore(self.state.db).get(target.app.registry_id) or {}
+
+        self._release(
+            caller,
+            target,
+            guarded_changes(self._guarded_scopes(target.app), before, after),
+        )
+
+    @staticmethod
+    def _release(caller: Caller, target: Target, scopes: list[str]) -> None:
+        """A change that reaches scopes of criticality medium or above (`scopes`) needs app.release."""
+        if not scopes:
+            return
+
+        if target.project is None:
+            raise Refused(403, "a change to a production scope needs the app's project")
+
+        ok, why = caller.may(target.project, "app.release")
+
+        if not ok:
+            raise Refused(
+                403,
+                f"this changes what {', '.join(scopes)} run (medium or above): {why}",
+            )
+
+    def _guarded_scopes(self, app: Any) -> list[str]:
+        if app is None:
+            return []
+
+        with self.state.db.session() as db:
+            return ScopesService(db, ConfigStore(self.state.db)).guarded(app)
 
     @staticmethod
     def _forced(caller: Caller, target: Target, parsed: dict) -> None:
