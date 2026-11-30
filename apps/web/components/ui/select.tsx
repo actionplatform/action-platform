@@ -37,7 +37,7 @@ export function Select({ value, options, onChange, placeholder = "Select…", di
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const [query, setQuery] = useState("");
-  const [rect, setRect] = useState<{ top: number; left: number; width: number; up: boolean } | null>(null);
+  const [rect, setRect] = useState<{ top: number; bottom: number; left: number; width: number; up: boolean } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -51,7 +51,7 @@ export function Select({ value, options, onChange, placeholder = "Select…", di
     const up = b.bottom + height + 8 > window.innerHeight && b.top > height + 8;
     const width = Math.max(b.width, searchable ? 240 : 0);
     const left = Math.max(8, Math.min(b.left, window.innerWidth - width - 8));
-    setRect({ top: up ? b.top - height - 4 : b.bottom + 4, left, width, up });
+    setRect({ top: b.bottom + 4, bottom: window.innerHeight - b.top + 4, left, width, up });
   };
 
   const latest = useRef({ place, options, value });
@@ -110,7 +110,7 @@ export function Select({ value, options, onChange, placeholder = "Select…", di
     else if (e.key === "End" && !typing) { e.preventDefault(); setActive(shown.length - 1); }
     else if (e.key === "Enter" || (e.key === " " && !typing)) { e.preventDefault(); if (shown[active]) pick(shown[active]); }
     else if (e.key === "Escape") { e.preventDefault(); close(); }
-    else if (e.key === "Tab") { setOpen(false); }
+    else if (e.key === "Tab") { if (typing) button.current?.focus(); setOpen(false); }
   };
 
   const list = (
@@ -179,7 +179,7 @@ export function Select({ value, options, onChange, placeholder = "Select…", di
       {open && rect && createPortal(
         <div
           ref={popup}
-          style={{ top: rect.top, left: rect.left, width: rect.width }}
+          style={rect.up ? { bottom: rect.bottom, left: rect.left, width: rect.width } : { top: rect.top, left: rect.left, width: rect.width }}
           className={cn("fixed z-50 overflow-hidden rounded-lg border border-border bg-surface shadow-[0_12px_32px_rgba(0,0,0,0.55)]", rect.up ? "origin-bottom" : "origin-top", "select-in")}
         >
           {searchable && (

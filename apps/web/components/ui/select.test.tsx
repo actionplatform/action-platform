@@ -80,4 +80,14 @@ describe("Select with search", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "App" }));
   });
+
+  it("hands focus back to the trigger when Tab leaves the search", () => {
+    setup();
+    const trigger = screen.getByRole("combobox", { name: "App" });
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Search apps" }), { key: "Tab" });
+
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
 });
