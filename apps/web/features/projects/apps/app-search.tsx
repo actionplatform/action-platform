@@ -29,20 +29,29 @@ export function AppSearch({ pageKey = "apps" }: { pageKey?: string }) {
   const { query, setQuery } = useAppQuery(pageKey);
   const [value, setValue] = useState(query);
   const [synced, setSynced] = useState(query);
+  const [sent, setSent] = useState<string | null>(null);
   if (query !== synced) {
     setSynced(query);
-    setValue(query);
+    if (query === sent) setSent(null);
+    else if (query !== value.trim()) setValue(query);
   }
 
   useEffect(() => {
-    if (value.trim() === query) return;
-    const timer = setTimeout(() => setQuery(value), SEARCH_DEBOUNCE_MS);
+    const next = value.trim();
+    if (next === query) return;
+    const timer = setTimeout(() => {
+      setSent(next);
+      setQuery(next);
+    }, SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [value, query, setQuery]);
 
   const clear = () => {
     setValue("");
-    if (query) setQuery("");
+    if (query) {
+      setSent("");
+      setQuery("");
+    }
   };
 
   return (

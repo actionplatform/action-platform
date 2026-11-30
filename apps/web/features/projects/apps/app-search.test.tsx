@@ -63,6 +63,28 @@ describe("AppSearch", () => {
     expect(nav.replace).toHaveBeenCalledWith("/projects/p1", { scroll: false });
   });
 
+  it("keeps typing that lands while its own query comes back", () => {
+    const { rerender } = render(<AppSearch />);
+    fireEvent.change(input(), { target: { value: "bil" } });
+    act(() => { vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS); });
+    expect(nav.replace).toHaveBeenLastCalledWith("/projects/p1?q=bil", { scroll: false });
+    fireEvent.change(input(), { target: { value: "billing " } });
+    nav.search = "q=bil";
+    rerender(<AppSearch />);
+    expect(input().value).toBe("billing ");
+    act(() => { vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS); });
+    expect(nav.replace).toHaveBeenLastCalledWith("/projects/p1?q=billing", { scroll: false });
+  });
+
+  it("keeps a trailing space after its own query comes back", () => {
+    const { rerender } = render(<AppSearch />);
+    fireEvent.change(input(), { target: { value: "web " } });
+    act(() => { vi.advanceTimersByTime(SEARCH_DEBOUNCE_MS); });
+    nav.search = "q=web";
+    rerender(<AppSearch />);
+    expect(input().value).toBe("web ");
+  });
+
   it("follows the URL when it changes from outside", () => {
     nav.search = "q=web";
     const { rerender } = render(<AppSearch />);
