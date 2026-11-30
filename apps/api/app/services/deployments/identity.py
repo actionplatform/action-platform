@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from sqlalchemy import select
-
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
-from app.core.db.models import App, Organization, Project
+from app.core.db.models import App, Organization
+from app.repositories.projects import ProjectsRepository
 from app.services.identity.issuer import IdentityIssuer, subject_for
 
 CHECK_PROJECT = "connection"
@@ -34,7 +33,7 @@ class AppIdentity:
             return None
 
         with self.database.session() as db:
-            project = db.get(Project, app.project_id)
+            project = ProjectsRepository(db).project_of(app)
 
         project_slug = project.slug if project else None
         subject = subject_for(organization.slug, project_slug, app.name)
@@ -57,11 +56,7 @@ class AppIdentity:
     ) -> Callable[[str], str] | None:
         """The minter for the app the platform keeps under `registry_id`; None when it does not know the app."""
         with self.database.session() as db:
-            app = db.scalar(select(App).where(App.registry_id == registry_id))
-            project = db.get(Project, app.project_id) if app else None
-            organization = (
-                db.get(Organization, project.organization_id) if project else None
-            )
+            app, _, organization = ProjectsRepository(db).placement(registry_id)
 
         return self.minter(organization, app, stage)
 
@@ -73,12 +68,7 @@ class AppIdentity:
             return None
 
         with self.database.session() as db:
-            found = db.execute(
-                select(Project.slug, App.name)
-                .join(App, App.project_id == Project.id)
-                .where(Project.organization_id == organization.id)
-                .order_by(Project.slug, App.name)
-            ).first()
+            found = ProjectsRepository(db).first_app_names(organization.id)
 
         project_slug, app_name = found or (CHECK_PROJECT, CHECK_APP)
         subject = subject_for(organization.slug, project_slug, app_name)

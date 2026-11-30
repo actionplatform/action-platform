@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-from sqlalchemy import select
-
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.providers.ci import build_ci_runner
 from app.core.auth.crypto import Sealer
 from app.core.db import DbSession
-from app.core.db.models import App, Project
+from app.core.db.models import App
+from app.repositories.projects import ProjectsRepository
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 
 
@@ -16,12 +15,13 @@ class AppCiRunners:
     def __init__(self, db: DbSession, sealer: Sealer | None) -> None:
         self.db = db
         self.directory = IntegrationsDirectory(db, sealer)
+        self.projects = ProjectsRepository(db)
 
     def of(self, app: App | None) -> list[CIRunner]:
         if app is None or not app.ci_host_id:
             return []
 
-        project = self.db.get(Project, app.project_id)
+        project = self.projects.project_of(app)
 
         if project is None:
             return []
@@ -43,6 +43,4 @@ class AppCiRunners:
         ]
 
     def of_registry(self, registry_id: str) -> list[CIRunner]:
-        return self.of(
-            self.db.scalar(select(App).where(App.registry_id == registry_id))
-        )
+        return self.of(self.projects.app_of_registry(registry_id))

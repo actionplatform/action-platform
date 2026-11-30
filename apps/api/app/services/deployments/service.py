@@ -4,8 +4,6 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
 
-from sqlalchemy import select
-
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.abc.repo_view import RepoView
 from action_platform.core.exception import ActionPlatformError, DeployError
@@ -21,9 +19,9 @@ from action_platform.core.rollout import (
     strategy_check,
     supports_all,
 )
-from app.core.db.models import App
 from app.core.errors import Gone
 from app.repositories.configuration.config_store import ConfigStore
+from app.repositories.projects import ProjectsRepository
 from app.repositories.scopes import ScopeStore
 from app.repositories.workspace.registry import Registry
 from app.schemas import DeployRequest, SourceCredentials
@@ -56,7 +54,7 @@ class DeploymentsService:
     def _scopes(self, id: str) -> list[dict]:
         """The app's scopes as the platform keeps them, in place of whatever platform.toml says; an app the platform does not know keeps the file's."""
         with self.registry.store.database.session() as db:
-            app = db.scalar(select(App).where(App.registry_id == id))
+            app = ProjectsRepository(db).app_of_registry(id)
 
             if app is None:
                 return []
