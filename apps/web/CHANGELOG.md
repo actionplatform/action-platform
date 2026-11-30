@@ -1,3 +1,10 @@
+# Changelog
+
+## v0.67.1 — 2026-11-29
+
+### Bug Fixes
+- **web:** overview hides a change run once it is done (#1450)
+
 ## v0.67.0 — 2026-11-30
 
 ### Features
