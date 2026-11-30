@@ -52,6 +52,7 @@ MAX_REASON = 1000
 MANIFEST_PATH = re.compile(r"^apps/[^/]+/manifest$")
 CLOUD_PATH = re.compile(r"^apps/[^/]+/cloud$")
 REWRITE_PATH = re.compile(r"^apps/[^/]+/(services|install)$")
+COMMIT_PATH = re.compile(r"^apps/[^/]+/commit$")
 
 
 @dataclass
@@ -166,6 +167,14 @@ class Planner:
             if method == "PUT" and MANIFEST_PATH.match(path) and parsed is not None:
                 self._keeps_protection(caller, target, parsed)
                 self._keeps_production(caller, target, parsed)
+
+            if (
+                method == "POST"
+                and COMMIT_PATH.match(path)
+                and parsed is not None
+                and parsed.get("direct")
+            ):
+                self._direct(caller, target)
 
             if method in ("PUT", "POST") and CLOUD_PATH.match(path):
                 self._release(caller, target, self._guarded_scopes(target.app))
@@ -352,6 +361,17 @@ class Planner:
                 403,
                 f"this changes what {', '.join(scopes)} run (medium or above): {why}",
             )
+
+    @staticmethod
+    def _direct(caller: Caller, target: Target) -> None:
+        """A commit put straight onto a protected branch, without a pull request, takes `app.release`."""
+        if target.project is None:
+            raise Refused(403, "a direct commit needs the app's project")
+
+        ok, why = caller.may(target.project, "app.release")
+
+        if not ok:
+            raise Refused(403, f"a direct commit onto a protected branch: {why}")
 
     def _guarded_scopes(self, app: Any) -> list[str]:
         if app is None:
