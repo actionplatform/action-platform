@@ -175,7 +175,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> schemas.CiLink:
-        """Point the app at the pipeline that already builds it, so get_app_ci and run_ci read and start it (needs app.configure)."""
+        """Point the app at the pipeline that already builds it, so get_app_ci and run_ci read and start it (needs app.release)."""
         project, app = app_in_project(remote, id)
 
         return remote.link_app_ci(project.id, app.id, ci_host, job, org_of(project))
@@ -185,7 +185,7 @@ def register(mcp: Any, remote: Remote) -> None:
         id: AppId,
         ref: Annotated[str, Field(min_length=1, description="Branch or tag to build")],
     ) -> schemas.CiStarted:
-        """Start the app's linked pipeline on a branch or tag (needs app.flow). Whatever the pipeline does — tests, a deploy — runs; ask first. Follow it with get_app_ci(sync=true)."""
+        """Start the app's linked pipeline on a branch or tag (needs app.flow; app.release when the job deploys or the ref is not a work branch or an open pull request's head). Whatever the pipeline does — tests, a deploy — runs; ask first. Follow it with get_app_ci(sync=true)."""
         project, app = app_in_project(remote, id)
 
         return remote.run_ci(project.id, app.id, ref, org_of(project))
