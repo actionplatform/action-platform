@@ -25,7 +25,7 @@ A person has an **organization role** (`owner`, `admin` or `member`) and, in eac
 
 | Permission | Grants | Decided by |
 |---|---|---|
-| `org.manage` | members, invitations, creating, renaming and deleting teams, source hosts, commit identity, settings, plugin options, imports, [service access](concept_service_access.md) | the organization role: `owner`, `admin` |
+| `org.manage` | members, invitations, creating, renaming and deleting teams, source hosts, the organization's OAuth apps and GitHub App (with its webhook secret), commit identity, settings, plugin options, imports, [service access](concept_service_access.md) | the organization role: `owner`, `admin` |
 | `team.manage` | a team's members and their team role | the organization role (`owner`, `admin`), or the role in that team (`maintainer`) |
 | `project.manage` | create and delete projects, add and remove apps, change an app's code host (`PUT …/host`), install the platform files, turn an app's branch protection off, create and delete scopes and change their criticality | the role on the project: `owner`, `admin`, `maintainer` |
 | `app.release` | create releases and deploy them, merge pull requests, commit straight onto a protected branch (`direct` on `POST …/commit`), change the app's CI job, start a CI job that deploys or a run off a work branch | the role on the project: `owner`, `admin`, `maintainer`, `deployer` |
@@ -52,6 +52,12 @@ A project the caller has no role on **does not exist for them**: every route ans
 - **E-mail addresses** in the member and team listings are shown to owners and admins, to the member themself, and to the maintainers of a team the member is in; everyone else sees names and roles only.
 
 Jobs and their logs follow the project of the job's app (or project): the job exists for whoever reaches that project. A job about neither, or about a project already deleted, exists for owners, admins and whoever queued it. A job of no organization (the scheduled sweeps: `protection_sweep`, `retention_sweep`, `sync_sweep`…) exists only for those who see Admin → Instance: an `owner` of the organization they act in, with a token that may manage it and is not limited to a project or app; anyone else gets `404` for it and its logs.
+
+## Per-organization configuration
+
+Nothing an organization configures reaches another. Its OAuth apps (one per provider: GitHub, GitLab, Bitbucket, Sentry) and its GitHub App — client id and secret, the app id, private key and webhook secret kept from the manifest — are stored with the organization, read and changed only by its owners and admins (`org.manage`), and used only for its own hosts, connections, token refreshes, login invitations and branch protection. A GitHub App delivery reaches only the organizations whose stored secret signed it. An organization with no app of its own falls back to the one the deployment sets in the environment (`GITHUB_CLIENT_ID`…), which no organization can read or change.
+
+Migration `0061` moved the platform-wide apps there: each was copied to every organization that used it — one with a code host or a service connection of that provider, or a pending login invitation on it — or, when none did, to the oldest organization. Copies of one GitHub App keep sharing that app on GitHub (and its webhook secret) until an organization creates its own.
 
 ## Who manages what
 
