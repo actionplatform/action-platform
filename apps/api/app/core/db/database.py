@@ -17,9 +17,9 @@ from sqlalchemy import (
     event,
     func,
     inspect,
+    literal,
     make_url,
     select,
-    text,
 )
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -144,7 +144,7 @@ class Database:
 
     def reachable(self) -> bool:
         with self.engine.connect() as connection:
-            connection.execute(text("SELECT 1"))
+            connection.execute(select(literal(1)))
 
         return True
 

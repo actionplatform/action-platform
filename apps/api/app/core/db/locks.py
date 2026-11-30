@@ -9,7 +9,7 @@ from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from typing import Any
 
-from sqlalchemy import text
+from sqlalchemy import Integer, Select, cast, func, select
 
 from app.core.db.database import Database
 
@@ -45,15 +45,7 @@ class NamedLocks:
             self.database.engine.connect() as connection,
             connection.begin(),
         ):
-            held = all(
-                connection.scalar(
-                    text(
-                        "SELECT pg_try_advisory_xact_lock(CAST(:ns AS integer), hashtext(:key))"
-                    ),
-                    {"ns": NAMESPACE, "key": key},
-                )
-                for key in keys
-            )
+            held = all(connection.scalar(try_advisory_lock(key)) for key in keys)
 
             yield held
 
@@ -63,9 +55,7 @@ class NamedLocks:
             for key in keys:
                 name = f"ap:{hashlib.sha1(key.encode()).hexdigest()}"
 
-                if not connection.scalar(
-                    text("SELECT GET_LOCK(:key, 0)"), {"key": name}
-                ):
+                if not connection.scalar(get_lock(name)):
                     yield False
                     return
 
@@ -89,9 +79,23 @@ class NamedLocks:
             yield True
 
 
+def try_advisory_lock(key: str) -> Select[tuple[bool]]:
+    return select(
+        func.pg_try_advisory_xact_lock(cast(NAMESPACE, Integer), func.hashtext(key))
+    )
+
+
+def get_lock(name: str) -> Select[tuple[int]]:
+    return select(func.get_lock(name, 0))
+
+
+def release_lock(name: str) -> Select[tuple[int]]:
+    return select(func.release_lock(name))
+
+
 def _release_mysql(connection: Any, name: str) -> None:
     try:
-        connection.scalar(text("SELECT RELEASE_LOCK(:key)"), {"key": name})
+        connection.scalar(release_lock(name))
     except Exception:
         log.warning("job lock %s not released", name, exc_info=True)
         connection.invalidate()

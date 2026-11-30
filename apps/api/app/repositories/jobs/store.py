@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, or_, select, text, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.db.models import Deployment, Job, Worker
@@ -48,7 +48,7 @@ class JobStore:
         return list(self.db.scalars(query))
 
     def notify(self, channel: str) -> None:
-        self.db.execute(text(f"NOTIFY {channel}"))
+        self.db.execute(select(func.pg_notify(channel, "")))
 
     def of_app(
         self,
