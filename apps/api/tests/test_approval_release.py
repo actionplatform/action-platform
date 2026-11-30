@@ -304,3 +304,70 @@ class RunsWhatWasShownTest(ReleaseCase):
         self.work()
 
         self.assertEqual(self.request(id, self.bea)["status"], "pending")
+
+
+class QueuedWithoutTheGateTest(ReleaseCase):
+    def queue_release(self) -> None:
+        from app.services.jobs import JobQueue
+        from app.services.jobs.kinds import Kind
+
+        JobQueue(self.app.state.db).enqueue(
+            Kind.RELEASE,
+            {
+                "path": f"apps/{self.registry_id}/release",
+                "method": "POST",
+                "body": {"level": "patch", "dry_run": False, "branch": "feature/9"},
+                "registry_id": self.registry_id,
+                "organization_id": self.org["id"],
+                "app_id": "a1",
+                "user_id": self.user_id,
+            },
+            organization_id=self.org["id"],
+            app_id="a1",
+        )
+
+    def requests(self) -> list:
+        from sqlalchemy import select
+
+        from app.modules.governance.models import ApprovalRequest
+
+        with self.app.state.db.session() as s:
+            rows = list(s.scalars(select(ApprovalRequest)).all())
+            s.expunge_all()
+
+            return rows
+
+    def test_a_release_job_the_policy_holds_opens_its_request_and_releases_nothing(
+        self,
+    ):
+        self.policy("release")
+        before = self.tags()
+        self.queue_release()
+        self.work()
+
+        [row] = self.requests()
+        found = self.request(row.id, self.bea)
+        self.assertEqual(found["status"], "pending")
+        self.assertEqual(found["requested_by"]["user_id"], self.user_id)
+        self.assertTrue(found["snapshot"]["next"])
+        self.assertEqual(self.tags(), before)
+
+    def test_once_approved_it_releases_the_version_shown(self):
+        self.policy("release")
+        self.queue_release()
+        self.work()
+        [row] = self.requests()
+        shown = self.request(row.id, self.bea)["snapshot"]["next"]
+
+        self.assertEqual(self.decide(row.id, self.bea).status_code, 200)
+        self.work()
+
+        self.assertIn(f"v{shown}", self.tags())
+
+    def test_without_the_policy_the_job_releases(self):
+        before = self.tags()
+        self.queue_release()
+        self.work()
+
+        self.assertEqual(self.requests(), [])
+        self.assertNotEqual(self.tags(), before)

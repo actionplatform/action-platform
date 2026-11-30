@@ -6,7 +6,7 @@ from zoneinfo import available_timezones
 
 from action_platform.core.access import ADMIN_ROLES, ORG_ROLES, TEAM_ROLES
 from app.core.db.models import Invitation, User
-from app.core.errors import Invalid, NotFound
+from app.core.errors import Conflict, Invalid, NotFound
 from app.core.shared import people
 from app.repositories.organization import OrganizationRepository
 from app.repositories.organization.invitations import invitation_teams
@@ -77,6 +77,21 @@ class OrganizationDirectory(OrganizationRepository):
             email_error=invitation.email_error,
             email_state=email_state(invitation, emailing),
         )
+
+    def cancel_invitation(self, organization_id: str, id: str) -> None:
+        """Only a pending invitation is canceled; one already used, or canceled, stays as it is."""
+        found = self.invitation(id)
+
+        if (
+            found is not None
+            and found[0].organization_id == organization_id
+            and found[0].status != "pending"
+        ):
+            raise Conflict(
+                f"this invitation is {found[0].status}: only a pending one can be canceled"
+            )
+
+        super().cancel_invitation(organization_id, id)
 
     def change_timezone(self, organization_id: str, zone: str) -> str:
         """The zone freezes and the calendar are read in: an IANA name such as `America/Sao_Paulo`, or `UTC`."""

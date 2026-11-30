@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.79.1 — 2026-11-30
+
+### Bug Fixes
+- **api:** a direct commit onto a protected branch needs app.release (#1580) (#1589)
+- **api:** only an owner seats an owner and only a pending invitation is canceled (#1578, #1579) (#1588)
+- **api:** a token limited to one organization reaches only that organization (#1577) (#1587)
+
 ## v0.79.0 — 2026-11-30
 
 ### Refactoring

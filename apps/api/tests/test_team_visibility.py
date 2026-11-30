@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from app.services.jobs.kinds import Kind
+from tests.roles import ROLES, RoleCase
 from tests.test_access import GateCase
 
 HIDDEN = [
@@ -251,3 +252,64 @@ class SystemJobsTest(GateCase):
             answers.append(self.answers())
 
         self.assertEqual(answers, [[404, 404], [200, 200]])
+
+
+class TokenOrganizationTest(RoleCase):
+    def setUp(self):
+        super().setUp()
+        from app.services.jobs import JobQueue
+
+        self.registry_id = self.register()
+        self.job = JobQueue(self.app.state.db).enqueue(
+            Kind.SYNC,
+            {"user_id": "someone"},
+            organization_id=self.org["id"],
+            app_id="a1",
+        )
+        self.beta = self.client.post(
+            "/api/auth/organizations",
+            json={"name": "Beta", "slug": "beta"},
+            headers=self.h(),
+        ).json()
+
+    def answers(self, token: str | None = None) -> list[int]:
+        return [
+            self.client.get(path, headers=self.h(token)).status_code
+            for path in (
+                f"/api/v1/jobs/{self.job.id}",
+                f"/api/v1/jobs/{self.job.id}/logs",
+                f"/api/v1/jobs?app={self.registry_id}",
+            )
+        ]
+
+    def test_a_token_of_another_organization_finds_no_job_whatever_the_role(self):
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.as_role(role)
+                beta = self.token(f"read write org:{self.beta['id']}")
+                acme = self.token(f"read write org:{self.org['id']}")
+                seen = self.expected(role, ROLES[:-1])
+
+                self.assertEqual(self.answers(beta), [404, 404, 404])
+                self.assertEqual(self.answers(acme), [seen, seen, seen])
+
+    def test_the_session_and_a_token_of_every_organization_still_read_it(self):
+        self.assertEqual(self.answers(), [200, 200, 200])
+        self.assertEqual(self.answers(self.token("read org:*")), [200, 200, 200])
+
+    def test_a_job_about_no_project_stays_in_its_organization(self):
+        from app.services.jobs import JobQueue
+
+        job = JobQueue(self.app.state.db).enqueue(
+            Kind.SYNC, {"user_id": self.user_id}, organization_id=self.org["id"]
+        )
+        beta = self.token(f"read write org:{self.beta['id']}")
+        acme = self.token(f"read write org:{self.org['id']}")
+
+        for token, status in ((beta, 404), (acme, 200)):
+            for path in (f"/api/v1/jobs/{job.id}", f"/api/v1/jobs/{job.id}/logs"):
+                with self.subTest(path=path, status=status):
+                    self.assertEqual(
+                        self.client.get(path, headers=self.h(token)).status_code,
+                        status,
+                    )

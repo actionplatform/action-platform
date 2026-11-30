@@ -11,7 +11,7 @@ from action_platform.core.rollout import validate_safety
 from action_platform.core.scopes import CRITICALITIES
 from app.core.db import DbSession
 from app.core.db.models import App
-from app.core.errors import Invalid, NotFound
+from app.core.errors import Frozen, Invalid, NotFound
 from app.core.shared.clock import now, zone_of
 from app.modules.governance.models import Freeze
 from app.modules.governance.repositories.freezes import FreezeStore
@@ -134,6 +134,37 @@ class FreezesService:
         lifts = max(w.until(local) or local for w in windows)
 
         return Hold(windows, lifts, self.timezone(organization_id))
+
+    def keeps(
+        self,
+        app: App,
+        organization_id: str,
+        scope: str,
+        before: str,
+        after: str | None,
+    ) -> None:
+        """A scope a freeze holds now stays held: changing its criticality to one no freeze on now holds, or removing it (`after` None), answers 409 (code `frozen`) until the freeze lifts."""
+        if after == before:
+            return
+
+        hold = self.hold(app, organization_id, before)
+
+        if hold is None:
+            return
+
+        if after is not None and self.hold(app, organization_id, after) is not None:
+            return
+
+        check = hold.check(scope)
+        change = (
+            f"removing {scope}"
+            if after is None
+            else f"changing {scope} from {before} to {after}"
+        )
+
+        raise Frozen(
+            f"{check.id}: {check.detail}; {change} would take it out of the freeze, so it waits until the freeze lifts"
+        )
 
     def is_hotfix(self, app: App, version: str | None) -> bool:
         return (
