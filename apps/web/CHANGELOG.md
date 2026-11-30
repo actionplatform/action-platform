@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.71.2 — 2026-11-30
+
+### Bug Fixes
+- **web:** hide Import, overlay targets and the wizard's project from roles the API refuses (#1590, #1591, #1592) (#1593)
+
 ## v0.71.1 — 2026-11-30
 
 ### Features
