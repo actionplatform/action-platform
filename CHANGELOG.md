@@ -1,5 +1,37 @@
 # Changelog
 
+## v0.65.0 — 2026-11-30
+
+### Features
+- the CLI and the local MCP tools obey freezes and approvals on a linked project (#1621)
+- request approval for a hotfix during a freeze (#1581) (#1595)
+- **api:** a member leaves an organization on their own (#1603) (#1612)
+- **web:** trim the app overview to health, branch and recent activity (#1575)
+- **web:** environments, activity, readiness, ownership and dependencies on the app overview (#1563) (#1571)
+
+### Bug Fixes
+- **api:** hide the sweeps and the deployment's settings from every organization (#1594) (#1614)
+- **api:** store OAuth apps and the GitHub App per organization (#1594) (#1613)
+- **api:** changing an app's code host needs project.manage (#1600) (#1605)
+- **api:** refuse an invitation whose inviter may no longer issue it (#1601) (#1607)
+- **api:** a sync keeps the stored deploy targets and protection of a work branch (#1610) (#1611)
+- **api:** platform.toml, cloud and overlay writes wait for the app settings approval (#1585) (#1609)
+- **api:** invite an existing account instead of seating it (#1602) (#1608)
+- **api:** an automatic change run waits for the merge and release approvals (#1584) (#1606)
+- **api:** a freeze holds a deploy when its job runs (#1582) (#1597)
+- **api:** an approval request cancelled on a first deploy records its event (#1604)
+- **api:** a scope a freeze holds cannot be lowered or removed out of it (#1598)
+- **api:** a direct commit onto a protected branch needs app.release (#1580) (#1589)
+- **api:** only an owner seats an owner and only a pending invitation is canceled (#1578, #1579) (#1588)
+- **api:** a token limited to one organization reaches only that organization (#1577) (#1587)
+
+### Refactoring
+- **api:** move the governance tables to the Postgres schema governance (#1567)
+- **api:** move approvals, approval policies and freezes into modules/governance (#1562)
+
+### Chores
+- **api:** require action-platform 0.64.0 (#1557)
+
 ## v0.64.0 — 2026-11-30
 
 ### Features
