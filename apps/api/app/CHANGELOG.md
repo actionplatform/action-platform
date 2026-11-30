@@ -1,3 +1,21 @@
+# Changelog
+
+## v0.75.1 — 2026-11-29
+
+### Refactoring
+- **api:** the job queue, logs, heartbeats and journal query through repositories
+- **api:** deployment records and briefs query through DeploymentRows
+- **api:** the projects context queries through repositories
+- **api:** the locked read of a service connection lives in its repository
+- **api:** Fix with AI runs and the app brief query through repositories
+- **api:** back-merge looks its app up through the projects repository
+- **api:** the security context queries through repositories
+- **api:** an organization's rows are forgotten by a repository
+- **api:** the auth context reads and writes through AuthStore
+
+### Style
+- **api:** sort the projects repository imports
+
 ## v0.75.0 — 2026-11-30
 
 ### Features
@@ -144,4 +162,3 @@
 
 ### Features
 - **ci:** brief to fix a failed CI run: the ci_fix_prompt endpoint and MCP tool (#1054, #1079)
-
