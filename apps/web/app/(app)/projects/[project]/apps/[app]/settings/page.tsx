@@ -5,7 +5,7 @@ import { v1 } from "@/lib/v1";
 import { requireOrg } from "@/lib/session";
 import { PageTabs, pickTab } from "@/components/layout/page-tabs";
 import { ConnectCi } from "@/features/ci";
-import { ConfigurationPanels } from "@/features/configuration";
+import { ConfigurationPanels, RuntimeCard } from "@/features/configuration";
 import { DangerZone, RepositoryPanel } from "@/features/projects";
 import { loadApp } from "@/features/projects/load";
 import { ProtectionPanel } from "@/features/protection";
@@ -31,16 +31,18 @@ export default async function SettingsPage({ params, searchParams }: { params: P
 
   if (tab === "deploy") {
     await requireOrg();
-    const [matrix, targets, runs, scopes] = await Promise.all([
+    const [matrix, targets, runs, scopes, runtime] = await Promise.all([
       api.matrix(),
       v1.deployTargets(view.projectId, view.appId),
       v1.changeRuns(view.projectId, view.appId, 1).catch(() => null),
       v1.scopes(view.projectId, view.appId).then((s) => s.items.map((i) => i.name)).catch(() => [] as string[]),
+      v1.runtime(view.projectId, view.appId).catch(() => null),
     ]);
     const clouds = matrix.clouds.filter((c) => (c.types.length === 0 || c.types.includes(view.type ?? "")) && (c.languages.length === 0 || c.languages.includes(view.language ?? "")));
     return (
       <>
         <PageTabs label="App settings" tabs={TABS} active={tab} />
+        {runtime && <div className="mb-4"><RuntimeCard projectId={view.projectId} appId={view.appId} can={view.can} view={runtime} defaultMode={runs?.default_mode ?? "manual"} /></div>}
         <ConfigurationPanels view={view} clouds={clouds.map((c) => ({ name: c.name, description: c.description, source: c.source }))} targets={targets} flow={{ defaultMode: runs?.default_mode ?? "manual", scopes }} />
       </>
     );

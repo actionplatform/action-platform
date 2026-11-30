@@ -138,6 +138,18 @@ export async function startChangeRun(projectId: string, appId: string, input: Ch
 }
 
 
+export async function changeRuntime(projectId: string, appId: string, runtime: string, mode: ChangeMode): Promise<Result<ChangeRunRow>> {
+  await requireOrg();
+  try {
+    const data = await v1.changeRuntime(projectId, appId, { runtime, mode });
+    refreshProject(projectId);
+    return { ok: true, data };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+
 export async function mergeChangeRun(projectId: string, appId: string, runId: string, dryRun: boolean): Promise<Result<ChangeMergeRow>> {
   await requireOrg();
   try {
