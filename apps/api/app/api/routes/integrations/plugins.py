@@ -12,7 +12,7 @@ router = APIRouter(prefix="/api/v1/plugins", tags=["plugins"])
 
 @router.get("")
 def plugins(org: OrgDep, caller: CallerDep, manager: PluginsDep) -> Plugins:
-    return manager.catalog()
+    return Plugins.model_validate(manager.catalog())
 
 
 @router.get("/{slug}/options")

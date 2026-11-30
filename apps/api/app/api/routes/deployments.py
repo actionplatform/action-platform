@@ -19,7 +19,9 @@ def app_deploy(
     body: schemas.DeployRequest,
     deployments: DeploymentsDep,
 ) -> list[schemas.DeployResult]:
-    return deployments.deploy(id, body)
+    return [
+        schemas.DeployResult.model_validate(row) for row in deployments.deploy(id, body)
+    ]
 
 
 @router.get("/{id}/diagnose")
@@ -28,4 +30,6 @@ def app_diagnose(
     deployments: DeploymentsDep,
     stage: str | None = None,
 ) -> list[schemas.Diagnosis]:
-    return deployments.diagnose(id, stage)
+    return [
+        schemas.Diagnosis.model_validate(row) for row in deployments.diagnose(id, stage)
+    ]

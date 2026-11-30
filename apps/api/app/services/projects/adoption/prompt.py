@@ -8,9 +8,10 @@ from typing import Any
 from action_platform.core.ai.masking import redact
 from action_platform.core.flow import gitflow
 from app.core.db import DbSession
-from app.core.db.models import App, Job, Organization, Project
+from app.core.db.models import App, Job, Project
 from app.core.errors import NotFound
 from app.repositories.jobs import JobHistory
+from app.schemas.refs import OrganizationRef
 from app.services.briefs import Brief, compact, plural, repo_of
 from app.services.jobs.kinds import Kind
 from app.services.projects.adoption.install import MESSAGE, UPDATE_MESSAGE
@@ -22,7 +23,7 @@ NO_PLAN = "run an install dry run of the project first: preview_install, or Prev
 
 
 def dry_runs(
-    db: DbSession, org: Organization, project: Project, job_id: str | None = None
+    db: DbSession, org: OrganizationRef, project: Project, job_id: str | None = None
 ) -> list[tuple[Job, dict[str, Any]]]:
     """The project's finished install dry runs with their results, newest first; only the one named when `job_id` is given."""
     jobs = JobHistory(db).done(Kind.INSTALL, org.id, job_id, LOOKBACK)
@@ -41,7 +42,7 @@ def dry_runs(
 
 
 def latest_plan(
-    db: DbSession, org: Organization, project: Project, job_id: str | None = None
+    db: DbSession, org: OrganizationRef, project: Project, job_id: str | None = None
 ) -> tuple[Job, dict[str, Any]]:
     """The newest finished install dry run of the project, or the one named."""
     found = dry_runs(db, org, project, job_id)
@@ -54,7 +55,7 @@ def latest_plan(
 
 def plan_of(
     db: DbSession,
-    org: Organization,
+    org: OrganizationRef,
     project: Project,
     app: App,
     job_id: str | None = None,

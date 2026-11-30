@@ -39,7 +39,10 @@ def list_apps(
     apps: AppsDep,
 ) -> list[AppRow]:
     """Every app, or only those within the caller's reach when the gate said which."""
-    return apps.list(only=getattr(request.state, "allowed_registry_ids", None))
+    return [
+        AppRow.model_validate(row)
+        for row in apps.list(only=getattr(request.state, "allowed_registry_ids", None))
+    ]
 
 
 @router.post("", status_code=201)
@@ -47,7 +50,9 @@ def add_app(
     body: AddAppRequest,
     apps: AppsDep,
 ) -> AppEntry:
-    return apps.add(body.url, body.name, body.credentials, body.install)
+    return AppEntry.model_validate(
+        apps.add(body.url, body.name, body.credentials, body.install)
+    )
 
 
 @router.post("/init", status_code=201)
@@ -55,7 +60,7 @@ def init_app(
     body: InitRequest,
     apps: AppsDep,
 ) -> InitResult:
-    return apps.init(body)
+    return InitResult.model_validate(apps.init(body))
 
 
 @router.get("/{id}")
@@ -63,7 +68,7 @@ def app_detail(
     id: str,
     snapshot: SnapshotDep,
 ) -> AppDetail:
-    return snapshot.detail(id)
+    return AppDetail.model_validate(snapshot.detail(id))
 
 
 @router.delete("/{id}", status_code=204)
@@ -80,8 +85,10 @@ def sync_app(
     apps: AppsDep,
     body: SyncRequest | None = None,
 ) -> AppEntry:
-    return apps.sync(
-        id, body.credentials if body else None, reset=bool(body and body.reset)
+    return AppEntry.model_validate(
+        apps.sync(
+            id, body.credentials if body else None, reset=bool(body and body.reset)
+        )
     )
 
 
@@ -90,7 +97,7 @@ def app_gitflow(
     id: str,
     snapshot: SnapshotDep,
 ) -> GitflowReport:
-    return snapshot.gitflow(id)
+    return GitflowReport.model_validate(snapshot.gitflow(id))
 
 
 @router.get(
@@ -116,7 +123,7 @@ def app_commits(
     snapshot: SnapshotDep,
     limit: int = 20,
 ) -> list[Commit]:
-    return snapshot.commits(id, limit)
+    return [Commit.model_validate(row) for row in snapshot.commits(id, limit)]
 
 
 @router.get("/{id}/tags")
@@ -132,7 +139,7 @@ def app_releases(
     id: str,
     snapshot: SnapshotDep,
 ) -> list[Release]:
-    return snapshot.releases(id)
+    return [Release.model_validate(row) for row in snapshot.releases(id)]
 
 
 @router.get("/{id}/branches")
@@ -140,4 +147,4 @@ def app_branches(
     id: str,
     snapshot: SnapshotDep,
 ) -> list[Branch]:
-    return snapshot.branches(id)
+    return [Branch.model_validate(row) for row in snapshot.branches(id)]

@@ -13,9 +13,10 @@ from action_platform.core.assume_role import explain
 from action_platform.plugins import registry
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
-from app.core.db.models import Organization, PluginCheck
+from app.core.db.models import PluginCheck
 from app.core.errors import NotFound
 from app.repositories.integrations import PluginCheckStore, PluginOptionStore
+from app.schemas.refs import OrganizationRef
 from app.services.deployments.identity import AppIdentity
 from app.services.integrations.plugins.connections import SharedConnections
 from app.services.integrations.plugins.options import DbOptions, secret_keys
@@ -87,7 +88,7 @@ class ConnectionChecks:
 
         return [str(v) for v in found if v]
 
-    def run(self, organization: Organization, slug: str) -> dict[str, Any]:
+    def run(self, organization: OrganizationRef, slug: str) -> dict[str, Any]:
         plugins = registry.installed()
 
         try:

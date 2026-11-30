@@ -1,11 +1,12 @@
 """The teams of an organization as the listing shows them: each member with their role, and the projects the team owns that the caller reaches."""
 
 from action_platform.core.access import ROLE_LABELS
-from app.core.db.models import Organization, Project, Team, User
+from app.core.db.models import Project, Team, User
 from app.repositories.organization import OrganizationRepository
 from app.repositories.pagination import paginate
 from app.schemas import common, organization as schemas
 from app.schemas.common import Page
+from app.schemas.refs import OrganizationRef
 from app.services.access.caller import Caller
 
 
@@ -14,7 +15,7 @@ class TeamView:
         self.directory = directory
 
     def rows(
-        self, caller: Caller, org: Organization, page: int | None, per: int
+        self, caller: Caller, org: OrganizationRef, page: int | None, per: int
     ) -> Page[schemas.TeamRow]:
         """Page `page` of the teams, by name; three queries whatever the number of teams."""
         found: Page[Team] = paginate(

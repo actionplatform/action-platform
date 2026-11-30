@@ -8,10 +8,11 @@ from typing import Any
 
 from action_platform.core.flow.workflow import BranchError, branch_name
 from action_platform.core.scaffold.installer import CI_FILES
-from app.core.db.models import App, Job, Organization, Project
+from app.core.db.models import App, Job, Project
 from app.core.errors import Invalid, NotFound
 from app.repositories.projects import ProjectsRepository
 from app.repositories.projects.adoption import AdoptionStore
+from app.schemas.refs import OrganizationRef
 from app.services.jobs import JobQueue
 from app.services.jobs.kinds import Kind
 
@@ -86,7 +87,7 @@ class Adoption:
 
     def enqueue(
         self,
-        org: Organization,
+        org: OrganizationRef,
         project: Project,
         apps: list[App],
         user_id: str,

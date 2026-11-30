@@ -20,7 +20,7 @@ def start_branch(
     body: schemas.StartBranchRequest,
     flow: FlowDep,
 ) -> schemas.BranchResult:
-    return flow.start_branch(id, body)
+    return schemas.BranchResult.model_validate(flow.start_branch(id, body))
 
 
 @router.get("/{id}/branches/plan")
@@ -31,7 +31,7 @@ def plan_branch(
     code: str = "",
     slug: str | None = None,
 ) -> schemas.BranchResult:
-    return flow.plan_branch(id, kind, code, slug)
+    return schemas.BranchResult.model_validate(flow.plan_branch(id, kind, code, slug))
 
 
 @router.post("/{id}/checkout")
@@ -50,7 +50,7 @@ def propose_pull_request(
     base: str | None = None,
     title: str | None = None,
 ) -> schemas.PullRequestProposal:
-    return flow.propose_pr(id, base, title)
+    return schemas.PullRequestProposal.model_validate(flow.propose_pr(id, base, title))
 
 
 @router.post("/{id}/pull-request", status_code=201)
@@ -59,7 +59,7 @@ def open_pull_request(
     body: schemas.PullRequestRequest,
     flow: FlowDep,
 ) -> schemas.PullRequestResult:
-    return flow.open_pr(id, body)
+    return schemas.PullRequestResult.model_validate(flow.open_pr(id, body))
 
 
 @router.post("/{id}/merge")
@@ -68,7 +68,7 @@ def merge_pull_request(
     body: schemas.MergeRequest,
     flow: FlowDep,
 ) -> schemas.MergeResult:
-    return flow.merge_pr(id, body)
+    return schemas.MergeResult.model_validate(flow.merge_pr(id, body))
 
 
 @router.post("/{id}/issues", status_code=201)
@@ -77,7 +77,7 @@ def create_issue(
     body: schemas.NewIssueRequest,
     flow: FlowDep,
 ) -> schemas.NewIssueResult:
-    return flow.create_issue(id, body)
+    return schemas.NewIssueResult.model_validate(flow.create_issue(id, body))
 
 
 @router.post("/{id}/push", status_code=201)
@@ -86,4 +86,4 @@ def push_branch(
     body: schemas.PushBranchRequest,
     flow: FlowDep,
 ) -> schemas.BranchPushed:
-    return flow.push(id, body)
+    return schemas.BranchPushed.model_validate(flow.push(id, body))

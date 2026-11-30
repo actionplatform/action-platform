@@ -3,10 +3,11 @@
 from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
-from app.core.db.models import Job, Organization
+from app.core.db.models import Job
 from app.core.errors import Invalid, NotFound, Upstream
 from app.core.shared.credentials import Credentials
 from app.repositories.workspace.registry import Registry
+from app.schemas.refs import OrganizationRef
 from app.services.jobs import JobQueue
 from app.services.jobs.kinds import Kind
 from app.services.projects.organization_import import client
@@ -28,7 +29,7 @@ class ImportGateway:
         self.registry = registry
         self.queue = queue
 
-    def credentials(self, org: Organization, host_id: str) -> Credentials:
+    def credentials(self, org: OrganizationRef, host_id: str) -> Credentials:
         host = self.writes.host(org.id, host_id)
 
         if host is None:
@@ -48,7 +49,7 @@ class ImportGateway:
         return creds
 
     def organizations(
-        self, org: Organization, host_id: str
+        self, org: OrganizationRef, host_id: str
     ) -> tuple[list[dict[str, Any]], str | None]:
         """What the host's token can see, and on GitHub where to install the GitHub App when something is missing."""
         creds = self.credentials(org, host_id)
@@ -67,7 +68,7 @@ class ImportGateway:
 
         return rows, install_url
 
-    def preview(self, org: Organization, host_id: str, login: str) -> dict[str, Any]:
+    def preview(self, org: OrganizationRef, host_id: str, login: str) -> dict[str, Any]:
         creds = self.credentials(org, host_id)
 
         try:
@@ -78,7 +79,7 @@ class ImportGateway:
             raise Upstream(str(e)) from e
 
     def enqueue(
-        self, org: Organization, inviter_id: str, request: dict[str, Any]
+        self, org: OrganizationRef, inviter_id: str, request: dict[str, Any]
     ) -> Job:
         self.credentials(org, request["host_id"])
 

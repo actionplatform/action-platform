@@ -22,7 +22,7 @@ def app_release(
     body: schemas.ReleaseRequest,
     releases: ReleasesDep,
 ) -> schemas.ReleasePreview:
-    return releases.release(id, body)
+    return schemas.ReleasePreview.model_validate(releases.release(id, body))
 
 
 @router.get("/{id}/next-version")
@@ -33,4 +33,6 @@ def app_next_version(
     branch: str | None = None,
     component: str | None = None,
 ) -> schemas.NextVersion:
-    return releases.next_version(id, level, branch, component)
+    return schemas.NextVersion.model_validate(
+        releases.next_version(id, level, branch, component)
+    )

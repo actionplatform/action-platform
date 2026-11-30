@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from app.core.db.models import Organization
 from app.core.errors import Conflict, Invalid
 from app.repositories.organization import OrganizationRepository
+from app.schemas.refs import OrganizationRef
 
 RESERVED_SLUGS = frozenset(
     {
@@ -37,8 +37,8 @@ class OrganizationNaming:
         self.directory = directory
 
     def apply(
-        self, organization: Organization, name: str | None, slug: str | None
-    ) -> Organization:
+        self, organization: OrganizationRef, name: str | None, slug: str | None
+    ) -> OrganizationRef:
         if slug is not None and slug != organization.slug:
             self.check_slug(organization, slug)
 
@@ -50,7 +50,7 @@ class OrganizationNaming:
 
         return organization
 
-    def check_slug(self, organization: Organization, slug: str) -> None:
+    def check_slug(self, organization: OrganizationRef, slug: str) -> None:
         if slug in RESERVED_SLUGS:
             raise Invalid(f"the slug {slug} is reserved")
 

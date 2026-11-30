@@ -8,6 +8,7 @@ from app.core.db.models import App, Organization, Project
 from app.core.errors import Forbidden, Invalid, NotFound
 from app.core.shared import people
 from app.repositories.projects import ProjectsRepository
+from app.schemas.refs import OrganizationRef
 from app.services.access.caller import Caller
 from app.services.jobs import JobQueue
 from app.services.jobs.kinds import Kind
@@ -36,7 +37,7 @@ class AppMover:
         caller: Caller,
         refs: list[str],
         project: str,
-        requested: Organization | None,
+        requested: OrganizationRef | None,
     ) -> tuple[Organization, Project, list[Move]]:
         """Each app the caller may take out of its project into `project` (id or slug), all in one organization; 404 for what the caller does not see, 403 without project.manage on both ends."""
         refs = [r.strip() for r in refs if r and r.strip()]
@@ -108,7 +109,7 @@ class AppMover:
         self.writes.db.flush()
 
     def _app(
-        self, caller: Caller, ref: str, requested: Organization | None
+        self, caller: Caller, ref: str, requested: OrganizationRef | None
     ) -> tuple[App, Project]:
         found = self.writes.app_by_registry_id(ref) or self.writes.app_by_id(ref)
 
@@ -128,7 +129,9 @@ class AppMover:
 
         return app, project
 
-    def _target(self, caller: Caller, organization: Organization, ref: str) -> Project:
+    def _target(
+        self, caller: Caller, organization: OrganizationRef, ref: str
+    ) -> Project:
         candidates = [
             p
             for p in self.writes.project_by_ref(organization.id, ref)

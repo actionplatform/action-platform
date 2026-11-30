@@ -30,6 +30,9 @@ class ProjectRef(Protocol):
     @property
     def slug(self) -> str: ...
 
+    @property
+    def team_id(self) -> str | None: ...
+
 
 class SessionRef(Protocol):
     @property
@@ -61,6 +64,9 @@ class SessionRef(Protocol):
 
 
 class DeviceCodeRef(Protocol):
+    @property
+    def status(self) -> str: ...
+
     @property
     def scope(self) -> str | None: ...
 

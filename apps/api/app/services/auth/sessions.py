@@ -4,6 +4,7 @@ from app.core.db.models import (
     Session,
     User,
 )
+from app.schemas.refs import SessionRef
 from app.services.auth.base import (
     SESSION_REFRESH_AFTER,
     SESSION_TTL,
@@ -43,7 +44,7 @@ class Sessions(AuthBase):
 
         return session
 
-    def cookie_for(self, session: Session) -> str:
+    def cookie_for(self, session: SessionRef) -> str:
         return self.secrets.sign_cookie(session.token)
 
     def session_from_cookie(self, raw: str | None) -> Session | None:

@@ -8,6 +8,7 @@ from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
 from app.core.db.models import App, Organization
 from app.repositories.projects import ProjectsRepository
+from app.schemas.refs import OrganizationRef
 from app.services.identity.issuer import IdentityIssuer, subject_for
 
 CHECK_PROJECT = "connection"
@@ -61,7 +62,7 @@ class AppIdentity:
         return self.minter(organization, app, stage)
 
     def for_organization(
-        self, organization: Organization
+        self, organization: OrganizationRef
     ) -> Callable[[str], str] | None:
         """The token a deploy of the organization's first app would carry; an organization without apps gets the one of a stand-in app, which every trust policy written for the organization still matches."""
         if self.sealer is None:

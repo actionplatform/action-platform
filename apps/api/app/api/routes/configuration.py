@@ -29,7 +29,7 @@ def read_manifest(
     id: str,
     snapshot: SnapshotDep,
 ) -> AppConfigBody:
-    return snapshot.manifest(id)
+    return AppConfigBody.model_validate(snapshot.manifest(id))
 
 
 @router.put("/{id}/manifest")
@@ -42,7 +42,7 @@ def write_manifest(
     result = config.write_manifest(id, body.content)
     snapshot.take(id)
 
-    return result
+    return AppConfigBody.model_validate(result)
 
 
 @router.post("/{id}/manifest/export")
@@ -54,7 +54,7 @@ def export_manifest(
     result = config.export_manifest(id)
     snapshot.take(id)
 
-    return result
+    return AppConfigBody.model_validate(result)
 
 
 @router.put("/{id}/cloud")
@@ -89,7 +89,7 @@ def changes(
     id: str,
     config: ConfigurationDep,
 ) -> Changes:
-    return config.changes(id)
+    return Changes.model_validate(config.changes(id))
 
 
 @router.post("/{id}/install", status_code=201)
@@ -104,7 +104,7 @@ def install_platform(
     result = config.install_platform(id, spec.type, spec.language, spec.ci)
     snapshot.take(id)
 
-    return result
+    return Installed.model_validate(result)
 
 
 @router.post("/{id}/discard")
@@ -116,7 +116,7 @@ def discard(
     result = config.discard(id)
     snapshot.take(id)
 
-    return result
+    return Changes.model_validate(result)
 
 
 @router.post("/{id}/commit", status_code=201)
@@ -125,4 +125,4 @@ def commit(
     body: CommitRequest,
     commits: CommitsDep,
 ) -> CommitResult:
-    return commits.commit(id, body)
+    return CommitResult.model_validate(commits.commit(id, body))
