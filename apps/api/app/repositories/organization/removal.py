@@ -9,6 +9,7 @@ from app.core.db.models import (
     ApiToken,
     ApiTokenClient,
     CiHost,
+    Freeze,
     Invitation,
     Job,
     JobLog,
@@ -63,6 +64,7 @@ class OrganizationRows:
             self.db.execute(delete(Team).where(Team.id.in_(team_ids)))
 
         for model in (
+            Freeze,
             Invitation,
             Member,
             SourceHost,
