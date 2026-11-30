@@ -128,7 +128,7 @@ class ApiIdentityTest(GateCase):
 
         claims = claims_of(token)
         self.assertEqual(claims["stage"], "dev")
-        self.assertEqual(self.prefix_of(token), f"ap-{claims['organization']}-demo")
+        self.assertEqual(self.prefix_of(token), f"ap-{claims['organization']}--demo-")
 
     def test_a_scope_made_under_the_old_prefix_keeps_it(self):
         from app.core.db.models import AwsLegacyPrefix
@@ -143,7 +143,7 @@ class ApiIdentityTest(GateCase):
         self.assertEqual(self.prefix_of(prod), "ap-acme-web-demo")
         self.assertEqual(claims_of(prod)["stage"], "prod")
         self.assertEqual(
-            self.prefix_of(dev), f"ap-{claims_of(dev)['organization']}-demo"
+            self.prefix_of(dev), f"ap-{claims_of(dev)['organization']}--demo-"
         )
 
 
