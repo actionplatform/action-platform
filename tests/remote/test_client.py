@@ -440,6 +440,80 @@ class RemoteClientTest(TempCase):
         self.assertEqual((preview.next, preview.dry_run), ("1.1.0", False))
         self.assertEqual(calls[0], ("POST", "projects/-/apps/a1/release"))
 
+    def held(self) -> list[tuple[str, str]]:
+        """Answer every call as the approval policy answers a call it holds."""
+        calls: list[tuple[str, str]] = []
+
+        def fake_request(method, url, body=None, token=None, **_):
+            calls.append((method, url.removeprefix("https://p.example/api/v1/")))
+
+            return {
+                "job": "j1",
+                "poll": "/api/v1/jobs/j1",
+                "status": "queued",
+                "approval": "r1",
+                "message": "waiting for approval: r1",
+            }
+
+        self.patch(client, "_request", fake_request)
+
+        return calls
+
+    def test_a_held_release_or_merge_answers_at_once_with_its_request(self):
+        calls = self.held()
+        remote = client.Remote("https://p.example", "tok")
+
+        for queued in (
+            remote.release("a1", "minor", dry_run=False),
+            remote.merge_pr("a1", 7, dry_run=False),
+        ):
+            self.assertIsInstance(queued, schemas.JobQueued)
+            self.assertEqual(queued.message, "waiting for approval: r1")
+
+        self.assertEqual(len(calls), 2)
+
+    def test_a_merge_its_job_held_answers_with_the_request(self):
+        plan = {
+            "number": 7,
+            "url": "https://x/pr/7",
+            "head": "hotfix/7-x",
+            "base": "main",
+            "sha": "abc",
+            "method": "merge",
+            "problems": [],
+            "ok": True,
+            "dry_run": True,
+            "merged": False,
+            "merge_sha": None,
+            "approval": "r1",
+            "message": "waiting for approval: r1",
+        }
+        self.followed({"status": "done", "result": plan})
+
+        answer = client.Remote("https://p.example", "tok").merge_pr(
+            "a1", 7, dry_run=False
+        )
+
+        self.assertIsInstance(answer, schemas.ApprovalHeld)
+        self.assertEqual(answer.approval, "r1")
+
+    def test_a_held_team_or_settings_change_answers_with_its_request(self):
+        self.held()
+        remote = client.Remote("https://p.example", "tok")
+
+        for answer in (
+            remote.add_team_member("t1", "u1"),
+            remote.set_team_member_role("t1", "u1", "deployer"),
+            remote.assign_project_team("p1", "t1"),
+            remote.remove_team_member("t1", "u1"),
+            remote.create_scope("p1", "a1", {"name": "qa"}),
+            remote.update_scope("p1", "a1", "qa", {"name": "qa"}),
+            remote.delete_scope("p1", "a1", "qa"),
+            remote.set_protection("p1", "a1", True),
+        ):
+            self.assertIsInstance(answer, schemas.ApprovalHeld)
+            self.assertEqual(answer.approval, "r1")
+
     def test_a_merge_runs_as_a_job_and_answers_its_preview(self):
         merged = {
             "number": 7,

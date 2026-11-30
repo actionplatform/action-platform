@@ -5,8 +5,10 @@ from __future__ import annotations
 from action_platform.remote.resources.base import (
     Resource,
     _as,
+    _or_held,
 )
 from action_platform.remote.schemas import (
+    ApprovalHeld,
     Protection,
 )
 
@@ -36,8 +38,8 @@ class ProtectionAPI(Resource):
         app: str,
         enforce: bool | None,
         organization: str | None = None,
-    ) -> Protection:
-        return _as(
+    ) -> Protection | ApprovalHeld:
+        return _or_held(
             Protection,
             self._call(
                 "PUT",

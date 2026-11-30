@@ -111,8 +111,8 @@ def register(mcp: Any, remote: Remote) -> None:
             TeamRole, Field(description="Their role in the team")
         ] = "developer",
         organization: OrgId = None,
-    ) -> schemas.Ok:
-        """Put an organization member on a team with a team role (needs team.manage: an owner, an admin or a maintainer of that team, and an admin-scoped token). A member already on the team takes the new role."""
+    ) -> schemas.Ok | schemas.ApprovalHeld:
+        """Put an organization member on a team with a team role (needs team.manage: an owner, an admin or a maintainer of that team, and an admin-scoped token). A member already on the team takes the new role. When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (list_approvals, decide_approval)."""
         return remote.add_team_member(team_id, user_id, role, organization=organization)
 
     @tool(mcp, annotations=REACHES_OUT)
@@ -121,8 +121,8 @@ def register(mcp: Any, remote: Remote) -> None:
         user_id: UserId,
         role: Annotated[TeamRole, Field(description="Their new role in the team")],
         organization: OrgId = None,
-    ) -> schemas.Ok:
-        """Change a member's role in a team: maintainer, deployer, developer or viewer (needs team.manage: an owner, an admin or a maintainer of that team, and an admin-scoped token)."""
+    ) -> schemas.Ok | schemas.ApprovalHeld:
+        """Change a member's role in a team: maintainer, deployer, developer or viewer (needs team.manage: an owner, an admin or a maintainer of that team, and an admin-scoped token). When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (list_approvals, decide_approval)."""
         return remote.set_team_member_role(
             team_id, user_id, role, organization=organization
         )
@@ -134,8 +134,8 @@ def register(mcp: Any, remote: Remote) -> None:
             str | None, Field(description="Team id from list_teams; null unassigns")
         ] = None,
         organization: OrgId = None,
-    ) -> schemas.Ok:
-        """Give a project to a team, or take it away with team_id=null (needs project.manage)."""
+    ) -> schemas.Ok | schemas.ApprovalHeld:
+        """Give a project to a team, or take it away with team_id=null (needs project.manage). When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (list_approvals, decide_approval)."""
         return remote.assign_project_team(
             project_id, team_id, organization=organization
         )
@@ -161,11 +161,11 @@ def register(mcp: Any, remote: Remote) -> None:
         team_id: Annotated[str, Field(description="Team id from list_teams")],
         user_id: UserId,
         organization: OrgId = None,
-    ) -> schemas.Ok:
-        """Take a member off a team; they stay in the organization and lose the team's projects (needs team.manage: an owner, an admin or a maintainer of that team)."""
-        remote.remove_team_member(team_id, user_id, organization=organization)
+    ) -> schemas.Ok | schemas.ApprovalHeld:
+        """Take a member off a team; they stay in the organization and lose the team's projects (needs team.manage: an owner, an admin or a maintainer of that team). When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (list_approvals, decide_approval)."""
+        held = remote.remove_team_member(team_id, user_id, organization=organization)
 
-        return schemas.Ok()
+        return held or schemas.Ok()
 
     @tool(mcp, annotations=READ_ONLY)
     def list_invitations(organization: OrgId = None) -> list[schemas.Invitation]:

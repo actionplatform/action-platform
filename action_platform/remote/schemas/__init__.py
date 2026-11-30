@@ -25,6 +25,7 @@ from action_platform.remote.schemas.approvals import (
     ApprovalApprover,
     ApprovalCounts,
     ApprovalDecision,
+    ApprovalHeld,
     ApprovalRequest,
     Approvals,
 )
@@ -314,6 +315,7 @@ __all__ = [
     "Freezes",
     "ApprovalApprover",
     "ApprovalCounts",
+    "ApprovalHeld",
     "ApprovalDecision",
     "ApprovalRequest",
     "Approvals",
