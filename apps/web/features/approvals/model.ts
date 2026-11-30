@@ -1,3 +1,4 @@
+import { approvalPath } from "@/lib/held";
 import { relativeTime, utc } from "@/lib/time";
 import type { ApprovalApprover, ApprovalCounts, ApprovalRow } from "@/lib/v1";
 
@@ -28,9 +29,7 @@ const KIND: Record<ApprovalRow["kind"], { label: string; effect: string }> = {
 
 const ROLE_RULE: Record<string, string> = { maintainer: "Maintainer", deployer: "Deployer", developer: "Developer" };
 
-export function approvalHref(id: string): string {
-  return `/approvals/${encodeURIComponent(id)}`;
-}
+export const approvalHref = approvalPath;
 
 export function pickApprovalTab(raw: string | string[] | undefined): ApprovalTab {
   const value = Array.isArray(raw) ? raw[0] : raw;
@@ -51,6 +50,10 @@ export function statusOf(status: ApprovalRow["status"]): { label: string; tone: 
 
 export function kindLabel(kind: ApprovalRow["kind"]): string {
   return KIND[kind]?.label ?? kind;
+}
+
+export function isDeploy(kind: ApprovalRow["kind"]): boolean {
+  return kind === "deploy" || kind === "rollback";
 }
 
 export function kindEffect(kind: ApprovalRow["kind"]): string {
@@ -96,14 +99,14 @@ export function progressText(row: Pick<ApprovalRow, "approvals" | "required">): 
   return `${row.approvals} of ${row.required} approval${row.required === 1 ? "" : "s"}`;
 }
 
-export function outcomeText(row: Pick<ApprovalRow, "status" | "decisions" | "reason">): string | null {
+export function outcomeText(row: Pick<ApprovalRow, "kind" | "status" | "decisions" | "reason">): string | null {
   if (row.status === "pending") return null;
   const last = [...row.decisions].reverse().find((d) => d.decision === row.status);
   const by = last?.name ? ` by ${last.name}` : "";
   if (row.status === "approved") return `Approved${by}. What was shown runs now.`;
   if (row.status === "rejected") return `Rejected${by}. Nothing runs.`;
   if (row.status === "expired") return `Expired before enough approvals arrived. Nothing runs.${row.reason ? ` ${sentence(row.reason)}` : ""}`;
-  return `Cancelled${row.reason ? `: ${row.reason}` : ""}. Nothing runs; ask again to deploy.`;
+  return `Cancelled${row.reason ? `: ${row.reason}` : ""}. Nothing runs; ask again${isDeploy(row.kind) ? " to deploy" : ""}.`;
 }
 
 export type Check = { id: string; ok: boolean; detail: string; severity: string; fix: string | null };
@@ -194,4 +197,153 @@ export function stamp(iso: string): string {
 
 export function shortSha(sha: string | null): string | null {
   return sha ? sha.slice(0, 7) : null;
+}
+
+function list(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function named(value: unknown): string | null {
+  return text(record(value)?.name);
+}
+
+export type ReleaseShown = { branch: string | null; sha: string | null; current: string | null; next: string | null; prerelease: boolean; changelog: string | null; steps: string[] };
+
+export function releaseOf(raw: Record<string, unknown> | null | undefined): ReleaseShown {
+  const s = raw ?? {};
+  const dry = record(s.dry_run);
+  return {
+    branch: text(s.branch) ?? text(dry?.branch),
+    sha: text(s.sha),
+    current: text(s.current) ?? text(dry?.current),
+    next: text(s.next) ?? text(dry?.next),
+    prerelease: (s.prerelease ?? dry?.prerelease) === true,
+    changelog: text(dry?.changelog),
+    steps: list(dry?.steps).map(String),
+  };
+}
+
+export type MergeShown = { number: number | null; url: string | null; head: string | null; base: string | null; sha: string | null; method: string | null; ok: boolean | null; problems: string[] };
+
+export function mergeOf(raw: Record<string, unknown> | null | undefined): MergeShown {
+  const s = raw ?? {};
+  return {
+    number: typeof s.number === "number" ? s.number : null,
+    url: text(s.url),
+    head: text(s.head),
+    base: text(s.base),
+    sha: text(s.sha),
+    method: text(s.method),
+    ok: typeof s.ok === "boolean" ? s.ok : null,
+    problems: list(s.problems).map(String),
+  };
+}
+
+export type DiffRow = { key: string; before: string | null; after: string | null; changed: boolean };
+export type ChangeShown = { change: string | null; label: string; subject: { label: string; value: string }[]; rows: DiffRow[] };
+
+const CHANGE: Record<string, string> = {
+  "team.add": "Add a member to a team",
+  "team.role": "Change a member's team role",
+  "team.remove": "Remove a member from a team",
+  "project.team": "Change the team that owns a project",
+  "scope.create": "Add a scope",
+  "scope.update": "Change a scope",
+  "scope.delete": "Remove a scope",
+  "target.add": "Add a deploy target",
+  "target.update": "Change a deploy target",
+  "target.remove": "Remove a deploy target",
+  "protection.set": "Set branch protection",
+};
+
+export function changeLabel(change: string | null): string {
+  return change ? CHANGE[change] ?? change : "Change";
+}
+
+export function valueText(value: unknown): string | null {
+  if (value === null || value === undefined || value === "") return null;
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (Array.isArray(value)) return value.map((v) => valueText(v) ?? "").filter(Boolean).join(", ") || null;
+  return JSON.stringify(value);
+}
+
+function row(key: string, before: string | null, after: string | null): DiffRow {
+  return { key, before, after, changed: before !== after };
+}
+
+export function diffRows(before: unknown, after: unknown): DiffRow[] {
+  const b = record(before);
+  const a = record(after);
+  if (!b && !a) return [row("Value", valueText(before), valueText(after))];
+  const keys = [...new Set([...Object.keys(b ?? {}), ...Object.keys(a ?? {})])];
+  return keys.map((k) => row(k, valueText(b?.[k]), valueText(a?.[k])));
+}
+
+function enforceText(value: unknown): string {
+  if (value === true) return "On";
+  if (value === false) return "Off";
+  return "Organization default";
+}
+
+function subject(label: string, value: string | null): { label: string; value: string }[] {
+  return value ? [{ label, value }] : [];
+}
+
+export function changeOf(raw: Record<string, unknown> | null | undefined): ChangeShown {
+  const s = raw ?? {};
+  const change = text(s.change);
+  const label = changeLabel(change);
+  if (change === "project.team") {
+    const before = text(s.before_name) ?? (s.before ? text(s.before) : null) ?? "No team";
+    const after = text(s.after_name) ?? (s.after ? text(s.after) : null) ?? "No team";
+    return { change, label, subject: subject("Project", named(s.project)), rows: [row("Team", before, after)] };
+  }
+  if (change?.startsWith("team.")) {
+    return { change, label, subject: [...subject("Member", named(s.member)), ...subject("Team", named(s.team))], rows: [row("Team role", text(s.before), text(s.after))] };
+  }
+  const where = [...subject("App", named(s.app)), ...subject(change?.startsWith("target.") ? "Deploy target" : "Scope", change === "protection.set" ? null : text(s.name))];
+  if (change === "protection.set") return { change, label, subject: where, rows: [row("Enforce", enforceText(s.before), enforceText(s.after))] };
+  return { change, label, subject: where, rows: diffRows(s.before, s.after) };
+}
+
+export type RunOutcome = { tone: Tone; label: string; detail: string | null; job: string | null };
+
+export function runOutcomeOf(kind: ApprovalRow["kind"], raw: Record<string, unknown> | null | undefined): RunOutcome | null {
+  const o = record(raw?.outcome);
+  if (!o) return null;
+  const job = text(o.job);
+  if (o.running === true) return { tone: "info", label: "Running", detail: "The approved call is running now.", job };
+  if (o.ok === false) return { tone: "danger", label: "Failed", detail: text(o.error) ?? "The approved call failed.", job };
+  if (o.ok !== true) return null;
+  if (kind === "release") return { tone: "success", label: "Ran", detail: text(o.next) ? `Released ${text(o.next)}.` : "Released.", job };
+  if (kind === "merge") {
+    if (o.merged === false) return { tone: "warning", label: "Ran", detail: "The code host did not merge it.", job };
+    const sha = shortSha(text(o.merge_sha));
+    return { tone: "success", label: "Ran", detail: sha ? `Merged as ${sha}.` : "Merged.", job };
+  }
+  return { tone: "success", label: "Ran", detail: "Applied as shown.", job };
+}
+
+export function summaryOf(row: Pick<ApprovalRow, "kind" | "snapshot">): string | null {
+  if (row.kind === "release") {
+    const r = releaseOf(row.snapshot);
+    if (!r.next) return null;
+    return `${r.current ? `${r.current} to ` : ""}${r.next}${r.branch ? ` from ${r.branch}` : ""}`;
+  }
+  if (row.kind === "merge") {
+    const m = mergeOf(row.snapshot);
+    if (m.number === null) return null;
+    return `#${m.number}${m.head && m.base ? `, ${m.head} into ${m.base}` : ""}`;
+  }
+  if (row.kind === "team_membership" || row.kind === "app_settings") {
+    const c = changeOf(row.snapshot);
+    return c.change ? c.label : null;
+  }
+  return null;
+}
+
+export function whereOf(row: Pick<ApprovalRow, "project" | "team">): { label: string; value: string; team: string | null } {
+  if (row.project) return { label: "Project", value: row.project.name, team: row.team?.name ?? null };
+  return { label: "Team", value: row.team?.name ?? "None", team: null };
 }

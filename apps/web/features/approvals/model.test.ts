@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { approvalRow } from "./fixtures";
-import { approvalHref, approverNote, badgeCount, decisionGate, fromNow, outcomeText, pickApprovalTab, policyText, progressText, requesterOf, ruleLabel, snapshotOf, tabCount } from "./model";
+import { approvalRow, mergeRow, releaseRow, settingsRow, teamRow } from "./fixtures";
+import { approvalHref, approverNote, badgeCount, changeOf, decisionGate, diffRows, fromNow, mergeOf, outcomeText, pickApprovalTab, policyText, progressText, releaseOf, requesterOf, ruleLabel, runOutcomeOf, snapshotOf, summaryOf, tabCount, whereOf } from "./model";
 
 describe("approval counts", () => {
   const counts = { pending: 4, history: 9, to_decide: 2 };
@@ -75,6 +75,7 @@ describe("request text", () => {
     expect(outcomeText(approvalRow())).toBeNull();
     expect(outcomeText(approvalRow({ status: "approved", decisions: [{ user_id: "u1", name: "Bruno", decision: "approved", note: null, via: "web", at: "2026-11-30T11:00:00Z" }] }))).toBe("Approved by Bruno. What was shown runs now.");
     expect(outcomeText(approvalRow({ status: "cancelled", reason: "a new release was cut: v0.72.0" }))).toBe("Cancelled: a new release was cut: v0.72.0. Nothing runs; ask again to deploy.");
+    expect(outcomeText(releaseRow({ status: "cancelled", reason: "a new commit landed on main" }))).toBe("Cancelled: a new commit landed on main. Nothing runs; ask again.");
   });
 
   it("describes the policy the request opened with", () => {
@@ -107,5 +108,100 @@ describe("snapshot", () => {
   it("copes with a request that has not opened yet", () => {
     expect(snapshotOf({ dry_run: null })).toMatchObject({ tag: null, readiness: null, dryRun: null });
     expect(snapshotOf(null).dryRun).toBeNull();
+  });
+});
+
+describe("release request", () => {
+  it("reads the versions, the branch, the commit and the dry run", () => {
+    expect(releaseOf(releaseRow().snapshot)).toEqual({ branch: "main", sha: "1234567890abcdef", current: "0.71.0", next: "0.72.0", prerelease: false, changelog: "## 0.72.0\n\n- feat: counts", steps: ["Bump LAST_VERSION", "Tag v0.72.0"] });
+  });
+
+  it("waits for a dry run that has not finished", () => {
+    expect(releaseOf({}).next).toBeNull();
+    expect(summaryOf(releaseRow({ snapshot: {} }))).toBeNull();
+  });
+
+  it("summarizes the release for the list", () => {
+    expect(summaryOf(releaseRow())).toBe("0.71.0 to 0.72.0 from main");
+  });
+});
+
+describe("merge request", () => {
+  it("reads the pull request and what stops it", () => {
+    expect(mergeOf(mergeRow().snapshot)).toEqual({ number: 42, url: "https://github.com/acme/stackin-api/pull/42", head: "release/0.72.0", base: "main", sha: "fedcba9876543210", method: "merge", ok: false, problems: ["CI is still running"] });
+    expect(summaryOf(mergeRow())).toBe("#42, release/0.72.0 into main");
+  });
+});
+
+describe("team change request", () => {
+  it("shows a role change as before and after", () => {
+    const c = changeOf(teamRow().snapshot);
+    expect(c.label).toBe("Change a member's team role");
+    expect(c.subject).toEqual([{ label: "Member", value: "Ana" }, { label: "Team", value: "platform" }]);
+    expect(c.rows).toEqual([{ key: "Team role", before: "developer", after: "maintainer", changed: true }]);
+  });
+
+  it("shows a new member with no role before", () => {
+    const c = changeOf({ change: "team.add", team: { id: "t1", name: "platform" }, member: { id: "u3", name: "Vera" }, before: null, after: "developer" });
+    expect(c.rows).toEqual([{ key: "Team role", before: null, after: "developer", changed: true }]);
+  });
+
+  it("names the teams of a project that changes owner", () => {
+    const c = changeOf({ change: "project.team", project: { id: "p1", name: "stackin-core" }, before: "t1", after: null, before_name: "platform", after_name: null });
+    expect(c.subject).toEqual([{ label: "Project", value: "stackin-core" }]);
+    expect(c.rows).toEqual([{ key: "Team", before: "platform", after: "No team", changed: true }]);
+  });
+
+  it("puts a request on no project under its team", () => {
+    expect(whereOf(teamRow())).toEqual({ label: "Team", value: "platform", team: null });
+    expect(whereOf(approvalRow())).toEqual({ label: "Project", value: "stackin-core", team: "platform" });
+    expect(whereOf(teamRow({ team: null }))).toEqual({ label: "Team", value: "None", team: null });
+  });
+});
+
+describe("settings change request", () => {
+  it("diffs a scope key by key and marks what changes", () => {
+    const c = changeOf(settingsRow().snapshot);
+    expect(c.subject).toEqual([{ label: "App", value: "stackin-api" }, { label: "Scope", value: "prod" }]);
+    expect(c.rows).toEqual([
+      { key: "name", before: "prod", after: "prod", changed: false },
+      { key: "kind", before: "web", after: "web", changed: false },
+      { key: "criticality", before: "high", after: "critical", changed: true },
+    ]);
+  });
+
+  it("diffs a new deploy target against nothing", () => {
+    const c = changeOf({ change: "target.add", app: { id: "a1", name: "web" }, name: "pypi", before: null, after: { kind: "pypi", stages: ["prod", "staging"], observe: false, options: { region: "eu" } } });
+    expect(c.subject).toEqual([{ label: "App", value: "web" }, { label: "Deploy target", value: "pypi" }]);
+    expect(c.rows).toEqual([
+      { key: "kind", before: null, after: "pypi", changed: true },
+      { key: "stages", before: null, after: "prod, staging", changed: true },
+      { key: "observe", before: null, after: "false", changed: true },
+      { key: "options", before: null, after: '{"region":"eu"}', changed: true },
+    ]);
+  });
+
+  it("reads branch protection as on, off or the organization default", () => {
+    const c = changeOf({ change: "protection.set", app: { id: "a1", name: "web" }, name: null, before: null, after: true });
+    expect(c.subject).toEqual([{ label: "App", value: "web" }]);
+    expect(c.rows).toEqual([{ key: "Enforce", before: "Organization default", after: "On", changed: true }]);
+  });
+
+  it("compares plain values when neither side is an object", () => {
+    expect(diffRows("a", "b")).toEqual([{ key: "Value", before: "a", after: "b", changed: true }]);
+  });
+});
+
+describe("run outcome", () => {
+  it("is absent before the approved call ran", () => {
+    expect(runOutcomeOf("release", releaseRow().snapshot)).toBeNull();
+  });
+
+  it("says when it is running, ran or failed", () => {
+    expect(runOutcomeOf("release", { outcome: { job: "j1", running: true } })).toMatchObject({ tone: "info", label: "Running", job: "j1" });
+    expect(runOutcomeOf("release", { outcome: { job: "j1", ok: true, next: "0.72.0" } })).toMatchObject({ tone: "success", detail: "Released 0.72.0." });
+    expect(runOutcomeOf("merge", { outcome: { ok: true, merged: true, merge_sha: "abcdef123456" } })).toMatchObject({ tone: "success", detail: "Merged as abcdef1." });
+    expect(runOutcomeOf("team_membership", { outcome: { ok: true, change: "team.role", now: "maintainer" } })).toMatchObject({ tone: "success", detail: "Applied as shown." });
+    expect(runOutcomeOf("app_settings", { outcome: { job: "j2", ok: false, error: "scope prod is gone" } })).toMatchObject({ tone: "danger", label: "Failed", detail: "scope prod is gone" });
   });
 });

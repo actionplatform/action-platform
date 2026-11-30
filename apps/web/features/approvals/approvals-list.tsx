@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { ApprovalList } from "@/lib/v1";
-import { APPROVAL_TABS, type ApprovalTab, approvalHref, fromNow, kindLabel, progressText, requesterOf, statusOf, tabCount } from "./model";
+import { APPROVAL_TABS, type ApprovalTab, approvalHref, fromNow, kindLabel, progressText, requesterOf, statusOf, summaryOf, tabCount } from "./model";
 
 export function ApprovalsTabs({ tab, counts }: { tab: ApprovalTab; counts: ApprovalList["counts"] }) {
   return (
@@ -42,6 +42,7 @@ export function ApprovalsList({ list, tab, now = Date.now() }: { list: ApprovalL
     <ul aria-label={tab === "pending" ? "Pending requests" : "Decided requests"} className="divide-y divide-border-subtle overflow-hidden rounded-lg border border-border">
       {list.items.map((row) => {
         const status = statusOf(row.status);
+        const summary = summaryOf(row);
         return (
           <li key={row.id}>
             <Link href={approvalHref(row.id)} className="flex items-center gap-3 bg-background px-4 py-3.5 transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none">
@@ -49,6 +50,12 @@ export function ApprovalsList({ list, tab, now = Date.now() }: { list: ApprovalL
                 <span className="truncate text-sm font-medium">{row.title}</span>
                 <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-secondary">
                   <span>{kindLabel(row.kind)}</span>
+                  {summary && (
+                    <>
+                      <Dot />
+                      <span>{summary}</span>
+                    </>
+                  )}
                   <Dot />
                   <span className="inline-flex items-center gap-1">{row.agent && <Bot aria-hidden className="size-3.5" strokeWidth={1.75} />}{requesterOf(row)}</span>
                   <Dot />
