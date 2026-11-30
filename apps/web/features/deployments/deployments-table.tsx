@@ -13,10 +13,10 @@ import { FAST_POLL_MS, rolloutPollMs } from "@/lib/rollout-poll";
 import { useNow, useStatusPoll } from "@/lib/use-poll";
 import type { JobRow } from "@/lib/v1";
 import { runsStatus, startDeploy } from "@/features/deployments/actions";
-import { ACTIVE_STATES, STATE_LABELS, STATE_TONES, labelOf } from "./strategies";
+import { ACTIVE_STATES, labelOf } from "./strategies";
 import type { RunRollout } from "./load";
 import { runsSignature } from "./poll";
-import { canRedeploy, deploymentHref, elapsed, statusOf, typeOf, versionOf, when } from "./job-state";
+import { canRedeploy, deploymentHref, elapsed, listedStatus, typeOf, versionOf, when } from "./job-state";
 
 export function DeploymentsTable({ page, projectId, appId, registryId, canDeploy, base, newHref, rollouts = {} }: { page: Paged<JobRow>; projectId: string; appId: string; registryId: string; canDeploy: boolean; base: string; newHref?: string | null; rollouts?: Record<string, RunRollout> }) {
   const jobs = page.items;
@@ -25,7 +25,7 @@ export function DeploymentsTable({ page, projectId, appId, registryId, canDeploy
   const phaseOf = (job: JobRow) => (ACTIVE_STATES.includes(rollouts[job.id]?.status ?? "") ? rollouts[job.id].status : job.status);
   const phases = jobs.map(phaseOf).filter((s) => s === "running" || s === "queued" || ACTIVE_STATES.includes(s));
   const live = phases.length > 0;
-  const stateOf = (job: JobRow) => { const r = rollouts[job.id]; return r && r.strategy !== "recreate" ? { tone: STATE_TONES[r.status] ?? "neutral", label: STATE_LABELS[r.status] ?? r.status } : statusOf(job); };
+  const stateOf = (job: JobRow) => listedStatus(job, rollouts[job.id]);
 
   const ms = rolloutPollMs(phases);
   const now = useNow(live, FAST_POLL_MS);

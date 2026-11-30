@@ -1,8 +1,11 @@
 import type { DeployResult } from "@/lib/api";
 import { elapsed as elapsedSince, utc } from "@/lib/time";
 import type { JobRow } from "@/lib/v1";
+import type { RunRollout } from "./load";
+import { ACTIVE_STATES, STATE_LABELS, STATE_TONES } from "./strategies";
 
 export type Status = { tone: "danger" | "warning" | "success" | "neutral"; label: string };
+export type RolloutStatus = { tone: Status["tone"] | "info"; label: string };
 
 export function rowsOf(job: JobRow): DeployResult[] {
   return Array.isArray(job.result) ? (job.result as DeployResult[]) : [];
@@ -14,6 +17,11 @@ export function statusOf(job: JobRow): Status {
   if (job.status === "running") return { tone: "warning", label: "Running" };
   if (job.status === "failed" || rowsOf(job).some((r) => !r.ok)) return { tone: "danger", label: "Failed" };
   return { tone: "success", label: "Successful" };
+}
+
+export function listedStatus(job: JobRow, rollout?: RunRollout): Status | RolloutStatus {
+  if (!rollout || (rollout.strategy === "recreate" && !ACTIVE_STATES.includes(rollout.status))) return statusOf(job);
+  return { tone: STATE_TONES[rollout.status] ?? "neutral", label: STATE_LABELS[rollout.status] ?? rollout.status };
 }
 
 export function errorOf(job: JobRow): string | null {
