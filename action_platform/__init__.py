@@ -5,7 +5,7 @@ from __future__ import annotations
 from importlib import import_module
 from typing import TYPE_CHECKING, Any
 
-__version__ = "0.61.0"
+__version__ = "0.62.0"
 __description__ = "Your platform team, as a CLI."
 
 if TYPE_CHECKING:
