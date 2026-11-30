@@ -1,5 +1,6 @@
-"""Freezes: windows during which production deploys are held, and the check a held deploy fails."""
+"""Freezes: windows during which production deploys are held, the check a held deploy fails, and the calendar of deploys and freezes."""
 
+from app.services.freezes.calendar import CalendarService
 from app.services.freezes.service import (
     CHECK_ID,
     FreezesService,
@@ -11,6 +12,7 @@ from app.services.freezes.windows import Band, Window, bands, holding
 __all__ = [
     "CHECK_ID",
     "Band",
+    "CalendarService",
     "FreezesService",
     "Hold",
     "Window",

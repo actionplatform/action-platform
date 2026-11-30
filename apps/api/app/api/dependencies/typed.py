@@ -18,6 +18,7 @@ from app.api.dependencies.services import (
     get_app_service,
     get_auth,
     get_back_merge,
+    get_calendar,
     get_change_runs,
     get_ci,
     get_ci_activity,
@@ -31,6 +32,7 @@ from app.api.dependencies.services import (
     get_deployments,
     get_deployments_of,
     get_flow,
+    get_freezes,
     get_git_state,
     get_host_providers,
     get_import_gateway,
@@ -69,6 +71,7 @@ from app.services.configuration.commit import CommitService
 from app.services.configuration.service import ConfigGuard, ConfigurationService
 from app.services.deploy_targets import DeployTargetsService, RuntimeService
 from app.services.deployments import DeploymentRecords, DeploymentsService
+from app.services.freezes import CalendarService, FreezesService
 from app.services.integrations.connections import ConnectionProviders
 from app.services.integrations.hosts import HostProviders, OAuthState
 from app.services.integrations.hosts.directory import IntegrationsDirectory
@@ -98,6 +101,8 @@ OrganizationDirectoryDep = Annotated[
 ]
 ProjectDirectoryDep = Annotated[ProjectDirectory, Depends(get_project_directory)]
 ScopesDep = Annotated[ScopesService, Depends(get_scopes)]
+FreezesDep = Annotated[FreezesService, Depends(get_freezes)]
+CalendarDep = Annotated[CalendarService, Depends(get_calendar)]
 DeployTargetsDep = Annotated[DeployTargetsService, Depends(get_deploy_targets)]
 ChangeRunsDep = Annotated[ChangeRunService, Depends(get_change_runs)]
 RuntimeDep = Annotated[RuntimeService, Depends(get_runtime)]
