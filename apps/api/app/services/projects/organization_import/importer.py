@@ -70,21 +70,31 @@ class OrganizationImport:
             TeamImporter(self.ctx, host).run(
                 inviter_id, login, {t.lower() for t in teams}, by_repo, found
             )
-        finally:
-            self._invited(inviter_id, login)
+        except Exception:
+            self._invited_before_failing(inviter_id, login)
+            raise
 
+        self._invited(inviter_id, login)
         self._own(by_repo.values())
 
         return self.ctx.summary.as_dict()
 
     def _invited(self, inviter_id: str, login: str) -> None:
-        """One `invitation.created` per invitation the import issued, with the teams it holds once the teams step ran, also when a later step failed."""
-        try:
-            for invitation in self.ctx.invited:
-                self.ctx.writes.invited(invitation, inviter_id, imported_from=login)
+        """One `invitation.created` per invitation the import issued and kept, with the teams it holds by then."""
+        for id in self.ctx.invited:
+            found = self.ctx.writes.invitation(id)
 
+            if found is not None:
+                self.ctx.writes.invited(found[0], inviter_id, imported_from=login)
+
+    def _invited_before_failing(self, inviter_id: str, login: str) -> None:
+        """Drop what the failing step left since its last checkpoint, then record the invitations that were kept; never raises, so the step's own error reaches the worker."""
+        try:
+            self.ctx.db.rollback()
+            self._invited(inviter_id, login)
             self.ctx.checkpoint()
         except Exception:
+            self.ctx.db.rollback()
             log.warning("recording the import's invitations", exc_info=True)
 
     def _own(self, projects) -> None:

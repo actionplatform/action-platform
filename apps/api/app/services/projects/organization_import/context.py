@@ -56,7 +56,7 @@ class ImportContext:
     organization_id: str
     summary: Summary = field(default_factory=Summary)
     invites: Any = None
-    invited: list[Invitation] = field(default_factory=list)
+    invited: list[str] = field(default_factory=list)
 
     @property
     def db(self) -> DbSession:

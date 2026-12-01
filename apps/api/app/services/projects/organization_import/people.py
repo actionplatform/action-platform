@@ -129,7 +129,7 @@ class PeopleImporter(ImportStep):
                 self.organization_id, inviter_id, person["email"], *self._seats(role)
             )
             found.invitations[key] = invitation
-            self.ctx.invited.append(invitation)
+            self.ctx.invited.append(invitation.id)
             self.summary.invitations.append(person["email"])
 
             if self.ctx.invites is not None and invitation.emailed_at is None:
@@ -151,7 +151,7 @@ class PeopleImporter(ImportStep):
                 host_user_id=person.get("user_id"),
             )
             found.invitations[key] = invitation
-            self.ctx.invited.append(invitation)
+            self.ctx.invited.append(invitation.id)
             self.summary.login_invitations.append(f"@{person['login']}")
         except DirectoryError as e:
             self.summary.skip(person["login"], str(e))

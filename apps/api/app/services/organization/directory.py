@@ -122,10 +122,7 @@ class OrganizationDirectory(OrganizationRepository):
             member_id=user.id,
             email=user.email,
             role=self.role_in(user.id, organization_id),
-            teams=[
-                {"id": team.id, "name": team.name, "role": role}
-                for team, role in self.seats_of(organization_id).get(user.id, [])
-            ],
+            teams=self._seats_of(organization_id, user.id),
             **context,
         )
 
@@ -334,6 +331,15 @@ class OrganizationDirectory(OrganizationRepository):
             approval=approval,
             **context,
         )
+
+    def _seats_of(self, organization_id: str, user_id: str) -> list[dict[str, Any]]:
+        names = {t.id: t.name for t in self.teams_of(organization_id)}
+
+        return [
+            {"id": team_id, "name": names[team_id], "role": role}
+            for org_id, team_id, role in self.memberships_of(user_id)
+            if org_id == organization_id and team_id in names
+        ]
 
     def _seats_named(self, invitation: Invitation) -> list[dict[str, Any]]:
         names = {t.id: t.name for t in self.teams_of(invitation.organization_id)}

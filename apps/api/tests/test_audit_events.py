@@ -699,3 +699,24 @@ class ImportSeatEventsTest(ImportCase):
             [e["subject"] for e in recorded(self.app, "invitation.created")],
             ["bob@example.com"],
         )
+
+    def test_a_failed_teams_step_keeps_nothing_it_wrote_after_the_last_checkpoint(
+        self,
+    ):
+        from app.core.db.models import Team
+        from app.services.projects.organization_import import teams
+
+        def broken(self, team, repositories, projects_by_repo):
+            raise RuntimeError("host went away")
+
+        self.patch(teams.TeamImporter, "_assign", broken)
+        self.run_import(teams=["platform"], people=["bob"])
+
+        with self.app.state.db.session() as s:
+            self.assertIsNone(s.query(Team).filter(Team.name == "Platform").first())
+
+        self.assertEqual(
+            [e["subject"] for e in recorded(self.app, "invitation.created")],
+            ["bob@example.com"],
+        )
+        self.assertEqual(recorded(self.app, "team.member_added"), [])
