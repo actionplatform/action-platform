@@ -109,6 +109,10 @@ class AddAppToProject(BaseModel):
     install: InstallSpec | None = None
 
 
+class RepositoryKnown(BaseModel):
+    known: bool
+
+
 class AppAdded(BaseModel):
     id: str
     registry_id: str

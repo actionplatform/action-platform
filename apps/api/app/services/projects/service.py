@@ -5,6 +5,7 @@ from typing import Any
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.security.origin import Origin
+from action_platform.remote.link import repo_key
 from app.core.db.database import within
 from app.core.db.models import App, Project
 from app.core.errors import Conflict, Invalid
@@ -33,6 +34,15 @@ class ProjectService:
         self.apps = apps
         self.activity = ActivityService(within(writes.db))
         self.context = AppContext(apps.registry, apps.configs)
+
+    def knows_repository(self, organization_ids: list[str], repository: str) -> bool:
+        """Whether `repository` (owner/name or a git URL, matched as the CLI matches a checkout's remote) is an app of one of `organization_ids`."""
+        key = repo_key(repository)
+
+        return bool(key) and any(
+            repo_key(url) == key
+            for url in self.writes.repository_urls_in(organization_ids)
+        )
 
     def add_app(
         self,

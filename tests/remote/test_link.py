@@ -26,14 +26,16 @@ class LinkedTest(TempCase):
         )
         self.calls: list[str] = []
         self.answer: object = APPS
+        self.known: object = {"known": False}
 
         def fake_request(method, url, body=None, token=None, **kwargs):
             self.calls.append(url)
+            answer = self.known if "/repositories/known" in url else self.answer
 
-            if isinstance(self.answer, Exception):
-                raise self.answer
+            if isinstance(answer, Exception):
+                raise answer
 
-            return self.answer
+            return answer
 
         self.patch(client, "_request", fake_request)
 
@@ -70,6 +72,56 @@ class LinkedTest(TempCase):
         self.answer = [{**APPS[0], "url": "https://github.com/acme/other.git"}]
 
         self.assertIsNone(linked(self.repo))
+
+    def test_a_reachable_app_needs_no_second_question(self):
+        self.login()
+
+        linked(self.repo)
+
+        self.assertFalse(any("/repositories/known" in url for url in self.calls))
+
+    def test_an_app_the_token_does_not_reach_refuses(self):
+        self.login()
+        self.answer = []
+        self.known = {"known": True}
+
+        with self.assertRaisesRegex(
+            ActionPlatformError,
+            "acme/orders is an app in one of your organizations on https://p.example.*token.*nothing ran on this machine",
+        ):
+            linked(self.repo)
+
+        self.assertIn(
+            "https://p.example/api/v1/repositories/known?repository=acme%2Forders",
+            self.calls,
+        )
+
+    def test_a_repository_no_organization_of_the_user_has_is_not_linked(self):
+        self.login()
+        self.answer = []
+
+        self.assertIsNone(linked(self.repo))
+
+    def test_a_platform_that_cannot_say_whether_the_repository_is_known_refuses(self):
+        self.login()
+        self.answer = []
+
+        for failure in (
+            None,
+            {},
+            {"known": "yes"},
+            RemoteError(404, "Not Found"),
+            RemoteError(503, "unavailable"),
+            ActionPlatformError("cannot reach https://p.example: refused"),
+        ):
+            with self.subTest(failure=str(failure)):
+                self.known = failure
+
+                with self.assertRaisesRegex(
+                    ActionPlatformError,
+                    "https://p.example.*nothing ran on this machine",
+                ):
+                    linked(self.repo)
 
     def test_a_checkout_without_a_remote_is_not_linked(self):
         self.login()

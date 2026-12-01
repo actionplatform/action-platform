@@ -43,6 +43,21 @@ class ProjectsReads(TeamsReads):
             )
         ]
 
+    def repository_urls_in(self, organization_ids: list[str]) -> list[str]:
+        """The git URL of every app of these organizations."""
+        if not organization_ids:
+            return []
+
+        return list(
+            self.db.scalars(
+                select(RegistryEntry.url)
+                .join(App, App.registry_id == RegistryEntry.id)
+                .join(Project, Project.id == App.project_id)
+                .where(Project.organization_id.in_(organization_ids))
+                .distinct()
+            )
+        )
+
     def project_named(self, organization_id: str, name: str) -> Project | None:
         return self.db.scalar(
             select(Project).where(

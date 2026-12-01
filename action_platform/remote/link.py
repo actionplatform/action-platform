@@ -144,7 +144,7 @@ class Link:
 
 
 def linked(root: Path) -> Link | None:
-    """The link of the checkout at `root`, or None when the CLI is not logged in or its git remote is no app on the platform. Logged in, a platform that cannot say which apps it has refuses: the checkout may be one of them."""
+    """The link of the checkout at `root`, or None when the CLI is not logged in or its git remote is no app in any organization the login's user belongs to. Logged in, a platform that cannot say which apps it has refuses: the checkout may be one of them. An app of the user's organizations that the token does not reach refuses too (since 0.67.0): running it here would skip the platform's freezes and approvals."""
     creds = load()
 
     if creds is None:
@@ -174,4 +174,29 @@ def linked(root: Path) -> Link | None:
 
     match = next((a for a in apps if repo_key(a.url) == key), None)
 
-    return Link(remote, match, repo.branch) if match else None
+    if match is not None:
+        return Link(remote, match, repo.branch)
+
+    _unreached(remote, key)
+
+    return None
+
+
+def _unreached(remote: Remote, key: str) -> None:
+    """Refuse when `key` is an app of the user's organizations the token does not reach, or when the platform cannot say."""
+    try:
+        known = remote.knows_repository(key)
+    except ActionPlatformError as e:
+        raise ActionPlatformError(
+            f"logged in to {remote.server}, which cannot say whether {key} is an app "
+            f"in one of your organizations there ({e}): deploy, rollback and release "
+            "go through it, so nothing ran on this machine"
+        ) from e
+
+    if known:
+        raise ActionPlatformError(
+            f"{key} is an app in one of your organizations on {remote.server}, but "
+            "the token this login holds does not reach it: log in again with a token "
+            f"that does (`action-platform login {remote.server}`) to run it there; "
+            "nothing ran on this machine"
+        )

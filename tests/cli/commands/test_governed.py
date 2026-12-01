@@ -61,6 +61,18 @@ class DeployTest(GovernedCase):
 
         self.assertEqual(self.local, ["deploy"])
 
+    def test_an_app_the_token_does_not_reach_refuses_and_runs_nothing_here(self):
+        self.login()
+        self.apps = []
+        self.known = {"known": True}
+
+        with self.assertRaisesRegex(ActionPlatformError, "token"):
+            deploy.run(
+                target=None, stage="prod", dry_run=False, version=None, reason=None
+            )
+
+        self.assertEqual(self.local, [])
+
     def test_a_linked_deploy_runs_on_the_platform(self):
         self.login()
 
@@ -210,6 +222,16 @@ class ReleaseTest(GovernedCase):
         release.run(level="patch", dry_run=True, rc=None, component=None)
 
         self.assertEqual(self.local, ["release"])
+
+    def test_an_app_the_token_does_not_reach_refuses_the_release(self):
+        self.login()
+        self.apps = []
+        self.known = {"known": True}
+
+        with self.assertRaisesRegex(ActionPlatformError, "token"):
+            release.run(level="patch", dry_run=False, rc=None, component=None)
+
+        self.assertEqual(self.local, [])
 
     def test_a_linked_release_runs_on_the_platform_from_this_branch(self):
         self.login()

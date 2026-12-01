@@ -179,3 +179,17 @@ def delete_project(
     removed, deleted = projects.delete(org, project, repositories)
 
     return common.Removed(removed=removed, repositories=deleted)
+
+
+@router.get("/repositories/known")
+def repository_known(
+    repository: str,
+    caller: CallerDep,
+    projects: ProjectsDep,
+) -> schemas.RepositoryKnown:
+    """Whether `repository` (owner/name or a git URL) is an app in any organization the caller belongs to, whatever the token reaches; the CLI refuses to run a deploy, rollback or release of such a checkout on its machine. Nothing else about the app is said, and an organization the caller is not in is never searched."""
+    return schemas.RepositoryKnown(
+        known=projects.knows_repository(
+            [org.id for org, _ in caller.organizations], repository
+        )
+    )

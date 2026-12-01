@@ -67,6 +67,7 @@ class PlatformCase(TempCase):
         self.calls: list[tuple[str, str, Any]] = []
         self.mode = "run"
         self.apps: Any = APPS
+        self.known: Any = {"known": False}
         self.local: list[str] = []
         self.patch(client, "_request", self.fake_request)
         self.patch(client.time, "sleep", lambda s: None)
@@ -91,6 +92,12 @@ class PlatformCase(TempCase):
                 raise self.apps
 
             return self.apps
+
+        if path.endswith("/repositories/known"):
+            if isinstance(self.known, Exception):
+                raise self.known
+
+            return self.known
 
         if path.endswith("/projects"):
             return PROJECTS
