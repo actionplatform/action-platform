@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.86.0 — 2026-12-01
+
+### Features
+- **api:** write branches, tags and merges on GitHub as the GitHub App (#1688) (#1689)
+
 ## v0.85.0 — 2026-12-01
 
 ## v0.84.0 — 2026-12-01
