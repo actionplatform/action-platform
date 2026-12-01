@@ -70,6 +70,7 @@ Migration `0061` moved the platform-wide apps there: each was copied to every or
 | create a project | `project.manage`; see below |
 | give a project to another team | `project.manage` on the project and, on the target team, a maintainer (an owner or admin may pick any team); clearing the team takes `org.manage` |
 | delete a project, add and remove apps | `project.manage` on the project |
+| tear down a scope's stacks (`POST …/scopes/{name}/destroy`, what `action-platform destroy` asks on a [linked project](use_cli.md#on-a-linked-project)), or an app's with **Delete stacks** | `project.manage` and `app.release` on the project: owner, admin, maintainer; a token needs the `release` and `admin` scopes |
 | create, change, switch on/off and delete an organization-wide [freeze](concept_freezes.md); set the organization's time zone | `org.manage`: owner, admin |
 | the same for a project's freeze | `project.manage` on the project |
 | save the organization's [approval policy](concept_approvals.md) | `org.manage`: owner, admin |
