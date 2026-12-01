@@ -6,6 +6,7 @@ from app.api.dependencies import (
     AuthDep,
     HostProvidersDep,
     OrganizationDirectoryDep,
+    public_origin,
 )
 from app.api.routes.auth.support import (
     current_session,
@@ -70,6 +71,7 @@ def proof(request: Request, auth: AuthDep, providers: HostProvidersDep):
 def verify_login(
     id: str,
     body: schemas.VerifyLoginStart,
+    request: Request,
     auth: AuthDep,
     session: SessionRef = Depends(current_session),
     proofs: InvitationProof = Depends(proof),
@@ -77,7 +79,7 @@ def verify_login(
     identity = auth.identity_of(session)
 
     return schemas.VerifyLoginStarted(
-        url=proofs.start(id, identity.user, body.origin.rstrip("/"))
+        url=proofs.start(id, identity.user, public_origin(request, body.origin))
     )
 
 
@@ -85,13 +87,14 @@ def verify_login(
 def verify_login_callback(
     id: str,
     body: schemas.VerifyLoginCallback,
+    request: Request,
     auth: AuthDep,
     session: SessionRef = Depends(current_session),
     proofs: InvitationProof = Depends(proof),
 ) -> schemas.OrganizationOut:
     identity = auth.identity_of(session)
     organization = proofs.finish(
-        id, identity.user, body.origin.rstrip("/"), body.code, body.state
+        id, identity.user, public_origin(request, body.origin), body.code, body.state
     )
     auth.set_active_organization(session, organization.id)
 

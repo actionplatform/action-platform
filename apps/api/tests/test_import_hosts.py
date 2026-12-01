@@ -486,6 +486,30 @@ class NeutralImportTest(GateCase):
             headers=session,
         )
 
+    def test_the_invitation_sign_in_comes_back_only_to_the_public_url(self):
+        from urllib.parse import parse_qs, urlparse
+
+        invitation, session, _ = self._bitbucket_invitation()
+        verify = f"/api/auth/invitations/{invitation['id']}/verify"
+
+        missing = self.client.post(verify, json={}, headers=session)
+        foreign = self.client.post(
+            verify, json={"origin": "https://elsewhere.example"}, headers=session
+        )
+        callback = self.client.post(
+            f"{verify}/callback",
+            json={"origin": "http://ap.example.com", "code": "c", "state": "x"},
+            headers=session,
+        )
+
+        self.assertEqual(missing.status_code, 200, missing.text)
+        self.assertEqual(
+            parse_qs(urlparse(missing.json()["url"]).query)["redirect_uri"],
+            ["https://ap.example.com/api/oauth/bitbucket/callback"],
+        )
+        self.assertEqual(foreign.status_code, 422, foreign.text)
+        self.assertEqual(callback.status_code, 422, callback.text)
+
     def test_a_bitbucket_invitee_is_bound_to_the_account_uuid(self):
         invitation, session, state = self._bitbucket_invitation()
         joined = self._prove_bitbucket(invitation, session, state, "bob", "{b}")

@@ -11,6 +11,8 @@ from app.api.dependencies import (
     OrgDep,
     allowed,
     get_state_signer,
+    local_path,
+    public_origin,
 )
 from app.schemas import integrations as schemas
 from app.services.integrations.hosts import HostConnectError, HostConnector
@@ -44,7 +46,7 @@ def github_install(
         raise HTTPException(409, GITHUB_APP_DELETED)
 
     state = get_state_signer(request).sign(
-        org.id, body.return_to or "/settings", caller.user.id
+        org.id, local_path(body.return_to), caller.user.id
     )
 
     return schemas.OAuthStarted(
@@ -62,6 +64,7 @@ def github_manifest(
     providers: HostProvidersDep,
 ) -> schemas.Manifest:
     allowed(caller, org, "org.manage")
+    origin = public_origin(request, body.origin)
 
     if writes.app_key(org.id, "github") is not None:
         app = writes.oauth_app(org.id, "github")
@@ -75,7 +78,7 @@ def github_manifest(
 
         writes.clear_oauth_app(org.id, "github")
 
-    return_to = body.return_to or "/settings"
+    return_to = local_path(body.return_to)
     state = get_state_signer(request).sign(org.id, return_to, caller.user.id)
     github_org = (body.github_org or "").strip()
 
@@ -92,7 +95,7 @@ def github_manifest(
         target=f"{target}?state={state}",
         state=state,
         manifest=providers.github.manifest(
-            body.origin.rstrip("/"), body.host, return_to, org.slug or org.id
+            origin, body.host, return_to, org.slug or org.id
         ),
     )
 

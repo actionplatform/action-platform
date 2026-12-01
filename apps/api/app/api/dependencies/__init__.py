@@ -20,6 +20,7 @@ from app.api.dependencies.lookups import (
     project_of,
     team_role,
 )
+from app.api.dependencies.origin import local_path, public_origin
 from app.api.dependencies.services import (
     get_app_service,
     get_auth,
@@ -164,6 +165,8 @@ __all__ = [
     "get_queue",
     "get_releases",
     "get_state_signer",
+    "local_path",
+    "public_origin",
     "guarded",
     "host_row",
     "legacy_surface",

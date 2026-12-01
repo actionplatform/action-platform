@@ -58,6 +58,20 @@ class GithubAppGoneTest(GateCase):
         )
         self.assertTrue(self.configured())
 
+    def test_install_returns_only_to_a_path_on_this_site(self):
+        self.store()
+
+        for path, status in (
+            ("/connect/git", 200),
+            ("https://elsewhere.example/x", 422),
+            ("//elsewhere.example", 422),
+            ("@elsewhere.example", 422),
+        ):
+            with self.subTest(path=path):
+                res = self.post("install", {**INSTALL, "return_to": path}, True)
+
+                self.assertEqual(res.status_code, status, res.text)
+
     def test_install_when_github_cannot_say_keeps_the_app(self):
         self.store()
         res = self.post("install", INSTALL, None)

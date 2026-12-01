@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from app.api.dependencies import AuthDep
+from app.api.dependencies import AuthDep, public_origin
 from app.api.routes.auth.support import limited, signed
 from app.schemas import auth as schemas
 from app.services.auth.google import GoogleClient
@@ -25,9 +25,10 @@ def google_client(request: Request) -> GoogleClient:
 @router.post("/start", dependencies=[Depends(limited("google"))])
 def start(
     body: schemas.GoogleStartRequest,
+    request: Request,
     google: GoogleClient = Depends(google_client),
 ) -> schemas.GoogleStartOut:
-    begun = google.start(body.origin, body.next)
+    begun = google.start(public_origin(request, body.origin), body.next)
 
     return schemas.GoogleStartOut(url=begun.url, verifier=begun.verifier)
 
@@ -35,11 +36,12 @@ def start(
 @router.post("/callback", dependencies=[Depends(limited("google"))])
 def callback(
     body: schemas.GoogleCallbackRequest,
+    request: Request,
     auth: AuthDep,
     google: GoogleClient = Depends(google_client),
 ) -> schemas.GoogleSigned:
     profile, next_path = google.finish(
-        body.origin, body.code, body.state, body.verifier
+        public_origin(request, body.origin), body.code, body.state, body.verifier
     )
     user, session = auth.sign_in_with_google(profile, body.ip_address, body.user_agent)
     invitation = auth.pending_invitation_of(user.email)
