@@ -28,17 +28,17 @@ What applies to a project with its own policy is the organization's policy merge
 - `PUT /api/v1/approval-policies?project=` answers `422` naming every field that would relax the organization's (`release.required: at least 2 approvals; rules.no_self_approval: …`) and saves nothing. With nothing saved for the organization, its defaults (`no_self_approval` and `email_approvers` on) are what a project hardens.
 - `GET /api/v1/approval-policies?project=` answers what applies (merged), `organization` (the policy it hardens) and `ineffective`: the fields of the stored override that would relax it and so do not apply. The Policies page, on a project, keeps those controls on with **Set by the organization policy**, offers only approvers the organization's row reaches, and lists the ineffective fields.
 
-Overrides already stored are not rewritten: nothing is migrated, the merge makes their relaxing fields ineffective, and dropping or saving the override again clears them. To count the stored overrides that relax their organization's switches, approvals or rules (read only):
+Overrides already stored are not rewritten: nothing is migrated, the merge makes their relaxing fields ineffective, and dropping or saving the override again clears them. To count the stored overrides that relax their organization's switches, approvals or rules (read only, on PostgreSQL, where these tables are in the `governance` schema; on SQLite or MySQL drop the `governance.` prefix):
 
 ```sql
-SELECT count(*) FROM approval_policy_set p
-JOIN approval_policy_set o ON o.organization_id = p.organization_id AND o.project_id IS NULL
+SELECT count(*) FROM governance.approval_policy_set p
+JOIN governance.approval_policy_set o ON o.organization_id = p.organization_id AND o.project_id IS NULL
 WHERE p.project_id IS NOT NULL AND (
   (o.no_self_approval AND NOT p.no_self_approval)
   OR (o.email_approvers AND NOT p.email_approvers)
   OR EXISTS (
-    SELECT 1 FROM approval_policy op
-    LEFT JOIN approval_policy pp ON pp.set_id = p.id AND pp.action = op.action
+    SELECT 1 FROM governance.approval_policy op
+    LEFT JOIN governance.approval_policy pp ON pp.set_id = p.id AND pp.action = op.action
     WHERE op.set_id = o.id AND op.enabled
       AND (pp.id IS NULL OR NOT pp.enabled OR pp.required < op.required)
   )
