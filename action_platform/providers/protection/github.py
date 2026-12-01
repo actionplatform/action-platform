@@ -9,12 +9,17 @@ from typing import Any
 
 from action_platform.abc.branch_protection import BranchProtection
 from action_platform.core.flow.protection import (
+    BRANCH_DELETION,
+    BRANCH_DELETION_OPEN,
     DELETION,
     DIRECT_PUSH,
     FORCE_PUSH,
     INACTIVE,
     NATIVE,
     PULL_REQUEST,
+    RELEASE_BRANCHES,
+    RELEASE_BRANCHES_OPEN,
+    RELEASE_REFS,
     REQUIRED_CHECKS,
     UNAVAILABLE_PLAN,
     Identity,
@@ -26,6 +31,7 @@ from action_platform.providers.protection.http import HostRefused, Send, sender
 
 RULESET = "action-platform git-flow"
 NAMES_RULESET = "action-platform git-flow names"
+RELEASES_RULESET = "action-platform git-flow releases"
 PLAN_REFUSAL = re.compile(r"upgrade to github pro|make this repository public", re.I)
 PLAN_UNAVAILABLE = (
     "Not available: private repositories on GitHub Free can't have rulesets."
@@ -96,6 +102,21 @@ class GithubProtection(BranchProtection):
                 }
             },
             "rules": rules,
+        }
+
+    def releases_ruleset(self, policy: Policy) -> dict[str, Any]:
+        return {
+            "name": RELEASES_RULESET,
+            "target": "branch",
+            "enforcement": "active",
+            "bypass_actors": self._bypass(policy),
+            "conditions": {
+                "ref_name": {
+                    "include": [f"refs/heads/{r}" for r in RELEASE_REFS],
+                    "exclude": [],
+                }
+            },
+            "rules": [{"type": "non_fast_forward"}],
         }
 
     def names_ruleset(self, policy: Policy) -> dict[str, Any]:
@@ -224,6 +245,7 @@ class GithubProtection(BranchProtection):
 
         try:
             current = self._find(RULESET)
+            releases = self._find(RELEASES_RULESET)
             names = self._find(NAMES_RULESET)
         except HostRefused as e:
             return self._refused(state, e)
@@ -236,6 +258,7 @@ class GithubProtection(BranchProtection):
             return state
 
         self._read(state, current, policy)
+        self._read_releases(state, releases, policy)
         native_names = names is not None and self._names_match(names, policy)
 
         if names is not None and not native_names:
@@ -329,6 +352,63 @@ class GithubProtection(BranchProtection):
                 "required checks missing: " + ", ".join(missing or policy.checks)
             )
 
+    def _read_releases(
+        self, state: ProtectionState, releases: dict[str, Any] | None, policy: Policy
+    ) -> None:
+        state.set(BRANCH_DELETION, INACTIVE, BRANCH_DELETION_OPEN)
+
+        if releases is None:
+            state.set(RELEASE_BRANCHES, INACTIVE, f"no `{RELEASES_RULESET}` ruleset")
+            state.drift.append(f"ruleset `{RELEASES_RULESET}` missing")
+
+            return
+
+        include = set(
+            ((releases.get("conditions") or {}).get("ref_name") or {}).get("include")
+            or []
+        )
+        wanted = {f"refs/heads/{r}" for r in RELEASE_REFS}
+        kinds = {r.get("type") for r in releases.get("rules") or []}
+        actors = {
+            (a.get("actor_type"), str(a.get("actor_id")))
+            for a in releases.get("bypass_actors") or []
+        }
+        expected = {("Integration", policy.identity.id)} if policy.identity else set()
+        problems = []
+
+        if releases.get("enforcement") != "active":
+            problems.append(
+                f"ruleset `{RELEASES_RULESET}` enforcement is {releases.get('enforcement')}"
+            )
+
+        if not wanted <= include:
+            problems.append(
+                f"ruleset `{RELEASES_RULESET}` does not cover "
+                + ", ".join(sorted(r[11:] for r in wanted - include))
+            )
+
+        if "non_fast_forward" not in kinds:
+            problems.append(f"ruleset `{RELEASES_RULESET}` has no `non_fast_forward`")
+
+        if actors != expected:
+            problems.append(
+                f"ruleset `{RELEASES_RULESET}` bypass differs from the platform's GitHub App"
+            )
+
+        state.drift.extend(problems)
+
+        if problems:
+            state.set(RELEASE_BRANCHES, INACTIVE, "; ".join(problems))
+        else:
+            state.set(
+                RELEASE_BRANCHES,
+                NATIVE,
+                "force push blocked on "
+                + ", ".join(RELEASE_REFS)
+                + "; "
+                + RELEASE_BRANCHES_OPEN,
+            )
+
     def _names_match(self, names: dict[str, Any], policy: Policy) -> bool:
         patterns = {
             r.get("type"): (r.get("parameters") or {}).get("pattern")
@@ -372,6 +452,9 @@ class GithubProtection(BranchProtection):
             self._put(RULESET, self.ruleset(policy))
         except HostRefused as e:
             return self._refused(state, e)
+
+        with contextlib.suppress(HostRefused):
+            self._put(RELEASES_RULESET, self.releases_ruleset(policy))
 
         if self.enterprise():
             with contextlib.suppress(HostRefused):
@@ -436,6 +519,7 @@ __all__ = [
     "GithubProtection",
     "NAMES_RULESET",
     "PLAN_UNAVAILABLE",
+    "RELEASES_RULESET",
     "RULESET",
     "plan_refused",
     "refusal",

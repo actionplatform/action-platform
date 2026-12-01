@@ -19,6 +19,7 @@ from action_platform.core.flow.protection import (
     Policy,
     ProtectionState,
     check_rules,
+    host_only_rules,
 )
 from action_platform.providers.protection.http import HostRefused, Send, sender
 
@@ -201,6 +202,7 @@ class BitbucketProtection(BranchProtection):
             )
 
         check_rules(state, policy, False)
+        host_only_rules(state, "Bitbucket")
 
         return state
 

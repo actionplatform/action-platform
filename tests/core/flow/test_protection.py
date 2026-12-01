@@ -10,12 +10,17 @@ from pathlib import Path
 from action_platform.core.config import Config
 from action_platform.core.exception import ConfigError
 from action_platform.core.flow.protection import (
+    BRANCH_DELETION,
     BRANCH_PATTERN,
     COMMIT_PATTERN,
+    INACTIVE,
+    NATIVE,
+    RELEASE_BRANCHES,
     ProtectionSpec,
     ProtectionState,
     RuleState,
     declared_checks,
+    host_only_rules,
     protected_branches,
 )
 
@@ -168,6 +173,41 @@ class StateTest(unittest.TestCase):
         self.assertEqual(again.as_dict(), state.as_dict())
         self.assertTrue(again.active)
         self.assertEqual(state.as_dict()["rules"][0]["label"], "Deletion blocked")
+
+    def test_new_rules_survive_the_round_trip_with_their_labels(self):
+        state = ProtectionState("github")
+        state.set(BRANCH_DELETION, INACTIVE, "why")
+        state.set(RELEASE_BRANCHES, NATIVE, "force push blocked")
+
+        again = ProtectionState.from_dict(state.as_dict())
+
+        self.assertEqual(
+            [(r["rule"], r["label"]) for r in again.as_dict()["rules"]],
+            [
+                (RELEASE_BRANCHES, "Release branches"),
+                (BRANCH_DELETION, "Branch deletion"),
+            ],
+        )
+
+    def test_a_refusal_turns_the_new_rules_inactive_too(self):
+        state = ProtectionState("github").refuse("no app")
+
+        self.assertEqual(state.rule(RELEASE_BRANCHES).mode, INACTIVE)
+        self.assertEqual(state.rule(BRANCH_DELETION).detail, "no app")
+
+    def test_release_branches_alone_do_not_make_the_protection_active(self):
+        state = ProtectionState("github")
+        state.set(RELEASE_BRANCHES, NATIVE, "force push blocked")
+
+        self.assertFalse(state.active)
+
+    def test_host_only_rules_name_the_host(self):
+        state = ProtectionState("gitlab")
+        host_only_rules(state, "GitLab")
+
+        for rule in (RELEASE_BRANCHES, BRANCH_DELETION):
+            self.assertEqual(state.rule(rule).mode, INACTIVE)
+            self.assertIn("not on GitLab", state.rule(rule).detail)
 
 
 if __name__ == "__main__":

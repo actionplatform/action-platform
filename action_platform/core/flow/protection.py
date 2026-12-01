@@ -28,6 +28,8 @@ PULL_REQUEST = "pull_request"
 REQUIRED_CHECKS = "required_checks"
 BRANCH_NAMES = "branch_names"
 COMMIT_MESSAGES = "commit_messages"
+RELEASE_BRANCHES = "release_branches"
+BRANCH_DELETION = "branch_deletion"
 RULES = (
     DIRECT_PUSH,
     FORCE_PUSH,
@@ -36,7 +38,10 @@ RULES = (
     REQUIRED_CHECKS,
     BRANCH_NAMES,
     COMMIT_MESSAGES,
+    RELEASE_BRANCHES,
+    BRANCH_DELETION,
 )
+BEYOND_PROTECTED = (RELEASE_BRANCHES, BRANCH_DELETION)
 LABELS = {
     DIRECT_PUSH: "Direct push blocked",
     FORCE_PUSH: "Force push blocked",
@@ -45,7 +50,22 @@ LABELS = {
     REQUIRED_CHECKS: "Required checks",
     BRANCH_NAMES: "Branch names",
     COMMIT_MESSAGES: "Conventional Commits",
+    RELEASE_BRANCHES: "Release branches",
+    BRANCH_DELETION: "Branch deletion",
 }
+
+RELEASE_REFS = ("release/**",)
+RELEASE_BRANCHES_OPEN = (
+    "creating, pushing to and deleting release/* and hotfix/* stay open: the platform's "
+    "release creates and deletes release/* with the app's code host connection, "
+    "not the GitHub App, and people push their fixes to hotfix/*"
+)
+BRANCH_DELETION_OPEN = (
+    "not enforced: the platform's release deletes release/* with the app's code host "
+    "connection, GitHub's automatic head-branch deletion and the git-flow rename fix "
+    "delete as a person, and a ruleset can exempt only the GitHub App; main, master "
+    "and develop keep their own deletion block"
+)
 
 BRANCH_PATTERN = (
     r"^(main|master|develop|(dependabot|renovate)/.+|("
@@ -155,7 +175,9 @@ class ProtectionState:
 
     @property
     def active(self) -> bool:
-        return self.error is None and any(r.mode == NATIVE for r in self.rules)
+        return self.error is None and any(
+            r.mode == NATIVE and r.rule not in BEYOND_PROTECTED for r in self.rules
+        )
 
     def rule(self, name: str) -> RuleState | None:
         return next((r for r in self.rules if r.rule == name), None)
@@ -238,6 +260,14 @@ def check_rules(state: ProtectionState, policy: Policy, native_names: bool) -> N
                 INACTIVE,
                 f"the repository's CI does not report a `{check}` check on pull requests",
             )
+
+
+def host_only_rules(state: ProtectionState, host: str) -> None:
+    """Release branches and branch deletion: rules the platform sets only on GitHub."""
+    reason = f"the platform sets this rule only on GitHub, not on {host}"
+
+    for rule in (RELEASE_BRANCHES, BRANCH_DELETION):
+        state.set(rule, INACTIVE, reason)
 
 
 def protected_branches(
@@ -356,11 +386,16 @@ def _bitbucket(file: Path) -> set[str]:
 
 
 __all__ = [
+    "BRANCH_DELETION",
+    "BRANCH_DELETION_OPEN",
     "BRANCH_PATTERN",
     "COMMIT_PATTERN",
     "LABELS",
     "PLATFORM_CHECKS",
     "PROTECTED",
+    "RELEASE_BRANCHES",
+    "RELEASE_BRANCHES_OPEN",
+    "RELEASE_REFS",
     "RULES",
     "Identity",
     "Policy",
@@ -370,5 +405,6 @@ __all__ = [
     "check_rules",
     "declared_checks",
     "enforce_by_default",
+    "host_only_rules",
     "protected_branches",
 ]

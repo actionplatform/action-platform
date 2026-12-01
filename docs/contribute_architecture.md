@@ -54,7 +54,7 @@ action_platform/
   providers/
     source/       rest (urllib helper), github, gitlab, bitbucket, generic; build_source_host(kind, …)
     ai/           AI providers: GrokProvider (xAI, `xai-sdk`, the `ai` extra; `generate` for structured answers, `step` for one tool-calling turn), FakeProvider for tests (scripted answers and steps); build_ai_provider(kind, …), others from the `action_platform.ai_provider` entry-point group
-    protection/   git-flow on the code host: github (rulesets), gitlab (protected branches, push rules), bitbucket (branch restrictions); build_branch_protection(kind, …)
+    protection/   git-flow on the code host: github (rulesets: protected branches, release/**, names), gitlab (protected branches, push rules), bitbucket (branch restrictions); build_branch_protection(kind, …)
   abc/            SourceHost, CIRunner, DeployTarget, WorkingCopy, TemplateStore, AIProvider (generate, step), Sandbox (a checkout and the commands run in it) contracts
   remote/         client (urllib): device-flow login, scoped token exchange, every /api/v1 call; credentials file
   mcp/            server (local or --remote), tools/{matrix,project,flow,lifecycle,ci,remote}, prompts, annotations
