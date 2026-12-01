@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.74.2 — 2026-12-01
+
+### Bug Fixes
+- **deps:** bump minimatch to 11.0.10 in apps/web (#1684) (#1685)
+
 ## v0.74.1 — 2026-11-30
 
 ### Features
