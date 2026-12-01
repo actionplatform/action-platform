@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.83.1 — 2026-12-01
+
+### Bug Fixes
+- **api:** build OAuth callbacks only from the public URL (#1675)
+
 ## v0.83.0 — 2026-11-30
 
 ### Bug Fixes
