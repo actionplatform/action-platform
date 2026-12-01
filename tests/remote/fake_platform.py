@@ -58,7 +58,7 @@ FROZEN = "scope.freeze: Weekend holds deploys to prod until Mon 08:00 (UTC)"
 
 
 class PlatformCase(TempCase):
-    """A checkout at `self.repo` whose origin is the app `orders`; `self.mode` picks how the platform answers a deploy or release that runs: `run`, `approval`, `frozen` or `down`."""
+    """A checkout at `self.repo` whose origin is the app `orders`; `self.mode` picks how the platform answers a deploy, release or tear-down that runs: `run`, `approval`, `frozen`, `forbidden`, `failed` or `down`."""
 
     def setUp(self) -> None:
         super().setUp()
@@ -106,15 +106,48 @@ class PlatformCase(TempCase):
             return DEPLOYMENTS
 
         if path.endswith("/jobs/j1"):
-            kind = "release" if self.sent("/release") else "deploy"
-            result = {**PREVIEW, "dry_run": False} if kind == "release" else SHIPPED
+            return self.job()
 
-            return {"id": "j1", "kind": kind, "status": "done", "result": result}
+        if path.endswith("/destroy"):
+            return self.tear_down(path)
 
         if path.endswith("/deploy") or path.endswith("/release"):
             return self.run_action(path, body or {})
 
         raise AssertionError(f"unexpected call {method} {url}")
+
+    def job(self) -> dict:
+        if self.sent("/destroy"):
+            scope = self.sent("/destroy")[0] or {}
+
+            return {
+                "id": "j1",
+                "kind": "destroy_scope",
+                "status": "done",
+                "result": {"scope": "prod", "target": scope.get("target")},
+            }
+
+        kind = "release" if self.sent("/release") else "deploy"
+        result = {**PREVIEW, "dry_run": False} if kind == "release" else SHIPPED
+
+        return {"id": "j1", "kind": kind, "status": "done", "result": result}
+
+    def tear_down(self, path: str) -> Any:
+        if self.mode == "down":
+            raise ActionPlatformError(f"cannot reach {path}: refused")
+
+        if self.mode == "frozen":
+            raise RemoteError(409, FROZEN, "frozen")
+
+        if self.mode == "forbidden":
+            raise RemoteError(
+                403, "your role on this project (deployer) lacks project.manage"
+            )
+
+        if self.mode == "failed":
+            raise RemoteError(502, "the worker is gone")
+
+        return {"job": "j1", "poll": "/api/v1/jobs/j1", "status": "queued"}
 
     def run_action(self, path: str, body: dict) -> Any:
         if self.mode == "down":

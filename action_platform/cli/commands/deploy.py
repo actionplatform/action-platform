@@ -217,9 +217,24 @@ def destroy(
     stage: str | None = STAGE,
     yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation"),
 ) -> None:
-    """Tear the target down. Irreversible."""
+    """Tear the target down. Irreversible. On a project linked to the platform you are logged in to, the platform tears the scope down, with its permissions and freezes."""
+    link = linked(Path.cwd())
+
     if not yes and not typer.confirm("Delete the deployed target?"):
         raise typer.Abort()
+
+    if link:
+        answer = link.destroy(target, stage)
+
+        if isinstance(answer, JobQueued):
+            queued(answer, "destroy", link.server)
+        else:
+            console.print(
+                f"{escape(answer.scope)} torn down on {escape(link.server)}"
+                + (f" ({escape(answer.target)})" if answer.target else "")
+            )
+
+        return
 
     try:
         _tool().destroy(target=target, stage=stage)
