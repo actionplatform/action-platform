@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.68.0 — 2026-11-30
+
+### Bug Fixes
+- action-platform destroy obeys the platform on a linked project (#1651) (#1652)
+
+### Chores
+- **api:** require action-platform 0.67.0 (#1648) (#1649)
+
 ## v0.67.0 — 2026-11-30
 
 ### Features
