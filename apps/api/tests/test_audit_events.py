@@ -296,16 +296,16 @@ class TeamEventsTest(AuditCase):
 class ProtectionDefaultEventTest(AuditCase):
     def test_changing_the_default_records_before_and_after(self):
         res = self.client.put(
-            "/api/v1/settings/protection", json={"enforce": True}, headers=self.h()
+            "/api/v1/settings/protection", json={"enforce": False}, headers=self.h()
         )
         self.assertEqual(res.status_code, 200, res.text)
         self.client.put(
-            "/api/v1/settings/protection", json={"enforce": True}, headers=self.h()
+            "/api/v1/settings/protection", json={"enforce": False}, headers=self.h()
         )
         event = self.one("protection.default_changed")
 
         self.assertEqual(event["actor"], "Ana")
-        self.assertEqual(event["payload"], {"before": False, "after": True})
+        self.assertEqual(event["payload"], {"before": True, "after": False})
 
 
 class WhoReadsTheEventsTest(AuditCase):

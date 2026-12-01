@@ -192,12 +192,36 @@ class ProtectionTest(GateCase):
             "/api/v1/projects/p1/apps/a1/activity?kind=protection", headers=self.h()
         ).json()["events"]
 
-    def test_existing_apps_are_off_until_enabled(self):
-        view = self.client.get(BASE, headers=self.h()).json()
+    def default(self, enforce: bool) -> None:
+        res = self.client.put(
+            "/api/v1/settings/protection", json={"enforce": enforce}, headers=self.h()
+        )
+        self.assertEqual(res.status_code, 200, res.text)
 
-        self.assertFalse(view["enforce"])
+    def test_an_organization_without_a_default_enforces_every_app(self):
+        settings = self.client.get("/api/v1/settings/protection", headers=self.h())
+        self.assertEqual(settings.json(), {"enforce": True})
+
+        view = self.client.get(BASE, headers=self.h()).json()
+        self.assertTrue(view["enforce"])
+        self.assertTrue(view["organization_default"])
         self.assertEqual(view["source"], "organization")
         self.assertIsNone(view["state"])
+
+        from app.services.jobs import JobQueue
+        from app.services.protection import ProtectionSweep
+
+        result = ProtectionSweep(self.app.state.db, JobQueue(self.app.state.db)).run()
+
+        self.assertEqual(result, {"apps": 1})
+        self.assertEqual(len(self.jobs(Kind.PROTECTION)), 1)
+
+    def test_an_organization_that_turned_the_default_off_leaves_its_apps_alone(self):
+        self.default(False)
+
+        view = self.client.get(BASE, headers=self.h()).json()
+        self.assertFalse(view["enforce"])
+        self.assertFalse(view["organization_default"])
 
         from app.services.jobs import JobQueue
         from app.services.protection import ProtectionSweep
@@ -206,6 +230,17 @@ class ProtectionTest(GateCase):
 
         self.assertEqual(self.jobs(Kind.PROTECTION), [])
         self.assertEqual(self.gitlab.host.calls, [])
+
+    def test_the_store_reads_a_missing_default_as_on_and_keeps_an_explicit_one(self):
+        from app.repositories.protection import ProtectionStore
+
+        with self.app.state.db.session() as s:
+            store = ProtectionStore(s)
+            self.assertTrue(store.default(self.org["id"]))
+            store.set_default(self.org["id"], False)
+            self.assertFalse(store.default(self.org["id"]))
+            store.set_default(self.org["id"], True)
+            self.assertTrue(store.default(self.org["id"]))
 
     def test_enable_applies_through_the_host_and_records_it(self):
         res = self.client.put(BASE, json={"enforce": True}, headers=self.h())
@@ -418,6 +453,7 @@ class ProtectionTest(GateCase):
                 self.assertEqual(self.turn(True), status)
 
     def test_falling_back_to_a_default_that_is_off_counts_as_turning_off(self):
+        self.default(False)
         self.seat("developer")
 
         self.assertEqual(self.turn(None), 403)
@@ -425,9 +461,7 @@ class ProtectionTest(GateCase):
         with self.app.state.db.session() as s:
             seat_everywhere(s, "owner")
 
-        self.client.put(
-            "/api/v1/settings/protection", json={"enforce": True}, headers=self.h()
-        )
+        self.default(True)
         self.seat("developer")
 
         self.assertEqual(self.turn(None), 200)
@@ -457,6 +491,7 @@ class ProtectionTest(GateCase):
         ).status_code
 
     def test_platform_toml_cannot_turn_enforcement_off_without_project_manage(self):
+        self.default(False)
         expected = {
             "owner": 200,
             "admin": 200,
