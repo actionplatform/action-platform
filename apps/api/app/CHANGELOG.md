@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.83.0 — 2026-11-30
+
+### Bug Fixes
+- action-platform destroy obeys the platform on a linked project (#1651) (#1652)
+
 ## v0.82.0 — 2026-11-30
 
 ### Features
