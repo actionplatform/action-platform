@@ -98,7 +98,7 @@ class OrganizationDirectory(OrganizationRepository):
 
         return invitation
 
-    def invited(self, invitation: Invitation, actor_id: str) -> None:
+    def invited(self, invitation: Invitation, actor_id: str, **context: Any) -> None:
         """Record that `actor_id` issued `invitation`."""
         self.audit.record(
             invitation.organization_id,
@@ -107,6 +107,47 @@ class OrganizationDirectory(OrganizationRepository):
             invitee(invitation),
             role=invitation.role,
             teams=self._seats_named(invitation),
+            **context,
+        )
+
+    def joined(
+        self, organization_id: str, user: User, actor_id: str, **context: Any
+    ) -> None:
+        """Record that `actor_id` made `user` a member without an invitation, with the organization role and team seats they hold now."""
+        self.audit.record(
+            organization_id,
+            AuditKind.MEMBER_ADDED,
+            actor_id,
+            people.label(user) or user.id,
+            member_id=user.id,
+            email=user.email,
+            role=self.role_in(user.id, organization_id),
+            teams=[
+                {"id": team.id, "name": team.name, "role": role}
+                for team, role in self.seats_of(organization_id).get(user.id, [])
+            ],
+            **context,
+        )
+
+    def change_member_role(
+        self, organization_id: str, user_id: str, role: str, actor_id: str
+    ) -> None:
+        before = self.role_in(user_id, organization_id)
+        self.set_member_role(organization_id, user_id, role)
+
+        if before == role:
+            return
+
+        user = self.users_by_id({user_id}).get(user_id)
+        self.audit.record(
+            organization_id,
+            AuditKind.MEMBER_ROLE_CHANGED,
+            actor_id,
+            people.label(user) or user_id,
+            member_id=user_id,
+            email=user.email if user else None,
+            before=before,
+            after=role,
         )
 
     def accept(
@@ -215,12 +256,20 @@ class OrganizationDirectory(OrganizationRepository):
         role: str,
         actor_id: str | None,
         approval: str | None = None,
+        **context: Any,
     ) -> None:
         """Put `user_id` in the team with `role`, or give them `role` when already in it. `approval` names the approved request that asked for it."""
         before = self.team_role(team_id, user_id)
         self.add_team_member(organization_id, team_id, user_id, role)
         self._team_change(
-            organization_id, team_id, user_id, before, role, actor_id, approval
+            organization_id,
+            team_id,
+            user_id,
+            before,
+            role,
+            actor_id,
+            approval,
+            **context,
         )
 
     def change_team_role(
@@ -258,6 +307,7 @@ class OrganizationDirectory(OrganizationRepository):
         after: str | None,
         actor_id: str | None,
         approval: str | None = None,
+        **context: Any,
     ) -> None:
         if before == after:
             return
@@ -282,6 +332,7 @@ class OrganizationDirectory(OrganizationRepository):
             after=after,
             approved=True if approval else None,
             approval=approval,
+            **context,
         )
 
     def _seats_named(self, invitation: Invitation) -> list[dict[str, Any]]:

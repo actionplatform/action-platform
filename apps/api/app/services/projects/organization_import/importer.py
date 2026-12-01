@@ -1,5 +1,6 @@
 """Entry point: preview or run an import into one platform organization."""
 
+import logging
 from typing import Any
 
 from app.core.shared.credentials import Credentials
@@ -18,6 +19,8 @@ from app.services.projects.organization_import.repositories import (
     RepositoryImporter,
 )
 from app.services.projects.organization_import.teams import TeamImporter
+
+log = logging.getLogger(__name__)
 
 
 class OrganizationImport:
@@ -60,15 +63,29 @@ class OrganizationImport:
             into,
             targets,
         )
-        found = PeopleImporter(self.ctx, host).run(
-            inviter_id, login, {p.lower() for p in people}, mapping, bool(teams)
-        )
-        TeamImporter(self.ctx, host).run(
-            login, {t.lower() for t in teams}, by_repo, found
-        )
+        try:
+            found = PeopleImporter(self.ctx, host).run(
+                inviter_id, login, {p.lower() for p in people}, mapping, bool(teams)
+            )
+            TeamImporter(self.ctx, host).run(
+                inviter_id, login, {t.lower() for t in teams}, by_repo, found
+            )
+        finally:
+            self._invited(inviter_id, login)
+
         self._own(by_repo.values())
 
         return self.ctx.summary.as_dict()
+
+    def _invited(self, inviter_id: str, login: str) -> None:
+        """One `invitation.created` per invitation the import issued, with the teams it holds once the teams step ran, also when a later step failed."""
+        try:
+            for invitation in self.ctx.invited:
+                self.ctx.writes.invited(invitation, inviter_id, imported_from=login)
+
+            self.ctx.checkpoint()
+        except Exception:
+            log.warning("recording the import's invitations", exc_info=True)
 
     def _own(self, projects) -> None:
         """Every imported project no team took goes to General, where the imported people are."""

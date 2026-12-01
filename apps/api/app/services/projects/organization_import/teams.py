@@ -9,6 +9,7 @@ from app.services.projects.organization_import.step import ImportStep
 class TeamImporter(ImportStep):
     def run(
         self,
+        inviter_id: str,
         login: str,
         wanted: set[str],
         projects_by_repo: dict[str, Project],
@@ -28,7 +29,7 @@ class TeamImporter(ImportStep):
                 continue
 
             team = self._team_for(remote, existing)
-            self._fill(team, remote["members"], people, members)
+            self._fill(team, remote["members"], people, members, inviter_id, login)
 
             if not shared:
                 self._assign(team, remote["repositories"], projects_by_repo)
@@ -54,6 +55,8 @@ class TeamImporter(ImportStep):
         logins: list[str],
         people: People,
         members: set[str],
+        inviter_id: str,
+        login: str,
     ) -> None:
         in_team = {u.id for u in self.writes.team_members_of(team.id)}
 
@@ -63,11 +66,13 @@ class TeamImporter(ImportStep):
 
             if user is not None and user.id in members:
                 if user.id not in in_team:
-                    self.writes.add_team_member(
+                    self.writes.seat_in_team(
                         self.organization_id,
                         team.id,
                         user.id,
                         people.roles.get(key, "developer"),
+                        inviter_id,
+                        imported_from=login,
                     )
                     in_team.add(user.id)
 

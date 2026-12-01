@@ -198,7 +198,7 @@ def update_member(
     ) != "owner":
         raise Forbidden("only an owner may give or take the owner role")
 
-    directory.set_member_role(org.id, user_id, body.role)
+    directory.change_member_role(org.id, user_id, body.role, caller.user.id)
 
     return common.Ok()
 

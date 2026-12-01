@@ -14,6 +14,7 @@ type Payload = {
   email?: string;
   detail?: string;
   job?: string;
+  imported_from?: string;
 };
 
 const COUNTED = ["projects", "apps", "teams", "members", "invitations", "login_invitations"] as const;
@@ -40,6 +41,10 @@ export function auditSentence(e: AuditEventRow): string {
       return `${who} cancelled the invitation for ${e.subject}`;
     case "organization.imported":
       return p.outcome === "failed" ? `${who}'s import of ${e.subject} failed` : `${who} imported ${e.subject}`;
+    case "member.added":
+      return `${who} added ${e.subject} to the organization${p.role ? ` as ${p.role}` : ""}`;
+    case "member.role_changed":
+      return `${who} changed ${e.subject}'s organization role: ${String(p.before)} → ${String(p.after)}`;
     case "member.removed":
       return `${who} removed ${e.subject} from the organization`;
     case "member.left":
@@ -68,8 +73,12 @@ export function auditDetail(e: AuditEventRow): string {
     const counts = p.counts ?? {};
     return COUNTED.filter((k) => counts[k]).map((k) => `${counts[k]} ${COUNT_LABEL[k]}`).join(" · ");
   }
-  if (e.kind.startsWith("invitation.") && p.teams?.length) return p.teams.map((t) => `${t.name} (${t.role})`).join(", ");
-  if (e.kind === "member.removed" || e.kind === "member.left") return [p.email, p.role].filter(Boolean).join(" · ");
+  const imported = p.imported_from ? `imported from ${p.imported_from}` : null;
+  const seats = p.teams?.length ? p.teams.map((t) => `${t.name} (${t.role})`).join(", ") : null;
+  if (e.kind.startsWith("invitation.") && (seats || imported)) return [seats, imported].filter(Boolean).join(" · ");
+  if (e.kind === "member.added") return [p.email, seats, imported].filter(Boolean).join(" · ");
+  if (e.kind === "member.removed" || e.kind === "member.left" || e.kind === "member.role_changed") return [p.email, p.role].filter(Boolean).join(" · ");
+  if (imported) return imported;
   if (e.kind === "approval.executed") return [p.detail, p.job ? `job ${p.job}` : null].filter(Boolean).join(" · ");
   if (p.approved) return "through an approved request";
   return "";

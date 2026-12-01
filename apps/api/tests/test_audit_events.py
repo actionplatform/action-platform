@@ -354,7 +354,10 @@ class WhoReadsTheEventsTest(AuditCase):
                 res = self.client.get(EVENTS, headers={**self.h(bob), **headers})
 
                 self.assertEqual(res.status_code, 200, res.text)
-                self.assertEqual(res.json()["items"], [])
+                self.assertEqual(
+                    [(e["kind"], e["subject"]) for e in res.json()["items"]],
+                    [("member.added", "Bob")],
+                )
 
     def test_they_are_paged_newest_first(self):
         for n in range(3):
@@ -470,3 +473,229 @@ class ImportEventTest(ImportCase):
         self.run_import(repositories=["web"])
 
         self.assertEqual(recorded(self.app, "organization.imported"), [])
+
+
+class MemberRoleEventTest(AuditCase):
+    def setUp(self):
+        super().setUp()
+        self.person("dan", "Dan")
+
+    def promote(self, token: str | None = None):
+        return self.client.patch(
+            "/api/v1/members/dan",
+            json={"role": "admin"},
+            headers={**self.h(token), "X-Organization": self.org["id"]},
+        )
+
+    def test_a_role_change_records_who_changed_whose_role_before_and_after(self):
+        res = self.promote()
+        self.assertEqual(res.status_code, 200, res.text)
+        event = self.one("member.role_changed")
+
+        self.assertEqual(event["actor_id"], self.user_id)
+        self.assertEqual(event["actor"], "Ana")
+        self.assertEqual(event["subject"], "Dan")
+        self.assertEqual(event["payload"]["member_id"], "dan")
+        self.assertEqual(event["payload"]["email"], "dan@example.com")
+        self.assertEqual(
+            (event["payload"]["before"], event["payload"]["after"]),
+            ("member", "admin"),
+        )
+
+    def test_the_same_role_again_records_nothing(self):
+        self.promote()
+        self.promote()
+
+        self.assertEqual(len(recorded(self.app, "member.role_changed")), 1)
+
+    def test_only_owners_and_admins_change_a_role_and_only_their_change_is_recorded(
+        self,
+    ):
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.as_role(role)
+                before = len(recorded(self.app, "member.role_changed"))
+                self.client.patch(
+                    "/api/v1/members/dan",
+                    json={"role": "member"},
+                    headers={**self.h(), "X-Organization": self.org["id"]},
+                )
+                res = self.promote()
+
+                if role in ("owner", "admin"):
+                    self.assertEqual(res.status_code, 200, res.text)
+                    self.assertEqual(
+                        recorded(self.app, "member.role_changed")[-1]["payload"][
+                            "after"
+                        ],
+                        "admin",
+                    )
+                else:
+                    self.assertEqual(res.status_code, 403, res.text)
+                    self.assertEqual(
+                        len(recorded(self.app, "member.role_changed")), before
+                    )
+
+    def test_a_token_limited_to_a_project_or_app_changes_nothing(self):
+        for scope in (
+            "read write release admin project:p1",
+            f"read admin org:{self.org['id']} project:p1 app:a1",
+        ):
+            with self.subTest(scope=scope):
+                res = self.promote(self.token(scope))
+
+                self.assertEqual(res.status_code, 403, res.text)
+                self.assertEqual(recorded(self.app, "member.role_changed"), [])
+
+    def test_another_organizations_user_changes_nothing(self):
+        res = self.promote(self.outsider())
+
+        self.assertGreaterEqual(res.status_code, 400, res.text)
+        self.assertEqual(recorded(self.app, "member.role_changed"), [])
+
+
+class MemberCreatedEventTest(AuditCase):
+    def create(self, token: str | None = None, organization: str | None = None):
+        return self.client.post(
+            "/api/auth/members",
+            json={
+                "organization_id": organization or self.org["id"],
+                "name": "Eve",
+                "email": "eve@example.com",
+                "password": "password1",
+                "role": "deployer",
+            },
+            headers=self.h(token),
+        )
+
+    def mine(self) -> list[dict]:
+        return [
+            e
+            for e in recorded(self.app, "member.added")
+            if e["organization_id"] == self.org["id"]
+        ]
+
+    def test_an_account_created_with_a_password_records_who_added_it(self):
+        res = self.create()
+        self.assertEqual(res.status_code, 201, res.text)
+        (event,) = self.mine()
+
+        self.assertEqual(event["actor_id"], self.user_id)
+        self.assertEqual(event["actor"], "Ana")
+        self.assertEqual(event["subject"], "Eve")
+        self.assertEqual(event["payload"]["member_id"], res.json()["user_id"])
+        self.assertEqual(event["payload"]["email"], "eve@example.com")
+        self.assertEqual(event["payload"]["role"], "member")
+        self.assertEqual(
+            [(t["name"], t["role"]) for t in event["payload"]["teams"]],
+            [("General", "deployer")],
+        )
+        self.assertNotIn("password", json.dumps(event))
+        self.assertEqual(recorded(self.app, "invitation.created"), [])
+
+    def test_only_owners_and_admins_create_one_and_only_theirs_is_recorded(self):
+        for n, role in enumerate(ROLES):
+            with self.subTest(role=role):
+                self.as_role(role)
+                res = self.client.post(
+                    "/api/auth/members",
+                    json={
+                        "organization_id": self.org["id"],
+                        "name": f"Eve {n}",
+                        "email": f"eve{n}@example.com",
+                        "password": "password1",
+                        "role": "developer",
+                    },
+                    headers=self.h(),
+                )
+                subjects = [e["subject"] for e in self.mine()]
+
+                if role in ("owner", "admin"):
+                    self.assertEqual(res.status_code, 201, res.text)
+                    self.assertIn(f"Eve {n}", subjects)
+                else:
+                    self.assertEqual(res.status_code, 403, res.text)
+                    self.assertNotIn(f"Eve {n}", subjects)
+
+    def test_a_limited_token_creates_nobody(self):
+        for scope in (
+            "read write release admin project:p1",
+            f"read admin org:{self.org['id']} project:p1 app:a1",
+        ):
+            with self.subTest(scope=scope):
+                res = self.create(self.token(scope))
+
+                self.assertGreaterEqual(res.status_code, 400, res.text)
+                self.assertEqual(self.mine(), [])
+
+    def test_another_organizations_user_creates_nobody(self):
+        res = self.create(self.outsider())
+
+        self.assertEqual(res.status_code, 403, res.text)
+        self.assertEqual(self.mine(), [])
+
+
+class ImportSeatEventsTest(ImportCase):
+    run_import = ImportEventTest.run_import
+
+    def account(self, email: str, name: str) -> str:
+        from app.core.db.models import User
+
+        with self.app.state.db.session() as s:
+            s.add(User(id=f"u-{name.lower()}", name=name, email=email))
+
+        return f"u-{name.lower()}"
+
+    def test_each_invitation_is_recorded_with_the_teams_it_ends_with(self):
+        done = self.run_import(teams=["platform"], people=["bob"])
+        self.assertEqual(done["status"], "done", done)
+        (event,) = recorded(self.app, "invitation.created")
+
+        self.assertEqual(event["actor_id"], self.user_id)
+        self.assertEqual(event["subject"], "bob@example.com")
+        self.assertEqual(event["payload"]["imported_from"], "acme")
+        self.assertEqual(
+            sorted(t["name"] for t in event["payload"]["teams"]),
+            ["General", "Platform"],
+        )
+        self.assertEqual(len(recorded(self.app, "organization.imported")), 1)
+
+    def test_an_account_seated_by_the_import_and_its_team_seats_are_recorded(self):
+        bob = self.account("bob@example.com", "Bob")
+        done = self.run_import(
+            teams=["platform"],
+            people=["bob"],
+            roles={"team_maintainer": "deployer"},
+        )
+        self.assertEqual(done["status"], "done", done)
+
+        (joined,) = recorded(self.app, "member.added")
+        self.assertEqual(joined["actor_id"], self.user_id)
+        self.assertEqual(joined["subject"], "Bob")
+        self.assertEqual(joined["payload"]["member_id"], bob)
+        self.assertEqual(joined["payload"]["imported_from"], "acme")
+        self.assertEqual(
+            [(t["name"], t["role"]) for t in joined["payload"]["teams"]],
+            [("General", "deployer")],
+        )
+
+        seats = {e["subject"]: e for e in recorded(self.app, "team.member_added")}
+        self.assertEqual(seats["Bob"]["payload"]["team"]["name"], "Platform")
+        self.assertEqual(seats["Bob"]["payload"]["after"], "deployer")
+        self.assertEqual(seats["Bob"]["payload"]["imported_from"], "acme")
+        self.assertEqual(seats["Bob"]["actor_id"], self.user_id)
+        self.assertEqual(recorded(self.app, "invitation.created"), [])
+
+    def test_invitations_issued_before_a_failed_teams_step_are_still_recorded(self):
+        from tests.test_import_github import FakeGithub
+
+        def broken(self, login):
+            raise ConnectionError("reset by peer")
+
+        self.patch(FakeGithub, "teams", broken)
+        self.run_import(teams=["platform"], people=["bob"])
+
+        self.assertEqual(
+            [e["subject"] for e in recorded(self.app, "invitation.created")],
+            ["bob@example.com"],
+        )

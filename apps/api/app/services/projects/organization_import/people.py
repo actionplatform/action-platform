@@ -90,7 +90,7 @@ class PeopleImporter(ImportStep):
                 found.roles[key] = role
 
             if user:
-                self._add_member(user, role)
+                self._add_member(user, role, inviter_id, login)
                 members.add(user.id)
                 self.summary.members.append(person["login"])
             elif person["email"]:
@@ -111,8 +111,9 @@ class PeopleImporter(ImportStep):
 
         return found
 
-    def _add_member(self, user: User, role: str) -> None:
+    def _add_member(self, user: User, role: str, inviter_id: str, login: str) -> None:
         self.writes.seat_member(self.organization_id, user.id, role)
+        self.writes.joined(self.organization_id, user, inviter_id, imported_from=login)
 
     def _seats(self, role: str) -> tuple[str, dict[str, str] | None]:
         if role not in access.TEAM_ROLES:
@@ -128,6 +129,7 @@ class PeopleImporter(ImportStep):
                 self.organization_id, inviter_id, person["email"], *self._seats(role)
             )
             found.invitations[key] = invitation
+            self.ctx.invited.append(invitation)
             self.summary.invitations.append(person["email"])
 
             if self.ctx.invites is not None and invitation.emailed_at is None:
@@ -140,7 +142,7 @@ class PeopleImporter(ImportStep):
         self, found: People, key: str, inviter_id: str, person: dict, role: str
     ) -> None:
         try:
-            found.invitations[key] = self.writes.create_login_invitation(
+            invitation = self.writes.create_login_invitation(
                 self.organization_id,
                 inviter_id,
                 self.host.kind,
@@ -148,6 +150,8 @@ class PeopleImporter(ImportStep):
                 *self._seats(role),
                 host_user_id=person.get("user_id"),
             )
+            found.invitations[key] = invitation
+            self.ctx.invited.append(invitation)
             self.summary.login_invitations.append(f"@{person['login']}")
         except DirectoryError as e:
             self.summary.skip(person["login"], str(e))

@@ -1,4 +1,4 @@
-"""The organization's audit trail: invitations, imports, members leaving or removed, team changes, the default branch protection and approved requests run, each with who did it."""
+"""The organization's audit trail: invitations, imports, members added, given another role, leaving or removed, team changes, the default branch protection and approved requests run, each with who did it."""
 
 from __future__ import annotations
 
@@ -16,6 +16,8 @@ class AuditKind(StrEnum):
     INVITATION_ACCEPTED = "invitation.accepted"
     INVITATION_CANCELLED = "invitation.cancelled"
     ORGANIZATION_IMPORTED = "organization.imported"
+    MEMBER_ADDED = "member.added"
+    MEMBER_ROLE_CHANGED = "member.role_changed"
     MEMBER_REMOVED = "member.removed"
     MEMBER_LEFT = "member.left"
     TEAM_DELETED = "team.deleted"
