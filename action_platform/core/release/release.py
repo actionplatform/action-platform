@@ -326,8 +326,8 @@ class Releaser:
         self.repo.run(["tag", "-a", plan.tag, "-m", plan.tag, merged])
         self.repo.push_tag(plan.tag)
         self.repo.attempt(["branch", "-D", branch])
-        landing.host.delete_branch(branch)
         self._publish(ctx, plan)
+        landing.drop(branch)
 
         return ctx
 

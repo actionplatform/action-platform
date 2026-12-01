@@ -10,7 +10,7 @@ from action_platform.abc.source_host import (
     MergesPullRequests,
     ReadsRepository,
 )
-from action_platform.core.exception import ReleaseError
+from action_platform.core.exception import ActionPlatformError, ReleaseError
 from action_platform.core.files import CHANGELOG_FILE
 from action_platform.core.flow import gitflow
 from action_platform.core.flow.hosted import merge
@@ -115,6 +115,13 @@ class Landing:
             raise ReleaseError(
                 f"the rules of {base} require {', '.join(missing)}: the platform cannot merge the release pull request alone, and it never bypasses them"
             )
+
+    def drop(self, branch: str) -> None:
+        """Delete `branch` once the release is merged and tagged; a host that refuses leaves it there with a warning instead of failing a release that is done."""
+        try:
+            self.host.delete_branch(branch)
+        except ActionPlatformError as e:
+            logger.warning("%s is merged and tagged but was not deleted: %s", branch, e)
 
     def land(self, number: int) -> str:
         """The merge commit of pull request `number`, merged once its gates pass; CI still running, or not reported yet, is waited for."""

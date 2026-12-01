@@ -58,7 +58,7 @@ path = "apps/api/app"
      2. It commits on `release/X.Y.Z` (`release/<name>-X.Y.Z` for a component) and pushes that branch.
      3. It opens a pull request into the base and checks it against the gates `merge_pull_request` uses: open, not a draft, CI green on its head, no missing or requested-changes reviews, git-flow on its branches and commits. While CI runs it waits, for up to an hour. A pull request on which no check reports is merged after about two minutes.
      4. The host merges the pull request with the method git-flow gives a `release/*` branch: `merge` by default, or what `[gitflow.merge] release` names.
-     5. The release tags the merge commit, pushes the tag, publishes the release on the source host and deletes `release/X.Y.Z`.
+     5. The release tags the merge commit, pushes the tag, publishes the release on the source host and only then deletes `release/X.Y.Z`. A host that refuses the deletion leaves the branch there with a warning; the release is merged, tagged and published all the same.
 
      A rerun of the same release, such as a job the worker restarts while it waits, may find `release/X.Y.Z` already on the remote. If that branch holds the bump just planned (the same `LAST_VERSION` and version files, and a `CHANGELOG.md` that names the version), the rerun continues from it and opens or reuses the pull request. A branch holding anything else is refused, and nothing is written.
 

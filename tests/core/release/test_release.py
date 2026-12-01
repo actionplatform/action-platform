@@ -14,7 +14,7 @@ from action_platform.core.context import (
     PullRequestState,
     ReleaseRef,
 )
-from action_platform.core.exception import ReleaseError
+from action_platform.core.exception import ProviderError, ReleaseError
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.flow.sync import BehindError
 from action_platform.core.release import release as releasing
@@ -186,6 +186,23 @@ class SingleProjectTest(ReleaseCase):
         self.assertEqual(ctx.pull_request, "https://host/pr/1")
         self.assertEqual(run(self.repo, "rev-parse", "HEAD"), merge)
         self.assertEqual(Repository(self.repo).branch, "main")
+
+    def test_a_refused_branch_deletion_leaves_the_release_tagged_and_published(self):
+        def refuse(branch):
+            raise ProviderError("403 Repository rule violations found")
+
+        self.host.delete_branch = refuse
+        ctx = self.release("patch")
+
+        self.assertEqual(ctx.next_version, "0.3.2")
+        self.assertEqual(
+            run(self.origin, "rev-parse", "v0.3.2^{commit}"),
+            run(self.origin, "rev-parse", "main"),
+        )
+        self.assertEqual(self.host.releases, ["v0.3.2"])
+        self.assertEqual(
+            run(self.origin, "branch", "--list", "release/*").strip(), "release/0.3.2"
+        )
 
     def test_rules_it_cannot_meet_refuse_before_anything_is_written(self):
         self.host.rules = ["1 approving review(s)"]
