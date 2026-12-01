@@ -229,7 +229,7 @@ class JobDispatcher:
             ),
             organization_id=organization.id,
             app_id=app.id,
-            dedupe_key=f"{Kind.DESTROY_SCOPE}:{scope}",
+            dedupe_key=f"{Kind.DESTROY_SCOPE}:{scope}:{target or ''}",
         )
 
         return job.id

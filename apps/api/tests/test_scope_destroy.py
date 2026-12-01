@@ -93,6 +93,17 @@ class DestroyRolesTest(DestroyCase):
         self.assertEqual(job["status"], "failed")
         self.assertIn("cannot delete", job["error"])
 
+    def test_another_target_of_the_same_scope_is_its_own_job(self):
+        self.as_role("owner")
+
+        first = self.destroy(target="api").json()["job"]
+        again = self.destroy(target="api").json()["job"]
+        other = self.destroy(target="worker").json()["job"]
+
+        self.assertEqual(first, again)
+        self.assertNotEqual(first, other)
+        self.assertEqual(len(self.jobs()), 2)
+
     def test_an_unknown_scope_is_not_found(self):
         self.as_role("owner")
 
