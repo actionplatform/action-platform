@@ -133,7 +133,7 @@ One implementation, four enforcers:
 
 | Where | What |
 |---|---|
-| the code host (`[gitflow.protection]`) | GitHub, GitLab or Bitbucket itself refuses a direct push, a force push and a deletion on `main`, `master` and `develop`, and a merge whose checks did not pass — see below |
+| the code host (`[gitflow.protection]`) | GitHub, GitLab or Bitbucket itself refuses a direct push, a force push and a deletion on `main`, `master` and `develop`, a force push to `release/**` (GitHub), and a merge whose checks did not pass — see below |
 | the git hooks (`action-platform install`) | `pre-commit` refuses a branch name that is not git-flow; `commit-msg` refuses a non-conventional subject or a direct commit on a protected branch; `pre-push` refuses pushing a branch with a wrong name, or a protected branch with non-release commits |
 | [ci-scripts](https://github.com/actionplatform/ci-scripts) `gitflow.sh` | the same checks on every pull request, from GitHub Actions, GitLab CI or Jenkins |
 | the library | the rules as Python for the CLI, the MCP tools and the web app's audit |
@@ -162,6 +162,16 @@ branches = ["main", "develop"]   # optional; default: whichever of main, master 
 | Required checks | ruleset `required_status_checks`: `gitflow`, `conventional-commit` and the app's CI contexts | "Pipelines must succeed" (the pipeline runs the `gitflow` and `conventional-commit` jobs) | `require_passing_builds_to_merge` + `enforce_merge_checks`: a count of passing builds, never a name; blocking only on Premium, which the platform cannot read, so it shows as check-based |
 | Branch names `<kind>/<code>[-slug]` | Enterprise: ruleset `branch_name_pattern`; otherwise the required `gitflow` check | Premium: push rule `branch_name_regex`; otherwise the `gitflow` job | the `gitflow` step |
 | Conventional Commits | Enterprise: ruleset `commit_message_pattern`; otherwise the required `conventional-commit` check | Premium: push rule `commit_message_regex`; otherwise the `conventional-commit` job | the `conventional-commit` step |
+| Release branches | ruleset `action-platform git-flow releases` on `release/**`: `non_fast_forward` (force push blocked) | **not active** | **not active** |
+| Branch deletion (every branch) | **not active**, see below | **not active** | **not active** |
+
+**Release branches and branch deletion.** On GitHub a second ruleset, `action-platform git-flow releases`, refuses a force push to any `release/**` branch, the GitHub App its only bypass actor. It does not restrict creating, pushing to or deleting `release/*` or `hotfix/*` branches, and no ruleset blocks deleting other branches, because a ruleset can exempt only the GitHub App and the flows that create and delete those branches act as a person:
+
+- the platform's `release` creates `release/<version>` and deletes it after the merge with the app's code host connection (a person's token), not the GitHub App; a local `action-platform release` does the same with the user's git and token;
+- people push their fixes to `hotfix/*` and, after rewording commits, force-push them (`git push --force-with-lease`);
+- GitHub's *Automatically delete head branches* stops deleting a branch a ruleset protects, and the git-flow fix for a misnamed branch deletes the old name with `git push origin --delete`.
+
+`protection_status` lists them as `release_branches` (native when the ruleset is active, covers `release/**`, blocks force pushes and exempts only the GitHub App; anything else is drift) and `branch_deletion` (inactive, with this reason). `main`, `master` and `develop` keep their own deletion block. GitLab and Bitbucket report both as inactive: the platform sets them only on GitHub.
 
 Each rule is reported as **native** (the host refuses it), **check** (a required CI check refuses it) or **inactive**, with the reason — a plan that lacks the feature, a permission the connection does not have, a check the repository's CI does not run. The platform never shows a rule as enforced when the host did not accept it.
 
