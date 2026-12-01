@@ -57,11 +57,14 @@ class HostsReads(DirectoryBase):
         self, organization_id: str, registry_id: str
     ) -> str | None:
         """The connected host the registry entry's repository url belongs to."""
-        url = self.db.scalar(
-            select(RegistryEntry.url).where(RegistryEntry.id == registry_id)
-        )
+        url = self.registry_url(registry_id)
 
         return self.host_id_for_url(organization_id, url) if url else None
+
+    def registry_url(self, registry_id: str) -> str | None:
+        return self.db.scalar(
+            select(RegistryEntry.url).where(RegistryEntry.id == registry_id)
+        )
 
     def locked_host(self, host_id: str) -> SourceHost:
         """The host row read again and held until the transaction ends."""

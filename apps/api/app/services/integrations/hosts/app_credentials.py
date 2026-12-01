@@ -19,11 +19,20 @@ class HostCredentials:
         self.hosts = hosts
 
     def for_app(
-        self, organization_id: str, app: App, with_author: bool = False
+        self,
+        organization_id: str,
+        app: App,
+        with_author: bool = False,
+        as_app: bool = False,
     ) -> SourceCredentials | None:
-        return self._source(
-            organization_id, self.hosts.for_app(organization_id, app), with_author
+        """`as_app` asks for the token that writes branches, tags and merges: the GitHub App's on github.com when it is installed there."""
+        creds = (
+            self.hosts.writer_for_app(organization_id, app)
+            if as_app
+            else self.hosts.for_app(organization_id, app)
         )
+
+        return self._source(organization_id, creds, with_author)
 
     def for_url(
         self, organization_id: str, url: str | None, with_author: bool = False
