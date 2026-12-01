@@ -9,6 +9,7 @@ class Rule:
     permission: str | None
     credentials: bool = False
     imports: bool = False
+    as_app: bool = False
     audit: str | None = None
 
 
@@ -38,6 +39,7 @@ RULES = [
         re.compile(r"^apps/[^/]+/release$"),
         "app.release",
         credentials=True,
+        as_app=True,
         imports=True,
     ),
     Rule("POST", re.compile(r"^apps/[^/]+/deploy$"), "app.release"),
@@ -46,6 +48,7 @@ RULES = [
         re.compile(r"^apps/[^/]+/merge$"),
         "app.release",
         credentials=True,
+        as_app=True,
         imports=True,
     ),
     Rule("POST", re.compile(r"^apps/[^/]+/readiness$"), "app.release"),
@@ -54,6 +57,7 @@ RULES = [
         re.compile(r"^apps/[^/]+/(branches|checkout)$"),
         "app.flow",
         credentials=True,
+        as_app=True,
         imports=True,
     ),
     Rule(
@@ -61,6 +65,7 @@ RULES = [
         re.compile(r"^apps/[^/]+/pull-request$"),
         "app.flow",
         credentials=True,
+        as_app=True,
         imports=True,
         audit="pull_request",
     ),
@@ -69,6 +74,7 @@ RULES = [
         re.compile(r"^apps/[^/]+/push$"),
         "app.flow",
         credentials=True,
+        as_app=True,
         imports=True,
     ),
     Rule(
@@ -89,6 +95,7 @@ RULES = [
         re.compile(r"^apps/[^/]+/commit$"),
         "app.configure",
         credentials=True,
+        as_app=True,
         imports=True,
         audit="commit",
     ),

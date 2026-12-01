@@ -10,7 +10,7 @@ from action_platform.core.context import (
     PullRequestState,
     ReleaseRef,
 )
-from action_platform.core.exception import BranchProtected, ReleaseError
+from action_platform.core.exception import BranchProtected, ProviderError, ReleaseError
 from action_platform.core.flow.gitflow import Missing
 from action_platform.core.flow.hosted.remote import RemoteRefs
 from action_platform.core.flow.sync import BehindError
@@ -226,6 +226,34 @@ class HostReleaserTest(TempCase):
         self.assertEqual(host.deleted, ["release/1.2.4"])
         self.assertEqual(releaser.pull_request, "https://host/pr/7")
         self.assertEqual(ctx.pull_request, "https://host/pr/7")
+
+    def test_the_release_branch_is_deleted_only_after_the_tag_and_release(self):
+        host = Host()
+        events: list[str] = []
+        host.tag_commit = lambda tag, sha, message: events.append(f"tag {tag}")
+        host.create_release = lambda ctx, tag, notes, **_: (
+            events.append(f"release {tag}"),
+            ReleaseRef(id=tag, tag=tag, url=""),
+        )[1]
+        host.delete_branch = lambda branch: events.append(f"delete {branch}")
+        self.releaser(host).release("patch", dry_run=False)
+
+        self.assertEqual(
+            events, ["tag v1.2.4", "release v1.2.4", "delete release/1.2.4"]
+        )
+
+    def test_a_refused_deletion_leaves_the_release_merged_and_tagged(self):
+        host = Host()
+
+        def refuse(branch):
+            raise ProviderError("403 Repository rule violations found")
+
+        host.delete_branch = refuse
+        ctx = self.releaser(host).release("patch", dry_run=False)
+
+        self.assertEqual(host.tags, [("v1.2.4", "merge-sha")])
+        self.assertEqual(host.releases[0]["tag"], "v1.2.4")
+        self.assertEqual(ctx.next_version, "1.2.4")
 
     def test_an_app_without_ci_lands_the_release_with_no_check_reported(self):
         host = Host(checks=None)

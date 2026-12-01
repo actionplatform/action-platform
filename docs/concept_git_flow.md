@@ -97,14 +97,14 @@ action-platform push --pr --body "Fixes GHSA-…"   # also open the pull request
 
 The named files are committed (staged by name, the message checked as a Conventional Commit, refused on a protected branch), the branch passes the git-flow audit, and then:
 
-- logged in to a platform (`action-platform login`), the commits origin does not have travel as a git bundle to the app's `push` route; the platform audits them again in a temporary clone and pushes with its own credentials for the code host as a `push` job (`app.flow`, the `write` scope), listed with its author under the app's jobs — the remote `push_branch` tool does the same from the checkout it is pointed at;
+- logged in to a platform (`action-platform login`), the commits origin does not have travel as a git bundle to the app's `push` route; the platform audits them again in a temporary clone and pushes with its own credentials for the code host (see below) as a `push` job (`app.flow`, the `write` scope), listed with its author under the app's jobs — the remote `push_branch` tool does the same from the checkout it is pointed at;
 - otherwise, or with `--local`, git pushes with this machine's credentials (the local `push_branch` tool), and no job records it.
 
 Either way the push is a fast-forward: a branch that diverged from origin is refused, never forced. For vulnerable dependencies the platform can also do the whole fix itself: `open_security_fix_pr` queues a `security_fix` job that bumps them, relocks with the package manager in a temporary clone and opens the pull request.
 
 ## Merging a pull request
 
-`merge_pull_request` (remote MCP) and `action-platform merge <number> [--app id|name] [--merge]` merge a pull request through the hosted platform, with its credentials for the code host. Both are dry runs until asked (`dry_run=false`, `--merge`): the dry run lists what blocks the merge and the method it would use. A merge needs `app.release` in the caller's role and the `release` scope on the token, like a release, and runs as a `merge` job on the worker, so it is listed with its author under the app's jobs.
+`merge_pull_request` (remote MCP) and `action-platform merge <number> [--app id|name] [--merge]` merge a pull request through the hosted platform, with its credentials for the code host. On github.com, when the organization's GitHub App is installed on the repository with *Contents* and *Pull requests: Read and write*, those credentials are an installation token of that app for every branch, push, commit, pull request, merge, tag and release the platform writes (`start_branch`, `push_branch`, `commit_changes`, `open_pull_request`, `merge_pull_request`, `release`, change runs, fix and back-merge pull requests), so GitHub shows the app as the actor; otherwise, and on GitLab and Bitbucket, they are the app's code host connection. Both are dry runs until asked (`dry_run=false`, `--merge`): the dry run lists what blocks the merge and the method it would use. A merge needs `app.release` in the caller's role and the `release` scope on the token, like a release, and runs as a `merge` job on the worker, so it is listed with its author under the app's jobs.
 
 It merges only when every gate passes:
 
@@ -167,7 +167,7 @@ branches = ["main", "develop"]   # optional; default: whichever of main, master 
 
 **Release branches and branch deletion.** On GitHub a second ruleset, `action-platform git-flow releases`, refuses a force push to any `release/**` branch, the GitHub App its only bypass actor. It does not restrict creating, pushing to or deleting `release/*` or `hotfix/*` branches, and no ruleset blocks deleting other branches, because a ruleset can exempt only the GitHub App and the flows that create and delete those branches act as a person:
 
-- the platform's `release` creates `release/<version>` and deletes it after the merge with the app's code host connection (a person's token), not the GitHub App; a local `action-platform release` does the same with the user's git and token;
+- the platform's `release` creates `release/<version>` and deletes it after the merge as the GitHub App only when the app is installed on the repository with *Contents* and *Pull requests* write (otherwise with the app's code host connection, a person's token); a local `action-platform release` on a project not linked to a platform does the same with the user's git and token;
 - people push their fixes to `hotfix/*` and, after rewording commits, force-push them (`git push --force-with-lease`);
 - GitHub's *Automatically delete head branches* stops deleting a branch a ruleset protects, and the git-flow fix for a misnamed branch deletes the old name with `git push origin --delete`.
 

@@ -28,7 +28,9 @@ def enrich(
         )
 
     if rule.credentials and not parsed.get("credentials"):
-        parsed["credentials"] = credentials_for(directory, organization, app, parsed)
+        parsed["credentials"] = credentials_for(
+            directory, organization, app, parsed, rule.as_app
+        )
 
     return parsed
 
@@ -38,12 +40,13 @@ def credentials_for(
     organization: Organization,
     app: App | None,
     parsed: dict[str, Any],
+    as_app: bool = False,
 ) -> dict[str, Any]:
-    """The host token for the app, else for the body's repository url, with the organization's commit identity."""
+    """The host token for the app, else for the body's repository url, with the organization's commit identity; `as_app` asks for the one that writes branches, tags and merges."""
     hosts = HostCredentials(directory)
     url = parsed.get("url")
     found = (
-        hosts.for_app(organization.id, app, with_author=True)
+        hosts.for_app(organization.id, app, with_author=True, as_app=as_app)
         if app is not None
         else hosts.for_url(
             organization.id, url if isinstance(url, str) else None, with_author=True

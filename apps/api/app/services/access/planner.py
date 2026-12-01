@@ -254,7 +254,13 @@ class Planner:
                 )
 
             credentials = (
-                credentials_for(directory, target.organization, target.app, {})
+                credentials_for(
+                    directory,
+                    target.organization,
+                    target.app,
+                    {},
+                    target.rule.as_app,
+                )
                 if target.app is not None and target.organization is not None
                 else None
             )

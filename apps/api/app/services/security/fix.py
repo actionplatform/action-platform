@@ -252,7 +252,7 @@ class SecurityFix:
             organization = row_of(db, Organization, project.organization_id)
             directory = IntegrationsDirectory(db, self.sealer)
             credentials = HostCredentials(directory).for_app(
-                organization.id, app, with_author=True
+                organization.id, app, with_author=True, as_app=True
             )
             risks = SecurityStore(db).risks(project.id)
             at = now()

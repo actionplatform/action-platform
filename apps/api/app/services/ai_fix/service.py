@@ -392,7 +392,7 @@ class AiFix(Starter):
             organization = db.get(Organization, project.organization_id)
             directory = IntegrationsDirectory(db, self.sealer)
             credentials = HostCredentials(directory).for_app(
-                organization.id, app, with_author=True
+                organization.id, app, with_author=True, as_app=True
             )
             db.expunge(app)
 

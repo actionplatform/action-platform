@@ -229,7 +229,7 @@ class BulkInstall:
                 )
 
                 try:
-                    creds = directory.for_app(organization_id, app)
+                    creds = directory.writer_for_app(organization_id, app)
                 except ActionPlatformError as e:
                     target.problem = f"{e}; reconnect the host"
                     creds = None

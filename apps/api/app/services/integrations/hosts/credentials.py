@@ -13,6 +13,7 @@ from app.core.shared.credentials import Credentials, CredentialsError
 from app.repositories.base import REFRESH_MARGIN
 from app.repositories.integrations import HostsReads, OAuthAppsReads
 from app.repositories.projects import ProjectsRepository
+from app.services.integrations.hosts.installation_token import as_github_app
 from app.services.integrations.hosts.registry import HostProviders, host_providers
 
 
@@ -51,6 +52,15 @@ class FreshCredentials(HostsReads, OAuthAppsReads):
         """The live token of the host the app reaches its repository through."""
         return self.credentials_for(
             organization_id, self.app_host_id(organization_id, app)
+        )
+
+    def writer_for_app(self, organization_id: str, app: App) -> Credentials | None:
+        """`for_app` for writing branches, tags and merges: on github.com the organization's GitHub App installed on the repository stands in for the connection's token."""
+        return as_github_app(
+            self,
+            organization_id,
+            self.for_app(organization_id, app),
+            self.registry_url(app.registry_id),
         )
 
     def app_host_id(self, organization_id: str, app: App) -> str | None:

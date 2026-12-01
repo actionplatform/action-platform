@@ -200,6 +200,8 @@ class HostReleaser(Releaser):
         ctx.changelog = plan.changelog
         message = f"chore(release): {plan.component.label(plan.next)}"
 
+        landing: Landing | None = None
+
         if plan.through is None:
             changed, added = self._bumped(plan)
 
@@ -212,15 +214,20 @@ class HostReleaser(Releaser):
                     f"the host refuses a direct commit on {self.head.branch}, which git-flow leaves open: {e}"
                 ) from e
         else:
-            sha = self._merged(ctx, plan, message)
+            sha, landing = self._merged(ctx, plan, message)
 
         self.host.tag_commit(plan.tag, sha, plan.tag)
         self._publish(ctx, plan)
 
+        if landing is not None and plan.through:
+            landing.drop(plan.through)
+
         return ctx
 
-    def _merged(self, ctx: Context, plan: ReleasePlan, message: str) -> str:
-        """The bump committed on `release/<version>`, merged into the base through a pull request once its required checks pass; the merge commit."""
+    def _merged(
+        self, ctx: Context, plan: ReleasePlan, message: str
+    ) -> tuple[str, Landing]:
+        """The bump committed on `release/<version>`, merged into the base through a pull request once its required checks pass; the merge commit, and the landing that deletes the branch once it is tagged."""
         landing = Landing(
             self.source,
             self.config.merge_methods,
@@ -251,10 +258,7 @@ class HostReleaser(Releaser):
             ctx, base=plan.base, head=branch, title=message, body=plan.presented
         )
         ctx.pull_request = self.pull_request = opened.url
-        merged = landing.land(opened.number)
-        landing.host.delete_branch(branch)
-
-        return merged
+        return landing.land(opened.number), landing
 
     def _bumped(self, plan: ReleasePlan) -> tuple[dict[str, str], frozenset[str]]:
         """The files a release writes, bumped in the materialized head with the code a local release runs: path → new text, and which of them are new."""
