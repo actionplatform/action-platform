@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.74.0 — 2026-11-30
+
+### Bug Fixes
+- a project's approval policy can only harden the organization's (#1616) (#1633)
+
 ## v0.73.0 — 2026-11-30
 
 ### Features
