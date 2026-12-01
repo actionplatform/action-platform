@@ -33,6 +33,11 @@ class OrganizationImport:
     ) -> None:
         self.ctx = ImportContext(writes, registry, organization_id, invites=invites)
 
+    @property
+    def added(self) -> list[tuple[str, str]]:
+        """`(app_id, registry_id)` of every app the import created."""
+        return self.ctx.added
+
     def preview(self, creds: Credentials, login: str) -> dict[str, Any]:
         return ImportPreview(self.ctx, client.directory_for(creds)).run(login)
 

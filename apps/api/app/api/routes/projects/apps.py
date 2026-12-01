@@ -12,6 +12,7 @@ from app.api.dependencies import (
     OrgDep,
     ProjectDirectoryDep,
     ProjectsDep,
+    ProtectionDep,
     QueueDep,
     app_of,
     brief_answer,
@@ -25,6 +26,7 @@ from app.schemas.briefs import BriefView
 from app.services.access.job_dispatcher import JobDispatcher
 from app.services.app_brief import ContextPrompt
 from app.services.projects.move import AppMover
+from app.services.protection import queue_apply
 from app.services.workspace.app_context import AppContext
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
@@ -38,11 +40,18 @@ def add_app(
     caller: CallerDep,
     writes: ProjectDirectoryDep,
     projects: ProjectsDep,
+    protection: ProtectionDep,
+    queue: QueueDep,
+    db: DbDep,
 ) -> schemas.AppAdded:
     project = project_of(
         writes, caller, org, project_id, "project.manage", narrowed=False
     )
     app, entry = projects.add_app(org, project, body.url, body.install)
+    db.commit()
+
+    if protection.enforced(org.id, app):
+        queue_apply(queue, org.id, app.id, app.registry_id)
 
     return schemas.AppAdded(
         id=app.id,

@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Text, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Text, func, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.db.models.base import KEY, SHORT, Base, now
@@ -50,7 +50,9 @@ class ProtectionDefault(Base):
     organization_id: Mapped[str] = mapped_column(
         KEY, ForeignKey("organization.id", ondelete="CASCADE"), primary_key=True
     )
-    enforce: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    enforce: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true()
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )

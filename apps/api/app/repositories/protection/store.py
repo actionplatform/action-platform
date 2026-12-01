@@ -25,7 +25,7 @@ class ProtectionStore:
     def default(self, organization_id: str) -> bool:
         row = self.db.get(ProtectionDefault, organization_id)
 
-        return bool(row and row.enforce)
+        return True if row is None else row.enforce
 
     def set_default(self, organization_id: str, enforce: bool) -> None:
         row = self.db.get(ProtectionDefault, organization_id)

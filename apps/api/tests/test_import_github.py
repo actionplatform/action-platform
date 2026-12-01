@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import unittest
 from unittest import mock
 
@@ -175,6 +176,53 @@ class GithubImportTest(ImportCase):
         )
         self.assertEqual(forbidden.status_code, 403)
 
+    def protection_jobs(self) -> list[tuple[str, str]]:
+        from app.core.db.models import Job
+        from app.services.jobs.kinds import Kind
+
+        with self.app.state.db.session() as s:
+            return [
+                (job.app_id, json.loads(job.payload)["body"]["action"])
+                for job in s.query(Job).filter(Job.kind == Kind.PROTECTION)
+            ]
+
+    def import_web(self) -> str:
+        queued = self.client.post(
+            "/api/v1/import/github",
+            json={
+                "host_id": "gh",
+                "organization": "acme",
+                "repositories": ["acme/web"],
+            },
+            headers=self.h(),
+        )
+        self.assertEqual(queued.status_code, 202, queued.text)
+
+        return queued.json()["job"]
+
+    def test_an_imported_app_gets_its_protection_applied_right_away(self):
+        from app.services.jobs.worker import Worker
+
+        self.import_web()
+        Worker(self.app.state.db, self.app.state.secrets, "test").run(once=True)
+
+        projects = self.client.get("/api/v1/projects", headers=self.h()).json()
+        app_id = projects[0]["apps"][0]["id"]
+        self.assertEqual(self.protection_jobs(), [(app_id, "apply")])
+
+    def test_an_organization_that_turned_protection_off_imports_without_it(self):
+        from app.services.jobs.worker import Worker
+
+        self.client.put(
+            "/api/v1/settings/protection", json={"enforce": False}, headers=self.h()
+        )
+        self.import_web()
+
+        self.assertEqual(
+            Worker(self.app.state.db, self.app.state.secrets, "test").run(once=True), 1
+        )
+        self.assertEqual(self.protection_jobs(), [])
+
     def test_import_runs_as_a_job(self):
         from app.services.jobs.worker import Worker
 
@@ -194,7 +242,7 @@ class GithubImportTest(ImportCase):
         job_id = queued.json()["job"]
 
         worker = Worker(self.app.state.db, self.app.state.secrets, "test")
-        self.assertEqual(worker.run(once=True), 1)
+        self.assertEqual(worker.run(once=True), 2)
 
         done = self.client.get(f"/api/v1/jobs/{job_id}", headers=self.h()).json()
         self.assertEqual(done["status"], "done", done)

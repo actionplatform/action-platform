@@ -20,7 +20,7 @@ from app.api.dependencies import (
 from app.modules.governance.api import HELD, HeldChangesDep, requester, waiting
 from app.schemas import protection as schemas
 from app.services.jobs.kinds import Kind
-from app.services.protection.sweep import reconcile_payload
+from app.services.protection import queue_apply
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -30,13 +30,7 @@ def _actor(caller: CallerDep) -> str:
 
 
 def _queue_apply(queue: QueueDep, org_id: str, app: Any, actor: str) -> str:
-    return queue.enqueue(
-        Kind.PROTECTION,
-        {**reconcile_payload(org_id, app.id, app.registry_id, "apply"), "actor": actor},
-        organization_id=org_id,
-        app_id=app.id,
-        dedupe_key="apply",
-    ).id
+    return queue_apply(queue, org_id, app.id, app.registry_id, actor)
 
 
 @router.get("/projects/{project_id}/apps/{app_id}/protection")

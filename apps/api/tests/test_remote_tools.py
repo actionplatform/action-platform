@@ -1003,7 +1003,7 @@ class ImportToolsTest(RemoteToolsCase):
             people=["bob"],
         )
         self.assertEqual(
-            Worker(self.app.state.db, self.app.state.secrets, "test").run(once=True), 1
+            Worker(self.app.state.db, self.app.state.secrets, "test").run(once=True), 2
         )
 
         done = self.call(server, "job_status", job_id=queued["job"])

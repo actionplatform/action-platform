@@ -302,7 +302,7 @@ class ImportOrganizationTest(ImportCase):
         self.assertEqual(queued.status_code, 202, queued.text)
 
         worker = Worker(self.app.state.db, self.app.state.secrets, "test")
-        self.assertEqual(worker.run(once=True), 1)
+        self.assertEqual(worker.run(once=True), 2)
 
         done = self.client.get(
             f"/api/v1/jobs/{queued.json()['job']}", headers=self.h()
