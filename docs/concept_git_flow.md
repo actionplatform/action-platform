@@ -174,7 +174,7 @@ Each rule is reported as **native** (the host refuses it), **check** (a required
 
 Nobody else bypasses, owners and admins included.
 
-**New apps** created on the platform get `enforce = true`. **Existing apps** — added, imported or adopted — stay off until enabled: per app in the app's Settings › Git (Branch protection), or for every app that does not say otherwise with the organization's default (Settings → Git rules, `PUT /api/v1/settings/protection`). A deploy never turns it on.
+**New apps** created on the platform get `enforce = true`. **Every other app** — added, imported or adopted — follows the organization's default, which is on until the organization turns it off (Settings → Git rules, `PUT /api/v1/settings/protection`): adding or importing an app queues its `protection` job right away, and the hourly sweep keeps every enforced app in step. An app opts out with `[gitflow.protection] enforce = false` or in its Settings › Git (Branch protection). A repository whose host refuses rules (archived, private on GitHub Free) reports them *Not active* with the reason; the sweep and the import go on. A deploy never turns it on.
 
 **Drift.** Every hour the worker reads the host of each enforced app; when the rules differ (a bypass actor added, a rule removed, a branch unprotected) it puts them back and writes an event in the app's Activity with what changed and, when the host says, who. Turning enforcement off stops that; what the host has stays until it is removed there. Turning it on takes `app.configure`; turning it off takes `project.manage` (a maintainer, an admin or an owner), and the app's Activity records who did it.
 

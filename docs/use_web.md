@@ -370,7 +370,7 @@ At the bottom of Settings → General, an **owner** can delete the organization:
 
 ### Git rules
 
-The git-flow rules the platform enforces, the **branch protection default** (On or Off for apps whose own setting is Default; `org.manage` changes it): [git-flow](concept_git_flow.md), and **Applying changes** — the flow the Apply dialog of Settings → Deploy starts with, **Automatic** or **Manual** (Manual until changed; `org.manage` changes it, and each run can still pick the other).
+The git-flow rules the platform enforces, the **branch protection default** (On or Off for apps whose own setting is Default; On until changed; `org.manage` changes it): [git-flow](concept_git_flow.md), and **Applying changes** — the flow the Apply dialog of Settings → Deploy starts with, **Automatic** or **Manual** (Manual until changed; `org.manage` changes it, and each run can still pick the other).
 
 **Back-merge into develop**: **Auto** (the default) merges each sync pull request into `develop` once CI, reviews and git-flow pass; **Manual** only opens it and flags it pending. `org.manage` changes it: [automatic back-merge](concept_git_flow.md#automatic-back-merge).
 
