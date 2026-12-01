@@ -405,6 +405,42 @@ class DatabaseTest(TempCase):
         self.assertEqual(state(), (True, {"ix_audit_event_org_at"}))
         self.assertEqual(db.current_revision(), db.head_revision())
 
+    def test_the_held_config_migration_downgrades_and_upgrades_again(self):
+        from alembic import command
+        from sqlalchemy import text
+
+        from app.core.db import Database
+
+        db = Database(self.url())
+        db.migrate()
+
+        def columns() -> set[str]:
+            return {c["name"] for c in inspect(db.engine).get_columns("app_config")}
+
+        with db.engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO app_config (registry_id, data, held, updated_at) "
+                    "VALUES ('r1', '{}', '{\"scopes\": [\"prod\"]}', CURRENT_TIMESTAMP)"
+                )
+            )
+
+        self.assertIn("held", columns())
+        command.downgrade(db.config(), "0062")
+        self.assertNotIn("held", columns())
+
+        with db.engine.connect() as conn:
+            self.assertEqual(
+                conn.execute(text("SELECT registry_id FROM app_config"))
+                .scalars()
+                .all(),
+                ["r1"],
+            )
+
+        command.upgrade(db.config(), "head")
+        self.assertIn("held", columns())
+        self.assertEqual(db.current_revision(), db.head_revision())
+
     def test_scopes_shipped_to_aws_keep_the_prefix_their_resources_carry(self):
         from alembic import command
         from sqlalchemy.orm import Session

@@ -61,6 +61,7 @@ class DeployTargetList(BaseModel):
     runners: list[str]
     overlaps: dict[str, list[str]]
     pending: bool
+    held: dict[str, Any] | None = None
 
 
 class RollbackPromptView(BriefView):

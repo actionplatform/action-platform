@@ -23,6 +23,7 @@ from app.core.db.database import Database
 from app.core.db.models import Job
 from app.core.shared.clock import now
 from app.modules.governance import ApprovalJob, ApprovalSweep
+from app.repositories.configuration.config_store import use_freezes
 from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.source import configure_registry, get_registry
 from app.services.ai_fix.health import SandboxHealth, check_sandbox
@@ -48,6 +49,7 @@ from app.services.projects.sync_sweep import SyncSweep
 from app.services.protection import ProtectionSweep
 from app.services.security import SecuritySweep
 from app.services.workspace.cleanup import remove_old_clones
+from app.services.workspace.frozen import FrozenConfig
 from app.services.workspace.git_auth import use_resolver
 
 log = logging.getLogger("action_platform.worker")
@@ -106,6 +108,7 @@ class Worker:
 
         self.registry = registry
         use_resolver(AppHostCredentials(database, self.sealer))
+        use_freezes(FrozenConfig(registry.store.database))
         self.listener = self.queue.listener()
         self.handlers = handlers(
             JobServices(

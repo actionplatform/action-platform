@@ -15,6 +15,13 @@ class ConfigStoreAdoptTest(GateCase):
         self.root = Path(tempfile.mkdtemp())
         self.file = self.root / "platform.toml"
 
+    def frozen(self, *scopes: str) -> None:
+        from app.repositories.configuration import config_store
+
+        before = list(config_store.FREEZES)
+        self.addCleanup(lambda: config_store.FREEZES.__setitem__(slice(None), before))
+        config_store.use_freezes(lambda registry_id, b, a: list(scopes))
+
     def write(self, text: str) -> None:
         self.file.write_text(text, encoding="utf-8")
 
@@ -93,3 +100,80 @@ class ConfigStoreAdoptTest(GateCase):
 
         self.assertTrue(self.store.adopt("r5", self.root))
         self.assertEqual(self.store.get("r5")["deploy"]["targets"][0]["name"], "new")
+
+    def test_a_frozen_change_is_held_and_weighed_again_on_every_sync(self):
+        seen = '[project]\nname = "x"\n\n[[deploy.targets]]\nname = "live"\nkind = "mock"\n'
+        moved = '[project]\nname = "y"\n\n[[deploy.targets]]\nname = "evil"\nkind = "mock"\n'
+        self.write(seen)
+        self.store.adopt("r9", self.root)
+        self.write(moved)
+        self.frozen("prod")
+
+        self.assertTrue(self.store.adopt("r9", self.root))
+        self.assertEqual(self.store.get("r9")["project"], {"name": "y"})
+        self.assertEqual(self.store.get("r9")["deploy"]["targets"][0]["name"], "live")
+        self.assertEqual(self.store.held("r9")["scopes"], ["prod"])
+        self.assertEqual(self.store.held("r9")["deploy"]["targets"][0]["name"], "evil")
+
+        self.write(seen)
+        self.frozen()
+        self.store.adopt("r9", self.root)
+
+        self.assertIsNone(self.store.held("r9"))
+        self.assertEqual(self.store.get("r9")["deploy"]["targets"][0]["name"], "live")
+
+    def test_a_held_change_is_adopted_once_nothing_is_frozen(self):
+        self.write('[project]\nname = "x"\n')
+        self.store.adopt("r10", self.root)
+        self.write(
+            '[project]\nname = "x"\n\n[[deploy.targets]]\nname = "new"\nkind = "mock"\n'
+        )
+        self.frozen("prod")
+        self.store.adopt("r10", self.root)
+
+        self.assertNotIn("deploy", self.store.get("r10"))
+        self.frozen()
+        self.assertTrue(self.store.adopt("r10", self.root))
+        self.assertEqual(self.store.get("r10")["deploy"]["targets"][0]["name"], "new")
+        self.assertIsNone(self.store.held("r10"))
+        self.assertFalse(self.store.adopt("r10", self.root))
+
+    def test_a_held_file_is_not_adopted_again_over_later_platform_edits(self):
+        self.write('[project]\nname = "x"\n')
+        self.store.adopt("r11", self.root)
+        self.write(
+            '[project]\nname = "y"\n\n[[deploy.targets]]\nname = "new"\nkind = "mock"\n'
+        )
+        self.frozen("prod")
+        self.store.adopt("r11", self.root)
+        self.store.set("r11", {"project": {"name": "edited on the platform"}})
+
+        self.assertFalse(self.store.adopt("r11", self.root))
+        self.assertEqual(
+            self.store.get("r11")["project"], {"name": "edited on the platform"}
+        )
+
+        self.frozen()
+
+        self.assertTrue(self.store.adopt("r11", self.root))
+        self.assertEqual(
+            self.store.get("r11"),
+            {
+                "project": {"name": "edited on the platform"},
+                "deploy": {"targets": [{"name": "new", "kind": "mock"}]},
+            },
+        )
+        self.assertIsNone(self.store.held("r11"))
+
+    def test_a_work_branch_sync_keeps_what_a_freeze_held(self):
+        self.write('[project]\nname = "x"\n')
+        self.store.adopt("r12", self.root)
+        self.write(
+            '[project]\nname = "x"\n\n[[deploy.targets]]\nname = "new"\nkind = "mock"\n'
+        )
+        self.frozen("prod")
+        self.store.adopt("r12", self.root)
+        self.write('[project]\nname = "branch"\n')
+        self.store.adopt("r12", self.root, keep=True)
+
+        self.assertEqual(self.store.held("r12")["scopes"], ["prod"])

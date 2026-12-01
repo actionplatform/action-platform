@@ -23,6 +23,7 @@ class AppConfig(Base):
     registry_id: Mapped[str] = mapped_column(KEY, primary_key=True)
     data: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     file_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    held: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, onupdate=now
     )

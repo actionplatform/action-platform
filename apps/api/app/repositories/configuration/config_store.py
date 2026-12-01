@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -13,6 +14,10 @@ from action_platform.core.config import Config
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.manifest.manifest import dump_toml
 from app.core.db.models import AppConfig
+
+Frozen = Callable[[str, dict, dict], list[str]]
+FREEZES: list[Frozen] = []
+UNCHANGED: Any = object()
 
 TABLES = (
     "project",
@@ -36,6 +41,15 @@ class ConfigStore:
             return json.loads(row.data) if row else None
 
     def set(self, registry_id: str, data: dict, file_hash: str | None = None) -> dict:
+        return self._write(registry_id, data, file_hash)
+
+    def _write(
+        self,
+        registry_id: str,
+        data: dict,
+        file_hash: str | None,
+        held: dict | None = UNCHANGED,
+    ) -> dict:
         clean = {k: v for k, v in data.items() if k in TABLES}
 
         with self.database.session() as s:
@@ -50,6 +64,9 @@ class ConfigStore:
             if file_hash is not None:
                 row.file_hash = file_hash
 
+            if held is not UNCHANGED:
+                row.held = json.dumps(held) if held else None
+
             s.commit()
 
         return clean
@@ -63,7 +80,7 @@ class ConfigStore:
         return self.set(registry_id, data, digest)
 
     def adopt(self, registry_id: str, root: Path, keep: bool = False) -> bool:
-        """On sync: when the clone's platform.toml differs from the one last imported or exported, it replaces what the platform keeps; with `keep` (a work branch or a pending edit), the stored deploy targets and branch protection stay. Returns whether it did."""
+        """On sync: when the clone's platform.toml differs from the one last imported or exported, it replaces what the platform keeps; with `keep` (a work branch or a pending edit), the stored deploy targets and branch protection stay. Targets or protection that would reach a frozen scope (`use_freezes`) stay too and wait in `held` until the freeze lifts. Returns whether it adopted anything."""
         file = root / CONFIG_FILE
 
         return self.adopt_text(
@@ -85,23 +102,43 @@ class ConfigStore:
             row = s.get(AppConfig, registry_id)
             seen = row.file_hash if row else None
             stored = json.loads(row.data) if row else None
+            waiting = json.loads(row.held) if row and row.held else None
 
-        if seen == digest:
+        if seen == digest and waiting is None:
             return False
 
         data = tomllib.loads(text)
+        held: dict | None = UNCHANGED if keep else None
 
         if keep and stored is not None:
             data = _keeping(data, stored)
+        elif FREEZES and stored is not None:
+            if waiting is not None and waiting.get("digest") == digest:
+                data = _keeping(stored, data)
 
-        if stored is not None and _tables(data) == _tables(stored):
-            self.set(registry_id, stored, digest)
+            scopes = FREEZES[0](registry_id, stored, data)
 
-            return False
+            if scopes:
+                held = {
+                    "scopes": scopes,
+                    "deploy": data.get("deploy"),
+                    "protection": _protection(data),
+                    "digest": digest,
+                }
+                data = _keeping(data, stored)
 
-        self.set(registry_id, data, digest)
+        mark = seen if held and held is not UNCHANGED else digest
+        adopted = stored is None or _tables(data) != _tables(stored)
+        self._write(registry_id, data if adopted else stored or {}, mark, held)
 
-        return True
+        return adopted
+
+    def held(self, registry_id: str) -> dict | None:
+        """The deploy targets and branch protection a sync kept back while a freeze holds the scopes it names; None when nothing waits."""
+        with self.database.session() as s:
+            row = s.get(AppConfig, registry_id)
+
+            return json.loads(row.held) if row and row.held else None
 
     def delete(self, registry_id: str) -> None:
         with self.database.session() as s:
@@ -161,6 +198,14 @@ class ConfigStore:
         return file
 
 
+def use_freezes(check: Frozen | None) -> None:
+    """The check naming the frozen scopes a new platform.toml would reach."""
+    FREEZES.clear()
+
+    if check is not None:
+        FREEZES.append(check)
+
+
 def _digest(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
@@ -186,6 +231,10 @@ def _keeping(data: dict, stored: dict) -> dict:
         kept.pop("gitflow", None)
 
     return kept
+
+
+def _protection(data: dict) -> Any:
+    return (data.get("gitflow") or {}).get("protection")
 
 
 def _tables(data: dict) -> dict:

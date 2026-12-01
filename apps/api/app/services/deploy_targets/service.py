@@ -75,6 +75,7 @@ class DeployTargetsService:
             "runners": RUNNERS,
             "overlaps": overlaps(specs, names),
             "pending": pending,
+            "held": self.configs.held(app.registry_id),
         }
 
     def guarded_scopes(
