@@ -115,16 +115,20 @@ class Link:
         self, target: str | None, stage: str | None
     ) -> ScopeTornDown | JobQueued:
         """What `stage` runs torn down by the platform (since 0.68.0): every deploy target serving it, or `target`."""
-        if not stage:
-            raise ActionPlatformError(
-                f"{self.app.name} is an app on {self.server}: name the scope to "
-                "tear down (--scope); nothing ran on this machine"
-            )
+        self.names_scope(stage)
 
         with self._handed("destroy"):
             project, app = self._ref()
 
             return self.remote.destroy_scope(project, app, stage, target)
+
+    def names_scope(self, stage: str | None) -> None:
+        """A tear-down on the platform names its scope: there is no default there."""
+        if not stage:
+            raise ActionPlatformError(
+                f"{self.app.name} is an app on {self.server}: name the scope to "
+                "tear down (--scope); nothing ran on this machine"
+            )
 
     def _previous(self, target: str | None, stage: str | None) -> str:
         if not target or not stage:

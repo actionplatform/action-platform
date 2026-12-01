@@ -220,6 +220,9 @@ def destroy(
     """Tear the target down. Irreversible. On a project linked to the platform you are logged in to, the platform tears the scope down, with its permissions and freezes."""
     link = linked(Path.cwd())
 
+    if link:
+        link.names_scope(stage)
+
     if not yes and not typer.confirm("Delete the deployed target?"):
         raise typer.Abort()
 

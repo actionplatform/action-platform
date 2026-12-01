@@ -406,3 +406,10 @@ class DestroyTest(GovernedCase):
 
         with self.assertRaisesRegex(ActionPlatformError, "token"):
             deploy.destroy(target=None, stage="prod", yes=False)
+
+    def test_a_missing_scope_is_refused_before_the_confirmation(self):
+        self.login()
+        self.patch(deploy.typer, "confirm", lambda *a, **k: self.fail("asked"))
+
+        with self.assertRaisesRegex(ActionPlatformError, "--scope"):
+            deploy.destroy(target=None, stage=None, yes=False)
