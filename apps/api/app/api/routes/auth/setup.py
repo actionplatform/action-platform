@@ -44,6 +44,8 @@ def add_member(
     )
 
     if invitation is None:
+        directory.joined(body.organization_id, user, session.user_id)
+
         return schemas.MemberAdded(user_id=user.id, existed=False)
 
     directory.invited(invitation, session.user_id)

@@ -16,6 +16,8 @@ describe("audit sentences", () => {
     expect(auditSentence(event("invitation.created", "carol@example.com", { role: "member" }))).toBe("Ana invited carol@example.com as member");
     expect(auditSentence(event("invitation.accepted", "carol@example.com", {}, "Carol"))).toBe("Carol accepted the invitation for carol@example.com");
     expect(auditSentence(event("invitation.cancelled", "carol@example.com"))).toBe("Ana cancelled the invitation for carol@example.com");
+    expect(auditSentence(event("member.added", "Eve", { role: "member" }))).toBe("Ana added Eve to the organization as member");
+    expect(auditSentence(event("member.role_changed", "Dan", { before: "member", after: "admin" }))).toBe("Ana changed Dan's organization role: member → admin");
     expect(auditSentence(event("member.removed", "Dan"))).toBe("Ana removed Dan from the organization");
     expect(auditSentence(event("member.left", "Dan", {}, "Dan"))).toBe("Dan left the organization");
     expect(auditSentence(event("team.deleted", "Core"))).toBe("Ana deleted the team Core");
@@ -36,6 +38,13 @@ describe("audit sentences", () => {
     expect(auditDetail(event("organization.imported", "acme", { outcome: "succeeded", counts: { projects: 2, apps: 3, teams: 0 } }))).toBe("2 projects · 3 apps");
     expect(auditDetail(event("invitation.created", "carol@example.com", { teams: [{ name: "Core", role: "deployer" }] }))).toBe("Core (deployer)");
     expect(auditDetail(event("team.member_added", "Dan", { approved: true, approval: "r1" }))).toBe("through an approved request");
+  });
+
+  it("details who an import seated and invited", () => {
+    expect(auditDetail(event("member.added", "Bob", { email: "bob@example.com", teams: [{ name: "General", role: "deployer" }], imported_from: "acme" }))).toBe("bob@example.com · General (deployer) · imported from acme");
+    expect(auditDetail(event("invitation.created", "bob@example.com", { teams: [{ name: "General", role: "developer" }], imported_from: "acme" }))).toBe("General (developer) · imported from acme");
+    expect(auditDetail(event("team.member_added", "Bob", { team: { name: "Platform" }, after: "deployer", imported_from: "acme" }))).toBe("imported from acme");
+    expect(auditDetail(event("member.role_changed", "Dan", { email: "dan@example.com", before: "member", after: "admin" }))).toBe("dan@example.com");
   });
 });
 

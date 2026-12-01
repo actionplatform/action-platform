@@ -101,14 +101,16 @@ An organization keeps a record of the changes to its people, its teams and its d
 
 | Event | Recorded when |
 |---|---|
-| `invitation.created` | an invitation is sent (`POST /invitations`, or `POST /api/auth/members` for an e-mail that already has an account), with its organization role and teams |
+| `invitation.created` | an invitation is sent (`POST /invitations`, `POST /api/auth/members` for an e-mail that already has an account, or an organization import), with its organization role and teams; one sent by an import names the code-host organization in `imported_from` and lists the teams the import gave it |
 | `invitation.accepted` | the invited person joins, by e-mail or by proving a code-host login; the actor is that person |
 | `invitation.cancelled` | a pending invitation is cancelled |
 | `organization.imported` | an organization import ends, with its outcome: the counts it brought, or why it failed |
+| `member.added` | someone becomes a member without an invitation: an account created with a password (`POST /api/auth/members` for a new e-mail), or an existing account an import seats; with their organization role, team seats and e-mail, and `imported_from` for an import |
+| `member.role_changed` | a member's organization role changes (`PATCH /members/{user}`), with the role before and after |
 | `member.removed` | a member is removed (`DELETE /members/{user}`, or offboarded through [service access](concept_service_access.md)), with their role and e-mail |
 | `member.left` | a member leaves on their own |
 | `team.deleted` | a team is deleted |
-| `team.member_added`, `team.member_removed`, `team.member_role_changed` | someone joins a team, leaves it or takes another role in it, with the role before and after; a change held for a [`team_membership` approval](concept_approvals.md) is recorded when it runs, as the requester's, marked approved with the request's id |
+| `team.member_added`, `team.member_removed`, `team.member_role_changed` | someone joins a team, leaves it or takes another role in it, with the role before and after; a change held for a [`team_membership` approval](concept_approvals.md) is recorded when it runs, as the requester's, marked approved with the request's id; a seat an import gives carries `imported_from` |
 | `protection.default_changed` | the organization's default branch protection is turned on or off |
 | `approval.executed` | an approved [request](concept_approvals.md) ran, with the request, its kind, the outcome (`ok` or `failed`) and the job; the actor is the requester |
 
