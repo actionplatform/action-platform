@@ -137,3 +137,43 @@ class ConfigStoreAdoptTest(GateCase):
         self.assertEqual(self.store.get("r10")["deploy"]["targets"][0]["name"], "new")
         self.assertIsNone(self.store.held("r10"))
         self.assertFalse(self.store.adopt("r10", self.root))
+
+    def test_a_held_file_is_not_adopted_again_over_later_platform_edits(self):
+        self.write('[project]\nname = "x"\n')
+        self.store.adopt("r11", self.root)
+        self.write(
+            '[project]\nname = "y"\n\n[[deploy.targets]]\nname = "new"\nkind = "mock"\n'
+        )
+        self.frozen("prod")
+        self.store.adopt("r11", self.root)
+        self.store.set("r11", {"project": {"name": "edited on the platform"}})
+
+        self.assertFalse(self.store.adopt("r11", self.root))
+        self.assertEqual(
+            self.store.get("r11")["project"], {"name": "edited on the platform"}
+        )
+
+        self.frozen()
+
+        self.assertTrue(self.store.adopt("r11", self.root))
+        self.assertEqual(
+            self.store.get("r11"),
+            {
+                "project": {"name": "edited on the platform"},
+                "deploy": {"targets": [{"name": "new", "kind": "mock"}]},
+            },
+        )
+        self.assertIsNone(self.store.held("r11"))
+
+    def test_a_work_branch_sync_keeps_what_a_freeze_held(self):
+        self.write('[project]\nname = "x"\n')
+        self.store.adopt("r12", self.root)
+        self.write(
+            '[project]\nname = "x"\n\n[[deploy.targets]]\nname = "new"\nkind = "mock"\n'
+        )
+        self.frozen("prod")
+        self.store.adopt("r12", self.root)
+        self.write('[project]\nname = "branch"\n')
+        self.store.adopt("r12", self.root, keep=True)
+
+        self.assertEqual(self.store.held("r12")["scopes"], ["prod"])

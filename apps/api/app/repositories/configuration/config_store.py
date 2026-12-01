@@ -17,6 +17,7 @@ from app.core.db.models import AppConfig
 
 Frozen = Callable[[str, dict, dict], list[str]]
 FREEZES: list[Frozen] = []
+UNCHANGED: Any = object()
 
 TABLES = (
     "project",
@@ -47,9 +48,8 @@ class ConfigStore:
         registry_id: str,
         data: dict,
         file_hash: str | None,
-        held: dict | None | bool = False,
+        held: dict | None = UNCHANGED,
     ) -> dict:
-        """`held` False leaves the held change as it is; None clears it."""
         clean = {k: v for k, v in data.items() if k in TABLES}
 
         with self.database.session() as s:
@@ -64,7 +64,7 @@ class ConfigStore:
             if file_hash is not None:
                 row.file_hash = file_hash
 
-            if held is not False:
+            if held is not UNCHANGED:
                 row.held = json.dumps(held) if held else None
 
             s.commit()
@@ -80,7 +80,7 @@ class ConfigStore:
         return self.set(registry_id, data, digest)
 
     def adopt(self, registry_id: str, root: Path, keep: bool = False) -> bool:
-        """On sync: when the clone's platform.toml differs from the one last imported or exported, it replaces what the platform keeps; with `keep` (a work branch or a pending edit), the stored deploy targets and branch protection stay. While the check `use_freezes` set names a frozen scope the file's targets or protection would reach, the stored ones stay, the file's are kept as held and the file is not counted as seen, so the next sync weighs it again. Returns whether it adopted anything."""
+        """On sync: when the clone's platform.toml differs from the one last imported or exported, it replaces what the platform keeps; with `keep` (a work branch or a pending edit), the stored deploy targets and branch protection stay. Targets or protection that would reach a frozen scope (`use_freezes`) stay too and wait in `held` until the freeze lifts. Returns whether it adopted anything."""
         file = root / CONFIG_FILE
 
         return self.adopt_text(
@@ -102,17 +102,20 @@ class ConfigStore:
             row = s.get(AppConfig, registry_id)
             seen = row.file_hash if row else None
             stored = json.loads(row.data) if row else None
-            was_held = bool(row and row.held)
+            waiting = json.loads(row.held) if row and row.held else None
 
-        if seen == digest and not was_held:
+        if seen == digest and waiting is None:
             return False
 
         data = tomllib.loads(text)
-        held = None
+        held: dict | None = UNCHANGED if keep else None
 
         if keep and stored is not None:
             data = _keeping(data, stored)
         elif FREEZES and stored is not None:
+            if waiting is not None and waiting.get("digest") == digest:
+                data = _keeping(stored, data)
+
             scopes = FREEZES[0](registry_id, stored, data)
 
             if scopes:
@@ -120,10 +123,11 @@ class ConfigStore:
                     "scopes": scopes,
                     "deploy": data.get("deploy"),
                     "protection": _protection(data),
+                    "digest": digest,
                 }
                 data = _keeping(data, stored)
 
-        mark = seen if held else digest
+        mark = seen if held and held is not UNCHANGED else digest
         adopted = stored is None or _tables(data) != _tables(stored)
         self._write(registry_id, data if adopted else stored or {}, mark, held)
 
@@ -195,7 +199,7 @@ class ConfigStore:
 
 
 def use_freezes(check: Frozen | None) -> None:
-    """The check a sync asks which frozen scopes a new platform.toml would reach: registry id, stored configuration, the file's."""
+    """The check naming the frozen scopes a new platform.toml would reach."""
     FREEZES.clear()
 
     if check is not None:
