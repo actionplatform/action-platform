@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.schemas.common import Named, SourceCredentials, SourceSpec, UtcDateTime
 
@@ -167,6 +167,16 @@ class ScopeRequest(BaseModel):
     name: str | None = None
     kind: str | None = None
     criticality: str = "low"
+
+
+class ScopeDestroyRequest(BaseModel):
+    target: str | None = Field(None, max_length=255)
+
+
+class ScopeDestroyQueued(BaseModel):
+    job: str
+    status: str
+    poll: str
 
 
 class Scopes(BaseModel):

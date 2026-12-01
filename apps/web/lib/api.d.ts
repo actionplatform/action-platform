@@ -1951,6 +1951,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/scopes/{name}/destroy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["destroy_scope_api_v1_projects__project_id__apps__app_id__scopes__name__destroy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/apps/{app_id}/deploy-targets": {
         parameters: {
             query?: never;
@@ -6658,6 +6674,14 @@ export interface components {
             options?: components["schemas"]["RuntimeOption"][] | null;
             targets: components["schemas"]["RuntimeTarget"][];
             guarded_targets: string[];
+        };
+        ScopeDestroyQueued: {
+            job: string;
+            status: string;
+            poll: string;
+        };
+        ScopeDestroyRequest: {
+            target?: string | null;
         };
         ScopeInfo: {
             id: string;
@@ -11924,6 +11948,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    destroy_scope_api_v1_projects__project_id__apps__app_id__scopes__name__destroy_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ScopeDestroyRequest"] | null;
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScopeDestroyQueued"];
+                };
             };
             422: {
                 headers: {

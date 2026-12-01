@@ -21,6 +21,7 @@ from app.modules.governance.api import (
     waiting,
 )
 from app.schemas import projects as schemas
+from app.services.access.job_dispatcher import JobDispatcher
 from app.services.scopes import ScopesService
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
@@ -164,3 +165,34 @@ def delete_scope(
     )
 
     return Response(status_code=204)
+
+
+@router.post(
+    "/projects/{project_id}/apps/{app_id}/scopes/{name}/destroy",
+    status_code=202,
+    response_model=schemas.ScopeDestroyQueued,
+)
+def destroy_scope(
+    project_id: str,
+    app_id: str,
+    name: str,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    service: ScopesDep,
+    queue: QueueDep,
+    freezes: FreezesDep,
+    body: schemas.ScopeDestroyRequest | None = None,
+) -> schemas.ScopeDestroyQueued:
+    """Tear down what the scope runs — every deploy target serving it, or `target` — as a job on the worker (202), recorded with who asked; the scope stays. Needs project.manage and app.release, as Delete stacks does; 409 (`frozen`) while a freeze holds the scope, 409 while a deploy to it runs or holds it."""
+    project = project_of(writes, caller, org, project_id, "project.manage")
+    permitted(caller, project, "app.release")
+    app = app_of(writes, caller, project, app_id)
+    freezes.keeps_up(app, org.id, name, service.get(app, name).criticality)
+    job = JobDispatcher(queue).destroy_scope(
+        org, app, caller, name, body.target if body else None
+    )
+
+    return schemas.ScopeDestroyQueued(
+        job=job, status="queued", poll=f"/api/v1/jobs/{job}"
+    )

@@ -287,7 +287,7 @@ class DeploymentsService:
         with self._at_head(id) as tool:
             return [asdict(r) for r in tool.diagnose(target=target, stage=stage)]
 
-    def delete(self, id: str, target: str, stage: str) -> None:
-        """What `target` runs in `stage` torn down."""
+    def delete(self, id: str, target: str | None, stage: str) -> None:
+        """What `target` runs in `stage` torn down; without one, every target serving `stage`."""
         with self._at_head(id) as tool:
             tool.destroy(target=target, stage=stage)

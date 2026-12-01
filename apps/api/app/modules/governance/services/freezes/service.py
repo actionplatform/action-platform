@@ -178,6 +178,21 @@ class FreezesService:
 
         return {name: hold for name, hold in found.items() if hold is not None}
 
+    def keeps_up(
+        self, app: App, organization_id: str, scope: str, criticality: str
+    ) -> None:
+        """A scope a freeze holds now is not torn down: 409 (code `frozen`) until the freeze lifts."""
+        hold = self.hold(app, organization_id, criticality)
+
+        if hold is None:
+            return
+
+        check = hold.check(scope)
+
+        raise Frozen(
+            f"{check.id}: {check.detail}; tearing {scope} down waits until the freeze lifts"
+        )
+
     @staticmethod
     def keeps_targets(
         holds: dict[str, Hold], touched: Iterable[str], change: str

@@ -1380,6 +1380,29 @@ class JobHandlers:
 
         return {"removed": removed, "repositories": repositories}
 
+    def destroy_scope(self, payload: dict[str, Any]) -> Any:
+        """What one scope runs torn down — every deploy target serving it, or the one named — never while a freeze holds the scope, whenever the job runs."""
+        ctx = self.context(payload)
+        app, organization = ctx.require_app(), ctx.require_organization()
+        scope = str(ctx.body.get("stage") or "")
+        target = ctx.body.get("target") or None
+
+        with self.database.session() as db:
+            row = row_of(db, App, app.id)
+            criticality = ScopesService(db, self.configs).get(row, scope).criticality
+            FreezesService(db).keeps_up(row, organization.id, scope, criticality)
+
+        credentials = self._host_credentials(ctx)
+        service = self._deploy_service(ctx, scope, credentials)
+
+        try:
+            with auth.git_auth(credentials):
+                service.delete(ctx.registry_id, target, scope)
+        except NotImplementedError as e:
+            raise ActionPlatformError(str(e)) from e
+
+        return {"scope": scope, "target": target}
+
     def destroy_organization(self, payload: dict[str, Any]) -> Any:
         """Every app's stacks down, then the organization and everything it owned off the platform."""
         identity = AppIdentity(self.database, self.sealer, settings.api.public_url)
@@ -1621,6 +1644,7 @@ register(Kind.DEPLOY_STEP, lambda s: JobHandlers.of(s).deploy_step, locks=(DEPLO
 register(Kind.MIGRATE_NAME, lambda s: JobHandlers.of(s).migrate_name, locks=(DEPLOY,))
 register(Kind.DESTROY, lambda s: JobHandlers.of(s).destroy, locks=(WORKSPACE,))
 register(Kind.DESTROY_PROJECT, lambda s: JobHandlers.of(s).destroy_project)
+register(Kind.DESTROY_SCOPE, lambda s: JobHandlers.of(s).destroy_scope, locks=(DEPLOY,))
 register(Kind.IMPORT, lambda s: JobHandlers.of(s).import_activity)
 register(Kind.IMPORT_ORGANIZATION, lambda s: JobHandlers.of(s).import_organization)
 register(Kind.IMPORT_GITHUB, lambda s: JobHandlers.of(s).import_organization)

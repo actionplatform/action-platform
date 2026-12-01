@@ -200,6 +200,40 @@ class JobDispatcher:
 
         return job.id
 
+    def destroy_scope(
+        self,
+        organization: OrganizationRef,
+        app: App,
+        caller: Caller,
+        scope: str,
+        target: str | None,
+    ) -> str:
+        """Tear down what `scope` runs on the worker — every deploy target serving it, or `target` — the scope itself kept; refused while a deploy to it runs or holds it."""
+        if (
+            self.queue.live_deploy(app.id, scope) is not None
+            or self.queue.held_rollout(app.id, scope) is not None
+        ):
+            raise Conflict(
+                f"a deploy to {scope} is running or holds it; let it finish or abort it first"
+            )
+
+        job = self.queue.enqueue(
+            Kind.DESTROY_SCOPE,
+            self._payload(
+                organization,
+                app,
+                caller,
+                f"apps/{app.registry_id}/scopes/{scope}/destroy",
+                "POST",
+                {"stage": scope, **({"target": target} if target else {})},
+            ),
+            organization_id=organization.id,
+            app_id=app.id,
+            dedupe_key=f"{Kind.DESTROY_SCOPE}:{scope}",
+        )
+
+        return job.id
+
     def migrate_name(
         self, organization: OrganizationRef, app: App, caller: Caller, scope: str
     ) -> str:

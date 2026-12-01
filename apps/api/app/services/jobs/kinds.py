@@ -18,6 +18,7 @@ class Kind(StrEnum):
     INSTALL = "install"
     DESTROY = "destroy"
     DESTROY_PROJECT = "destroy_project"
+    DESTROY_SCOPE = "destroy_scope"
     DESTROY_ORGANIZATION = "destroy_organization"
     PROTECTION = "protection"
     PROTECTION_SWEEP = "protection_sweep"
