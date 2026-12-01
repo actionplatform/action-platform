@@ -107,6 +107,9 @@ class LinkedTest(TempCase):
         self.answer = []
 
         for failure in (
+            None,
+            {},
+            {"known": "yes"},
             RemoteError(404, "Not Found"),
             RemoteError(503, "unavailable"),
             ActionPlatformError("cannot reach https://p.example: refused"),

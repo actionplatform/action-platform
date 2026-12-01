@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from action_platform.core.exception import ActionPlatformError
 from action_platform.remote.resources.base import (
     INIT_SECONDS,
     JOB_WAIT_SECONDS,
@@ -31,8 +32,12 @@ class AppsAPI(JobsAPI):
     def knows_repository(self, repository: str) -> bool:
         """Whether `repository` (owner/name) is an app in any organization the login's user belongs to, even one the token does not reach. Since 0.67.0; an older platform answers 404."""
         answer = self._call("GET", "repositories/known", None, repository=repository)
+        known = answer.get("known") if isinstance(answer, dict) else None
 
-        return bool(isinstance(answer, dict) and answer.get("known"))
+        if not isinstance(known, bool):
+            raise ActionPlatformError(f"unexpected answer: {answer!r}")
+
+        return known
 
     def add_app(
         self,
