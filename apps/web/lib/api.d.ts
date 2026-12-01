@@ -5067,6 +5067,9 @@ export interface components {
                 [key: string]: string[];
             };
             pending: boolean;
+            held?: {
+                [key: string]: unknown;
+            } | null;
         };
         DeployTargetRequest: {
             name?: string | null;

@@ -146,7 +146,7 @@ class AppInventory(AppsBase):
         snapshots = SnapshotStore(self.registry.store.database)
         found = snapshots.get(id)
 
-        if found is not None:
+        if found is not None and not self.configs.held(id):
             data = found[0]
 
             if data.get("refs_digest") != refs.digest:

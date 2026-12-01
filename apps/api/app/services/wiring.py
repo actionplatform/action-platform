@@ -7,7 +7,7 @@ from typing import Any
 from action_platform.core.exception import ActionPlatformError
 from app.core.db import DbSession
 from app.core.shared.urls import GitUrl
-from app.repositories.configuration.config_store import ConfigStore
+from app.repositories.configuration.config_store import ConfigStore, use_freezes
 from app.repositories.workspace.source import configure_registry, get_registry
 from app.services.activity.back_merge import BackMergeService
 from app.services.activity.flow import FlowService
@@ -34,6 +34,7 @@ from app.services.projects.organization_import.directory import ImportDirectory
 from app.services.releases import ReleaseNotesService, ReleasesService
 from app.services.scopes import ScopesService
 from app.services.workspace.app_context import AppContext
+from app.services.workspace.frozen import FrozenConfig
 from app.services.workspace.snapshot import SnapshotService
 from app.services.workspace.state import GitStateService
 
@@ -42,6 +43,7 @@ def start_registry(database: Any) -> None:
     """Open the registry of apps on `database` for this process."""
     get_registry.cache_clear()
     configure_registry(database)
+    use_freezes(FrozenConfig(database))
 
 
 def forget_registry() -> None:

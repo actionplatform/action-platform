@@ -125,7 +125,7 @@ flowchart LR
 - On the last approval an `approval_run` job applies it exactly as shown; a deploy target change takes a new snapshot of the app, and protection turned on queues its `protection` job. A current value other than `before`, while it waits or when it is about to run, cancels the request.
 - While `app_settings` is on, no other route changes the deploy targets or branch protection: `PUT apps/{id}/manifest` whose `[deploy]` or `[gitflow.protection]` differs from the stored ones, `POST …/services` whose template rewrites `[deploy]`, `PUT`/`POST …/cloud` (it always writes a deploy target) and `PUT …/deploy-targets/{name}/overlay` (it rewrites the stored target) answer `409` naming the held route to use (a target change with `overlay: true` applies the overlay once approved). A `platform.toml` edit that leaves both alone is saved as before.
 
-- A sync takes the `platform.toml` of the branch the app has checked out into what the platform keeps, except, when that branch is not the default one or the file is a pending edit, its `[deploy]` and `[gitflow.protection]`: those stay as stored, and change through the routes above or once merged into the default branch.
+- A sync takes the `platform.toml` of the branch the app has checked out into what the platform keeps, except, when that branch is not the default one or the file is a pending edit, its `[deploy]` and `[gitflow.protection]`: those stay as stored, and change through the routes above or once merged into the default branch. A merged file that would change a target or the protection of a scope a [freeze](concept_freezes.md) holds waits for the freeze to lift.
 
 ## Deciding
 

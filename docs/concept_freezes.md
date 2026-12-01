@@ -39,7 +39,7 @@ Its deploy targets stay as they are too: a target that serves a held scope, befo
 - `PUT`/`POST apps/{id}/cloud` (it writes a target serving every scope) and `POST apps/{id}/services` when its template rewrites such a target;
 - an approved [app settings](concept_approvals.md) request that would do it runs nothing, and a held scope opens no request.
 
-A target that serves only scopes no freeze holds changes as usual. A target with no `stages` serves every scope, so it is held as soon as any of the app's scopes is. A `platform.toml` merged into the default branch is still taken by the next sync, as for [app settings](concept_approvals.md): hold those merges with the `merge` approval policy.
+A target that serves only scopes no freeze holds changes as usual. A target with no `stages` serves every scope, so it is held as soon as any of the app's scopes is. A `platform.toml` merged into the default branch is held the same way on sync: while its `[deploy]` would add, remove or edit a target serving a held scope, or its `[gitflow.protection]` differs while any of the app's scopes is held, the sync keeps the stored targets and protection, records the file's as held (`held` on `GET …/deploy-targets`: the scopes, the targets and the protection waiting), and adopts them on the first sync after the freeze lifts. The rest of the file, `[project] runtime` included, is adopted at once. A file reverted before the freeze lifts clears the held change.
 
 ## Request approval
 

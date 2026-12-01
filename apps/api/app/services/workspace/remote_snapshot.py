@@ -120,10 +120,10 @@ class RemoteSnapshot:
         return data
 
     def unchanged(self, id: str, refs: RemoteRefs) -> bool:
-        """Whether the snapshot was taken from these very refs, with no draft since."""
+        """Whether the snapshot was taken from these very refs, with no draft since and no configuration held back by a freeze."""
         found = self.store.get(id)
 
-        if found is None or self.registry.drafts.paths(id):
+        if found is None or self.registry.drafts.paths(id) or self.configs.held(id):
             return False
 
         return found[0].get("refs_digest") == refs.digest
