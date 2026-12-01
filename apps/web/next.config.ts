@@ -9,6 +9,7 @@ const features = readdirSync(new URL("./features", import.meta.url), { withFileT
 
 const config: NextConfig = {
   reactStrictMode: true,
+  poweredByHeader: false,
   output: "standalone",
   env: { WEB_VERSION: version },
   experimental: { optimizePackageImports: features },
