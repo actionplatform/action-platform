@@ -5,6 +5,7 @@ import { refreshProject } from "@/lib/revalidate";
 import { api, type DeployResult, type Rollout } from "@/lib/api";
 import { requireOrg, requireSignedIn } from "@/lib/session";
 import { type ApprovalProjectPreview, v1 } from "@/lib/v1";
+import { HISTORY_KINDS } from "./job-state";
 import { rolloutsOf, runRolloutsOf } from "./load";
 import type { RunsStatus, RunStatus } from "./poll";
 import type { Control, DeploymentStep, StrategyDef, StrategySupport, JsonSchema } from "./strategies";
@@ -121,7 +122,7 @@ export async function runStatus(projectId: string, appId: string, jobId: string)
 export async function runsStatus(projectId: string, appId: string, registryId: string, page: number, per: number): Promise<Result<RunsStatus>> {
   await requireSignedIn();
   try {
-    const [jobs, rollouts] = await Promise.all([v1.jobsPage(registryId, "deploy,destroy", page, per), runRolloutsOf(projectId, appId)]);
+    const [jobs, rollouts] = await Promise.all([v1.jobsPage(registryId, HISTORY_KINDS, page, per), runRolloutsOf(projectId, appId)]);
     return { ok: true, data: { jobs: jobs.items.map((j) => ({ id: j.id, status: j.status })), rollouts } };
   } catch (e) {
     return failed(e);

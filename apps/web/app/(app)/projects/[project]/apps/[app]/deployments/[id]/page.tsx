@@ -8,7 +8,7 @@ import { type CiDeployRun, type PipelineRunDetail, deployRunsOf, pipelineRunOf }
 import { v1 } from "@/lib/v1";
 import { RunView } from "@/features/ci";
 import { WaitingForApproval } from "@/features/approvals";
-import { DeploymentView, approvalOf } from "@/features/deployments";
+import { DeploymentView, approvalOf, tearsDown } from "@/features/deployments";
 import { failedOf, rolloutsOf } from "@/features/deployments/load";
 import { loadApp } from "@/features/projects/load";
 
@@ -53,7 +53,7 @@ export default async function DeploymentPage({ params, searchParams }: { params:
   ]);
   if (!loaded.ok) return null;
   const { view } = loaded;
-  if (job.app_id !== view.appId || (job.kind !== "deploy" && job.kind !== "destroy")) notFound();
+  if (job.app_id !== view.appId || (job.kind !== "deploy" && !tearsDown(job))) notFound();
   const base = appPath(view.projectId, view.appId, "");
   const [ci, rollouts, failed, approval] = await Promise.all([ciRunsOf(view.projectId, view.appId, job), rolloutsOf(view.projectId, view.appId, job.id), failedOf(view.projectId, view.appId, job.id), approvalBanner(approvalOf(job, query.approval), view.appId)]);
   return (
