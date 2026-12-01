@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.84.0 — 2026-12-01
+
+### Features
+- **api:** enforce git-flow protection by default (#1679) (#1680)
+
 ## v0.83.1 — 2026-12-01
 
 ### Bug Fixes
