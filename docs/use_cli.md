@@ -154,7 +154,16 @@ A project is **linked** when the CLI is logged in (`action-platform login`, or `
 
 `--reason` is what the approvers read; a hotfix release deployed during a freeze needs one. `rollback` deploys the earlier release on the platform: without a version it needs `--target` and `--scope` and takes the release the target ran there before the current one. `release` is cut from the checkout's current branch; the platform decides rc or stable from that branch, so `--rc` and `--stable` are refused. While logged in, a platform that cannot be reached refuses even before it is known whether the checkout is an app there.
 
-Not logged in, or logged in to a platform where the checkout's remote is no app, the commands run here as described above: an unlinked project has no platform rules.
+Since 0.67.0, the remote also counts when the token does not reach the app: when no app in the token's reach matches, the CLI asks the platform whether the remote (`owner/name`) is an app in any organization the logged-in user belongs to (`GET /api/v1/repositories/known`, which answers only `known: true|false`). If it is, `deploy`, `rollback` and `release` refuse and exit `1`, naming the server and telling you to log in with a token that reaches the app; nothing runs here. A platform that cannot answer (unreachable, `5xx`, or older than 0.67.0 and answering `404`) refuses the same way.
+
+| Logged in | The checkout's remote | The command |
+|---|---|---|
+| no | anything | runs here |
+| yes | an app the token reaches | runs on the platform (linked) |
+| yes | an app of one of your organizations the token does not reach (a token limited to another project, app or organization) | refuses; nothing runs here |
+| yes | no app in any organization you belong to (an app of an organization you are not in counts as none) | runs here |
+
+Not logged in, or logged in to a platform where the checkout's remote is no app of your organizations, the commands run here as described above: an unlinked project has no platform rules.
 
 ## Observe
 

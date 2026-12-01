@@ -69,6 +69,19 @@ class GovernedToolsTest(PlatformCase):
 
         self.assertEqual(self.local, ["deploy"])
 
+    def test_an_app_the_token_does_not_reach_refuses_and_runs_nothing_here(self):
+        self.login()
+        self.apps = []
+        self.known = {"known": True}
+
+        for name in ("deploy", "rollback", "release"):
+            with self.subTest(tool=name):
+                answer = self.call(name, dry_run=False)
+
+                self.assertIn("token", answer["error"])
+
+        self.assertEqual(self.local, [])
+
     def test_a_linked_deploy_runs_on_the_platform(self):
         self.login()
 
