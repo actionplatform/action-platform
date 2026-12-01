@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.66.0 — 2026-11-30
+
+### Features
+- record approval.executed when an approved request runs (#1619) (#1628)
+- **web:** remove the Admin page; plugins are configured only under Connect (#1631)
+- **api:** audit events for invitations, imports, members, teams and default protection (#1626)
+
+### Bug Fixes
+- a project's approval policy can only harden the organization's (#1616) (#1633)
+- **api:** a frozen scope's deploy targets cannot be repointed, added or removed (#1617) (#1630)
+
+### Chores
+- **api:** require action-platform 0.65.0 (#1623) (#1624)
+
 ## v0.65.0 — 2026-11-30
 
 ### Features
