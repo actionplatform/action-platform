@@ -221,7 +221,7 @@ class AuthStatus(BaseModel):
 
 
 class GoogleStartRequest(BaseModel):
-    origin: str
+    origin: str | None = None
     next: str = "/projects"
 
 
@@ -231,7 +231,7 @@ class GoogleStartOut(BaseModel):
 
 
 class GoogleCallbackRequest(BaseModel):
-    origin: str
+    origin: str | None = None
     code: str
     state: str
     verifier: str
@@ -249,7 +249,7 @@ class ResetPasswordRequest(BaseModel):
 
 
 class VerifyLoginStart(BaseModel):
-    origin: str
+    origin: str | None = None
 
 
 class VerifyLoginStarted(BaseModel):
@@ -257,7 +257,7 @@ class VerifyLoginStarted(BaseModel):
 
 
 class VerifyLoginCallback(BaseModel):
-    origin: str
+    origin: str | None = None
     code: str
     state: str
 

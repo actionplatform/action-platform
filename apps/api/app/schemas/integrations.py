@@ -69,7 +69,7 @@ class OAuthAppRequest(BaseModel):
 
 
 class OAuthStartRequest(BaseModel):
-    origin: str
+    origin: str | None = None
     return_to: str | None = "/settings"
 
 
@@ -78,7 +78,7 @@ class OAuthStarted(BaseModel):
 
 
 class OAuthCallbackRequest(BaseModel):
-    origin: str
+    origin: str | None = None
     code: str | None = None
     state: str | None = None
     installation_id: str | None = None
@@ -92,7 +92,7 @@ class OAuthFinished(BaseModel):
 
 
 class GitHubAppManifestRequest(BaseModel):
-    origin: str
+    origin: str | None = None
     host: str
     return_to: str | None = "/settings"
     github_org: str | None = ""

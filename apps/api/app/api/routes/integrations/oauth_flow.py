@@ -10,6 +10,8 @@ from app.api.dependencies import (
     OrgDep,
     allowed,
     get_state_signer,
+    local_path,
+    public_origin,
 )
 from app.schemas import integrations as schemas
 from app.services.integrations.connections import ConnectionConnector
@@ -45,10 +47,10 @@ def oauth_start(
     if app is None:
         raise HTTPException(400, f"{label} OAuth app is not configured")
 
+    origin = public_origin(request, body.origin)
     state = get_state_signer(request).sign(
-        org.id, body.return_to or "/settings", caller.user.id
+        org.id, local_path(body.return_to), caller.user.id
     )
-    origin = body.origin.rstrip("/")
 
     if provider in services:
         service = services.get(provider)
@@ -96,6 +98,7 @@ def oauth_callback(
         raise HTTPException(403, "no organization")
 
     allowed(caller, org, "org.manage")
+    origin = public_origin(request, body.origin)
 
     if body.error:
         return schemas.OAuthFinished(
@@ -111,11 +114,11 @@ def oauth_callback(
     try:
         if provider in services:
             ConnectionConnector(writes, services).finish(
-                org, provider, body.origin.rstrip("/"), body.code, caller.user.id
+                org, provider, origin, body.code, caller.user.id
             )
         else:
             HostConnector(writes, providers).finish(
-                org, provider, body.origin.rstrip("/"), body.code, body.installation_id
+                org, provider, origin, body.code, body.installation_id
             )
     except HostConnectError as e:
         return schemas.OAuthFinished(return_to=return_to, query={"oauth_error": str(e)})
