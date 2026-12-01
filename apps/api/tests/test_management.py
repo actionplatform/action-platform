@@ -42,6 +42,47 @@ class ProjectsAndAppsTest(GateCase):
         )
         self.assertEqual(registered_apps(self.app), [])
 
+    def add_app_with_protection(self, enforce: bool | None) -> tuple[str, list]:
+        import json
+
+        from app.core.db.models import Job
+        from app.services.jobs.kinds import Kind
+
+        if enforce is not None:
+            self.client.put(
+                "/api/v1/settings/protection",
+                json={"enforce": enforce},
+                headers=self.h(),
+            )
+
+        project = self.client.post(
+            "/api/v1/projects", json={"name": "Web"}, headers=self.h()
+        ).json()
+        added = self.client.post(
+            f"/api/v1/projects/{project['id']}/apps",
+            json={"url": self.url},
+            headers=self.h(),
+        )
+        self.assertEqual(added.status_code, 201, added.text)
+
+        with self.app.state.db.session() as s:
+            jobs = [
+                (job.app_id, json.loads(job.payload)["body"]["action"])
+                for job in s.query(Job).filter(Job.kind == Kind.PROTECTION)
+            ]
+
+        return added.json()["id"], jobs
+
+    def test_an_added_app_gets_its_protection_applied_right_away(self):
+        app_id, jobs = self.add_app_with_protection(None)
+
+        self.assertEqual(jobs, [(app_id, "apply")])
+
+    def test_an_organization_that_turned_protection_off_adds_apps_without_it(self):
+        _, jobs = self.add_app_with_protection(False)
+
+        self.assertEqual(jobs, [])
+
     def test_adding_an_app_again_answers_it_and_another_project_is_refused(self):
         web, api = (
             self.client.post(

@@ -53,6 +53,17 @@ class ProtectionSweep:
 
         return {"apps": queued}
 
+    def added(self, organization_id: str, apps: list[tuple[str, str]]) -> list[str]:
+        """Queue the apply job of every app just brought in, `(app_id, registry_id)`, whose rules resolve to enforced."""
+        with self.database.session() as db:
+            default = ProtectionStore(db).default(organization_id)
+
+        return [
+            queue_apply(self.queue, organization_id, app_id, registry_id)
+            for app_id, registry_id in apps
+            if self._enforced(registry_id, default)
+        ]
+
     def _enforced(self, registry_id: str, default: bool) -> bool:
         try:
             spec = ProtectionSpec.parse(
@@ -75,3 +86,22 @@ def reconcile_payload(
         "path": f"apps/{registry_id}/protection",
         "body": {"action": action},
     }
+
+
+def queue_apply(
+    queue: Any,
+    organization_id: str,
+    app_id: str,
+    registry_id: str,
+    actor: str = "platform",
+) -> str:
+    return queue.enqueue(
+        Kind.PROTECTION,
+        {
+            **reconcile_payload(organization_id, app_id, registry_id, "apply"),
+            "actor": actor,
+        },
+        organization_id=organization_id,
+        app_id=app_id,
+        dedupe_key="apply",
+    ).id

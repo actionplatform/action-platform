@@ -1540,13 +1540,14 @@ class JobHandlers:
     def import_organization(self, payload: dict[str, Any]) -> Any:
         """Run the import, then leave its `organization.imported` audit event: the counts it brought, or why it failed."""
         try:
-            summary = self._import_organization(payload)
+            summary, added = self._import_organization(payload)
         except Exception as e:
             if not retried(e, payload):
                 self._imported(payload, outcome="failed", error=redact(str(e))[:500])
 
             raise
 
+        self._protect(payload["organization_id"], added)
         self._imported(
             payload,
             outcome="succeeded",
@@ -1569,7 +1570,17 @@ class JobHandlers:
         except Exception:
             log.warning("recording the import's audit event", exc_info=True)
 
-    def _import_organization(self, payload: dict[str, Any]) -> dict[str, Any]:
+    def _protect(self, organization_id: str, apps: list[tuple[str, str]]) -> None:
+        try:
+            ProtectionSweep(self.database, JobQueue(self.database)).added(
+                organization_id, apps
+            )
+        except Exception:
+            log.warning("queueing protection of the imported apps", exc_info=True)
+
+    def _import_organization(
+        self, payload: dict[str, Any]
+    ) -> tuple[dict[str, Any], list[tuple[str, str]]]:
         with self.database.session() as db:
             writes = ImportDirectory(db, self.sealer)
             creds = writes.credentials_for(
@@ -1579,9 +1590,10 @@ class JobHandlers:
             if creds is None:
                 raise ActionPlatformError("the host has no credentials any more")
 
-            return OrganizationImport(
+            importer = OrganizationImport(
                 writes, payload["organization_id"], self.registry, self.invites
-            ).run(
+            )
+            summary = importer.run(
                 creds,
                 payload["host_id"],
                 payload["inviter_id"],
@@ -1598,6 +1610,8 @@ class JobHandlers:
                 payload.get("roles") or {},
                 payload.get("people_roles") or {},
             )
+
+        return summary, importer.added
 
     def install(self, payload: dict[str, Any]) -> Any:
         """Install the platform on a project's apps: a plan per app on a dry run, else a pull request per repository."""

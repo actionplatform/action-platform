@@ -128,6 +128,7 @@ class RepositoryImporter(ImportStep):
             )
         )
         app = self.writes.create_app(project.id, entry.id, entry.name, host_id)
+        self.ctx.added.append((app.id, app.registry_id))
         creds = self.writes.credentials_for(self.organization_id, host_id)
         self.ctx.checkpoint()
         ActivityService(self.ctx.step).sync_all(app.id, creds, repo["full_name"])

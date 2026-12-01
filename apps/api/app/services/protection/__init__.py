@@ -5,12 +5,13 @@ from app.services.protection.service import (
     enforce_of,
     stops_enforcing,
 )
-from app.services.protection.sweep import SWEEP_EVERY, ProtectionSweep
+from app.services.protection.sweep import SWEEP_EVERY, ProtectionSweep, queue_apply
 
 __all__ = [
     "SWEEP_EVERY",
     "ProtectionService",
     "ProtectionSweep",
     "enforce_of",
+    "queue_apply",
     "stops_enforcing",
 ]
