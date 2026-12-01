@@ -69,6 +69,17 @@ class ApplyTest(unittest.TestCase):
         self.assertIn("Premium", state.rule("required_checks").detail)
         self.assertEqual(state.bypass, "AP Bot")
 
+    def test_release_branches_and_branch_deletion_are_github_only(self):
+        sim = BitbucketSimulator()
+        state = BitbucketProtection("acme/orders", "t", send=sim.host).apply(policy())
+
+        patterns = {b["pattern"] for _, b in sim.host.sent("POST")}
+        self.assertNotIn("release/*", patterns)
+        for rule in ("release_branches", "branch_deletion"):
+            self.assertEqual(state.rule(rule).mode, INACTIVE)
+            self.assertIn("only on GitHub", state.rule(rule).detail)
+        self.assertEqual(state.drift, [])
+
     def test_no_ci_checks_add_no_merge_checks(self):
         sim = BitbucketSimulator()
         state = BitbucketProtection("acme/orders", "t", send=sim.host).apply(

@@ -198,6 +198,15 @@ class FreeTest(unittest.TestCase):
         self.assertEqual(state.bypass, "Maintainers (GitLab Free)")
         self.assertTrue(state.active)
 
+    def test_release_branches_and_branch_deletion_are_github_only(self):
+        sim = GitlabSimulator(premium=True)
+        state = GitlabProtection("acme/orders", "t", send=sim.host).apply(policy())
+
+        for rule in ("release_branches", "branch_deletion"):
+            self.assertEqual(state.rule(rule).mode, INACTIVE)
+            self.assertIn("only on GitHub", state.rule(rule).detail)
+        self.assertTrue(state.active)
+
     def test_no_ci_checks_leaves_names_inactive(self):
         sim = GitlabSimulator(premium=False)
         state = GitlabProtection("acme/orders", "t", send=sim.host).apply(

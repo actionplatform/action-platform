@@ -18,6 +18,7 @@ from action_platform.core.flow.protection import (
     Policy,
     ProtectionState,
     check_rules,
+    host_only_rules,
 )
 from action_platform.providers.protection.http import HostRefused, Send, sender
 
@@ -274,6 +275,7 @@ class GitlabProtection(BranchProtection):
             state.drift.append("push rule differs from the policy")
 
         check_rules(state, policy, native_names)
+        host_only_rules(state, "GitLab")
 
         return state
 

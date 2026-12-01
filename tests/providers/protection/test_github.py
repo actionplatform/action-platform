@@ -5,6 +5,7 @@ from __future__ import annotations
 import unittest
 
 from action_platform.core.flow.protection import (
+    BRANCH_DELETION_OPEN,
     CHECK,
     INACTIVE,
     NATIVE,
@@ -14,6 +15,7 @@ from action_platform.core.flow.protection import (
 from action_platform.providers.protection.github import (
     NAMES_RULESET,
     PLAN_UNAVAILABLE,
+    RELEASES_RULESET,
     RULESET,
     GithubProtection,
 )
@@ -49,6 +51,9 @@ class GithubSimulator:
             }
         )
 
+    def named(self, name: str) -> dict:
+        return next(r for r in self.rulesets.values() if r["name"] == name)
+
     def create(self, body: dict) -> dict:
         id = len(self.rulesets) + 1
         self.rulesets[id] = {"id": id, "source_type": "Repository", **body}
@@ -68,7 +73,7 @@ class ApplyTest(unittest.TestCase):
         sim = GithubSimulator()
         state = GithubProtection(REPO, "t", app=APP, send=sim.host).apply(policy())
 
-        ((path, body),) = sim.host.sent("POST")
+        ((path, body), _) = sim.host.sent("POST")
         self.assertEqual(path, f"{BASE}/rulesets")
         self.assertEqual(body["name"], RULESET)
         self.assertEqual(body["enforcement"], "active")
@@ -119,10 +124,11 @@ class ApplyTest(unittest.TestCase):
         state = GithubProtection(REPO, "t", app=APP, send=sim.host).apply(policy())
 
         names = [b["name"] for _, b in sim.host.sent("POST")]
-        self.assertEqual(names, [RULESET, NAMES_RULESET])
-        rules = {r["type"]: r["parameters"] for r in sim.rulesets[2]["rules"]}
+        self.assertEqual(names, [RULESET, RELEASES_RULESET, NAMES_RULESET])
+        named = sim.named(NAMES_RULESET)
+        rules = {r["type"]: r["parameters"] for r in named["rules"]}
         self.assertEqual(rules["branch_name_pattern"]["operator"], "regex")
-        self.assertEqual(sim.rulesets[2]["conditions"]["ref_name"]["include"], ["~ALL"])
+        self.assertEqual(named["conditions"]["ref_name"]["include"], ["~ALL"])
         self.assertEqual(state.rule("branch_names").mode, NATIVE)
         self.assertEqual(state.rule("commit_messages").mode, NATIVE)
 
@@ -144,8 +150,72 @@ class ApplyTest(unittest.TestCase):
         provider.apply(policy())
         provider.apply(policy())
 
-        self.assertEqual(len(sim.host.sent("POST")), 1)
-        self.assertEqual(len(sim.host.sent("PUT")), 1)
+        self.assertEqual(len(sim.host.sent("POST")), 2)
+        self.assertEqual(len(sim.host.sent("PUT")), 2)
+
+    def test_release_branches_refuse_force_push_with_the_app_as_bypass(self):
+        sim = GithubSimulator()
+        state = GithubProtection(REPO, "t", app=APP, send=sim.host).apply(policy())
+
+        releases = sim.named(RELEASES_RULESET)
+        self.assertEqual(releases["enforcement"], "active")
+        self.assertEqual(
+            releases["conditions"]["ref_name"],
+            {"include": ["refs/heads/release/**"], "exclude": []},
+        )
+        self.assertEqual(releases["rules"], [{"type": "non_fast_forward"}])
+        self.assertEqual(
+            releases["bypass_actors"],
+            [{"actor_id": 4242, "actor_type": "Integration", "bypass_mode": "always"}],
+        )
+        self.assertEqual(state.rule("release_branches").mode, NATIVE)
+        self.assertIn("release/**", state.rule("release_branches").detail)
+        self.assertEqual(state.drift, [])
+
+    def test_no_ruleset_restricts_creation_or_deletion(self):
+        sim = GithubSimulator()
+        GithubProtection(REPO, "t", app=APP, send=sim.host).apply(policy())
+
+        types = {
+            r["type"] for ruleset in sim.rulesets.values() for r in ruleset["rules"]
+        }
+        self.assertNotIn("creation", types)
+        self.assertNotIn("update", types)
+        self.assertEqual(
+            [
+                ruleset["name"]
+                for ruleset in sim.rulesets.values()
+                if any(r["type"] == "deletion" for r in ruleset["rules"])
+            ],
+            [RULESET],
+        )
+
+    def test_branch_deletion_is_inactive_with_the_reason(self):
+        sim = GithubSimulator()
+        state = GithubProtection(REPO, "t", app=APP, send=sim.host).apply(policy())
+
+        self.assertEqual(state.rule("branch_deletion").mode, INACTIVE)
+        self.assertEqual(state.rule("branch_deletion").detail, BRANCH_DELETION_OPEN)
+        self.assertEqual(state.rule("deletion").mode, NATIVE)
+
+    def test_a_refused_releases_ruleset_keeps_the_main_one(self):
+        sim = GithubSimulator()
+        create = sim.create
+
+        def post(body: dict) -> dict:
+            if body["name"] == RELEASES_RULESET:
+                raise refused(422, "Validation Failed")
+
+            return create(body)
+
+        sim.host.routes[("POST", f"{BASE}/rulesets")] = post
+        state = GithubProtection(REPO, "t", app=APP, send=sim.host).apply(policy())
+
+        self.assertIsNone(state.error)
+        self.assertTrue(state.active)
+        self.assertEqual(state.rule("direct_push").mode, NATIVE)
+        self.assertEqual(state.rule("release_branches").mode, INACTIVE)
+        self.assertEqual(state.drift, [f"ruleset `{RELEASES_RULESET}` missing"])
 
     def test_without_the_platform_identity_nothing_is_sent(self):
         sim = GithubSimulator()
@@ -219,6 +289,45 @@ class DriftTest(unittest.TestCase):
         self.assertIn("rule `non_fast_forward` missing", state.drift)
         self.assertEqual(state.rule("force_push").mode, INACTIVE)
         self.assertEqual(state.changed_by, "User 77")
+
+    def test_a_missing_releases_ruleset_is_drift(self):
+        del self.sim.rulesets[2]
+
+        state = self.provider.status(policy())
+
+        self.assertEqual(state.drift, [f"ruleset `{RELEASES_RULESET}` missing"])
+        self.assertEqual(state.rule("release_branches").mode, INACTIVE)
+        self.assertEqual(state.rule("direct_push").mode, NATIVE)
+
+    def test_a_changed_releases_ruleset_is_drift(self):
+        releases = self.sim.named(RELEASES_RULESET)
+        releases["rules"] = []
+        releases["bypass_actors"].append(
+            {"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"}
+        )
+        releases["conditions"]["ref_name"]["include"] = ["refs/heads/hotfix/**"]
+
+        state = self.provider.status(policy())
+
+        self.assertIn(
+            f"ruleset `{RELEASES_RULESET}` has no `non_fast_forward`", state.drift
+        )
+        self.assertIn(
+            f"ruleset `{RELEASES_RULESET}` does not cover release/**", state.drift
+        )
+        self.assertIn(
+            f"ruleset `{RELEASES_RULESET}` bypass differs from the platform's GitHub App",
+            state.drift,
+        )
+        self.assertEqual(state.rule("release_branches").mode, INACTIVE)
+
+    def test_drift_on_the_releases_ruleset_is_put_back(self):
+        self.sim.named(RELEASES_RULESET)["enforcement"] = "evaluate"
+
+        fixed = self.provider.apply(policy())
+
+        self.assertEqual(fixed.drift, [])
+        self.assertEqual(fixed.rule("release_branches").mode, NATIVE)
 
     def test_disabled_enforcement_turns_every_native_rule_off(self):
         self.sim.rulesets[1]["enforcement"] = "disabled"
