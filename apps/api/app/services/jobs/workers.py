@@ -20,6 +20,7 @@ DEPLOY_KINDS = (
     "readiness",
     "destroy",
     "destroy_project",
+    "destroy_scope",
     "destroy_organization",
 )
 GROUPS = ("light", "deploy")

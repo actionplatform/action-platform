@@ -52,7 +52,7 @@ def jobs_page(
     caller: CallerDep,
     directory: ProjectDirectoryDep,
     queue: QueueDep,
-    kinds: str = "deploy,destroy",
+    kinds: str = "deploy,destroy,destroy_scope",
     page: int = 1,
     per: int = 10,
 ) -> JobPage:

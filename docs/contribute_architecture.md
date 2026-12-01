@@ -204,6 +204,7 @@ The Planner (`services/access/planner.py`) is the one place the gate reads the d
 | `security_sweep` | the worker on start, then itself every day | a `security_scan` at the lowest priority for every app |
 | `destroy` | `DELETE projects/{p}/apps/{a}?cloud=true` | every stage's stack down through the target, then the app off the platform |
 | `destroy_project` | `DELETE projects/{id}?cloud=true` | the same for each app, then the project |
+| `destroy_scope` | `POST projects/{p}/apps/{a}/scopes/{name}/destroy` | what one scope runs down through its targets (every one serving it, or the one named), checked against freezes again when it runs; the scope stays |
 | `destroy_organization` | `DELETE organizations/{id}?cloud=true` | every app's stacks down, then the organization and everything it owned |
 
 While a job runs, the worker captures the library's log records and every line a plugin emits (`action_platform.runtime.logging.capture`) into `job_log`, flushed every half second; `GET jobs/{id}/logs?after=` serves them and the web follows a live run by polling. Every line is masked before it is stored: the secret values the job's organization keeps on the platform (sealed plugin options, its own and the platform's, and the tokens of its code hosts, CI hosts and connected services, eight characters or longer) verbatim, then the secret shapes the CI logs mask (`action_platform.core.security.redact`). Lines are masked again by shape when they are served, so rows stored before masking are not shown raw; they leave the table with their job through the `retention_sweep`.
@@ -341,7 +342,7 @@ erDiagram
     app ||--o{ draft : "pending edits"
     organization ||--o{ plugin_option : "plugin settings"
     job {
-        string kind "sync release readiness deploy push import import_organization destroy destroy_project destroy_organization"
+        string kind "sync release readiness deploy push import import_organization destroy destroy_project destroy_scope destroy_organization"
         string status "queued running done failed"
         text payload
         text result

@@ -30,7 +30,7 @@ The check is decided when it is read, never stored with the release: a freeze th
 
 ## A scope stays held
 
-While a freeze holds a scope, the scope cannot leave it: `PUT …/scopes/{name}` with a criticality no freeze on now holds, and `DELETE …/scopes/{name}`, answer `409` (code `frozen`) for every role, and an approved [app settings](concept_approvals.md) request that would do it runs nothing. A criticality the freeze also holds, and every other scope, change as usual.
+While a freeze holds a scope, the scope cannot leave it: `PUT …/scopes/{name}` with a criticality no freeze on now holds, and `DELETE …/scopes/{name}`, answer `409` (code `frozen`) for every role, and an approved [app settings](concept_approvals.md) request that would do it runs nothing. A criticality the freeze also holds, and every other scope, change as usual. What the scope runs is not torn down either: `POST …/scopes/{name}/destroy` (since API 0.83.0) answers `409` (code `frozen`) for every role, and a `destroy_scope` job queued before the freeze began checks it again when it runs and tears nothing down.
 
 Its deploy targets stay as they are too: a target that serves a held scope, before or after the change, cannot be repointed to other scopes, edited, removed or have its overlay applied, and no new target can start serving a held scope. These routes answer `409` (code `frozen`, the freeze's `scope.freeze` detail) for every role:
 
@@ -49,7 +49,7 @@ Where the web shows a freeze, it offers the way through it, to people who may de
 - a release's readiness: a scope the freeze holds for a hotfix release links **Request approval** to the deploy page with the release and the scope picked;
 - the app Overview, **Readiness**: a freeze that is on now reads **On now**, says which scopes are held and links **Request approval** to the deploy page.
 
-The MCP `deploy` and `rollback` tools take `reason`; their `409` (code `frozen`) names the same path. The CLI's `deploy` and `rollback` (`--reason`) and the local MCP server's `deploy` and `rollback` obey the freeze too on a [linked project](use_cli.md#on-a-linked-project): they run on the platform, so a freeze refuses them and a hotfix with a reason prints `waiting for approval: <id>`. An unlinked project (not logged in, or its git remote no app on the platform) deploys locally, with no freeze.
+The MCP `deploy` and `rollback` tools take `reason`; their `409` (code `frozen`) names the same path. The CLI's `deploy` and `rollback` (`--reason`) and the local MCP server's `deploy` and `rollback` obey the freeze too on a [linked project](use_cli.md#on-a-linked-project): they run on the platform, so a freeze refuses them and a hotfix with a reason prints `waiting for approval: <id>`. `action-platform destroy` (since 0.68.0) asks the platform on a linked project, so a freeze refuses it too. An unlinked project (not logged in, or its git remote no app on the platform) deploys and tears down locally, with no freeze.
 
 ## Who manages freezes
 

@@ -22,6 +22,7 @@ from action_platform.remote.schemas import (
     ReadinessQueued,
     ReadinessRow,
     Scopes,
+    ScopeTornDown,
 )
 
 
@@ -138,6 +139,22 @@ class DeployAPI(JobsAPI):
         )
 
         return held or self.scopes(project, app, organization)
+
+    def destroy_scope(
+        self,
+        project: str,
+        app: str,
+        scope: str,
+        target: str | None = None,
+        wait: float = JOB_WAIT_SECONDS,
+    ) -> ScopeTornDown | JobQueued:
+        """What `scope` runs torn down on the platform's worker — every deploy target serving it, or `target` — followed until it ends or `wait` seconds pass. Since 0.83.0 of the API."""
+        queued = self._queue(
+            f"projects/{project}/apps/{app}/scopes/{quote(scope, safe='')}/destroy",
+            {"target": target} if target else {},
+        )
+
+        return self._followed(queued, ScopeTornDown, wait)
 
     def readiness(
         self, project: str, app: str, tag: str, organization: str | None = None

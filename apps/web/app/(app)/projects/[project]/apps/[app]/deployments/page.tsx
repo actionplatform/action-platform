@@ -1,6 +1,6 @@
 import { v1 } from "@/lib/v1";
 import { pageQuery } from "@/lib/page";
-import { DeploymentsTable, RollbackPrompts } from "@/features/deployments";
+import { DeploymentsTable, HISTORY_KINDS, RollbackPrompts } from "@/features/deployments";
 import { rollbackPairsOf, runRolloutsOf } from "@/features/deployments/load";
 import { loadApp } from "@/features/projects/load";
 
@@ -12,7 +12,7 @@ export default async function DeploymentsPage({ params, searchParams }: { params
   const { view } = loaded;
   const base = `/projects/${view.projectId}/apps/${view.appId}`;
   const [jobs, rollouts, pairs] = await Promise.all([
-    v1.jobsPage(view.registryId, "deploy,destroy", page, per).catch(() => ({ items: [], total: 0, page, per })),
+    v1.jobsPage(view.registryId, HISTORY_KINDS, page, per).catch(() => ({ items: [], total: 0, page, per })),
     runRolloutsOf(view.projectId, view.appId),
     rollbackPairsOf(view.projectId, view.appId),
   ]);

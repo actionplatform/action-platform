@@ -142,7 +142,7 @@ action-platform destroy [--target name] [--stage|--scope name] [--yes]
 
 ### On a linked project
 
-A project is **linked** when the CLI is logged in (`action-platform login`, or `AP_SERVER` + `AP_TOKEN`) and the checkout's git remote is an app on that platform. On a linked project `deploy`, `rollback` and `release` run on the platform, dry runs included, and nothing of them runs on this machine, so its [freezes](concept_freezes.md) and [approval policies](concept_approvals.md) apply:
+A project is **linked** when the CLI is logged in (`action-platform login`, or `AP_SERVER` + `AP_TOKEN`) and the checkout's git remote is an app on that platform. On a linked project `deploy`, `rollback`, `release` and `destroy` run on the platform, dry runs included, and nothing of them runs on this machine, so its permissions, [freezes](concept_freezes.md) and [approval policies](concept_approvals.md) apply:
 
 | The platform answers | The command |
 |---|---|
@@ -154,7 +154,9 @@ A project is **linked** when the CLI is logged in (`action-platform login`, or `
 
 `--reason` is what the approvers read; a hotfix release deployed during a freeze needs one. `rollback` deploys the earlier release on the platform: without a version it needs `--target` and `--scope` and takes the release the target ran there before the current one. `release` is cut from the checkout's current branch; the platform decides rc or stable from that branch, so `--rc` and `--stable` are refused. While logged in, a platform that cannot be reached refuses even before it is known whether the checkout is an app there.
 
-Since 0.67.0, the remote also counts when the token does not reach the app: when no app in the token's reach matches, the CLI asks the platform whether the remote (`owner/name`) is an app in any organization the logged-in user belongs to (`GET /api/v1/repositories/known`, which answers only `known: true|false`). If it is, `deploy`, `rollback` and `release` refuse and exit `1`, naming the server and telling you to log in with a token that reaches the app; nothing runs here. A platform that cannot answer (unreachable, `5xx`, or older than 0.67.0 and answering `404`) refuses the same way.
+Since 0.68.0, `destroy` follows the same rule. On a linked project it asks the platform to tear down what the scope runs (`POST /api/v1/projects/{id}/apps/{id}/scopes/{name}/destroy`, platform 0.83.0 or later), every target serving it or the one `--target` names, as a job on the worker recorded with who asked; the scope itself stays. It needs `--scope` (there is no default there), `project.manage` and `app.release` on the project (owner, admin or maintainer, as **Delete stacks** in the web) and a token with the `release` and `admin` scopes; a scope a [freeze](concept_freezes.md) holds refuses it (code `frozen`), and no [approval policy](concept_approvals.md) action holds it. Whether the checkout is linked is decided before the confirmation is asked, so a refusal never follows a `yes`. The same table applies: it prints `<scope> torn down on <server>` when the job ended, or how to follow it.
+
+Since 0.67.0, the remote also counts when the token does not reach the app: when no app in the token's reach matches, the CLI asks the platform whether the remote (`owner/name`) is an app in any organization the logged-in user belongs to (`GET /api/v1/repositories/known`, which answers only `known: true|false`). If it is, `deploy`, `rollback`, `release` and (since 0.68.0) `destroy` refuse and exit `1`, naming the server and telling you to log in with a token that reaches the app; nothing runs here. A platform that cannot answer (unreachable, `5xx`, or older than 0.67.0 and answering `404`) refuses the same way.
 
 | Logged in | The checkout's remote | The command |
 |---|---|---|

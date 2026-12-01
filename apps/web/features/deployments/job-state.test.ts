@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { JobRow } from "@/lib/v1";
-import { approvalOf, canRedeploy, deploymentHref, elapsed, listedStatus, releaseTag, statusOf, versionOf } from "./job-state";
+import { HISTORY_KINDS, approvalOf, canRedeploy, deploymentHref, elapsed, listedStatus, releaseTag, statusOf, typeOf, versionOf } from "./job-state";
 
 const job = (over: Partial<JobRow>): JobRow => ({ id: "j1", kind: "deploy", status: "done", attempts: 1, created_at: "2026-11-27T03:00:00Z", updated_at: "2026-11-27T03:01:00Z", ...over }) as JobRow;
 
@@ -25,7 +25,15 @@ describe("job state", () => {
     expect(canRedeploy(job({ version: "1.2.0" }), true)).toBe(true);
     expect(canRedeploy(job({ version: "1.2.0" }), false)).toBe(false);
     expect(canRedeploy(job({ kind: "destroy", version: "1.2.0" }), true)).toBe(false);
+    expect(canRedeploy(job({ kind: "destroy_scope", version: "1.2.0" }), true)).toBe(false);
     expect(canRedeploy(job({}), true)).toBe(false);
+  });
+
+  it("lists a scope torn down as a tear down", () => {
+    expect(HISTORY_KINDS).toBe("deploy,destroy,destroy_scope");
+    expect(typeOf(job({ kind: "destroy_scope" }))).toBe("Tear down");
+    expect(typeOf(job({ kind: "destroy" }))).toBe("Tear down");
+    expect(typeOf(job({}))).toBe("Deploy");
   });
 
   it("links the page and the release", () => {

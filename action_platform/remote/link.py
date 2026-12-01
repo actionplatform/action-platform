@@ -1,4 +1,4 @@
-"""A checkout linked to the hosted platform the CLI is logged in to: its git remote is an app there. A linked checkout's deploys, rollbacks and releases run on the platform, which applies its freezes and approval policies; nothing of them runs on this machine."""
+"""A checkout linked to the hosted platform the CLI is logged in to: its git remote is an app there. A linked checkout's deploys, rollbacks, releases and tear-downs run on the platform, which applies its permissions, freezes and approval policies; nothing of them runs on this machine."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from action_platform.remote.schemas import (
     DeployResult,
     JobQueued,
     ReleasePreview,
+    ScopeTornDown,
 )
 
 SHIPPED = ("verified", "success")
@@ -110,6 +111,25 @@ class Link:
                 self.app.id, level, dry_run, self.branch, component
             )
 
+    def destroy(
+        self, target: str | None, stage: str | None
+    ) -> ScopeTornDown | JobQueued:
+        """What `stage` runs torn down by the platform (since 0.68.0): every deploy target serving it, or `target`."""
+        self.names_scope(stage)
+
+        with self._handed("destroy"):
+            project, app = self._ref()
+
+            return self.remote.destroy_scope(project, app, stage, target)
+
+    def names_scope(self, stage: str | None) -> None:
+        """A tear-down on the platform names its scope: there is no default there."""
+        if not stage:
+            raise ActionPlatformError(
+                f"{self.app.name} is an app on {self.server}: name the scope to "
+                "tear down (--scope); nothing ran on this machine"
+            )
+
     def _previous(self, target: str | None, stage: str | None) -> str:
         if not target or not stage:
             raise ActionPlatformError(
@@ -117,12 +137,18 @@ class Link:
                 "return to, or the target and the scope to return to the previous one"
             )
 
+        project, app = self._ref()
+
+        return previous_release(
+            self.remote.deployments(project, app).deployments, target, stage
+        )
+
+    def _ref(self) -> tuple[str, str]:
+        """The ids of the app's project and of the app in it."""
         for project in self.remote.projects():
             for ref in project.apps:
                 if ref.registry_id == self.app.id:
-                    rows = self.remote.deployments(project.id, ref.id).deployments
-
-                    return previous_release(rows, target, stage)
+                    return project.id, ref.id
 
         raise ActionPlatformError(f"{self.app.name} has no project on {self.server}")
 
@@ -144,7 +170,7 @@ class Link:
 
 
 def linked(root: Path) -> Link | None:
-    """The link of the checkout at `root`, or None when the CLI is not logged in or its git remote is no app in any organization the login's user belongs to. Logged in, a platform that cannot say which apps it has refuses: the checkout may be one of them. An app of the user's organizations that the token does not reach refuses too (since 0.67.0): running it here would skip the platform's freezes and approvals."""
+    """The link of the checkout at `root`, or None when the CLI is not logged in or its git remote is no app in any organization the login's user belongs to. Logged in, a platform that cannot say which apps it has refuses: the checkout may be one of them. An app of the user's organizations that the token does not reach refuses too (since 0.67.0): running it here would skip the platform's permissions, freezes and approvals."""
     creds = load()
 
     if creds is None:
@@ -168,8 +194,8 @@ def linked(root: Path) -> Link | None:
     except ActionPlatformError as e:
         raise ActionPlatformError(
             f"logged in to {remote.server}, which cannot say whether this checkout is "
-            f"an app there ({e}): deploy, rollback and release go through it, so "
-            "nothing ran on this machine"
+            f"an app there ({e}): deploy, rollback, release and destroy go through "
+            "it, so nothing ran on this machine"
         ) from e
 
     match = next((a for a in apps if repo_key(a.url) == key), None)
@@ -189,8 +215,8 @@ def _unreached(remote: Remote, key: str) -> None:
     except ActionPlatformError as e:
         raise ActionPlatformError(
             f"logged in to {remote.server}, which cannot say whether {key} is an app "
-            f"in one of your organizations there ({e}): deploy, rollback and release "
-            "go through it, so nothing ran on this machine"
+            f"in one of your organizations there ({e}): deploy, rollback, release and "
+            "destroy go through it, so nothing ran on this machine"
         ) from e
 
     if known:

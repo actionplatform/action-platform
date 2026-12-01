@@ -1,4 +1,4 @@
-"""action_platform.cli.commands deploy, rollback and release on a checkout linked to a hosted platform: the platform runs them and applies its freezes and approval policies; an unlinked checkout runs them here."""
+"""action_platform.cli.commands deploy, rollback, release and destroy on a checkout linked to a hosted platform: the platform runs them and applies its freezes and approval policies; an unlinked checkout runs them here."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ class GovernedCase(PlatformCase):
             deploy=self.local_deploy,
             rollback=self.local_rollback,
             release=self.local_release,
+            destroy=self.local_destroy,
         )
         self.patch(deploy, "_tool", lambda: tool)
         self.patch(release, "project", lambda: tool)
@@ -34,6 +35,9 @@ class GovernedCase(PlatformCase):
 
     def local_rollback(self, **kwargs):
         self.local.append("rollback")
+
+    def local_destroy(self, **kwargs):
+        self.local.append("destroy")
 
     def local_release(self, **kwargs):
         self.local.append("release")
@@ -280,3 +284,132 @@ class ReleaseTest(GovernedCase):
             release.run(level="patch", dry_run=True, rc=True, component=None)
 
         self.assertEqual(self.local, [])
+
+
+class DestroyTest(GovernedCase):
+    def destroy(self, stage: str | None = "prod", target: str | None = None) -> None:
+        deploy.destroy(target=target, stage=stage, yes=True)
+
+    def test_not_logged_in_destroys_here(self):
+        self.destroy()
+
+        self.assertEqual(self.local, ["destroy"])
+        self.assertEqual(self.calls, [])
+
+    def test_logged_in_with_no_matching_app_destroys_here(self):
+        self.login()
+        self.apps = [{"id": "r9", "name": "x", "url": "https://github.com/a/x.git"}]
+
+        self.destroy()
+
+        self.assertEqual(self.local, ["destroy"])
+
+    def test_an_app_the_token_does_not_reach_refuses_and_tears_nothing_down(self):
+        self.login()
+        self.apps = []
+        self.known = {"known": True}
+
+        with self.assertRaisesRegex(ActionPlatformError, "token"):
+            self.destroy()
+
+        self.assertEqual(self.local, [])
+
+    def test_a_linked_destroy_tears_the_scope_down_on_the_platform(self):
+        self.login()
+
+        self.destroy(target="web")
+
+        self.assertEqual(self.local, [])
+        self.assertEqual(
+            self.sent("/projects/p1/apps/d1/scopes/prod/destroy"), [{"target": "web"}]
+        )
+        self.assertIn("prod torn down on " + SERVER, self.out())
+
+    def test_a_linked_destroy_without_a_target_tears_every_target_down(self):
+        self.login()
+
+        self.destroy()
+
+        self.assertEqual(self.sent("/scopes/prod/destroy"), [{}])
+
+    def test_a_linked_destroy_names_the_scope(self):
+        self.login()
+
+        with self.assertRaisesRegex(ActionPlatformError, "--scope"):
+            self.destroy(stage=None)
+
+        self.assertEqual(self.local, [])
+        self.assertEqual(self.sent("/destroy"), [])
+
+    def test_a_frozen_scope_refuses(self):
+        self.login()
+        self.mode = "frozen"
+
+        with self.assertRaisesRegex(
+            ActionPlatformError, "refused the destroy.*Weekend"
+        ):
+            self.destroy()
+
+        self.assertEqual(self.local, [])
+
+    def test_a_role_without_the_permission_is_refused(self):
+        self.login()
+        self.mode = "forbidden"
+
+        with self.assertRaisesRegex(ActionPlatformError, "lacks project.manage"):
+            self.destroy()
+
+        self.assertEqual(self.local, [])
+
+    def test_an_unreachable_platform_refuses(self):
+        self.login()
+        self.apps = ActionPlatformError(f"cannot reach {SERVER}: refused")
+
+        with self.assertRaisesRegex(ActionPlatformError, "destroy go through it"):
+            self.destroy()
+
+        self.assertEqual(self.local, [])
+
+    def test_a_platform_that_cannot_say_whether_the_app_is_known_refuses(self):
+        self.login()
+        self.apps = []
+        self.known = ActionPlatformError(f"cannot reach {SERVER}: refused")
+
+        with self.assertRaisesRegex(ActionPlatformError, SERVER):
+            self.destroy()
+
+        self.assertEqual(self.local, [])
+
+    def test_a_platform_down_during_the_destroy_refuses(self):
+        self.login()
+        self.mode = "down"
+
+        with self.assertRaisesRegex(ActionPlatformError, SERVER):
+            self.destroy()
+
+        self.assertEqual(self.local, [])
+
+    def test_a_platform_that_fails_the_destroy_ran_nothing_here(self):
+        self.login()
+        self.mode = "failed"
+
+        with self.assertRaisesRegex(ActionPlatformError, "nothing ran on this machine"):
+            self.destroy()
+
+        self.assertEqual(self.local, [])
+
+    def test_the_confirmation_comes_after_the_link_is_known(self):
+        self.login()
+        self.apps = []
+        self.known = {"known": True}
+        self.patch(deploy.typer, "confirm", lambda *a, **k: self.fail("asked"))
+
+        with self.assertRaisesRegex(ActionPlatformError, "token"):
+            deploy.destroy(target=None, stage="prod", yes=False)
+
+    def test_a_missing_scope_is_refused_before_the_confirmation(self):
+        self.login()
+        self.patch(deploy.typer, "confirm", lambda *a, **k: self.fail("asked"))
+
+        with self.assertRaisesRegex(ActionPlatformError, "--scope"):
+            deploy.destroy(target=None, stage=None, yes=False)

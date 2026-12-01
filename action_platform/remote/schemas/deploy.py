@@ -101,6 +101,11 @@ class Deployments(Open):
     error: str | None = None
 
 
+class ScopeTornDown(Open):
+    scope: str
+    target: str | None = None
+
+
 class NameMoveTarget(Open):
     target: str
     kind: str

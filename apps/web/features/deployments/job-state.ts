@@ -32,12 +32,19 @@ export function versionOf(job: JobRow): string | null {
   return rowsOf(job)[0]?.version || job.version || null;
 }
 
+export const TEAR_DOWN_KINDS = ["destroy", "destroy_scope"];
+export const HISTORY_KINDS = ["deploy", ...TEAR_DOWN_KINDS].join(",");
+
+export function tearsDown(job: JobRow): boolean {
+  return TEAR_DOWN_KINDS.includes(job.kind);
+}
+
 export function typeOf(job: JobRow): string {
-  return job.kind === "destroy" ? "Tear down" : job.dry_run ? "Preflight" : "Deploy";
+  return tearsDown(job) ? "Tear down" : job.dry_run ? "Preflight" : "Deploy";
 }
 
 export function canRedeploy(job: JobRow, canDeploy: boolean): boolean {
-  return canDeploy && job.kind !== "destroy" && !!versionOf(job);
+  return canDeploy && !tearsDown(job) && !!versionOf(job);
 }
 
 export function when(d: string | null | undefined): string {
