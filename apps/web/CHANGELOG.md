@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.74.1 — 2026-11-30
+
+### Features
+- **api:** audit org role changes, members created with a password and each import invitation and seat (#1637) (#1640)
+
+### Bug Fixes
+- **web:** stop sending the X-Powered-By header (#1653) (#1669)
+- action-platform destroy obeys the platform on a linked project (#1651) (#1652)
+- the CLI and local MCP refuse to run locally an app the token does not reach (#1635) (#1644)
+- **api:** a sync holds a merged platform.toml's targets and protection for a frozen scope until the freeze lifts (#1636) (#1643)
+
 ## v0.74.0 — 2026-11-30
 
 ### Bug Fixes
