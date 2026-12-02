@@ -55,16 +55,16 @@ LABELS = {
 }
 
 RELEASE_REFS = ("release/**",)
+RELEASE_RULES = ("creation", "update", "deletion", "non_fast_forward")
 RELEASE_BRANCHES_OPEN = (
-    "creating, pushing to and deleting release/* and hotfix/* stay open: the platform's "
-    "release creates and deletes release/* with the app's code host connection, "
-    "not the GitHub App, and people push their fixes to hotfix/*"
+    "hotfix/* stays open: people push their fixes to it and force-push them after "
+    "rewording commits"
 )
 BRANCH_DELETION_OPEN = (
-    "not enforced: the platform's release deletes release/* with the app's code host "
-    "connection, GitHub's automatic head-branch deletion and the git-flow rename fix "
+    "not enforced: GitHub's automatic head-branch deletion and the git-flow rename fix "
     "delete as a person, and a ruleset can exempt only the GitHub App; main, master "
-    "and develop keep their own deletion block"
+    "and develop keep their own deletion block, and only the GitHub App may delete "
+    "release/*"
 )
 
 BRANCH_PATTERN = (
@@ -396,6 +396,7 @@ __all__ = [
     "RELEASE_BRANCHES",
     "RELEASE_BRANCHES_OPEN",
     "RELEASE_REFS",
+    "RELEASE_RULES",
     "RULES",
     "Identity",
     "Policy",
