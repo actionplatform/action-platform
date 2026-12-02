@@ -20,6 +20,7 @@ from action_platform.core.flow.protection import (
     RELEASE_BRANCHES,
     RELEASE_BRANCHES_OPEN,
     RELEASE_REFS,
+    RELEASE_RULES,
     REQUIRED_CHECKS,
     UNAVAILABLE_PLAN,
     Identity,
@@ -116,7 +117,7 @@ class GithubProtection(BranchProtection):
                     "exclude": [],
                 }
             },
-            "rules": [{"type": "non_fast_forward"}],
+            "rules": [{"type": kind} for kind in RELEASE_RULES],
         }
 
     def names_ruleset(self, policy: Policy) -> dict[str, Any]:
@@ -387,8 +388,11 @@ class GithubProtection(BranchProtection):
                 + ", ".join(sorted(r[11:] for r in wanted - include))
             )
 
-        if "non_fast_forward" not in kinds:
-            problems.append(f"ruleset `{RELEASES_RULESET}` has no `non_fast_forward`")
+        problems.extend(
+            f"ruleset `{RELEASES_RULESET}` has no `{kind}`"
+            for kind in RELEASE_RULES
+            if kind not in kinds
+        )
 
         if actors != expected:
             problems.append(
@@ -403,9 +407,9 @@ class GithubProtection(BranchProtection):
             state.set(
                 RELEASE_BRANCHES,
                 NATIVE,
-                "force push blocked on "
+                "creating, pushing to, force-pushing and deleting "
                 + ", ".join(RELEASE_REFS)
-                + "; "
+                + " reserved for the GitHub App; "
                 + RELEASE_BRANCHES_OPEN,
             )
 

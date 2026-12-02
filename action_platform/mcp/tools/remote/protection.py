@@ -21,7 +21,7 @@ def register(mcp: Any, remote: Remote) -> None:
             Field(description="true reads the code host now instead of the last check"),
         ] = False,
     ) -> schemas.Protection:
-        """Whether the app's code host enforces git-flow: `enforce` (and whether the app or the organization default decides), and per rule — direct push, force push, deletion, pull request, required checks, branch names, Conventional Commits, release branches (force push to release/** blocked, GitHub only), branch deletion on every branch (inactive with the reason) — `native` (the host refuses it), `check` (a required CI check refuses it) or `inactive` with the reason; `drift` lists what differs from the policy."""
+        """Whether the app's code host enforces git-flow: `enforce` (and whether the app or the organization default decides), and per rule — direct push, force push, deletion, pull request, required checks, branch names, Conventional Commits, release branches (creating, pushing to, force-pushing and deleting release/** reserved for the GitHub App, GitHub only), branch deletion on every branch (inactive with the reason) — `native` (the host refuses it), `check` (a required CI check refuses it) or `inactive` with the reason; `drift` lists what differs from the policy."""
         project, app = app_in_project(remote, id)
 
         return remote.protection(project.id, app.id, refresh, org_of(project))
@@ -36,7 +36,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> schemas.Protection | schemas.ApprovalHeld:
-        """Apply the git-flow rules to the app's protected branches on the code host (needs app.configure): no direct push, force push or deletion, merges only through a pull request whose checks pass, no force push to release/** on GitHub; only the platform's own account may push release commits. Changes who can push to the repository — ask first. When the approval policy holds app settings changes, setting `enforce` changes nothing yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once approved (list_approvals, decide_approval)."""
+        """Apply the git-flow rules to the app's protected branches on the code host (needs app.configure): no direct push, force push or deletion, merges only through a pull request whose checks pass, release/** created, pushed to, force-pushed and deleted only by the platform's GitHub App on GitHub; only the platform's own account may push release commits. Changes who can push to the repository — ask first. When the approval policy holds app settings changes, setting `enforce` changes nothing yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once approved (list_approvals, decide_approval)."""
         project, app = app_in_project(remote, id)
         organization = org_of(project)
 
