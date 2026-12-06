@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.89.0 — 2026-12-06
+
+### Features
+- **access:** set repository settings across the organization (#1694) (#1706)
+
 ## v0.88.0 — 2026-12-06
 
 ### Refactoring
