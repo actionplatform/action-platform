@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.75.0 — 2026-12-06
+
+### Features
+- **access:** set repository settings across the organization (#1694) (#1706)
+
+### Refactoring
+- **access:** host-neutral repository settings and branch protection (#1702) (#1703)
+
 ## v0.74.2 — 2026-12-01
 
 ### Bug Fixes
