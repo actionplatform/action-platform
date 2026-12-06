@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.69.0 — 2026-12-06
+
+### Features
+- **api:** reserve creating, updating and deleting release/** for the GitHub App (#1683) (#1691)
+- **api:** write branches, tags and merges on GitHub as the GitHub App (#1688) (#1689)
+- **protection:** block force pushes on release branches and report release and deletion rules (#1677) (#1682)
+- **api:** enforce git-flow protection by default (#1679) (#1680)
+
+### Bug Fixes
+- **api:** build OAuth callbacks only from the public URL (#1675)
+
+### Refactoring
+- **access:** host-neutral repository settings and branch protection (#1702) (#1703)
+
+### Chores
+- **api:** require action-platform 0.68.0 (#1671) (#1672)
+
 ## v0.68.0 — 2026-11-30
 
 ### Bug Fixes
