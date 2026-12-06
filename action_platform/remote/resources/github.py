@@ -5,6 +5,7 @@ from __future__ import annotations
 from action_platform.providers.access.github.models import (
     BranchProtection,
     OrgSettings,
+    RepoSettingsChange,
     RepoSettingsPlan,
 )
 from action_platform.remote.resources.base import (
@@ -72,6 +73,30 @@ class GithubAPI(Resource):
         return _or_held(
             RepoSettingsPlan,
             self._call("PUT", "access/repo-settings", body, organization),
+        )
+
+    def repo_settings_default(
+        self, organization: str | None = None
+    ) -> RepoSettingsChange:
+        return _as(
+            RepoSettingsChange,
+            self._call("GET", "access/repo-settings/default", None, organization),
+        )
+
+    def set_repo_settings_default(
+        self,
+        delete_branch_on_merge: bool | None = None,
+        allow_auto_merge: bool | None = None,
+        organization: str | None = None,
+    ) -> RepoSettingsChange:
+        body = {
+            "delete_branch_on_merge": delete_branch_on_merge,
+            "allow_auto_merge": allow_auto_merge,
+        }
+
+        return _as(
+            RepoSettingsChange,
+            self._call("PUT", "access/repo-settings/default", body, organization),
         )
 
     def github_branch_protection(

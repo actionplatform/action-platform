@@ -28,6 +28,7 @@ from app.core.errors import Forbidden, Invalid
 from app.repositories.organization import OrganizationRepository
 from app.services.integrations.plugins.options import DbOptions
 from app.services.organization import OrganizationDirectory as Members
+from app.services.service_access.defaults import RepoDefaults
 from app.services.service_access.github import KIND as GITHUB, GitHubConnection
 from app.services.service_access.hosts import ChecksRepositories, checks_for
 
@@ -203,6 +204,14 @@ class ServiceAccess:
         plan.host = host or GITHUB
 
         return plan
+
+    def repo_default(self) -> RepoSettingsChange:
+        return RepoDefaults(self.database, self.sealer, self.organization_id).get()
+
+    def set_repo_default(self, change: RepoSettingsChange) -> RepoSettingsChange:
+        return RepoDefaults(self.database, self.sealer, self.organization_id).set(
+            change, self.caller_id
+        )
 
     def github_branch_protection(self, repo: str | None = None) -> BranchProtection:
         return self.branch_protection(repo, GITHUB)

@@ -3615,6 +3615,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/access/repo-settings/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["repo_settings_default_api_v1_access_repo_settings_default_get"];
+        put: operations["set_repo_settings_default_api_v1_access_repo_settings_default_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/access/github/branch-protection": {
         parameters: {
             query?: never;
@@ -6631,6 +6647,10 @@ export interface components {
             secret_scanning_push_protection?: string | null;
             dependabot_alerts?: boolean | null;
             dependabot_security_updates?: string | null;
+        };
+        RepoSettingsChange: {
+            delete_branch_on_merge?: boolean | null;
+            allow_auto_merge?: boolean | null;
         };
         RepoSettingsDiff: {
             repo: string;
@@ -16041,6 +16061,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApprovalHeld"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    repo_settings_default_api_v1_access_repo_settings_default_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepoSettingsChange"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_repo_settings_default_api_v1_access_repo_settings_default_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepoSettingsChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepoSettingsChange"];
                 };
             };
             422: {

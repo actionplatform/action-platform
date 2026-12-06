@@ -27,6 +27,7 @@ from app.services.access.job_dispatcher import JobDispatcher
 from app.services.app_brief import ContextPrompt
 from app.services.projects.move import AppMover
 from app.services.protection import queue_apply
+from app.services.service_access.defaults import RepoDefaults
 from app.services.workspace.app_context import AppContext
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
@@ -43,6 +44,7 @@ def add_app(
     protection: ProtectionDep,
     queue: QueueDep,
     db: DbDep,
+    request: Request,
 ) -> schemas.AppAdded:
     project = project_of(
         writes, caller, org, project_id, "project.manage", narrowed=False
@@ -52,6 +54,8 @@ def add_app(
 
     if protection.enforced(org.id, app):
         queue_apply(queue, org.id, app.id, app.registry_id)
+
+    RepoDefaults(request.app.state.db, request.app.state.sealer, org.id).apply(body.url)
 
     return schemas.AppAdded(
         id=app.id,

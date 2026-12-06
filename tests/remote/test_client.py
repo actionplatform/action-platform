@@ -945,6 +945,26 @@ class RemoteClientTest(TempCase):
 
         self.assertEqual(held.approval, "ap1")
 
+    def test_the_default_repository_settings_are_read_and_replaced(self):
+        remote = client.Remote("https://p.example", "tok")
+        self.answer = {"delete_branch_on_merge": True, "allow_auto_merge": None}
+
+        found = remote.repo_settings_default(organization="acme")
+
+        self.assertTrue(found.delete_branch_on_merge)
+        self.assertEqual(self.seen["method"], "GET")
+        self.assertEqual(
+            self.seen["url"], "https://p.example/api/v1/access/repo-settings/default"
+        )
+
+        remote.set_repo_settings_default(delete_branch_on_merge=True)
+
+        self.assertEqual(self.seen["method"], "PUT")
+        self.assertEqual(
+            self.seen["body"],
+            {"delete_branch_on_merge": True, "allow_auto_merge": None},
+        )
+
     def test_github_checks_reach_the_access_routes(self):
         remote = client.Remote("https://p.example", "tok")
         self.answer = {"org": "acme", "repos": []}

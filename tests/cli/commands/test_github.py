@@ -44,6 +44,25 @@ class Checks:
             repo,
         )
 
+    def repo_settings_default(self, organization=None):
+        from action_platform.providers.access.github import RepoSettingsChange
+
+        self.calls.append(("default", organization))
+
+        return RepoSettingsChange(delete_branch_on_merge=True)
+
+    def set_repo_settings_default(
+        self, delete_branch_on_merge=None, allow_auto_merge=None, organization=None
+    ):
+        from action_platform.providers.access.github import RepoSettingsChange
+
+        self.calls.append(("set-default", delete_branch_on_merge, allow_auto_merge))
+
+        return RepoSettingsChange(
+            delete_branch_on_merge=delete_branch_on_merge,
+            allow_auto_merge=allow_auto_merge,
+        )
+
     def repo_settings(self, repo=None, organization=None, host=None):
         self.calls.append(("repo-settings", repo, organization, host))
 
@@ -88,3 +107,17 @@ class GitHubCommandsTest(TempCase):
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertEqual(json.loads(result.output)["repos"][0]["repo"], "api")
         self.assertEqual(checks.calls, [("set", True, None, "api", False, None)])
+
+    def test_the_default_is_read_and_replaced(self):
+        checks = Checks(Org(FakeGitHub(), "acme"))
+        self.patch(client.Remote, "from_credentials", classmethod(lambda cls: checks))
+        runner = CliRunner()
+
+        read = runner.invoke(github.app, ["default"])
+        replaced = runner.invoke(github.app, ["set-default", "--no-auto-merge"])
+
+        self.assertEqual(json.loads(read.output)["delete_branch_on_merge"], True)
+        self.assertEqual(json.loads(replaced.output)["allow_auto_merge"], False)
+        self.assertEqual(
+            checks.calls, [("default", None), ("set-default", None, False)]
+        )

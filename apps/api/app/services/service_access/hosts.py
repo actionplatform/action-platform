@@ -37,6 +37,11 @@ class ChecksRepositories(Protocol):
     ) -> RepoSettingsPlan:
         """Write `change`; a repository the host refuses is reported, the others still change."""
 
+    def set_repo_settings_in(
+        self, change: RepoSettingsChange, owner: str, repo: str
+    ) -> RepoSettingsPlan:
+        """Write `change` on `repo` when `owner` is the organization the connection manages; otherwise nothing, and an empty plan."""
+
 
 CHECKS: dict[str, type[GitHubConnection]] = {GITHUB: GitHubConnection}
 

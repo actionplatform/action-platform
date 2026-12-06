@@ -71,3 +71,29 @@ def set_repo_settings(
             delete_branch_on_merge, allow_auto_merge, repo, apply, organization, host
         )
     )
+
+
+@app.command("default")
+def repo_settings_default(organization: str | None = Organization) -> None:
+    """The settings written on a repository when its app is added or imported."""
+    _print(Remote.from_credentials().repo_settings_default(organization))
+
+
+@app.command("set-default")
+def set_repo_settings_default(
+    delete_branch_on_merge: bool | None = typer.Option(
+        None,
+        "--delete-branch-on-merge/--keep-branch-on-merge",
+        help="Delete a pull request's head branch when it merges",
+    ),
+    allow_auto_merge: bool | None = typer.Option(
+        None, "--allow-auto-merge/--no-auto-merge", help="Allow auto-merge"
+    ),
+    organization: str | None = Organization,
+) -> None:
+    """Replace the default: a setting left out stops being written."""
+    _print(
+        Remote.from_credentials().set_repo_settings_default(
+            delete_branch_on_merge, allow_auto_merge, organization
+        )
+    )

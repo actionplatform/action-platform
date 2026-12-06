@@ -236,6 +236,29 @@ def set_repo_settings(
     return service.set_repo_settings(change, body.repo, body.host)
 
 
+@router.get("/repo-settings/default")
+def repo_settings_default(
+    request: Request,
+    org: OrgDep,
+    caller: CallerDep,
+    directory: OrganizationDirectoryDep,
+) -> schemas.RepoSettingsChange:
+    """The repository settings written on a repository when its app joins the platform; a setting not named is left as the host has it. Needs org.manage."""
+    return _service(request, org, caller, directory).repo_default()
+
+
+@router.put("/repo-settings/default")
+def set_repo_settings_default(
+    body: schemas.RepoSettingsChange,
+    request: Request,
+    org: OrgDep,
+    caller: CallerDep,
+    directory: OrganizationDirectoryDep,
+) -> schemas.RepoSettingsChange:
+    """Replace the default: a setting left out stops being written. It changes nothing on the repositories that exist (that is `PUT access/repo-settings`); it is written on a repository when its app is added or imported, and recorded in the audit trail. Needs org.manage."""
+    return _service(request, org, caller, directory).set_repo_default(body)
+
+
 @router.get("/github/branch-protection", deprecated=True)
 def github_branch_protection(
     request: Request,
