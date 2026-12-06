@@ -1606,6 +1606,8 @@ CONCERNS = {
         "branch_protection",
         "repo_settings",
         "set_repo_settings",
+        "repo_settings_default",
+        "set_repo_settings_default",
         "github_branch_protection",
         "github_repo_settings",
     },

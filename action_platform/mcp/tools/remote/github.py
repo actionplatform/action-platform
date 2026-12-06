@@ -12,6 +12,7 @@ from action_platform.mcp.tools.remote.common import OrgId
 from action_platform.providers.access.github.models import (
     BranchProtection,
     OrgSettings,
+    RepoSettingsChange,
     RepoSettingsPlan,
 )
 from action_platform.remote.client import Remote
@@ -66,6 +67,27 @@ def register(mcp: Any, remote: Remote) -> None:
             apply,
             organization=organization,
             host=host,
+        )
+
+    @tool(mcp, annotations=READ_ONLY)
+    def repo_settings_default(organization: OrgId = None) -> RepoSettingsChange:
+        """The repository settings the organization writes on a repository when its app is added or imported; a setting that is null is left as the host has it. Needs org.manage."""
+        return remote.repo_settings_default(organization=organization)
+
+    @tool(mcp, annotations=REACHES_OUT)
+    def set_repo_settings_default(
+        delete_branch_on_merge: Annotated[
+            bool | None,
+            Field(description="Delete a pull request's head branch when it merges"),
+        ] = None,
+        allow_auto_merge: Annotated[
+            bool | None, Field(description="Allow auto-merge on pull requests")
+        ] = None,
+        organization: OrgId = None,
+    ) -> RepoSettingsChange:
+        """Replace the organization's default repository settings: a setting left out stops being written. It changes no repository that exists (set_repo_settings does); it is written on a repository when its app is added or imported, and recorded in the audit trail. Needs org.manage."""
+        return remote.set_repo_settings_default(
+            delete_branch_on_merge, allow_auto_merge, organization=organization
         )
 
     @tool(mcp, annotations=READ_ONLY)

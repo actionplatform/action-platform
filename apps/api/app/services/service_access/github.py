@@ -68,6 +68,16 @@ class GitHubConnection:
     ) -> RepoSettingsPlan:
         return self.checks().set_repo_settings(change, repo)
 
+    def set_repo_settings_in(
+        self, change: RepoSettingsChange, owner: str, repo: str
+    ) -> RepoSettingsPlan:
+        checks = self.checks()
+
+        if checks.org.lower() != owner.lower():
+            return RepoSettingsPlan(org=checks.org)
+
+        return checks.set_repo_settings(change, repo)
+
     def _resolve(self) -> tuple[str, str, str, str | None] | None:
         with self.database.session() as s:
             reads = FreshCredentials(s, self.sealer)

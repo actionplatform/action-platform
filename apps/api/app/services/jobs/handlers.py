@@ -118,6 +118,7 @@ from app.services.releases import (
 from app.services.scopes import ScopesService
 from app.services.security import PushScan, SecurityFix, SecurityScan, SecuritySweep
 from app.services.security.sweep import scan_payload
+from app.services.service_access.defaults import RepoDefaults
 from app.services.workspace import git_auth as auth
 from app.services.workspace.app_context import AppContext
 from app.services.workspace.host import host_refs
@@ -1548,6 +1549,7 @@ class JobHandlers:
             raise
 
         self._protect(payload["organization_id"], added)
+        self._repo_defaults(payload["organization_id"], added)
         self._imported(
             payload,
             outcome="succeeded",
@@ -1569,6 +1571,17 @@ class JobHandlers:
                 )
         except Exception:
             log.warning("recording the import's audit event", exc_info=True)
+
+    def _repo_defaults(self, organization_id: str, apps: list[tuple[str, str]]) -> None:
+        try:
+            defaults = RepoDefaults(self.database, self.sealer, organization_id)
+
+            for _, registry_id in apps:
+                defaults.apply(self.registry.get(registry_id).url)
+        except Exception:
+            log.warning(
+                "default repository settings of the imported apps", exc_info=True
+            )
 
     def _protect(self, organization_id: str, apps: list[tuple[str, str]]) -> None:
         try:

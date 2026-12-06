@@ -25,6 +25,7 @@ class AuditKind(StrEnum):
     TEAM_MEMBER_REMOVED = "team.member_removed"
     TEAM_MEMBER_ROLE_CHANGED = "team.member_role_changed"
     PROTECTION_DEFAULT_CHANGED = "protection.default_changed"
+    REPO_SETTINGS_DEFAULT_CHANGED = "repo_settings.default_changed"
     APPROVAL_EXECUTED = "approval.executed"
 
 

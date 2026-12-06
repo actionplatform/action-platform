@@ -122,6 +122,7 @@ flowchart LR
 
 - `PUT access/repo-settings` (`set_repo_settings`) turns `delete_branch_on_merge` and `allow_auto_merge` on or off across the organization's repositories. It is a dry run until `apply` is true; the dry run lists each repository's value now and after.
 - When `repo_settings` is on and `apply` is true, nothing changes: the call answers `202` with `approval`. The request has no project, so the organization's owners and admins resolve as approvers. Its `snapshot` keeps the `host`, the `org`, the values set and each repository with `before` and `after`.
+- The organization's default (`PUT access/repo-settings/default`) is not held: it changes no repository, only what is written on an app's repository when the app is added or imported.
 - On the last approval an `approval_run` job writes the repositories listed; one the host refuses is reported in the outcome and the rest still change. A repository that already matches is left out, archived ones are skipped.
 
 ## A settings change that waits
