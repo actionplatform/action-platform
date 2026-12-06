@@ -123,12 +123,12 @@ class Platform:
 
         return Removed(removed=["orders"])
 
-    def github_branch_protection(self, repo=None, organization=None):
+    def branch_protection(self, repo=None, organization=None, host=None):
         self.calls.append(("branch-protection", repo))
 
         return Job(id="x", kind="k", status="s")
 
-    def github_repo_settings(self, repo=None, organization=None):
+    def repo_settings(self, repo=None, organization=None, host=None):
         self.calls.append(("repo-settings", repo))
 
         return Job(id="x", kind="k", status="s")

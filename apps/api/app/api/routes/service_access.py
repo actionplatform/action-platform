@@ -1,4 +1,4 @@
-"""Access on the organization's services — GitHub, built in, and those the bundled plugins own — who, audit, sync, grant, revoke, offboard, and the read-only GitHub checks, for the caller's organization; every route needs `org.manage`, every change is a dry run unless `apply`."""
+"""Access on the organization's services — GitHub, built in, and those the bundled plugins own — who, audit, sync, grant, revoke, offboard, and the read-only branch protection and repository settings checks, for the caller's organization; every route needs `org.manage`, every change is a dry run unless `apply`."""
 
 from fastapi import APIRouter, Request
 
@@ -178,7 +178,31 @@ def offboard(
     return _service(request, org, caller, repo).offboard(body)
 
 
-@router.get("/github/branch-protection")
+@router.get("/branch-protection")
+def branch_protection(
+    request: Request,
+    org: OrgDep,
+    caller: CallerDep,
+    directory: OrganizationDirectoryDep,
+    repo: str | None = None,
+    host: str | None = None,
+) -> schemas.BranchProtection:
+    return _service(request, org, caller, directory).branch_protection(repo, host)
+
+
+@router.get("/repo-settings")
+def repo_settings(
+    request: Request,
+    org: OrgDep,
+    caller: CallerDep,
+    directory: OrganizationDirectoryDep,
+    repo: str | None = None,
+    host: str | None = None,
+) -> schemas.OrgSettings:
+    return _service(request, org, caller, directory).repo_settings(repo, host)
+
+
+@router.get("/github/branch-protection", deprecated=True)
 def github_branch_protection(
     request: Request,
     org: OrgDep,
@@ -189,7 +213,7 @@ def github_branch_protection(
     return _service(request, org, caller, directory).github_branch_protection(repo)
 
 
-@router.get("/github/repo-settings")
+@router.get("/github/repo-settings", deprecated=True)
 def github_repo_settings(
     request: Request,
     org: OrgDep,

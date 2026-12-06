@@ -162,6 +162,60 @@ class GitHubAccessTest(GateCase):
         )
         self.assertEqual(self.github.writes(), [])
 
+    def test_the_neutral_checks_answer_like_the_github_ones(self):
+        self.connect()
+
+        for path in ("repo-settings", "branch-protection"):
+            with self.subTest(path=path):
+                neutral = self.client.get(
+                    f"/api/v1/access/{path}?repo=api", headers=self.h()
+                )
+                named = self.client.get(
+                    f"/api/v1/access/github/{path}?repo=api", headers=self.h()
+                )
+
+                self.assertEqual(neutral.status_code, 200, neutral.text)
+                self.assertEqual(neutral.json(), named.json())
+
+        explicit = self.client.get(
+            "/api/v1/access/repo-settings?host=github", headers=self.h()
+        )
+
+        self.assertEqual(explicit.json()["org"], "acme")
+
+    def test_a_host_without_the_checks_names_the_hosts_that_have_them(self):
+        self.connect()
+
+        for path in ("repo-settings", "branch-protection"):
+            with self.subTest(path=path):
+                answer = self.client.get(
+                    f"/api/v1/access/{path}?host=gitlab", headers=self.h()
+                )
+
+                self.assertEqual(answer.status_code, 400)
+                self.assertIn("gitlab: ", answer.json()["detail"])
+                self.assertIn("not available for this host", answer.json()["detail"])
+                self.assertIn("supported: github", answer.json()["detail"])
+
+    def test_an_organization_connected_only_to_gitlab_is_told_so(self):
+        answer = self.client.post(
+            "/api/v1/hosts",
+            json={
+                "kind": "gitlab",
+                "token": "glpat-x",
+                "username": "ana",
+                "default_owner": "acme",
+            },
+            headers=self.h(),
+        )
+        self.assertEqual(answer.status_code, 201, answer.text)
+
+        checks = self.client.get("/api/v1/access/repo-settings", headers=self.h())
+
+        self.assertEqual(checks.status_code, 400)
+        self.assertIn("gitlab: ", checks.json()["detail"])
+        self.assertEqual(self.github.writes(), [])
+
     def test_the_checks_without_a_connection_say_to_connect(self):
         answer = self.client.get(
             "/api/v1/access/github/repo-settings", headers=self.h()
@@ -174,10 +228,15 @@ class GitHubAccessTest(GateCase):
         self.connect()
         token = self.token("read,write,release")
 
-        for path in ("branch-protection", "repo-settings"):
+        for path in (
+            "branch-protection",
+            "repo-settings",
+            "github/branch-protection",
+            "github/repo-settings",
+        ):
             with self.subTest(path=path):
                 answer = self.client.get(
-                    f"/api/v1/access/github/{path}", headers=self.h(token)
+                    f"/api/v1/access/{path}", headers=self.h(token)
                 )
 
                 self.assertEqual(answer.status_code, 403)

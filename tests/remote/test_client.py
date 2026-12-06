@@ -893,6 +893,26 @@ class RemoteClientTest(TempCase):
             self.seen["url"], "https://p.example/api/v1/projects/-/apps/p1/cloud"
         )
 
+    def test_the_host_checks_reach_the_neutral_access_routes(self):
+        remote = client.Remote("https://p.example", "tok")
+        self.answer = {"org": "acme", "repos": []}
+
+        protection = remote.branch_protection("api", organization="acme", host="gitlab")
+
+        self.assertEqual(protection.org, "acme")
+        self.assertEqual(
+            self.seen["url"],
+            "https://p.example/api/v1/access/branch-protection?repo=api&host=gitlab",
+        )
+        self.assertEqual(self.seen["organization"], "acme")
+
+        settings = remote.repo_settings()
+
+        self.assertEqual(settings.repos, [])
+        self.assertEqual(
+            self.seen["url"], "https://p.example/api/v1/access/repo-settings"
+        )
+
     def test_github_checks_reach_the_access_routes(self):
         remote = client.Remote("https://p.example", "tok")
         self.answer = {"org": "acme", "repos": []}

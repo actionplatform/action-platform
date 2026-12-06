@@ -16,13 +16,13 @@ class Checks:
         self.org = org
         self.calls: list[tuple] = []
 
-    def github_branch_protection(self, repo=None, organization=None):
-        self.calls.append(("branch-protection", repo, organization))
+    def branch_protection(self, repo=None, organization=None, host=None):
+        self.calls.append(("branch-protection", repo, organization, host))
 
         return self.org.branch_protection(repo)
 
-    def github_repo_settings(self, repo=None, organization=None):
-        self.calls.append(("repo-settings", repo, organization))
+    def repo_settings(self, repo=None, organization=None, host=None):
+        self.calls.append(("repo-settings", repo, organization, host))
 
         return self.org.repo_settings(repo)
 
@@ -46,5 +46,8 @@ class GitHubCommandsTest(TempCase):
         )
         self.assertEqual(
             checks.calls,
-            [("branch-protection", "api", None), ("repo-settings", None, "acme")],
+            [
+                ("branch-protection", "api", None, None),
+                ("repo-settings", None, "acme", None),
+            ],
         )
