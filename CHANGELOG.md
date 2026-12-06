@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.71.0 — 2026-12-06
+
+### Features
+- **access:** default repository settings for the organization (#1694) (#1711)
+
 ## v0.70.0 — 2026-12-06
 
 ### Features
