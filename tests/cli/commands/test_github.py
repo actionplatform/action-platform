@@ -21,6 +21,29 @@ class Checks:
 
         return self.org.branch_protection(repo)
 
+    def set_repo_settings(
+        self,
+        delete_branch_on_merge=None,
+        allow_auto_merge=None,
+        repo=None,
+        apply=False,
+        organization=None,
+        host=None,
+    ):
+        from action_platform.providers.access.github import RepoSettingsChange
+
+        self.calls.append(
+            ("set", delete_branch_on_merge, allow_auto_merge, repo, apply, host)
+        )
+
+        return self.org.plan_repo_settings(
+            RepoSettingsChange(
+                delete_branch_on_merge=delete_branch_on_merge,
+                allow_auto_merge=allow_auto_merge,
+            ),
+            repo,
+        )
+
     def repo_settings(self, repo=None, organization=None, host=None):
         self.calls.append(("repo-settings", repo, organization, host))
 
@@ -51,3 +74,17 @@ class GitHubCommandsTest(TempCase):
                 ("repo-settings", None, "acme", None),
             ],
         )
+
+    def test_set_is_a_dry_run_until_applied(self):
+        fake = FakeGitHub()
+        fake.repo("api")
+        checks = Checks(Org(fake, "acme"))
+        self.patch(client.Remote, "from_credentials", classmethod(lambda cls: checks))
+
+        result = CliRunner().invoke(
+            github.app, ["set", "--delete-branch-on-merge", "--repo", "api"]
+        )
+
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(json.loads(result.output)["repos"][0]["repo"], "api")
+        self.assertEqual(checks.calls, [("set", True, None, "api", False, None)])

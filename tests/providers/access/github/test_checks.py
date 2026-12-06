@@ -204,3 +204,59 @@ class Settings(unittest.TestCase):
         self.assertEqual(
             [r.repo for r in self.org.repo_settings("site").repos], ["site"]
         )
+
+
+class ChangeSettings(unittest.TestCase):
+    def setUp(self):
+        from action_platform.providers.access.github import RepoSettingsChange
+
+        self.github = FakeGitHub()
+        self.github.repo("api")
+        self.github.repo("web", delete_branch_on_merge=True)
+        self.github.repo("old", archived=True)
+        self.org = Org(self.github, "acme")
+        self.change = RepoSettingsChange(delete_branch_on_merge=True)
+
+    def test_the_plan_lists_what_differs_and_reads_only(self):
+        plan = self.org.plan_repo_settings(self.change)
+
+        self.assertEqual([r.repo for r in plan.repos], ["api"])
+        self.assertEqual(plan.repos[0].before, {"delete_branch_on_merge": False})
+        self.assertEqual(plan.repos[0].after, {"delete_branch_on_merge": True})
+        self.assertEqual(plan.skipped, {"old": "archived"})
+        self.assertFalse(plan.apply)
+        self.assertEqual(self.github.writes(), [])
+
+    def test_setting_writes_only_what_differs(self):
+        plan = self.org.set_repo_settings(self.change)
+
+        self.assertTrue(plan.apply)
+        self.assertTrue(plan.applied)
+        self.assertEqual(
+            self.github.writes(),
+            [("PATCH", "repos/acme/api", {"delete_branch_on_merge": True})],
+        )
+        self.assertTrue(self.github.documents["api"]["delete_branch_on_merge"])
+        self.assertEqual(self.org.plan_repo_settings(self.change).repos, [])
+
+    def test_a_refusal_is_reported_per_repository(self):
+        self.github.denied.add("api")
+
+        plan = self.org.set_repo_settings(self.change)
+
+        self.assertFalse(plan.applied)
+        self.assertIn("403", plan.errors["api"])
+
+    def test_a_field_left_out_is_not_touched(self):
+        from action_platform.providers.access.github import RepoSettingsChange
+
+        plan = self.org.set_repo_settings(RepoSettingsChange(allow_auto_merge=True))
+
+        self.assertEqual({r.repo for r in plan.repos}, {"api", "web"})
+        self.assertFalse(self.github.documents["api"]["delete_branch_on_merge"])
+        self.assertTrue(self.github.documents["api"]["allow_auto_merge"])
+
+    def test_one_repository_only(self):
+        plan = self.org.plan_repo_settings(self.change, "api")
+
+        self.assertEqual([r.repo for r in plan.repos], ["api"])

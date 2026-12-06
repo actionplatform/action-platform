@@ -77,7 +77,7 @@ export function ApprovalDetail({ approval, now = Date.now() }: { approval: Appro
         {deploy && <DeployPanels snap={snap} />}
         {approval.kind === "release" && <ReleasePanel approval={approval} />}
         {approval.kind === "merge" && <MergePanel approval={approval} />}
-        {(approval.kind === "team_membership" || approval.kind === "app_settings") && <ChangePanel approval={approval} />}
+        {(approval.kind === "team_membership" || approval.kind === "app_settings" || approval.kind === "repo_settings") && <ChangePanel approval={approval} />}
         {outcome && (
           <Panel aria-labelledby="approval-outcome">
             <PanelHeader title={<span id="approval-outcome">Outcome</span>} aside={<Badge tone={outcome.tone}>{outcome.label}</Badge>} />

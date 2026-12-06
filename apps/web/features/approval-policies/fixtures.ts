@@ -9,6 +9,7 @@ const CATALOG: [ApprovalPolicyAction["action"], ApprovalPolicyAction["kind"], st
   ["merge", "merge", "Merge to the default branch", true, 48],
   ["team_membership", "team_membership", "Team membership changes", true, 168],
   ["app_settings", "app_settings", "App settings changes", true, 168],
+  ["repo_settings", "repo_settings", "Repository settings changes", true, 168],
 ];
 
 export function policyOf(over: Partial<ApprovalPolicies> = {}, enabled: string[] = ["deploy_critical"]): ApprovalPolicies {

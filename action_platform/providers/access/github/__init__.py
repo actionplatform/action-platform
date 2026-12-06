@@ -7,6 +7,9 @@ from action_platform.providers.access.github.models import (
     OrgSettings,
     RepoProtection,
     RepoSettings,
+    RepoSettingsChange,
+    RepoSettingsDiff,
+    RepoSettingsPlan,
 )
 from action_platform.providers.access.github.provider import (
     PERMISSIONS,
@@ -24,5 +27,8 @@ __all__ = [
     "OrgSettings",
     "RepoProtection",
     "RepoSettings",
+    "RepoSettingsChange",
+    "RepoSettingsDiff",
+    "RepoSettingsPlan",
     "client",
 ]

@@ -3,7 +3,12 @@
 from pydantic import BaseModel, Field
 
 from action_platform.core.service_access.models import Audit, Plan, Who
-from action_platform.providers.access.github import BranchProtection, OrgSettings
+from action_platform.providers.access.github import (
+    BranchProtection,
+    OrgSettings,
+    RepoSettingsChange,
+    RepoSettingsPlan,
+)
 
 __all__ = [
     "Audit",
@@ -14,6 +19,9 @@ __all__ = [
     "OrgSettings",
     "PersonGrant",
     "Plan",
+    "RepoSettingsChange",
+    "RepoSettingsPlan",
+    "RepoSettingsRequest",
     "RevokeRequest",
     "SyncRequest",
     "Who",
@@ -64,3 +72,16 @@ class OffboardRequest(BaseModel):
     person: str
     apply: bool = False
     remove_from_platform: bool = False
+
+
+class RepoSettingsRequest(RepoSettingsChange):
+    repo: str | None = Field(
+        None, description="Only this repository; every repository if empty"
+    )
+    host: str | None = Field(
+        None,
+        description="Code host kind; the organization's connected host if empty",
+    )
+    apply: bool = Field(
+        False, description="false only shows what would change (a dry run)"
+    )

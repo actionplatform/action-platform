@@ -50,3 +50,39 @@ class RepoSettings(BaseModel):
 class OrgSettings(BaseModel):
     org: str
     repos: list[RepoSettings]
+
+
+class RepoSettingsChange(BaseModel):
+    """The repository settings a change sets; a field left out is not touched."""
+
+    delete_branch_on_merge: bool | None = None
+    allow_auto_merge: bool | None = None
+
+    def fields(self) -> dict[str, bool]:
+        return {k: v for k, v in self.model_dump().items() if v is not None}
+
+
+class RepoSettingsDiff(BaseModel):
+    repo: str
+    before: dict[str, bool | None]
+    after: dict[str, bool]
+
+
+class RepoSettingsPlan(BaseModel):
+    org: str
+    host: str = "github"
+    apply: bool = False
+    applied: bool = False
+    held: bool = False
+    repos: list[RepoSettingsDiff] = Field(
+        default_factory=list,
+        description="Each repository the change would modify, with the values it has now and the ones it would get; repositories that already match are left out",
+    )
+    skipped: dict[str, str] = Field(
+        default_factory=dict,
+        description="Repositories the change leaves alone, with why (archived)",
+    )
+    errors: dict[str, str] = Field(
+        default_factory=dict,
+        description="Repositories the host refused, with its answer; a rule of the repository can refuse a setting",
+    )

@@ -9,6 +9,8 @@ from action_platform.providers.access.github import (
     GitHubProvider,
     Org,
     OrgSettings,
+    RepoSettingsChange,
+    RepoSettingsPlan,
     client,
 )
 from app.core.auth.crypto import Sealer
@@ -55,6 +57,16 @@ class GitHubConnection:
 
     def repo_settings(self, repo: str | None = None) -> OrgSettings:
         return self.checks().repo_settings(repo)
+
+    def plan_repo_settings(
+        self, change: RepoSettingsChange, repo: str | None = None
+    ) -> RepoSettingsPlan:
+        return self.checks().plan_repo_settings(change, repo)
+
+    def set_repo_settings(
+        self, change: RepoSettingsChange, repo: str | None = None
+    ) -> RepoSettingsPlan:
+        return self.checks().set_repo_settings(change, repo)
 
     def _resolve(self) -> tuple[str, str, str, str | None] | None:
         with self.database.session() as s:

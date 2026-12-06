@@ -25,6 +25,7 @@ const KIND: Record<ApprovalRow["kind"], { label: string; effect: string }> = {
   merge: { label: "Merge", effect: "On approval the pull request is merged into the default branch." },
   team_membership: { label: "Team membership", effect: "On approval the team membership changes." },
   app_settings: { label: "App settings", effect: "On approval the app settings change." },
+  repo_settings: { label: "Repository settings", effect: "On approval the repository settings change on the code host." },
 };
 
 const ROLE_RULE: Record<string, string> = { maintainer: "Maintainer", deployer: "Deployer", developer: "Developer" };
@@ -256,6 +257,7 @@ const CHANGE: Record<string, string> = {
   "target.update": "Change a deploy target",
   "target.remove": "Remove a deploy target",
   "protection.set": "Set branch protection",
+  "repo_settings.set": "Change repository settings",
 };
 
 export function changeLabel(change: string | null): string {
@@ -303,6 +305,15 @@ export function changeOf(raw: Record<string, unknown> | null | undefined): Chang
   }
   if (change?.startsWith("team.")) {
     return { change, label, subject: [...subject("Member", named(s.member)), ...subject("Team", named(s.team))], rows: [row("Team role", text(s.before), text(s.after))] };
+  }
+  if (change === "repo_settings.set") {
+    const rows = list(s.repos).flatMap((entry) => {
+      const r = record(entry);
+      const after = record(r?.after) ?? {};
+      const before = record(r?.before) ?? {};
+      return Object.keys(after).map((field) => row(`${text(r?.repo) ?? "Repository"}: ${field}`, valueText(before[field]), valueText(after[field])));
+    });
+    return { change, label, subject: [...subject("Host", text(s.host)), ...subject("Organization", text(s.org))], rows };
   }
   const where = [...subject("App", named(s.app)), ...subject(change?.startsWith("target.") ? "Deploy target" : "Scope", change === "protection.set" ? null : text(s.name))];
   if (change === "protection.set") return { change, label, subject: where, rows: [row("Enforce", enforceText(s.before), enforceText(s.after))] };
@@ -355,7 +366,7 @@ export function summaryOf(row: Pick<ApprovalRow, "kind" | "snapshot">): string |
     if (m.number === null) return null;
     return `#${m.number}${m.head && m.base ? `, ${m.head} into ${m.base}` : ""}`;
   }
-  if (row.kind === "team_membership" || row.kind === "app_settings") {
+  if (row.kind === "team_membership" || row.kind === "app_settings" || row.kind === "repo_settings") {
     const c = changeOf(row.snapshot);
     return c.change ? c.label : null;
   }

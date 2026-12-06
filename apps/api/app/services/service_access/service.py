@@ -16,7 +16,12 @@ from action_platform.core.service_access import (
     Who,
 )
 from action_platform.plugins import registry
-from action_platform.providers.access.github import BranchProtection, OrgSettings
+from action_platform.providers.access.github import (
+    BranchProtection,
+    OrgSettings,
+    RepoSettingsChange,
+    RepoSettingsPlan,
+)
 from app.core.auth.crypto import Sealer
 from app.core.db.database import Database
 from app.core.errors import Forbidden, Invalid
@@ -176,6 +181,28 @@ class ServiceAccess:
         self, repo: str | None = None, host: str | None = None
     ) -> OrgSettings:
         return self._checks(host).repo_settings(repo)
+
+    def plan_repo_settings(
+        self,
+        change: RepoSettingsChange,
+        repo: str | None = None,
+        host: str | None = None,
+    ) -> RepoSettingsPlan:
+        plan = self._checks(host).plan_repo_settings(change, repo)
+        plan.host = host or GITHUB
+
+        return plan
+
+    def set_repo_settings(
+        self,
+        change: RepoSettingsChange,
+        repo: str | None = None,
+        host: str | None = None,
+    ) -> RepoSettingsPlan:
+        plan = self._checks(host).set_repo_settings(change, repo)
+        plan.host = host or GITHUB
+
+        return plan
 
     def github_branch_protection(self, repo: str | None = None) -> BranchProtection:
         return self.branch_protection(repo, GITHUB)

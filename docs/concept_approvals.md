@@ -57,6 +57,7 @@ Approvers and expiries depend on the team and the defaults; `ineffective` on eac
 | `merge` | merge to the default branch (promotion and hotfix pull requests) | yes | 48 h |
 | `team_membership` | add a member, change a team role, remove a member, assign a project's team | yes | 7 days |
 | `app_settings` | scopes, deploy targets, branch protection | yes | 7 days |
+| `repo_settings` | repository settings on the code host, such as deleting head branches on merge | yes | 7 days |
 
 Each row: `enabled`, `roles` (`maintainer`, `deployer`, `developer` — never `viewer`), `member_ids` (members of the team that owns the project), `required` approvals (1 to 3), and `expires_hours` (1 to 720, empty for the default). The rules of a policy: `email_approvers` (the approvers get an e-mail when a request opens, and a reminder) and `no_self_approval` (the requester cannot approve their own request, unless they are its only approver).
 
@@ -116,6 +117,12 @@ flowchart LR
 - The request keeps the `change` (`team.add`, `team.role`, `team.remove`, `project.team`), the `team`, `member` or `project`, and the value it replaces (`before`) and sets (`after`).
 - A request on no project is listed for its approvers and requester through any token not limited to a project or app.
 - On the last approval the change runs as an `approval_run` job, exactly as shown. A current value other than `before`, while it waits or when it is about to run, cancels the request.
+
+## A repository settings change that waits
+
+- `PUT access/repo-settings` (`set_repo_settings`) turns `delete_branch_on_merge` and `allow_auto_merge` on or off across the organization's repositories. It is a dry run until `apply` is true; the dry run lists each repository's value now and after.
+- When `repo_settings` is on and `apply` is true, nothing changes: the call answers `202` with `approval`. The request has no project, so the organization's owners and admins resolve as approvers. Its `snapshot` keeps the `host`, the `org`, the values set and each repository with `before` and `after`.
+- On the last approval an `approval_run` job writes the repositories listed; one the host refuses is reported in the outcome and the rest still change. A repository that already matches is left out, archived ones are skipped.
 
 ## A settings change that waits
 

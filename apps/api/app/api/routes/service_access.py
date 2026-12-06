@@ -1,8 +1,11 @@
 """Access on the organization's services — GitHub, built in, and those the bundled plugins own — who, audit, sync, grant, revoke, offboard, and the read-only branch protection and repository settings checks, for the caller's organization; every route needs `org.manage`, every change is a dry run unless `apply`."""
 
 from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
 
 from app.api.dependencies import CallerDep, OrganizationDirectoryDep, OrgDep, allowed
+from app.core.errors import Invalid
+from app.modules.governance.api import HELD, HeldChangesDep, requester, waiting
 from app.schemas import service_access as schemas
 from app.schemas.common import page_bounds
 from app.services.service_access import ServiceAccess
@@ -200,6 +203,37 @@ def repo_settings(
     host: str | None = None,
 ) -> schemas.OrgSettings:
     return _service(request, org, caller, directory).repo_settings(repo, host)
+
+
+@router.put("/repo-settings", responses=HELD, response_model=schemas.RepoSettingsPlan)
+def set_repo_settings(
+    body: schemas.RepoSettingsRequest,
+    request: Request,
+    org: OrgDep,
+    caller: CallerDep,
+    directory: OrganizationDirectoryDep,
+    held: HeldChangesDep,
+) -> schemas.RepoSettingsPlan | JSONResponse:
+    """Turn repository settings on or off across the organization's repositories: a dry run showing each repository's value now and after, until `apply` is true. Applying is held for an approval (202) when the organization's policy holds repository settings changes. A repository whose rules refuse a setting is reported in `errors`. Needs org.manage."""
+    service = _service(request, org, caller, directory)
+    change = schemas.RepoSettingsChange(
+        **body.model_dump(include=set(schemas.RepoSettingsChange.model_fields))
+    )
+
+    if not change.fields():
+        raise Invalid("name at least one setting to change")
+
+    plan = service.plan_repo_settings(change, body.repo, body.host)
+
+    if not body.apply or not plan.repos:
+        return plan
+
+    row = held.repo_settings(org.id, plan, change, requester(caller))
+
+    if row is not None:
+        return waiting(row.id)
+
+    return service.set_repo_settings(change, body.repo, body.host)
 
 
 @router.get("/github/branch-protection", deprecated=True)
