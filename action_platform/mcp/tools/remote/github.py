@@ -6,9 +6,14 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
-from action_platform.mcp.annotations import READ_ONLY, tool
+from action_platform.mcp import schemas
+from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import OrgId
-from action_platform.providers.access.github.models import BranchProtection, OrgSettings
+from action_platform.providers.access.github.models import (
+    BranchProtection,
+    OrgSettings,
+    RepoSettingsPlan,
+)
 from action_platform.remote.client import Remote
 
 Repo = Annotated[
@@ -36,6 +41,32 @@ def register(mcp: Any, remote: Remote) -> None:
     ) -> OrgSettings:
         """Settings of each repository: visibility, default branch, archived, delete branch on merge, auto-merge, secret scanning, push protection, Dependabot alerts and security updates. A value is null when the connection cannot see it. A host that does not provide it answers with the hosts that do. Needs org.manage."""
         return remote.repo_settings(repo, organization=organization, host=host)
+
+    @tool(mcp, annotations=REACHES_OUT)
+    def set_repo_settings(
+        delete_branch_on_merge: Annotated[
+            bool | None,
+            Field(description="Delete a pull request's head branch when it merges"),
+        ] = None,
+        allow_auto_merge: Annotated[
+            bool | None, Field(description="Allow auto-merge on pull requests")
+        ] = None,
+        repo: Repo = None,
+        apply: Annotated[
+            bool, Field(description="false only shows what would change (dry run)")
+        ] = False,
+        organization: OrgId = None,
+        host: Host = None,
+    ) -> RepoSettingsPlan | schemas.ApprovalHeld:
+        """Turn repository settings on or off across the organization's repositories (every one, or only `repo`). A dry run until `apply` is true: each repository's value now and after. Held for an approval when the organization's policy holds repository settings changes; a repository whose rules refuse a setting is reported in `errors`. Needs org.manage."""
+        return remote.set_repo_settings(
+            delete_branch_on_merge,
+            allow_auto_merge,
+            repo,
+            apply,
+            organization=organization,
+            host=host,
+        )
 
     @tool(mcp, annotations=READ_ONLY)
     def github_branch_protection(

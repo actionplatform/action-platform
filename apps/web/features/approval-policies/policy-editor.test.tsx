@@ -20,10 +20,10 @@ function row(name: string) {
 describe("PolicyEditor", () => {
   afterEach(() => { cleanup(); savePolicies.mockReset(); dropOverride.mockReset(); });
 
-  it("lists the eight actions, every one held by the platform", () => {
+  it("lists the nine actions, every one held by the platform", () => {
     render(<PolicyEditor policy={policyOf()} preview={[previewOf()]} projects={projects} people={people} project={null} />);
     const switches = screen.getAllByRole("switch", { name: /^Require approval/ });
-    expect(switches).toHaveLength(8);
+    expect(switches).toHaveLength(9);
     for (const s of switches) expect(s).toBeEnabled();
     expect(screen.queryByText("Not enforced yet")).toBeNull();
   });

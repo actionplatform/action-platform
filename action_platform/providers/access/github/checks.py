@@ -11,6 +11,9 @@ from action_platform.providers.access.github.models import (
     OrgSettings,
     RepoProtection,
     RepoSettings,
+    RepoSettingsChange,
+    RepoSettingsDiff,
+    RepoSettingsPlan,
 )
 
 
@@ -40,6 +43,52 @@ class Org:
                 for r in self.repos(only)
             ],
         )
+
+    def plan_repo_settings(
+        self, change: RepoSettingsChange, only: str | None = None
+    ) -> RepoSettingsPlan:
+        """What `change` would modify: each repository whose settings differ from it, archived ones set apart. Reads only."""
+        wanted = change.fields()
+        plan = RepoSettingsPlan(org=self.org)
+
+        for repo in self.repo_settings(only).repos:
+            if repo.archived:
+                plan.skipped[repo.repo] = "archived"
+
+                continue
+
+            now = repo.model_dump()
+            before = {k: now.get(k) for k in wanted}
+
+            if all(before[k] == v for k, v in wanted.items()):
+                continue
+
+            plan.repos.append(
+                RepoSettingsDiff(
+                    repo=repo.repo,
+                    before=before,
+                    after={k: v for k, v in wanted.items() if before[k] != v},
+                )
+            )
+
+        return plan
+
+    def set_repo_settings(
+        self, change: RepoSettingsChange, only: str | None = None
+    ) -> RepoSettingsPlan:
+        """Write `change` on every repository `plan_repo_settings` lists; a repository the host refuses is reported in `errors` and the rest still change."""
+        plan = self.plan_repo_settings(change, only)
+        plan.apply = True
+
+        for diff in plan.repos:
+            res = self.http.send("PATCH", f"repos/{self.org}/{diff.repo}", diff.after)
+
+            if res.status >= 400:
+                plan.errors[diff.repo] = f"{res.status}: {_message(res)}"
+
+        plan.applied = bool(plan.repos) and len(plan.errors) < len(plan.repos)
+
+        return plan
 
     def _ok(self, path: str) -> dict[str, Any]:
         res = self.http.send("GET", path)

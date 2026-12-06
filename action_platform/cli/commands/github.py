@@ -48,3 +48,26 @@ def repo_settings(
 ) -> None:
     """Settings of each repository."""
     _print(Remote.from_credentials().repo_settings(repo, organization, host))
+
+
+@app.command("set")
+def set_repo_settings(
+    delete_branch_on_merge: bool | None = typer.Option(
+        None,
+        "--delete-branch-on-merge/--keep-branch-on-merge",
+        help="Delete a pull request's head branch when it merges",
+    ),
+    allow_auto_merge: bool | None = typer.Option(
+        None, "--allow-auto-merge/--no-auto-merge", help="Allow auto-merge"
+    ),
+    repo: str | None = typer.Option(None, help="Only this repository"),
+    apply: bool = typer.Option(False, help="Write it; without, a dry run"),
+    organization: str | None = Organization,
+    host: str | None = Host,
+) -> None:
+    """Turn repository settings on or off across the organization's repositories."""
+    _print(
+        Remote.from_credentials().set_repo_settings(
+            delete_branch_on_merge, allow_auto_merge, repo, apply, organization, host
+        )
+    )

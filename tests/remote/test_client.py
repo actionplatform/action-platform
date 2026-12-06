@@ -913,6 +913,38 @@ class RemoteClientTest(TempCase):
             self.seen["url"], "https://p.example/api/v1/access/repo-settings"
         )
 
+    def test_a_repository_settings_change_is_a_dry_run_unless_applied(self):
+        remote = client.Remote("https://p.example", "tok")
+        self.answer = {"org": "acme", "apply": False, "repos": []}
+
+        plan = remote.set_repo_settings(
+            delete_branch_on_merge=True, organization="acme", host="github"
+        )
+
+        self.assertEqual(plan.org, "acme")
+        self.assertEqual(self.seen["method"], "PUT")
+        self.assertEqual(
+            self.seen["url"], "https://p.example/api/v1/access/repo-settings"
+        )
+        self.assertEqual(
+            self.seen["body"],
+            {
+                "delete_branch_on_merge": True,
+                "allow_auto_merge": None,
+                "repo": None,
+                "host": "github",
+                "apply": False,
+            },
+        )
+
+    def test_a_repository_settings_change_the_policy_holds_answers_the_approval(self):
+        remote = client.Remote("https://p.example", "tok")
+        self.answer = {"approval": "ap1", "message": "waiting for approval: ap1"}
+
+        held = remote.set_repo_settings(allow_auto_merge=True, apply=True)
+
+        self.assertEqual(held.approval, "ap1")
+
     def test_github_checks_reach_the_access_routes(self):
         remote = client.Remote("https://p.example", "tok")
         self.answer = {"org": "acme", "repos": []}

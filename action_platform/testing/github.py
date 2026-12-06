@@ -200,6 +200,12 @@ class FakeGitHub(FakeHttp):
             if doc is None:
                 return Response(404, {"message": "Not Found"})
 
+            if method == "PATCH":
+                if p[2] in self.denied:
+                    return Response(403, {"message": "Resource not accessible"})
+
+                doc.update(body)
+
             return Response(200, doc)
 
         if p[0] == "repos" and p[3] == "collaborators":

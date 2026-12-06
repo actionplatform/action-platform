@@ -15,9 +15,16 @@ ApprovalAction = Literal[
     "merge",
     "team_membership",
     "app_settings",
+    "repo_settings",
 ]
 ApprovalKind = Literal[
-    "deploy", "rollback", "release", "merge", "team_membership", "app_settings"
+    "deploy",
+    "rollback",
+    "release",
+    "merge",
+    "team_membership",
+    "app_settings",
+    "repo_settings",
 ]
 ApproverRole = Literal["maintainer", "deployer", "developer"]
 PolicySource = Literal["project", "organization", "default"]

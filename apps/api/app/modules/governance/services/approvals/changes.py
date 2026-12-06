@@ -6,6 +6,11 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
+from action_platform.core.service_access import AccessError
+from action_platform.providers.access.github import (
+    RepoSettingsChange,
+    RepoSettingsPlan,
+)
 from app.core.db.models import App
 from app.core.errors import Invalid, NotFound
 from app.core.shared import people
@@ -31,11 +36,14 @@ from app.services.organization import OrganizationDirectory
 from app.services.protection import ProtectionService
 from app.services.protection.sweep import reconcile_payload
 from app.services.scopes import ScopesService
+from app.services.service_access.hosts import checks_for
 from app.services.workspace.app_context import AppContext
 from app.services.workspace.snapshot import SnapshotService
 
 TEAM = "team_membership"
 SETTINGS = "app_settings"
+REPOS = "repo_settings"
+REPO_OP = "repo_settings.set"
 log = logging.getLogger("action_platform.approvals")
 SCOPE_OPS = ("scope.create", "scope.update", "scope.delete")
 TARGET_OPS = ("target.add", "target.update", "target.remove")
@@ -102,6 +110,45 @@ class HeldChanges:
                     "after": role,
                 },
                 team_id=team_id,
+            ),
+            requester,
+        )
+
+    def repo_settings(
+        self,
+        organization_id: str,
+        plan: RepoSettingsPlan,
+        change: RepoSettingsChange,
+        requester: Requester,
+    ) -> ApprovalRequest | None:
+        """Hold turning `change` on across the repositories `plan` lists, when the organization's policy holds repository settings changes; None when it does not, or when no repository would change."""
+        if not plan.repos or not self.requests.holds(organization_id, None, REPOS):
+            return None
+
+        names = [r.repo for r in plan.repos]
+        what = ", ".join(
+            f"{k} {'on' if v else 'off'}" for k, v in change.fields().items()
+        )
+        run = {
+            "op": REPO_OP,
+            "host": plan.host,
+            "set": change.fields(),
+            "repos": names,
+        }
+
+        return self.requests.hold(
+            Held(
+                REPOS,
+                organization_id,
+                f"{what} on {len(names)} repositories of {plan.org}",
+                self._run(organization_id, run),
+                {
+                    "change": REPO_OP,
+                    "host": plan.host,
+                    "org": plan.org,
+                    "set": change.fields(),
+                    "repos": [r.model_dump() for r in plan.repos],
+                },
             ),
             requester,
         )
@@ -257,6 +304,9 @@ class ChangeRunner:
         op = change.get("op")
         follow: Callable[[], None] | None = None
 
+        if op == REPO_OP:
+            return self._repos(organization_id, change, done)
+
         if op in SCOPE_OPS or op in TARGET_OPS or op == "protection.set":
             follow = self._setting(organization_id, change)
         else:
@@ -272,6 +322,37 @@ class ChangeRunner:
                 follow()
             except Exception:
                 log.warning("after the approved %s", op, exc_info=True)
+
+        return result
+
+    def _repos(
+        self,
+        organization_id: str,
+        change: dict[str, Any],
+        done: Callable[[dict[str, Any]], None],
+    ) -> dict[str, Any]:
+        checks = checks_for(
+            self.database, self.sealer, organization_id, change.get("host")
+        )
+        wanted = RepoSettingsChange(**change["set"])
+        changed: list[str] = []
+        errors: dict[str, str] = {}
+
+        for name in change["repos"]:
+            plan = checks.set_repo_settings(wanted, name)
+            errors.update(plan.errors)
+            changed.extend(r.repo for r in plan.repos if r.repo not in plan.errors)
+
+        if errors and not changed:
+            raise AccessError(
+                "; ".join(f"{repo}: {why}" for repo, why in errors.items())
+            )
+
+        result = {
+            "change": REPO_OP,
+            "now": {"changed": sorted(changed), "errors": errors},
+        }
+        done(result)
 
         return result
 

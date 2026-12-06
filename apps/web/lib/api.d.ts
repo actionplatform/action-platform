@@ -3607,7 +3607,7 @@ export interface paths {
             cookie?: never;
         };
         get: operations["repo_settings_api_v1_access_repo_settings_get"];
-        put?: never;
+        put: operations["set_repo_settings_api_v1_access_repo_settings_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4125,7 +4125,7 @@ export interface components {
             default_scopes: string[];
         };
         ActionPreview: {
-            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
+            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings" | "repo_settings";
             enabled: boolean;
             required: number;
             approvers: components["schemas"]["ResolvedApprover"][];
@@ -4540,8 +4540,8 @@ export interface components {
         };
         ApprovalRequestView: {
             id: string;
-            kind: "deploy" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
-            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
+            kind: "deploy" | "rollback" | "release" | "merge" | "team_membership" | "app_settings" | "repo_settings";
+            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings" | "repo_settings";
             title: string;
             status: "pending" | "approved" | "rejected" | "expired" | "cancelled";
             project: components["schemas"]["Named"] | null;
@@ -5293,7 +5293,7 @@ export interface components {
             url: string;
         };
         FloorAction: {
-            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
+            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings" | "repo_settings";
             enabled: boolean;
             required: number;
             roles: ("maintainer" | "deployer" | "developer")[];
@@ -6288,8 +6288,8 @@ export interface components {
             plugins: components["schemas"]["PluginRow"][];
         };
         PolicyAction: {
-            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
-            kind: "deploy" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
+            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings" | "repo_settings";
+            kind: "deploy" | "rollback" | "release" | "merge" | "team_membership" | "app_settings" | "repo_settings";
             label: string;
             hint: string;
             enforced: boolean;
@@ -6301,7 +6301,7 @@ export interface components {
             default_expires_hours: number;
         };
         PolicyActionChange: {
-            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings";
+            action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings" | "repo_settings";
             enabled: boolean;
             required: number;
             roles: ("maintainer" | "deployer" | "developer")[];
@@ -6631,6 +6631,36 @@ export interface components {
             secret_scanning_push_protection?: string | null;
             dependabot_alerts?: boolean | null;
             dependabot_security_updates?: string | null;
+        };
+        RepoSettingsDiff: {
+            repo: string;
+            before: {
+                [key: string]: boolean | null;
+            };
+            after: {
+                [key: string]: boolean;
+            };
+        };
+        RepoSettingsPlan: {
+            org: string;
+            host: string;
+            apply: boolean;
+            applied: boolean;
+            held: boolean;
+            repos?: components["schemas"]["RepoSettingsDiff"][];
+            skipped?: {
+                [key: string]: string;
+            };
+            errors?: {
+                [key: string]: string;
+            };
+        };
+        RepoSettingsRequest: {
+            delete_branch_on_merge?: boolean | null;
+            allow_auto_merge?: boolean | null;
+            repo?: string | null;
+            host?: string | null;
+            apply: boolean;
         };
         RepositoryKnown: {
             known: boolean;
@@ -15970,6 +16000,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrgSettings"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_repo_settings_api_v1_access_repo_settings_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepoSettingsRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepoSettingsPlan"];
+                };
+            };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalHeld"];
                 };
             };
             422: {

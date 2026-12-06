@@ -87,6 +87,14 @@ ACTIONS = (
         True,
         7 * DAY,
     ),
+    Action(
+        "repo_settings",
+        "repo_settings",
+        "Repository settings changes",
+        "Turn repository settings on or off on the organization's code host, such as deleting head branches on merge",
+        True,
+        7 * DAY,
+    ),
 )
 BY_ID = {a.id: a for a in ACTIONS}
 ACTION_IDS = tuple(BY_ID)

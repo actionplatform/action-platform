@@ -154,6 +154,25 @@ describe("team change request", () => {
     expect(c.rows).toEqual([{ key: "Team", before: "platform", after: "No team", changed: true }]);
   });
 
+  it("lists each repository a settings change turns on", () => {
+    const c = changeOf({
+      change: "repo_settings.set",
+      host: "github",
+      org: "acme",
+      set: { delete_branch_on_merge: true },
+      repos: [
+        { repo: "api", before: { delete_branch_on_merge: false }, after: { delete_branch_on_merge: true } },
+        { repo: "web", before: { delete_branch_on_merge: null }, after: { delete_branch_on_merge: true } },
+      ],
+    });
+    expect(c.label).toBe("Change repository settings");
+    expect(c.subject).toEqual([{ label: "Host", value: "github" }, { label: "Organization", value: "acme" }]);
+    expect(c.rows).toEqual([
+      { key: "api: delete_branch_on_merge", before: "false", after: "true", changed: true },
+      { key: "web: delete_branch_on_merge", before: null, after: "true", changed: true },
+    ]);
+  });
+
   it("puts a request on no project under its team", () => {
     expect(whereOf(teamRow())).toEqual({ label: "Team", value: "platform", team: null });
     expect(whereOf(approvalRow())).toEqual({ label: "Project", value: "stackin-core", team: "platform" });

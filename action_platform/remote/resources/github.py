@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
-from action_platform.providers.access.github.models import BranchProtection, OrgSettings
+from action_platform.providers.access.github.models import (
+    BranchProtection,
+    OrgSettings,
+    RepoSettingsPlan,
+)
 from action_platform.remote.resources.base import (
     Resource,
     _as,
+    _or_held,
 )
+from action_platform.remote.schemas.approvals import ApprovalHeld
 
 
 class GithubAPI(Resource):
@@ -44,6 +50,28 @@ class GithubAPI(Resource):
                 repo=repo,
                 host=host,
             ),
+        )
+
+    def set_repo_settings(
+        self,
+        delete_branch_on_merge: bool | None = None,
+        allow_auto_merge: bool | None = None,
+        repo: str | None = None,
+        apply: bool = False,
+        organization: str | None = None,
+        host: str | None = None,
+    ) -> RepoSettingsPlan | ApprovalHeld:
+        body = {
+            "delete_branch_on_merge": delete_branch_on_merge,
+            "allow_auto_merge": allow_auto_merge,
+            "repo": repo,
+            "host": host,
+            "apply": apply,
+        }
+
+        return _or_held(
+            RepoSettingsPlan,
+            self._call("PUT", "access/repo-settings", body, organization),
         )
 
     def github_branch_protection(
