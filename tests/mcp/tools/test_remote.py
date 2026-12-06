@@ -1602,7 +1602,12 @@ CONCERNS = {
         "access_offboard",
         "access_sync",
     },
-    "github": {"github_branch_protection", "github_repo_settings"},
+    "github": {
+        "branch_protection",
+        "repo_settings",
+        "github_branch_protection",
+        "github_repo_settings",
+    },
     "release_notes": {"release_notes"},
 }
 

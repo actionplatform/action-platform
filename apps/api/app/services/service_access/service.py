@@ -24,6 +24,7 @@ from app.repositories.organization import OrganizationRepository
 from app.services.integrations.plugins.options import DbOptions
 from app.services.organization import OrganizationDirectory as Members
 from app.services.service_access.github import KIND as GITHUB, GitHubConnection
+from app.services.service_access.hosts import ChecksRepositories, checks_for
 
 MAPPING = ("access", "mapping")
 
@@ -166,14 +167,24 @@ class ServiceAccess:
             body.person, body.apply, body.remove_from_platform
         )
 
+    def branch_protection(
+        self, repo: str | None = None, host: str | None = None
+    ) -> BranchProtection:
+        return self._checks(host).branch_protection(repo)
+
+    def repo_settings(
+        self, repo: str | None = None, host: str | None = None
+    ) -> OrgSettings:
+        return self._checks(host).repo_settings(repo)
+
     def github_branch_protection(self, repo: str | None = None) -> BranchProtection:
-        return self._github().branch_protection(repo)
+        return self.branch_protection(repo, GITHUB)
 
     def github_repo_settings(self, repo: str | None = None) -> OrgSettings:
-        return self._github().repo_settings(repo)
+        return self.repo_settings(repo, GITHUB)
 
-    def _github(self) -> GitHubConnection:
-        return GitHubConnection(self.database, self.sealer, self.organization_id)
+    def _checks(self, host: str | None) -> ChecksRepositories:
+        return checks_for(self.database, self.sealer, self.organization_id, host)
 
     def _options(self, slug: str) -> DbOptions:
         return DbOptions(self.database, slug, self.organization_id, self.sealer)
