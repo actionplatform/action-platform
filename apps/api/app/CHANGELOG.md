@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.88.0 — 2026-12-06
+
+### Refactoring
+- **access:** host-neutral repository settings and branch protection (#1702) (#1703)
+
 ## v0.87.0 — 2026-12-02
 
 ## v0.86.0 — 2026-12-01
