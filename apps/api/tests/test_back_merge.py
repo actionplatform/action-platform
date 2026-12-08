@@ -532,5 +532,13 @@ class BehindReadsTest(BackMergeCase):
         self.assertIn("fix(auth): expiry", check.detail)
         self.assertFalse(check.blocking)
 
-    def test_a_stable_release_is_not_asked(self):
-        self.assertIsNone(self.readiness("v1.0.1"))
+    def test_a_stable_tag_main_moved_past_warns_with_the_commits_and_a_patch(self):
+        check = self.readiness("v1.0.1")
+
+        self.assertEqual(
+            (check.id, check.ok, check.severity), ("synced", False, "warning")
+        )
+        self.assertIn("main has 1 commit(s) past v1.0.1", check.detail)
+        self.assertIn("fix(auth): expiry", check.detail)
+        self.assertIn("patch release from main", check.fix)
+        self.assertFalse(check.blocking)
