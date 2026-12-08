@@ -115,3 +115,7 @@ def test_the_pipelines_tools_keep_their_old_names():
     assert operation("pipelines", "run").legacy_mcp == ("run_ci",)
     assert operation("pipelines", "checks").legacy_mcp == ("get_ci_checks",)
     assert operation("pipelines", "list").legacy_mcp == ()
+
+
+def test_the_metrics_delivery_tool_keeps_the_insights_name():
+    assert operation("metrics", "delivery").legacy_mcp == ("insights",)

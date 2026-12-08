@@ -113,6 +113,7 @@ SPEC: dict[str, dict[str, str]] = {
 LEGACY_CLI: dict[str, tuple[str, ...]] = {}
 
 LEGACY_MCP: dict[str, tuple[str, ...]] = {
+    "metrics_delivery": ("insights",),
     "scopes_list": ("list_scopes",),
     "scopes_create": ("create_scope",),
     "scopes_update": ("update_scope",),
