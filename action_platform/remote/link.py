@@ -10,13 +10,16 @@ from pathlib import Path
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.release.tags import normalize_tag
+from action_platform.remote.catalog import find_app
 from action_platform.remote.client import Remote, RemoteError
 from action_platform.remote.credentials import load
 from action_platform.remote.schemas import (
     AppRow,
     DeploymentRow,
     DeployResult,
+    Diagnosis,
     JobQueued,
+    ReadinessRow,
     ReleasePreview,
     ScopeTornDown,
 )
@@ -81,10 +84,17 @@ class Link:
         version: str | None,
         target: str | None = None,
         reason: str | None = None,
+        skip_gates: tuple[str, ...] = (),
     ) -> list[DeployResult] | JobQueued:
         with self._handed("deploy"):
             return self.remote.deploy(
-                self.app.id, stage, dry_run, version, target=target, reason=reason
+                self.app.id,
+                stage,
+                dry_run,
+                version,
+                target=target,
+                reason=reason,
+                skip_gates=skip_gates,
             )
 
     def rollback(
@@ -121,6 +131,19 @@ class Link:
             project, app = self._ref()
 
             return self.remote.destroy_scope(project, app, stage, target)
+
+    def diagnose(self, stage: str | None) -> list[Diagnosis]:
+        """Health, status and URL of what the app runs, as the platform sees it."""
+        with self._handed("diagnose"):
+            return self.remote.diagnose(self.app.id, stage)
+
+    def readiness(self, version: str, stage: str | None) -> list[ReadinessRow]:
+        """The readiness the platform recorded for release `version`: one row per scope, or the row of `stage`."""
+        with self._handed("readiness"):
+            project, app = self._ref()
+            rows = self.remote.readiness(project, app, normalize_tag(version))
+
+        return [row for row in rows if stage is None or row.stage == stage]
 
     def names_scope(self, stage: str | None) -> None:
         """A tear-down on the platform names its scope: there is no default there."""
@@ -226,3 +249,51 @@ def _unreached(remote: Remote, key: str) -> None:
             f"that does (`action-platform login {remote.server}`) to run it there; "
             "nothing ran on this machine"
         )
+
+
+def app_link(ref: str) -> Link:
+    """The app `ref` (its id or name) on the platform the CLI is logged in to, whatever the working directory."""
+    creds = load()
+
+    if creds is None:
+        raise ActionPlatformError(
+            f"not logged in: `action-platform login <server>` to reach app {ref!r}"
+        )
+
+    remote = Remote(creds.server, creds.token)
+
+    try:
+        apps = remote.apps()
+        _, found = find_app(
+            remote,
+            ref,
+            names=True,
+            shows=f"`action-platform app list` on {remote.server}",
+        )
+    except RemoteError as e:
+        raise ActionPlatformError(
+            f"{remote.server} cannot list its apps ({e}): nothing ran on this machine"
+        ) from e
+
+    match = next((a for a in apps if a.id == found.registry_id), None)
+
+    if match is None:
+        raise ActionPlatformError(
+            f"no app {ref!r} on {remote.server}: pass its id or name as the platform lists it"
+        )
+
+    return Link(remote, match, match.branch or "")
+
+
+def resolve(root: Path, app: str | None) -> Link | None:
+    """The app named by `app` when given, else the link of the checkout at `root`."""
+    return app_link(app) if app else linked(root)
+
+
+def without_app(root: Path) -> str:
+    """Why a run at `root` has no platform app in context, and how to name one."""
+    return (
+        f"no platform app is in context at {root} (not a checkout of an app on the "
+        "platform the CLI is logged in to), so this ran on this machine without the "
+        "CI servers connected there: pass the app with --app <id or name>"
+    )

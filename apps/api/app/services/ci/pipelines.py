@@ -7,9 +7,10 @@ from dataclasses import asdict, replace
 from datetime import datetime, timedelta, timezone
 from typing import TypeVar
 
-from action_platform.abc.ci_runner import CIRunner, LogChunk
+from action_platform.abc.ci_runner import Check, CIRunner, LogChunk
 from action_platform.core.context import Run
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.flow.waiting import describe
 from action_platform.core.security.redact import redact
 from action_platform.core.targets import TargetSpec
 from app.core.db.models import App, RegistryEntry
@@ -28,6 +29,7 @@ MAX_RUNS = 100
 MAX_FAILURES = 200
 MAX_STACK = 16 * 1024
 LIVE = ("queued", "running")
+HOLDING = (*LIVE, "failure")
 EPOCH = datetime.min.replace(tzinfo=timezone.utc)
 SLACK = timedelta(minutes=2)
 
@@ -39,6 +41,13 @@ def supports(runner: CIRunner, method: str) -> bool:
     own = getattr(type(runner), method, None)
 
     return callable(own) and own is not getattr(CIRunner, method, None)
+
+
+def _elapsed_ms(check: Check, now: datetime) -> int | None:
+    if check.status not in LIVE or check.started_at is None:
+        return None
+
+    return max(0, int((now - check.started_at).total_seconds() * 1000))
 
 
 def text_of(piece: str | bytes) -> str:
@@ -425,11 +434,20 @@ class Pipelines:
         runner = self.runner(organization_id, app)
 
         found = upstream(lambda: runner.checks(ref))
+        now = datetime.now(timezone.utc)
+        rows = [
+            schemas.CiCheck(**asdict(c), elapsed_ms=_elapsed_ms(c, now)) for c in found
+        ]
 
         return schemas.CiChecks(
             kind=runner.name,
             ref=ref,
-            checks=[schemas.CiCheck(**asdict(c)) for c in found],
+            checks=rows,
+            problems=[
+                describe(c.name, c.status, c.started_at, now)
+                for c in found
+                if c.status in HOLDING
+            ],
         )
 
     def log(

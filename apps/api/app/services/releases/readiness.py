@@ -12,7 +12,9 @@ from action_platform.core.context import Check
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.facade import ActionPlatform
 from action_platform.core.files import CONFIG_FILE
+from action_platform.core.flow.gitflow import Missing
 from action_platform.core.flow.sync import listed, stable_of
+from action_platform.core.release import promotions
 from action_platform.core.release.tags import join_tag
 from app.core.db.database import Database
 from app.core.db.models import App, Release
@@ -95,7 +97,7 @@ class ReadinessService:
         return checks + ([synced] if synced else [])
 
     def _synced(self, id: str, tag: str) -> Check | None:
-        """For a pre-release: whether its tag holds every commit the host's compare shows on the stable branch, merge commits left out. A warning, never a block: deploying it to a stage undoes what it lacks there."""
+        """Whether the tag holds every commit the host's compare shows on the stable branch, merge commits left out. A warning, never a block: a pre-release deployed undoes what it lacks; a stable tag the stable branch moved past needs a new patch release."""
         entry = self.registry.get(id)
         repo = GitUrl(entry.url).path if entry.url else ""
         reader = host_reader(self.credentials, repo)
@@ -107,10 +109,13 @@ class ReadinessService:
         stable = stable_of(refs.branches)
         name = next((n for n in (tag, f"v{tag.lstrip('v')}") if n in refs.tags), None)
 
-        if stable is None or name is None or not is_prerelease(name):
+        if stable is None or name is None:
             return None
 
         missing = listed(reader, repo, refs.tags[name], stable)
+
+        if not is_prerelease(name):
+            return _ahead(name, stable, missing)
 
         return Check(
             "synced",
@@ -125,6 +130,19 @@ class ReadinessService:
             if missing
             else None,
         )
+
+
+def _ahead(name: str, stable: str, missing: list[Missing]) -> Check:
+    return Check(
+        "synced",
+        not missing,
+        promotions.ahead(name, stable, missing)
+        if missing
+        else f"{stable} is at {name}",
+        level="static",
+        severity="warning",
+        fix=promotions.ahead_fix(stable) if missing else None,
+    )
 
 
 class ReadinessRequests:

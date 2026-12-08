@@ -173,15 +173,27 @@ def register(mcp: Any, remote: Remote) -> None:
         reason: Annotated[
             str | None,
             Field(
-                description="Why it ships now. Required with dry_run=false for a hotfix release (cut from a hotfix/* branch) deployed during a freeze: it opens an approval request and the approvers read this"
+                description="Why it ships now. Required with dry_run=false for a hotfix release (cut from a hotfix/* branch) deployed during a freeze: it opens an approval request and the approvers read this. Required with skip_gates, and kept on the deployment"
+            ),
+        ] = None,
+        skip_gates: Annotated[
+            list[str] | None,
+            Field(
+                description="Gates of the target's workflow to skip (names from `gates` in its [[deploy.targets]], e.g. integration): sent to the workflow as the skip_gates input. Needs a reason and project.manage (owner, admin or the project team's maintainer); recorded on the deployment"
             ),
         ] = None,
     ) -> list[schemas.DeployResult] | schemas.JobQueued:
-        """Ship a release to one of the app's scopes. Defaults to preflight; call again with dry_run=false to deploy. Cut the release first (`release`) when none exists; the scope's criticality decides whether the release may go there, and, when `version` is given, a release whose readiness for the scope is blocked is refused (release_readiness says why). A deploy always runs as a job on the platform's worker: without background the tool follows it and answers with the results, or with the job id when it still runs after 15 minutes; with background=true it answers with the job id at once. When the scope's approval policy holds the deploy, it answers at once with the job, `approval` and `message` (waiting for approval: <id>): nothing ships until the people the policy names approve it (list_approvals, decide_approval). While a freeze holds the scope the deploy answers 409 (code `frozen`), forced or not: only a hotfix release (cut from a hotfix/* branch) passes, and deploying it with dry_run=false and a `reason` opens an approval request from the deploy policy of the scope's criticality instead of shipping. Follow a job with job_logs and job_status."""
-        if background and not dry_run:
-            return remote.deploy_later(id, stage, version, reason=reason)
+        """Ship a release to one of the app's scopes. Defaults to preflight; call again with dry_run=false to deploy. Cut the release first (`release`) when none exists; the scope's criticality decides whether the release may go there, and, when `version` is given, a release whose readiness for the scope is blocked is refused (release_readiness says why). A deploy always runs as a job on the platform's worker: without background the tool follows it and answers with the results, or with the job id when it still runs after 15 minutes; with background=true it answers with the job id at once. When the scope's approval policy holds the deploy, it answers at once with the job, `approval` and `message` (waiting for approval: <id>): nothing ships until the people the policy names approve it (list_approvals, decide_approval). While a freeze holds the scope the deploy answers 409 (code `frozen`), forced or not: only a hotfix release (cut from a hotfix/* branch) passes, and deploying it with dry_run=false and a `reason` opens an approval request from the deploy policy of the scope's criticality instead of shipping. A failed dispatched target's `failure` says `gate` when only a declared gate failed (the outside check its workflow runs) and `package` when another job did. Follow a job with job_logs and job_status."""
+        gates = tuple(skip_gates or ())
 
-        return remote.deploy(id, stage, dry_run, version, reason=reason)
+        if background and not dry_run:
+            return remote.deploy_later(
+                id, stage, version, reason=reason, skip_gates=gates
+            )
+
+        return remote.deploy(
+            id, stage, dry_run, version, reason=reason, skip_gates=gates
+        )
 
     @tool(mcp, annotations=DESTRUCTIVE)
     def rollback(

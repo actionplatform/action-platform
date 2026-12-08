@@ -36,6 +36,7 @@ class MergeCommandTest(TempCase):
         super().setUp()
         self.calls: list[tuple[str, str, object]] = []
         self.answer: dict = dict(PLAN)
+        self.held = False
         self.console = Console(record=True, width=200)
         self.patch(merge, "console", self.console)
         self.patch(
@@ -63,6 +64,15 @@ class MergeCommandTest(TempCase):
                     },
                 }
 
+            if body and body.get("dry_run") is False and self.held:
+                return {
+                    "job": "j1",
+                    "poll": "/api/v1/jobs/j1",
+                    "status": "queued",
+                    "approval": "a1",
+                    "message": "waiting for approval: a1",
+                }
+
             if body and body.get("dry_run") is False:
                 return {"job": "j1", "poll": "/api/v1/jobs/j1", "status": "queued"}
 
@@ -72,9 +82,9 @@ class MergeCommandTest(TempCase):
         self.patch(client.time, "sleep", lambda s: None)
 
     def test_a_dry_run_prints_the_method_and_merges_nothing(self):
-        merge.run(number=7, app="orders", dry_run=True)
+        merge.run(number=7, app="orders", dry_run=True, yes=False)
 
-        method, url, body = self.calls[-1]
+        _, url, body = self.calls[-1]
         self.assertTrue(url.endswith("/projects/-/apps/r1/merge"))
         self.assertEqual(body, {"number": 7, "dry_run": True})
         out = self.console.export_text()
@@ -84,7 +94,7 @@ class MergeCommandTest(TempCase):
     def test_notes_are_printed_with_the_plan(self):
         self.answer = {**PLAN, "notes": ["CI is not configured for this app"]}
 
-        merge.run(number=7, app="orders", dry_run=True)
+        merge.run(number=7, app="orders", dry_run=True, yes=False)
 
         self.assertIn("CI is not configured for this app", self.console.export_text())
 
@@ -92,11 +102,46 @@ class MergeCommandTest(TempCase):
         self.answer = {**PLAN, "ok": False, "problems": ["CI failed on abc"]}
 
         with self.assertRaisesRegex(ActionPlatformError, "#7 cannot be merged"):
-            merge.run(number=7, app="orders", dry_run=True)
+            merge.run(number=7, app="orders", dry_run=True, yes=False)
 
         self.assertIn("CI failed on abc", self.console.export_text())
 
     def test_merge_follows_the_job_to_the_merge_commit(self):
-        merge.run(number=7, app="orders", dry_run=False)
+        merge.run(number=7, app="orders", dry_run=False, yes=False)
 
         self.assertIn("merged m1", self.console.export_text())
+
+    def test_yes_checks_the_gates_then_merges_in_one_call(self):
+        merge.run(number=7, app="orders", dry_run=True, yes=True)
+
+        merges = [
+            body
+            for _, url, body in self.calls
+            if url.endswith("/projects/-/apps/r1/merge")
+        ]
+        self.assertEqual(
+            merges,
+            [{"number": 7, "dry_run": True}, {"number": 7, "dry_run": False}],
+        )
+        out = self.console.export_text()
+        self.assertIn("merged m1", out)
+        self.assertNotIn("run again with --merge", out)
+
+    def test_yes_does_not_merge_a_blocked_pull_request(self):
+        self.answer = {**PLAN, "ok": False, "problems": ["CI failed on abc"]}
+
+        with self.assertRaisesRegex(ActionPlatformError, "#7 cannot be merged"):
+            merge.run(number=7, app="orders", dry_run=True, yes=True)
+
+        bodies = [body for _, url, body in self.calls if url.endswith("/merge")]
+        self.assertEqual(bodies, [{"number": 7, "dry_run": True}])
+        self.assertIn("CI failed on abc", self.console.export_text())
+
+    def test_yes_leaves_a_held_merge_unmerged(self):
+        self.held = True
+
+        merge.run(number=7, app="orders", dry_run=True, yes=True)
+
+        out = self.console.export_text()
+        self.assertIn("waiting for approval: a1", out)
+        self.assertNotIn("merged m1", out)

@@ -29,9 +29,21 @@ class PRRef:
     pushed: int = 0
 
 
+CheckStatus = Literal["queued", "running", "failure"]
+
+
+@dataclass(frozen=True)
+class CheckState:
+    """A check of a pull request's head that is not green: `status` is queued, running or failure, `since` when the host says it started waiting."""
+
+    name: str
+    status: CheckStatus
+    since: datetime | None = None
+
+
 @dataclass
 class PullRequestState:
-    """What a merge is decided on: where the pull request goes, the commit it would merge, whether it is a draft, its CI on that commit (None: no check reported) and its reviews (None: none required)."""
+    """What a merge is decided on: where the pull request goes, the commit it would merge, whether it is a draft, its CI on that commit (None: no check reported) and its reviews (None: none required). `check_states` names the checks that are not green when the host lists them, `conflicts` is set when the host says the branch does not merge cleanly, `blocked` when the host says a rule blocks the merge."""
 
     number: int
     url: str
@@ -42,6 +54,9 @@ class PullRequestState:
     draft: bool
     checks: Literal["success", "pending", "failure"] | None
     reviews: Literal["approved", "required", "changes_requested"] | None
+    check_states: tuple[CheckState, ...] = ()
+    conflicts: bool = False
+    blocked: bool = False
 
 
 @dataclass
@@ -202,6 +217,7 @@ class DeployResult:
     error: str | None = None
     stage: str | None = None
     verified: bool | None = None
+    failure: str | None = None
 
 
 CHECK_LEVELS = ("static", "target", "plan", "proof")
@@ -300,6 +316,7 @@ class Context:
     files: RepoView | None = None
     steps: list[str] = field(default_factory=list)
     pull_request: str = ""
+    skip_gates: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         root = self.__dict__.get("_repo_root")

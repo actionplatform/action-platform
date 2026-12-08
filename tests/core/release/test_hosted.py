@@ -7,6 +7,7 @@ from action_platform.core.context import (
     CommitRow,
     MergeRef,
     PRRef,
+    PullRequestRow,
     PullRequestState,
     ReleaseRef,
 )
@@ -413,3 +414,68 @@ class BehindStableTest(HostReleaserTest):
         )
 
         self.assertEqual(releaser.plan("patch").next, "1.2.4")
+
+
+def pr(number, head, base="main", state="open"):
+    return PullRequestRow(
+        number=number,
+        title=head,
+        url=None,
+        author=None,
+        head=head,
+        base=base,
+        state=state,
+        draft=False,
+        created_at=None,
+        updated_at=None,
+        merged_at=None,
+        source="github",
+    )
+
+
+class ListingHost(Host):
+    def __init__(self, rows, **kwargs) -> None:
+        super().__init__(**kwargs)
+        self.rows = rows
+        self.asked: list[str] = []
+
+    def open_pull_requests(self, repo, base):
+        self.asked.append(base)
+
+        return self.rows
+
+
+class OpenPromotionTest(HostReleaserTest):
+    def test_an_open_promotion_into_main_refuses_the_release(self):
+        host = ListingHost([pr(1285, "release/promote-0.91.2")])
+
+        with self.assertRaisesRegex(ReleaseError, "#1285 release/promote-0.91.2"):
+            self.releaser(host).plan("patch")
+
+        self.assertEqual(host.asked, ["main"])
+
+    def test_develop_and_hotfix_heads_count_as_promotions(self):
+        host = ListingHost([pr(3, "develop"), pr(4, "hotfix/9")])
+
+        with self.assertRaisesRegex(ReleaseError, "2 promotion pull request"):
+            self.releaser(host).plan("patch")
+
+    def test_the_release_branch_itself_and_other_prs_do_not_refuse(self):
+        host = ListingHost(
+            [
+                pr(7, "release/1.2.4"),
+                pr(8, "feature/2"),
+                pr(9, "release/promote-1.2.2", state="merged"),
+                pr(10, "chore/sync-main-1.2.3", base="develop"),
+            ],
+            protected=True,
+        )
+
+        self.assertEqual(self.releaser(host).plan("patch").next, "1.2.4")
+
+    def test_a_prerelease_branch_is_not_checked(self):
+        host = ListingHost([pr(1, "release/promote-1.2.2")])
+
+        self.assertEqual(
+            self.releaser(host, branch="feature/1").plan("patch").next, "1.2.4-rc.1"
+        )

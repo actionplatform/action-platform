@@ -5115,6 +5115,7 @@ export interface components {
             version?: string | null;
             target?: string | null;
             force: boolean;
+            skip_gates?: string[] | null;
             reason?: string | null;
             strategy?: string | null;
             strategy_config?: {
@@ -5130,6 +5131,7 @@ export interface components {
             version: string;
             url?: string | null;
             error?: string | null;
+            failure?: string | null;
         };
         DeployStrategies: {
             strategies: components["schemas"]["StrategyRow"][];
@@ -5227,6 +5229,7 @@ export interface components {
             } | null;
             operations?: string[] | null;
             force_reason?: string | null;
+            skipped_gates?: string[] | null;
             traffic?: components["schemas"]["Traffic"] | null;
         };
         Deployments: {
@@ -5903,6 +5906,7 @@ export interface components {
             dry_run?: boolean | null;
             version?: string | null;
             force_reason?: string | null;
+            skipped_gates?: string[] | null;
             by?: string | null;
             started_at?: string | null;
             result?: unknown | null;

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 from collections.abc import Iterator
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 from action_platform.abc.ci_runner import (
@@ -511,6 +511,45 @@ class PipelinesTest(PipelinesCase):
         )
         self.assertNotIn("other-team", res.text)
 
+    def test_app_queue_reads_the_apps_ci_server_with_other_jobs_anonymous(self):
+        self.as_viewer()
+        res = self.client.get("/api/v1/projects/p1/apps/a1/ci/queue", headers=self.h())
+
+        self.assertEqual(res.status_code, 200, res.text)
+        body = res.json()
+        self.assertEqual((body["id"], body["kind"]), ("ci1", "jenkins"))
+        self.assertEqual(body["queue"][0]["app"]["job"], CI_JOB)
+        self.assertEqual(body["queue"][1], {"since": None, "why": None, "app": None})
+        self.assertEqual(
+            [(e["node"], e["number"]) for e in body["executors"]],
+            [("built-in", 3), ("agent-1", None), ("agent-2", None)],
+        )
+        self.assertNotIn("other-team", res.text)
+        self.assertNotIn("tok", res.text)
+        self.assertNotIn("ci.acme.io", res.text)
+
+    def test_app_queue_without_a_ci_server_says_so(self):
+        from app.core.db.models import App
+
+        with self.app.state.db.session() as s:
+            s.get(App, "a1").ci_host_id = None
+
+        res = self.client.get("/api/v1/projects/p1/apps/a1/ci/queue", headers=self.h())
+
+        self.assertEqual(res.status_code, 400, res.text)
+        self.assertIn("link it to a CI server", res.text)
+
+    def test_app_queue_is_refused_to_a_token_of_another_app_and_outsiders(self):
+        from app.core.db.models import App
+
+        with self.app.state.db.session() as s:
+            s.add(App(id="a2", project_id="p1", registry_id="r2", name="other"))
+        token = self.token(f"read org:{self.org['id']} project:p1 app:a2")
+        url = "/api/v1/projects/p1/apps/a1/ci/queue"
+
+        self.assertEqual(self.client.get(url, headers=self.h(token)).status_code, 404)
+        self.assertEqual(self.client.get(url).status_code, 401)
+
     def test_a_deploy_finds_the_run_it_dispatched(self):
         self.as_viewer()
         url = "/api/v1/projects/p1/apps/a1/ci/deploy-runs"
@@ -710,6 +749,17 @@ class LogTailTest(PipelinesCase):
         self.assertEqual(self.read(Sized(), before=-1).status_code, 400)
 
 
+class Waiting(FakeRunner):
+    def checks(self, ref: str) -> list[Check]:
+        started = datetime.now(timezone.utc) - timedelta(minutes=10)
+
+        return [
+            Check(name="build", status="queued", started_at=started),
+            Check(name="test", status="failure"),
+            Check(name="lint", status="success", started_at=started, duration_ms=5),
+        ]
+
+
 class Checking(FakeRunner):
     def checks(self, ref: str) -> list[Check]:
         self.calls.append(("checks", ref))
@@ -745,6 +795,16 @@ class ChecksTest(PipelinesCase):
             [("test", "failure", 9001, "12"), ("lint", "success", None, None)],
         )
         self.assertIn(("checks", "feature/x"), runner.calls)
+
+    def test_a_waiting_check_has_its_wait_and_the_problems_list_names_it(self):
+        self.as_viewer()
+        body = self.read(Waiting(), ref="feature/x").json()
+        waits = {c["name"]: c["elapsed_ms"] for c in body["checks"]}
+
+        self.assertGreaterEqual(waits["build"], 600_000)
+        self.assertIsNone(waits["test"])
+        self.assertIsNone(waits["lint"])
+        self.assertEqual(body["problems"], ["build queued for 10 min", "test failed"])
 
     def test_without_a_ref_it_is_the_default_branch(self):
         from app.core.db.models import App, RegistryEntry

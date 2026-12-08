@@ -14,8 +14,9 @@ from action_platform.core.flow.sync import BehindError
 from action_platform.core.release.components import resolve
 from action_platform.core.release.hosted import Head, HostReleaser
 from action_platform.core.release.release import STABLE_BRANCHES, ReleasePlan
+from action_platform.core.release.tags import released_at
 from action_platform.core.remote_view import HostView
-from app.core.errors import Gone, Invalid
+from app.core.errors import Conflict, Gone, Invalid
 from app.core.shared.urls import GitUrl
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
@@ -154,6 +155,15 @@ class ReleasesService:
             if not body.component:
                 with self._hosted(id, body.branch, body.credentials) as hosted:
                     if hosted is not None:
+                        self._not_released(
+                            [
+                                t
+                                for t, at in hosted.head.tags.items()
+                                if at == hosted.head.sha
+                            ],
+                            "",
+                            hosted.head.branch,
+                        )
                         ctx = hosted.release(
                             level=body.level,
                             dry_run=body.dry_run,
@@ -169,6 +179,11 @@ class ReleasesService:
                         return self._result(ctx, body.dry_run)
 
             with self._cloned(id, body.branch, body.credentials) as platform:
+                self._not_released(
+                    platform.repo.run(["tag", "--points-at", "HEAD"]).split(),
+                    body.component or "",
+                    platform.repo.branch,
+                )
                 ctx = platform.release(
                     level=body.level,
                     dry_run=body.dry_run,
@@ -180,6 +195,14 @@ class ReleasesService:
                 )
 
         return self._result(ctx, body.dry_run)
+
+    @staticmethod
+    def _not_released(tags: list[str], component: str, branch: str) -> None:
+        """Refuse a release of a commit that already carries a version tag of the same series."""
+        tag = released_at(tags, component, branch not in STABLE_BRANCHES)
+
+        if tag:
+            raise Conflict(f"{branch} is already released at this commit as {tag}")
 
     @staticmethod
     def _result(ctx: Context, dry_run: bool) -> dict:

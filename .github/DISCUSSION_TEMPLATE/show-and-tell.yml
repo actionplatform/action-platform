@@ -1,0 +1,17 @@
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you build or set up?
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How does it use Action Platform?
+      description: Templates, scopes, plugins, the CLI or the MCP server.
+  - type: input
+    id: link
+    attributes:
+      label: Link
+      description: A repository or page, if public.

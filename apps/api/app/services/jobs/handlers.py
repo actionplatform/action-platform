@@ -1159,7 +1159,10 @@ class JobHandlers:
 
         with self.database.session() as db:
             records = DeploymentRecords(
-                db, self.sealer, force_reason=request.forced_reason
+                db,
+                self.sealer,
+                force_reason=request.forced_reason,
+                skipped_gates=request.skip_gates,
             )
             actor = records.actor_name(payload.get("user_id"))
             rows = {
@@ -1296,7 +1299,10 @@ class JobHandlers:
 
         with self.database.session() as db:
             records = DeploymentRecords(
-                db, self.sealer, force_reason=request.forced_reason
+                db,
+                self.sealer,
+                force_reason=request.forced_reason,
+                skipped_gates=request.skip_gates,
             )
             records.record_platform(
                 row_of(db, App, ctx.app.id),
@@ -1320,7 +1326,10 @@ class JobHandlers:
 
         with self.database.session() as db:
             records = DeploymentRecords(
-                db, self.sealer, force_reason=request.forced_reason
+                db,
+                self.sealer,
+                force_reason=request.forced_reason,
+                skipped_gates=request.skip_gates,
             )
             records.record_start(
                 row_of(db, App, ctx.app.id),
@@ -1346,7 +1355,10 @@ class JobHandlers:
 
         with self.database.session() as db:
             records = DeploymentRecords(
-                db, self.sealer, force_reason=request.forced_reason
+                db,
+                self.sealer,
+                force_reason=request.forced_reason,
+                skipped_gates=request.skip_gates,
             )
             records.record_failure(
                 row_of(db, App, ctx.app.id),

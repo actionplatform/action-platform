@@ -1,0 +1,29 @@
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What is hard today, and who runs into it.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: The idea
+      description: What you would like to see. Say how you work around it now.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - CLI
+        - MCP
+        - Web
+        - API
+        - Templates
+        - Plugins
+        - Docs
+    validations:
+      required: true

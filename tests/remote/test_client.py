@@ -693,6 +693,41 @@ class RemoteClientTest(TempCase):
             "https://p.example/api/v1/projects/p1/apps/a1/ci/checks?ref=7",
         )
 
+    def test_one_ci_run_is_read_from_the_runs_route(self):
+        remote = client.Remote("https://p.example", "tok")
+        self.answer = {
+            "run": {"job": "app", "number": 7, "status": "queued"},
+            "job": {"name": "app", "kind": "ci", "label": "CI"},
+            "waiting": "Waiting for next available executor",
+        }
+
+        found = remote.ci_run("p1", "a1", 7, "app")
+
+        self.assertEqual(found.run.status, "queued")
+        self.assertEqual(found.waiting, "Waiting for next available executor")
+        self.assertEqual(
+            self.seen["url"],
+            "https://p.example/api/v1/projects/p1/apps/a1/ci/runs/7?job=app",
+        )
+
+    def test_an_apps_ci_queue_is_read_from_the_queue_route(self):
+        remote = client.Remote("https://p.example", "tok")
+        self.answer = {
+            "id": "ci1",
+            "name": "Jenkins",
+            "kind": "jenkins",
+            "queue": [{"why": "busy", "app": None}],
+            "executors": [{"node": "built-in", "busy": False}],
+        }
+
+        found = remote.ci_queue("p1", "a1")
+
+        self.assertEqual(found.queue[0].why, "busy")
+        self.assertEqual(found.executors[0].node, "built-in")
+        self.assertEqual(
+            self.seen["url"], "https://p.example/api/v1/projects/p1/apps/a1/ci/queue"
+        )
+
     def test_failed_ci_runs_are_listed_by_status(self):
         remote = client.Remote("https://p.example", "tok")
         self.answer = {"kind": "gitlab_ci", "jobs": [], "runs": []}

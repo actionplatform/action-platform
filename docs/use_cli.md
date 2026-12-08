@@ -110,14 +110,15 @@ action-platform service add <name> [--provider p] [-p path] [--update] [--source
 action-platform issue "title" [--body] [--label]  # on the hosted platform: open an issue on the app's GitHub or GitLab repository; prints its number
 action-platform branch feature 42 login           # develop (or main) → pull → feature/42-login → push
 action-platform branch hotfix PROJ-7              # from main/master
+action-platform branch release 1.4.0             # the platform creates release/1.4.0 on the code host as its GitHub App, then this checkout tracks it; not logged in: refused, or --no-push for a local-only branch
 action-platform branch feature 42 login --from origin/develop   # create it from <base> or origin/<base>, without checking the base out
 action-platform branch feature 42 login --worktree ../wt-42     # create it in a new git worktree; the current checkout stays as it is
-action-platform gitflow [audit] [--install-hooks]  # audit current branch + commits; with a develop branch, also what develop lacks of main/master
+action-platform gitflow [audit] [--install-hooks] [--fix]  # audit current branch + commits; with a develop branch, also what develop lacks of main/master; lists installed git hooks that would fail, --fix reinstalls them
 action-platform gitflow rules                     # the rules every project follows: branch kinds, bases, merge targets, protected branches, commit format (JSON)
 action-platform pr [--draft] [--dry-run]          # pull request: target from the rules, body from the commits
 action-platform pr [--body text]                  # again on a branch with an open pull request: pushes the new commits (never forced), reports it; --body replaces its description
 action-platform push [files…] -m "fix(deps): relock" [--pr] [--body text]  # commit the named files, audit, push; through the platform when logged in (a `push` job), --local with this machine's git credentials
-action-platform merge 42 [--app id|name] [--merge] # on the hosted platform: the gates and the method; --merge merges
+action-platform merge 42 [--app id|name] [--merge|--yes] # on the hosted platform: the gates and the method; --merge merges; --yes checks and merges in one call when every gate passes
 ```
 
 See [git-flow](concept_git_flow.md).
@@ -126,10 +127,10 @@ See [git-flow](concept_git_flow.md).
 
 ```bash
 action-platform release [patch|minor|major|X.Y.Z] [--dry-run] [--rc|--stable] [--component web]
-action-platform readiness [--version X.Y.Z] [--target name] [--stage|--scope name]
-action-platform deploy [--version X.Y.Z] [--target name] [--stage|--scope name] [--dry-run] [--reason text]   # a dispatched Jenkins target needs the app's connected server: deploy it from the platform
-action-platform rollback [X.Y.Z] [--target name] [--stage|--scope name] [--reason text]
-action-platform destroy [--target name] [--stage|--scope name] [--yes]
+action-platform readiness [--version X.Y.Z] [--target name] [--stage|--scope name] [--app id|name]
+action-platform deploy [--version X.Y.Z] [--target name] [--stage|--scope name] [--dry-run] [--reason text] [--skip-gate name] [--app id|name]   # a dispatched Jenkins target needs the app's connected server: deploy it from the platform
+action-platform rollback [X.Y.Z] [--target name] [--stage|--scope name] [--reason text] [--app id|name]
+action-platform destroy [--target name] [--stage|--scope name] [--yes] [--app id|name]
 ```
 
 `release` plans first (refuses a dirty tree, an existing version or tag), then bumps `LAST_VERSION`, prepends `CHANGELOG.md`, syncs `pyproject.toml` / `package.json` / `Cargo.toml` / `composer.json` / `pom.xml`, `__version__` and version constants, commits `chore(release): X.Y.Z`, tags, pushes, publishes the release on the source host and triggers CI runners. A push the remote refuses undoes the commit and the tag. Off `main`/`master` the version is `X.Y.Z-rc.N`. `--component <name>` releases one [component](concept_releases.md). Off `main`/`master` (except `support/*`) it first fetches the stable branch from origin and refuses when the branch lacks any of its changes, listing the missing commits — see [Keeping develop in sync](concept_git_flow.md#keeping-develop-in-sync).
@@ -167,12 +168,14 @@ Since 0.67.0, the remote also counts when the token does not reach the app: when
 
 Not logged in, or logged in to a platform where the checkout's remote is no app of your organizations, the commands run here as described above: an unlinked project has no platform rules.
 
+`--app <id or name>` on `deploy`, `readiness`, `rollback`, `destroy` and `diagnose` names the app on the platform the CLI is logged in to and runs the command there for it, from any directory, as on a linked checkout; without a login, or with a name no app has, it refuses. An id wins over a name; a name several apps share refuses and lists their ids and projects. With `--app`, `readiness` prints the readiness the platform recorded for the release named by `--version` (required), per scope or for `--scope`, the verdict that gates the platform's deploys; without it, `readiness` runs the checks here as before. On a linked checkout or with `--app`, `diagnose` prints the platform's diagnosis. A command that runs here cannot use the CI servers connected to the app on the platform: a target run by one (a Jenkins job) refuses with `<target> is run by jenkins, but no jenkins server is connected to the app`, followed by the directory that has no platform app in context and `pass the app with --app <id or name>`.
+
 ## Observe
 
 ```bash
 action-platform deployments [list] [--app id|name] [--sync]   # on the hosted platform: every target, what arrived at each; --sync asks the observed pipelines first
 action-platform deployments record <target> <version> [--stage|--scope s] [--url u] [--failed] [--app id|name]   # on the hosted platform: write down a delivery made outside it
-action-platform diagnose [--target name] [--stage|--scope name]
+action-platform diagnose [--target name] [--stage|--scope name] [--app id|name]
 action-platform jobs status <job-id>                      # on the hosted platform: where a job stands, with its result or error (JSON)
 action-platform jobs logs <job-id> [--follow]             # on the hosted platform: what the worker wrote for a job, live with -f
 action-platform scopes                                    # the repository's [[scopes]]: name, kind, criticality; none means it does not deploy
@@ -192,14 +195,22 @@ action-platform ci log <job> <number> [--start n] [--node id] [-f]   # the log, 
 action-platform ci queue                                       # what waits and why
 ```
 
-`--kind` picks the CI server plugin; with one installed it can be left out. These four read a CI server a plugin brings (Jenkins) from this machine.
+`--kind` picks the CI server plugin; with one installed it can be left out. Without `--app` these four read a CI server a plugin brings (Jenkins) from this machine.
 
 For an app on the platform the CLI is logged in to, the platform reads its CI with the credentials it holds (GitHub Actions, GitLab CI, Jenkins), with the account's role and scope:
 
 ```bash
 action-platform ci pipelines <app> [--status failure] [--limit 20] [--job ci.yml]   # the app's runs, newest first
-action-platform ci checks <app> [--ref branch|sha|pr-number]                         # the checks of a ref, with the run and job of each
+action-platform ci checks <app> [--ref branch|sha|pr-number]                         # the checks of a ref, with the run and job of each, the wait of a queued or running check and a `problems` list of what is not green
 action-platform ci run-log <app> [number] [--job j] [--node id] [--start n]          # a run's log, the latest failed run's when no number; a GitHub Actions job by --node
+```
+
+`ci runs`, `ci run` and `ci queue` take `--app <app>` to read the same way, with no `AP_<KIND>_*` setting on this machine:
+
+```bash
+action-platform ci runs [job] --app <app> [--limit 20]    # the app's runs, every pipeline when no job
+action-platform ci run [job] [number] --app <app>         # one run: status, stages, parameters, why it waits; the latest when 0
+action-platform ci queue --app <app>                      # the queue and executors of the app's CI server; other apps' jobs stay anonymous
 ```
 
 On GitHub Actions a run's log is its failed jobs (every job when none failed); `--node` takes a job id from `checks` or the run's stages.

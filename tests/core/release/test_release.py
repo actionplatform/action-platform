@@ -11,6 +11,7 @@ from action_platform.core.context import (
     CommitRow,
     MergeRef,
     PRRef,
+    PullRequestRow,
     PullRequestState,
     ReleaseRef,
 )
@@ -473,3 +474,37 @@ class BehindStableTest(ReleaseCase):
         run(self.repo, "merge", "-q", "--no-ff", "-m", "Merge main", "main")
 
         self.assertEqual(self.releaser.plan("patch").next, "0.3.2-rc.1")
+
+
+class OpenPromotionTest(ReleaseCase):
+    def promotion(self, head: str, state: str = "open") -> PullRequestRow:
+        return PullRequestRow(
+            number=1285,
+            title=head,
+            url=None,
+            author=None,
+            head=head,
+            base="main",
+            state=state,
+            draft=False,
+            created_at=None,
+            updated_at=None,
+            merged_at=None,
+            source="github",
+        )
+
+    def test_an_open_promotion_into_main_refuses_before_anything_is_written(self):
+        rows = [self.promotion("release/promote-0.3.0")]
+        self.host.open_pull_requests = lambda repo, base: rows
+
+        with self.assertRaisesRegex(ReleaseError, "#1285 release/promote-0.3.0"):
+            self.release("patch")
+
+        self.assertEqual(self.host.prs, [])
+        self.assertNotIn("v0.3.2", Repository(self.repo).tags())
+
+    def test_a_merged_promotion_does_not_refuse(self):
+        rows = [self.promotion("release/promote-0.3.0", state="merged")]
+        self.host.open_pull_requests = lambda repo, base: rows
+
+        self.assertEqual(self.release("patch").next_version, "0.3.2")

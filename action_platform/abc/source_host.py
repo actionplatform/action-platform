@@ -108,6 +108,14 @@ class ListsPullRequests(Protocol):
 
 
 @runtime_checkable
+class ListsOpenPullRequests(Protocol):
+    """A host that lists the open pull (merge) requests into one branch."""
+
+    def open_pull_requests(self, repo: str, base: str) -> "list[PullRequestRow]":
+        """The open pull (merge) requests of `repo` whose target is `base`."""
+
+
+@runtime_checkable
 class ReviewsPullRequests(Protocol):
     """A host that says when a pull (merge) request's first commit was written, when it was first reviewed and whether it was approved."""
 

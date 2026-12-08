@@ -8,11 +8,13 @@ from action_platform.remote.resources.base import (
 )
 from action_platform.remote.schemas import (
     CiChecks,
+    CiHostActivity,
     CiHostRow,
     CiHostTest,
     CiLink,
     CiLogChunk,
     CiPipelines,
+    CiRunDetail,
     CiRuns,
     CiStarted,
 )
@@ -103,6 +105,35 @@ class CiAPI(Resource):
                 None,
                 organization,
                 ref=ref,
+            ),
+        )
+
+    def ci_run(
+        self,
+        project: str,
+        app: str,
+        number: int,
+        job: str = "",
+        organization: str | None = None,
+    ) -> CiRunDetail:
+        return _as(
+            CiRunDetail,
+            self._call(
+                "GET",
+                f"projects/{project}/apps/{app}/ci/runs/{number}",
+                None,
+                organization,
+                job=job,
+            ),
+        )
+
+    def ci_queue(
+        self, project: str, app: str, organization: str | None = None
+    ) -> CiHostActivity:
+        return _as(
+            CiHostActivity,
+            self._call(
+                "GET", f"projects/{project}/apps/{app}/ci/queue", None, organization
             ),
         )
 

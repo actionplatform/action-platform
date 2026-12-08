@@ -166,33 +166,47 @@ class SourceBitbucket(SourceHost):
         self, repo: str, since: datetime | None = None
     ) -> list[PullRequestRow]:
         return [
-            PullRequestRow(
-                number=r["id"],
-                title=r["title"],
-                url=((r.get("links") or {}).get("html") or {}).get("href")
-                or f"{self.web}/{repo}/pull-requests/{r['id']}",
-                author=(r.get("author") or {}).get("display_name"),
-                head=r["source"]["branch"]["name"],
-                base=r["destination"]["branch"]["name"],
-                state="merged"
-                if r.get("state") == "MERGED"
-                else "open"
-                if r.get("state") == "OPEN"
-                else "closed",
-                draft=False,
-                created_at=rest.parse_utc(r["created_on"]),
-                updated_at=rest.parse_utc(r["updated_on"]),
-                merged_at=rest.parse_utc(r["updated_on"])
-                if r.get("state") == "MERGED"
-                else None,
-                source="bitbucket",
-            )
+            self._pull_request_row(repo, r)
             for r in rest.get_values(
                 f"{self.api}/repositories/{repo}/pullrequests?state=OPEN&state=MERGED&state=DECLINED&sort=-updated_on&pagelen=50",
                 self._headers(),
                 enough=rest.older_than(since, "updated_on"),
             )
         ]
+
+    def open_pull_requests(self, repo: str, base: str) -> list[PullRequestRow]:
+        query = urllib.parse.quote(f'destination.branch.name="{base}"', safe="")
+
+        return [
+            self._pull_request_row(repo, r)
+            for r in rest.get_values(
+                f"{self.api}/repositories/{repo}/pullrequests?state=OPEN&q={query}&pagelen=50",
+                self._headers(),
+            )
+        ]
+
+    def _pull_request_row(self, repo: str, r: dict) -> PullRequestRow:
+        return PullRequestRow(
+            number=r["id"],
+            title=r["title"],
+            url=((r.get("links") or {}).get("html") or {}).get("href")
+            or f"{self.web}/{repo}/pull-requests/{r['id']}",
+            author=(r.get("author") or {}).get("display_name"),
+            head=r["source"]["branch"]["name"],
+            base=r["destination"]["branch"]["name"],
+            state="merged"
+            if r.get("state") == "MERGED"
+            else "open"
+            if r.get("state") == "OPEN"
+            else "closed",
+            draft=False,
+            created_at=rest.parse_utc(r["created_on"]),
+            updated_at=rest.parse_utc(r["updated_on"]),
+            merged_at=rest.parse_utc(r["updated_on"])
+            if r.get("state") == "MERGED"
+            else None,
+            source="bitbucket",
+        )
 
     def pull_request_review(
         self, repo: str, number: int, author: str | None = None

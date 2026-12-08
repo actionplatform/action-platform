@@ -8,6 +8,7 @@ from pydantic import Field
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.mcp import schemas
+from action_platform.remote.catalog import find_app
 from action_platform.remote.client import Remote
 
 AppId = Annotated[str, Field(description="App id from list_apps")]
@@ -40,12 +41,7 @@ def project_of(
 
 
 def app_in_project(
-    remote: Remote, app_id: str
+    remote: Remote, app_id: str, names: bool = False, shows: str = "list_apps"
 ) -> tuple[schemas.ProjectRow, schemas.AppRef]:
-    """(project, app) for an app id from list_apps, which is the registry id the workspace tools use."""
-    for project in remote.projects():
-        for app in project.apps:
-            if app_id in (app.registry_id, app.id):
-                return project, app
-
-    raise ActionPlatformError(f"no app {app_id!r}: list_apps shows them")
+    """(project, app) for an app id from list_apps, which is the registry id the workspace tools use; with `names`, the app's name too."""
+    return find_app(remote, app_id, names, shows)

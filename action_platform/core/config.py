@@ -15,7 +15,7 @@ from action_platform.abc.deploy_target import DeployTarget
 from action_platform.abc.release_strategy import ReleaseStrategy
 from action_platform.abc.source_host import SourceHost
 from action_platform.core import module, wiring
-from action_platform.core.exception import ConfigError, ProviderMissing
+from action_platform.core.exception import CIServerMissing, ConfigError, ProviderMissing
 from action_platform.core.flow.gitflow import MERGE_METHODS
 from action_platform.core.flow.protection import ProtectionSpec
 from action_platform.core.release import policies
@@ -171,6 +171,7 @@ class Config:
                 spec.job if spec.server else spec.workflow,
                 str(spec.options.get("registry") or ""),
                 version_parameter=spec.version_parameter if spec.server else "",
+                gates=spec.gates,
             )
             for spec in self.targets
             if spec.dispatched and (keep is None or keep(spec))
@@ -182,9 +183,7 @@ class Config:
             runner = next((r for r in self.ci if r.name == spec.run_by), None)
 
             if runner is None:
-                raise ConfigError(
-                    f"{spec.name} is run by {spec.run_by}, but no {spec.run_by} server is connected to the app"
-                )
+                raise CIServerMissing(spec.name, spec.run_by)
 
             return runner
 

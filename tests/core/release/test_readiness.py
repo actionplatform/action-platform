@@ -251,6 +251,26 @@ class ObservedReadinessTest(TempCase):
             {"static"},
         )
 
+    def test_a_dispatched_target_without_its_ci_server_names_the_app_context(self):
+        checks = self.check(
+            [
+                {
+                    "name": "amplify-prod",
+                    "kind": "pypi",
+                    "run_by": "jenkins",
+                    "observe": False,
+                    "job": "team/app-prod",
+                    "package": "x",
+                }
+            ]
+        )
+
+        check = checks["deploy.targets"]
+        self.assertFalse(check.ok)
+        self.assertIn("no jenkins server is connected to the app", check.detail)
+        self.assertIn("without a platform app in context", check.fix or "")
+        self.assertIn("--app", check.fix or "")
+
     def test_a_declared_kind_nothing_deploys_says_so_and_how_to_install(self):
         config = Config.from_dict(
             {

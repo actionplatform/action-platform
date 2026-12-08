@@ -500,24 +500,36 @@ class Planner:
 
     @staticmethod
     def _forced(caller: Caller, target: Target, parsed: dict) -> None:
-        """A deploy forced past a blocked readiness takes `project.manage` and names its reason, kept on the deployment and its job."""
-        if not parsed.get("force"):
+        """A deploy forced past a blocked readiness, or skipping gates of the target's workflow, takes `project.manage` (an owner or admin, a maintainer of the project's team) and names its reason, kept on the deployment and its job."""
+        skipped = parsed.get("skip_gates") or []
+
+        if not parsed.get("force") and not skipped:
             parsed.pop("reason", None)
 
             return
 
+        what = (
+            "forcing a deploy past readiness"
+            if parsed.get("force")
+            else "skipping a gate"
+        )
+
         if target.project is None:
-            raise Refused(403, "a forced deploy needs the app's project")
+            raise Refused(403, f"{what} needs the app's project")
 
         ok, why = caller.may(target.project, "project.manage")
 
         if not ok:
-            raise Refused(403, f"forcing a deploy past readiness: {why}")
+            raise Refused(403, f"{what}: {why}")
 
         reason = str(parsed.get("reason") or "").strip()
 
         if not reason:
-            raise Invalid("a forced deploy names its reason")
+            raise Invalid(
+                "a forced deploy names its reason"
+                if parsed.get("force")
+                else "a deploy that skips a gate names its reason (--reason)"
+            )
 
         parsed["reason"] = reason[:MAX_REASON]
 

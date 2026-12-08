@@ -54,6 +54,7 @@ class DispatchedTarget(DeployTarget):
         job: str,
         registry: str = "",
         version_parameter: str = "",
+        gates: tuple[str, ...] = (),
     ) -> None:
         self.inner = inner
         self.runner = runner
@@ -61,6 +62,7 @@ class DispatchedTarget(DeployTarget):
         self.name = inner.name
         self.fixed_registry = registry
         self.version_parameter = version_parameter
+        self.gates = tuple(gates)
 
     def preflight(self, ctx: Context) -> None:
         if not self.job:
@@ -92,7 +94,42 @@ class DispatchedTarget(DeployTarget):
         if self.version_parameter:
             return "", {self.version_parameter: ref}
 
-        return ref, {"version": ctx.next_version, "registry": self.registry(ctx)}
+        params = {"version": ctx.next_version, "registry": self.registry(ctx)}
+
+        if ctx.skip_gates:
+            params["skip_gates"] = ",".join(ctx.skip_gates)
+
+        return ref, params
+
+    def is_gate(self, stage: str) -> bool:
+        """Whether a job the CI reports is one of the target's gates: its name, or the part before ` / ` of a called workflow's job, is the gate's."""
+        name = stage.strip().lower()
+        caller = name.split(" / ", 1)[0]
+
+        return any(g.lower() in (name, caller) for g in self.gates)
+
+    def failed(self, run: Run) -> tuple[str | None, str]:
+        """What failed in a run: `gate` when only gates failed, `package` when another job did, None when the CI names no failed job."""
+        try:
+            stages = stage_tuples(self.runner.stages(self.job, run.number))
+        except (NotImplementedError, ProviderError):
+            stages = []
+
+        failed = [name for name, status in stages if status == "failure"]
+        message = f"{self.runner.name} run ended {run.status}"
+
+        if not failed:
+            return None, message
+
+        gates = [name for name in failed if self.is_gate(name)]
+
+        if gates and len(gates) == len(failed):
+            return (
+                "gate",
+                f"{message}: gate {', '.join(gates)} failed — the outside check the workflow runs, not the package",
+            )
+
+        return "package", f"{message}: {', '.join(failed)} failed"
 
     def deploy(self, ctx: Context) -> DeployResult:
         """Start the job on the release and follow its run; a run the journal already holds for this target is followed again instead of starting another."""
@@ -121,12 +158,15 @@ class DispatchedTarget(DeployTarget):
             )
 
         if run.status != "success":
+            failure, error = self.failed(run)
+
             return DeployResult(
                 ok=False,
                 target=self.name,
                 version=ctx.next_version,
                 url=run.url,
-                error=f"{self.runner.name} run ended {run.status}",
+                error=error,
+                failure=failure,
             )
 
         if self.version_parameter:

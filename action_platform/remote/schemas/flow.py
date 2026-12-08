@@ -39,6 +39,7 @@ class GitflowReport(BaseModel):
     problems: list[str]
     stable: str | None = None
     behind: list[MissingCommit] = []
+    hooks: list[str] = []
 
 
 class BackMergeView(Open):

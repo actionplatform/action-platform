@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 
 TAG = re.compile(r"^(?:(?P<component>[A-Za-z0-9_.-]+)/)?v?(?P<version>\d.*)$")
 
@@ -31,3 +32,17 @@ def normalize_tag(value: str) -> str:
     parsed = parse_tag(value)
 
     return join_tag(*parsed) if parsed else value.strip()
+
+
+def released_at(tags: Iterable[str], component: str, prerelease: bool) -> str | None:
+    """The version tag of `component` among the tags of one commit in the same series — a prerelease or a stable one; None when the commit has none."""
+    for tag in sorted(tags):
+        parsed = parse_tag(tag)
+
+        if parsed is None or parsed[0] != component:
+            continue
+
+        if ("-" in parsed[1]) == prerelease:
+            return tag
+
+    return None

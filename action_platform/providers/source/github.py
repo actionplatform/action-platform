@@ -20,6 +20,8 @@ from action_platform.abc.source_host import SourceHost
 from action_platform.core import archive, rest
 from action_platform.core.context import (
     ChangeText,
+    CheckState,
+    CheckStatus,
     CommitRow,
     Context,
     IssueRef,
@@ -446,9 +448,8 @@ class SourceGithub(SourceHost):
             )
 
         nodes = (found.get("commits") or {}).get("nodes") or [{}]
-        rollup = ((nodes[-1].get("commit") or {}).get("statusCheckRollup") or {}).get(
-            "state"
-        )
+        summary = (nodes[-1].get("commit") or {}).get("statusCheckRollup") or {}
+        rollup = summary.get("state")
 
         return PullRequestState(
             number=found["number"],
@@ -460,6 +461,9 @@ class SourceGithub(SourceHost):
             draft=bool(found.get("isDraft")),
             checks=ROLLUP.get(rollup),
             reviews=REVIEW_DECISION.get(found.get("reviewDecision")),
+            check_states=_check_states(summary),
+            conflicts=found.get("mergeable") == "CONFLICTING",
+            blocked=found.get("mergeStateStatus") == "BLOCKED",
         )
 
     def merge_pull_request(
@@ -672,24 +676,7 @@ class SourceGithub(SourceHost):
         self, repo: str, since: datetime | None = None
     ) -> list[PullRequestRow]:
         return [
-            PullRequestRow(
-                number=r["number"],
-                title=r["title"],
-                url=r["html_url"],
-                author=(r.get("user") or {}).get("login"),
-                head=r["head"]["ref"],
-                base=r["base"]["ref"],
-                state="merged"
-                if r.get("merged_at")
-                else "open"
-                if r.get("state") == "open"
-                else "closed",
-                draft=bool(r.get("draft")),
-                created_at=rest.parse_utc(r["created_at"]),
-                updated_at=rest.parse_utc(r["updated_at"]),
-                merged_at=rest.parse_utc(r.get("merged_at")),
-                source="github",
-            )
+            self._pull_request_row(r)
             for r in rest.get_pages(
                 f"{self.api}/repos/{repo}/pulls?state=all&sort=updated&direction=desc",
                 self._read_headers(),
@@ -697,6 +684,37 @@ class SourceGithub(SourceHost):
                 enough=rest.older_than(since, "updated_at"),
             )
         ]
+
+    def open_pull_requests(self, repo: str, base: str) -> list[PullRequestRow]:
+        return [
+            self._pull_request_row(r)
+            for r in rest.get_pages(
+                f"{self.api}/repos/{repo}/pulls?state=open&base={quote(base, safe='')}",
+                self._read_headers(),
+                10,
+            )
+        ]
+
+    @staticmethod
+    def _pull_request_row(r: dict) -> PullRequestRow:
+        return PullRequestRow(
+            number=r["number"],
+            title=r["title"],
+            url=r["html_url"],
+            author=(r.get("user") or {}).get("login"),
+            head=r["head"]["ref"],
+            base=r["base"]["ref"],
+            state="merged"
+            if r.get("merged_at")
+            else "open"
+            if r.get("state") == "open"
+            else "closed",
+            draft=bool(r.get("draft")),
+            created_at=rest.parse_utc(r["created_at"]),
+            updated_at=rest.parse_utc(r["updated_at"]),
+            merged_at=rest.parse_utc(r.get("merged_at")),
+            source="github",
+        )
 
     def pull_request_review(
         self, repo: str, number: int, author: str | None = None
@@ -894,7 +912,24 @@ query($owner: String!, $name: String!, $number: Int!) {
       baseRefName
       headRefOid
       reviewDecision
-      commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
+      mergeable
+      mergeStateStatus
+      commits(last: 1) {
+        nodes {
+          commit {
+            statusCheckRollup {
+              state
+              contexts(first: 100) {
+                nodes {
+                  __typename
+                  ... on CheckRun { name status conclusion startedAt }
+                  ... on StatusContext { context state createdAt }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
@@ -911,6 +946,54 @@ REVIEW_DECISION = {
     "REVIEW_REQUIRED": "required",
     "CHANGES_REQUESTED": "changes_requested",
 }
+
+
+CHECK_RUN_WAITING: dict[str, CheckStatus] = {
+    "QUEUED": "queued",
+    "WAITING": "queued",
+    "PENDING": "queued",
+    "REQUESTED": "queued",
+    "IN_PROGRESS": "running",
+}
+CHECK_RUN_FAILED = {
+    "FAILURE",
+    "TIMED_OUT",
+    "STARTUP_FAILURE",
+    "ACTION_REQUIRED",
+    "CANCELLED",
+}
+STATUS_WAITING: dict[str, CheckStatus] = {"EXPECTED": "queued", "PENDING": "running"}
+STATUS_FAILED = {"FAILURE", "ERROR"}
+
+
+def _moment(value: str | None) -> datetime | None:
+    if not value:
+        return None
+
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def _check_states(summary: dict) -> tuple[CheckState, ...]:
+    found = []
+
+    for node in (summary.get("contexts") or {}).get("nodes") or []:
+        if node.get("__typename") == "CheckRun":
+            name, since = node.get("name"), _moment(node.get("startedAt"))
+            status: CheckStatus | None = CHECK_RUN_WAITING.get(node.get("status") or "")
+
+            if node.get("status") == "COMPLETED" and (
+                node.get("conclusion") in CHECK_RUN_FAILED
+            ):
+                status = "failure"
+        else:
+            name, since = node.get("context"), _moment(node.get("createdAt"))
+            state = node.get("state") or ""
+            status = "failure" if state in STATUS_FAILED else STATUS_WAITING.get(state)
+
+        if name and status:
+            found.append(CheckState(name=name, status=status, since=since))
+
+    return tuple(found)
 
 
 def _protected(error: str) -> bool:

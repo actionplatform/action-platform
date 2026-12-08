@@ -6,8 +6,11 @@ from pathlib import Path
 
 import typer
 
+from action_platform.cli.commands.deploy import _remote_app
 from action_platform.core.flow import gitflow
 from action_platform.core.wiring import wired
+from action_platform.remote import credentials
+from action_platform.remote.branch import hosted, refused, start_through
 from action_platform.runtime.logging import logger
 
 
@@ -37,10 +40,22 @@ def run(
         None, "--worktree", help="Create the branch in a new git worktree at this path"
     ),
 ) -> None:
-    """Start a branch: checkout the right base (develop or main), pull, create <kind>/<code>."""
-    branch = wired.gitflow(Path.cwd()).start(
-        kind, code, slug, push=push, from_ref=from_ref, worktree=worktree
-    )
+    """Start a branch: checkout the right base (develop or main), pull, create <kind>/<code>; a release branch reaches the code host through the platform."""
+    cwd = Path.cwd()
+
+    if hosted(kind, push):
+        if credentials.load() is None:
+            raise refused(kind)
+
+        remote, _, row = _remote_app(None)
+        branch = start_through(
+            remote, row.registry_id, cwd, kind, code, slug, from_ref, worktree
+        )
+    else:
+        branch = wired.gitflow(cwd).start(
+            kind, code, slug, push=push, from_ref=from_ref, worktree=worktree
+        )
+
     logger.info(
         "on %s (from %s)%s",
         branch.name,

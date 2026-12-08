@@ -9,6 +9,7 @@ from fastapi.responses import StreamingResponse
 from action_platform.core.exception import ActionPlatformError
 from app.api.dependencies import (
     CallerDep,
+    CiActivityDep,
     CiDep,
     IntegrationsDep,
     OrgDep,
@@ -143,6 +144,22 @@ def pipeline_runs(
     app = app_of(writes, caller, project_of(writes, caller, org, project_id), app_id)
 
     return pipelines.runs(org.id, app, job, status or None, limit, page, per)
+
+
+@router.get("/projects/{project_id}/apps/{app_id}/ci/queue")
+def pipeline_queue(
+    project_id: str,
+    app_id: str,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    activity: CiActivityDep,
+) -> schemas.CiHostActivity:
+    app = app_of(writes, caller, project_of(writes, caller, org, project_id), app_id)
+
+    return activity.of_app(
+        org.id, app, lambda other, project: caller.reaches(project, other.id)
+    )
 
 
 @router.get("/projects/{project_id}/apps/{app_id}/ci/deploy-runs")

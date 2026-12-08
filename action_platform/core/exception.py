@@ -49,6 +49,25 @@ class TargetOptionMissing(ConfigError):
         return f'add {self.option} = "{self.example}" to the {self.kind} target under [deploy] in platform.toml'
 
 
+class CIServerMissing(ConfigError):
+    """A deploy target is run by a CI server the configuration has no connection to."""
+
+    def __init__(self, target: str, run_by: str) -> None:
+        self.target = target
+        self.run_by = run_by
+        super().__init__(
+            f"{target} is run by {run_by}, but no {run_by} server is connected to the app"
+        )
+
+    @property
+    def fix(self) -> str:
+        return (
+            f"connect a {self.run_by} server to the app on the platform; a run on "
+            "this machine without a platform app in context has no CI server: pass "
+            "the app (--app) or run it in the app's checkout"
+        )
+
+
 class ProviderError(ActionPlatformError):
     """Provider operation failed."""
 
