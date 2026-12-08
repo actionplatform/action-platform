@@ -198,6 +198,59 @@ class QueueTest(TempCase):
         self.assertEqual(queue.reap(), 0)
         self.assertEqual(queue.get(job.id).status, "running")
 
+    def lines(self, queue, id):
+        from app.services.jobs.logs import JobLogs
+
+        return [r.line for r in JobLogs(queue.database).after(id)]
+
+    def test_a_job_that_ends_without_a_line_says_how_it_ended(self):
+        queue = self.queue()
+        done = queue.enqueue(Kind.SYNC, {})
+        failed = queue.enqueue(Kind.DEPLOY, {})
+        queue.claim("w")
+        queue.claim("w")
+        queue.finish(done.id, {})
+        queue.fail(failed.id, "boom", retry=False)
+
+        self.assertEqual(self.lines(queue, done.id), ["done"])
+        self.assertEqual(self.lines(queue, failed.id), ["failed: boom"])
+
+    def test_a_job_that_wrote_lines_gets_no_extra_one(self):
+        from app.services.jobs.logs import JobLogs
+
+        queue = self.queue()
+        job = queue.enqueue(Kind.SYNC, {})
+        queue.claim("w")
+
+        with JobLogs(queue.database).record(job.id) as recorder:
+            recorder.write("synced")
+
+        queue.finish(job.id, {})
+
+        self.assertEqual(self.lines(queue, job.id), ["synced"])
+
+    def test_a_lost_job_says_its_worker_was_lost(self):
+        from datetime import timedelta
+
+        from app.core.db.models import Job
+        from app.core.shared.clock import now
+
+        queue = self.queue()
+        job = queue.enqueue(Kind.RELEASE, {})
+        queue.claim("w")
+
+        with queue.database.session() as s:
+            s.query(Job).filter(Job.id == job.id).update(
+                {"locked_at": now() - timedelta(hours=1)}
+            )
+
+        queue.reap()
+
+        self.assertEqual(
+            self.lines(queue, job.id),
+            ["the worker running this job was lost (attempt 1)"],
+        )
+
     def test_a_second_release_of_the_same_branch_joins_the_live_one(self):
         from app.services.access.job_dispatcher import dedupe_key
 

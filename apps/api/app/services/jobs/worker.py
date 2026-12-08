@@ -467,7 +467,7 @@ class Worker:
         journal = JobJournal(self.database, job.id, self.stopping, self.following)
 
         with (
-            self.logs.record(job.id, self.known_secrets(job)),
+            self.logs.record(job.id, self.known_secrets(job)) as recorder,
             self.holding(job.id),
             dispatch.journal(journal),
             acting_for(job.organization_id or ""),
@@ -490,11 +490,13 @@ class Worker:
                 return
             except ActionPlatformError as e:
                 log.warning("job %s %s refused: %s", job.kind, job.id, e)
+                recorder.flush()
                 self.queue.fail(job.id, str(e), retry=False)
 
                 return
             except Exception as e:
                 log.exception("job %s %s failed", job.kind, job.id)
+                recorder.flush()
                 self.queue.fail(job.id, f"{type(e).__name__}: {e}")
 
                 return

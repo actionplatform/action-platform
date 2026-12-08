@@ -12,7 +12,7 @@ from app.core.db.database import Database
 from app.core.db.models import Job
 from app.core.shared.clock import now
 from app.repositories.deployments import RolloutStore
-from app.repositories.jobs import JobApps, JobStore
+from app.repositories.jobs import JobApps, JobLogStore, JobStore
 from app.services.jobs.kinds import Kind
 from app.services.jobs.locks import keys_of
 from app.services.jobs.registry import locks_of
@@ -388,6 +388,7 @@ class JobQueue:
                 return
 
             job.status = "done"
+            self._said(s, id, "done", moment)
             job.result = json.dumps(result, default=str)
             job.error = None
             job.finished_at = moment
@@ -406,6 +407,9 @@ class JobQueue:
 
             again = retry and job.attempts < MAX_ATTEMPTS
             job.status = "queued" if again else "failed"
+            self._said(
+                s, id, f"{'retry after' if again else 'failed'}: {error}", moment
+            )
             job.error = error[:4000]
             job.updated_at = moment
             job.locked_at = None
@@ -453,7 +457,20 @@ class JobQueue:
 
             return len(rows)
 
+    @staticmethod
+    def _said(s: DbSession, id: str, line: str, moment: datetime) -> None:
+        """The outcome as the job's only line, when it ends having written none."""
+        logs = JobLogStore(s)
+
+        if not logs.count(id):
+            logs.add(id, line[:4000], moment)
+
     def _lost(self, s: DbSession, job: Job, moment: datetime) -> None:
+        JobLogStore(s).add(
+            job.id,
+            f"the worker running this job was lost (attempt {job.attempts})",
+            moment,
+        )
         payload = loads(job.payload)
         body = found if isinstance(found := payload.get("body"), dict) else {}
         job.locked_at = None
