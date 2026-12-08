@@ -149,7 +149,7 @@ def checks(
         help="A branch, a commit sha or a pull request number; the default branch when empty",
     ),
 ) -> None:
-    """The checks of a branch, commit or pull request, with the run and job whose log `run-log` reads."""
+    """The checks of a branch, commit or pull request, with the run and job whose log `run-log` reads, the time a queued or running check has waited and `problems`, the checks that are queued, running or failed."""
     remote = Remote.from_credentials()
     project, row = app_in_project(remote, id)
     found = remote.ci_checks(project.id, row.id, ref or None, org_of(project))

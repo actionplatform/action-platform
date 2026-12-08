@@ -110,12 +110,14 @@ class CiCheck(BaseModel):
     job: str | None = None
     started_at: UtcDateTime | None = None
     duration_ms: int | None = None
+    elapsed_ms: int | None = None
 
 
 class CiChecks(BaseModel):
     kind: str
     ref: str
     checks: list[CiCheck]
+    problems: list[str] = []
 
 
 class CiStage(BaseModel):

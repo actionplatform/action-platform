@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import unittest
+from datetime import datetime, timedelta, timezone
 
 from action_platform.core.config import Config
-from action_platform.core.context import CommitRow, PullRequestState
+from action_platform.core.context import CheckState, CommitRow, PullRequestState
 from action_platform.core.exception import ConfigError
 from action_platform.core.flow import gitflow
 from action_platform.core.flow.hosted.merge import plan
@@ -47,7 +48,88 @@ def pr(**changes) -> PullRequestState:
     return PullRequestState(**{**values, **changes})
 
 
+NOW = datetime(2026, 12, 8, 12, 0, tzinfo=timezone.utc)
+
+
+def ago(**delta) -> datetime:
+    return NOW - timedelta(**delta)
+
+
 class MergePlanTest(unittest.TestCase):
+    def test_a_queued_check_is_named_with_how_long_it_has_waited(self):
+        found = plan(
+            Reader(),
+            "acme/x",
+            pr(
+                checks="pending",
+                check_states=(
+                    CheckState("build", "queued", ago(minutes=10)),
+                    CheckState("lint", "running", ago(seconds=30)),
+                ),
+            ),
+            REFS,
+            now=NOW,
+        )
+
+        self.assertEqual(
+            found.problems,
+            [
+                "CI is still running on 0123456789ab: "
+                "build queued for 10 min, lint running for 30 s"
+            ],
+        )
+
+    def test_a_queued_check_without_a_start_time_gets_no_duration(self):
+        found = plan(
+            Reader(),
+            "acme/x",
+            pr(checks="pending", check_states=(CheckState("build", "queued"),)),
+            REFS,
+            now=NOW,
+        )
+
+        self.assertEqual(
+            found.problems, ["CI is still running on 0123456789ab: build queued"]
+        )
+
+    def test_a_failed_check_is_named_and_a_pending_one_is_not(self):
+        found = plan(
+            Reader(),
+            "acme/x",
+            pr(
+                checks="failure",
+                check_states=(
+                    CheckState("test", "failure"),
+                    CheckState("deploy", "queued", ago(minutes=3)),
+                ),
+            ),
+            REFS,
+            now=NOW,
+        )
+
+        self.assertEqual(found.problems, ["CI failed on 0123456789ab: test failed"])
+
+    def test_a_conflict_is_a_problem(self):
+        found = plan(Reader(), "acme/x", pr(conflicts=True), REFS)
+
+        self.assertEqual(found.problems, ["#7 has merge conflicts with develop"])
+
+    def test_a_host_block_nothing_explains_says_so_without_a_cause(self):
+        found = plan(Reader(), "acme/x", pr(blocked=True), REFS)
+
+        self.assertEqual(
+            found.problems,
+            [
+                "the code host blocks the merge of #7 and reports no cause: "
+                "open it on the host to see the rule"
+            ],
+        )
+
+    def test_a_host_block_a_gate_explains_adds_nothing(self):
+        found = plan(Reader(), "acme/x", pr(blocked=True, draft=True), REFS)
+
+        self.assertEqual(found.problems, ["#7 is a draft"])
+
     def test_a_green_reviewed_git_flow_pull_request_merges_by_squash(self):
         reader = Reader()
         found = plan(reader, "acme/x", pr(), REFS)
