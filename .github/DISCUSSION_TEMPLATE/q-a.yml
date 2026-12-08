@@ -1,0 +1,38 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search the [docs](https://actionplatform.io/docs/) and existing discussions first. A reproducible bug goes in an issue, not here.
+  - type: textarea
+    id: question
+    attributes:
+      label: What are you trying to do?
+      description: The goal and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The CLI (`action-platform --version`) or the API version shown in Settings.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - CLI
+        - MCP
+        - Web
+        - API
+        - Self-hosting
+        - Templates or plugins
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and steps
+      description: Commands you ran and the output. Remove tokens, hosts and anything private.
+      render: shell

@@ -145,7 +145,7 @@ Templates are plain cookiecutters in [actionplatform/templates](https://github.c
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) first — git-flow branches, Conventional Commits, one pull request per change, discussion before anything large. Everyone in the project's spaces follows the [Code of Conduct](CODE_OF_CONDUCT.md). Vulnerabilities go through [SECURITY.md](SECURITY.md), never through a public issue.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) first — git-flow branches, Conventional Commits, one pull request per change, discussion before anything large. Everyone in the project's spaces follows the [Code of Conduct](CODE_OF_CONDUCT.md). Questions, ideas and what you built go to [Discussions](https://github.com/actionplatform/action-platform/discussions). Vulnerabilities go through [SECURITY.md](SECURITY.md), never through a public issue.
 
 ## License
 
