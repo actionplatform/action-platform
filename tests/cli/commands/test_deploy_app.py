@@ -10,6 +10,7 @@ import typer
 from rich.console import Console
 
 from action_platform.cli.commands import deploy
+from action_platform.core.context import Check
 from action_platform.core.exception import (
     ActionPlatformError,
     CIServerMissing,
@@ -49,6 +50,7 @@ class DeployAppTest(TempCase):
     def setUp(self):
         super().setUp()
         self.calls: list[tuple[str, str, object]] = []
+        self.projects: list[dict] = PROJECTS
         self.console = Console(record=True, width=200)
         self.patch(deploy, "console", self.console)
         self.patch(deploy, "_tool", self.no_local_run)
@@ -64,7 +66,7 @@ class DeployAppTest(TempCase):
                 return APPS
 
             if path.endswith("/projects"):
-                return PROJECTS
+                return self.projects
 
             if path.endswith("/readiness"):
                 return READINESS
@@ -188,3 +190,54 @@ class DeployAppTest(TempCase):
         self.assertTrue(self.calls[-1][1].split("?")[0].endswith("/apps/r1/diagnose"))
         self.assertIn("amplify-prod ok live", out)
         self.assertNotIn("worker", out)
+
+    def test_an_id_wins_over_a_name_another_app_carries(self):
+        self.login()
+        self.projects = PROJECTS + [
+            {
+                "id": "p2",
+                "name": "Other",
+                "slug": "other",
+                "apps": [{"id": "d2", "name": "r1", "registry_id": "r2"}],
+            }
+        ]
+
+        _, url, _ = self.ship("r1")
+
+        self.assertTrue(url.endswith("/projects/-/apps/r1/deploy"))
+
+    def test_a_name_two_apps_share_lists_them_and_ships_nothing(self):
+        self.login()
+        self.projects = PROJECTS + [
+            {
+                "id": "p2",
+                "name": "Other",
+                "slug": "other",
+                "apps": [{"id": "d2", "name": "orders", "registry_id": "r2"}],
+            }
+        ]
+
+        with self.assertRaisesRegex(
+            ActionPlatformError,
+            "2 apps are named 'orders'.*pass one id: r1 \\(Shop\\), r2 \\(Other\\)",
+        ):
+            self.ship("orders")
+
+        self.assertFalse(any(method == "POST" for method, _, _ in self.calls))
+
+    def test_readiness_in_a_linked_checkout_without_a_tag_runs_here(self):
+        self.login()
+        checkout = repo_with_origin(self.tmp_path)
+        git(checkout, "remote", "set-url", "origin", APPS[0]["url"])
+        self.chdir(checkout)
+        tool = SimpleNamespace(
+            check_readiness=lambda stage, version=None, target=None: [
+                Check("config", True, "platform.toml", level="static")
+            ]
+        )
+        self.patch(deploy, "_tool", lambda: tool)
+
+        deploy.readiness(target=None, stage="dev", version=None, app=None)
+
+        self.assertIn("dev: deployable", self.console.export_text())
+        self.assertFalse(any("/readiness" in url for _, url, _ in self.calls))

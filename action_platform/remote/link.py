@@ -256,12 +256,25 @@ def app_link(ref: str) -> Link:
 
     try:
         apps = remote.apps()
+        projects = remote.projects()
     except ActionPlatformError as e:
         raise ActionPlatformError(
             f"{remote.server} cannot list its apps ({e}): nothing ran on this machine"
         ) from e
 
-    match = next((a for a in apps if ref in (a.id, a.name)), None)
+    pairs = [(project, app) for project in projects for app in project.apps]
+    found = [(p, a) for p, a in pairs if ref in (a.registry_id, a.id)] or [
+        (p, a) for p, a in pairs if a.name == ref
+    ]
+
+    if len(found) > 1:
+        options = ", ".join(f"{a.registry_id} ({p.name})" for p, a in found)
+
+        raise ActionPlatformError(
+            f"{len(found)} apps are named {ref!r} on {remote.server}: pass one id: {options}"
+        )
+
+    match = next((a for a in apps if found and a.id == found[0][1].registry_id), None)
 
     if match is None:
         raise ActionPlatformError(
