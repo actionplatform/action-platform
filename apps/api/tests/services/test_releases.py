@@ -6,8 +6,16 @@ from action_platform.testing.fixtures import git
 from tests.support import ApiCase
 
 
+def after_the_tag(repo) -> None:
+    branch = git(repo, "branch", "--show-current")
+    git(repo, "checkout", "-q", "main")
+    git(repo, "commit", "-q", "--allow-empty", "-m", "fix: after the tag")
+    git(repo, "checkout", "-q", branch)
+
+
 class ReleaseTest(ApiCase):
     def test_dry_run_from_another_branch(self):
+        after_the_tag(self.repo)
         id = self.add_app()
 
         rc = self.client.post(
@@ -38,6 +46,7 @@ class CredentialsArriveWithTheRequestTest(ApiCase):
             ),
             mock.patch("shutil.which", lambda _: None),
         ):
+            after_the_tag(self.repo)
             id = self.add_app()
             res = self.client.post(f"/api/apps/{id}/release", json={"level": "patch"})
 
@@ -133,6 +142,7 @@ class ReleasePushTest(ApiCase):
         self.patch(
             SourceGithub, "merge_rules", lambda *a, **k: ["1 approving review(s)"]
         )
+        after_the_tag(self.repo)
         id = self.add_app()
         before = git(self.repo, "rev-parse", "main")
 
@@ -144,3 +154,15 @@ class ReleasePushTest(ApiCase):
         self.assertIn("1 approving review", res.json()["detail"])
         self.assertEqual(git(self.repo, "rev-parse", "main"), before)
         self.assertNotIn("release/1.2.4", git(self.repo, "branch", "--list"))
+
+
+class ReleasedCommitTest(ApiCase):
+    def test_a_head_already_tagged_is_refused_naming_its_tag(self):
+        id = self.add_app()
+
+        res = self.client.post(f"/api/apps/{id}/release", json={"level": "patch"})
+
+        self.assertEqual(res.status_code, 409, res.text)
+        self.assertEqual(
+            res.json()["detail"], "main is already released at this commit as v1.2.3"
+        )

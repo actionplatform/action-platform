@@ -6,6 +6,7 @@ from action_platform.core.release.tags import (
     join_tag,
     normalize_tag,
     parse_tag,
+    released_at,
     split_tag,
 )
 
@@ -45,3 +46,19 @@ class NormalizeTests(unittest.TestCase):
 
     def test_other_tags_are_kept(self):
         self.assertEqual(normalize_tag("latest"), "latest")
+
+
+class ReleasedAtTests(unittest.TestCase):
+    def test_a_stable_tag_of_the_commit_is_found(self):
+        self.assertEqual(released_at(["latest", "v0.32.1"], "", False), "v0.32.1")
+
+    def test_a_prerelease_tag_does_not_count_for_a_stable_release(self):
+        self.assertIsNone(released_at(["v0.33.0-rc.1"], "", False))
+        self.assertEqual(released_at(["v0.33.0-rc.1"], "", True), "v0.33.0-rc.1")
+
+    def test_only_the_tags_of_the_component_count(self):
+        self.assertIsNone(released_at(["web/v1.0.0"], "", False))
+        self.assertEqual(released_at(["web/v1.0.0"], "web", False), "web/v1.0.0")
+
+    def test_a_commit_without_version_tags_is_not_released(self):
+        self.assertIsNone(released_at([], "", False))
