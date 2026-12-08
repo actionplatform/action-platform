@@ -9,6 +9,7 @@ from action_platform.abc.repo_view import RepoView
 from action_platform.core.exception import ActionPlatformError, DeployError
 from action_platform.core.facade import ActionPlatform
 from action_platform.core.files import CONFIG_FILE
+from action_platform.core.observe import Observation, ObserveQuery
 from action_platform.core.release.tags import split_tag
 from action_platform.core.rollout import (
     STRATEGIES,
@@ -288,6 +289,13 @@ class DeploymentsService:
     ) -> list[dict]:
         with self._at_head(id) as tool:
             return [asdict(r) for r in tool.diagnose(target=target, stage=stage)]
+
+    def observe(
+        self, id: str, signal: str, query: ObserveQuery, scope: str
+    ) -> list[Observation]:
+        """`signal` of the targets serving `scope`, read through the drivers they resolve at the head of the app's branch."""
+        with self._at_head(id) as tool:
+            return tool.observe(signal, query, stage=scope)
 
     def delete(self, id: str, target: str | None, stage: str) -> None:
         """What `target` runs in `stage` torn down; without one, every target serving `stage`."""

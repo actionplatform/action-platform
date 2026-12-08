@@ -14,6 +14,7 @@ from .branch_protection import BranchProtection
 from .changelog_renderer import ChangelogRenderer
 from .ci_runner import CIRunner
 from .deploy_target import DeployTarget
+from .observe_driver import ObserveDriver
 from .options import Credential, Options
 from .plugin import (
     Connection,
@@ -68,6 +69,7 @@ __all__ = [
     "ListsOpenPullRequests",
     "ListsPullRequests",
     "MergesPullRequests",
+    "ObserveDriver",
     "UpdatesPullRequests",
     "Option",
     "Options",

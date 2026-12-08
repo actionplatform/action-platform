@@ -11,6 +11,7 @@ from action_platform.core.context import Check, Context, DeployResult, Diagnosis
 from action_platform.core.exception import ConfigError
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.flow.workflow import GitFlow
+from action_platform.core.observe import Observation, ObserveQuery
 from action_platform.core.release.deploy import Deployer
 from action_platform.core.release.readiness import Readiness
 from action_platform.core.release.release import ReleasePlan, Releaser
@@ -177,6 +178,15 @@ class ActionPlatform:
         self, target: str | None = None, stage: str | None = None
     ) -> list[Diagnosis]:
         return self.deployer.diagnose(target, stage=stage)
+
+    def observe(
+        self,
+        signal: str,
+        query: ObserveQuery,
+        target: str | None = None,
+        stage: str | None = None,
+    ) -> list[Observation]:
+        return self.deployer.observe(signal, query, target, stage=stage)
 
     def destroy(self, target: str | None = None, stage: str | None = None) -> None:
         self.deployer.destroy(target, stage=stage)
