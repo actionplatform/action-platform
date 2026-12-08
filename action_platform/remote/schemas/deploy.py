@@ -37,6 +37,7 @@ class DeploymentRow(Open):
     version: str
     status: str
     executor: str
+    job_id: str | None = Field(default=None, exclude=True)
     synced_at: str | None = None
     url: str | None = None
     actor: str | None = None
@@ -44,6 +45,16 @@ class DeploymentRow(Open):
     started_at: str | None = None
     finished_at: str | None = None
     verified_at: str | None = None
+
+
+class DeploymentStatus(Open):
+    id: str
+    target: str
+    stage: str | None = None
+    version: str
+    status: str
+    finished: bool
+    error: str | None = None
 
 
 class ScopeSpecRow(Open):

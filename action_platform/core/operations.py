@@ -17,6 +17,35 @@ class Status(str, Enum):
     WAITING_APPROVAL = "waiting_approval"
 
 
+WORDS: dict[str, Status] = {
+    "queued": Status.QUEUED,
+    "running": Status.RUNNING,
+    "rolling_back": Status.RUNNING,
+    "success": Status.SUCCEEDED,
+    "verified": Status.SUCCEEDED,
+    "done": Status.SUCCEEDED,
+    "failure": Status.FAILED,
+    "failed": Status.FAILED,
+    "aborted": Status.FAILED,
+    "cancelled": Status.CANCELED,
+    "canceled": Status.CANCELED,
+}
+
+ACTIVE = ("queued", "running", "rolling_back", "waiting")
+
+
+def status_of(word: str) -> Status | None:
+    """The lifecycle status a deployment or job word stands for; None when no mapping is clear."""
+    return WORDS.get(word)
+
+
+def shown(word: str) -> str:
+    """What a user reads for a deployment or job word: the lifecycle status, or the word itself when none is clear."""
+    status = status_of(word)
+
+    return status.value if status else word
+
+
 @dataclass(frozen=True)
 class Operation:
     resource: str
@@ -84,6 +113,11 @@ LEGACY_CLI: dict[str, tuple[str, ...]] = {}
 
 LEGACY_MCP: dict[str, tuple[str, ...]] = {
     "scopes_list": ("list_scopes",),
+    "deployments_create": ("deploy",),
+    "deployments_list": ("list_deployments",),
+    "deployments_rollback": ("rollback",),
+    "deployments_record": ("record_deployment",),
+    "deployments_readiness": ("readiness",),
 }
 
 OPERATIONS: dict[str, Operation] = {
