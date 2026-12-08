@@ -89,6 +89,19 @@ Tools that belong to a resource are named `<resource>_<verb>`, like the CLI's `a
 
 The pipelines tools resolve the CI server themselves: from the app on the remote server, and on the local server from the only CI server plugin installed or set up on the machine; the new names take no `kind`, while the deprecated `ci_*` tools of the local server keep it. `pipelines_runs`, `pipelines_get`, `pipelines_logs`, `pipelines_queue` and `pipelines_checks` read; `pipelines_run` (remote server) starts the app's pipeline on a ref, and whatever it does runs, so ask first. `pipelines_cancel` and `pipelines_retry` are not available.
 
+### Catalog
+
+Resource tools by server. `tests/mcp/test_catalog.py` checks that every `<resource>_<verb>` tool is a declared operation, that every deprecated name is registered, and that a tool on both servers has the same name and read/write hint.
+
+| Resource | Both servers | Local server only | Remote server only |
+|---|---|---|---|
+| `releases` | `releases_create` | | `releases_list`, `releases_get`, `releases_notes`, `releases_readiness` |
+| `deployments` | `deployments_create`, `deployments_record`, `deployments_rollback` | `deployments_readiness` | `deployments_list`, `deployments_get`, `deployments_status`, `deployments_logs`, `deployments_wait` |
+| `pipelines` | `pipelines_runs`, `pipelines_get`, `pipelines_logs`, `pipelines_queue` | | `pipelines_list`, `pipelines_run`, `pipelines_checks` |
+| `scopes` | `scopes_list`, `scopes_get` | | `scopes_create`, `scopes_update`, `scopes_delete` |
+
+`logs`, `metrics`, `traces` and `alerts` are declared but have no tool on either server yet. `deployments_readiness` (local) checks the working tree; `releases_readiness` (remote) reads the platform's check of a release: they answer different questions, so neither is an alias of the other.
+
 ## Rules the server states
 
 Both servers hand the client the same rules in their instructions, and the skills repeat them:
