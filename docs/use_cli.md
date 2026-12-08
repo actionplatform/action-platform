@@ -190,11 +190,15 @@ action-platform deployments record <target> <version> [--stage|--scope s] [--url
 action-platform diagnose [--target name] [--stage|--scope name] [--app id|name]
 action-platform jobs status <job-id>                      # on the hosted platform: where a job stands, with its result or error (JSON)
 action-platform jobs logs <job-id> [--follow]             # on the hosted platform: what the worker wrote for a job, live with -f
-action-platform scopes [list]                             # the repository's [[scopes]]: name, kind, criticality; none means it does not deploy
+action-platform scopes [list] [--app id|name]            # the repository's [[scopes]]: name, kind, criticality; none means it does not deploy; with --app, the platform's scopes of that app
+action-platform scopes get <name> [--app id|name]         # one scope as JSON, from platform.toml or, with --app, the platform
+action-platform scopes create <name> [--kind k] [--criticality c] [--yes] [--app id|name]   # on the hosted platform: a dry run that shows the scope; --yes creates it (project.manage)
+action-platform scopes update <name> [--kind k] [--criticality c] [--yes] [--app id|name]   # on the hosted platform: a dry run that shows what changes; --yes applies it; the name cannot change
+action-platform scopes delete <name> [--yes] [--app id|name]   # on the hosted platform: a dry run; --yes deletes it, refused while a deploy to it runs (project.manage)
 action-platform insights [overview|delivery|risk] [--period 7|30|90] [--project id|slug] [--page n]   # on the hosted platform: the management dashboard over the projects you see, JSON
 ```
 
-Bare `deployments` is `deployments list`; bare `scopes` is `scopes list`. `get`, `status`, `logs` and `wait` take a deployment id from `deployments list` and default to the app's latest deployment; `--app` defaults to this repository's project name. They never print a job id.
+Bare `deployments` is `deployments list`; bare `scopes` is `scopes list`. `scopes create`, `update` and `delete` change the platform's scopes only: they need `action-platform login`, never edit `platform.toml` (edit `[[scopes]]` there yourself), and `--app` defaults to this repository's project name; a change the approval policy holds prints its message and happens once approved. `get`, `status`, `logs` and `wait` take a deployment id from `deployments list` and default to the app's latest deployment; `--app` defaults to this repository's project name. They never print a job id.
 
 Commands follow `action-platform <resource> <verb>` (`releases`, `deployments`, `pipelines`, `scopes`, `logs`, `metrics`, `traces`, `alerts`). A renamed resource command keeps its old name as a hidden, deprecated alias.
 
