@@ -16,7 +16,7 @@ from action_platform.core.files import CHANGELOG_FILE, LAST_VERSION_FILE
 from action_platform.core.flow.gitflow import Missing
 from action_platform.core.flow.hosted.remote import RemoteRefs
 from action_platform.core.flow.sync import BehindError, listed, stable_of
-from action_platform.core.release import changelog
+from action_platform.core.release import changelog, promotions
 from action_platform.core.release.components import Component, resolve
 from action_platform.core.release.landing import (
     Landing,
@@ -155,6 +155,15 @@ class HostReleaser(Releaser):
         if synced_from(self.head.branch):
             self._synced(self.head.branch)
 
+        through = (
+            release_branch(comp.name, next_version)
+            if protected(self.head.branch)
+            else None
+        )
+
+        if self.head.branch in STABLE_BRANCHES:
+            promotions.guard(self.host, self.name, self.head.branch, through)
+
         since = self.since(comp)
         rows = (
             self.reader.compare(self.name, self.head.tags[since], self.head.sha)
@@ -172,9 +181,7 @@ class HostReleaser(Releaser):
             changelog=self.config.changelog.render(next_version, commits),
             commits=commits,
             base=self.head.branch,
-            through=release_branch(comp.name, next_version)
-            if protected(self.head.branch)
-            else None,
+            through=through,
             since=since,
         )
 

@@ -16,7 +16,7 @@ from action_platform.core.flow.hosted.remote import RemoteRefs, remote_refs
 from action_platform.core.flow.local.repo.sync import SyncError
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.flow.sync import guard
-from action_platform.core.release import changelog
+from action_platform.core.release import changelog, promotions
 from action_platform.core.release.components import Component, resolve
 from action_platform.core.release.landing import (
     Landing,
@@ -119,6 +119,18 @@ class Releaser:
         if synced_from(ctx.branch):
             self._synced(ctx.branch)
 
+        through = (
+            release_branch(comp.name, next_version) if protected(ctx.branch) else None
+        )
+
+        if ctx.branch in STABLE_BRANCHES:
+            promotions.guard(
+                self.config.source_host,
+                getattr(self.config.source_host, "repo", None),
+                ctx.branch,
+                through,
+            )
+
         since = self.repo.latest_tag(match=comp.tag_glob)
         commits = self.repo.commits_since(since, paths=comp.pathspecs())
 
@@ -131,9 +143,7 @@ class Releaser:
             changelog=self.config.changelog.render(next_version, commits),
             commits=commits,
             base=ctx.branch,
-            through=release_branch(comp.name, next_version)
-            if protected(ctx.branch)
-            else None,
+            through=through,
             since=since,
         )
 
