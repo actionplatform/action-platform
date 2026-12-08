@@ -108,7 +108,7 @@ class JobDispatcher:
             ),
             organization_id=organization.id,
             app_id=app.id,
-            dedupe_key=kind if kind == Kind.SYNC else None,
+            dedupe_key=dedupe_key(kind, body),
         )
 
         return job.id
@@ -327,3 +327,14 @@ class JobDispatcher:
             app_id=app.id,
             dedupe_key=Kind.IMPORT,
         )
+
+
+def dedupe_key(kind: Kind, body: dict[str, Any]) -> str | None:
+    """The key a live job of the same call is joined under: one sync per app, one release per app, component and branch."""
+    if kind == Kind.SYNC:
+        return kind
+
+    if kind == Kind.RELEASE:
+        return f"{kind}:{body.get('component') or ''}:{body.get('branch') or ''}"[:255]
+
+    return None
