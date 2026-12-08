@@ -188,8 +188,6 @@ action-platform deployments wait [id] [--timeout seconds] [--app id|name]   # wa
 action-platform deployments create | rollback | destroy | readiness   # see Release & deploy
 action-platform deployments record <target> <version> [--stage|--scope s] [--url u] [--failed] [--app id|name]   # on the hosted platform: write down a delivery made outside it
 action-platform diagnose [--target name] [--stage|--scope name] [--app id|name]
-action-platform jobs status <job-id>                      # on the hosted platform: where a job stands, with its result or error (JSON)
-action-platform jobs logs <job-id> [--follow]             # on the hosted platform: what the worker wrote for a job, live with -f
 action-platform scopes [list] [--app id|name]            # the repository's [[scopes]]: name, kind, criticality; none means it does not deploy; with --app, the platform's scopes of that app
 action-platform scopes get <name> [--app id|name]         # one scope as JSON, from platform.toml or, with --app, the platform
 action-platform scopes create <name> [--kind k] [--criticality c] [--yes] [--app id|name]   # on the hosted platform: a dry run that shows the scope; --yes creates it (project.manage)
@@ -238,7 +236,6 @@ action-platform host settings branch-protection | repo-settings [--repo <name>] 
 
 ```bash
 action-platform access audit | who | grant | revoke | offboard | sync   # service access on the logged-in platform; dry runs unless --apply
-action-platform connection test <plugin> [--organization <org>]   # run a plugin connection's check, as Test on its Connect card; exits 1 unless connected
 ```
 
 ## Extend
@@ -264,6 +261,16 @@ action-platform-api tokens issue EMAIL [--scope …] [--org …]  # a bearer tok
 action-platform-api setup token                              # the token the first sign-up needs, until an account exists
 ```
 
+## Internals
+
+`admin` is hidden from `--help`: jobs and plugin connections are platform internals, and deployments and releases are followed through their own commands (`deployments logs`, `deployments status`). Commands that queue work on the platform still print `action-platform admin jobs logs <job-id> --follow` where no resource command follows it yet (`push`, `merge`, `deployments migrate-name`).
+
+```bash
+action-platform admin jobs status <job-id>                      # on the hosted platform: where a job stands, with its result or error (JSON)
+action-platform admin jobs logs <job-id> [--follow]             # on the hosted platform: what the worker wrote for a job, live with -f
+action-platform admin connection test <plugin> [--organization <org>]   # run a plugin connection's check, as Test on its Connect card; exits 1 unless connected
+```
+
 ## Renamed commands
 
 The old names still work for one release, hidden from the help; each runs the new command (`release`, `deploy` and `rollback` keep acting at once, where `releases create`, `deployments create` and, on the platform, `deployments rollback` need `--yes`) and prints `` `<old>` is now `<new>`; the old name goes away in the next minor release`` to stderr.
@@ -276,7 +283,9 @@ The old names still work for one release, hidden from the help; each runs the ne
 | `rollback` | `deployments rollback` |
 | `destroy` | `deployments destroy` |
 | `deploy-record` | `deployments record` |
-| `logs` | `jobs logs` |
+| `logs` | `admin jobs logs` |
+| `jobs` | `admin jobs` |
+| `connection` | `admin connection` |
 | `github` | `host settings` |
 | `protection` | `host protection` |
 
