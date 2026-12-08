@@ -55,9 +55,6 @@ ORDER = [
     "gitflow",
     "release",
     "readiness",
-    "deploy",
-    "rollback",
-    "destroy",
     "deployments",
     "diagnose",
     "jobs",
@@ -132,9 +129,15 @@ app.command("hook", hidden=True)(gitflow_cmd.hook)
 
 app.command("release", rich_help_panel=RELEASE)(release_cmd.run)
 app.command("readiness", rich_help_panel=RELEASE)(deploy_cmd.readiness)
-app.command("deploy", rich_help_panel=RELEASE)(deploy_cmd.run)
-app.command("rollback", rich_help_panel=RELEASE)(deploy_cmd.rollback)
-app.command("destroy", rich_help_panel=RELEASE)(deploy_cmd.destroy)
+app.command("deploy", hidden=True)(
+    alias.command("deploy", "deployments create", deploy_cmd.run)
+)
+app.command("rollback", hidden=True)(
+    alias.command("rollback", "deployments rollback", deploy_cmd.rollback)
+)
+app.command("destroy", hidden=True)(
+    alias.command("destroy", "deployments destroy", deploy_cmd.destroy)
+)
 
 app.add_typer(deployments_cmd.app, name="deployments", rich_help_panel=OBSERVE)
 app.command("diagnose", rich_help_panel=OBSERVE)(deploy_cmd.diagnose)
