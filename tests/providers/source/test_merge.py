@@ -98,6 +98,72 @@ class GithubMergeTest(unittest.TestCase):
 
                 self.assertEqual((found.checks, found.reviews), expected)
 
+    def test_the_query_reads_the_checks_and_the_merge_state(self):
+        calls = Calls({"/graphql": github_pr()})
+
+        with mock.patch.object(rest, "call", calls):
+            self.host.pull_request("acme/x", 7)
+
+        query = calls.seen[0][2]["query"]
+        for field in ("mergeable", "mergeStateStatus", "contexts", "startedAt"):
+            self.assertIn(field, query)
+
+    def test_unfinished_and_failed_checks_are_named_and_green_ones_are_not(self):
+        nodes = [
+            {
+                "__typename": "CheckRun",
+                "name": "build",
+                "status": "QUEUED",
+                "conclusion": None,
+                "startedAt": "2026-12-08T11:50:00Z",
+            },
+            {
+                "__typename": "CheckRun",
+                "name": "test",
+                "status": "COMPLETED",
+                "conclusion": "FAILURE",
+                "startedAt": None,
+            },
+            {
+                "__typename": "CheckRun",
+                "name": "lint",
+                "status": "COMPLETED",
+                "conclusion": "SUCCESS",
+                "startedAt": None,
+            },
+            {
+                "__typename": "StatusContext",
+                "context": "ci/jenkins",
+                "state": "PENDING",
+                "createdAt": "2026-12-08T11:55:00Z",
+            },
+        ]
+        answer = github_pr("PENDING")
+        pull = answer["data"]["repository"]["pullRequest"]
+        pull["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"] = {
+            "nodes": nodes
+        }
+        pull.update(mergeable="CONFLICTING", mergeStateStatus="BLOCKED")
+
+        with mock.patch.object(rest, "call", Calls({"/graphql": answer})):
+            found = self.host.pull_request("acme/x", 7)
+
+        self.assertEqual(
+            [(c.name, c.status) for c in found.check_states],
+            [("build", "queued"), ("test", "failure"), ("ci/jenkins", "running")],
+        )
+        self.assertEqual(found.check_states[0].since.minute, 50)
+        self.assertTrue(found.conflicts)
+        self.assertTrue(found.blocked)
+
+    def test_a_host_that_lists_no_checks_leaves_the_detail_empty(self):
+        with mock.patch.object(rest, "call", Calls({"/graphql": github_pr()})):
+            found = self.host.pull_request("acme/x", 7)
+
+        self.assertEqual(found.check_states, ())
+        self.assertFalse(found.conflicts)
+        self.assertFalse(found.blocked)
+
     def test_a_missing_pull_request_is_a_provider_error(self):
         with (
             mock.patch.object(

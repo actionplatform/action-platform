@@ -3,17 +3,21 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from action_platform.abc.source_host import ReadsRepository
-from action_platform.core.context import PullRequestState
+from action_platform.core.context import CheckState, PullRequestState
 from action_platform.core.flow import gitflow as rules
 from action_platform.core.flow.hosted.remote import RemoteRefs
+from action_platform.core.flow.waiting import describe
 
 CHECKS = {
     "pending": "CI is still running on {sha}",
     "failure": "CI failed on {sha}",
     None: "no CI check reported on {sha}",
 }
+CONFLICTS = "#{number} has merge conflicts with {base}"
+BLOCKED = "the code host blocks the merge of #{number} and reports no cause: open it on the host to see the rule"
 NO_CI = "CI is not configured for this app, so no checks were required"
 REVIEWS = {
     "required": "the reviews the base branch requires are missing",
@@ -45,6 +49,7 @@ def plan(
     refs: RemoteRefs,
     configured: dict[str, str] | None = None,
     ci_required: bool = True,
+    now: datetime | None = None,
 ) -> MergePlan:
     found = MergePlan(
         number=pr.number,
@@ -64,14 +69,39 @@ def plan(
     if pr.checks is None and not ci_required:
         found.notes.append(NO_CI)
     elif pr.checks != "success":
-        found.problems.append(CHECKS[pr.checks].format(sha=pr.sha[:12]))
+        found.problems.append(_checks(pr, now))
 
     if pr.reviews in REVIEWS:
         found.problems.append(REVIEWS[pr.reviews])
 
+    if pr.conflicts:
+        found.problems.append(CONFLICTS.format(number=pr.number, base=pr.base))
+
     found.problems += _gitflow(reader, repo, pr, refs, found)
 
+    if pr.blocked and not found.problems:
+        found.problems.append(BLOCKED.format(number=pr.number))
+
     return found
+
+
+def _checks(pr: PullRequestState, now: datetime | None) -> str:
+    line = CHECKS[pr.checks].format(sha=pr.sha[:12])
+    held = [c for c in pr.check_states if _holds(c, pr.checks)]
+
+    if not held:
+        return line
+
+    return f"{line}: " + ", ".join(
+        describe(c.name, c.status, c.since, now) for c in held
+    )
+
+
+def _holds(check: CheckState, rollup: str | None) -> bool:
+    if rollup == "failure":
+        return check.status == "failure"
+
+    return check.status in ("queued", "running")
 
 
 def _gitflow(
