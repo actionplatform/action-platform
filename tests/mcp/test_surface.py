@@ -81,3 +81,29 @@ class OperationNamesTest(unittest.TestCase):
         )
         self.assertLessEqual({"releases_create", "release"}, names)
         self.assertNotIn("releases_readiness", names)
+        self.assertLessEqual(
+            {"pipelines_runs", "ci_runs", "pipelines_get", "ci_run"}, names
+        )
+        self.assertLessEqual(
+            {"pipelines_logs", "ci_log", "pipelines_queue", "ci_queue"}, names
+        )
+
+    def test_the_hosted_pipelines_tools_keep_their_old_names(self):
+        names = {t.name for t in asyncio.run(server.build("").list_tools())}
+
+        self.assertLessEqual(
+            {
+                "pipelines_get",
+                "get_ci_run",
+                "pipelines_logs",
+                "get_ci_run_log",
+                "pipelines_queue",
+                "get_ci_queue",
+                "pipelines_run",
+                "run_ci",
+                "pipelines_list",
+                "pipelines_runs",
+            },
+            names,
+        )
+        self.assertFalse({"ci_runs", "ci_run", "ci_log", "ci_queue"} & names)

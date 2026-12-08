@@ -49,9 +49,13 @@ class ToolSurfaceTest(McpCase):
                 "job_logs",
                 "deployments_record",
                 "record_deployment",
+                "pipelines_runs",
                 "ci_runs",
+                "pipelines_get",
                 "ci_run",
+                "pipelines_logs",
                 "ci_log",
+                "pipelines_queue",
                 "ci_queue",
             },
         )
