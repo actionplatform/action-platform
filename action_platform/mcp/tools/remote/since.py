@@ -96,6 +96,7 @@ SINCE: dict[str, str] = {
     "deployments_rollback": "0.73.0",
     "deployments_status": "0.73.0",
     "deployments_wait": "0.73.0",
+    "pipelines_checks": "0.73.0",
     "pipelines_get": "0.73.0",
     "pipelines_list": "0.73.0",
     "pipelines_logs": "0.73.0",

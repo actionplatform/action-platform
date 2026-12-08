@@ -155,8 +155,13 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.app_ci(project.id, app.id, organization)
 
-    @tool(mcp, annotations=READ_ONLY)
-    def get_ci_checks(
+    @tool(
+        mcp,
+        operation("pipelines", "checks"),
+        aliases=("get_ci_checks",),
+        annotations=READ_ONLY,
+    )
+    def pipelines_checks(
         id: AppId,
         ref: Annotated[
             str | None,

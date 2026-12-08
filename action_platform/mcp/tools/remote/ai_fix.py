@@ -62,7 +62,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
         if kind == "ci" and run is None:
             raise ActionPlatformError(
-                "kind=ci names the failed run: get_ci_checks or the app's pipelines list it"
+                "kind=ci names the failed run: pipelines_checks or the app's pipelines list it"
             )
 
         return remote.fix_with_ai(

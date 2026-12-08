@@ -16,6 +16,7 @@ from action_platform.core.operations import SPEC
 from action_platform.plugins import ci
 from action_platform.remote import client
 from action_platform.remote.schemas import (
+    CiChecks,
     CiHostActivity,
     CiLogChunk,
     CiPipelineRun,
@@ -64,6 +65,15 @@ class Platform:
             run=CiPipelineRun(job=job, number=number, status="queued"),
             job={"name": job, "kind": "ci", "label": "CI"},
             waiting="Waiting for next available executor",
+        )
+
+    def ci_checks(self, project, app, ref=None, organization=None):
+        self.calls.append(("checks", ref))
+
+        return CiChecks(
+            kind="github_actions",
+            ref=ref or "main",
+            checks=[{"name": "test", "status": "failure", "run": 9, "job": "12"}],
         )
 
     def ci_queue(self, project, app, organization=None):
@@ -245,6 +255,30 @@ def test_a_window_with_more_says_where_to_resume(platform):
     assert "--start 7" in result.output
 
 
+def test_checks_read_a_ref_through_the_platform(platform):
+    result = invoke("checks", "--ref", "7", "--app", "r1")
+
+    assert result.exit_code == 0, result.output
+    body = json.loads(result.output)
+    assert (body["ref"], body["checks"][0]["job"]) == ("7", "12")
+    assert platform.calls == [("checks", "7")]
+
+
+def test_checks_need_the_platform(local):
+    result = invoke("checks")
+
+    assert result.exit_code != 0
+    assert "login" in str(result.exception)
+
+
+def test_the_old_ci_checks_still_works(platform):
+    result = CliRunner().invoke(app, ["ci", "checks", "r1", "--ref", "7"])
+
+    assert result.exit_code == 0, result.output
+    assert "`ci` is now `pipelines`" in result.output
+    assert platform.calls == [("checks", "7")]
+
+
 def test_queue_reads_the_app_ci_queue(platform):
     result = invoke("queue", "--app", "r1")
 
@@ -355,7 +389,7 @@ def test_no_new_command_takes_a_kind_or_a_connection():
 def test_the_commands_are_the_declared_verbs_without_cancel_or_retry():
     names = {c.name for c in pipelines_cmd.app.registered_commands}
 
-    assert names == {"list", "get", "runs", "run", "logs", "queue"}
+    assert names == {"list", "get", "runs", "run", "logs", "queue", "checks"}
     assert names <= set(SPEC["pipelines"])
     assert {"cancel", "retry"} <= set(SPEC["pipelines"])
 

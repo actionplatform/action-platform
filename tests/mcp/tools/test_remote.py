@@ -715,6 +715,13 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
     ),
     ("run_ci", {"id": "a1", "ref": "main"}, "run_ci", ("p1", "d1", "main", None), {}),
     (
+        "pipelines_checks",
+        {"id": "a1", "ref": "7"},
+        "ci_checks",
+        ("p1", "d1", "7", None),
+        {},
+    ),
+    (
         "get_ci_checks",
         {"id": "a1", "ref": "7"},
         "ci_checks",
@@ -1677,6 +1684,7 @@ CONCERNS = {
         "get_app_ci",
         "pipelines_logs",
         "get_ci_run_log",
+        "pipelines_checks",
         "get_ci_checks",
         "pipelines_get",
         "get_ci_run",

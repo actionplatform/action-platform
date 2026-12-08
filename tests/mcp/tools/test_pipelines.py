@@ -74,6 +74,7 @@ class PipelinesToolsTest(unittest.TestCase):
             ("get_ci_run_log", "pipelines_logs"),
             ("get_ci_queue", "pipelines_queue"),
             ("run_ci", "pipelines_run"),
+            ("get_ci_checks", "pipelines_checks"),
         ):
             with self.subTest(old=old):
                 self.assertTrue(tools[old].description.startswith("Deprecated:"))

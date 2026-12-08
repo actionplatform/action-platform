@@ -186,6 +186,25 @@ def run(
     )
 
 
+def checks(
+    ref: str = typer.Option(
+        "",
+        "--ref",
+        help="A branch, a commit sha or a pull request number; the default branch when empty",
+    ),
+    app_: str | None = deploy_cmd.APP,
+) -> None:
+    """The checks of a branch, commit or pull request as JSON, with the run and pipeline whose log `pipelines logs` reads, the time a queued or running check has waited and `problems`, the checks that are queued, running or failed. Platform only: it needs `action-platform login`."""
+    found = _platform(app_)
+
+    if found is None:
+        raise _needs_platform("`pipelines checks`")
+
+    remote, project, row = found
+    answer = remote.ci_checks(project.id, row.id, ref or None, org_of(project))
+    typer.echo(answer.model_dump_json(indent=2, exclude_none=True))
+
+
 def logs(
     number: int = RUN,
     pipeline: str = PIPELINE,
@@ -267,3 +286,4 @@ app.command("runs")(runs)
 app.command("run")(run)
 app.command("logs")(logs)
 app.command("queue")(queue)
+app.command("checks")(checks)
