@@ -130,7 +130,7 @@ class DeployAppTest(TempCase):
     def test_an_unknown_app_is_a_readable_error(self):
         self.login()
 
-        with self.assertRaisesRegex(ActionPlatformError, "no app 'nope' on"):
+        with self.assertRaisesRegex(ActionPlatformError, "no app 'nope': .* on "):
             self.ship("nope")
 
     def test_app_without_a_login_asks_for_one(self):
