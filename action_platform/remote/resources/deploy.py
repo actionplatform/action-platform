@@ -32,11 +32,15 @@ def _deploy_body(
     version: str | None,
     target: str | None,
     reason: str | None = None,
+    skip_gates: tuple[str, ...] = (),
 ) -> dict:
-    body = {"stage": stage, "dry_run": dry_run, "version": version}
+    body: dict = {"stage": stage, "dry_run": dry_run, "version": version}
 
     if target is not None:
         body["target"] = target
+
+    if skip_gates:
+        body["skip_gates"] = list(skip_gates)
 
     return body if reason is None else {**body, "reason": reason}
 
@@ -51,19 +55,20 @@ class DeployAPI(JobsAPI):
         wait: float = JOB_WAIT_SECONDS,
         target: str | None = None,
         reason: str | None = None,
+        skip_gates: tuple[str, ...] = (),
     ) -> list[DeployResult] | JobQueued:
-        """A dry run answers inline; a deploy runs as a job on the platform's worker, followed until it ends or `wait` seconds pass. `target` ships that deploy target alone; `reason` is what a hotfix deployed during a freeze tells its approvers."""
+        """A dry run answers inline; a deploy runs as a job on the platform's worker, followed until it ends or `wait` seconds pass. `target` ships that deploy target alone; `reason` is what a hotfix deployed during a freeze tells its approvers, and why `skip_gates` skips those gates of the target's workflow."""
         if dry_run:
             return _as(
                 list[DeployResult],
                 self._call(
                     "POST",
                     f"projects/-/apps/{id}/deploy",
-                    _deploy_body(stage, True, version, target, reason),
+                    _deploy_body(stage, True, version, target, reason, skip_gates),
                 ),
             )
 
-        queued = self.deploy_later(id, stage, version, target, reason)
+        queued = self.deploy_later(id, stage, version, target, reason, skip_gates)
 
         if queued.approval:
             return queued
@@ -77,11 +82,12 @@ class DeployAPI(JobsAPI):
         version: str | None = None,
         target: str | None = None,
         reason: str | None = None,
+        skip_gates: tuple[str, ...] = (),
     ) -> JobQueued:
         """The deploy as a job on the platform's worker; follow it with `job` and `job_logs`."""
         return self._queue(
             f"projects/-/apps/{id}/deploy",
-            _deploy_body(stage, False, version, target, reason),
+            _deploy_body(stage, False, version, target, reason, skip_gates),
         )
 
     def diagnose(self, id: str, stage: str | None = None) -> list[Diagnosis]:

@@ -83,10 +83,17 @@ class Link:
         version: str | None,
         target: str | None = None,
         reason: str | None = None,
+        skip_gates: tuple[str, ...] = (),
     ) -> list[DeployResult] | JobQueued:
         with self._handed("deploy"):
             return self.remote.deploy(
-                self.app.id, stage, dry_run, version, target=target, reason=reason
+                self.app.id,
+                stage,
+                dry_run,
+                version,
+                target=target,
+                reason=reason,
+                skip_gates=skip_gates,
             )
 
     def rollback(
