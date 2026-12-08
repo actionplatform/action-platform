@@ -126,10 +126,10 @@ See [git-flow](concept_git_flow.md).
 
 ```bash
 action-platform release [patch|minor|major|X.Y.Z] [--dry-run] [--rc|--stable] [--component web]
-action-platform readiness [--version X.Y.Z] [--target name] [--stage|--scope name]
-action-platform deploy [--version X.Y.Z] [--target name] [--stage|--scope name] [--dry-run] [--reason text]   # a dispatched Jenkins target needs the app's connected server: deploy it from the platform
-action-platform rollback [X.Y.Z] [--target name] [--stage|--scope name] [--reason text]
-action-platform destroy [--target name] [--stage|--scope name] [--yes]
+action-platform readiness [--version X.Y.Z] [--target name] [--stage|--scope name] [--app id|name]
+action-platform deploy [--version X.Y.Z] [--target name] [--stage|--scope name] [--dry-run] [--reason text] [--app id|name]   # a dispatched Jenkins target needs the app's connected server: deploy it from the platform
+action-platform rollback [X.Y.Z] [--target name] [--stage|--scope name] [--reason text] [--app id|name]
+action-platform destroy [--target name] [--stage|--scope name] [--yes] [--app id|name]
 ```
 
 `release` plans first (refuses a dirty tree, an existing version or tag), then bumps `LAST_VERSION`, prepends `CHANGELOG.md`, syncs `pyproject.toml` / `package.json` / `Cargo.toml` / `composer.json` / `pom.xml`, `__version__` and version constants, commits `chore(release): X.Y.Z`, tags, pushes, publishes the release on the source host and triggers CI runners. A push the remote refuses undoes the commit and the tag. Off `main`/`master` the version is `X.Y.Z-rc.N`. `--component <name>` releases one [component](concept_releases.md). Off `main`/`master` (except `support/*`) it first fetches the stable branch from origin and refuses when the branch lacks any of its changes, listing the missing commits — see [Keeping develop in sync](concept_git_flow.md#keeping-develop-in-sync).
@@ -167,12 +167,14 @@ Since 0.67.0, the remote also counts when the token does not reach the app: when
 
 Not logged in, or logged in to a platform where the checkout's remote is no app of your organizations, the commands run here as described above: an unlinked project has no platform rules.
 
+`--app <id or name>` on `deploy`, `readiness`, `rollback`, `destroy` and `diagnose` names the app on the platform the CLI is logged in to and runs the command there for it, from any directory, as on a linked checkout; without a login, or with a name no app has, it refuses. On a linked checkout or with `--app`, `readiness` prints the readiness the platform recorded for the release (`--version`, or in the checkout the tag HEAD sits on), per scope or for `--scope`, the verdict that gates the platform's deploys, and `diagnose` prints the platform's diagnosis. A command that runs here cannot use the CI servers connected to the app on the platform: a target run by one (a Jenkins job) refuses with `<target> is run by jenkins, but no jenkins server is connected to the app`, followed by the directory that has no platform app in context and `pass the app with --app <id or name>`.
+
 ## Observe
 
 ```bash
 action-platform deployments [list] [--app id|name] [--sync]   # on the hosted platform: every target, what arrived at each; --sync asks the observed pipelines first
 action-platform deployments record <target> <version> [--stage|--scope s] [--url u] [--failed] [--app id|name]   # on the hosted platform: write down a delivery made outside it
-action-platform diagnose [--target name] [--stage|--scope name]
+action-platform diagnose [--target name] [--stage|--scope name] [--app id|name]
 action-platform jobs status <job-id>                      # on the hosted platform: where a job stands, with its result or error (JSON)
 action-platform jobs logs <job-id> [--follow]             # on the hosted platform: what the worker wrote for a job, live with -f
 action-platform scopes                                    # the repository's [[scopes]]: name, kind, criticality; none means it does not deploy
