@@ -212,6 +212,45 @@ def pipeline_run(
     return pipelines.run(org.id, app, job, number)
 
 
+@router.post(
+    "/projects/{project_id}/apps/{app_id}/ci/runs/{number}/cancel", status_code=202
+)
+def cancel_pipeline_run(
+    project_id: str,
+    app_id: str,
+    number: int,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    pipelines: PipelinesDep,
+    job: str = "",
+) -> schemas.CiRunAction:
+    project = project_of(writes, caller, org, project_id, "app.flow")
+    app = app_of(writes, caller, project, app_id)
+
+    return pipelines.cancel(org.id, app, job, number)
+
+
+@router.post(
+    "/projects/{project_id}/apps/{app_id}/ci/runs/{number}/retry", status_code=202
+)
+def retry_pipeline_run(
+    project_id: str,
+    app_id: str,
+    number: int,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    pipelines: PipelinesDep,
+    job: str = "",
+) -> schemas.CiRunAction:
+    project = project_of(writes, caller, org, project_id, "app.flow")
+    app = app_of(writes, caller, project, app_id)
+    releases, _ = caller.may(project, "app.release")
+
+    return pipelines.retry(org.id, app, job, number, releases)
+
+
 @router.get("/projects/{project_id}/apps/{app_id}/ci/runs/{number}/log")
 def pipeline_log(
     project_id: str,

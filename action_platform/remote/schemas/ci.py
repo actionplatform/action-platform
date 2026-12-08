@@ -55,6 +55,13 @@ class CiStarted(Open):
     ref: str
 
 
+class CiRunAction(Open):
+    number: int
+    job: str = ""
+    action: str
+    url: str | None = None
+
+
 class CiJob(Open):
     name: str
     kind: str

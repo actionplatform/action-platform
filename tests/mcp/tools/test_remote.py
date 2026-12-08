@@ -201,6 +201,8 @@ SHAPES.update(
         "sync_app_ci": CI,
         "link_app_ci": CI["link"],
         "run_ci": {"id": "7", "ref": "main"},
+        "cancel_ci_run": {"number": 7, "action": "cancel"},
+        "retry_ci_run": {"number": 7, "action": "retry"},
         "ci_log": {"text": "boom", "next_start": 4, "more": False},
         "ci_run": {
             "run": {"job": "app", "number": 9, "status": "queued"},
@@ -753,6 +755,20 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         {},
     ),
     ("run_ci", {"id": "a1", "ref": "main"}, "run_ci", ("p1", "d1", "main", None), {}),
+    (
+        "pipelines_cancel",
+        {"id": "a1", "number": 7, "job": "ci.yml"},
+        "cancel_ci_run",
+        ("p1", "d1", 7, "ci.yml", None),
+        {},
+    ),
+    (
+        "pipelines_retry",
+        {"id": "a1", "number": 7},
+        "retry_ci_run",
+        ("p1", "d1", 7, "", None),
+        {},
+    ),
     (
         "pipelines_checks",
         {"id": "a1", "ref": "7"},
@@ -1822,6 +1838,8 @@ CONCERNS = {
         "set_app_ci",
         "pipelines_run",
         "run_ci",
+        "pipelines_cancel",
+        "pipelines_retry",
         "list_ci_hosts",
         "add_ci_host",
         "test_ci_host",

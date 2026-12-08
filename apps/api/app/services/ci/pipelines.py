@@ -14,7 +14,7 @@ from action_platform.core.flow.waiting import describe
 from action_platform.core.security.redact import redact
 from action_platform.core.targets import TargetSpec
 from app.core.db.models import App, RegistryEntry
-from app.core.errors import Invalid, NotFound, Upstream
+from app.core.errors import Forbidden, Invalid, NotFound, Upstream
 from app.schemas import ci as schemas
 from app.schemas.common import page_bounds
 from app.services.ci.service import CiService
@@ -415,6 +415,43 @@ class Pipelines:
                 tests=supports(runner, "tests"),
                 artifacts=supports(runner, "artifacts"),
             ),
+        )
+
+    def cancel(
+        self, organization_id: str, app: App, job: str, number: int
+    ) -> schemas.CiRunAction:
+        """Ask the app's CI to stop run `number`."""
+        runner = self.runner(organization_id, app)
+        upstream(lambda: runner.cancel(job, number))
+
+        return schemas.CiRunAction(number=number, job=job, action="cancel")
+
+    def retry(
+        self,
+        organization_id: str,
+        app: App,
+        job: str,
+        number: int,
+        releases: bool = False,
+    ) -> schemas.CiRunAction:
+        """Run `number` again; a caller who cannot release (`releases` false) is held to the rules that govern starting a run on the branch it ran on."""
+        runner = self.runner(organization_id, app)
+
+        if not releases:
+            branch = upstream(lambda: runner.run(job, number)).branch
+
+            if not branch:
+                raise Forbidden(
+                    "retrying a run whose branch is unknown needs app.release"
+                )
+
+            if why := self.ci.refusal(organization_id, app, branch):
+                raise Forbidden(why)
+
+        retried = upstream(lambda: runner.retry(job, number))
+
+        return schemas.CiRunAction(
+            number=number, job=job, action="retry", url=retried.url
         )
 
     def waiting(self, runner: CIRunner, job: str) -> str | None:

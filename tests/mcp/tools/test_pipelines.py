@@ -62,9 +62,7 @@ class PipelinesToolsTest(unittest.TestCase):
     def test_every_pipelines_operation_with_a_platform_is_a_tool(self):
         declared = {n for n, op in OPERATIONS.items() if op.resource == "pipelines"}
 
-        self.assertEqual(
-            declared - set(self.tools()), {"pipelines_cancel", "pipelines_retry"}
-        )
+        self.assertEqual(declared - set(self.tools()), set())
 
     def test_the_old_names_stay_next_to_the_new_ones(self):
         tools = self.tools()

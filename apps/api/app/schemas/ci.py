@@ -68,6 +68,13 @@ class CiStarted(BaseModel):
     ref: str
 
 
+class CiRunAction(BaseModel):
+    number: int
+    job: str = ""
+    action: str
+    url: str | None = None
+
+
 class CiJob(BaseModel):
     name: str
     kind: str

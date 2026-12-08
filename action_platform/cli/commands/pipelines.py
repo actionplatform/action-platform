@@ -29,7 +29,7 @@ from action_platform.remote.schemas import AppRef, ProjectRow
 console = Console()
 
 app = typer.Typer(
-    help="Pipelines of an app's CI: list them, read their runs, logs and queue, and start one. The CI server is resolved from the app; there is nothing to choose.",
+    help="Pipelines of an app's CI: list them, read their runs, logs and queue, start one, stop a run or run it again. The CI server is resolved from the app; there is nothing to choose.",
     invoke_without_command=True,
 )
 
@@ -186,6 +186,64 @@ def run(
     )
 
 
+def _act(
+    verb: str,
+    number: int,
+    pipeline: str,
+    yes: bool,
+    app_: str | None,
+) -> None:
+    found = _platform(app_)
+
+    if found is None:
+        raise _needs_platform(f"`pipelines {verb}`")
+
+    remote, project, row = found
+
+    if not yes:
+        console.print(f"dry run: would {verb} run {number} of {escape(row.name)}")
+        console.print("run again with --yes to do it")
+
+        return
+
+    done = getattr(remote, f"{verb}_ci_run")(
+        project.id, row.id, number, pipeline, org_of(project)
+    )
+    console.print(f"{done.action}  {done.number}  {escape(done.url or '')}".rstrip())
+
+
+def cancel(
+    number: int = typer.Argument(..., help="A run number from `pipelines runs`"),
+    pipeline: str = PIPELINE,
+    yes: bool = deploy_cmd.YES,
+    app_: str | None = deploy_cmd.APP,
+) -> None:
+    """Ask the app's CI to stop a run. A dry run unless --yes. Platform only: it needs `action-platform login`."""
+    _act(
+        "cancel",
+        number,
+        pipeline,
+        yes,
+        app_,
+    )
+
+
+def retry(
+    number: int = typer.Argument(..., help="A run number from `pipelines runs`"),
+    pipeline: str = PIPELINE,
+    yes: bool = deploy_cmd.YES,
+    app_: str | None = deploy_cmd.APP,
+) -> None:
+    """Run a pipeline run again; whatever the pipeline does, tests or a deploy, runs again. A dry run unless --yes. Platform only: it needs `action-platform login`."""
+    _act(
+        "retry",
+        number,
+        pipeline,
+        yes,
+        app_,
+    )
+
+
 def checks(
     ref: str = typer.Option(
         "",
@@ -284,6 +342,8 @@ app.command("list")(listing)
 app.command("get")(get)
 app.command("runs")(runs)
 app.command("run")(run)
+app.command("cancel")(cancel)
+app.command("retry")(retry)
 app.command("logs")(logs)
 app.command("queue")(queue)
 app.command("checks")(checks)

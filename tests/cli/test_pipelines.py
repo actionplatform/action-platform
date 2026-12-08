@@ -23,6 +23,7 @@ from action_platform.remote.schemas import (
     CiLogChunk,
     CiPipelineRun,
     CiPipelines,
+    CiRunAction,
     CiRunDetail,
     CiStarted,
     ProjectRow,
@@ -104,6 +105,18 @@ class Platform:
         self.calls.append(("start", ref))
 
         return CiStarted(id="7", ref=ref, url="https://ci/7")
+
+    def cancel_ci_run(self, project, app, number, job="", organization=None):
+        self.calls.append(("cancel", number, job))
+
+        return CiRunAction(number=number, job=job, action="cancel")
+
+    def retry_ci_run(self, project, app, number, job="", organization=None):
+        self.calls.append(("retry", number, job))
+
+        return CiRunAction(
+            number=number, job=job, action="retry", url="https://ci/runs/9"
+        )
 
 
 @pytest.fixture
@@ -217,6 +230,40 @@ def test_run_with_yes_starts_the_pipeline(platform):
 
 def test_run_needs_the_platform(local):
     result = invoke("run", "main", "--yes")
+
+    assert result.exit_code != 0
+    assert "login" in str(result.exception)
+
+
+@pytest.mark.parametrize("verb", ["cancel", "retry"])
+def test_cancel_and_retry_are_a_dry_run_unless_yes(platform, verb):
+    result = invoke(verb, "9", "--app", "r1")
+
+    assert result.exit_code == 0, result.output
+    assert "dry run" in result.output
+    assert "--yes" in result.output
+    assert platform.calls == []
+
+
+def test_cancel_with_yes_stops_the_run(platform):
+    result = invoke("cancel", "9", "--pipeline", "ci.yml", "--yes", "--app", "r1")
+
+    assert result.exit_code == 0, result.output
+    assert "cancel 9" in plain(result.output)
+    assert platform.calls == [("cancel", 9, "ci.yml")]
+
+
+def test_retry_with_yes_runs_it_again(platform):
+    result = invoke("retry", "9", "--yes", "--app", "r1")
+
+    assert result.exit_code == 0, result.output
+    assert "retry 9 https://ci/runs/9" in plain(result.output)
+    assert platform.calls == [("retry", 9, "")]
+
+
+@pytest.mark.parametrize("verb", ["cancel", "retry"])
+def test_cancel_and_retry_need_the_platform(local, verb):
+    result = invoke(verb, "9", "--yes")
 
     assert result.exit_code != 0
     assert "login" in str(result.exception)
@@ -400,12 +447,21 @@ def test_no_new_command_takes_a_kind_or_a_connection():
         assert not {"--kind", "--provider", "--ci-host", "--job"} & params, name
 
 
-def test_the_commands_are_the_declared_verbs_without_cancel_or_retry():
+def test_the_commands_are_the_declared_verbs():
     names = {c.name for c in pipelines_cmd.app.registered_commands}
 
-    assert names == {"list", "get", "runs", "run", "logs", "queue", "checks"}
+    assert names == {
+        "list",
+        "get",
+        "runs",
+        "run",
+        "cancel",
+        "retry",
+        "logs",
+        "queue",
+        "checks",
+    }
     assert names <= set(SPEC["pipelines"])
-    assert {"cancel", "retry"} <= set(SPEC["pipelines"])
 
 
 def test_ci_is_hidden_and_pipelines_is_not():
