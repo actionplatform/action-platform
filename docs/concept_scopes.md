@@ -217,7 +217,7 @@ action-platform readiness --scope prod-eu --version 1.4.0
 
 `scopes` only reads the manifest; the CLI does not create scopes. `--scope` is the same option as `--stage`.
 
-MCP, on a repository (reads `platform.toml`): `list_scopes`, `readiness`, `deploy`. On the hosted platform: `list_scopes`, `create_scope`, `update_scope`, `delete_scope`, `release_readiness`, `recheck_readiness`, `deploy`.
+MCP, on a repository (reads `platform.toml`): `scopes_list`, `readiness`, `deploy`. On the hosted platform: `scopes_list`, `create_scope`, `update_scope`, `delete_scope`, `release_readiness`, `recheck_readiness`, `deploy`.
 
 `platform.toml` for a repository deploying on its own:
 

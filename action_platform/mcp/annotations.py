@@ -7,6 +7,7 @@ from collections.abc import Callable
 from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.operations import Operation
 
 try:
     from mcp.server.mcpserver.exceptions import ToolError
@@ -50,8 +51,8 @@ DESTRUCTIVE = ToolAnnotations(
 )
 
 
-def tool(mcp: Any, **options: Any) -> Callable:
-    """`@tool(mcp, annotations=...)`: registers the function as an MCP tool whose platform errors — a refused permission, an unknown app, a git-flow violation — reach the model as the tool's error text instead of a bare `Error executing tool`."""
+def tool(mcp: Any, operation: Operation | None = None, **options: Any) -> Callable:
+    """`@tool(mcp, annotations=...)`: registers the function as an MCP tool whose platform errors — a refused permission, an unknown app, a git-flow violation — reach the model as the tool's error text instead of a bare `Error executing tool`. With an `operation` the tool takes its `<resource>_<verb>` name and its old names stay registered, marked deprecated."""
 
     def decorate(fn: Callable) -> Callable:
         @functools.wraps(fn)
@@ -61,6 +62,22 @@ def tool(mcp: Any, **options: Any) -> Callable:
             except ActionPlatformError as e:
                 raise ToolError(str(e)) from e
 
-        return mcp.tool(**options)(guarded)
+        if operation is None:
+            return mcp.tool(**options)(guarded)
+
+        registered = mcp.tool(name=operation.tool, **options)(guarded)
+
+        for old in operation.legacy_mcp:
+            mcp.tool(
+                name=old,
+                description=deprecated(old, operation.tool, fn.__doc__),
+                **options,
+            )(guarded)
+
+        return registered
 
     return decorate
+
+
+def deprecated(old: str, new: str, doc: str | None) -> str:
+    return f"Deprecated: `{old}` is now `{new}`. {doc or ''}".strip()

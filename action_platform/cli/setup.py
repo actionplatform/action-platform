@@ -32,6 +32,7 @@ from action_platform.cli.commands import (
     protection as protection_cmd,
     push as push_cmd,
     release as release_cmd,
+    scopes as scopes_cmd,
     service as service_cmd,
 )
 from action_platform.core import home
@@ -138,7 +139,7 @@ app.command("destroy", rich_help_panel=RELEASE)(deploy_cmd.destroy)
 app.add_typer(deployments_cmd.app, name="deployments", rich_help_panel=OBSERVE)
 app.command("diagnose", rich_help_panel=OBSERVE)(deploy_cmd.diagnose)
 app.add_typer(jobs_cmd.app, name="jobs", rich_help_panel=OBSERVE)
-app.command("scopes", rich_help_panel=OBSERVE)(deploy_cmd.scopes)
+app.add_typer(scopes_cmd.app, name="scopes", rich_help_panel=OBSERVE)
 app.command("insights", rich_help_panel=OBSERVE)(insights_cmd.insights)
 
 app.add_typer(ci_cmd.app, name="ci", rich_help_panel=HOST)
