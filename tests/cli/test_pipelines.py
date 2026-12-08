@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import re
 from unittest import mock
 
 import pytest
@@ -26,6 +28,12 @@ from action_platform.remote.schemas import (
     ProjectRow,
 )
 from tests.plugins.test_ci import ENV, Server, plugged
+
+KEPT = {
+    k: v
+    for k, v in os.environ.items()
+    if k in ("HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH")
+}
 
 PROJECT = ProjectRow(
     id="p1",
@@ -203,7 +211,7 @@ def test_run_with_yes_starts_the_pipeline(platform):
     result = invoke("run", "main", "--yes", "--app", "r1")
 
     assert result.exit_code == 0, result.output
-    assert "started  main  https://ci/7" in result.output
+    assert "started main https://ci/7" in plain(result.output)
     assert platform.calls == [("start", "main")]
 
 
@@ -313,14 +321,18 @@ def test_local_logs_follow_until_the_run_ends(local, monkeypatch):
     assert (result.exit_code, result.stdout) == (0, "one\ntwo\n")
 
 
+def plain(text: str) -> str:
+    return " ".join(re.sub(r"\x1b\[[0-9;]*m|[│╭╮╰╯─]", " ", text).split())
+
+
 def test_local_commands_name_what_they_lack(local):
     runs = invoke("runs")
     logs = invoke("logs", "--pipeline", "team/app")
 
     assert runs.exit_code != 0
-    assert "--pipeline" in runs.output
+    assert "name the pipeline" in plain(runs.output)
     assert logs.exit_code != 0
-    assert "run number" in logs.output
+    assert "run number" in plain(logs.output)
 
 
 def test_several_installed_servers_without_settings_name_the_missing_variables():
@@ -332,7 +344,7 @@ def test_several_installed_servers_without_settings_name_the_missing_variables()
             "action_platform.core.module.load_ci_runners",
             return_value={"acme_ci": Server, "beta_ci": Other},
         ),
-        mock.patch.dict("os.environ", {}, clear=True),
+        mock.patch.dict("os.environ", KEPT, clear=True),
         pytest.raises(ConfigError, match="AP_ACME_CI_URL, AP_BETA_CI_URL"),
     ):
         ci.automatic()
