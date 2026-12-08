@@ -7,12 +7,9 @@ from typer.testing import CliRunner
 
 from action_platform.cli.commands import app as app_cmd
 from action_platform.remote import client
-from action_platform.remote.client import RemoteError
 from action_platform.remote.schemas import (
     AppDetail,
     AppsMoved,
-    CiLink,
-    CiRuns,
     ProjectRow,
 )
 from tests.support import TempCase
@@ -39,12 +36,17 @@ def answer(dry_run: bool, moved: bool = True) -> AppsMoved:
     )
 
 
-def project(slug: str, apps: list[tuple[str, str, str]]) -> ProjectRow:
+def project(
+    slug: str, apps: list[tuple[str, str, str]], kinds: dict[str, str] | None = None
+) -> ProjectRow:
     return ProjectRow(
         id=f"p-{slug}",
         name=slug.title(),
         slug=slug,
-        apps=[{"id": d, "registry_id": r, "name": n} for r, d, n in apps],
+        apps=[
+            {"id": d, "registry_id": r, "name": n, "ci": (kinds or {}).get(d)}
+            for r, d, n in apps
+        ],
     )
 
 
@@ -53,27 +55,18 @@ class Platform:
         self.calls: list[tuple] = []
         self.moved = True
         self.organizations: list[str | None] = []
-        self.kinds = {"d1": "github_actions"}
+        self.asked_ci: list[bool] = []
+        kinds = {"d1": "github_actions", "d2": "none"}
         self.rows = [
-            project("shop", [("a1", "d1", "orders"), ("a3", "d3", "api")]),
-            project("ops", [("a2", "d2", "api")]),
+            project("shop", [("a1", "d1", "orders"), ("a3", "d3", "api")], kinds),
+            project("ops", [("a2", "d2", "api")], kinds),
         ]
 
-    def projects(self, organization=None):
+    def projects(self, organization=None, ci=False):
         self.organizations.append(organization)
+        self.asked_ci.append(ci)
 
         return self.rows
-
-    def app_ci(self, project, app, organization=None):
-        self.calls.append(("ci", app))
-
-        if app == "d3":
-            raise RemoteError(404, "no ci")
-
-        if app == "d2":
-            raise RemoteError(429, "slow down")
-
-        return CiRuns(link=CiLink(kind=self.kinds.get(app, "none")), runs=[])
 
     def app(self, id):
         self.calls.append(("app", id))
@@ -147,7 +140,7 @@ class AppListCommandTest(TempCase):
                 {"id": "a2", "name": "api", "project": "Ops"},
             ],
         )
-        self.assertEqual([c for c in self.platform.calls if c[0] == "ci"], [])
+        self.assertEqual(self.platform.calls, [])
 
     def test_the_text_table_has_no_ci_column_by_default(self):
         result = self.runner.invoke(self.app, ["app", "list"])
@@ -159,21 +152,27 @@ class AppListCommandTest(TempCase):
 
         self.assertNotIn("CI", result.output)
 
-    def test_ci_adds_the_column_with_one_request_per_app(self):
-        self.platform.rows = self.platform.rows[:1]
-
+    def test_ci_adds_the_column_from_the_one_listing(self):
         result = self.runner.invoke(self.app, ["app", "list", "--ci", "--json"])
 
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertEqual(
-            [r["ci"] for r in json.loads(result.output)], ["github_actions", "-"]
+            [r["ci"] for r in json.loads(result.output)], ["github_actions", "-", "-"]
         )
+        self.assertEqual(self.platform.asked_ci, [True])
+        self.assertEqual(self.platform.calls, [])
 
-    def test_ci_does_not_hide_a_failure_other_than_not_found(self):
+    def test_the_ci_column_shows_in_the_table(self):
         result = self.runner.invoke(self.app, ["app", "list", "--ci"])
 
-        self.assertNotEqual(result.exit_code, 0)
-        self.assertIn("429", str(result.exception))
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("CI", result.output)
+        self.assertIn("github_actions", result.output)
+
+    def test_without_ci_the_listing_does_not_ask_for_it(self):
+        self.runner.invoke(self.app, ["app", "list"])
+
+        self.assertEqual(self.platform.asked_ci, [False])
 
     def test_the_organization_narrows_the_listing(self):
         self.runner.invoke(self.app, ["app", "list", "--organization", "acme"])

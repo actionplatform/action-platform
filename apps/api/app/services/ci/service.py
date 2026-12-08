@@ -147,6 +147,23 @@ class CiService:
 
         return embedded_ci_kind(source.kind if source else None)
 
+    def kinds(self, organization_id: str, apps: list[App]) -> dict[str, str]:
+        """The runner kind of each app by app id, from the organization's hosts read once; an app whose host the url alone resolves is asked one by one."""
+        ci_hosts = {h.id: h for h in self.directory.ci_hosts_of(organization_id)}
+        sources = {h.id: h for h in self.directory.hosts_of(organization_id)}
+        found: dict[str, str] = {}
+
+        for app in apps:
+            if app.ci_host_id:
+                host = ci_hosts.get(app.ci_host_id)
+                found[app.id] = host.kind if host else "none"
+            elif app.source_host_id in sources:
+                found[app.id] = embedded_ci_kind(sources[app.source_host_id].kind)
+            else:
+                found[app.id] = self.kind_of(organization_id, app)
+
+        return found
+
     def host_runner(
         self, organization_id: str, ci_host_id: str, repo: str | None = None
     ) -> CIRunner:

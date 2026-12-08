@@ -28,8 +28,16 @@ class DirectoryAPI(Resource):
     def organizations(self) -> list[OrganizationRow]:
         return _as(list[OrganizationRow], self._call("GET", "organizations"))
 
-    def projects(self, organization: str | None = None) -> list[ProjectRow]:
-        return _as(list[ProjectRow], self._call("GET", "projects", None, organization))
+    def projects(
+        self, organization: str | None = None, ci: bool = False
+    ) -> list[ProjectRow]:
+        """The projects with their apps; with `ci`, each app carries the kind of CI it has."""
+        return _as(
+            list[ProjectRow],
+            self._call(
+                "GET", "projects", None, organization, ci="true" if ci else None
+            ),
+        )
 
     def project_context_prompt(
         self, project: str, organization: str | None = None

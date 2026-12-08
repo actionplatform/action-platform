@@ -5,11 +5,10 @@ from __future__ import annotations
 from pydantic import BaseModel
 
 from action_platform.core.exception import ActionPlatformError
-from action_platform.remote.client import Remote, RemoteError
+from action_platform.remote.client import Remote
 from action_platform.remote.schemas import AppRef, ProjectRow
 
 NO_CI = "-"
-UNREADABLE = (403, 404)
 
 
 class AppListing(BaseModel):
@@ -20,14 +19,16 @@ class AppListing(BaseModel):
 
 
 def candidates(
-    remote: Remote, organization: str | None = None
+    remote: Remote, organization: str | None = None, ci: bool = False
 ) -> list[tuple[ProjectRow, AppRef]]:
-    """Every (project, app) pair the token reaches."""
-    return [
-        (project, app)
-        for project in remote.projects(organization=organization)
-        for app in project.apps
-    ]
+    """Every (project, app) pair the token reaches; with `ci`, each app carries its CI kind."""
+    projects = (
+        remote.projects(organization=organization, ci=True)
+        if ci
+        else remote.projects(organization=organization)
+    )
+
+    return [(project, app) for project in projects for app in project.apps]
 
 
 def find_app(
@@ -57,31 +58,21 @@ def find_app(
     raise ActionPlatformError(f"no app {wanted!r}: {shows} shows them")
 
 
-def ci_of(remote: Remote, project: ProjectRow, app: AppRef) -> str:
-    """The kind of CI linked to the app, or `-` when none is or the token may not read it; any other failure is raised."""
-    org = project.organization.id if project.organization else None
-
-    try:
-        link = remote.app_ci(project.id, app.id, org).link
-    except RemoteError as error:
-        if error.status in UNREADABLE:
-            return NO_CI
-
-        raise
-
-    return link.kind if link.kind != "none" else NO_CI
+def ci_kind(app: AppRef) -> str:
+    """The kind of CI the listing returned for the app, or `-` when it has none."""
+    return app.ci if app.ci and app.ci != "none" else NO_CI
 
 
 def listing(
     remote: Remote, organization: str | None = None, with_ci: bool = False
 ) -> list[AppListing]:
-    """Id, name and project of each app the token reaches, in one request; `with_ci` adds the CI kind at one more request per app."""
+    """Id, name and project of each app the token reaches, in one request; `with_ci` adds the CI kind the same request returns."""
     return [
         AppListing(
             id=app.registry_id,
             name=app.name,
             project=project.name,
-            ci=ci_of(remote, project, app) if with_ci else None,
+            ci=ci_kind(app) if with_ci else None,
         )
-        for project, app in candidates(remote, organization)
+        for project, app in candidates(remote, organization, with_ci)
     ]

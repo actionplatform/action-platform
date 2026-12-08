@@ -72,6 +72,7 @@ class AppInProject(BaseModel):
     source_host_id: str | None = None
     last_synced_at: UtcDateTime | None = None
     tearing_down: bool = False
+    ci: str | None = None
 
 
 class ProjectRow(BaseModel):
