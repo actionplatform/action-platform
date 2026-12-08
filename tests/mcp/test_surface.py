@@ -108,3 +108,16 @@ class OperationNamesTest(unittest.TestCase):
             names,
         )
         self.assertFalse({"ci_runs", "ci_run", "ci_log", "ci_queue"} & names)
+
+    def test_the_hosted_metrics_tool_keeps_insights_with_its_old_parameters(self):
+        tools = {t.name: t for t in asyncio.run(server.build("").list_tools())}
+
+        self.assertLessEqual({"metrics_delivery", "insights"}, set(tools))
+        self.assertIn("since", tools["metrics_delivery"].input_schema["properties"])
+        self.assertIn("period", tools["insights"].input_schema["properties"])
+        self.assertNotIn("period", tools["metrics_delivery"].input_schema["properties"])
+        self.assertTrue(
+            tools["insights"].description.startswith(
+                "Deprecated: `insights` is now `metrics_delivery`."
+            )
+        )

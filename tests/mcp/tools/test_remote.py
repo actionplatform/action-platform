@@ -1637,7 +1637,7 @@ CONCERNS = {
         "security_fix_prompt",
         "open_security_fix_pr",
     },
-    "insights": {"insights"},
+    "metrics": {"metrics_delivery", "insights"},
     "freezes": {"list_freezes"},
     "approvals": {"list_approvals", "decide_approval"},
     "ai_fix": {"fix_with_ai", "ai_fix_run"},
@@ -1981,7 +1981,36 @@ class RemoteToolsOverTheWireTest(TempCase):
             self.sent[-1][1], "https://p.example/api/v1/projects/p1/apps/d1/scopes"
         )
 
-    def test_insights_of_one_project_and_of_the_organization(self):
+    def test_metrics_delivery_reads_the_window_of_one_project_and_of_the_organization(
+        self,
+    ):
+        found = self.call(
+            "metrics_delivery", {"section": "risk", "since": "90d", "project": "shop"}
+        )
+
+        self.assertEqual(found["risk"], {"severity": {"critical": 1}})
+        method, url, _, organization = self.sent[-1]
+        self.assertEqual(method, "GET")
+        self.assertIn("scope=project", url)
+        self.assertIn("period=90", url)
+        self.assertIn("section=risk", url)
+        self.assertEqual(organization, "o2")
+
+        self.call("metrics_delivery", {})
+        self.assertIn("scope=org", self.sent[-1][1])
+        self.assertIn("period=30", self.sent[-1][1])
+        self.assertIn("section=delivery", self.sent[-1][1])
+
+    def test_metrics_delivery_refuses_a_window_it_does_not_know(self):
+        from mcp.server.mcpserver.exceptions import ToolError
+
+        with self.assertRaises(ToolError):
+            self.call("metrics_delivery", {"since": "14d"})
+
+    def test_the_insights_tool_keeps_its_period_and_overview_default(self):
+        self.call("insights", {})
+        self.assertIn("section=overview", self.sent[-1][1])
+
         found = self.call(
             "insights", {"section": "risk", "period": 90, "project": "shop"}
         )
