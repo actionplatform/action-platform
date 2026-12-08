@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.72.0 — 2026-12-08
+
+### Features
+- **deploy:** audited --skip-gate for dispatched targets, gate vs package failure (#1729)
+- **flow:** name why a pull request is blocked (#1741)
+- **cli:** merge --yes checks the gates and merges in one call (#1737)
+- **ci:** read queue, executors and run status through the platform (#1732)
+- **cli:** app list and app commands that accept an app name (#1735)
+
+### Bug Fixes
+- **gitflow:** validate git hooks on install and report broken ones (#1738)
+- **cli:** deploy and readiness take --app and name the missing app context (#1734)
+- idempotent release per commit and no job ending with an empty log (#1742)
+- **release:** refuse while a promotion into the stable branch is open; warn when it moved past a stable tag (#1727)
+- **cli:** create release branches through the platform as its GitHub App (#1725)
+
+### Refactoring
+- **remote:** app_link resolves the app through find_app (#1749) (#1750)
+
+### Docs
+- **community:** add Discussions forms and point the issue chooser at them (#1743) (#1744)
+
 ## v0.71.0 — 2026-12-06
 
 ### Features
