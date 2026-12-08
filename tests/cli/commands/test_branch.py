@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 from action_platform.cli.commands import branch
-from action_platform.core.flow.workflow import Branch, GitFlow
+from action_platform.core.flow.workflow import Branch, BranchError, GitFlow
+from action_platform.remote.credentials import Credentials
+from action_platform.remote.schemas import BranchStarted
 from tests.support import TempCase, git, repo_with_origin
 
 
@@ -46,3 +49,64 @@ class BranchCommandTest(TempCase):
 
         self.assertEqual(git(target, "rev-parse", "--abbrev-ref", "HEAD"), "feature/2")
         self.assertTrue(any(str(target.resolve()) in line for line in logs.output))
+
+
+class ReleaseBranchTest(TempCase):
+    def setUp(self):
+        super().setUp()
+        self.repo = repo_with_origin(self.tmp_path)
+        self.patch(Path, "cwd", classmethod(lambda cls: self.repo))
+
+    def test_logged_in_the_platform_creates_it_on_the_host(self):
+        calls: list = []
+        repo = self.repo
+
+        class Platform:
+            def start_branch(self, id, kind, code, slug, push):
+                calls.append((id, kind, code, slug, push))
+                git(repo, "push", "-q", "origin", "release/1.4.0")
+
+                return BranchStarted(branch="release/1.4.0", base="main", pushed=True)
+
+        self.patch(branch.credentials, "load", lambda: Credentials("https://p", "t"))
+        self.patch(
+            branch,
+            "_remote_app",
+            lambda app: (Platform(), None, SimpleNamespace(registry_id="a1")),
+        )
+
+        with mock.patch.object(
+            GitFlow, "start", wraps=GitFlow(self.repo).start
+        ) as start:
+            branch.run(
+                "release", "1.4.0", None, push=True, from_ref=None, worktree=None
+            )
+
+        self.assertFalse(start.call_args.kwargs["push"])
+        self.assertEqual(calls, [("a1", "release", "1.4.0", None, True)])
+        self.assertEqual(
+            git(self.repo, "rev-parse", "--abbrev-ref", "release/1.4.0@{upstream}"),
+            "origin/release/1.4.0",
+        )
+
+    def test_without_a_platform_it_refuses_and_says_why(self):
+        self.patch(branch.credentials, "load", lambda: None)
+
+        with self.assertRaisesRegex(BranchError, "GitHub App.*action-platform login"):
+            branch.run(
+                "release", "1.4.0", None, push=True, from_ref=None, worktree=None
+            )
+
+        self.assertEqual(git(self.repo, "branch", "--list", "release/1.4.0"), "")
+
+    def test_no_push_creates_it_locally_without_a_platform(self):
+        self.patch(branch.credentials, "load", lambda: None)
+
+        branch.run("release", "1.4.0", None, push=False, from_ref=None, worktree=None)
+
+        self.assertEqual(
+            git(self.repo, "rev-parse", "--abbrev-ref", "HEAD"), "release/1.4.0"
+        )
+        self.assertEqual(
+            git(self.repo, "ls-remote", "--heads", "origin", "release/1.4.0"), ""
+        )
