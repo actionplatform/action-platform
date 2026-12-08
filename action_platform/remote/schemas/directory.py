@@ -54,6 +54,7 @@ class AppRef(Open):
     id: str
     name: str
     registry_id: str
+    ci: str | None = None
 
 
 class ProjectRow(Open):

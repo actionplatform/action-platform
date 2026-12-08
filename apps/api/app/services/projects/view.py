@@ -1,5 +1,7 @@
 """The projects a caller sees — those their teams own, every one for an owner or admin — each with its team, the apps within reach, the caller's role and permissions on it, when it last moved and whether it is being torn down."""
 
+from collections.abc import Callable
+
 from app.core.db.models import App, Project, Team
 from app.repositories.pagination import paginate
 from app.repositories.projects import ProjectsRepository
@@ -8,6 +10,8 @@ from app.schemas.common import Page
 from app.schemas.refs import OrganizationRef
 from app.services.access.caller import Caller
 from app.services.jobs import JobQueue
+
+CiKinds = Callable[[str, list[App]], dict[str, str]]
 
 
 class ProjectView:
@@ -21,9 +25,10 @@ class ProjectView:
         org: OrganizationRef,
         page: int | None = None,
         per: int = 10,
+        kinds: CiKinds | None = None,
     ) -> Page[schemas.ProjectRow]:
-        """The organization's projects within the caller's reach."""
-        return self._listed(caller, [org], False, page, per)
+        """The organization's projects within the caller's reach; with `kinds`, each app carries its CI kind."""
+        return self._listed(caller, [org], False, page, per, kinds)
 
     def row(
         self, caller: Caller, org: OrganizationRef, project: Project
@@ -43,11 +48,15 @@ class ProjectView:
         )
 
     def across(
-        self, caller: Caller, page: int | None = None, per: int = 10
+        self,
+        caller: Caller,
+        page: int | None = None,
+        per: int = 10,
+        kinds: CiKinds | None = None,
     ) -> Page[schemas.ProjectRow]:
         """Every project of every organization the caller belongs to, each row tagged with its organization."""
         return self._listed(
-            caller, [o for o, _ in caller.organizations], True, page, per
+            caller, [o for o, _ in caller.organizations], True, page, per, kinds
         )
 
     def _listed(
@@ -57,6 +66,7 @@ class ProjectView:
         tag: bool,
         page: int | None,
         per: int,
+        kinds: CiKinds | None = None,
     ) -> Page[schemas.ProjectRow]:
         ids = [o.id for o in orgs]
         found: Page[Project] = paginate(
@@ -72,6 +82,7 @@ class ProjectView:
         )
         tearing = self.queue.projects_being_destroyed(ids)
         tearing_apps = self.queue.apps_being_destroyed(ids)
+        ci = self._kinds(kinds, found.items, apps)
 
         return found.map(
             lambda p: self._row(
@@ -82,8 +93,32 @@ class ProjectView:
                 apps.get(p.id, []),
                 p.id in tearing,
                 tearing_apps,
+                ci,
             )
         )
+
+    @staticmethod
+    def _kinds(
+        kinds: CiKinds | None,
+        projects: list[Project],
+        apps: dict[str, list[App]],
+    ) -> dict[str, str]:
+        """The CI kind of each listed app by app id, asked once per organization."""
+        if kinds is None:
+            return {}
+
+        found: dict[str, str] = {}
+
+        for org_id in {p.organization_id for p in projects}:
+            listed = [
+                a
+                for p in projects
+                if p.organization_id == org_id
+                for a in apps.get(p.id, [])
+            ]
+            found.update(kinds(org_id, listed))
+
+        return found
 
     @staticmethod
     def _row(
@@ -94,6 +129,7 @@ class ProjectView:
         apps: list[App],
         tearing_down: bool,
         tearing_apps: set[str],
+        ci: dict[str, str] | None = None,
     ) -> schemas.ProjectRow:
         moments = [project.created_at] + [
             m for a in apps for m in (a.created_at, a.last_synced_at) if m
@@ -113,6 +149,7 @@ class ProjectView:
                     source_host_id=a.source_host_id,
                     last_synced_at=a.last_synced_at,
                     tearing_down=a.id in tearing_apps,
+                    ci=(ci or {}).get(a.id),
                 )
                 for a in apps
             ],

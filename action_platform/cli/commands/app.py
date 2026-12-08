@@ -50,7 +50,7 @@ def list_apps(
     with_ci: bool = typer.Option(
         False,
         "--ci",
-        help="Add the CI column; the platform has no listing with it, so this asks once per app and is slower",
+        help="Add the CI column: the kind of CI each app has, read in the same request",
     ),
 ) -> None:
     """The apps the token reaches: id, name and project, in one request."""

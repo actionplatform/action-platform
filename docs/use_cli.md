@@ -78,6 +78,7 @@ action-platform install [--type web] [--language python|none] [--ci github|gitla
                                                   # AGENTS.md, .code_quality/, CI files (none with --ci none), hooks — never overwrites; --dry-run plans only
 action-platform cloud set aws/lambda              # add or switch the deploy target
 action-platform service add postgres --provider aws-rds
+action-platform app list [--organization id|slug] [--ci] [--json]   # on the hosted platform: the apps you reach, id, name and project; --ci adds each app's CI kind from the same request (`-` when it has none)
 action-platform app info [id]                     # on the hosted platform: platform.toml, branch, latest tag and whether the clone is clean; the id defaults to this checkout's app
 action-platform app move <app> <project> [--dry-run]   # on the hosted platform: move the app into another project of its organization, keeping its id, scopes, deployments, releases, readiness, jobs, scans, CI link, code host and protection; needs project.manage on both
 action-platform app remove <id> [--yes]           # on the hosted platform: remove the app and drop the platform's clone; a dry run without --yes, the repository on the code host stays

@@ -1,10 +1,11 @@
 """Projects: listing, creation, team assignment, deletion."""
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from app.api.dependencies import (
     CallerDep,
+    CiDep,
     LegacyOrganizationQuery,
     OrganizationHeader,
     OrgDep,
@@ -33,17 +34,21 @@ router = APIRouter(prefix="/api/v1", tags=["management"])
 def projects(
     caller: CallerDep,
     view: ProjectViewDep,
+    ci: CiDep,
     x_organization: OrganizationHeader = None,
     organization: LegacyOrganizationQuery = None,
     page: int | None = None,
     per: int = 10,
+    with_ci: bool = Query(False, alias="ci"),
 ) -> list[schemas.ProjectRow] | Page[schemas.ProjectRow]:
+    """The projects the caller sees with their apps; `ci=true` adds each app's CI kind (`none` when it has none)."""
     org = requested_org(caller, x_organization, organization)
+    kinds = ci.kinds if with_ci else None
 
     found = (
-        view.across(caller, page, per)
+        view.across(caller, page, per, kinds)
         if org is None
-        else view.rows(caller, org, page, per)
+        else view.rows(caller, org, page, per, kinds)
     )
 
     return answered(found, page)
