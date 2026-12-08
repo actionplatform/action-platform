@@ -258,7 +258,10 @@ def app_link(ref: str) -> Link:
     try:
         apps = remote.apps()
         _, found = find_app(
-            remote, ref, names=True, shows=f"`action-platform app list` on {remote.server}"
+            remote,
+            ref,
+            names=True,
+            shows=f"`action-platform app list` on {remote.server}",
         )
     except RemoteError as e:
         raise ActionPlatformError(
