@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import time
 from collections.abc import Callable
 
@@ -120,7 +121,7 @@ class Landing:
         """Delete `branch` once the release is merged and tagged; a host that refuses leaves it there with a warning instead of failing a release that is done."""
         try:
             self.host.delete_branch(branch)
-        except ActionPlatformError as e:
+        except (ActionPlatformError, subprocess.CalledProcessError, OSError) as e:
             logger.warning("%s is merged and tagged but was not deleted: %s", branch, e)
 
     def land(self, number: int) -> str:

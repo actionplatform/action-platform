@@ -7,9 +7,10 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path, PurePath
 
+from action_platform.abc.source_host import UpdatesPullRequests
 from action_platform.core.config import Config
-from action_platform.core.context import Context
-from action_platform.core.exception import ReleaseError
+from action_platform.core.context import Context, PRRef
+from action_platform.core.exception import ActionPlatformError, ReleaseError
 from action_platform.core.files import CHANGELOG_FILE, LAST_VERSION_FILE
 from action_platform.core.flow import gitflow
 from action_platform.core.flow.hosted.remote import RemoteRefs, remote_refs
@@ -263,7 +264,31 @@ class Releaser:
 
         logger.info("continuing from %s, left by an earlier run", branch)
         self.repo.run(["reset", "--quiet", "--hard", remote])
-        self.repo.run(["branch", "--quiet", f"--set-upstream-to=origin/{branch}"])
+        self.repo.run(["config", f"branch.{branch}.remote", "origin"])
+        self.repo.run(["config", f"branch.{branch}.merge", f"refs/heads/{branch}"])
+
+    def _opened(self, left: bool, branch: str, base: str) -> PRRef | None:
+        """The pull request an earlier run opened from `branch` into `base`, when it is still open."""
+        source = self.config.source_host
+
+        if not left or not isinstance(source, UpdatesPullRequests):
+            return None
+
+        try:
+            found = source.open_pull_request_for(
+                getattr(source, "repo", ""), branch, base
+            )
+        except ActionPlatformError as e:
+            logger.warning(
+                "could not look up the open pull request of %s: %s", branch, e
+            )
+
+            return None
+
+        if found is not None:
+            logger.info("continuing the release pull request #%s", found.number)
+
+        return found
 
     def _land(self, plan: ReleasePlan) -> Context:
         """`plan` on `release/<version>`, pushed, merged into the base through a pull request once its required checks pass, the merge commit tagged; the base branch is never pushed."""
@@ -324,19 +349,23 @@ class Releaser:
                 f"could not push {branch}, nothing was published: {_stderr(e) or e}"
             ) from e
 
-        logger.info("opening the release pull request %s → %s", branch, plan.base)
-        opened = source.open_pr(
-            ctx, base=plan.base, head=branch, title=message, body=plan.presented
-        )
+        opened = self._opened(left, branch, plan.base)
+
+        if opened is None:
+            logger.info("opening the release pull request %s → %s", branch, plan.base)
+            opened = source.open_pr(
+                ctx, base=plan.base, head=branch, title=message, body=plan.presented
+            )
+
         ctx.pull_request = opened.url
         merged = landing.land(opened.number)
-        self.repo.checkout(plan.base)
         self.repo.fetch(tags=False)
-        self.repo.run(["merge", "--ff-only", "--quiet", f"origin/{plan.base}"])
         self.repo.run(["tag", "-a", plan.tag, "-m", plan.tag, merged])
         self.repo.push_tag(plan.tag)
-        self.repo.attempt(["branch", "-D", branch])
         self._publish(ctx, plan)
+        self.repo.attempt(["checkout", "-q", plan.base])
+        self.repo.attempt(["merge", "--ff-only", "--quiet", f"origin/{plan.base}"])
+        self.repo.attempt(["branch", "-D", branch])
         landing.drop(branch)
 
         return ctx

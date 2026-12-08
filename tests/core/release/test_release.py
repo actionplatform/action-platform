@@ -249,6 +249,86 @@ class SingleProjectTest(ReleaseCase):
         )
         self.assertEqual(self.host.releases, ["v0.3.2"])
 
+    def leave_release_branch(self):
+        self.host.checks = "failure"
+
+        with self.assertRaisesRegex(ReleaseError, "CI failed"):
+            self.release("patch")
+
+        run(self.repo, "checkout", "-q", "main")
+        run(self.repo, "branch", "-D", "release/0.3.2")
+        self.host.checks = "success"
+
+        return run(self.origin, "rev-parse", "release/0.3.2")
+
+    def test_a_rerun_reuses_the_release_pull_request_an_earlier_run_left_open(self):
+        left = self.leave_release_branch()
+        host = self.host
+
+        def refuse(ctx, base, head, title, body, draft=False):
+            raise ProviderError(f"a pull request for branch {head} already exists")
+
+        def open_for(repo, head, base):
+            return PRRef(number=1, url="https://host/pr/1")
+
+        host.open_pr = refuse
+        host.open_pull_request_for = open_for
+        host.update_pull_request = lambda repo, number, body: None
+
+        ctx = self.release("patch")
+
+        self.assertEqual(ctx.pull_request, "https://host/pr/1")
+        self.assertEqual(len(host.prs), 1)
+        self.assertEqual(run(self.origin, "rev-parse", "main^2"), left)
+        self.assertEqual(host.releases, ["v0.3.2"])
+
+    def test_a_rerun_on_a_worker_clone_continues_the_release_branch(self):
+        left = self.leave_release_branch()
+        run(
+            self.repo,
+            "config",
+            "remote.origin.fetch",
+            "+refs/heads/main:refs/remotes/origin/main",
+        )
+
+        ctx = self.release("patch")
+
+        self.assertEqual(ctx.next_version, "0.3.2")
+        self.assertEqual(run(self.origin, "rev-parse", "main^2"), left)
+        self.assertEqual(
+            run(self.origin, "rev-parse", "v0.3.2^{commit}"),
+            run(self.origin, "rev-parse", "main"),
+        )
+        self.assertEqual(self.host.releases, ["v0.3.2"])
+
+    def test_a_refused_deletion_outside_the_platform_still_publishes(self):
+        def refuse(branch):
+            raise subprocess.CalledProcessError(1, ["gh"], stderr="rule violation")
+
+        self.host.delete_branch = refuse
+        ctx = self.release("patch")
+
+        self.assertEqual(ctx.next_version, "0.3.2")
+        self.assertIn("v0.3.2", run(self.origin, "tag"))
+        self.assertEqual(self.host.releases, ["v0.3.2"])
+        self.assertEqual(Repository(self.repo).branch, "main")
+
+    def test_a_base_held_by_another_worktree_still_publishes_the_release(self):
+        published = []
+
+        def hold_main(ctx, tag, notes, **_):
+            published.append(tag)
+            run(self.repo, "worktree", "add", "-q", str(self.tmp_path / "held"), "main")
+
+            return ReleaseRef(id=tag, tag=tag, url="")
+
+        self.host.create_release = hold_main
+        ctx = self.release("patch")
+
+        self.assertEqual(ctx.next_version, "0.3.2")
+        self.assertEqual(published, ["v0.3.2"])
+        self.assertIn("v0.3.2", run(self.origin, "tag"))
+
     def test_a_release_branch_holding_another_bump_is_refused(self):
         run(self.repo, "checkout", "-qb", "release/0.3.2")
         (self.repo / "LAST_VERSION").write_text("9.9.9\n", encoding="utf-8")
