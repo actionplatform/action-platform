@@ -178,11 +178,13 @@ action-platform deployments record <target> <version> [--stage|--scope s] [--url
 action-platform diagnose [--target name] [--stage|--scope name] [--app id|name]
 action-platform jobs status <job-id>                      # on the hosted platform: where a job stands, with its result or error (JSON)
 action-platform jobs logs <job-id> [--follow]             # on the hosted platform: what the worker wrote for a job, live with -f
-action-platform scopes                                    # the repository's [[scopes]]: name, kind, criticality; none means it does not deploy
+action-platform scopes [list]                             # the repository's [[scopes]]: name, kind, criticality; none means it does not deploy
 action-platform insights [overview|delivery|risk] [--period 7|30|90] [--project id|slug] [--page n]   # on the hosted platform: the management dashboard over the projects you see, JSON
 ```
 
-Bare `deployments` is `deployments list`.
+Bare `deployments` is `deployments list`; bare `scopes` is `scopes list`.
+
+Commands follow `action-platform <resource> <verb>` (`releases`, `deployments`, `pipelines`, `scopes`, `logs`, `metrics`, `traces`, `alerts`). An older name kept for a resource command stays as a hidden, deprecated alias for one minor release.
 
 ## Code host & CI
 

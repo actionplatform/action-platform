@@ -56,6 +56,14 @@ Apps live in projects: `add_app` and `init_app` take a `project` (id or slug fro
 
 `move_app(project, id | ids, dry_run)` moves one app or several (all or none) into another project of the same organization (`project` is its id or slug). Only the project changes: the app id, `registry_id`, scopes, deployments, releases, readiness, jobs and logs, vulnerability scans, CI link, code host, protection, adoption state and pending edits stay; nothing is cloned and `platform.toml` is not checked. A dry run by default, it shows each app's project before and after (`moved` false for one already there); `dry_run=false` moves. It needs `project.manage` on the source and the target — an owner or admin anywhere, a maintainer only between projects of teams they maintain — refuses a project in another organization with the reason, and is recorded in the app's activity. New in 0.56.0.
 
+## Tool names
+
+Tools that belong to a resource are named `<resource>_<verb>`, like the CLI's `action-platform <resource> <verb>`. A renamed tool keeps its old name registered as a deprecated alias for one minor release; the alias's description names the new tool.
+
+| Deprecated | Use |
+|---|---|
+| `list_scopes` | `scopes_list` |
+
 ## Rules the server states
 
 Both servers hand the client the same rules in their instructions, and the skills repeat them:

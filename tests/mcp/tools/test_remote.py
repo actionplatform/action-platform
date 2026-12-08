@@ -1608,6 +1608,7 @@ CONCERNS = {
     },
     "deploy": {
         "scopes_list",
+        "list_scopes",
         "create_scope",
         "update_scope",
         "delete_scope",
