@@ -266,8 +266,9 @@ def test_readiness_is_the_same_command_under_both_names(monkeypatch):
 
 
 def test_the_old_release_and_readiness_stay_out_of_the_help():
-    listed = CliRunner().invoke(app, ["--help"]).output
+    hidden = {c.name: c.hidden for c in app.registered_commands}
+    groups = {g.name: g.hidden for g in app.registered_groups}
 
-    assert "│ releases " in listed
-    assert "│ release " not in listed
-    assert "│ readiness " not in listed
+    assert groups["releases"] is not True
+    assert hidden["release"] is True
+    assert hidden["readiness"] is True
