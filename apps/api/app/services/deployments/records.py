@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import datetime, timedelta
 from typing import Any
@@ -66,6 +67,7 @@ class DeploymentRecords:
         sealer: Sealer | None,
         context: AppContext | None = None,
         force_reason: str | None = None,
+        skipped_gates: list[str] | None = None,
     ) -> None:
         self.db = db
         self.sealer = sealer
@@ -73,6 +75,7 @@ class DeploymentRecords:
         self.releases = ReleaseStore(db)
         self.context = context
         self.force_reason = force_reason
+        self.skipped_gates = list(skipped_gates or [])
 
     def _context(self) -> AppContext:
         if self.context is None:
@@ -182,6 +185,9 @@ class DeploymentRecords:
 
         if self.force_reason:
             row.force_reason = self.force_reason
+
+        if self.skipped_gates:
+            row.skipped_gates = json.dumps(self.skipped_gates)
 
         if row.version:
             row.release_id = self.releases.for_version(

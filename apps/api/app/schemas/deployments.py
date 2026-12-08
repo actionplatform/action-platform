@@ -17,6 +17,7 @@ class DeployRequest(BaseModel):
     version: str | None = None
     target: str | None = None
     force: bool = False
+    skip_gates: list[str] | None = None
     reason: str | None = None
     strategy: str | None = None
     strategy_config: dict[str, Any] | None = None
@@ -24,8 +25,10 @@ class DeployRequest(BaseModel):
 
     @property
     def forced_reason(self) -> str | None:
-        """Why the deploy was forced past a blocked readiness; None when it was not forced."""
-        return ((self.reason or "").strip() or None) if self.force else None
+        """Why the deploy was forced past a blocked readiness or skipped gates; None when it did neither."""
+        bypassed = self.force or bool(self.skip_gates)
+
+        return ((self.reason or "").strip() or None) if bypassed else None
 
 
 def _json(value: Any) -> Any:
@@ -44,6 +47,7 @@ class DeployResult(BaseModel):
     version: str
     url: str | None = None
     error: str | None = None
+    failure: str | None = None
 
 
 class Diagnosis(BaseModel):
@@ -101,9 +105,12 @@ class DeploymentRow(BaseModel):
     safety: dict[str, Any] | None = None
     operations: list[str] | None = None
     force_reason: str | None = None
+    skipped_gates: list[str] | None = None
     traffic: Traffic | None = None
 
-    @field_validator("strategy_config", "safety", "operations", mode="before")
+    @field_validator(
+        "strategy_config", "safety", "operations", "skipped_gates", mode="before"
+    )
     @classmethod
     def _decoded(cls, value: Any) -> Any:
         return _json(value)

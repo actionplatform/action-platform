@@ -120,6 +120,7 @@ class DeploymentsService:
                 stage=body.scope or body.stage,
                 dry_run=body.dry_run,
                 version=body.version,
+                skip_gates=tuple(body.skip_gates or ()),
             )
 
         return [
@@ -131,6 +132,7 @@ class DeploymentsService:
                 "error": r.error,
                 "stage": r.stage,
                 "verified": r.verified,
+                "failure": r.failure,
             }
             for r in results
         ]

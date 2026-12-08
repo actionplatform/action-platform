@@ -84,6 +84,7 @@ class Deployment(Base):
     safety: Mapped[str | None] = mapped_column(Text)
     operations: Mapped[str | None] = mapped_column(Text)
     force_reason: Mapped[str | None] = mapped_column(Text)
+    skipped_gates: Mapped[str | None] = mapped_column(Text)
     app: Mapped[App] = relationship(foreign_keys=[app_id])
 
 
