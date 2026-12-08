@@ -201,34 +201,24 @@ Commands follow `action-platform <resource> <verb>` (`releases`, `deployments`, 
 
 ## Code host & CI
 
-### CI servers
+### Pipelines
 
 ```bash
-action-platform ci runs <job> [--limit 20] [--kind jenkins]    # the latest runs of a job
-action-platform ci run <job> [number]                          # one run: parameters, causes, changes; the latest when 0
-action-platform ci log <job> <number> [--start n] [--node id] [-f]   # the log, window by window, secrets masked
-action-platform ci queue                                       # what waits and why
+action-platform pipelines [list] [--app id|name]              # on the hosted platform: the app's pipelines (workflows, jobs) as its CI knows them
+action-platform pipelines runs [--status failed] [--pipeline name] [--limit 20] [--app id|name]   # the latest runs, newest first
+action-platform pipelines get [number] [--pipeline name] [--app id|name]   # one run: status, stages, parameters, why it waits; the latest when no number
+action-platform pipelines run <ref> [--yes] [--app id|name]   # on the hosted platform: start the app's pipeline on a branch or tag; a dry run unless --yes
+action-platform pipelines logs [number] [--pipeline name] [--node id] [--start n] [--follow] [--app id|name]   # a run's log, secrets masked; the latest failed run's when no number on the platform
+action-platform pipelines queue [--app id|name]               # what waits in the CI server's queue and why; with the platform also its executors
 ```
 
-`--kind` picks the CI server plugin; with one installed it can be left out. Without `--app` these four read a CI server a plugin brings (Jenkins) from this machine.
+The CI server (GitHub Actions, GitLab CI, Jenkins) is the one the platform resolves from the app: there is no `--kind` or provider to choose. The verbs mean: `runs` lists runs, `get` reads one run, `run` starts the pipeline, `logs` reads a run's log (`--follow` tails it until the run ends) and `queue` reads the queue. `--app` defaults to this repository's project name. `--status` takes `failed` or `succeeded` (the CI's own words, such as `failure`, also work) and `run` starts whatever the pipeline does, tests or a deploy, so it is a dry run until `--yes`.
 
-For an app on the platform the CLI is logged in to, the platform reads its CI with the credentials it holds (GitHub Actions, GitLab CI, Jenkins), with the account's role and scope:
+When the CLI is not logged in, `runs`, `get`, `logs` and `queue` read the CI server a plugin brings (Jenkins) on this machine instead, with `--pipeline` naming the pipeline and `logs` and `get` the run number. The server is the only one installed, or the only one with settings (`AP_<KIND>_URL`); with several installed and none set, the command names the variables it lacks. `list` and `run` need the platform. `pipelines cancel` and `pipelines retry` are declared but not available yet: nothing in the platform or in a CI runner can do them.
 
-```bash
-action-platform ci pipelines <app> [--status failure] [--limit 20] [--job ci.yml]   # the app's runs, newest first
-action-platform ci checks <app> [--ref branch|sha|pr-number]                         # the checks of a ref, with the run and job of each, the wait of a queued or running check and a `problems` list of what is not green
-action-platform ci run-log <app> [number] [--job j] [--node id] [--start n]          # a run's log, the latest failed run's when no number; a GitHub Actions job by --node
-```
+`ci` still works as a hidden, deprecated name of `pipelines` for one more minor release, with every old subcommand and flag (`ci runs`, `ci run`, `ci log`, `ci queue`, `ci pipelines`, `ci run-log`, and `--kind` and `--app`) and a notice on stderr. `ci checks <app> [--ref branch|sha|pr-number]` has no `pipelines` verb yet and stays under `ci`: the checks of a ref, with the run and job of each, the wait of a queued or running check and a `problems` list of what is not green.
 
-`ci runs`, `ci run` and `ci queue` take `--app <app>` to read the same way, with no `AP_<KIND>_*` setting on this machine:
-
-```bash
-action-platform ci runs [job] --app <app> [--limit 20]    # the app's runs, every pipeline when no job
-action-platform ci run [job] [number] --app <app>         # one run: status, stages, parameters, why it waits; the latest when 0
-action-platform ci queue --app <app>                      # the queue and executors of the app's CI server; other apps' jobs stay anonymous
-```
-
-On GitHub Actions a run's log is its failed jobs (every job when none failed); `--node` takes a job id from `checks` or the run's stages.
+On GitHub Actions a run's log is its failed jobs (every job when none failed); `--node` takes a job id from the run's stages or from `ci checks`.
 
 
 ### Code host
