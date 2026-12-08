@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.76.0 — 2026-12-08
+
+### Features
+- **deploy:** audited --skip-gate for dispatched targets, gate vs package failure (#1729)
+- **access:** default repository settings for the organization (#1694) (#1711)
+
 ## v0.75.0 — 2026-12-06
 
 ### Features
