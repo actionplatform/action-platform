@@ -191,8 +191,9 @@ class CallbackOriginTest(OAuthOriginCase):
         self.patch(
             github.GithubProvider,
             "exchange_code",
-            lambda _self, app, origin, code: exchanged.append(origin)
-            or ("access", None, None),
+            lambda _self, app, origin, code: (
+                exchanged.append(origin) or ("access", None, None)
+            ),
         )
         body = {"state": self.state(), "code": "c"}
 

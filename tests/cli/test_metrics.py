@@ -184,7 +184,9 @@ def test_delivery_organization_flag_wins(platform):
 
 
 def test_delivery_leaves_the_organization_out_when_the_token_spans_several(platform):
-    other = ProjectRow(id="p2", name="Blog", slug="blog", organization={"id": "o2", "name": "Other"})
+    other = ProjectRow(
+        id="p2", name="Blog", slug="blog", organization={"id": "o2", "name": "Other"}
+    )
     platform.projects = lambda organization=None: [PROJECT, other]
 
     invoke("metrics", "delivery")
