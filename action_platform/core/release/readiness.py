@@ -14,6 +14,7 @@ from action_platform.core.config import Config
 from action_platform.core.context import Check, Context
 from action_platform.core.exception import (
     ActionPlatformError,
+    CIServerMissing,
     DeployError,
     ProviderMissing,
     TargetOptionMissing,
@@ -95,7 +96,9 @@ class Readiness:
                     level="static",
                     fix=(
                         e.fix
-                        if isinstance(e, ProviderMissing | TargetOptionMissing)
+                        if isinstance(
+                            e, CIServerMissing | ProviderMissing | TargetOptionMissing
+                        )
                         else "declare a target under [deploy] in platform.toml"
                     ),
                 )
