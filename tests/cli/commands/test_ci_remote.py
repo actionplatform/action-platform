@@ -176,5 +176,5 @@ class RemoteCiCommandsTest(TempCase):
         result = self.runner.invoke(ci.app, ["runs"])
 
         self.assertNotEqual(result.exit_code, 0)
-        self.assertIn("--app", f"{result.output}{result.exception}")
+        self.assertIn("name the job", f"{result.output}{result.exception}")
         self.assertEqual(self.platform.calls, [])
