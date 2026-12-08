@@ -16,7 +16,9 @@ from action_platform.remote.schemas import (
     AppRow,
     DeploymentRow,
     DeployResult,
+    Diagnosis,
     JobQueued,
+    ReadinessRow,
     ReleasePreview,
     ScopeTornDown,
 )
@@ -122,6 +124,19 @@ class Link:
 
             return self.remote.destroy_scope(project, app, stage, target)
 
+    def diagnose(self, stage: str | None) -> list[Diagnosis]:
+        """Health, status and URL of what the app runs, as the platform sees it."""
+        with self._handed("diagnose"):
+            return self.remote.diagnose(self.app.id, stage)
+
+    def readiness(self, version: str, stage: str | None) -> list[ReadinessRow]:
+        """The readiness the platform recorded for release `version`: one row per scope, or the row of `stage`."""
+        with self._handed("readiness"):
+            project, app = self._ref()
+            rows = self.remote.readiness(project, app, normalize_tag(version))
+
+        return [row for row in rows if stage is None or row.stage == stage]
+
     def names_scope(self, stage: str | None) -> None:
         """A tear-down on the platform names its scope: there is no default there."""
         if not stage:
@@ -226,3 +241,45 @@ def _unreached(remote: Remote, key: str) -> None:
             f"that does (`action-platform login {remote.server}`) to run it there; "
             "nothing ran on this machine"
         )
+
+
+def app_link(ref: str) -> Link:
+    """The app `ref` (its id or name) on the platform the CLI is logged in to, whatever the working directory."""
+    creds = load()
+
+    if creds is None:
+        raise ActionPlatformError(
+            f"not logged in: `action-platform login <server>` to reach app {ref!r}"
+        )
+
+    remote = Remote(creds.server, creds.token)
+
+    try:
+        apps = remote.apps()
+    except ActionPlatformError as e:
+        raise ActionPlatformError(
+            f"{remote.server} cannot list its apps ({e}): nothing ran on this machine"
+        ) from e
+
+    match = next((a for a in apps if ref in (a.id, a.name)), None)
+
+    if match is None:
+        raise ActionPlatformError(
+            f"no app {ref!r} on {remote.server}: pass its id or name as the platform lists it"
+        )
+
+    return Link(remote, match, match.branch or "")
+
+
+def resolve(root: Path, app: str | None) -> Link | None:
+    """The app named by `app` when given, else the link of the checkout at `root`."""
+    return app_link(app) if app else linked(root)
+
+
+def without_app(root: Path) -> str:
+    """Why a run at `root` has no platform app in context, and how to name one."""
+    return (
+        f"no platform app is in context at {root} (not a checkout of an app on the "
+        "platform the CLI is logged in to), so this ran on this machine without the "
+        "CI servers connected there: pass the app with --app <id or name>"
+    )
