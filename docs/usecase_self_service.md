@@ -22,7 +22,7 @@ Handing out cloud credentials is a risk: keys leak, stay valid for months and do
 
 1. An owner connects the cloud account once and creates the scopes of each app.
 2. A deployer opens **Deployments → New deployment**, picks a release and a scope, runs preflight and deploys.
-3. Or an AI agent, with a token limited to one app and the `release` scope, calls `release_readiness`, then `deploy` with a dry run, then the real deploy after the user approves.
+3. Or an AI agent, with a token limited to one app and the `release` scope, calls `releases_readiness`, then `deployments_create` with a dry run, then the real deploy after the user approves.
 4. The deployment history shows who deployed what, where and when.
 
 ## Benefits

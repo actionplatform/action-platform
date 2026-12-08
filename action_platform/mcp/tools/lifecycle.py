@@ -61,8 +61,8 @@ def _hosted_app(
 
 
 def register(mcp: Any) -> None:
-    @tool(mcp, annotations=REACHES_OUT)
-    def release(
+    @tool(mcp, operation("releases", "create"), annotations=REACHES_OUT)
+    def releases_create(
         level: Annotated[
             str, Field(description="patch, minor, major or X.Y.Z")
         ] = "patch",
@@ -241,7 +241,7 @@ def register(mcp: Any) -> None:
         """Ship a release to the [deploy] target of platform.toml.
 
         Defaults to a dry run (preflight). The release must exist — cut it
-        with `release` first. Needs a deploy provider installed for the
+        with `releases_create` first. Needs a deploy provider installed for the
         target; the error says which one is missing.
 
         On a project linked to the platform the CLI is logged in to (its git

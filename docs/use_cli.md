@@ -126,20 +126,25 @@ See [git-flow](concept_git_flow.md).
 ## Release & deploy
 
 ```bash
-action-platform release [patch|minor|major|X.Y.Z] [--dry-run] [--rc|--stable] [--component web]
-action-platform readiness [--version X.Y.Z] [--target name] [--stage|--scope name] [--app id|name]
+action-platform releases create [patch|minor|major|X.Y.Z] [--yes] [--rc|--stable] [--component web]   # a dry run unless --yes
+action-platform releases [list] [--app id|name]        # on the hosted platform: the app's releases, newest first
+action-platform releases get <version> [--app id|name]   # on the hosted platform: one release as JSON; 1.4.0 means v1.4.0
+action-platform releases notes <tag> [--yes] [--app id|name]   # on the hosted platform: AI release notes; a dry run unless --yes, which writes them on the host's release
+action-platform releases readiness [--version X.Y.Z] [--target name] [--stage|--scope name] [--app id|name]
 action-platform deployments create [--version X.Y.Z] [--target name] [--stage|--scope name] [--yes] [--reason text] [--skip-gate name] [--app id|name]   # a dry run unless --yes; a dispatched Jenkins target needs the app's connected server: deploy it from the platform
 action-platform deployments rollback [X.Y.Z] [--target name] [--stage|--scope name] [--yes] [--reason text] [--app id|name]
 action-platform deployments destroy [--target name] [--stage|--scope name] [--yes] [--app id|name]
 ```
 
-`deploy`, `rollback` and `destroy` still work as hidden, deprecated names of `deployments create`, `deployments rollback` and `deployments destroy`: they behave as they always did (`deploy` ships unless `--dry-run`) and print a notice on stderr. The text below uses the old names for what they share with the new ones.
+`release` and `readiness` still work as hidden, deprecated names of `releases create` and `releases readiness`, and `deploy`, `rollback` and `destroy` of `deployments create`, `deployments rollback` and `deployments destroy`: they behave as they always did (`release` cuts the release and `deploy` ships unless `--dry-run`) and print a notice on stderr. The text below uses the old names for what they share with the new ones.
 
-`release` plans first (refuses a dirty tree, an existing version or tag), then bumps `LAST_VERSION`, prepends `CHANGELOG.md`, syncs `pyproject.toml` / `package.json` / `Cargo.toml` / `composer.json` / `pom.xml`, `__version__` and version constants, commits `chore(release): X.Y.Z`, tags, pushes, publishes the release on the source host and triggers CI runners. A push the remote refuses undoes the commit and the tag. Off `main`/`master` the version is `X.Y.Z-rc.N`. `--component <name>` releases one [component](concept_releases.md). Off `main`/`master` (except `support/*`) it first fetches the stable branch from origin and refuses when the branch lacks any of its changes, listing the missing commits — see [Keeping develop in sync](concept_git_flow.md#keeping-develop-in-sync).
+`releases list`, `get` and `notes` read the platform: they need `action-platform login`, and `--app` (an app id or name, default this repository's project name) picks the app. There is no local list of releases. `notes` asks the organization's AI provider for the notes and prints them; only with `--yes` does it write them as the body of the tag's release on the code host (it needs `app.release`, and the organization must have AI turned on). A notes run that is still going when the command stops waiting prints that it is still being written; run it again later. Bare `releases` is `releases list`.
+
+`release` (and `releases create`, which stops after the plan unless `--yes`) plans first (refuses a dirty tree, an existing version or tag), then bumps `LAST_VERSION`, prepends `CHANGELOG.md`, syncs `pyproject.toml` / `package.json` / `Cargo.toml` / `composer.json` / `pom.xml`, `__version__` and version constants, commits `chore(release): X.Y.Z`, tags, pushes, publishes the release on the source host and triggers CI runners. A push the remote refuses undoes the commit and the tag. Off `main`/`master` the version is `X.Y.Z-rc.N`. `--component <name>` releases one [component](concept_releases.md). Off `main`/`master` (except `support/*`) it first fetches the stable branch from origin and refuses when the branch lacks any of its changes, listing the missing commits — see [Keeping develop in sync](concept_git_flow.md#keeping-develop-in-sync).
 
 `--scope` defaults to `prod` on `main`/`master` and `dev` on any other branch; `--stage` is the same option. The scope must be one of the `[[scopes]]` in `platform.toml`.
 
-`readiness` says whether a release can reach a scope without building or changing anything: the static checks (stage, tag shape, manifests at the tag's version, lockfiles) and what the `[deploy]` targets can verify (credentials, permissions, the destination's state); one line per check with its fix, a verdict per scope, exit `1` when something blocks. The same checks the hosted platform runs after every release — see [deployments › readiness](concept_deployments.md#readiness).
+`releases readiness` (and the old `readiness`; `deployments readiness` is the same command) says whether a release can reach a scope without building or changing anything: the static checks (stage, tag shape, manifests at the tag's version, lockfiles) and what the `[deploy]` targets can verify (credentials, permissions, the destination's state); one line per check with its fix, a verdict per scope, exit `1` when something blocks. The same checks the hosted platform runs after every release — see [deployments › readiness](concept_deployments.md#readiness).
 
 `deployments create` (and the old `deploy`) ships a release, never a working tree: `--version X.Y.Z` names the tag `vX.Y.Z` (or pass the tag itself); without it, HEAD must sit on a release tag, otherwise the command refuses. The tag is checked out for the duration and the branch put back afterwards. It runs the `[deploy]` target's `preflight`, then `create` / `deploy` / `switch_traffic`; `deployments create` stops after preflight unless `--yes`; the old `deploy` ships unless `--dry-run`, which stops after preflight.
 
@@ -170,7 +175,7 @@ Since 0.67.0, the remote also counts when the token does not reach the app: when
 
 Not logged in, or logged in to a platform where the checkout's remote is no app of your organizations, the commands run here as described above: an unlinked project has no platform rules.
 
-`--app <id or name>` on `deploy`, `readiness`, `rollback`, `destroy` and `diagnose` names the app on the platform the CLI is logged in to and runs the command there for it, from any directory, as on a linked checkout; without a login, or with a name no app has, it refuses. An id wins over a name; a name several apps share refuses and lists their ids and projects. With `--app`, `readiness` prints the readiness the platform recorded for the release named by `--version` (required), per scope or for `--scope`, the verdict that gates the platform's deploys; without it, `readiness` runs the checks here as before. On a linked checkout or with `--app`, `diagnose` prints the platform's diagnosis. A command that runs here cannot use the CI servers connected to the app on the platform: a target run by one (a Jenkins job) refuses with `<target> is run by jenkins, but no jenkins server is connected to the app`, followed by the directory that has no platform app in context and `pass the app with --app <id or name>`.
+`--app <id or name>` on `deploy`, `releases readiness`, `rollback`, `destroy` and `diagnose` names the app on the platform the CLI is logged in to and runs the command there for it, from any directory, as on a linked checkout; without a login, or with a name no app has, it refuses. An id wins over a name; a name several apps share refuses and lists their ids and projects. With `--app`, `readiness` prints the readiness the platform recorded for the release named by `--version` (required), per scope or for `--scope`, the verdict that gates the platform's deploys; without it, `readiness` runs the checks here as before. On a linked checkout or with `--app`, `diagnose` prints the platform's diagnosis. A command that runs here cannot use the CI servers connected to the app on the platform: a target run by one (a Jenkins job) refuses with `<target> is run by jenkins, but no jenkins server is connected to the app`, followed by the directory that has no platform app in context and `pass the app with --app <id or name>`.
 
 ## Observe
 
@@ -266,10 +271,12 @@ action-platform-api setup token                              # the token the fir
 
 ## Renamed commands
 
-The old names still work for one release, hidden from the help; each runs the new command (`deploy` and `rollback` keep acting at once, where `deployments create` and, on the platform, `deployments rollback` need `--yes`) and prints `` `<old>` is now `<new>`; the old name goes away in the next minor release`` to stderr.
+The old names still work for one release, hidden from the help; each runs the new command (`release`, `deploy` and `rollback` keep acting at once, where `releases create`, `deployments create` and, on the platform, `deployments rollback` need `--yes`) and prints `` `<old>` is now `<new>`; the old name goes away in the next minor release`` to stderr.
 
 | Old | New |
 |---|---|
+| `release` | `releases create` |
+| `readiness` | `releases readiness` |
 | `deploy` | `deployments create` |
 | `rollback` | `deployments rollback` |
 | `destroy` | `deployments destroy` |

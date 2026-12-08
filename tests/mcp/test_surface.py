@@ -79,3 +79,5 @@ class OperationNamesTest(unittest.TestCase):
             {"deployments_create", "deploy", "deployments_readiness", "readiness"},
             names,
         )
+        self.assertLessEqual({"releases_create", "release"}, names)
+        self.assertNotIn("releases_readiness", names)

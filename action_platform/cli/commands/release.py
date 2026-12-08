@@ -17,23 +17,49 @@ from action_platform.runtime.logging import logger
 
 console = Console()
 
+LEVEL = typer.Argument("patch", help="patch | minor | major | X.Y.Z")
+RC = typer.Option(
+    None,
+    "--rc/--stable",
+    help="Pre-release X.Y.Z-rc.N (default: rc off main/master, stable on them)",
+)
+COMPONENT = typer.Option(
+    None,
+    "--component",
+    "-c",
+    help="Release one [components.<name>] of platform.toml (tag <name>/vX.Y.Z) instead of the repository",
+)
+
 
 def run(
-    level: str = typer.Argument("patch", help="patch | minor | major | X.Y.Z"),
+    level: str = LEVEL,
     dry_run: bool = typer.Option(False, "--dry-run"),
-    rc: bool | None = typer.Option(
-        None,
-        "--rc/--stable",
-        help="Pre-release X.Y.Z-rc.N (default: rc off main/master, stable on them)",
-    ),
-    component: str | None = typer.Option(
-        None,
-        "--component",
-        "-c",
-        help="Release one [components.<name>] of platform.toml (tag <name>/vX.Y.Z) instead of the repository",
-    ),
+    rc: bool | None = RC,
+    component: str | None = COMPONENT,
 ) -> None:
     """Bump version, generate changelog, tag, and publish release. Off main/master it cuts an rc. On main, master or develop the bump lands through a release/X.Y.Z pull request merged once its checks pass, and the merge commit is tagged. On a project linked to the platform you are logged in to, the platform cuts it from this branch, with its approval policies."""
+    cut(level, dry_run, rc, component)
+
+
+def create(
+    level: str = LEVEL,
+    yes: bool = typer.Option(
+        False,
+        "--yes",
+        "-y",
+        help="Do it; without it, only a dry run shows what would happen",
+    ),
+    rc: bool | None = RC,
+    component: str | None = COMPONENT,
+) -> None:
+    """Bump version, generate changelog, tag, and publish a release. A dry run unless --yes. Off main/master it cuts an rc. On main, master or develop the bump lands through a release/X.Y.Z pull request merged once its checks pass, and the merge commit is tagged. On a project linked to the platform you are logged in to, the platform cuts it from this branch, with its approval policies."""
+    cut(level, not yes, rc, component)
+
+    if not yes:
+        console.print("dry run: run again with --yes to release")
+
+
+def cut(level: str, dry_run: bool, rc: bool | None, component: str | None) -> None:
     link = linked(Path.cwd())
 
     if link:

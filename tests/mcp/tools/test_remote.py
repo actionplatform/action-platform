@@ -477,17 +477,25 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
     ("app_commits", {"id": "a1", "limit": 3}, "commits", ("a1", 3), {}),
     ("app_branches", {"id": "a1"}, "branches", ("a1",), {}),
     ("app_tags", {"id": "a1"}, "tags", ("a1",), {}),
+    ("releases_list", {"id": "a1"}, "releases", ("a1",), {}),
     ("app_releases", {"id": "a1"}, "releases", ("a1",), {}),
+    (
+        "releases_create",
+        {"id": "a1"},
+        "release",
+        ("a1", "patch", True, None, None),
+        {},
+    ),
     ("release", {"id": "a1"}, "release", ("a1", "patch", True, None, None), {}),
     (
-        "release",
+        "releases_create",
         {"id": "a1", "level": "minor", "dry_run": False, "branch": "main"},
         "release",
         ("a1", "minor", False, "main", None),
         {},
     ),
     (
-        "release",
+        "releases_create",
         {"id": "a1", "level": "minor", "component": "api"},
         "release",
         ("a1", "minor", True, None, "api"),
@@ -669,6 +677,13 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         {"id": "a1", "name": "prod"},
         "delete_scope",
         ("p1", "d1", "prod", None),
+        {},
+    ),
+    (
+        "releases_readiness",
+        {"id": "a1", "tag": "1.2.3"},
+        "readiness",
+        ("p1", "d1", "v1.2.3", None),
         {},
     ),
     (
@@ -1253,7 +1268,7 @@ class RemoteToolsTest(TempCase):
         ]
 
         rows = self.call(
-            "release_readiness", {"id": "a1", "tag": "v1", "scope": "prod"}
+            "releases_readiness", {"id": "a1", "tag": "v1", "scope": "prod"}
         )
 
         self.assertEqual([r["stage"] for r in rows], ["prod"])
@@ -1265,7 +1280,7 @@ class RemoteToolsTest(TempCase):
         result = asyncio.run(self.server.get_prompt("deploy_app", {}))
         text = "\n".join(m.content.text for m in result.messages)
 
-        self.assertLess(text.index("release_readiness"), text.index("dry_run=true"))
+        self.assertLess(text.index("releases_readiness"), text.index("dry_run=true"))
         self.assertLess(text.index("wait for a yes"), text.index("dry_run=false"))
         self.assertIn("deployments_logs", text)
         self.assertIn("deployments_wait", text)
@@ -1545,6 +1560,7 @@ class RemoteToolsTest(TempCase):
                 "list_apps",
                 "add_app",
                 "sync_app",
+                "releases_create",
                 "release",
                 "deployments_create",
                 "gitflow_rules",
@@ -1608,7 +1624,10 @@ CONCERNS = {
         "app_commits",
         "app_branches",
         "app_tags",
+        "releases_list",
         "app_releases",
+        "releases_get",
+        "releases_create",
         "release",
         "start_branch",
         "checkout_branch",
@@ -1632,6 +1651,7 @@ CONCERNS = {
         "create_scope",
         "update_scope",
         "delete_scope",
+        "releases_readiness",
         "release_readiness",
         "readiness_fix_prompt",
         "recheck_readiness",
@@ -1695,7 +1715,7 @@ CONCERNS = {
         "github_branch_protection",
         "github_repo_settings",
     },
-    "release_notes": {"release_notes"},
+    "release_notes": {"releases_notes", "release_notes"},
 }
 
 
@@ -2058,7 +2078,7 @@ class ReleaseNotesToolTest(TempCase):
         remote_tools.register(self.server, Remote("https://p.example", "tok"))
 
     def call(self, args: dict[str, Any]):
-        result = asyncio.run(self.server.call_tool("release_notes", args))
+        result = asyncio.run(self.server.call_tool("releases_notes", args))
 
         return result.structured_content.get("result", result.structured_content)
 

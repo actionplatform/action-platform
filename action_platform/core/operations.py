@@ -71,7 +71,7 @@ SPEC: dict[str, dict[str, str]] = {
         "create": WRITES,
         "list": READS,
         "get": READS,
-        "notes": READS,
+        "notes": WRITES,
         "readiness": READS,
     },
     "deployments": {
@@ -113,6 +113,10 @@ LEGACY_CLI: dict[str, tuple[str, ...]] = {}
 
 LEGACY_MCP: dict[str, tuple[str, ...]] = {
     "scopes_list": ("list_scopes",),
+    "releases_create": ("release",),
+    "releases_list": ("app_releases",),
+    "releases_notes": ("release_notes",),
+    "releases_readiness": ("release_readiness",),
     "deployments_create": ("deploy",),
     "deployments_list": ("list_deployments",),
     "deployments_rollback": ("rollback",),
