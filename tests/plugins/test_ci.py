@@ -207,6 +207,51 @@ class Tools(McpCase):
         for name in ("ci_runs", "ci_run", "ci_log", "ci_queue"):
             self.assertTrue(tools[name].annotations.read_only_hint, name)
 
+    def test_the_new_tools_take_no_kind_and_resolve_the_server_themselves(self):
+        tools = self.tools()
+
+        for name in (
+            "pipelines_runs",
+            "pipelines_get",
+            "pipelines_logs",
+            "pipelines_queue",
+        ):
+            with self.subTest(tool=name):
+                self.assertNotIn("kind", tools[name].input_schema["properties"])
+                self.assertTrue(tools[name].annotations.read_only_hint)
+                self.assertFalse(tools[name].description.startswith("Deprecated:"))
+
+        self.assertEqual(
+            self.call("pipelines_get", pipeline="team/app", number=7)["status"],
+            "success",
+        )
+        self.assertEqual(len(self.call("pipelines_runs", pipeline="team/app")), 2)
+        self.assertTrue(
+            self.call("pipelines_logs", pipeline="team/app", number=7)["more"]
+        )
+        self.assertEqual(self.call("pipelines_queue")[0]["job"], "team/app")
+
+    def test_the_old_tools_keep_kind_and_say_they_moved(self):
+        tools = self.tools()
+
+        for old, new in (
+            ("ci_runs", "pipelines_runs"),
+            ("ci_run", "pipelines_get"),
+            ("ci_log", "pipelines_logs"),
+            ("ci_queue", "pipelines_queue"),
+        ):
+            with self.subTest(tool=old):
+                self.assertIn("kind", tools[old].input_schema["properties"])
+                self.assertTrue(
+                    tools[old].description.startswith(
+                        f"Deprecated: `{old}` is now `{new}`"
+                    )
+                )
+
+        self.assertEqual(
+            self.call("ci_run", job="team/app", number=7, kind="acme_ci")["number"], 7
+        )
+
     def test_the_tools_answer_the_contract(self):
         self.assertEqual(
             self.call("ci_run", job="team/app", number=7)["status"], "success"

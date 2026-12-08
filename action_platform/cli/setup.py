@@ -27,6 +27,7 @@ from action_platform.cli.commands import (
     login as login_cmd,
     mcp as mcp_cmd,
     merge as merge_cmd,
+    pipelines as pipelines_cmd,
     plugin as plugin_cmd,
     pr as pr_cmd,
     protection as protection_cmd,
@@ -60,7 +61,7 @@ ORDER = [
     "jobs",
     "scopes",
     "insights",
-    "ci",
+    "pipelines",
     "host",
     "access",
     "connection",
@@ -150,7 +151,7 @@ app.add_typer(jobs_cmd.app, name="jobs", rich_help_panel=OBSERVE)
 app.add_typer(scopes_cmd.app, name="scopes", rich_help_panel=OBSERVE)
 app.command("insights", rich_help_panel=OBSERVE)(insights_cmd.insights)
 
-app.add_typer(ci_cmd.app, name="ci", rich_help_panel=HOST)
+app.add_typer(pipelines_cmd.app, name="pipelines", rich_help_panel=HOST)
 app.add_typer(host_cmd.app, name="host", rich_help_panel=HOST)
 
 app.add_typer(access_cmd.app, name="access", rich_help_panel=ORGANIZATION)
@@ -162,6 +163,7 @@ app.command("deploy-record", hidden=True)(
     alias.command("deploy-record", "deployments record", deploy_cmd.record)
 )
 app.command("logs", hidden=True)(alias.command("logs", "jobs logs", jobs_cmd.logs))
+app.add_typer(alias.group("ci", "pipelines", ci_cmd.app), name="ci", hidden=True)
 app.add_typer(
     alias.group("github", "host settings", github_cmd.app), name="github", hidden=True
 )

@@ -13,7 +13,7 @@ PANELS = {
     "Git-flow": ["issue", "branch", "push", "pr", "merge", "gitflow"],
     "Release & deploy": ["releases"],
     "Observe": ["deployments", "diagnose", "jobs", "scopes", "insights"],
-    "Code host & CI": ["ci", "host"],
+    "Code host & CI": ["pipelines", "host"],
     "Organization": ["access", "connection"],
     "Extend": ["plugin", "mcp"],
 }
@@ -51,6 +51,15 @@ def test_the_old_deploy_commands_stay_out_of_the_help():
 
     for old in ("deploy", "rollback", "destroy", "release", "readiness"):
         assert f"│ {old} " not in listed
+
+
+def test_the_deprecated_commands_are_hidden_not_removed():
+    hidden = {
+        (c.name or c.callback.__name__) for c in app.registered_commands if c.hidden
+    } | {g.name for g in app.registered_groups if g.hidden}
+
+    assert {"ci", "release", "deploy", "github", "protection"} <= hidden
+    assert "pipelines" not in hidden
 
 
 def test_the_git_hook_check_stays_out_of_the_help():
