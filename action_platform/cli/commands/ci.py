@@ -8,7 +8,7 @@ from typing import Any
 
 import typer
 
-from action_platform.mcp.tools.remote.ci import run_log
+from action_platform.mcp.tools.remote.ci import pipeline_queue, pipeline_run, run_log
 from action_platform.mcp.tools.remote.common import app_in_project, org_of
 from action_platform.plugins import ci
 from action_platform.remote.client import Remote
@@ -21,6 +21,11 @@ app = typer.Typer(
 Kind = typer.Option(
     "", "--kind", help="The CI server; the only one installed when empty"
 )
+AppOption = typer.Option(
+    "",
+    "--app",
+    help="App id from the platform's app list: read its CI through the platform the CLI is logged in to, with no CI setting on this machine",
+)
 FOLLOW_SECONDS = 2
 
 
@@ -28,24 +33,53 @@ def _print(value: Any) -> None:
     typer.echo(json.dumps(value, indent=2))
 
 
+def _job_named(job: str) -> str:
+    if not job:
+        raise typer.BadParameter("name the job, or pass --app to read an app's CI")
+
+    return job
+
+
 @app.command("runs")
 def runs(
-    job: str,
+    job: str = typer.Argument("", help="The job; every pipeline of the app with --app"),
     limit: int = typer.Option(20, help="How many, newest first"),
     kind: str = Kind,
+    app_id: str = AppOption,
 ) -> None:
     """The latest runs of a job."""
-    _print(ci.runs(ci.runner(kind), job, limit))
+    if not app_id:
+        named = _job_named(job)
+        _print(ci.runs(ci.runner(kind), named, limit))
+
+        return
+
+    remote = Remote.from_credentials()
+    project, row = app_in_project(remote, app_id)
+    found = remote.ci_pipelines(
+        project.id, row.id, job or None, None, limit, org_of(project)
+    )
+    typer.echo(found.model_dump_json(indent=2, exclude_none=True))
 
 
 @app.command("run")
 def run(
-    job: str,
+    job: str = typer.Argument(
+        "", help="The job; the app's linked job or the latest run's with --app"
+    ),
     number: int = typer.Argument(0, help="Run number; the latest when 0"),
     kind: str = Kind,
+    app_id: str = AppOption,
 ) -> None:
-    """One run with its parameters, causes and changes."""
-    _print(ci.run(ci.runner(kind), job, number))
+    """One run with its status, parameters, causes and changes; with --app also its stages and why it waits."""
+    if not app_id:
+        named = _job_named(job)
+        _print(ci.run(ci.runner(kind), named, number))
+
+        return
+
+    found = pipeline_run(Remote.from_credentials(), app_id, number or None, job)
+    typer.echo(found.model_dump_json(indent=2, exclude_none=True))
 
 
 @app.command("log")
@@ -77,9 +111,15 @@ def log(
 
 
 @app.command("queue")
-def queue(kind: str = Kind) -> None:
-    """What waits in the queue and why."""
-    _print(ci.queue(ci.runner(kind)))
+def queue(kind: str = Kind, app_id: str = AppOption) -> None:
+    """What waits in the queue and why; with --app also the executors of the app's CI server, other apps' jobs left anonymous."""
+    if not app_id:
+        _print(ci.queue(ci.runner(kind)))
+
+        return
+
+    found = pipeline_queue(Remote.from_credentials(), app_id)
+    typer.echo(found.model_dump_json(indent=2, exclude_none=True))
 
 
 AppArgument = typer.Argument(..., help="App id from the platform's app list")

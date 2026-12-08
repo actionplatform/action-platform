@@ -5,12 +5,15 @@ import json
 from typer.testing import CliRunner
 
 from action_platform.cli.commands import ci
+from action_platform.core.exception import ConfigError
 from action_platform.remote import client
 from action_platform.remote.schemas import (
     CiChecks,
+    CiHostActivity,
     CiLogChunk,
     CiPipelineRun,
     CiPipelines,
+    CiRunDetail,
 )
 from tests.support import TempCase
 
@@ -55,6 +58,26 @@ class Platform:
             checks=[{"name": "test", "status": "failure", "run": 9, "job": "12"}],
         )
 
+    def ci_run(self, project, app, number, job, organization=None):
+        self.calls.append(("run", number, job))
+
+        return CiRunDetail(
+            run=CiPipelineRun(job=job, number=number, status="queued"),
+            job={"name": job, "kind": "ci", "label": "CI"},
+            waiting="Waiting for next available executor",
+        )
+
+    def ci_queue(self, project, app, organization=None):
+        self.calls.append(("queue",))
+
+        return CiHostActivity(
+            id="c1",
+            name="Jenkins",
+            kind="jenkins",
+            queue=[{"why": "Waiting for next available executor"}],
+            executors=[{"node": "built-in", "busy": True, "number": 9}],
+        )
+
     def ci_log(self, project, app, number, job, start, node, organization=None):
         self.calls.append(("log", number, job, start, node))
 
@@ -69,6 +92,10 @@ class RemoteCiCommandsTest(TempCase):
             client.Remote, "from_credentials", classmethod(lambda cls: self.platform)
         )
         self.runner = CliRunner()
+        self.patch(ci.ci, "runner", self.no_local_ci)
+
+    def no_local_ci(self, kind="", options=None):
+        raise ConfigError("jenkins: set AP_JENKINS_URL or the plugin's url option")
 
     def test_pipelines_are_read_by_status(self):
         result = self.runner.invoke(
@@ -103,3 +130,51 @@ class RemoteCiCommandsTest(TempCase):
 
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertEqual(self.platform.calls, [("log", 9, "", 5, "12")])
+
+    def test_runs_of_an_app_are_read_through_the_platform(self):
+        result = self.runner.invoke(ci.app, ["runs", "--app", "a1", "--limit", "5"])
+
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(json.loads(result.output)["runs"][0]["number"], 9)
+        self.assertEqual(self.platform.calls, [("pipelines", None, None, 5)])
+
+    def test_one_run_of_an_app_is_read_through_the_platform(self):
+        result = self.runner.invoke(ci.app, ["run", "ci.yml", "9", "--app", "a1"])
+
+        self.assertEqual(result.exit_code, 0, result.output)
+        body = json.loads(result.output)
+        self.assertEqual(body["run"]["status"], "queued")
+        self.assertEqual(body["waiting"], "Waiting for next available executor")
+        self.assertEqual(self.platform.calls, [("run", 9, "ci.yml")])
+
+    def test_the_latest_run_of_an_app_is_its_newest_pipeline_run(self):
+        result = self.runner.invoke(ci.app, ["run", "--app", "a1"])
+
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(
+            self.platform.calls,
+            [("pipelines", None, None, 1), ("run", 9, "ci.yml")],
+        )
+
+    def test_the_queue_of_an_app_is_read_through_the_platform(self):
+        result = self.runner.invoke(ci.app, ["queue", "--app", "a1"])
+
+        self.assertEqual(result.exit_code, 0, result.output)
+        body = json.loads(result.output)
+        self.assertEqual(body["executors"][0]["number"], 9)
+        self.assertEqual(body["queue"][0]["why"], "Waiting for next available executor")
+        self.assertEqual(self.platform.calls, [("queue",)])
+
+    def test_without_an_app_the_local_ci_setting_is_still_required(self):
+        result = self.runner.invoke(ci.app, ["queue"])
+
+        self.assertNotEqual(result.exit_code, 0)
+        self.assertIn("AP_JENKINS_URL", str(result.exception))
+        self.assertEqual(self.platform.calls, [])
+
+    def test_runs_without_an_app_or_a_job_are_refused(self):
+        result = self.runner.invoke(ci.app, ["runs"])
+
+        self.assertNotEqual(result.exit_code, 0)
+        self.assertIn("--app", f"{result.output}{result.exception}")
+        self.assertEqual(self.platform.calls, [])
