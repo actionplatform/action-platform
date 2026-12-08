@@ -110,6 +110,7 @@ action-platform service add <name> [--provider p] [-p path] [--update] [--source
 action-platform issue "title" [--body] [--label]  # on the hosted platform: open an issue on the app's GitHub or GitLab repository; prints its number
 action-platform branch feature 42 login           # develop (or main) → pull → feature/42-login → push
 action-platform branch hotfix PROJ-7              # from main/master
+action-platform branch release 1.4.0             # the platform creates release/1.4.0 on the code host as its GitHub App, then this checkout tracks it; not logged in: refused, or --no-push for a local-only branch
 action-platform branch feature 42 login --from origin/develop   # create it from <base> or origin/<base>, without checking the base out
 action-platform branch feature 42 login --worktree ../wt-42     # create it in a new git worktree; the current checkout stays as it is
 action-platform gitflow [audit] [--install-hooks]  # audit current branch + commits; with a develop branch, also what develop lacks of main/master
