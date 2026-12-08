@@ -1,4 +1,4 @@
-"""Scopes, readiness, deploys, diagnosis and the deployments recorded for an app."""
+"""Scopes, readiness, deployments, diagnosis and what an app's deployments recorded."""
 
 from __future__ import annotations
 
@@ -7,17 +7,25 @@ from typing import Annotated, Any, Literal
 from pydantic import Field
 
 from action_platform.core.exception import ActionPlatformError
-from action_platform.core.operations import operation
+from action_platform.core.operations import operation, shown
 from action_platform.core.release.tags import normalize_tag
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import AppId, app_in_project, org_of
+from action_platform.remote import deployments as lookup
 from action_platform.remote.client import Remote
 from action_platform.remote.link import previous_release
 
+WAIT_SECONDS = 900
 Criticality = Literal["test", "low", "medium", "high", "critical"]
 ScopeKind = Literal["web", "job", "worker", "static", "library"]
 ScopeName = Annotated[str, Field(description="A scope name from scopes_list")]
+Deployment = Annotated[
+    str | None,
+    Field(
+        description="A deployment id from deployments_list; default: the app's latest deployment"
+    ),
+]
 Tag = Annotated[
     str,
     Field(
@@ -72,7 +80,7 @@ def register(mcp: Any, remote: Remote) -> None:
     def delete_scope(
         id: AppId, name: ScopeName
     ) -> schemas.Scopes | schemas.ApprovalHeld:
-        """Delete a scope, so deploy no longer accepts it; refused while a deploy to it is running. Needs project.manage. Ask first. When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (list_approvals, decide_approval)."""
+        """Delete a scope, so deployments_create no longer accepts it; refused while a deploy to it is running. Needs project.manage. Ask first. When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (list_approvals, decide_approval)."""
         project, app = app_in_project(remote, id)
 
         return remote.delete_scope(project.id, app.id, name, org_of(project))
@@ -85,7 +93,7 @@ def register(mcp: Any, remote: Remote) -> None:
             str | None, Field(description="Only this scope; default every scope")
         ] = None,
     ) -> list[schemas.ReadinessRow]:
-        """Whether a release can reach each scope, as the release page shows it: per scope a verdict (ok, blocked, pending) and the checks with id, severity, detail and fix. A blocked verdict makes deploy refuse that scope. No row for a scope means it was never checked: recheck_readiness queues the check. Call before a deploy's dry run."""
+        """Whether a release can reach each scope, as the release page shows it: per scope a verdict (ok, blocked, pending) and the checks with id, severity, detail and fix. A blocked verdict makes deployments_create refuse that scope. No row for a scope means it was never checked: recheck_readiness queues the check. Call before deployments_create's dry run."""
         project, app = app_in_project(remote, id)
         rows = remote.readiness(project.id, app.id, normalize_tag(tag), org_of(project))
 
@@ -148,8 +156,8 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.create_scope(project.id, app.id, body, org_of(project))
 
-    @tool(mcp, annotations=REACHES_OUT)
-    def deploy(
+    @tool(mcp, operation("deployments", "create"), annotations=REACHES_OUT)
+    def deployments_create(
         id: AppId,
         stage: Annotated[
             str | None,
@@ -195,12 +203,12 @@ def register(mcp: Any, remote: Remote) -> None:
             id, stage, dry_run, version, reason=reason, skip_gates=gates
         )
 
-    @tool(mcp, annotations=DESTRUCTIVE)
-    def rollback(
+    @tool(mcp, operation("deployments", "rollback"), annotations=DESTRUCTIVE)
+    def deployments_rollback(
         id: AppId,
         target: Annotated[
             str,
-            Field(description="The deploy target to roll back, from list_deployments"),
+            Field(description="The deploy target to roll back, from deployments_list"),
         ],
         stage: Annotated[
             str, Field(description="The scope to roll back in (scopes_list)")
@@ -245,7 +253,7 @@ def register(mcp: Any, remote: Remote) -> None:
         target: Annotated[
             str,
             Field(
-                description="An aws/lambda or aws/amplify target from list_deployments"
+                description="An aws/lambda or aws/amplify target from deployments_list"
             ),
         ],
         scope: Annotated[
@@ -268,8 +276,8 @@ def register(mcp: Any, remote: Remote) -> None:
         """Health, status and URL of what is deployed."""
         return remote.diagnose(id, stage)
 
-    @tool(mcp, annotations=READ_ONLY)
-    def list_deployments(
+    @tool(mcp, operation("deployments", "list"), annotations=READ_ONLY)
+    def deployments_list(
         id: AppId,
         sync: Annotated[
             bool,
@@ -286,11 +294,69 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.deployments(project.id, app.id)
 
+    @tool(mcp, operation("deployments", "get"), annotations=READ_ONLY)
+    def deployments_get(
+        id: AppId, deployment: Deployment = None
+    ) -> schemas.DeploymentRow:
+        """One deployment of the app: target, scope, release, status, executor, who shipped it, where it can be seen and its error when it failed. Without `deployment`, the app's latest."""
+        project, app = app_in_project(remote, id)
+
+        return lookup.find(remote, project.id, app.id, deployment)
+
+    @tool(mcp, operation("deployments", "status"), annotations=READ_ONLY)
+    def deployments_status(
+        id: AppId, deployment: Deployment = None
+    ) -> schemas.DeploymentStatus:
+        """Where a deployment stands: queued, running, succeeded, failed or canceled, and `finished` once it is over. Without `deployment`, the app's latest."""
+        project, app = app_in_project(remote, id)
+
+        return lookup.summary(lookup.find(remote, project.id, app.id, deployment))
+
+    @tool(mcp, operation("deployments", "logs"), annotations=READ_ONLY)
+    def deployments_logs(
+        id: AppId,
+        deployment: Deployment = None,
+        after: Annotated[
+            int,
+            Field(
+                ge=0,
+                description="Lines already read: pass the `next` of the previous answer to get only new ones",
+            ),
+        ] = 0,
+    ) -> schemas.JobLogs:
+        """What the platform wrote while it ran a deployment, from line `after` on. `finished` false means more may come: call again with after=next until it is true. A deployment made outside the platform has no log here. Without `deployment`, the app's latest."""
+        project, app = app_in_project(remote, id)
+        page = lookup.logs(
+            remote, lookup.find(remote, project.id, app.id, deployment), after
+        )
+
+        return page.model_copy(update={"status": shown(page.status)})
+
+    @tool(mcp, operation("deployments", "wait"), annotations=READ_ONLY)
+    def deployments_wait(
+        id: AppId,
+        deployment: Deployment = None,
+        timeout: Annotated[
+            float,
+            Field(
+                ge=0,
+                le=WAIT_SECONDS,
+                description="Seconds to wait for it to finish before answering as it stands",
+            ),
+        ] = 300,
+    ) -> schemas.DeploymentStatus:
+        """Wait until a deployment finishes, for at most `timeout` seconds, and answer where it stands: `finished` false means it still runs, so call again. Without `deployment`, the app's latest."""
+        project, app = app_in_project(remote, id)
+
+        return lookup.summary(
+            lookup.wait(remote, project.id, app.id, deployment, timeout)
+        )
+
     @tool(mcp, annotations=READ_ONLY)
     def deploy_fix_prompt(
         id: AppId,
         deployment: Annotated[
-            str, Field(description="A deployment id from list_deployments")
+            str, Field(description="A deployment id from deployments_list")
         ],
     ) -> str:
         """The Markdown brief that makes any coding agent fix one failed deployment: the error, the tail of the platform job's log, target, kind, stage, version and tag, the release's readiness for the stage, the CI run and the tail of its failed stage's log when a CI runs the target, the last successful deploy of the target, and the next steps (diagnose, fix on a branch, release, redeploy) with the platform's git-flow rules. Secrets are masked. A deployment that did not fail is described as it is. Same brief as the Deployments screen's Copy prompt."""
@@ -302,7 +368,7 @@ def register(mcp: Any, remote: Remote) -> None:
     def rollback_prompt(
         id: AppId,
         target: Annotated[
-            str, Field(description="A target name from list_deployments")
+            str, Field(description="A target name from deployments_list")
         ],
         stage: Annotated[
             str | None,
@@ -318,11 +384,11 @@ def register(mcp: Any, remote: Remote) -> None:
             project.id, app.id, target, stage, org_of(project)
         )
 
-    @tool(mcp, annotations=REACHES_OUT)
-    def record_deployment(
+    @tool(mcp, operation("deployments", "record"), annotations=REACHES_OUT)
+    def deployments_record(
         id: AppId,
         target: Annotated[
-            str, Field(description="A target name from list_deployments")
+            str, Field(description="A target name from deployments_list")
         ],
         version: Annotated[
             str, Field(description="The release that was shipped: 1.4.0 or v1.4.0")

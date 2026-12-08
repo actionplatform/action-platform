@@ -44,6 +44,14 @@ SHAPES: dict[str, Any] = {
     "add_app": {"id": "d1", "registry_id": "a1", "name": "orders"},
     "init": {"id": "d1", "registry_id": "a1", "name": "orders", "pushed": True},
     "remove_app": {"removed": ["d1"], "repositories": []},
+    "record_deployment": {
+        "id": "x1",
+        "target": "web",
+        "kind": "docker",
+        "version": "1.3.0",
+        "status": "verified",
+        "executor": "manual",
+    },
     "migrate_name": {
         "scope": "prod",
         "old_prefix": "ap-acme-shop-orders",
@@ -486,7 +494,7 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         {},
     ),
     (
-        "deploy",
+        "deployments_create",
         {"id": "a1"},
         "deploy",
         ("a1", None, True, None),
@@ -494,7 +502,7 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
     ),
     ("diagnose", {"id": "a1"}, "diagnose", ("a1", None), {}),
     (
-        "rollback",
+        "deployments_rollback",
         {"id": "a1", "target": "lambda", "stage": "prod", "version": "1.3.0"},
         "deploy",
         ("a1", "prod", True, "v1.3.0"),
@@ -609,20 +617,28 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         {},
     ),
     (
-        "deploy",
+        "deployments_create",
         {"id": "a1", "stage": "prod", "dry_run": False, "background": True},
         "deploy_later",
         ("a1", "prod", None),
         {"reason": None, "skip_gates": ()},
     ),
     (
-        "deploy",
+        "deployments_create",
         {"id": "a1", "stage": "prod", "background": True},
         "deploy",
         ("a1", "prod", True, None),
         {"reason": None, "skip_gates": ()},
     ),
     ("scopes_list", {"id": "a1"}, "scopes", ("p1", "d1", None), {}),
+    ("deployments_list", {"id": "a1"}, "deployments", ("p1", "d1"), {}),
+    (
+        "deployments_record",
+        {"id": "a1", "target": "web", "version": "1.3.0"},
+        "record_deployment",
+        ("p1", "d1", "web", "1.3.0", None, None, None, True),
+        {},
+    ),
     (
         "create_scope",
         {"id": "a1", "name": "staging"},
@@ -1183,7 +1199,9 @@ class RemoteToolsTest(TempCase):
             ("lambda", "1.5.0", "failure", "2026-11-01T13:00:00"),
         )
 
-        self.call("rollback", {"id": "a1", "target": "lambda", "stage": "prod"})
+        self.call(
+            "deployments_rollback", {"id": "a1", "target": "lambda", "stage": "prod"}
+        )
 
         self.assertEqual(
             self.fake.calls[-1],
@@ -1200,7 +1218,8 @@ class RemoteToolsTest(TempCase):
         with self.assertRaises(ToolError) as caught:
             asyncio.run(
                 self.server.call_tool(
-                    "rollback", {"id": "a1", "target": "lambda", "stage": "prod"}
+                    "deployments_rollback",
+                    {"id": "a1", "target": "lambda", "stage": "prod"},
                 )
             )
 
@@ -1248,7 +1267,8 @@ class RemoteToolsTest(TempCase):
 
         self.assertLess(text.index("release_readiness"), text.index("dry_run=true"))
         self.assertLess(text.index("wait for a yes"), text.index("dry_run=false"))
-        self.assertIn("job_logs", text)
+        self.assertIn("deployments_logs", text)
+        self.assertIn("deployments_wait", text)
 
     def test_adopt_organization_previews_before_importing(self):
         from action_platform.mcp import prompts
@@ -1526,7 +1546,7 @@ class RemoteToolsTest(TempCase):
                 "add_app",
                 "sync_app",
                 "release",
-                "deploy",
+                "deployments_create",
                 "gitflow_rules",
                 "commit_changes",
             },
@@ -1615,10 +1635,18 @@ CONCERNS = {
         "release_readiness",
         "readiness_fix_prompt",
         "recheck_readiness",
+        "deployments_create",
         "deploy",
+        "deployments_rollback",
         "rollback",
         "diagnose",
+        "deployments_list",
         "list_deployments",
+        "deployments_get",
+        "deployments_status",
+        "deployments_logs",
+        "deployments_wait",
+        "deployments_record",
         "record_deployment",
         "deploy_fix_prompt",
         "rollback_prompt",
@@ -1933,7 +1961,9 @@ class RemoteToolsOverTheWireTest(TempCase):
                 )
 
     def test_a_deploy_waiting_for_approval_answers_with_the_request(self):
-        found = self.call("deploy", {"id": "a1", "stage": "prod", "dry_run": False})
+        found = self.call(
+            "deployments_create", {"id": "a1", "stage": "prod", "dry_run": False}
+        )
 
         self.assertEqual(found["approval"], "r1")
         self.assertEqual(found["message"], "waiting for approval: r1")
