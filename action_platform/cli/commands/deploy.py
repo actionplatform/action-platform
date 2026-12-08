@@ -285,16 +285,6 @@ def diagnose(
             console.print(f"  {k}: {v}")
 
 
-def scopes() -> None:
-    """Where this repository's releases are deployed, from `[[scopes]]`; none means it does not deploy."""
-    config = Config.from_toml(Path.cwd() / CONFIG_FILE)
-
-    for scope in config.scopes:
-        console.print(
-            f"[bold]{scope.name}[/bold] {scope.kind} [dim]{scope.criticality}[/dim]"
-        )
-
-
 def readiness(
     target: str | None = TARGET,
     stage: str | None = STAGE,

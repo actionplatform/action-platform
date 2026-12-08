@@ -114,6 +114,9 @@ LEGACY_CLI: dict[str, tuple[str, ...]] = {}
 
 LEGACY_MCP: dict[str, tuple[str, ...]] = {
     "scopes_list": ("list_scopes",),
+    "scopes_create": ("create_scope",),
+    "scopes_update": ("update_scope",),
+    "scopes_delete": ("delete_scope",),
     "releases_create": ("release",),
     "releases_list": ("app_releases",),
     "releases_notes": ("release_notes",),
