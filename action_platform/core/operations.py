@@ -71,7 +71,7 @@ SPEC: dict[str, dict[str, str]] = {
         "create": WRITES,
         "list": READS,
         "get": READS,
-        "notes": READS,
+        "notes": WRITES,
         "readiness": READS,
     },
     "deployments": {
