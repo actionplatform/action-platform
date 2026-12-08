@@ -223,3 +223,60 @@ class IncrementalPullRequestsTest(unittest.TestCase):
             )
 
         self.assertEqual(call.call_count, 1)
+
+
+class OpenPullRequestsTest(unittest.TestCase):
+    def test_github_asks_only_the_open_ones_into_the_base(self):
+        host = SourceGithub(repo="acme/x", token="ghp")
+        pull = {
+            "number": 1285,
+            "title": "promote",
+            "html_url": "https://gh/p/1285",
+            "user": {"login": "bot"},
+            "head": {"ref": "release/promote-0.91.2"},
+            "base": {"ref": "master"},
+            "state": "open",
+            "merged_at": None,
+            "draft": False,
+            "created_at": "2026-12-08T03:44:47Z",
+            "updated_at": "2026-12-08T03:44:47Z",
+        }
+
+        with mock.patch(
+            "action_platform.providers.source.github.rest.get_pages",
+            return_value=[pull],
+        ) as pages:
+            rows = host.open_pull_requests("acme/x", "master")
+
+        self.assertEqual(
+            pages.call_args.args[0],
+            "https://api.github.com/repos/acme/x/pulls?state=open&base=master",
+        )
+        self.assertEqual((rows[0].number, rows[0].state), (1285, "open"))
+
+    def test_gitlab_asks_only_the_opened_ones_into_the_base(self):
+        host = SourceGitlab(
+            repo="acme/x", token="glpat", base_url="https://git.acme.io"
+        )
+
+        with mock.patch(
+            "action_platform.providers.source.gitlab.rest.get_pages", return_value=[]
+        ) as pages:
+            host.open_pull_requests("acme/x", "main")
+
+        self.assertIn(
+            "merge_requests?state=opened&target_branch=main", pages.call_args.args[0]
+        )
+
+    def test_bitbucket_asks_only_the_open_ones_into_the_base(self):
+        host = SourceBitbucket(repo="acme/x", token="t")
+
+        with mock.patch(
+            "action_platform.providers.source.bitbucket.rest.get_values",
+            return_value=[],
+        ) as values:
+            host.open_pull_requests("acme/x", "main")
+
+        url = values.call_args.args[0]
+        self.assertIn("pullrequests?state=OPEN&q=", url)
+        self.assertIn("main", url)

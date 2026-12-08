@@ -505,24 +505,7 @@ class SourceGitlab(SourceHost):
         headers = {"authorization": f"Bearer {self.token}"} if self.token else {}
 
         return [
-            PullRequestRow(
-                number=r["iid"],
-                title=r["title"],
-                url=r["web_url"],
-                author=(r.get("author") or {}).get("username"),
-                head=r["source_branch"],
-                base=r["target_branch"],
-                state="merged"
-                if r.get("state") == "merged"
-                else "open"
-                if r.get("state") == "opened"
-                else "closed",
-                draft=bool(r.get("draft")),
-                created_at=rest.parse_utc(r["created_at"]),
-                updated_at=rest.parse_utc(r["updated_at"]),
-                merged_at=rest.parse_utc(r.get("merged_at")),
-                source="gitlab",
-            )
+            self._pull_request_row(r)
             for r in rest.get_pages(
                 f"{self.api}/projects/{urllib.parse.quote(repo, safe='')}/merge_requests?state=all&order_by=updated_at",
                 headers,
@@ -530,6 +513,39 @@ class SourceGitlab(SourceHost):
                 enough=rest.older_than(since, "updated_at"),
             )
         ]
+
+    def open_pull_requests(self, repo: str, base: str) -> list[PullRequestRow]:
+        headers = {"authorization": f"Bearer {self.token}"} if self.token else {}
+
+        return [
+            self._pull_request_row(r)
+            for r in rest.get_pages(
+                f"{self.api}/projects/{urllib.parse.quote(repo, safe='')}/merge_requests?state=opened&target_branch={urllib.parse.quote(base, safe='')}",
+                headers,
+                10,
+            )
+        ]
+
+    @staticmethod
+    def _pull_request_row(r: dict) -> PullRequestRow:
+        return PullRequestRow(
+            number=r["iid"],
+            title=r["title"],
+            url=r["web_url"],
+            author=(r.get("author") or {}).get("username"),
+            head=r["source_branch"],
+            base=r["target_branch"],
+            state="merged"
+            if r.get("state") == "merged"
+            else "open"
+            if r.get("state") == "opened"
+            else "closed",
+            draft=bool(r.get("draft")),
+            created_at=rest.parse_utc(r["created_at"]),
+            updated_at=rest.parse_utc(r["updated_at"]),
+            merged_at=rest.parse_utc(r.get("merged_at")),
+            source="gitlab",
+        )
 
     def pull_request_review(
         self, repo: str, number: int, author: str | None = None
