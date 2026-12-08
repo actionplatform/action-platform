@@ -54,6 +54,7 @@ class DeployTest(GovernedCase):
     def test_not_logged_in_deploys_here(self):
         deploy.run(
             app=None,
+            skip_gate=None,
             target=None,
             stage="prod",
             dry_run=False,
@@ -70,6 +71,7 @@ class DeployTest(GovernedCase):
 
         deploy.run(
             app=None,
+            skip_gate=None,
             target=None,
             stage="prod",
             dry_run=False,
@@ -87,6 +89,7 @@ class DeployTest(GovernedCase):
         with self.assertRaisesRegex(ActionPlatformError, "token"):
             deploy.run(
                 app=None,
+                skip_gate=None,
                 target=None,
                 stage="prod",
                 dry_run=False,
@@ -101,6 +104,7 @@ class DeployTest(GovernedCase):
 
         deploy.run(
             app=None,
+            skip_gate=None,
             target="web",
             stage="prod",
             dry_run=False,
@@ -120,7 +124,13 @@ class DeployTest(GovernedCase):
         self.login()
 
         deploy.run(
-            app=None, target=None, stage="prod", dry_run=True, version=None, reason=None
+            app=None,
+            skip_gate=None,
+            target=None,
+            stage="prod",
+            dry_run=True,
+            version=None,
+            reason=None,
         )
 
         self.assertEqual(self.local, [])
@@ -133,6 +143,7 @@ class DeployTest(GovernedCase):
         with self.assertRaisesRegex(ActionPlatformError, "frozen.*Weekend"):
             deploy.run(
                 app=None,
+                skip_gate=None,
                 target=None,
                 stage="prod",
                 dry_run=False,
@@ -148,6 +159,7 @@ class DeployTest(GovernedCase):
 
         deploy.run(
             app=None,
+            skip_gate=None,
             target=None,
             stage="prod",
             dry_run=False,
@@ -165,6 +177,7 @@ class DeployTest(GovernedCase):
 
         deploy.run(
             app=None,
+            skip_gate=None,
             target=None,
             stage="prod",
             dry_run=False,
@@ -182,6 +195,7 @@ class DeployTest(GovernedCase):
         with self.assertRaisesRegex(ActionPlatformError, SERVER):
             deploy.run(
                 app=None,
+                skip_gate=None,
                 target=None,
                 stage="prod",
                 dry_run=False,
@@ -198,6 +212,7 @@ class DeployTest(GovernedCase):
         with self.assertRaisesRegex(ActionPlatformError, SERVER):
             deploy.run(
                 app=None,
+                skip_gate=None,
                 target=None,
                 stage="prod",
                 dry_run=False,
