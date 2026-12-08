@@ -194,6 +194,18 @@ SHAPES.update(
         "link_app_ci": CI["link"],
         "run_ci": {"id": "7", "ref": "main"},
         "ci_log": {"text": "boom", "next_start": 4, "more": False},
+        "ci_run": {
+            "run": {"job": "app", "number": 9, "status": "queued"},
+            "job": {"name": "app", "kind": "ci", "label": "CI"},
+            "waiting": "Waiting for next available executor",
+        },
+        "ci_queue": {
+            "id": "c1",
+            "name": "Jenkins",
+            "kind": "jenkins",
+            "queue": [{"why": "Waiting for next available executor"}],
+            "executors": [{"node": "built-in", "busy": False}],
+        },
         "ci_fix_prompt": "# Fix the failed CI run #9 of orders\n",
         "ci_checks": {
             "kind": "github_actions",
@@ -680,6 +692,14 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         {},
     ),
     (
+        "get_ci_run",
+        {"id": "a1", "number": 7, "job": "app"},
+        "ci_run",
+        ("p1", "d1", 7, "app", None),
+        {},
+    ),
+    ("get_ci_queue", {"id": "a1"}, "ci_queue", ("p1", "d1", None), {}),
+    (
         "ci_fix_prompt",
         {"id": "a1", "number": 7, "job": "app"},
         "ci_fix_prompt",
@@ -901,6 +921,33 @@ class RemoteToolsTest(TempCase):
             self.call("ci_fix_prompt", {"id": "a1"})
 
         self.assertIn("no failed run", str(caught.exception))
+
+    def test_ci_run_without_a_number_reads_the_latest_run(self):
+        found = self.call("get_ci_run", {"id": "a1"})
+
+        self.assertEqual(found["waiting"], "Waiting for next available executor")
+        self.assertEqual(
+            [c[0] for c in self.fake.calls[-2:]], ["ci_pipelines", "ci_run"]
+        )
+        self.assertEqual(
+            self.fake.calls[-2][1:], (("p1", "d1", None, None, 1, None), {})
+        )
+        self.assertEqual(self.fake.calls[-1][1], ("p1", "d1", 9, "app", None))
+
+        self.fake.pipelines_empty = True
+
+        with self.assertRaises(Exception) as caught:
+            self.call("get_ci_run", {"id": "a1"})
+
+        self.assertIn("no run to read", str(caught.exception))
+
+    def test_ci_queue_answers_the_apps_ci_server_queue_and_executors(self):
+        found = self.call("get_ci_queue", {"id": "a1"})
+
+        self.assertEqual(
+            [(e["node"], e["busy"]) for e in found["executors"]], [("built-in", False)]
+        )
+        self.assertEqual(self.fake.calls[-1][0], "ci_queue")
 
     def test_ci_run_log_without_a_failed_run_says_so(self):
         self.fake.pipelines_empty = True
@@ -1575,6 +1622,8 @@ CONCERNS = {
         "get_app_ci",
         "get_ci_run_log",
         "get_ci_checks",
+        "get_ci_run",
+        "get_ci_queue",
         "ci_fix_prompt",
         "set_app_ci",
         "run_ci",

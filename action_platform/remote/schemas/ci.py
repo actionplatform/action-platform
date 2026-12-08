@@ -109,3 +109,63 @@ class CiLogChunk(Open):
     truncated: bool = False
     start: int = 0
     size: int | None = None
+
+
+class CiStage(Open):
+    id: str
+    name: str
+    status: str
+    started_at: UtcDateTime | None = None
+    duration_ms: int | None = None
+    parent_id: str | None = None
+
+
+class CiChange(Open):
+    sha: str | None = None
+    author: str | None = None
+    message: str | None = None
+
+
+class CiPendingInput(Open):
+    id: str
+    message: str
+
+
+class CiRunDetail(Open):
+    run: CiPipelineRun
+    job: CiJob
+    parameters: dict[str, str] = {}
+    causes: list[str] = []
+    changes: list[CiChange] = []
+    stages: list[CiStage] | None = None
+    pending_inputs: list[CiPendingInput] | None = None
+    waiting: str | None = None
+
+
+class CiAppRef(Open):
+    project_id: str
+    app_id: str
+    name: str
+    job: str
+
+
+class CiQueueRow(Open):
+    since: UtcDateTime | None = None
+    why: str | None = None
+    app: CiAppRef | None = None
+
+
+class CiExecutorRow(Open):
+    node: str
+    busy: bool
+    number: int | None = None
+    app: CiAppRef | None = None
+
+
+class CiHostActivity(Open):
+    id: str
+    name: str
+    kind: str
+    queue: list[CiQueueRow] | None = None
+    executors: list[CiExecutorRow] | None = None
+    error: str | None = None

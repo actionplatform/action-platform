@@ -57,6 +57,33 @@ def run_log(
     return remote.ci_log(project.id, app.id, number, job, start, node, organization)
 
 
+def pipeline_run(
+    remote: Remote, id: str, number: int | None = None, job: str = ""
+) -> schemas.CiRunDetail:
+    """One run's status, stages and why it waits; the latest run of `job` when `number` is None."""
+    project, app = app_in_project(remote, id)
+    organization = org_of(project)
+
+    if number is None:
+        latest = remote.ci_pipelines(
+            project.id, app.id, job or None, None, 1, organization
+        ).runs
+
+        if not latest:
+            raise ActionPlatformError("the app's CI has no run to read")
+
+        number, job = latest[0].number, latest[0].job
+
+    return remote.ci_run(project.id, app.id, number, job, organization)
+
+
+def pipeline_queue(remote: Remote, id: str) -> schemas.CiHostActivity:
+    """The queue and executors of the CI server the app is linked to."""
+    project, app = app_in_project(remote, id)
+
+    return remote.ci_queue(project.id, app.id, org_of(project))
+
+
 def failed_run(
     remote: Remote, id: str, number: int | None = None, job: str = ""
 ) -> str:
@@ -139,6 +166,30 @@ def register(mcp: Any, remote: Remote) -> None:
     ) -> schemas.CiLogChunk:
         """A CI run's log, read live from the app's CI with the credentials the platform holds: the Jenkins console, a GitHub Actions or GitLab CI job. Without `number` it is the latest failed run's. Capped per answer; `more` says the log goes on from `next_start`; secrets are redacted."""
         return run_log(remote, id, number, job, start, node)
+
+    @tool(mcp, annotations=READ_ONLY)
+    def get_ci_run(
+        id: AppId,
+        number: Annotated[
+            int | None,
+            Field(
+                description="The run's number from get_app_ci; null reads the latest run"
+            ),
+        ] = None,
+        job: Annotated[
+            str,
+            Field(
+                description="The job the run belongs to; empty is the app's linked job, or the latest run's own job when number is null"
+            ),
+        ] = "",
+    ) -> schemas.CiRunDetail:
+        """One CI run read live from the app's CI with the credentials the platform holds: status, stages, masked parameters, causes, changes, pending inputs and `waiting`, why a queued run has not started."""
+        return pipeline_run(remote, id, number, job)
+
+    @tool(mcp, annotations=READ_ONLY)
+    def get_ci_queue(id: AppId) -> schemas.CiHostActivity:
+        """The queue and executors of the CI server the app is linked to, read live with the credentials the platform holds; a job of an app outside your reach stays anonymous. An app on the code host's own CI has none."""
+        return pipeline_queue(remote, id)
 
     @tool(mcp, annotations=READ_ONLY)
     def ci_fix_prompt(
