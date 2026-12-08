@@ -60,6 +60,7 @@ class Report:
     checked_commits: int = 0
     stable: str | None = None
     behind: list[Missing] = field(default_factory=list)
+    hooks: list[str] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:

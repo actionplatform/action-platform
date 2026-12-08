@@ -32,6 +32,11 @@ INSTALL = typer.Option(
     "--install-hooks",
     help="Install the bundled git hooks into .git/hooks and exit",
 )
+FIX = typer.Option(
+    False,
+    "--fix",
+    help="Reinstall the git hooks when an installed one is broken, then audit",
+)
 
 
 @app.callback()
@@ -39,14 +44,15 @@ def main(
     ctx: typer.Context,
     since: str | None = SINCE,
     install: bool = INSTALL,
+    fix: bool = FIX,
 ) -> None:
     """Git-flow: audit the branch and commits, or print the rules."""
     if ctx.invoked_subcommand is None:
-        audit(since, install)
+        audit(since, install, fix)
 
 
 @app.command("audit")
-def audit(since: str | None = SINCE, install: bool = INSTALL) -> None:
+def audit(since: str | None = SINCE, install: bool = INSTALL, fix: bool = FIX) -> None:
     """Check the current branch and commits against git-flow and Conventional Commits."""
     cwd = Path.cwd()
 
@@ -62,10 +68,24 @@ def audit(since: str | None = SINCE, install: bool = INSTALL) -> None:
                 )
         elif report.skipped:
             console.print(f"[yellow]{report.skipped}[/yellow]")
-            return
-        raise ActionPlatformError("not a git repository")
+        else:
+            raise ActionPlatformError("not a git repository")
 
-    report = wired.gitflow(cwd).audit(since=since)
+        return
+
+    flow = wired.gitflow(cwd)
+
+    if fix and flow.hook_faults():
+        repaired = flow.install_hooks()
+
+        if repaired:
+            console.print(
+                f"[green]git hooks reinstalled[/green] ({repaired.directory})"
+            )
+        elif repaired.skipped:
+            console.print(f"[yellow]{repaired.skipped}[/yellow]")
+
+    report = flow.audit(since=since)
     console.print(
         f"branch [bold]{report.branch}[/bold], {report.checked_commits} commit(s) checked"
     )
@@ -77,6 +97,14 @@ def audit(since: str | None = SINCE, install: bool = INSTALL) -> None:
 
         for missing in report.behind:
             console.print(f"  {missing.sha[:7]} {missing.subject}")
+
+    for fault in report.hooks:
+        console.print(f"[yellow]![/yellow] {fault}")
+
+    if report.hooks and not fix:
+        console.print(
+            "[yellow]run action-platform gitflow audit --fix to reinstall the hooks[/yellow]"
+        )
 
     if report.ok:
         console.print("[green]git-flow ok[/green]")

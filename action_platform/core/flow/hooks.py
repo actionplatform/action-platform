@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import os
+import re
 import sys
 from collections.abc import Iterable
+from dataclasses import dataclass
 from pathlib import Path
 
+from action_platform.core.exception import ActionPlatformError
 from action_platform.core.flow import gitflow
 from action_platform.core.flow.local.repository import Repository
 
@@ -13,6 +17,9 @@ MARK = "# action-platform hook"
 NAMES = ("pre-commit", "commit-msg", "pre-push")
 LEGACY = ("gitflow.sh",)
 LEGACY_MARK = "gitflow_check"
+PREVIOUS = ".pre-action-platform"
+SIBLING = re.compile(r'\$\(dirname "?\$0"?\)/([\w.-]+)')
+INTERPRETER = re.compile(r"^python='((?:[^']|'\\'')*)'$", re.MULTILINE)
 
 RUN = """\
 "$python" -m action_platform hook {name} "$@" || exit $?
@@ -35,6 +42,19 @@ exit 0
 """
 
 READS_STDIN = {"pre-push"}
+
+
+class HooksError(ActionPlatformError):
+    """The git hooks cannot be installed as working files."""
+
+
+@dataclass(frozen=True)
+class Fault:
+    hook: str
+    problem: str
+
+    def __str__(self) -> str:
+        return f"git hook {self.hook}: {self.problem}"
 
 
 def interpreter() -> str:
@@ -122,3 +142,45 @@ def pre_push(repo: Repository, updates: Iterable[str]) -> list[str]:
 
 def _zero(sha: str) -> bool:
     return set(sha) == {"0"}
+
+
+def inspect(directory: Path) -> list[Fault]:
+    """Every hook present in `directory` that git would run into a failure: not executable, calling a sibling script that is missing or not executable, or a shim whose interpreter is gone."""
+    faults: list[Fault] = []
+
+    for name in NAMES:
+        for hook in (name, f"{name}{PREVIOUS}"):
+            faults.extend(_inspect_one(directory, hook))
+
+    return faults
+
+
+def _inspect_one(directory: Path, hook: str) -> list[Fault]:
+    path = directory / hook
+
+    if not path.is_file():
+        return []
+
+    if not os.access(path, os.X_OK):
+        return [Fault(hook, "is not executable")]
+
+    text = path.read_text(encoding="utf-8", errors="replace")
+    faults: list[Fault] = []
+
+    for script in dict.fromkeys(SIBLING.findall(text)):
+        target = directory / script
+
+        if not target.is_file():
+            faults.append(Fault(hook, f"calls {script}, which does not exist"))
+        elif not os.access(target, os.X_OK):
+            faults.append(Fault(hook, f"calls {script}, which is not executable"))
+
+    found = INTERPRETER.search(text) if MARK in text else None
+
+    if found:
+        python = found.group(1).replace("'\\''", "'")
+
+        if not os.access(python, os.X_OK):
+            faults.append(Fault(hook, f"runs {python}, which is gone"))
+
+    return faults

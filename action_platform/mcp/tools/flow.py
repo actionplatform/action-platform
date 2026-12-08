@@ -98,7 +98,9 @@ def register(mcp: Any) -> None:
         Returns every problem found; an empty list means the branch can be
         pushed and opened as a pull request. With a develop branch on origin,
         `behind` lists the commits of `stable` (main/master) develop lacks,
-        from the last fetch.
+        from the last fetch. `hooks` lists installed git hooks that would fail
+        (not executable, calling a missing script, interpreter gone); they do
+        not fail the audit, and install_hooks repairs them.
         """
         report = wired.gitflow(_root(project)).audit(since=since)
 
@@ -109,6 +111,7 @@ def register(mcp: Any) -> None:
             "problems": report.problems,
             "stable": report.stable,
             "behind": [{"sha": m.sha, "subject": m.subject} for m in report.behind],
+            "hooks": report.hooks,
         }
 
     @tool(mcp, annotations=READ_ONLY)

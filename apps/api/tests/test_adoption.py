@@ -268,7 +268,7 @@ class AdoptionTest(AdoptionCase):
         self.assertEqual(self.states()["shop"]["state"], "installed")
 
     def test_the_install_commit_and_push_never_run_the_repository_hooks(self):
-        self.patch(hooks, "interpreter", lambda: str(self.tmp_path / "gone"))
+        self.patch(hooks, "shim", lambda _name, _python=None: "#!/bin/sh\nexit 1\n")
 
         result = self.install(dry_run=False, apps=["a-shop"])
 
