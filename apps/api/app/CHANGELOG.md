@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.93.0 — 2026-12-08
+
+### Features
+- **api:** projects listing returns each app's CI kind (#1774) (#1775)
+- **cli:** metrics query and delivery without a project (#1720) (#1773)
+- **api:** observe driver contract and the app's observe endpoint (#1763) (#1765)
+
+### Refactoring
+- **mcp:** resource_verb names for the remaining tools (#1722) (#1772)
+
 ## v0.92.0 — 2026-12-08
 
 ## v0.91.0 — 2026-12-08
