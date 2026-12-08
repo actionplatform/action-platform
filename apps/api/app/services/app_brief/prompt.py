@@ -185,33 +185,33 @@ class ContextPrompt:
         brief.platform(
             [
                 (
-                    "app_info",
+                    "apps_get",
                     "platform.toml, current branch, latest tag and whether the clone is clean",
                 ),
                 (
-                    "sync_app",
+                    "apps_sync",
                     "bring the platform's clone up to date before auditing or releasing",
                 ),
-                ("start_branch", f"create the git-flow branch from `{base}`"),
+                ("branches_start", f"create the git-flow branch from `{base}`"),
                 (
-                    "gitflow_audit",
+                    "branches_audit",
                     "check the branch and its commits against the rules before a pull request",
                 ),
                 (
-                    "commit_changes",
-                    f"commit what {brief.tool('write_manifest')}, {brief.tool('set_cloud')} or {brief.tool('add_service')} changed in the platform's clone, optionally opening the pull request",
+                    "branches_commit",
+                    f"commit what {brief.tool('apps_configure')}, {brief.tool('apps_cloud')} or {brief.tool('apps_service')} changed in the platform's clone, optionally opening the pull request",
                 ),
                 (
-                    "propose_pull_request",
-                    f"preview the pull request; {brief.tool('open_pull_request')} opens it only after the user approves the preview",
+                    "pull_requests_propose",
+                    f"preview the pull request; {brief.tool('pull_requests_open')} opens it only after the user approves the preview",
                 ),
                 (
-                    "release_readiness",
-                    f"whether a release can reach a scope, before {brief.tool('deploy')}",
+                    "releases_readiness",
+                    f"whether a release can reach a scope, before {brief.tool('deployments_create')}",
                 ),
-                ("list_deployments", "what was deployed and where"),
-                ("get_app_ci", "the app's CI link and its latest runs"),
-                ("project_security", "the project's vulnerabilities in full"),
+                ("deployments_list", "what was deployed and where"),
+                ("pipelines_link", "the app's CI link and its latest runs"),
+                ("security_list", "the project's vulnerabilities in full"),
             ],
             heading="Where to start",
         )

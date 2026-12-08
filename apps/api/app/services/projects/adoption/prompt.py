@@ -19,7 +19,7 @@ from app.services.projects.adoption.install import MESSAGE, UPDATE_MESSAGE
 LOOKBACK = 50
 
 
-NO_PLAN = "run an install dry run of the project first: preview_install, or Preview plans on the project's adoption page"
+NO_PLAN = "run an install dry run of the project first: projects_preview, or Preview plans on the project's adoption page"
 
 
 def dry_runs(
@@ -152,7 +152,7 @@ class AdoptionPrompt:
             "Action Platform manages a project made of apps (repositories), each with git-flow rules, releases and deployments. Installing the platform on an app adds `platform.toml`, the code quality config, CI files and `AGENTS.md`, and never overwrites a file the repository already has. A project install dry run computed the plan below on a fresh clone; nothing was written to the repository.",
             "",
             "- Created: files the install adds. Kept: files already in the repository, left untouched.",
-            f"- A newer plan: {brief.tool('preview_install')} starts a dry run of the project (per-app `overrides` for type, language and ci), {brief.tool('job_status')} follows its job, {brief.tool('install_plan')} reads its plan and {brief.tool('adoption_prompt')} turns it into this brief again.",
+            f"- A newer plan: {brief.tool('projects_preview')} starts a dry run of the project (per-app `overrides` for type, language and ci), {brief.tool('job_status')} follows its job, {brief.tool('projects_plan')} reads its plan and {brief.tool('apps_adopt')} turns it into this brief again.",
             "- The same install can be opened as a pull request by the platform itself from the adoption page. This brief is for when you want to review and install locally, which matters most when the plan has warnings.",
         ]
 
@@ -248,7 +248,7 @@ class AdoptionPrompt:
             f"Preview: `{self._command(plan, True)}`. It prints what it would create and keep, and the warnings; it should match the plan above.",
             f"Install: `{self._command(plan, False)}`. It writes the files (never overwriting existing ones) and installs the git hooks into `.git/hooks`, which are not versioned.",
             "Read every created file. Resolve each warning above: a second CI next to an existing one, a version seed taken from a tag or changelog, a changelog style the release will respect. Remove files the repository does not want, change nothing else.",
-            f"`git add` {staged} by name and commit once: `{_message(plan)}`. Push `{plan['branch']}` through the platform with `action-platform push` (or the `push_branch` tool): git-flow audited, never forced, recorded with who pushed.",
+            f"`git add` {staged} by name and commit once: `{_message(plan)}`. Push `{plan['branch']}` through the platform with `action-platform push` (or the `branches_push` tool): git-flow audited, never forced, recorded with who pushed.",
         ]
         out = [
             "With the `action-platform` CLI installed, in a clone of the repository:",
@@ -266,21 +266,21 @@ class AdoptionPrompt:
     def _steps(self, plan: dict[str, Any]) -> list[tuple[str, str]]:
         return [
             (
-                "push_branch",
+                "branches_push",
                 f"push `{plan['branch']}` from your checkout, the same as `action-platform push`; ask before calling",
             ),
-            ("sync_app", "refresh the platform's clone of the repository"),
+            ("apps_sync", "refresh the platform's clone of the repository"),
             (
-                "checkout_branch",
+                "branches_checkout",
                 f"put the clone on `{plan['branch']}` once it is pushed",
             ),
-            ("gitflow_audit", "check the branch and the commit against git-flow"),
+            ("branches_audit", "check the branch and the commit against git-flow"),
             (
-                "propose_pull_request",
+                "pull_requests_propose",
                 f"preview target (`{plan['base']}`), title and body; nothing is opened",
             ),
             (
-                "open_pull_request",
+                "pull_requests_open",
                 "open it after the user approved the preview",
             ),
         ]

@@ -17,27 +17,47 @@ from action_platform.remote.push import push_through
 
 
 def register(mcp: Any, remote: Remote) -> None:
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("branches", "audit"),
+        aliases=("gitflow_audit",),
+        annotations=READ_ONLY,
+    )
     def gitflow_audit(id: AppId) -> schemas.GitflowReport:
         """Check the app's current branch and commits against git-flow and Conventional Commits. With a develop branch, `behind` lists the commits of `stable` (main/master) develop lacks."""
         return remote.gitflow(id)
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("branches", "fix"),
+        aliases=("gitflow_fix_prompt",),
+        annotations=READ_ONLY,
+    )
     def gitflow_fix_prompt(id: AppId) -> str:
-        """The Markdown brief that makes any coding agent fix a branch that fails gitflow_audit: which branch name and which commits break which rule, how to rename the branch (locally and on the remote, a pull request reopened from the new name) and reword the commits (interactive rebase, `--force-with-lease`, never on a protected branch), then the re-audit. Same data as the audit shown on the app page; paste it into any agent terminal or follow it yourself."""
+        """The Markdown brief that makes any coding agent fix a branch that fails branches_audit: which branch name and which commits break which rule, how to rename the branch (locally and on the remote, a pull request reopened from the new name) and reword the commits (interactive rebase, `--force-with-lease`, never on a protected branch), then the re-audit. Same data as the audit shown on the app page; paste it into any agent terminal or follow it yourself."""
         return remote.gitflow_fix_prompt(id)
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("apps", "commits"),
+        aliases=("app_commits",),
+        annotations=READ_ONLY,
+    )
     def app_commits(id: AppId, limit: int = 20) -> list[schemas.Commit]:
         """Recent commits: sha, subject, author, date."""
         return remote.commits(id, limit)
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("branches", "list"),
+        aliases=("app_branches",),
+        annotations=READ_ONLY,
+    )
     def app_branches(id: AppId) -> list[schemas.BranchRow]:
         """Remote branches with their git-flow kind and any naming problem."""
         return remote.branches(id)
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(mcp, operation("apps", "tags"), aliases=("app_tags",), annotations=READ_ONLY)
     def app_tags(id: AppId) -> list[str]:
         """Tags, newest first."""
         return remote.tags(id)
@@ -98,12 +118,17 @@ def register(mcp: Any, remote: Remote) -> None:
         holds releases, a release with dry_run=false answers at once with
         `approval` and `message` (waiting for approval: <id>): approvers only
         see its dry run, and the release runs once they approve it
-        (list_approvals, decide_approval); a new commit on the branch
+        (deployments_approvals, deployments_decide); a new commit on the branch
         cancels the request.
         """
         return remote.release(id, level, dry_run, branch, component)
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("branches", "start"),
+        aliases=("start_branch",),
+        annotations=REACHES_OUT,
+    )
     def start_branch(
         id: AppId,
         kind: Annotated[
@@ -118,19 +143,34 @@ def register(mcp: Any, remote: Remote) -> None:
         """Start a git-flow branch on the app: right base, create <kind>/<code>[-slug], push it; the app is then checked out on it."""
         return remote.start_branch(id, kind, code, slug, True)
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("branches", "checkout"),
+        aliases=("checkout_branch",),
+        annotations=REACHES_OUT,
+    )
     def checkout_branch(id: AppId, branch: str) -> schemas.CheckedOut:
         """Check the app out on another branch of its remote. Refuses while there are uncommitted changes."""
         return remote.checkout(id, branch)
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("pull_requests", "propose"),
+        aliases=("propose_pull_request",),
+        annotations=READ_ONLY,
+    )
     def propose_pull_request(
         id: AppId, base: str | None = None, title: str | None = None
     ) -> schemas.PullRequestPlan:
         """Compute the pull request for the clone's current branch: target, title, body, commits. Nothing is opened."""
         return remote.propose_pr(id, base, title)
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("pull_requests", "open"),
+        aliases=("open_pull_request",),
+        annotations=REACHES_OUT,
+    )
     def open_pull_request(
         id: AppId,
         base: str | None = None,
@@ -141,7 +181,12 @@ def register(mcp: Any, remote: Remote) -> None:
         """Open the pull request on the code host with the platform's credentials. Confirm with the user first."""
         return remote.open_pr(id, base, title, body, draft)
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("pull_requests", "merge"),
+        aliases=("merge_pull_request",),
+        annotations=REACHES_OUT,
+    )
     def merge_pull_request(
         id: AppId,
         number: Annotated[int, Field(description="The pull request number")],
@@ -162,12 +207,17 @@ def register(mcp: Any, remote: Remote) -> None:
         GitHub and GitLab only. When the approval policy holds merges to the
         default branch, a merge into main/master answers with `approval` and
         `message` (waiting for approval: <id>) and merges that head once
-        approved (list_approvals, decide_approval); a new commit on the pull
+        approved (deployments_approvals, deployments_decide); a new commit on the pull
         request cancels the request.
         """
         return remote.merge_pr(id, number, dry_run)
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("branches", "sync"),
+        aliases=("sync_develop",),
+        annotations=REACHES_OUT,
+    )
     def sync_develop(
         id: AppId,
         dry_run: Annotated[
@@ -192,7 +242,12 @@ def register(mcp: Any, remote: Remote) -> None:
         """
         return remote.sync_develop(id, dry_run)
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("branches", "issue"),
+        aliases=("create_issue",),
+        annotations=REACHES_OUT,
+    )
     def create_issue(
         id: AppId,
         title: str,
@@ -201,10 +256,15 @@ def register(mcp: Any, remote: Remote) -> None:
             list[str] | None, Field(description="Labels the repository already has")
         ] = None,
     ) -> schemas.IssueCreated:
-        """Open an issue on the app's GitHub or GitLab repository with the platform's credentials; needs app.flow. Its `number` is the `code` start_branch takes. Confirm the title and body with the user first."""
+        """Open an issue on the app's GitHub or GitLab repository with the platform's credentials; needs app.flow. Its `number` is the `code` branches_start takes. Confirm the title and body with the user first."""
         return remote.create_issue(id, title, body, labels)
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("branches", "push"),
+        aliases=("push_branch",),
+        annotations=REACHES_OUT,
+    )
     def push_branch(
         id: AppId,
         project: Annotated[
@@ -228,7 +288,7 @@ def register(mcp: Any, remote: Remote) -> None:
     ) -> schemas.BranchPushed | schemas.JobQueued:
         """Push the local checkout's current branch through the platform: for commits made on this machine, such as a regenerated lockfile.
 
-        The branch must pass gitflow_audit here; its commits origin lacks
+        The branch must pass branches_audit here; its commits origin lacks
         travel as a git bundle, the platform checks git-flow on them again
         and pushes with its credentials as a `push` job (app.flow) listed
         with its author. Never forced, never to a protected branch. Commit

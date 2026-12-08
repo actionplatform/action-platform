@@ -11,15 +11,15 @@ from action_platform.mcp import schemas
 from action_platform.remote.catalog import find_app
 from action_platform.remote.client import Remote
 
-AppId = Annotated[str, Field(description="App id from list_apps")]
+AppId = Annotated[str, Field(description="App id from apps_list")]
 ProjectId = Annotated[
     str,
-    Field(description="Project id or slug from list_projects; apps live in projects"),
+    Field(description="Project id or slug from projects_list; apps live in projects"),
 ]
 OrgId = Annotated[
     str | None,
     Field(
-        description="Organization id or slug; needed only when the token spans every organization (see whoami)"
+        description="Organization id or slug; needed only when the token spans every organization (see organizations_whoami)"
     ),
 ]
 
@@ -37,11 +37,11 @@ def project_of(
         if project in (row.id, row.slug):
             return row
 
-    raise ActionPlatformError(f"no project {project!r}: list_projects shows them")
+    raise ActionPlatformError(f"no project {project!r}: projects_list shows them")
 
 
 def app_in_project(
-    remote: Remote, app_id: str, names: bool = False, shows: str = "list_apps"
+    remote: Remote, app_id: str, names: bool = False, shows: str = "apps_list"
 ) -> tuple[schemas.ProjectRow, schemas.AppRef]:
-    """(project, app) for an app id from list_apps, which is the registry id the workspace tools use; with `names`, the app's name too."""
+    """(project, app) for an app id from apps_list, which is the registry id the workspace tools use; with `names`, the app's name too."""
     return find_app(remote, app_id, names, shows)

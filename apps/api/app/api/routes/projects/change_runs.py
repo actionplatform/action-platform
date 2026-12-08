@@ -35,7 +35,10 @@ def start_change_run(
     targets: DeployTargetsDep,
     service: ChangeRunsDep,
 ) -> schemas.ChangeRunView:
-    """Commit the app's pending changes as a run: with `overlay` (a deploy target's name) its overlay is applied first, and platform.toml is exported when the repository's copy differs. The run opens an issue, commits on `chore/<issue>-<slug>` from the git-flow base through the code host's API, audits git-flow and opens the pull request. `mode` (default: the organization's, Settings › Git rules) `manual` stops there; `automatic` waits on the pull request's CI and merges it through the same gates as merge_pull_request, then with `release` cuts a patch release from the base and with `scope` deploys it there once readiness passes. A gate that refuses stops the run with the reason and leaves the pull request open. Needs app.configure and app.flow; automatic and release need app.release. While a run of the app has not ended, a start answers it."""
+    (
+        """Commit the app's pending changes as a run: with `overlay` (a deploy target's name) its overlay is applied first, and platform.toml is exported when the repository's copy differs. The run opens an issue, commits on `chore/<issue>-<slug>` from the git-flow base through the code host's API, audits git-flow and opens the pull request. `mode` (default: the organization's, Settings › Git rules) `manual` stops there; `automatic` waits on the pull request's CI and merges it through the same gates as pull_requests_merge, then with `release` cuts a patch release from the base and with `scope` deploys it there once readiness passes. A gate that refuses stops the run with the reason and leaves the pull request open. Needs app.configure and app.flow; automatic and release need app.release. While a run of the app has not ended, a start answers it."""
+        ""
+    )
     project = project_of(writes, caller, org, project_id, "app.configure")
     permitted(caller, project, "app.flow")
     app = app_of(writes, caller, project, app_id)
@@ -110,7 +113,7 @@ def merge_change_run(
     writes: ProjectDirectoryDep,
     service: ChangeRunsDep,
 ) -> schemas.ChangeMerge:
-    """The merge plan of the pull request a manual run opened, or an automatic one left open when a gate stopped it; without `dry_run`, the merge through the same gates as merge_pull_request (CI green, reviews, not a draft, git-flow), which ends the run. Needs app.release."""
+    """The merge plan of the pull request a manual run opened, or an automatic one left open when a gate stopped it; without `dry_run`, the merge through the same gates as pull_requests_merge (CI green, reviews, not a draft, git-flow), which ends the run. Needs app.release."""
     app = app_of(
         writes,
         caller,

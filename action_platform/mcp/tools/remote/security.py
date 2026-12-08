@@ -7,6 +7,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field
 
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.operations import operation
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import OrgId, ProjectId, org_of, project_of
@@ -14,7 +15,12 @@ from action_platform.remote.client import Remote
 
 
 def register(mcp: Any, remote: Remote) -> None:
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("security", "list"),
+        aliases=("project_security",),
+        annotations=READ_ONLY,
+    )
     def project_security(
         project: ProjectId,
         filter: Annotated[
@@ -27,21 +33,31 @@ def register(mcp: Any, remote: Remote) -> None:
         per_page: Annotated[int, Field(ge=1, le=100)] = 25,
         organization: OrgId = None,
     ) -> schemas.ProjectSecurity:
-        """Known vulnerabilities (OSV.dev) in the dependencies of every app of the project, on the default branch and in what each scope runs: counts by severity, how many run in production and have a fix, the median days to fix; one row per vulnerability with the affected package versions, the apps and where each runs, the dependency path, the fixed version, an open fix pull request when there is one, and its status per app: open (the default branch is vulnerable), fix_merged (release it), released (the newest release has the fix; deploy it to `deploy_to`). A vulnerability leaves the list only when every scope that ran a vulnerable version runs a fixed release; filter=fixed lists those. Ordered by what to fix first: in production, then fix available, then severity, then age. `scanned_at` null means never scanned: call scan_project_security."""
+        """Known vulnerabilities (OSV.dev) in the dependencies of every app of the project, on the default branch and in what each scope runs: counts by severity, how many run in production and have a fix, the median days to fix; one row per vulnerability with the affected package versions, the apps and where each runs, the dependency path, the fixed version, an open fix pull request when there is one, and its status per app: open (the default branch is vulnerable), fix_merged (release it), released (the newest release has the fix; deploy it to `deploy_to`). A vulnerability leaves the list only when every scope that ran a vulnerable version runs a fixed release; filter=fixed lists those. Ordered by what to fix first: in production, then fix available, then severity, then age. `scanned_at` null means never scanned: call security_scan."""
         row = project_of(remote, project, organization)
 
         return remote.project_security(row.id, filter, page, per_page, org_of(row))
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("security", "scan"),
+        aliases=("scan_project_security",),
+        annotations=REACHES_OUT,
+    )
     def scan_project_security(
         project: ProjectId, organization: OrgId = None
     ) -> schemas.SecurityScanQueued:
-        """Queue a vulnerability scan of every app of the project now (needs app.sync): the lockfiles are read from the code host's API, no clone. Answers the job ids; follow them with job_status, then read project_security."""
+        """Queue a vulnerability scan of every app of the project now (needs app.sync): the lockfiles are read from the code host's API, no clone. Answers the job ids; follow them with job_status, then read security_list."""
         row = project_of(remote, project, organization)
 
         return remote.scan_project_security(row.id, org_of(row))
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("security", "fix"),
+        aliases=("security_fix_prompt",),
+        annotations=READ_ONLY,
+    )
     def security_fix_prompt(
         project: ProjectId,
         filter: Annotated[
@@ -64,11 +80,16 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.security_fix_prompt(row.id, filter, vuln, app, org_of(row))
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("security", "open"),
+        aliases=("open_security_fix_pr",),
+        annotations=REACHES_OUT,
+    )
     def open_security_fix_pr(
         project: ProjectId,
         app: Annotated[
-            str, Field(description="app id (from list_apps) or name in the project")
+            str, Field(description="app id (from apps_list) or name in the project")
         ],
         organization: OrgId = None,
     ) -> schemas.SecurityFixQueued:
@@ -80,7 +101,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
         if target is None:
             raise ActionPlatformError(
-                f"no app {app!r} in project {row.slug}: list_apps shows them"
+                f"no app {app!r} in project {row.slug}: apps_list shows them"
             )
 
         return remote.open_security_fix_pr(row.id, target, org_of(row))

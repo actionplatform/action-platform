@@ -3,8 +3,36 @@
 from __future__ import annotations
 
 import asyncio
+import re
+import unittest
 
-from tests.mcp.support import McpCase
+from action_platform.core.operations import LEGACY_MCP
+from action_platform.remote.client import Remote
+from tests.mcp.support import HAS_MCP, McpCase
+
+LEGACY_NAMES = sorted(
+    {
+        old
+        for olds in LEGACY_MCP.values()
+        for old in olds
+        if "_" in old or old == "whoami"
+    },
+    key=len,
+    reverse=True,
+)
+LEGACY = re.compile(r"(?<![\w.])(" + "|".join(LEGACY_NAMES) + r")(?!\w)")
+
+
+def rendered(server) -> dict[str, str]:
+    """Every prompt of the server, rendered with a placeholder for each argument."""
+    texts = {}
+
+    for prompt in asyncio.run(server.list_prompts()):
+        args = {a.name: "x" for a in prompt.arguments or [] if a.required}
+        result = asyncio.run(server.get_prompt(prompt.name, args))
+        texts[prompt.name] = "\n".join(m.content.text for m in result.messages)
+
+    return texts
 
 
 class PromptsTest(McpCase):
@@ -28,17 +56,19 @@ class PromptsTest(McpCase):
             "new_service", name="orders", stack="python", cloud="aws/lambda"
         )
 
-        self.assertLess(text.index("list_matrix"), text.index("init_project"))
-        self.assertLess(text.index("init_project"), text.index("push_project"))
-        self.assertIn("Never call push_project in the same turn", text)
+        self.assertLess(text.index("templates_list"), text.index("projects_init"))
+        self.assertLess(text.index("projects_init"), text.index("projects_push"))
+        self.assertIn("Never call projects_push in the same turn", text)
 
     def test_ship_feature_audits_before_pull_request(self):
         text = self.prompt("ship_feature", issue="42")
 
-        self.assertLess(text.index("start_branch"), text.index("gitflow_audit"))
-        self.assertLess(text.index("gitflow_audit"), text.index("propose_pull_request"))
+        self.assertLess(text.index("branches_start"), text.index("branches_audit"))
         self.assertLess(
-            text.index("propose_pull_request"), text.index("open_pull_request")
+            text.index("branches_audit"), text.index("pull_requests_propose")
+        )
+        self.assertLess(
+            text.index("pull_requests_propose"), text.index("pull_requests_open")
         )
 
     def test_cut_release_previews_and_explains_rc(self):
@@ -54,3 +84,39 @@ class PromptsTest(McpCase):
         self.assertLess(text.index("dry_run=true"), text.index("wait for a yes"))
         self.assertLess(text.index("wait for a yes"), text.index("dry_run=false"))
         self.assertIn("diagnose", text)
+
+    def test_no_local_prompt_names_a_legacy_tool(self):
+        for name, text in rendered(self.server).items():
+            with self.subTest(prompt=name):
+                self.assertEqual(LEGACY.findall(text), [])
+
+    def test_the_local_prompts_name_the_resource_tools(self):
+        text = self.prompt("ship_feature", issue="42")
+
+        for tool in ("branches_start", "branches_audit", "pull_requests_propose"):
+            self.assertIn(tool, text)
+
+
+@unittest.skipUnless(HAS_MCP, "mcp is not installed")
+class RemotePromptsTest(unittest.TestCase):
+    def setUp(self):
+        self.original = Remote.from_credentials
+        Remote.from_credentials = classmethod(lambda cls, s=None: Remote.__new__(cls))
+
+    def tearDown(self):
+        Remote.from_credentials = self.original
+
+    def test_no_remote_prompt_or_instruction_names_a_legacy_tool(self):
+        from action_platform.mcp import server
+
+        built = server.build("")
+        texts = {**rendered(built), "instructions": built.instructions or ""}
+
+        for name, text in texts.items():
+            with self.subTest(prompt=name):
+                self.assertEqual(LEGACY.findall(text), [])
+
+    def test_no_local_instruction_names_a_legacy_tool(self):
+        from action_platform.mcp import server
+
+        self.assertEqual(LEGACY.findall(server.build().instructions or ""), [])

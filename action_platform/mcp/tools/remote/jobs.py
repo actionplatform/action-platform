@@ -14,7 +14,7 @@ from action_platform.remote.client import Remote
 OptionalJobId = Annotated[
     str | None,
     Field(
-        description="The job id a tool answered with (import_organization, recheck_readiness, deploy with background=true)"
+        description="The job id a tool answered with (organizations_import, releases_recheck, deployments_create with background=true)"
     ),
 ]
 

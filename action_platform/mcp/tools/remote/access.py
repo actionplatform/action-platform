@@ -6,6 +6,7 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
+from action_platform.core.operations import operation
 from action_platform.core.service_access.models import Audit, Plan, Who
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import OrgId
@@ -30,7 +31,7 @@ Apply = Annotated[
 
 
 def register(mcp: Any, remote: Remote) -> None:
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(mcp, operation("access", "audit"), aliases=(), annotations=READ_ONLY)
     def access_audit(
         service: Annotated[str | None, Field(description="Only this service")] = None,
         organization: OrgId = None,
@@ -38,7 +39,7 @@ def register(mcp: Any, remote: Remote) -> None:
         """Drift per service: what each service holds against what the organization's members, roles and teams ask for — what a sync would change, members with no account linked, accounts that belong to no member, and the resources and levels each service grants. Needs org.manage."""
         return remote.access_audit(service, organization=organization)
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(mcp, operation("access", "who"), aliases=(), annotations=READ_ONLY)
     def access_who(
         person: Annotated[
             str | None,
@@ -57,7 +58,7 @@ def register(mcp: Any, remote: Remote) -> None:
         """Who has access to what. Give a person to see their accounts, live grants and drift on each service; give a service to list every account with access there. Needs org.manage."""
         return remote.access_who(person, service, organization=organization)
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(mcp, operation("access", "grant"), aliases=(), annotations=REACHES_OUT)
     def access_grant(
         person: Person,
         service: Service,
@@ -85,7 +86,7 @@ def register(mcp: Any, remote: Remote) -> None:
             person, service, resource, level, account, apply, organization=organization
         )
 
-    @tool(mcp, annotations=DESTRUCTIVE)
+    @tool(mcp, operation("access", "revoke"), aliases=(), annotations=DESTRUCTIVE)
     def access_revoke(
         person: Person,
         service: Service,
@@ -100,7 +101,7 @@ def register(mcp: Any, remote: Remote) -> None:
             person, service, resource, apply, organization=organization
         )
 
-    @tool(mcp, annotations=DESTRUCTIVE)
+    @tool(mcp, operation("access", "offboard"), aliases=(), annotations=DESTRUCTIVE)
     def access_offboard(
         person: Person,
         apply: Apply = False,
@@ -117,7 +118,7 @@ def register(mcp: Any, remote: Remote) -> None:
             person, apply, remove_from_platform, organization=organization
         )
 
-    @tool(mcp, annotations=DESTRUCTIVE)
+    @tool(mcp, operation("access", "sync"), aliases=(), annotations=DESTRUCTIVE)
     def access_sync(
         service: Annotated[str | None, Field(description="Only this service")] = None,
         apply: Apply = False,

@@ -22,7 +22,7 @@ SECTION = Annotated[
 PROJECT = Annotated[
     str | None,
     Field(
-        description="project id or slug from list_projects; omitted, the whole organization"
+        description="project id or slug from projects_list; omitted, the whole organization"
     ),
 ]
 PAGE = Annotated[int, Field(ge=1)]

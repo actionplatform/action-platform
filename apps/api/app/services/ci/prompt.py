@@ -406,7 +406,7 @@ class CiFixPrompt:
 
         if cut or log.start or log.more:
             out.append(
-                f"Read more with `get_ci_run_log` (id `{app.registry_id}`, number {run.number}, job `{run.job}`, `start` an earlier offset){node}."
+                f"Read more with `pipelines_logs` (id `{app.registry_id}`, number {run.number}, job `{run.job}`, `start` an earlier offset){node}."
             )
 
         return out
@@ -458,51 +458,51 @@ class CiFixPrompt:
         brief.platform(
             [
                 (
-                    "get_ci_run_log",
+                    "pipelines_logs",
                     f"read more of this run's log: id `{app.registry_id}`, number {run.number}, job `{run.job}`, from an offset with `start`, one stage with `node`.",
                 ),
                 (
-                    "get_app_ci",
+                    "pipelines_link",
                     "the app's CI link and its latest runs; `sync=true` imports the newest first.",
                 ),
                 (
-                    "start_branch",
+                    "branches_start",
                     f"start the fix branch: kind `bugfix`, `code` the issue number; it branches from `{base}` and pushes it. Check it out in your working copy and commit the fix there.",
                 ),
                 (
-                    "push_branch",
+                    "branches_push",
                     f"push your commits through the platform: `id={app.registry_id}`, `project` your working copy; it audits git-flow, never forces and records who pushed (`app.flow`). From a terminal, `action-platform push` does the same. Ask before calling.",
                 ),
                 (
-                    "write_manifest",
-                    "only when the fix is in `platform.toml`: replace it, then commit it with `commit_changes`.",
+                    "apps_configure",
+                    "only when the fix is in `platform.toml`: replace it, then commit it with `branches_commit`.",
                 ),
                 (
-                    "commit_changes",
-                    "commits what `write_manifest`, `set_cloud` or `add_service` changed; `pull_request=true` opens the PR in the same call.",
+                    "branches_commit",
+                    "commits what `apps_configure`, `apps_cloud` or `apps_service` changed; `pull_request=true` opens the PR in the same call.",
                 ),
                 (
-                    "sync_app",
+                    "apps_sync",
                     "fast-forward the platform's clone to your pushed branch before the audit.",
                 ),
                 (
-                    "gitflow_audit",
+                    "branches_audit",
                     "check the branch name and the commits against git-flow and Conventional Commits.",
                 ),
                 (
-                    "propose_pull_request",
+                    "pull_requests_propose",
                     "compute the PR (target, title, body, commits) and show it to the user.",
                 ),
                 (
-                    "open_pull_request",
+                    "pull_requests_open",
                     "open it once the user approved the preview.",
                 ),
                 (
-                    "get_ci_checks",
+                    "pipelines_checks",
                     "the checks of the PR (pass its number) or the branch, with the run and job to read when one fails.",
                 ),
                 (
-                    "run_ci",
+                    "pipelines_run",
                     "start the pipeline on your branch when it does not start on push; it runs whatever the pipeline does, so ask first.",
                 ),
             ],
@@ -512,6 +512,6 @@ class CiFixPrompt:
     def _verify(self, brief: Brief, app: App, run: schemas.CiPipelineRun) -> None:
         brief.verification(
             "- Before pushing, the commands of the failed stage pass locally.",
-            f"- After pushing, the pipeline on your branch is green: {brief.tool('get_ci_checks')} with the PR number, or {brief.tool('get_app_ci')} with `sync=true` for the newest runs of `{run.job}`.",
-            f"- If it fails again, read the new run's log with {brief.tool('get_ci_run_log')} (without `number` it reads the latest failed run of `{app.name}`) and repeat; do not merge on red.",
+            f"- After pushing, the pipeline on your branch is green: {brief.tool('pipelines_checks')} with the PR number, or {brief.tool('pipelines_link')} with `sync=true` for the newest runs of `{run.job}`.",
+            f"- If it fails again, read the new run's log with {brief.tool('pipelines_logs')} (without `number` it reads the latest failed run of `{app.name}`) and repeat; do not merge on red.",
         )

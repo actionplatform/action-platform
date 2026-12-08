@@ -8,6 +8,7 @@ from typing import Annotated, Any
 from pydantic import Field
 
 from action_platform.core.flow.local.repository import Repository
+from action_platform.core.operations import operation
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import READ_ONLY, tool
 from action_platform.remote.client import Remote
@@ -15,7 +16,12 @@ from action_platform.remote.link import repo_key
 
 
 def register(mcp: Any, remote: Remote) -> None:
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("apps", "context"),
+        aliases=("current_context",),
+        annotations=READ_ONLY,
+    )
     def current_context(
         project: Annotated[
             str | None,
@@ -60,5 +66,5 @@ def register(mcp: Any, remote: Remote) -> None:
             "can": who.permissions,
             "hint": None
             if match
-            else "this directory is not an app on the platform — add_app registers it",
+            else "this directory is not an app on the platform — apps_add registers it",
         }

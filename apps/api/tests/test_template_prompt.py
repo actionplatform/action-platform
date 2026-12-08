@@ -104,12 +104,23 @@ class TemplatePromptTest(ToolsExist, ApiCase):
 
         self.assertToolsExist(builder.tools)
         self.assertLessEqual(
-            {"init_app", "release", "release_readiness", "deploy", "list_scopes"},
+            {
+                "apps_init",
+                "releases_create",
+                "releases_readiness",
+                "deployments_create",
+                "scopes_list",
+            },
             builder.tools,
         )
         order = [
             text.index(f"`{name}`: ")
-            for name in ("init_app", "release", "release_readiness", "deploy")
+            for name in (
+                "apps_init",
+                "releases_create",
+                "releases_readiness",
+                "deployments_create",
+            )
         ]
         self.assertEqual(order, sorted(order))
         self.assertIn("dry_run=false", text)

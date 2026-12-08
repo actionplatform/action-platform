@@ -6,18 +6,25 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
+from action_platform.core.operations import operation
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import OrgId, org_of, project_of
 from action_platform.remote.client import Remote
 
 RequestId = Annotated[
-    str, Field(description="An approval request id, from list_approvals or a deploy")
+    str,
+    Field(description="An approval request id, from deployments_approvals or a deploy"),
 ]
 
 
 def register(mcp: Any, remote: Remote) -> None:
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("deployments", "approvals"),
+        aliases=("list_approvals",),
+        annotations=READ_ONLY,
+    )
     def list_approvals(
         status: Annotated[
             Literal[
@@ -31,7 +38,7 @@ def register(mcp: Any, remote: Remote) -> None:
         project: Annotated[
             str | None,
             Field(
-                description="project id or slug from list_projects; only its requests"
+                description="project id or slug from projects_list; only its requests"
             ),
         ] = None,
         organization: OrgId = None,
@@ -45,7 +52,12 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.approvals(status, project_id, organization)
 
-    @tool(mcp, annotations=DESTRUCTIVE)
+    @tool(
+        mcp,
+        operation("deployments", "decide"),
+        aliases=("decide_approval",),
+        annotations=DESTRUCTIVE,
+    )
     def decide_approval(
         id: RequestId,
         decision: Annotated[
@@ -60,7 +72,7 @@ def register(mcp: Any, remote: Remote) -> None:
         ] = None,
         organization: OrgId = None,
     ) -> schemas.ApprovalRequest:
-        """Approve or reject an approval request as the caller. Only the people the policy resolved to decide; the requester (an agent session counts as the person who owns it) cannot approve their own request while another approver exists. A request whose release, branch, readiness, pull request head or changed value moved is cancelled instead, and an expired one runs nothing. Show the request (list_approvals) and ask the user before deciding."""
+        """Approve or reject an approval request as the caller. Only the people the policy resolved to decide; the requester (an agent session counts as the person who owns it) cannot approve their own request while another approver exists. A request whose release, branch, readiness, pull request head or changed value moved is cancelled instead, and an expired one runs nothing. Show the request (deployments_approvals) and ask the user before deciding."""
         if decision == "approve":
             return remote.approve(id, note, organization)
 

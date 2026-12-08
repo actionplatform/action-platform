@@ -102,7 +102,7 @@ class AppContextPromptTest(ToolsExist, SecurityCase):
         self.assertIn("`1.1.0` to `dev`: failure", text)
         self.assertIn("## Git-flow rules", text)
         self.assertIn("## Where to start", text)
-        self.assertIn("`start_branch`", text)
+        self.assertIn("`branches_start`", text)
         self.assertNotIn("secret-token", text)
         self.assertNotIn("ci.example.com", text)
 
@@ -150,7 +150,7 @@ class AppContextPromptTest(ToolsExist, SecurityCase):
                 s.get(Project, "p1"), s.get(App, "a1"), {}, [], CiLink(kind="none")
             )
 
-        self.assertIn("start_branch", builder.tools)
+        self.assertIn("branches_start", builder.tools)
         self.assertToolsExist(builder.tools)
 
 

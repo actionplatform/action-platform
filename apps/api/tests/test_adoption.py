@@ -422,8 +422,8 @@ class AdoptionTest(AdoptionCase):
             text,
         )
         self.assertIn("`chore/platform`", text)
-        self.assertIn("`open_pull_request`", text)
-        self.assertIn("`push_branch`", text)
+        self.assertIn("`pull_requests_open`", text)
+        self.assertIn("`branches_push`", text)
         self.assertIn("with `action-platform push`", text)
         self.assertNotIn("git push", text)
 
@@ -495,7 +495,7 @@ class AdoptionTest(AdoptionCase):
         from app.services.jobs.worker import Worker
 
         self.assertEqual(self.plan().status_code, 404)
-        self.assertIn("preview_install", self.plan().json()["detail"])
+        self.assertIn("projects_preview", self.plan().json()["detail"])
         first = self.client.post(
             f"/api/v1/projects/{self.project}/install", json={}, headers=self.h()
         ).json()["job"]
@@ -566,7 +566,7 @@ class AdoptionTest(AdoptionCase):
             return content["result"] if set(content) == {"result"} else content
 
         queued = call(
-            "preview_install",
+            "projects_preview",
             project=self.project,
             apps=["r-shop", "a-docs"],
             overrides={"r-shop": {"type": "library"}},
@@ -574,7 +574,7 @@ class AdoptionTest(AdoptionCase):
         Worker(self.app.state.db, self.app.state.secrets, "test").run(once=True)
         self.assertEqual(call("job_status", job_id=queued["job"])["status"], "done")
 
-        plan = call("install_plan", project=self.project)
+        plan = call("projects_plan", project=self.project)
         apps = {r["name"]: r for r in plan["apps"]}
         self.assertEqual(plan["job"], queued["job"])
         self.assertEqual(set(apps), {"shop", "docs"})
@@ -582,9 +582,9 @@ class AdoptionTest(AdoptionCase):
         self.assertEqual(self.opened, [])
         self.assertNotIn("chore/platform", self.branches("shop"))
 
-        text = call("adoption_prompt", id="r-shop")
-        self.assertIn("`preview_install`", text)
-        self.assertIn("`install_plan`", text)
+        text = call("apps_adopt", id="r-shop")
+        self.assertIn("`projects_preview`", text)
+        self.assertIn("`projects_plan`", text)
 
 
 SITE = """# kept as written

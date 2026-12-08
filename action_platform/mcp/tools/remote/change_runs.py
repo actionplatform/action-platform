@@ -7,13 +7,14 @@ from typing import Annotated, Any, Literal
 from pydantic import Field
 
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.operations import operation
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import OrgId, ProjectId, org_of, project_of
 from action_platform.remote.client import Remote
 
 AppName = Annotated[
-    str, Field(description="app id (from list_apps) or name in the project")
+    str, Field(description="app id (from apps_list) or name in the project")
 ]
 
 
@@ -24,14 +25,19 @@ def _app(row: Any, app: str) -> str:
 
     if target is None:
         raise ActionPlatformError(
-            f"no app {app!r} in project {row.slug}: list_apps shows them"
+            f"no app {app!r} in project {row.slug}: apps_list shows them"
         )
 
     return target
 
 
 def register(mcp: Any, remote: Remote) -> None:
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("apps", "apply"),
+        aliases=("apply_overlay",),
+        annotations=REACHES_OUT,
+    )
     def apply_overlay(
         project: ProjectId,
         app: AppName,
@@ -66,19 +72,19 @@ def register(mcp: Any, remote: Remote) -> None:
         The run opens an issue, commits on chore/<issue>-<slug> from the
         git-flow base through the code host's API (platform.toml included
         when the repository's copy differs), audits git-flow and opens the
-        pull request. manual stops there: merge it with merge_pull_request
+        pull request. manual stops there: merge it with pull_requests_merge
         once its plan is ok, then release and deploy. automatic waits on the
         pull request's CI without holding a worker, merges it through the
-        same gates as merge_pull_request (CI green, reviews, not a draft,
+        same gates as pull_requests_merge (CI green, reviews, not a draft,
         git-flow; an app with no CI merges with no check), and with `release`
         cuts a patch release, then with `scope` deploys it once readiness
         passes. A gate that refuses stops the run at that step with the
         reason and leaves the pull request open. Pending deletions are
-        refused: use commit_changes. Needs app.configure and app.flow;
+        refused: use branches_commit. Needs app.configure and app.flow;
         automatic, release and the overlay of a target serving a scope of
         criticality medium or above need app.release. Show the user what will
         happen and wait for a yes first. While a run of the app has not
-        ended, a start answers it. Follow it with change_run.
+        ended, a start answers it. Follow it with apps_change.
         """
         if release and mode == "manual":
             raise ActionPlatformError(
@@ -96,12 +102,14 @@ def register(mcp: Any, remote: Remote) -> None:
             row.id, _app(row, app), mode, overlay, release, scope, org_of(row)
         )
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp, operation("apps", "change"), aliases=("change_run",), annotations=READ_ONLY
+    )
     def change_run(
         project: ProjectId,
         app: AppName,
         run_id: Annotated[
-            str, Field(description="the run's id, as apply_overlay answered it")
+            str, Field(description="the run's id, as apps_apply answered it")
         ],
         organization: OrgId = None,
     ) -> schemas.ChangeRun:

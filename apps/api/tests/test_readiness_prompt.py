@@ -122,13 +122,13 @@ class ReadinessPromptTest(Case):
         text = self.prompt().text
 
         for tool in (
-            "create_scope",
-            "release",
-            "recheck_readiness",
-            "release_readiness",
+            "scopes_create",
+            "releases_create",
+            "releases_recheck",
+            "releases_readiness",
             "job_status",
-            "start_branch",
-            "commit_changes",
+            "branches_start",
+            "branches_commit",
         ):
             self.assertIn(f"`{tool}`", text)
 
@@ -189,6 +189,6 @@ class ReadinessPromptToolsTest(ToolsExist, Case):
                 s.get(Project, "p1"), s.get(App, "a1"), "v1.2.3", rows, "prod"
             )
 
-        self.assertIn("recheck_readiness", builder.tools)
+        self.assertIn("releases_recheck", builder.tools)
         self.assertIn("job_status", builder.tools)
         self.assertToolsExist(builder.tools)

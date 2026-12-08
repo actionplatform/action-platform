@@ -944,7 +944,7 @@ class RemoteToolsTest(TempCase):
                 {"project": "shop", "app": "orders", "kind": "ci"},
                 "names the failed run",
             ),
-            ({"project": "shop", "app": "nope", "kind": "security"}, "list_apps"),
+            ({"project": "shop", "app": "nope", "kind": "security"}, "apps_list"),
             (
                 {
                     "project": "shop",
@@ -969,7 +969,7 @@ class RemoteToolsTest(TempCase):
                 "automatic flow",
             ),
             ({"project": "shop", "app": "orders", "scope": "prod"}, "release=true"),
-            ({"project": "shop", "app": "nope"}, "list_apps"),
+            ({"project": "shop", "app": "nope"}, "apps_list"),
         ):
             with self.subTest(args=args):
                 with self.assertRaises(ToolError) as caught:
@@ -1349,11 +1349,11 @@ class RemoteToolsTest(TempCase):
         text = "\n".join(m.content.text for m in result.messages)
 
         self.assertLess(
-            text.index("preview_organization_import"),
+            text.index("organizations_preview"),
             text.index("wait for a yes"),
         )
         self.assertLess(
-            text.index("wait for a yes"), text.index("Call import_organization")
+            text.index("wait for a yes"), text.index("Call organizations_import")
         )
 
     def test_push_branch_bundles_the_new_commits_of_the_checkout(self):
@@ -1555,7 +1555,7 @@ class RemoteToolsTest(TempCase):
                 with self.assertRaises(ToolError) as caught:
                     asyncio.run(self.server.call_tool(tool, args))
 
-                self.assertIn("list_", str(caught.exception))
+                self.assertIn("_list", str(caught.exception))
                 self.assertNotIsInstance(caught.exception, UnexpectedToolError)
 
     def test_project_tools_name_the_organization_of_the_row(self):
@@ -1605,7 +1605,7 @@ class RemoteToolsTest(TempCase):
         with self.assertRaises(ToolError) as caught:
             asyncio.run(self.server.call_tool("move_app", {"project": "ops"}))
 
-        self.assertIn("list_apps", str(caught.exception))
+        self.assertIn("apps_list", str(caught.exception))
 
     def test_remote_surface_excludes_local_only_tools(self):
         names = {t.name for t in asyncio.run(self.server.list_tools())}
@@ -1629,78 +1629,142 @@ class RemoteToolsTest(TempCase):
 
 
 CONCERNS = {
-    "protection": {"protection_status", "apply_protection"},
+    "protection": {
+        "protection_status",
+        "branches_protection",
+        "apply_protection",
+        "branches_protect",
+    },
     "connections": {"connection_fix_prompt", "test_connection"},
     "security": {
         "project_security",
+        "security_list",
         "scan_project_security",
+        "security_scan",
         "security_fix_prompt",
+        "security_fix",
         "open_security_fix_pr",
+        "security_open",
     },
     "metrics": {"metrics_delivery", "insights"},
     "observe": {"logs_query", "logs_tail", "traces_list", "alerts_list"},
-    "freezes": {"list_freezes"},
-    "approvals": {"list_approvals", "decide_approval"},
-    "ai_fix": {"fix_with_ai", "ai_fix_run"},
-    "change_runs": {"apply_overlay", "change_run"},
+    "freezes": {"list_freezes", "deployments_freezes"},
+    "approvals": {
+        "list_approvals",
+        "deployments_approvals",
+        "decide_approval",
+        "deployments_decide",
+    },
+    "ai_fix": {
+        "fix_with_ai",
+        "pull_requests_fix",
+        "ai_fix_run",
+        "pull_requests_status",
+    },
+    "change_runs": {"apply_overlay", "apps_apply", "change_run", "apps_change"},
     "directory": {
         "whoami",
+        "organizations_whoami",
         "list_organizations",
+        "organizations_list",
         "list_projects",
+        "projects_list",
         "project_context_prompt",
+        "projects_prompt",
         "list_teams",
+        "teams_list",
         "list_members",
+        "members_list",
         "create_project",
+        "projects_create",
         "create_team",
+        "teams_create",
         "add_team_member",
+        "teams_add",
         "set_team_member_role",
+        "teams_role",
         "assign_project_team",
+        "projects_assign",
         "set_member_role",
+        "members_role",
         "remove_member",
+        "members_remove",
         "leave_organization",
+        "organizations_leave",
         "remove_team_member",
+        "teams_remove",
         "list_invitations",
+        "members_invitations",
         "invite_member",
+        "members_invite",
         "cancel_invitation",
+        "members_cancel",
     },
-    "context": {"current_context"},
+    "context": {"current_context", "apps_context"},
     "apps": {
         "list_apps",
+        "apps_list",
         "add_app",
+        "apps_add",
         "remove_app",
+        "apps_remove",
         "move_app",
+        "apps_move",
         "delete_project",
+        "projects_delete",
         "sync_app",
+        "apps_sync",
         "app_info",
+        "apps_get",
         "app_context_prompt",
+        "apps_prompt",
         "init_app",
+        "apps_init",
     },
     "flow": {
         "gitflow_audit",
+        "branches_audit",
         "gitflow_fix_prompt",
+        "branches_fix",
         "app_commits",
+        "apps_commits",
         "app_branches",
+        "branches_list",
         "app_tags",
+        "apps_tags",
         "releases_list",
         "app_releases",
         "releases_get",
         "releases_create",
         "release",
         "start_branch",
+        "branches_start",
         "checkout_branch",
+        "branches_checkout",
         "propose_pull_request",
+        "pull_requests_propose",
         "open_pull_request",
+        "pull_requests_open",
         "merge_pull_request",
+        "pull_requests_merge",
         "sync_develop",
+        "branches_sync",
         "create_issue",
+        "branches_issue",
         "push_branch",
+        "branches_push",
     },
     "configuration": {
         "read_manifest",
+        "apps_manifest",
         "write_manifest",
+        "apps_configure",
         "set_cloud",
+        "apps_cloud",
         "add_service",
+        "apps_service",
         "commit_changes",
+        "branches_commit",
     },
     "deploy": {
         "scopes_list",
@@ -1715,12 +1779,15 @@ CONCERNS = {
         "releases_readiness",
         "release_readiness",
         "readiness_fix_prompt",
+        "releases_fix",
         "recheck_readiness",
+        "releases_recheck",
         "deployments_create",
         "deploy",
         "deployments_rollback",
         "rollback",
         "diagnose",
+        "apps_diagnose",
         "deployments_list",
         "list_deployments",
         "deployments_get",
@@ -1730,12 +1797,16 @@ CONCERNS = {
         "deployments_record",
         "record_deployment",
         "deploy_fix_prompt",
+        "deployments_fix",
         "rollback_prompt",
+        "deployments_brief",
         "migrate_name",
+        "deployments_migrate",
     },
     "jobs": {"job_status", "job_logs"},
     "ci": {
         "get_app_ci",
+        "pipelines_link",
         "pipelines_logs",
         "get_ci_run_log",
         "pipelines_checks",
@@ -1747,6 +1818,7 @@ CONCERNS = {
         "pipelines_list",
         "pipelines_runs",
         "ci_fix_prompt",
+        "pipelines_fix",
         "set_app_ci",
         "pipelines_run",
         "run_ci",
@@ -1758,14 +1830,21 @@ CONCERNS = {
         "list_hosts",
         "set_app_host",
         "list_import_organizations",
+        "organizations_candidates",
         "preview_organization_import",
+        "organizations_preview",
         "import_organization",
+        "organizations_import",
         "adoption_prompt",
+        "apps_adopt",
         "preview_install",
+        "projects_preview",
         "install_plan",
+        "projects_plan",
         "suggest_adoption",
+        "apps_suggest",
     },
-    "matrix": {"list_matrix", "template_prompt"},
+    "matrix": {"list_matrix", "templates_list", "template_prompt", "templates_prompt"},
     "access": {
         "access_audit",
         "access_who",
@@ -1776,10 +1855,15 @@ CONCERNS = {
     },
     "github": {
         "branch_protection",
+        "security_branches",
         "repo_settings",
+        "security_settings",
         "set_repo_settings",
+        "security_configure",
         "repo_settings_default",
+        "security_defaults",
         "set_repo_settings_default",
+        "security_standardize",
         "github_branch_protection",
         "github_repo_settings",
     },

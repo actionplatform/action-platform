@@ -1,4 +1,4 @@
-"""How a release reaches a protected branch: on `release/<version>`, through a pull request merged once the gates of `merge_pull_request` (`core.flow.hosted.merge`) pass, with the method git-flow gives a release branch (`[gitflow.merge]`); the tag goes on the merge commit. Nothing is ever pushed to the protected branch itself."""
+"""How a release reaches a protected branch: on `release/<version>`, through a pull request merged once the gates of `pull_requests_merge` (`core.flow.hosted.merge`) pass, with the method git-flow gives a release branch (`[gitflow.merge]`); the tag goes on the merge commit. Nothing is ever pushed to the protected branch itself."""
 
 from __future__ import annotations
 

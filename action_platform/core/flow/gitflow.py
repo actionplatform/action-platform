@@ -1,4 +1,4 @@
-"""Git-flow rules as Python — the `Rules` object over names and messages. The same rules live in ci-scripts/gitflow.sh for CI, and run in the git hooks through `core/flow/hooks.py`; `GitFlow` (workflow.py) applies them to a repository. A plugin replaces the `gitflow_rules` slot with a subclass to change kinds, protected branches or the commit format."""
+"""Git-flow rules as Python — the `Rules` object over names and messages. The same rules live in ci-scripts/gitflow.sh for CI, and run in the git hooks through `core/flow/hooks.py`; `GitFlow` (workflow.py) applies them to a repository. A plugin replaces the `branches_rules` slot with a subclass to change kinds, protected branches or the commit format."""
 
 from __future__ import annotations
 

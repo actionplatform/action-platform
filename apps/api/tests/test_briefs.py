@@ -105,21 +105,21 @@ class BriefToolsTest(ToolsExist, unittest.TestCase):
         brief = Brief("x", gitflow.Rules())
         FixPrompt(None)._verify(brief)
 
-        self.assertEqual(brief.tools, {"scan_project_security"})
+        self.assertEqual(brief.tools, {"security_scan"})
         self.assertToolsExist(brief.tools)
 
     def test_the_security_rules_name_registered_tools(self):
         brief = Brief("x", gitflow.Rules())
         FixPrompt(None)._rules(brief, {})
 
-        self.assertEqual(brief.tools, {"create_issue", "start_branch"})
+        self.assertEqual(brief.tools, {"branches_issue", "branches_start"})
         self.assertToolsExist(brief.tools)
 
     def test_the_security_brief_starts_with_the_platform_fix_pull_request(self):
         brief = Brief("x", gitflow.Rules())
         FixPrompt(None)._platform(brief, [{"id": "CVE-1"}])
 
-        self.assertEqual(brief.tools, {"open_security_fix_pr", "job_status"})
+        self.assertEqual(brief.tools, {"security_open", "job_status"})
         self.assertToolsExist(brief.tools)
 
     def test_nothing_to_fix_names_no_platform_tool(self):

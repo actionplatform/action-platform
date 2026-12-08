@@ -248,7 +248,7 @@ class ProjectContext:
         if lines:
             lines += [
                 "",
-                f"Details and the fix brief: {brief.tool('project_security')} and {brief.tool('security_fix_prompt')}.",
+                f"Details and the fix brief: {brief.tool('security_list')} and {brief.tool('security_fix')}.",
             ]
 
         return lines
@@ -268,18 +268,18 @@ class ProjectContext:
         brief.platform(
             [
                 (
-                    "whoami",
+                    "organizations_whoami",
                     "who you act as and what the role and token allow; call it first when unsure",
                 ),
-                ("list_apps", f"the apps of `{project.name}` with their ids"),
-                ("app_info", "one app's configuration and state"),
-                ("list_scopes", "the scopes of an app"),
-                ("list_deployments", "what was deployed, where and when"),
-                ("project_security", "the project's open vulnerabilities, fix first"),
-                ("security_fix_prompt", "the brief that fixes them"),
-                ("start_branch", "begin a git-flow branch for a change"),
-                ("gitflow_audit", "check a branch before opening its pull request"),
-                ("release_readiness", "whether a release can reach a scope"),
+                ("apps_list", f"the apps of `{project.name}` with their ids"),
+                ("apps_get", "one app's configuration and state"),
+                ("scopes_list", "the scopes of an app"),
+                ("deployments_list", "what was deployed, where and when"),
+                ("security_list", "the project's open vulnerabilities, fix first"),
+                ("security_fix", "the brief that fixes them"),
+                ("branches_start", "begin a git-flow branch for a change"),
+                ("branches_audit", "check a branch before opening its pull request"),
+                ("releases_readiness", "whether a release can reach a scope"),
             ],
             heading="Where to start",
         )

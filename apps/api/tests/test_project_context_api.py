@@ -125,7 +125,7 @@ class ProjectContextTest(ToolsExist, SecurityCase):
             builder = ProjectContext(s, ConfigStore(self.app.state.db))
             builder.build(s.get(Project, "p1"), [s.get(App, "a1")])
 
-        self.assertIn("project_security", builder.tools)
+        self.assertIn("security_list", builder.tools)
         self.assertToolsExist(builder.tools)
 
     def test_only_the_apps_in_reach(self):

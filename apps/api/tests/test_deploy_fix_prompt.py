@@ -179,8 +179,8 @@ class DeployFixPromptTest(PipelinesCase, ToolsExist):
         self.assertIn("step 299", text)
         self.assertIn("Version `1.1.0`, status `verified`", text)
         self.assertIn("https://old.example.com", text)
-        self.assertIn("`get_ci_run_log` with number 3", text)
-        self.assertIn("`deploy` with id", text)
+        self.assertIn("`pipelines_logs` with number 3", text)
+        self.assertIn("`deployments_create` with id", text)
 
     def test_json_when_accepted(self):
         body = self.prompt(accept="application/json").json()
@@ -203,10 +203,10 @@ class DeployFixPromptTest(PipelinesCase, ToolsExist):
             builder = DeployFixPrompt(s, pipelines)
             builder.build(self.org["id"], s.get(App, "a1"), "d-fail")
 
-        self.assertIn("deploy", builder.tools)
-        self.assertIn("release", builder.tools)
-        self.assertIn("diagnose", builder.tools)
-        self.assertIn("get_ci_run_log", builder.tools)
+        self.assertIn("deployments_create", builder.tools)
+        self.assertIn("releases_create", builder.tools)
+        self.assertIn("apps_diagnose", builder.tools)
+        self.assertIn("pipelines_logs", builder.tools)
         self.assertToolsExist(builder.tools)
 
     def test_a_deployment_that_did_not_fail_says_so(self):

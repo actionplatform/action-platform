@@ -8,6 +8,7 @@ from pydantic import Field
 
 from action_platform.core import project_types
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.operations import operation
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import (
@@ -22,12 +23,12 @@ from action_platform.remote.client import Remote
 
 
 def register(mcp: Any, remote: Remote) -> None:
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(mcp, operation("apps", "list"), aliases=("list_apps",), annotations=READ_ONLY)
     def list_apps(organization: OrgId = None) -> list[schemas.AppRow]:
         """Apps the platform manages — one git repository each: id, name, url, branch, version. A token that spans every organization lists them all unless `organization` narrows it."""
         return remote.apps(organization=organization)
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(mcp, operation("apps", "add"), aliases=("add_app",), annotations=REACHES_OUT)
     def add_app(
         project: ProjectId,
         url: Annotated[str, Field(description="Git url; the platform clones it")],
@@ -54,7 +55,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
         A repository without platform.toml is refused with code `needs_install`;
         call again with install_type to have the platform files added to the
-        clone, then commit them with commit_changes (branch + pull request).
+        clone, then commit them with branches_commit (branch + pull request).
         The answer carries `registry_id`: the id the other app tools take,
         and after an install `report`: the CI chosen, the CIs found in the
         repository, warnings, and the stages to paste into a kept Jenkinsfile.
@@ -68,7 +69,12 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.add_app(row.id, url, install, org_of(row))
 
-    @tool(mcp, annotations=DESTRUCTIVE)
+    @tool(
+        mcp,
+        operation("apps", "remove"),
+        aliases=("remove_app",),
+        annotations=DESTRUCTIVE,
+    )
     def remove_app(
         id: AppId,
         repository: Annotated[
@@ -91,7 +97,7 @@ def register(mcp: Any, remote: Remote) -> None:
         link, code host, protection and adoption state. `warnings` says when the
         repository has no platform.toml: the app can't be registered again
         without installing the platform on the repository. To keep all of it
-        while reorganizing, use move_app instead.
+        while reorganizing, use apps_move instead.
         """
         project, app = app_in_project(remote, id)
 
@@ -100,20 +106,22 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.remove_app(project.id, app.id, repository, org_of(project))
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp, operation("apps", "move"), aliases=("move_app",), annotations=REACHES_OUT
+    )
     def move_app(
         project: Annotated[
             str,
             Field(
-                description="Target project id or slug from list_projects, in the app's organization"
+                description="Target project id or slug from projects_list, in the app's organization"
             ),
         ],
         id: Annotated[
-            str | None, Field(description="App id from list_apps; or pass `ids`")
+            str | None, Field(description="App id from apps_list; or pass `ids`")
         ] = None,
         ids: Annotated[
             list[str] | None,
-            Field(description="Several app ids from list_apps, moved all or none"),
+            Field(description="Several app ids from apps_list, moved all or none"),
         ] = None,
         dry_run: Annotated[
             bool,
@@ -134,11 +142,16 @@ def register(mcp: Any, remote: Remote) -> None:
         wanted = [*([id] if id else []), *(ids or [])]
 
         if not wanted:
-            raise ActionPlatformError("pass `id` or `ids`: list_apps shows them")
+            raise ActionPlatformError("pass `id` or `ids`: apps_list shows them")
 
         return remote.move_apps(wanted, project, dry_run)
 
-    @tool(mcp, annotations=DESTRUCTIVE)
+    @tool(
+        mcp,
+        operation("projects", "delete"),
+        aliases=("delete_project",),
+        annotations=DESTRUCTIVE,
+    )
     def delete_project(
         project: ProjectId,
         repositories: Annotated[
@@ -153,30 +166,39 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.delete_project(row.id, repositories, org_of(row))
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp, operation("apps", "sync"), aliases=("sync_app",), annotations=REACHES_OUT
+    )
     def sync_app(id: AppId) -> schemas.AppEntry | schemas.JobQueued:
         """git fetch + fast-forward the platform's clone. Run before auditing or releasing. Runs as a job on the platform's worker and is followed until it ends; one still running after 15 minutes answers with its job id."""
         return remote.sync_app(id)
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(mcp, operation("apps", "get"), aliases=("app_info",), annotations=READ_ONLY)
     def app_info(id: AppId) -> schemas.AppDetail:
         """platform.toml, current branch, latest tag and whether the clone is clean."""
         return remote.app(id)
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("apps", "prompt"),
+        aliases=("app_context_prompt",),
+        annotations=READ_ONLY,
+    )
     def app_context_prompt(id: AppId) -> str:
         """The Markdown brief that readies any coding agent to work on the app: repository, default and integration branches, language, type and template, scopes with the version running in each, deploy targets, CI link, the platform's git-flow rules, open vulnerabilities (counts), the latest releases and deployments, and which tools to start with. Same data as the app overview; paste it into any agent terminal or follow it yourself."""
         project, app = app_in_project(remote, id)
 
         return remote.app_context_prompt(project.id, app.id, org_of(project))
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp, operation("apps", "init"), aliases=("init_app",), annotations=REACHES_OUT
+    )
     def init_app(
         project: ProjectId,
         type: Annotated[
             str,
             Field(
-                description=f"{project_types.names()}, or another type list_matrix offers"
+                description=f"{project_types.names()}, or another type templates_list offers"
             ),
         ],
         name: Annotated[str, Field(description="Human name; the slug is derived")],
@@ -189,7 +211,7 @@ def register(mcp: Any, remote: Remote) -> None:
         source: Annotated[
             str | None,
             Field(
-                description="Name of a custom template repository from list_matrix; default official"
+                description="Name of a custom template repository from templates_list; default official"
             ),
         ] = None,
         private: Annotated[

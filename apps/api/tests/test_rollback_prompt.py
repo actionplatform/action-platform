@@ -157,7 +157,9 @@ class RollbackPromptTest(GateCase, ToolsExist):
         self.assertIn("criticality `high`", text)
         self.assertEqual(fake.asked[0][1:], ("v1.3.0", "v1.4.0"))
         self.assertNotIn("has no rollback command", text)
-        self.assertTrue({"rollback", "release_readiness", "list_deployments"} <= tools)
+        self.assertTrue(
+            {"deployments_rollback", "releases_readiness", "deployments_list"} <= tools
+        )
         self.assertToolsExist(tools)
 
     def test_migrations_the_host_cannot_list_are_not_detectable(self):
@@ -197,8 +199,8 @@ class RollbackPromptTest(GateCase, ToolsExist):
         text, tools = self.build("pypi", None)
 
         self.assertIn("run by github_actions (workflow `publish.yml`)", text)
-        self.assertIn("`rollback` does not move it", text)
-        self.assertIn("`run_ci`", text)
+        self.assertIn("`deployments_rollback` does not move it", text)
+        self.assertIn("`pipelines_run`", text)
         self.assertNotIn("`dry_run=true`", text)
         self.assertNotIn("Other targets", text)
         self.assertIn("lists no file under a migrations directory", text)

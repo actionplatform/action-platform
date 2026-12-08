@@ -43,7 +43,7 @@ class TemplatePrompt:
         ]
         brief = Brief(f"Create an app from the {template} template", self.rules)
         brief.goal(
-            f"Create a new app from the `{self._id(row)}` template with the {brief.tool('init_app')} tool of the `action-platform` MCP server, then take its first release to a scope."
+            f"Create a new app from the `{self._id(row)}` template with the {brief.tool('apps_init')} tool of the `action-platform` MCP server, then take its first release to a scope."
         )
         brief.facts("What the template is", self._what(row, matrix, language))
         brief.facts("What it generates", self._generates(row))
@@ -52,12 +52,12 @@ class TemplatePrompt:
         brief.platform(self._steps(brief, row, clouds), "First release and deploy")
         self._rules(brief)
         brief.verification(
-            f"- {brief.tool('app_info')} shows the new app and its repository; {brief.tool('get_app_ci')} shows the pipeline and, after a run, its result.",
-            f"- {brief.tool('release_readiness')} has no blocked scope for the release before you deploy it.",
-            f"- {brief.tool('list_deployments')} shows the release at the scope after the deploy.",
+            f"- {brief.tool('apps_get')} shows the new app and its repository; {brief.tool('pipelines_link')} shows the pipeline and, after a run, its result.",
+            f"- {brief.tool('releases_readiness')} has no blocked scope for the release before you deploy it.",
+            f"- {brief.tool('deployments_list')} shows the release at the scope after the deploy.",
         )
         brief.checklist(
-            "Project, code host and options confirmed with the user before `init_app`.",
+            "Project, code host and options confirmed with the user before `apps_init`.",
             "The generated repository read before relying on any of its files.",
             "CI green on the default branch.",
             "Release cut as a dry run first, then for real after a yes.",
@@ -100,7 +100,7 @@ class TemplatePrompt:
 
         if row["default"]:
             lines.append(
-                f"- It is the default template of {row['type']}/{row['stack']}: `init_app` without `template` picks it."
+                f"- It is the default template of {row['type']}/{row['stack']}: `apps_init` without `template` picks it."
                 if row["stack"]
                 else "- It is the default template of its type."
             )
@@ -114,7 +114,7 @@ class TemplatePrompt:
             else "the templates repository"
         )
         lines = [
-            f"- A new repository on your code host, created and pushed by `init_app`, rendered from {where}."
+            f"- A new repository on your code host, created and pushed by `apps_init`, rendered from {where}."
         ]
 
         if row["url"]:
@@ -132,12 +132,12 @@ class TemplatePrompt:
     def _options(
         self, brief: Brief, row: dict[str, Any], clouds: list[dict[str, Any]]
     ) -> list[str]:
-        init = brief.tool("init_app")
+        init = brief.tool("apps_init")
         lines = [
             f"Arguments of {init}. Required ones have no default: ask the user, do not guess.",
             "",
             "Required:",
-            f"- `project`: the project that will own the app; {brief.tool('list_projects')} lists them, {brief.tool('create_project')} makes one.",
+            f"- `project`: the project that will own the app; {brief.tool('projects_list')} lists them, {brief.tool('projects_create')} makes one.",
             f"- `type`: `{row['type']}` (this template).",
             "- `name`: the app's human name; the slug is derived from it.",
         ]
@@ -176,7 +176,7 @@ class TemplatePrompt:
 
         lines += [
             "- A template may carry its own pipeline: read the generated one to see the real stages.",
-            f"- {brief.tool('get_app_ci')} shows which runner the app is linked to and its latest runs; {brief.tool('run_ci')} starts it on a branch or tag (ask first).",
+            f"- {brief.tool('pipelines_link')} shows which runner the app is linked to and its latest runs; {brief.tool('pipelines_run')} starts it on a branch or tag (ask first).",
         ]
 
         return lines
@@ -186,49 +186,49 @@ class TemplatePrompt:
     ) -> list[tuple[str, str]]:
         steps = [
             (
-                "whoami",
-                "who you act as and the permissions that result; `init_app` needs `project.manage`, `release` and `deploy` need release rights.",
+                "organizations_whoami",
+                "who you act as and the permissions that result; `apps_init` needs `project.manage`, `releases_create` and `deployments_create` need release rights.",
             ),
             (
-                "list_projects",
-                f"pick the project; {brief.tool('create_project')} makes one when none fits.",
+                "projects_list",
+                f"pick the project; {brief.tool('projects_create')} makes one when none fits.",
             ),
             (
                 "list_hosts",
-                "the connected code hosts; `init_app` creates the repository on one of them.",
+                "the connected code hosts; `apps_init` creates the repository on one of them.",
             ),
             (
-                "init_app",
+                "apps_init",
                 "show the user type, stack, template, name, `ci`, `cloud`, `private`, `license`, `owner` and `host`, wait for a yes, then call it; it creates the repository, pushes it and registers the app. The answer carries the app id the other tools take.",
             ),
-            ("sync_app", "bring the clone up to date before you read or change it."),
+            ("apps_sync", "bring the clone up to date before you read or change it."),
             (
-                "app_info",
+                "apps_get",
                 "the app, its repository and its default branch.",
             ),
             (
-                "get_app_ci",
+                "pipelines_link",
                 "the pipeline linked to the app and its first runs; wait for it to pass on the default branch (`sync=true` asks the CI for new runs).",
             ),
             (
-                "list_scopes",
-                f"where the app's releases can be deployed and each scope's criticality; {brief.tool('create_scope')} adds one when none exists.",
+                "scopes_list",
+                f"where the app's releases can be deployed and each scope's criticality; {brief.tool('scopes_create')} adds one when none exists.",
             ),
             (
-                "release",
+                "releases_create",
                 "a dry run first: show `next`, `branch` and the changelog. Stable versions come only from main or master. After a yes call it again with `dry_run=false`.",
             ),
             (
-                "release_readiness",
-                f"per scope a verdict (ok, blocked, pending) for the new tag; a blocked scope refuses the deploy. {brief.tool('recheck_readiness')} queues a new check and {brief.tool('job_status')} follows it.",
+                "releases_readiness",
+                f"per scope a verdict (ok, blocked, pending) for the new tag; a blocked scope refuses the deploy. {brief.tool('releases_recheck')} queues a new check and {brief.tool('job_status')} follows it.",
             ),
             (
-                "deploy",
+                "deployments_create",
                 "dry run first (preflight), show the result, then `dry_run=false` with the scope as `stage` and the release as `version`. A deploy never ships an untagged tree.",
             ),
             (
-                "list_deployments",
-                f"what arrived at each target; {brief.tool('diagnose')} shows health, status and URL of what is deployed.",
+                "deployments_list",
+                f"what arrived at each target; {brief.tool('apps_diagnose')} shows health, status and URL of what is deployed.",
             ),
         ]
 
@@ -236,8 +236,8 @@ class TemplatePrompt:
             steps.insert(
                 5,
                 (
-                    "set_cloud",
-                    f"apply a deploy overlay later if you skipped `cloud`; commit the result with {brief.tool('commit_changes')}.",
+                    "apps_cloud",
+                    f"apply a deploy overlay later if you skipped `cloud`; commit the result with {brief.tool('branches_commit')}.",
                 ),
             )
 

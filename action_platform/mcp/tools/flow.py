@@ -8,6 +8,7 @@ from typing import Annotated, Any
 from pydantic import Field
 
 from action_platform.core.flow import gitflow
+from action_platform.core.operations import operation
 from action_platform.core.wiring import wired
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, WRITES_LOCAL, tool
@@ -22,7 +23,12 @@ def _root(project: str | None) -> Path:
 
 
 def register_rules(mcp: Any) -> None:
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("branches", "rules"),
+        aliases=("gitflow_rules",),
+        annotations=READ_ONLY,
+    )
     def gitflow_rules() -> schemas.GitflowRules:
         """The git-flow rules every project follows: branch kinds, their base and merge target, protected branches, commit format."""
         return gitflow.summary()
@@ -31,7 +37,12 @@ def register_rules(mcp: Any) -> None:
 def register(mcp: Any) -> None:
     register_rules(mcp)
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("branches", "start"),
+        aliases=("start_branch",),
+        annotations=REACHES_OUT,
+    )
     def start_branch(
         kind: Annotated[
             str,
@@ -83,7 +94,12 @@ def register(mcp: Any) -> None:
             "worktree": str(branch.path) if branch.path else None,
         }
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("branches", "audit"),
+        aliases=("gitflow_audit",),
+        annotations=READ_ONLY,
+    )
     def gitflow_audit(
         project: ProjectDir = None,
         since: Annotated[
@@ -100,7 +116,7 @@ def register(mcp: Any) -> None:
         `behind` lists the commits of `stable` (main/master) develop lacks,
         from the last fetch. `hooks` lists installed git hooks that would fail
         (not executable, calling a missing script, interpreter gone); they do
-        not fail the audit, and install_hooks repairs them.
+        not fail the audit, and projects_hooks repairs them.
         """
         report = wired.gitflow(_root(project)).audit(since=since)
 
@@ -114,7 +130,12 @@ def register(mcp: Any) -> None:
             "hooks": report.hooks,
         }
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("pull_requests", "propose"),
+        aliases=("propose_pull_request",),
+        annotations=READ_ONLY,
+    )
     def propose_pull_request(
         project: ProjectDir = None,
         base: Annotated[
@@ -127,7 +148,7 @@ def register(mcp: Any) -> None:
         """Compute the pull request for the current branch: target, title and a body grouped by commit type.
 
         Audits git-flow first and refuses a branch that does not pass. Nothing
-        is opened; show the result and use open_pull_request on approval.
+        is opened; show the result and use pull_requests_open on approval.
         """
         proposal = wired.gitflow(_root(project)).propose(base=base, title=title)
 
@@ -139,7 +160,12 @@ def register(mcp: Any) -> None:
             "commits": proposal.commits,
         }
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("pull_requests", "open"),
+        aliases=("open_pull_request",),
+        annotations=REACHES_OUT,
+    )
     def open_pull_request(
         project: ProjectDir = None,
         base: Annotated[
@@ -174,9 +200,14 @@ def register(mcp: Any) -> None:
             "pushed": ref.pushed,
         }
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("branches", "push"),
+        aliases=("push_branch",),
+        annotations=REACHES_OUT,
+    )
     def push_branch(project: ProjectDir = None) -> schemas.LocalBranchPushed:
-        """Push the current branch after gitflow_audit passes: created on origin when missing, otherwise fast-forwarded with the new commits. Never forced, never to a protected branch. Confirm with the user before calling."""
+        """Push the current branch after branches_audit passes: created on origin when missing, otherwise fast-forwarded with the new commits. Never forced, never to a protected branch. Confirm with the user before calling."""
         pushed = wired.gitflow(_root(project)).push()
 
         return {
@@ -185,7 +216,12 @@ def register(mcp: Any) -> None:
             "commits": pushed.commits,
         }
 
-    @tool(mcp, annotations=WRITES_LOCAL)
+    @tool(
+        mcp,
+        operation("projects", "hooks"),
+        aliases=("install_hooks",),
+        annotations=WRITES_LOCAL,
+    )
     def install_hooks(project: ProjectDir = None) -> schemas.HooksInstalled:
         """Install the platform git hooks into .git/hooks so git-flow is enforced before commit and push. Re-run after upgrading the CLI."""
         report = wired.gitflow(_root(project)).install_hooks()

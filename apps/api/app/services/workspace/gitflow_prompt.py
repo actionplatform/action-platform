@@ -207,7 +207,7 @@ class GitflowPrompt:
             "",
             f"A name that follows the rule for `{branch}`: `{new}` (replace `<issue>` with the number of the issue this work belongs to; do not invent one, ask if you do not know it).",
             "",
-            "Rename it locally, then push the new name through the platform with `action-platform push` (or the `push_branch` tool), which audits git-flow and records who pushed:",
+            "Rename it locally, then push the new name through the platform with `action-platform push` (or the `branches_push` tool), which audits git-flow and records who pushed:",
             "",
             *fence(
                 "\n".join(
@@ -279,23 +279,23 @@ class GitflowPrompt:
     def _platform(self, brief: Brief, app_id: str, branch: str, renamed: bool) -> None:
         steps = [
             (
-                "sync_app",
+                "apps_sync",
                 f"fetch the platform's clone of app `{app_id}` so it sees what you pushed",
             ),
             (
-                "checkout_branch",
+                "branches_checkout",
                 f"check the app out on the branch to audit (`id={app_id}`, `branch`); it refuses with uncommitted changes",
             ),
             (
-                "gitflow_audit",
+                "branches_audit",
                 f"audit the branch the app is checked out on (`id={app_id}`); this is the check that must pass",
             ),
             (
-                "propose_pull_request",
+                "pull_requests_propose",
                 "the target, title and commits of the pull request for the checked-out branch, nothing is opened",
             ),
             (
-                "open_pull_request",
+                "pull_requests_open",
                 "open the pull request once the audit passes and the user approves"
                 + (" (also for the renamed branch)" if renamed else ""),
             ),
@@ -305,9 +305,9 @@ class GitflowPrompt:
     def _verify(self, brief: Brief, app_id: str, branch: str, renamed: bool) -> None:
         audited = "the new branch name" if renamed else f"`{branch}`"
         brief.verification(
-            f"1. Push with {brief.tool('push_branch')} (or `action-platform push`), then call {brief.tool('sync_app')} with `id={app_id}`.",
-            f"2. Call {brief.tool('checkout_branch')} with `id={app_id}` and {audited}.",
-            f"3. Call {brief.tool('gitflow_audit')} with `id={app_id}`: it must answer `ok: true` with no problems. Fix what it still lists and repeat.",
+            f"1. Push with {brief.tool('branches_push')} (or `action-platform push`), then call {brief.tool('apps_sync')} with `id={app_id}`.",
+            f"2. Call {brief.tool('branches_checkout')} with `id={app_id}` and {audited}.",
+            f"3. Call {brief.tool('branches_audit')} with `id={app_id}`: it must answer `ok: true` with no problems. Fix what it still lists and repeat.",
             "4. Read `git log` once more: no commit may carry an attribution line, and the history must still hold the same changes as before.",
         )
 
@@ -328,7 +328,7 @@ class GitflowPrompt:
             )
 
         items += [
-            f"Re-audit with {brief.tool('gitflow_audit')} passes.",
+            f"Re-audit with {brief.tool('branches_audit')} passes.",
             "No attribution lines, no secrets.",
         ]
         brief.checklist(*items)

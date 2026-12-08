@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 
 from action_platform.core import project_types
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.operations import operation
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import (
@@ -26,7 +27,7 @@ HostId = Annotated[
 Login = Annotated[
     str,
     Field(
-        description="The organization, group (its full path) or workspace login, from list_import_organizations"
+        description="The organization, group (its full path) or workspace login, from organizations_candidates"
     ),
 ]
 
@@ -58,7 +59,7 @@ def install_apps(
 
     if unknown:
         raise ActionPlatformError(
-            f"not an app of project {row.slug or row.id}: {', '.join(unknown)} (list_apps shows them)"
+            f"not an app of project {row.slug or row.id}: {', '.join(unknown)} (apps_list shows them)"
         )
 
     by_id = {
@@ -95,7 +96,12 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.set_app_host(project.id, app.id, host, org_of(project))
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("apps", "adopt"),
+        aliases=("adoption_prompt",),
+        annotations=READ_ONLY,
+    )
     def adoption_prompt(
         id: AppId,
         job: Annotated[
@@ -105,18 +111,23 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> str:
-        """The Markdown brief that makes any coding agent review one app's install plan and install the platform locally with the CLI: files created and kept, warnings, the `action-platform install` command with the plan's own options, and how to bring it back through git-flow (needs project.manage). The plan is the one a project install dry run computed (preview_install, or the project's adoption page); without one the call is refused and says how to start it."""
+        """The Markdown brief that makes any coding agent review one app's install plan and install the platform locally with the CLI: files created and kept, warnings, the `action-platform install` command with the plan's own options, and how to bring it back through git-flow (needs project.manage). The plan is the one a project install dry run computed (projects_preview, or the project's adoption page); without one the call is refused and says how to start it."""
         project, app = app_in_project(remote, id)
 
         return remote.adoption_prompt(project.id, app.id, job, org_of(project))
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("projects", "preview"),
+        aliases=("preview_install",),
+        annotations=REACHES_OUT,
+    )
     def preview_install(
         project: ProjectId,
         apps: Annotated[
             list[str] | None,
             Field(
-                description="App ids from list_apps; default every app of the project"
+                description="App ids from apps_list; default every app of the project"
             ),
         ] = None,
         type: Annotated[
@@ -142,7 +153,7 @@ def register(mcp: Any, remote: Remote) -> None:
         ] = None,
         organization: OrgId = None,
     ) -> schemas.JobQueued:
-        """Start the project's install dry run (needs project.manage): on the worker, each app's repository is cloned fresh and the installer computes its plan — the files it would create and keep, the warnings, the CI, the starting version — without writing anything. An app that already has platform.toml reads as `installed` with the type, language and ci it declares (`settings`), unless a type, language or ci passed here or in `overrides` differs from them: then it reads as `update`, and its plan lists each change (`changes`, field from → to) and the CI and quality files the new settings add. Answers with the job id; follow it with job_status, then read the plan with install_plan and the brief with adoption_prompt."""
+        """Start the project's install dry run (needs project.manage): on the worker, each app's repository is cloned fresh and the installer computes its plan — the files it would create and keep, the warnings, the CI, the starting version — without writing anything. An app that already has platform.toml reads as `installed` with the type, language and ci it declares (`settings`), unless a type, language or ci passed here or in `overrides` differs from them: then it reads as `update`, and its plan lists each change (`changes`, field from → to) and the CI and quality files the new settings add. Answers with the job id; follow it with job_status, then read the plan with projects_plan and the brief with apps_adopt."""
         row = project_of(remote, project, organization)
         chosen = {"type": type, "ci": ci, "language": language}
 
@@ -155,7 +166,12 @@ def register(mcp: Any, remote: Remote) -> None:
             organization or org_of(row),
         )
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("projects", "plan"),
+        aliases=("install_plan",),
+        annotations=READ_ONLY,
+    )
     def install_plan(
         project: ProjectId,
         job: Annotated[
@@ -166,12 +182,17 @@ def register(mcp: Any, remote: Remote) -> None:
         ] = None,
         organization: OrgId = None,
     ) -> schemas.ProjectInstallPlan:
-        """The plan of a finished install dry run of the project (needs project.manage), the newest unless `job` names one: per app its state (`missing`, `installed`, `update`, `pr_open`, `failed`) and reason, the settings an installed app's platform.toml declares and, when it can be installed or updated, the plan — type, language, ci, detected CI, files created and kept, warnings, version and its source, base and branch, and for `update` the changed settings. Refused until a dry run finished: preview_install starts one."""
+        """The plan of a finished install dry run of the project (needs project.manage), the newest unless `job` names one: per app its state (`missing`, `installed`, `update`, `pr_open`, `failed`) and reason, the settings an installed app's platform.toml declares and, when it can be installed or updated, the plan — type, language, ci, detected CI, files created and kept, warnings, version and its source, base and branch, and for `update` the changed settings. Refused until a dry run finished: projects_preview starts one."""
         row = project_of(remote, project, organization)
 
         return remote.install_plan(row.id, job, organization or org_of(row))
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("apps", "suggest"),
+        aliases=("suggest_adoption",),
+        annotations=REACHES_OUT,
+    )
     def suggest_adoption(
         id: AppId,
         job: Annotated[
@@ -181,7 +202,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> schemas.AiTaskStarted | schemas.AiTaskJob:
-        """Ask the organization's AI provider (Settings, AI; refused while it is off) to read the app's existing CI (Jenkinsfile, .gitlab-ci.yml, .github/workflows, bitbucket-pipelines.yml), build manifests and platform.toml through the code host and propose its install settings (needs project.manage). Without `job` it starts the suggestion and answers its job id; follow it with job_status, then call again with `job`. The proposal has type, language and ci (each with why, confidence and the files it cites), deploy targets, build commands and how each existing CI job maps to the platform's checks or stays as it is; `dropped` lists what the platform's check refused and why. Nothing is applied: show it to the user, and pass the type, language and ci they accept to preview_install as `overrides`."""
+        """Ask the organization's AI provider (Settings, AI; refused while it is off) to read the app's existing CI (Jenkinsfile, .gitlab-ci.yml, .github/workflows, bitbucket-pipelines.yml), build manifests and platform.toml through the code host and propose its install settings (needs project.manage). Without `job` it starts the suggestion and answers its job id; follow it with job_status, then call again with `job`. The proposal has type, language and ci (each with why, confidence and the files it cites), deploy targets, build commands and how each existing CI job maps to the platform's checks or stays as it is; `dropped` lists what the platform's check refused and why. Nothing is applied: show it to the user, and pass the type, language and ci they accept to projects_preview as `overrides`."""
         project, app = app_in_project(remote, id)
 
         if job:
@@ -189,21 +210,36 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.start_ai_task(project.id, app.id, "adoption", {}, org_of(project))
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("organizations", "candidates"),
+        aliases=("list_import_organizations",),
+        annotations=READ_ONLY,
+    )
     def list_import_organizations(
         host: HostId, organization: OrgId = None
     ) -> schemas.ImportOrganizations:
         """The organizations (GitHub), top-level groups (GitLab) or workspaces (Bitbucket) and the account the code host can read (needs org.manage). On GitHub, `install_url` installs the GitHub App on another organization when one is missing."""
         return remote.import_organizations(host, organization)
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("organizations", "preview"),
+        aliases=("preview_organization_import",),
+        annotations=READ_ONLY,
+    )
     def preview_organization_import(
         host: HostId, login: Login, organization: OrgId = None
     ) -> schemas.ImportPreview:
-        """What importing would bring (needs org.manage): its repositories (imported_as when already an app), projects (GitHub Projects, GitLab subgroups, Bitbucket projects), teams (GitHub teams, GitLab subgroups; exists when already a team) and people with their host role (org_admin, team_maintainer, member) and a status — member, user (has an account), invited, invitable (by email), invitable_login (invited by login, verified when they accept), or no_email (no email and no OAuth app for the host to verify a login). `limits` says what the host cannot provide. Show it and let the user pick before import_organization."""
+        """What importing would bring (needs org.manage): its repositories (imported_as when already an app), projects (GitHub Projects, GitLab subgroups, Bitbucket projects), teams (GitHub teams, GitLab subgroups; exists when already a team) and people with their host role (org_admin, team_maintainer, member) and a status — member, user (has an account), invited, invitable (by email), invitable_login (invited by login, verified when they accept), or no_email (no email and no OAuth app for the host to verify a login). `limits` says what the host cannot provide. Show it and let the user pick before organizations_import."""
         return remote.import_preview(host, login, organization)
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("organizations", "import"),
+        aliases=("import_organization",),
+        annotations=REACHES_OUT,
+    )
     def import_organization(
         host: HostId,
         login: Login,
@@ -217,7 +253,7 @@ def register(mcp: Any, remote: Remote) -> None:
         people: Annotated[
             list[str] | None,
             Field(
-                description="Logins to invite; emailed when the platform has SMTP, list_invitations has the links"
+                description="Logins to invite; emailed when the platform has SMTP, members_invitations has the links"
             ),
         ] = None,
         role: Literal["admin", "deployer", "developer", "viewer"] = "developer",
@@ -234,7 +270,7 @@ def register(mcp: Any, remote: Remote) -> None:
         project: Annotated[
             str | None,
             Field(
-                description="Project id from list_projects for the repositories no host project places; default a project of their own each"
+                description="Project id from projects_list for the repositories no host project places; default a project of their own each"
             ),
         ] = None,
         organization: OrgId = None,

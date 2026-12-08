@@ -57,7 +57,7 @@ def register(mcp: Any, remote: Remote) -> None:
         criticality: Criticality | None = None,
         kind: ScopeKind | None = None,
     ) -> schemas.Scopes | schemas.ApprovalHeld:
-        """Change a scope's criticality or kind; what is not given stays. Changing the criticality needs project.manage, the kind alone app.release. Raising the criticality narrows what the scope takes (medium and above refuse candidates). Show the change and ask first. When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (list_approvals, decide_approval)."""
+        """Change a scope's criticality or kind; what is not given stays. Changing the criticality needs project.manage, the kind alone app.release. Raising the criticality narrows what the scope takes (medium and above refuse candidates). Show the change and ask first. When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (deployments_approvals, deployments_decide)."""
         project, app = app_in_project(remote, id)
         organization = org_of(project)
         current = scope_lookup.find(
@@ -80,7 +80,7 @@ def register(mcp: Any, remote: Remote) -> None:
     def scopes_delete(
         id: AppId, name: ScopeName
     ) -> schemas.Scopes | schemas.ApprovalHeld:
-        """Delete a scope, so deployments_create no longer accepts it; refused while a deploy to it is running. Needs project.manage. Ask first. When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (list_approvals, decide_approval)."""
+        """Delete a scope, so deployments_create no longer accepts it; refused while a deploy to it is running. Needs project.manage. Ask first. When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (deployments_approvals, deployments_decide)."""
         project, app = app_in_project(remote, id)
 
         return remote.delete_scope(project.id, app.id, name, org_of(project))
@@ -93,13 +93,18 @@ def register(mcp: Any, remote: Remote) -> None:
             str | None, Field(description="Only this scope; default every scope")
         ] = None,
     ) -> list[schemas.ReadinessRow]:
-        """Whether a release can reach each scope, as the release page shows it: per scope a verdict (ok, blocked, pending) and the checks with id, severity, detail and fix. A blocked verdict makes deployments_create refuse that scope. No row for a scope means it was never checked: recheck_readiness queues the check. Call before deployments_create's dry run."""
+        """Whether a release can reach each scope, as the release page shows it: per scope a verdict (ok, blocked, pending) and the checks with id, severity, detail and fix. A blocked verdict makes deployments_create refuse that scope. No row for a scope means it was never checked: releases_recheck queues the check. Call before deployments_create's dry run."""
         project, app = app_in_project(remote, id)
         rows = remote.readiness(project.id, app.id, normalize_tag(tag), org_of(project))
 
         return [row for row in rows if scope is None or row.stage == scope]
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("releases", "fix"),
+        aliases=("readiness_fix_prompt",),
+        annotations=READ_ONLY,
+    )
     def readiness_fix_prompt(
         id: AppId,
         tag: Tag,
@@ -110,14 +115,19 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> str:
-        """The Markdown brief that makes any coding agent unblock a release: per scope the failed checks (and warnings) with id, detail and the fix the check reports, what each kind of fix needs, the platform tools that apply it, the git-flow rules when the fix is a repository change, and how to re-run readiness (recheck_readiness, job_status, releases_readiness). Same data as the release page's readiness; paste it into any agent terminal or follow it yourself."""
+        """The Markdown brief that makes any coding agent unblock a release: per scope the failed checks (and warnings) with id, detail and the fix the check reports, what each kind of fix needs, the platform tools that apply it, the git-flow rules when the fix is a repository change, and how to re-run readiness (releases_recheck, job_status, releases_readiness). Same data as the release page's readiness; paste it into any agent terminal or follow it yourself."""
         project, app = app_in_project(remote, id)
 
         return remote.readiness_fix_prompt(
             project.id, app.id, normalize_tag(tag), scope, org_of(project)
         )
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("releases", "recheck"),
+        aliases=("recheck_readiness",),
+        annotations=REACHES_OUT,
+    )
     def recheck_readiness(
         id: AppId,
         tag: Tag,
@@ -147,7 +157,7 @@ def register(mcp: Any, remote: Remote) -> None:
             Field(description="Default: the kind of the app's project type"),
         ] = None,
     ) -> schemas.Scopes | schemas.ApprovalHeld:
-        """Create a scope for the app (needs project.manage). Show the user what will exist before calling. When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (list_approvals, decide_approval)."""
+        """Create a scope for the app (needs project.manage). Show the user what will exist before calling. When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (deployments_approvals, deployments_decide)."""
         project, app = app_in_project(remote, id)
         body = {"name": name, "criticality": criticality}
 
@@ -191,7 +201,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> list[schemas.DeployResult] | schemas.JobQueued:
-        """Ship a release to one of the app's scopes. Defaults to preflight; call again with dry_run=false to deploy. Cut the release first (`releases_create`) when none exists; the scope's criticality decides whether the release may go there, and, when `version` is given, a release whose readiness for the scope is blocked is refused (releases_readiness says why). A deploy always runs as a job on the platform's worker: without background the tool follows it and answers with the results, or with the job id when it still runs after 15 minutes; with background=true it answers with the job id at once. When the scope's approval policy holds the deploy, it answers at once with the job, `approval` and `message` (waiting for approval: <id>): nothing ships until the people the policy names approve it (list_approvals, decide_approval). While a freeze holds the scope the deploy answers 409 (code `frozen`), forced or not: only a hotfix release (cut from a hotfix/* branch) passes, and deploying it with dry_run=false and a `reason` opens an approval request from the deploy policy of the scope's criticality instead of shipping. A failed dispatched target's `failure` says `gate` when only a declared gate failed (the outside check its workflow runs) and `package` when another job did. Follow a job with job_logs and job_status."""
+        """Ship a release to one of the app's scopes. Defaults to preflight; call again with dry_run=false to deploy. Cut the release first (`releases_create`) when none exists; the scope's criticality decides whether the release may go there, and, when `version` is given, a release whose readiness for the scope is blocked is refused (releases_readiness says why). A deploy always runs as a job on the platform's worker: without background the tool follows it and answers with the results, or with the job id when it still runs after 15 minutes; with background=true it answers with the job id at once. When the scope's approval policy holds the deploy, it answers at once with the job, `approval` and `message` (waiting for approval: <id>): nothing ships until the people the policy names approve it (deployments_approvals, deployments_decide). While a freeze holds the scope the deploy answers 409 (code `frozen`), forced or not: only a hotfix release (cut from a hotfix/* branch) passes, and deploying it with dry_run=false and a `reason` opens an approval request from the deploy policy of the scope's criticality instead of shipping. A failed dispatched target's `failure` says `gate` when only a declared gate failed (the outside check its workflow runs) and `package` when another job did. Follow a job with job_logs and job_status."""
         gates = tuple(skip_gates or ())
 
         if background and not dry_run:
@@ -247,7 +257,12 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.deploy(id, stage, dry_run, tag, target=target, reason=reason)
 
-    @tool(mcp, annotations=DESTRUCTIVE)
+    @tool(
+        mcp,
+        operation("deployments", "migrate"),
+        aliases=("migrate_name",),
+        annotations=DESTRUCTIVE,
+    )
     def migrate_name(
         id: AppId,
         target: Annotated[
@@ -271,7 +286,9 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.migrate_name(project.id, app.id, target, scope, dry_run)
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp, operation("apps", "diagnose"), aliases=("diagnose",), annotations=READ_ONLY
+    )
     def diagnose(id: AppId, stage: str | None = None) -> list[schemas.Diagnosis]:
         """Health, status and URL of what is deployed."""
         return remote.diagnose(id, stage)
@@ -352,19 +369,29 @@ def register(mcp: Any, remote: Remote) -> None:
             lookup.wait(remote, project.id, app.id, deployment, timeout)
         )
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("deployments", "fix"),
+        aliases=("deploy_fix_prompt",),
+        annotations=READ_ONLY,
+    )
     def deploy_fix_prompt(
         id: AppId,
         deployment: Annotated[
             str, Field(description="A deployment id from deployments_list")
         ],
     ) -> str:
-        """The Markdown brief that makes any coding agent fix one failed deployment: the error, the tail of the platform job's log, target, kind, stage, version and tag, the release's readiness for the stage, the CI run and the tail of its failed stage's log when a CI runs the target, the last successful deploy of the target, and the next steps (diagnose, fix on a branch, release, redeploy) with the platform's git-flow rules. Secrets are masked. A deployment that did not fail is described as it is. Same brief as the Deployments screen's Copy prompt."""
+        """The Markdown brief that makes any coding agent fix one failed deployment: the error, the tail of the platform job's log, target, kind, stage, version and tag, the release's readiness for the stage, the CI run and the tail of its failed stage's log when a CI runs the target, the last successful deploy of the target, and the next steps (apps_diagnose, fix on a branch, releases_create, redeploy) with the platform's git-flow rules. Secrets are masked. A deployment that did not fail is described as it is. Same brief as the Deployments screen's Copy prompt."""
         project, app = app_in_project(remote, id)
 
         return remote.deploy_fix_prompt(project.id, app.id, deployment, org_of(project))
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("deployments", "brief"),
+        aliases=("rollback_prompt",),
+        annotations=READ_ONLY,
+    )
     def rollback_prompt(
         id: AppId,
         target: Annotated[

@@ -151,7 +151,7 @@ class ConnectionFixPrompt:
         brief.platform(
             [
                 (
-                    "whoami",
+                    "organizations_whoami",
                     "confirm the organization and that your role can manage it (org.manage), which saving options and running the check need",
                 ),
                 (
@@ -159,7 +159,7 @@ class ConnectionFixPrompt:
                     f"`plugin={plugin.slug}`: run the check after each fix; it answers status, detail and facts, as Test on the card does",
                 ),
                 (
-                    "release_readiness",
+                    "releases_readiness",
                     f"once the card reads Connected, check that a release of an app deploying through {name} can reach its scope",
                 ),
             ]
