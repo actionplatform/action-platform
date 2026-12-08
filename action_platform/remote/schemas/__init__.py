@@ -154,6 +154,9 @@ from action_platform.remote.schemas.matrix import (
     Version,
 )
 from action_platform.remote.schemas.observe import (
+    MetricPoint,
+    MetricSeries,
+    MetricsView,
     ObservationView,
     ObserveLimits,
     ObserveView,
@@ -232,6 +235,9 @@ __all__ = [
     "CloudSet",
     "ServiceAdded",
     "Insights",
+    "MetricPoint",
+    "MetricSeries",
+    "MetricsView",
     "ObservationView",
     "ObserveLimits",
     "ObserveView",

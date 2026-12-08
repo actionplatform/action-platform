@@ -6,7 +6,13 @@ from __future__ import annotations
 
 from abc import ABC
 
-from action_platform.core.observe import Alert, LogLine, ObserveQuery, TraceSummary
+from action_platform.core.observe import (
+    Alert,
+    LogLine,
+    MetricSeries,
+    ObserveQuery,
+    TraceSummary,
+)
 
 
 class ObserveDriver(ABC):
@@ -22,3 +28,6 @@ class ObserveDriver(ABC):
 
     def alerts(self, query: ObserveQuery) -> list[Alert]:
         raise NotImplementedError("alerts")
+
+    def metrics(self, query: ObserveQuery) -> list[MetricSeries]:
+        raise NotImplementedError("metrics")

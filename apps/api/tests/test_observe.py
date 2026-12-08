@@ -93,7 +93,7 @@ class ObserveTest(GateCase):
         self.assertEqual(self.deployments.calls[0][2].after, 1700000000000)
 
     def test_an_unknown_signal_is_refused(self):
-        self.assertEqual(self.get("metrics?scope=prod").status_code, 422)
+        self.assertEqual(self.get("events?scope=prod").status_code, 422)
 
     def test_the_scope_is_required(self):
         self.assertEqual(self.get("traces").status_code, 422)

@@ -1,10 +1,10 @@
-"""App › Observe: the logs, traces and alerts of what an app runs, in one shape whatever reads them."""
+"""App › Observe: the logs, traces, alerts and metrics of what an app runs, in one shape whatever reads them."""
 
 from typing import Any, Literal
 
 from pydantic import BaseModel
 
-Signal = Literal["logs", "traces", "alerts"]
+Signal = Literal["logs", "traces", "alerts", "metrics"]
 
 
 class ObservationView(BaseModel):

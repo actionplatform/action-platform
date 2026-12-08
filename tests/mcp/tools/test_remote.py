@@ -1646,7 +1646,7 @@ CONCERNS = {
         "open_security_fix_pr",
         "security_open",
     },
-    "metrics": {"metrics_delivery", "insights"},
+    "metrics": {"metrics_delivery", "insights", "metrics_query"},
     "observe": {"logs_query", "logs_tail", "traces_list", "alerts_list"},
     "freezes": {"list_freezes", "deployments_freezes"},
     "approvals": {
@@ -2029,6 +2029,37 @@ class RemoteToolsOverTheWireTest(TempCase):
             if "/observe/" in path:
                 signal = path.rsplit("/", 1)[-1]
 
+                if signal == "metrics" and "metric=errors" in url:
+                    return {
+                        "signal": "metrics",
+                        "scope": "prod",
+                        "available": False,
+                        "detail": "no observability source for this app",
+                        "observations": [],
+                        "limits": {"since_minutes": 60, "limit": 100},
+                    }
+
+                if signal == "metrics":
+                    return {
+                        "signal": "metrics",
+                        "scope": "prod",
+                        "available": True,
+                        "observations": [
+                            {
+                                "target": "api",
+                                "scope": "prod",
+                                "items": [
+                                    {
+                                        "name": "cpu",
+                                        "unit": "percent",
+                                        "points": [{"timestamp": 9, "value": 12.5}],
+                                    }
+                                ],
+                            }
+                        ],
+                        "limits": {"since_minutes": 60, "limit": 100},
+                    }
+
                 if signal == "traces":
                     return {
                         "signal": "traces",
@@ -2109,6 +2140,7 @@ class RemoteToolsOverTheWireTest(TempCase):
         self.assertEqual(organization, "o2")
 
         self.call("metrics_delivery", {})
+        self.assertEqual(self.sent[-1][3], "o2")
         self.assertIn("scope=org", self.sent[-1][1])
         self.assertIn("period=30", self.sent[-1][1])
         self.assertIn("section=delivery", self.sent[-1][1])
@@ -2127,6 +2159,46 @@ class RemoteToolsOverTheWireTest(TempCase):
         self.assertIn("since=30", url)
         self.assertIn("filter=up", url)
         self.assertEqual(organization, "o2")
+
+    def test_metrics_query_answers_series_per_target(self):
+        found = self.call(
+            "metrics_query", {"id": "a1", "scope": "prod", "metric": "cpu", "since": 30}
+        )
+
+        self.assertTrue(found["available"])
+        self.assertEqual(
+            found["series"],
+            [
+                {
+                    "target": "api",
+                    "name": "cpu",
+                    "unit": "percent",
+                    "points": [{"timestamp": 9, "value": 12.5}],
+                }
+            ],
+        )
+        method, url, _, organization = self.sent[-1]
+        self.assertEqual(method, "GET")
+        self.assertIn("/api/v1/projects/p1/apps/d1/observe/metrics?", url)
+        self.assertIn("metric=cpu", url)
+        self.assertIn("scope=prod", url)
+        self.assertIn("since=30", url)
+        self.assertEqual(organization, "o2")
+
+    def test_metrics_query_of_an_app_nothing_reads_answers_why(self):
+        found = self.call(
+            "metrics_query", {"id": "a1", "scope": "prod", "metric": "errors"}
+        )
+
+        self.assertFalse(found["available"])
+        self.assertEqual(found["detail"], "no observability source for this app")
+        self.assertEqual(found["series"], [])
+
+    def test_metrics_query_refuses_a_metric_it_does_not_know(self):
+        from mcp.server.mcpserver.exceptions import ToolError
+
+        with self.assertRaises(ToolError):
+            self.call("metrics_query", {"id": "a1", "scope": "prod", "metric": "disk"})
 
     def test_logs_tail_passes_its_cursor_over_the_last_minutes(self):
         self.call("logs_tail", {"id": "a1", "scope": "prod", "after": 1700000000000})

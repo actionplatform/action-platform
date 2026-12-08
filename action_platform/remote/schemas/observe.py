@@ -1,4 +1,4 @@
-"""The logs, traces or alerts of an app in one scope, as the platform reads them."""
+"""The logs, traces, alerts or metrics of an app in one scope, as the platform reads them."""
 
 from __future__ import annotations
 
@@ -24,4 +24,27 @@ class ObserveView(Open):
     available: bool
     detail: str | None = None
     observations: list[ObservationView] = []
+    limits: ObserveLimits
+
+
+class MetricPoint(Open):
+    timestamp: int
+    value: float
+
+
+class MetricSeries(Open):
+    """One metric of one target over the window: its points, oldest first."""
+
+    target: str
+    name: str
+    unit: str = ""
+    points: list[MetricPoint] = []
+
+
+class MetricsView(Open):
+    scope: str
+    metric: str
+    available: bool
+    detail: str | None = None
+    series: list[MetricSeries] = []
     limits: ObserveLimits

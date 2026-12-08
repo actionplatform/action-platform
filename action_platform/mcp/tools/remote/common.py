@@ -29,6 +29,16 @@ def org_of(row: schemas.ProjectRow) -> str | None:
     return row.organization.id if row.organization else None
 
 
+def organization_for(remote: Remote, organization: str | None = None) -> str | None:
+    """`organization` as given; else the only organization the caller's projects belong to, when the token spans every one; else None."""
+    if organization:
+        return organization
+
+    found = {org_of(row) for row in remote.projects()} - {None}
+
+    return found.pop() if len(found) == 1 else None
+
+
 def project_of(
     remote: Remote, project: str, organization: str | None = None
 ) -> schemas.ProjectRow:

@@ -51,9 +51,9 @@ Add the repository Actions secret `SENTRY_AUTH_TOKEN` (an organization auth toke
 | `action-platform-api` | `/usr/local/lib/python3.12/site-packages/action_platform/` | `action_platform/` |
 | `action-platform-web` | `app:///` | `apps/web/` |
 
-## An app's logs, traces and alerts
+## An app's logs, traces, alerts and metrics
 
-`action-platform logs query|tail`, `traces list` and `alerts list` (MCP `logs_query`, `logs_tail`, `traces_list`, `alerts_list`; API `GET /api/v1/projects/{project}/apps/{app}/observe/{logs|traces|alerts}?scope=`) read what an app's deployed targets say about themselves in one scope. The platform resolves where to read from the deploy itself: each deploy target may return an `ObserveDriver` (`DeployTarget.observer(ctx)`) built from what its deploy already knows, such as the account it deploys to and the names of the resources it made. Nothing about providers, drivers or connections is chosen or shown: the answer is the items per target.
+`action-platform logs query|tail`, `traces list`, `alerts list` and `metrics query <cpu|memory|requests|errors|latency>` (MCP `logs_query`, `logs_tail`, `traces_list`, `alerts_list`, `metrics_query`; API `GET /api/v1/projects/{project}/apps/{app}/observe/{logs|traces|alerts|metrics}?scope=`, with `metric=` for metrics) read what an app's deployed targets say about themselves in one scope. The platform resolves where to read from the deploy itself: each deploy target may return an `ObserveDriver` (`DeployTarget.observer(ctx)`) built from what its deploy already knows, such as the account it deploys to and the names of the resources it made. Nothing about providers, drivers or connections is chosen or shown: the answer is the items per target.
 
 A target without a driver, or whose driver does not read the signal, adds nothing; when no target serving the scope reads it, the answer is `available: false` with `no observability source for this app` (the CLI exits non-zero). Nothing is made up to fill the gap.
 

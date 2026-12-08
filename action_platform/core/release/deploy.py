@@ -20,6 +20,7 @@ from action_platform.core.observe import (
     NoObserveSource,
     Observation,
     ObserveQuery,
+    metric_of,
     signal_of,
 )
 from action_platform.core.release.tags import split_tag
@@ -242,6 +243,10 @@ class Deployer:
     ) -> list[Observation]:
         """`signal` of every target serving `stage` that resolves a driver reading it; refused with NoObserveSource when none does."""
         signal = signal_of(signal)
+
+        if signal == "metrics":
+            metric_of(query.metric)
+
         ctx = self._context(stage=stage)
         found: list[Observation] = []
 
