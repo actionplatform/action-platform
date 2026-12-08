@@ -39,7 +39,6 @@ MODULES = (
     deploy,
     freezes,
     approvals,
-    jobs,
     ci,
     protection,
     security,
@@ -48,14 +47,15 @@ MODULES = (
     ai_fix,
     change_runs,
     release_notes,
-    connections,
     adoption,
     matrix,
     access,
     github,
 )
 
+INTERNAL = (jobs, connections)
 
-def register(mcp: Any, remote: Remote) -> None:
-    for module in MODULES:
+
+def register(mcp: Any, remote: Remote, admin: bool = False) -> None:
+    for module in (*MODULES, *INTERNAL) if admin else MODULES:
         module.register(mcp, remote)

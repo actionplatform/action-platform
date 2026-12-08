@@ -212,7 +212,7 @@ def register_remote(mcp: Any) -> None:
 
     @mcp.prompt(
         title="Deploy",
-        description="Check readiness, preflight an app's deploy, deploy on approval, follow the job, verify with apps_diagnose.",
+        description="Check readiness, preflight an app's deploy, deploy on approval, follow it, verify with apps_diagnose.",
     )
     def deploy_app(app: str = "", stage: str = "", version: str = "") -> str:
         return (
@@ -226,7 +226,7 @@ def register_remote(mcp: Any) -> None:
             "take the release (medium and above refuse candidates).\n"
             "3. Call releases_readiness for the release and the scope. blocked: relay "
             "each failing check with its fix and stop. No row: releases_recheck, "
-            "follow the job with job_status, then read releases_readiness again.\n"
+            "which waits for the check and answers the readiness.\n"
             "4. Call deployments_create with dry_run=true, stage and version=<that release>. That is preflight: tooling, template "
             "validation, credentials. Relay any error verbatim.\n"
             "5. Say the target, scope and version that would go live and wait for a yes.\n"
@@ -254,8 +254,7 @@ def register_remote(mcp: Any) -> None:
             "limits say the host cannot provide, and let the user pick.\n"
             "3. Say what organizations_import will create — projects, apps, teams, "
             "invitations and the role they get — and wait for a yes.\n"
-            "4. Call organizations_import, then job_status until the job is done or "
-            "failed; job_logs shows its progress. Report the result: projects, apps, "
+            "4. Call organizations_import, which waits for the import. Report the result: projects, apps, "
             "teams, invitations (emailed when the platform has SMTP; members_invitations "
             "has their links) and every skipped entry with its reason.\n"
             "5. For each app whose pipeline already builds and deploys it: "

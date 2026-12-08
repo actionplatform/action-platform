@@ -33,9 +33,7 @@ class JobsAPI(Resource):
                 job = self.job(id)
             except (ActionPlatformError, OSError) as e:
                 if time.monotonic() >= deadline:
-                    raise ActionPlatformError(
-                        f"job {id} could not be read: {e}; follow it with job_status"
-                    ) from e
+                    raise ActionPlatformError(f"job {id} could not be read: {e}") from e
             else:
                 if job.status in JOB_FINISHED or time.monotonic() >= deadline:
                     return job

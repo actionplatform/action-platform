@@ -18,11 +18,20 @@ def run(
         "--remote",
         help="Act on the hosted platform from `action-platform login`, not on local files",
     ),
+    admin: bool = typer.Option(
+        False,
+        "--admin",
+        hidden=True,
+        help="Also serve the platform internals kept for debugging: jobs and connections",
+    ),
 ) -> None:
     """Run the embedded MCP server so AI agents can scaffold, deploy and operate projects."""
     argv = ["--http", "--host", host, "--port", str(port)] if http else []
 
     if remote:
         argv.append("--remote")
+
+    if admin:
+        argv.append("--admin")
 
     mcp_main(argv)

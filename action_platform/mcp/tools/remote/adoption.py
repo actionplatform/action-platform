@@ -19,6 +19,7 @@ from action_platform.mcp.tools.remote.common import (
     org_of,
     project_of,
 )
+from action_platform.mcp.tools.remote.pending import followed, outcome
 from action_platform.remote.client import Remote
 
 HostId = Annotated[
@@ -152,12 +153,12 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
         organization: OrgId = None,
-    ) -> schemas.JobQueued:
-        """Start the project's install dry run (needs project.manage): on the worker, each app's repository is cloned fresh and the installer computes its plan — the files it would create and keep, the warnings, the CI, the starting version — without writing anything. An app that already has platform.toml reads as `installed` with the type, language and ci it declares (`settings`), unless a type, language or ci passed here or in `overrides` differs from them: then it reads as `update`, and its plan lists each change (`changes`, field from → to) and the CI and quality files the new settings add. Answers with the job id; follow it with job_status, then read the plan with projects_plan and the brief with apps_adopt."""
+    ) -> schemas.ProjectInstallPlan | schemas.Pending:
+        """Run the project's install dry run (needs project.manage): on the worker, each app's repository is cloned fresh and the installer computes its plan — the files it would create and keep, the warnings, the CI, the starting version — without writing anything. An app that already has platform.toml reads as `installed` with the type, language and ci it declares (`settings`), unless a type, language or ci passed here or in `overrides` differs from them: then it reads as `update`, and its plan lists each change (`changes`, field from → to) and the CI and quality files the new settings add. It waits for the run and answers its plan, as projects_plan does; one still running after 15 minutes answers its `status`, and projects_plan shows the plan once it ends. The brief to install an app locally is apps_adopt."""
         row = project_of(remote, project, organization)
         chosen = {"type": type, "ci": ci, "language": language}
 
-        return remote.preview_install(
+        queued = remote.preview_install(
             row.id,
             {
                 "apps": install_apps(row, apps, overrides),
@@ -165,6 +166,12 @@ def register(mcp: Any, remote: Remote) -> None:
             },
             organization or org_of(row),
         )
+        done = followed(remote, [queued.job], "projects_plan shows the plan")
+
+        if isinstance(done, schemas.Pending):
+            return done
+
+        return remote.install_plan(row.id, queued.job, organization or org_of(row))
 
     @tool(
         mcp,
@@ -202,7 +209,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> schemas.AiTaskStarted | schemas.AiTaskJob:
-        """Ask the organization's AI provider (Settings, AI; refused while it is off) to read the app's existing CI (Jenkinsfile, .gitlab-ci.yml, .github/workflows, bitbucket-pipelines.yml), build manifests and platform.toml through the code host and propose its install settings (needs project.manage). Without `job` it starts the suggestion and answers its job id; follow it with job_status, then call again with `job`. The proposal has type, language and ci (each with why, confidence and the files it cites), deploy targets, build commands and how each existing CI job maps to the platform's checks or stays as it is; `dropped` lists what the platform's check refused and why. Nothing is applied: show it to the user, and pass the type, language and ci they accept to projects_preview as `overrides`."""
+        """Ask the organization's AI provider (Settings, AI; refused while it is off) to read the app's existing CI (Jenkinsfile, .gitlab-ci.yml, .github/workflows, bitbucket-pipelines.yml), build manifests and platform.toml through the code host and propose its install settings (needs project.manage). Without `job` it starts the suggestion and answers its `job_id`; call again with `job` to read the proposal. The proposal has type, language and ci (each with why, confidence and the files it cites), deploy targets, build commands and how each existing CI job maps to the platform's checks or stays as it is; `dropped` lists what the platform's check refused and why. Nothing is applied: show it to the user, and pass the type, language and ci they accept to projects_preview as `overrides`."""
         project, app = app_in_project(remote, id)
 
         if job:
@@ -274,9 +281,9 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
         organization: OrgId = None,
-    ) -> schemas.JobQueued:
-        """Import the picked repositories, teams and people of a GitHub organization, GitLab group or Bitbucket workspace (needs org.manage and an admin-scoped token). Runs as a job: the answer is its id — follow it with job_status, whose result lists the projects, apps, teams, members, invitations by email and by login, the teams waiting for each invitee, and what was skipped. Show the preview and ask first."""
-        return remote.import_organization(
+    ) -> dict[str, Any] | schemas.Pending:
+        """Import the picked repositories, teams and people of a GitHub organization, GitLab group or Bitbucket workspace (needs org.manage and an admin-scoped token). It waits for the import and answers what it did: the projects, apps, teams, members, invitations by email and by login, the teams waiting for each invitee, and what was skipped; one still running after 15 minutes answers its `status`, and apps_list shows the apps as they arrive. Show the preview and ask first."""
+        queued = remote.import_organization(
             {
                 "host_id": host,
                 "organization": login,
@@ -290,3 +297,9 @@ def register(mcp: Any, remote: Remote) -> None:
             },
             organization,
         )
+        done = followed(remote, [queued.job], "apps_list shows the apps as they arrive")
+
+        if isinstance(done, schemas.Pending):
+            return done
+
+        return outcome(done)

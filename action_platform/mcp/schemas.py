@@ -20,10 +20,24 @@ class LocalPullRequestOpened(PullRequestOpened):
     pushed: int = 0
 
 
+class Pending(BaseModel):
+    """An operation the platform is still running: no handle, the resource it changes says where it stands."""
+
+    status: str
+    message: str
+    approval: str | None = None
+
+
 class LocalBranchPushed(BaseModel):
     branch: str
     created: bool
     commits: list[str]
 
 
-__all__ = [*_all, "LocalBranchPushed", "LocalBranchStarted", "LocalPullRequestOpened"]
+__all__ = [
+    *_all,
+    "LocalBranchPushed",
+    "LocalBranchStarted",
+    "LocalPullRequestOpened",
+    "Pending",
+]
