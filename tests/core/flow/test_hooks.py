@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import os
 import subprocess
+import unittest
 
 from action_platform.core.flow import hooks
 from action_platform.core.flow.local.repository import Repository
@@ -188,6 +190,7 @@ class InspectTest(TempCase):
             ["git hook pre-commit: calls gitflow.sh, which does not exist"],
         )
 
+    @unittest.skipIf(os.name == "nt", "Windows has no executable bit")
     def test_a_sibling_script_that_is_not_executable_is_a_fault(self):
         self.old_hook("pre-commit", script=True)
         (self.directory / "gitflow.sh").chmod(0o644)
@@ -197,6 +200,7 @@ class InspectTest(TempCase):
             ["calls gitflow.sh, which is not executable"],
         )
 
+    @unittest.skipIf(os.name == "nt", "Windows has no executable bit")
     def test_a_hook_that_is_not_executable_is_a_fault(self):
         self.flow.install_hooks()
         (self.directory / "commit-msg").chmod(0o644)

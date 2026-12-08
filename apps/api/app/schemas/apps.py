@@ -74,6 +74,7 @@ class GitflowReport(BaseModel):
     ok: bool
     stable: str | None = None
     behind: list[MissingCommit] = []
+    hooks: list[str] = []
 
 
 class Commit(BaseModel):
