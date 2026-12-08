@@ -19,9 +19,8 @@ from action_platform.core.exception import (
 )
 from action_platform.core.facade import ActionPlatform
 from action_platform.core.files import CONFIG_FILE
-from action_platform.core.flow.local.repository import Repository
 from action_platform.remote.client import Remote
-from action_platform.remote.link import Link, resolve, without_app
+from action_platform.remote.link import Link, app_link, resolve, without_app
 from action_platform.remote.schemas import (
     AppRef,
     DeployResult,
@@ -218,11 +217,9 @@ def readiness(
     ),
     app: str | None = ON_APP,
 ) -> None:
-    """Whether a release can reach a stage: configuration, manifests, credentials, permissions, the destination's state. Nothing is built or changed. On a project linked to the platform you are logged in to, or with --app, the readiness the platform recorded for the release, which gates its deploys."""
-    link = resolve(Path.cwd(), app)
-
-    if link:
-        _hosted_readiness(link, target, stage, version or _head_tag(app))
+    """Whether a release can reach a stage: configuration, manifests, credentials, permissions, the destination's state. Nothing is built or changed. With --app, the readiness the platform recorded for the release, which gates its deploys."""
+    if app:
+        _hosted_readiness(app_link(app), target, stage, _named_release(version))
         return
 
     tool = _tool()
@@ -236,15 +233,13 @@ def readiness(
         raise typer.Exit(1)
 
 
-def _head_tag(app: str | None) -> str:
-    tag = None if app else Repository(Path.cwd()).tag_at_head()
-
-    if not tag:
+def _named_release(version: str | None) -> str:
+    if not version:
         raise ActionPlatformError(
-            "name the release to check (--version): the platform checks releases, and HEAD sits on no tag here"
+            "name the release to check (--version): with --app the platform's recorded readiness of a release is read"
         )
 
-    return tag
+    return version
 
 
 def _hosted_readiness(
