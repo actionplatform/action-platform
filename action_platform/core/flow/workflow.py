@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -143,6 +144,7 @@ class GitFlow:
                 report.problems.append(problem)
 
         report.stable, report.behind = self._behind()
+        report.hooks = [str(fault) for fault in self.hook_faults()]
 
         return report
 
@@ -445,6 +447,13 @@ class GitFlow:
         if target is None:
             return HooksReport(installed=False, skipped=skipped)
 
+        python = hooks.interpreter()
+
+        if not os.access(python, os.X_OK):
+            raise hooks.HooksError(
+                f"cannot install the git hooks: the interpreter {python} is not executable"
+            )
+
         target.mkdir(parents=True, exist_ok=True)
         report = HooksReport(installed=True, directory=target)
 
@@ -472,10 +481,27 @@ class GitFlow:
             ):
                 legacy.unlink()
 
+        broken = [f for f in hooks.inspect(target) if f.hook in hooks.NAMES]
+
+        if broken:
+            raise hooks.HooksError(
+                "the git hooks were written but would fail:\n  - "
+                + "\n  - ".join(str(f) for f in broken)
+            )
+
         return report
 
-    def _hooks_dir(self) -> tuple[Path | None, str | None]:
-        """Where git will look for hooks: core.hooksPath when set (Husky, lefthook…), else .git/hooks."""
+    def hook_faults(self) -> list[hooks.Fault]:
+        """The installed hooks that would fail when git runs them, in the directory git reads, versioned or not."""
+        if not self.repo.exists():
+            return []
+
+        target, _ = self._hooks_location()
+
+        return hooks.inspect(target) if target.is_dir() else []
+
+    def _hooks_location(self) -> tuple[Path, str | None]:
+        """The directory git reads hooks from and, when core.hooksPath names one, that setting."""
         custom = self.repo.attempt(["config", "--get", "core.hooksPath"]).stdout.strip()
 
         if not custom:
@@ -486,6 +512,15 @@ class GitFlow:
             if Path(custom).is_absolute()
             else (self.repo.path / custom).resolve()
         )
+
+        return path, custom
+
+    def _hooks_dir(self) -> tuple[Path | None, str | None]:
+        """Where git will look for hooks: core.hooksPath when set (Husky, lefthook…), else .git/hooks."""
+        path, custom = self._hooks_location()
+
+        if custom is None:
+            return path, None
 
         try:
             tracked = (

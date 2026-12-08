@@ -149,3 +149,158 @@ class InstalledHooksTest(TempCase):
 
         self.assertEqual(accepted.returncode, 0, accepted.stderr)
         self.assertEqual(git(self.path, "log", "-1", "--format=%s"), "feat: works ação")
+
+
+class InspectTest(TempCase):
+    def setUp(self):
+        super().setUp()
+        self.path = self.tmp_path / "repo"
+        self.path.mkdir()
+        git(self.path, "init", "-q", "-b", "master")
+        self.flow = GitFlow(self.path)
+        self.directory = self.path / ".git" / "hooks"
+
+    def old_hook(self, name: str, script: bool) -> None:
+        hook = self.directory / name
+        hook.write_text(
+            f'#!/usr/bin/env bash\n{hooks.MARK}\n. "$(dirname "$0")/gitflow.sh"\n',
+            encoding="utf-8",
+        )
+        hook.chmod(0o755)
+
+        if script:
+            (self.directory / "gitflow.sh").write_text("true\n", encoding="utf-8")
+            (self.directory / "gitflow.sh").chmod(0o755)
+
+    def test_a_fresh_install_has_no_faults(self):
+        self.flow.install_hooks()
+
+        self.assertEqual(self.flow.hook_faults(), [])
+        self.assertEqual(hooks.inspect(self.directory), [])
+
+    def test_a_hook_calling_a_missing_gitflow_sh_is_a_fault(self):
+        self.old_hook("pre-commit", script=False)
+
+        faults = self.flow.hook_faults()
+
+        self.assertEqual(
+            [str(f) for f in faults],
+            ["git hook pre-commit: calls gitflow.sh, which does not exist"],
+        )
+
+    def test_a_sibling_script_that_is_not_executable_is_a_fault(self):
+        self.old_hook("pre-commit", script=True)
+        (self.directory / "gitflow.sh").chmod(0o644)
+
+        self.assertEqual(
+            [f.problem for f in self.flow.hook_faults()],
+            ["calls gitflow.sh, which is not executable"],
+        )
+
+    def test_a_hook_that_is_not_executable_is_a_fault(self):
+        self.flow.install_hooks()
+        (self.directory / "commit-msg").chmod(0o644)
+
+        self.assertEqual(
+            [str(f) for f in self.flow.hook_faults()],
+            ["git hook commit-msg: is not executable"],
+        )
+
+    def test_a_shim_whose_interpreter_is_gone_is_a_fault(self):
+        self.flow.install_hooks()
+        (self.directory / "pre-push").write_text(
+            hooks.shim("pre-push", "/nowhere/python"), encoding="utf-8"
+        )
+
+        self.assertEqual(
+            [f.problem for f in self.flow.hook_faults()],
+            ["runs /nowhere/python, which is gone"],
+        )
+
+    def test_a_preserved_hook_calling_a_missing_script_is_a_fault(self):
+        previous = self.directory / "pre-commit.pre-action-platform"
+        previous.write_text(
+            '#!/bin/sh\n. "$(dirname "$0")/lint.sh"\n', encoding="utf-8"
+        )
+        previous.chmod(0o755)
+
+        self.assertEqual(
+            [str(f) for f in self.flow.hook_faults()],
+            [
+                "git hook pre-commit.pre-action-platform: calls lint.sh, which does not exist"
+            ],
+        )
+
+    def test_a_missing_hook_is_not_a_fault(self):
+        self.assertEqual(self.flow.hook_faults(), [])
+
+    def test_the_audit_reports_the_fault_without_failing(self):
+        self.old_hook("pre-commit", script=False)
+        git(
+            self.path,
+            "commit",
+            "-q",
+            "--allow-empty",
+            "--no-verify",
+            "-m",
+            "feat: x",
+        )
+
+        report = self.flow.audit()
+
+        self.assertTrue(report.ok)
+        self.assertEqual(len(report.hooks), 1)
+
+    def test_installing_repairs_a_hook_that_calls_a_missing_script(self):
+        self.old_hook("pre-commit", script=False)
+
+        self.flow.install_hooks()
+
+        self.assertEqual(self.flow.hook_faults(), [])
+
+    def test_a_versioned_hooks_directory_is_inspected_and_left_alone(self):
+        versioned = self.path / ".githooks"
+        versioned.mkdir()
+        hook = versioned / "pre-commit"
+        hook.write_text('#!/bin/sh\n. "$(dirname "$0")/gitflow.sh"\n', encoding="utf-8")
+        hook.chmod(0o755)
+        git(self.path, "add", ".githooks/pre-commit")
+        git(self.path, "config", "core.hooksPath", ".githooks")
+
+        report = self.flow.install_hooks()
+
+        self.assertFalse(report)
+        self.assertEqual(
+            [f.problem for f in self.flow.hook_faults()],
+            ["calls gitflow.sh, which does not exist"],
+        )
+
+
+class InstallRefusalTest(TempCase):
+    def setUp(self):
+        super().setUp()
+        self.path = self.tmp_path / "repo"
+        self.path.mkdir()
+        git(self.path, "init", "-q", "-b", "master")
+
+    def test_an_interpreter_that_cannot_run_is_refused_and_nothing_is_written(
+        self,
+    ):
+        self.patch(hooks, "interpreter", lambda: "/nowhere/python")
+
+        with self.assertRaisesRegex(hooks.HooksError, "/nowhere/python"):
+            GitFlow(self.path).install_hooks()
+
+        self.assertFalse((self.path / ".git" / "hooks" / "pre-commit").exists())
+
+    def test_hooks_written_but_failing_the_check_are_refused(self):
+        self.patch(
+            hooks,
+            "shim",
+            lambda _name, _python=None: '#!/bin/sh\n. "$(dirname "$0")/gitflow.sh"\n',
+        )
+
+        with self.assertRaisesRegex(
+            hooks.HooksError, "gitflow.sh, which does not exist"
+        ):
+            GitFlow(self.path).install_hooks()
