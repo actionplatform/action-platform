@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.91.0 — 2026-12-08
+
+### Features
+- **deploy:** audited --skip-gate for dispatched targets, gate vs package failure (#1729)
+- **flow:** name why a pull request is blocked (#1741)
+- **ci:** read queue, executors and run status through the platform (#1732)
+
+### Bug Fixes
+- **gitflow:** validate git hooks on install and report broken ones (#1738)
+- idempotent release per commit and no job ending with an empty log (#1742)
+- **release:** refuse while a promotion into the stable branch is open; warn when it moved past a stable tag (#1727)
+
 ## v0.90.0 — 2026-12-06
 
 ### Features
