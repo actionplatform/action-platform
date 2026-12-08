@@ -359,7 +359,9 @@ def test_the_configured_one_of_several_is_chosen():
             "action_platform.core.module.load_ci_runners",
             return_value={"acme_ci": Server, "beta_ci": Other},
         ),
-        mock.patch.dict("os.environ", {"AP_BETA_CI_URL": "https://beta"}, clear=True),
+        mock.patch.dict(
+            "os.environ", {**KEPT, "AP_BETA_CI_URL": "https://beta"}, clear=True
+        ),
     ):
         assert isinstance(ci.automatic(), Other)
 
