@@ -2,19 +2,16 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from pathlib import Path
 
 import typer
 
 from action_platform.cli.commands.deploy import _remote_app
 from action_platform.core.flow import gitflow
-from action_platform.core.flow.workflow import Branch, BranchError
 from action_platform.core.wiring import wired
 from action_platform.remote import credentials
+from action_platform.remote.branch import hosted, refused, start_through
 from action_platform.runtime.logging import logger
-
-HOSTED_KINDS = frozenset({"release"})
 
 
 def run(
@@ -44,27 +41,20 @@ def run(
     ),
 ) -> None:
     """Start a branch: checkout the right base (develop or main), pull, create <kind>/<code>; a release branch reaches the code host through the platform."""
-    hosted = push and kind in HOSTED_KINDS
+    cwd = Path.cwd()
 
-    if hosted and credentials.load() is None:
-        raise BranchError(
-            f"{kind}/* branches are created on the code host only by the platform's GitHub App: "
-            "a push with your own git credentials is refused (GH013 repository rule violations). "
-            "Log in with `action-platform login <server>` so the platform creates it, "
-            "or pass --no-push for a local-only branch"
+    if hosted(kind, push):
+        if credentials.load() is None:
+            raise refused(kind)
+
+        remote, _, row = _remote_app(None)
+        branch = start_through(
+            remote, row.registry_id, cwd, kind, code, slug, from_ref, worktree
         )
-
-    branch = wired.gitflow(Path.cwd()).start(
-        kind,
-        code,
-        slug,
-        push=push and not hosted,
-        from_ref=from_ref,
-        worktree=worktree,
-    )
-
-    if hosted:
-        branch = _create_on_platform(branch, kind, code, slug)
+    else:
+        branch = wired.gitflow(cwd).start(
+            kind, code, slug, push=push, from_ref=from_ref, worktree=worktree
+        )
 
     logger.info(
         "on %s (from %s)%s",
@@ -75,15 +65,3 @@ def run(
 
     if branch.path:
         logger.info("worktree at %s", branch.path)
-
-
-def _create_on_platform(
-    branch: Branch, kind: str, code: str, slug: str | None
-) -> Branch:
-    remote, _, row = _remote_app(None)
-    remote.start_branch(row.registry_id, kind, code, slug, push=True)
-    repo = wired.gitflow(branch.path or Path.cwd()).repo
-    repo.fetch(tags=False)
-    repo.run(["branch", f"--set-upstream-to=origin/{branch.name}", branch.name])
-
-    return replace(branch, pushed=True)
