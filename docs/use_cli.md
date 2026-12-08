@@ -193,8 +193,10 @@ action-platform scopes get <name> [--app id|name]         # one scope as JSON, f
 action-platform scopes create <name> [--kind k] [--criticality c] [--yes] [--app id|name]   # on the hosted platform: a dry run that shows the scope; --yes creates it (project.manage)
 action-platform scopes update <name> [--kind k] [--criticality c] [--yes] [--app id|name]   # on the hosted platform: a dry run that shows what changes; --yes applies it; the name cannot change
 action-platform scopes delete <name> [--yes] [--app id|name]   # on the hosted platform: a dry run; --yes deletes it, refused while a deploy to it runs (project.manage)
-action-platform insights [overview|delivery|risk] [--period 7|30|90] [--project id|slug] [--page n]   # on the hosted platform: the management dashboard over the projects you see, JSON
+action-platform metrics delivery [--section overview|delivery|risk] [--since 7d|30d|90d] [--project id|slug] [--page n]   # on the hosted platform: the delivery metrics (DORA, lead time, release cadence, CI health) over the projects you see, JSON; --section overview or risk reads the other tabs; any other --since is refused with the allowed list
 ```
+
+`insights [overview|delivery|risk] [--period 7|30|90]` still works as a hidden, deprecated name of `metrics delivery`, with its old arguments and a notice on stderr.
 
 Bare `deployments` is `deployments list`; bare `scopes` is `scopes list`. `scopes create`, `update` and `delete` change the platform's scopes only: they need `action-platform login`, never edit `platform.toml` (edit `[[scopes]]` there yourself), and `--app` defaults to this repository's project name; a change the approval policy holds prints its message and happens once approved. `get`, `status`, `logs` and `wait` take a deployment id from `deployments list` and default to the app's latest deployment; `--app` defaults to this repository's project name. They never print a job id.
 

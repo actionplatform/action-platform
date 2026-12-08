@@ -28,6 +28,7 @@ from action_platform.cli.commands import (
     login as login_cmd,
     mcp as mcp_cmd,
     merge as merge_cmd,
+    metrics as metrics_cmd,
     pipelines as pipelines_cmd,
     plugin as plugin_cmd,
     pr as pr_cmd,
@@ -60,7 +61,7 @@ ORDER = [
     "deployments",
     "diagnose",
     "scopes",
-    "insights",
+    "metrics",
     "pipelines",
     "host",
     "access",
@@ -147,7 +148,10 @@ app.command("destroy", hidden=True)(
 app.add_typer(deployments_cmd.app, name="deployments", rich_help_panel=OBSERVE)
 app.command("diagnose", rich_help_panel=OBSERVE)(deploy_cmd.diagnose)
 app.add_typer(scopes_cmd.app, name="scopes", rich_help_panel=OBSERVE)
-app.command("insights", rich_help_panel=OBSERVE)(insights_cmd.insights)
+app.add_typer(metrics_cmd.app, name="metrics", rich_help_panel=OBSERVE)
+app.command("insights", hidden=True)(
+    alias.command("insights", "metrics delivery", insights_cmd.insights)
+)
 
 app.add_typer(pipelines_cmd.app, name="pipelines", rich_help_panel=HOST)
 app.add_typer(host_cmd.app, name="host", rich_help_panel=HOST)

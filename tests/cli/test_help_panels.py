@@ -12,7 +12,7 @@ PANELS = {
     "Project": ["init", "install", "cloud", "service", "app"],
     "Git-flow": ["issue", "branch", "push", "pr", "merge", "gitflow"],
     "Release & deploy": ["releases"],
-    "Observe": ["deployments", "diagnose", "scopes", "insights"],
+    "Observe": ["deployments", "diagnose", "scopes", "metrics"],
     "Code host & CI": ["pipelines", "host"],
     "Organization": ["access"],
     "Extend": ["plugin", "mcp"],
@@ -67,8 +67,9 @@ def test_the_deprecated_commands_are_hidden_not_removed():
         "jobs",
         "connection",
         "admin",
+        "insights",
     } <= hidden
-    assert "pipelines" not in hidden
+    assert {"pipelines", "metrics"}.isdisjoint(hidden)
 
 
 def test_the_git_hook_check_stays_out_of_the_help():
