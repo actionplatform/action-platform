@@ -1,10 +1,15 @@
-"""The logs, traces and alerts of an app in one scope, read through what its deploy targets resolve; an app nothing reads answers that plainly."""
+"""The logs, traces, alerts and metrics of an app in one scope, read through what its deploy targets resolve; an app nothing reads answers that plainly."""
 
 from dataclasses import asdict
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 
-from action_platform.core.observe import NoObserveSource, ObserveQuery
+from action_platform.core.observe import (
+    NoObserveSource,
+    ObserveError,
+    ObserveQuery,
+    metric_of,
+)
 from app.api.dependencies import (
     CallerDep,
     DeploymentsOfDep,
@@ -32,11 +37,19 @@ def observe(
     limit: int | None = None,
     filter: str | None = None,
     after: int | None = None,
+    metric: str | None = None,
 ) -> schemas.ObserveView:
-    """`signal` (logs, traces or alerts) of the app in `scope`: the last `since` minutes (at most 1440, a day), at most `limit` items per target (at most 500), matching `filter`, newer than `after` (epoch milliseconds) for a tail. `available` is false, with the reason, when nothing reads the signal for this app."""
+    """`signal` (logs, traces, alerts or metrics) of the app in `scope`: the last `since` minutes (at most 1440, a day), at most `limit` items per target (at most 500), matching `filter`, newer than `after` (epoch milliseconds) for a tail; `metric` (cpu, memory, requests, errors or latency) is required for metrics; a missing or unknown one is refused with 422. `available` is false, with the reason, when nothing reads the signal for this app."""
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
-    query = ObserveQuery.bounded(since, limit, filter, after)
+    query = ObserveQuery.bounded(since, limit, filter, after, metric)
+
+    if signal == "metrics":
+        try:
+            metric_of(query.metric)
+        except ObserveError as e:
+            raise HTTPException(422, str(e)) from e
+
     limits = schemas.ObserveLimits(since_minutes=query.since_minutes, limit=query.limit)
 
     try:

@@ -90,7 +90,7 @@ class ObserveTest(TempCase):
 
     def test_an_unknown_signal_is_refused(self):
         with self.assertRaises(ObserveError) as caught:
-            self.deployer(Observed()).observe("metrics", ObserveQuery(), stage="prod")
+            self.deployer(Observed()).observe("events", ObserveQuery(), stage="prod")
 
         self.assertIn("unknown signal", str(caught.exception))
 
