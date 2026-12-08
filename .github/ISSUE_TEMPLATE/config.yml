@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Ask a question or share an idea
+    url: https://github.com/actionplatform/action-platform/discussions
+    about: Questions, ideas and what you built go to Discussions. Issues are for reproducible bugs.
   - name: Add a plugin to the index
     url: https://github.com/actionplatform/plugins-index
     about: A finished plugin is a pull request there with plugins/<slug>.json.
