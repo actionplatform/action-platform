@@ -112,6 +112,7 @@ def get(name: str = NAME, app_: str | None = READ_APP) -> None:
         remote, project, row, organization = _remote(app_)
         scope = found.find(remote.scopes(project.id, row.id, organization).items, name)
         typer.echo(scope.model_dump_json(indent=2))
+
         return
 
     local = next((s for s in _local() if s.name == name), None)
@@ -150,6 +151,7 @@ def create(
             f"would create scope {escape(name)} on {escape(row.name)}: kind {escape(shown_kind)}, criticality {escape(criticality)}"
         )
         console.print("dry run: run again with --yes to create it")
+
         return
 
     body = {"name": name, "criticality": criticality}
@@ -188,6 +190,7 @@ def update(
             f"  criticality {escape(current.criticality)} -> {escape(body['criticality'])}"
         )
         console.print("dry run: run again with --yes to change it")
+
         return
 
     _report(remote.update_scope(project.id, row.id, name, body, organization))
@@ -207,6 +210,7 @@ def delete(
             f"would delete scope {escape(name)} ({escape(current.kind)}, {escape(current.criticality)}) from {escape(row.name)}"
         )
         console.print("dry run: run again with --yes to delete it")
+
         return
 
     _report(remote.delete_scope(project.id, row.id, name, organization))
