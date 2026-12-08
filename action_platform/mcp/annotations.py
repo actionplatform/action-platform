@@ -51,23 +51,34 @@ DESTRUCTIVE = ToolAnnotations(
 )
 
 
-def tool(mcp: Any, operation: Operation | None = None, **options: Any) -> Callable:
-    """`@tool(mcp, annotations=...)`: registers the function as an MCP tool whose platform errors — a refused permission, an unknown app, a git-flow violation — reach the model as the tool's error text instead of a bare `Error executing tool`. With an `operation` the tool takes its `<resource>_<verb>` name and its old names stay registered, marked deprecated."""
+def _guard(fn: Callable) -> Callable:
+    @functools.wraps(fn)
+    def guarded(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return fn(*args, **kwargs)
+        except ActionPlatformError as e:
+            raise ToolError(str(e)) from e
+
+    return guarded
+
+
+def tool(
+    mcp: Any,
+    operation: Operation | None = None,
+    aliases: tuple[str, ...] | None = None,
+    **options: Any,
+) -> Callable:
+    """`@tool(mcp, annotations=...)`: registers the function as an MCP tool whose platform errors — a refused permission, an unknown app, a git-flow violation — reach the model as the tool's error text instead of a bare `Error executing tool`. With an `operation` the tool takes its `<resource>_<verb>` name and its old names stay registered, marked deprecated; `aliases` names the only old ones this function answers to."""
 
     def decorate(fn: Callable) -> Callable:
-        @functools.wraps(fn)
-        def guarded(*args: Any, **kwargs: Any) -> Any:
-            try:
-                return fn(*args, **kwargs)
-            except ActionPlatformError as e:
-                raise ToolError(str(e)) from e
+        guarded = _guard(fn)
 
         if operation is None:
             return mcp.tool(**options)(guarded)
 
         registered = mcp.tool(name=operation.tool, **options)(guarded)
 
-        for old in operation.legacy_mcp:
+        for old in operation.legacy_mcp if aliases is None else aliases:
             mcp.tool(
                 name=old,
                 description=deprecated(old, operation.tool, fn.__doc__),
@@ -75,6 +86,17 @@ def tool(mcp: Any, operation: Operation | None = None, **options: Any) -> Callab
             )(guarded)
 
         return registered
+
+    return decorate
+
+
+def legacy_tool(mcp: Any, old: str, new: str, **options: Any) -> Callable:
+    """`@legacy_tool(mcp, "ci_run", "pipelines_get", annotations=...)`: registers a function that keeps an old tool's own parameters, labelled deprecated, with the same error handling as `tool`."""
+
+    def decorate(fn: Callable) -> Callable:
+        return mcp.tool(
+            name=old, description=deprecated(old, new, fn.__doc__), **options
+        )(_guard(fn))
 
     return decorate
 

@@ -1,4 +1,4 @@
-"""The CI servers plugins bring, read through the CIRunner contract: which runner a machine is connected to, and the plain answers the `ci_*` tools and `action-platform ci` commands give — the same ones a plugin's own tools hand back.
+"""The CI servers plugins bring, read through the CIRunner contract: which runner a machine is connected to, and the plain answers the `pipelines_*` tools and `action-platform pipelines` commands give — the same ones a plugin's own tools hand back.
 
 A server runner is built from three settings, read from the process environment on a machine (`AP_<KIND>_URL`, `AP_<KIND>_USER`, `AP_<KIND>_TOKEN`) and then the options of the plugin that registers it (`url`, `user`, `token`) — on the hosted platform from the organization's options alone.
 """
@@ -60,6 +60,31 @@ def runner(kind: str = "", options: Options | None = None) -> CIRunner:
         username=values["user"],
         token=values["token"],
     )
+
+
+def automatic(options: Options | None = None) -> CIRunner:
+    """The runner of the CI server this machine is set up for: the only one installed, or the only one with settings; an error names what the environment lacks otherwise."""
+    kinds = server_kinds()
+
+    if not kinds:
+        raise ConfigError("no CI server plugin is installed on this machine")
+
+    if len(kinds) == 1:
+        return runner(kinds[0], options)
+
+    configured = [k for k in kinds if setting(k, "url", options)]
+
+    if len(configured) == 1:
+        return runner(configured[0], options)
+
+    if configured:
+        raise ConfigError(
+            f"several CI servers are set up here ({', '.join(configured)}): unset the variables of the ones this machine does not use"
+        )
+
+    missing = ", ".join(f"AP_{k.upper().replace('-', '_')}_URL" for k in kinds)
+
+    raise ConfigError(f"no CI server is set up here: set {missing}")
 
 
 def plain(value: Any) -> Any:
