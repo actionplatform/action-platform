@@ -39,8 +39,8 @@ propose_pull_request (preview) and open_pull_request (on approval), which
 pushes new commits to a pull request already open; push_branch pushes
 the branch on its own. gitflow_rules explains the rules when in doubt.
 
-release and deploy default to dry runs: show the user what would happen,
-then call again with dry_run=false. rollback changes what is live; ask first."""
+release and deployments_create default to dry runs: show the user what would happen,
+then call again with dry_run=false. deployments_rollback changes what is live; ask first."""
 
 RULES = """
 Rules, whatever the transport:
@@ -94,17 +94,17 @@ merge_pull_request merges it once CI is green, the reviews are in, it is
 not a draft and git-flow passes; it needs app.release and defaults to a
 dry run. Protected branches refuse direct commits.
 
-release and deploy default to dry runs: show the user what would happen,
+release and deployments_create default to dry runs: show the user what would happen,
 then call again with dry_run=false. Stable versions come only from
 main/master; pass `branch` to release from another branch. Before a deploy,
-release_readiness says whether the release can reach the scope; a deploy
+release_readiness says whether the release can reach the scope; a deployment
 with background=true, an import and a readiness check answer with a job id
 that job_status and job_logs follow. remove_app deletes the platform's
 clone; ask first.
 
 Adopting what exists: preview_organization_import before
 import_organization, set_app_ci to connect the pipeline that already builds
-an app, record_deployment for what it shipped."""
+an app, deployments_record for what it shipped."""
 
 
 def build(remote: str | None = None) -> MCPServer:

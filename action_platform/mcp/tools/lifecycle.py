@@ -126,8 +126,8 @@ def register(mcp: Any) -> None:
             "criticalities": list(CRITICALITIES),
         }
 
-    @tool(mcp, annotations=READ_ONLY)
-    def readiness(
+    @tool(mcp, operation("deployments", "readiness"), annotations=READ_ONLY)
+    def deployments_readiness(
         scope: Annotated[
             str | None,
             Field(
@@ -146,7 +146,7 @@ def register(mcp: Any) -> None:
         ] = None,
         project: ProjectDir = None,
     ) -> schemas.ReadinessRow:
-        """Whether a release can reach a scope: configuration, manifests, credentials, permissions and the destination's state, each check with id, severity, detail and fix. Nothing is built or changed. verdict `blocked` means deploy will fail there: show the failing checks and their fixes instead of deploying. Call before deploy's dry run."""
+        """Whether a release can reach a scope: configuration, manifests, credentials, permissions and the destination's state, each check with id, severity, detail and fix. Nothing is built or changed. verdict `blocked` means deploy will fail there: show the failing checks and their fixes instead of deploying. Call before deployments_create's dry run."""
         tool_ = _tool(project)
         stage = scope or tool_.releaser.context().stage
         checks = tool_.check_readiness(stage, version=version, target=target)
@@ -188,8 +188,8 @@ def register(mcp: Any) -> None:
         """What the hosted platform's worker wrote while running a job — a deploy, a release, a readiness check — from line `after` on. Needs `action-platform login`. `finished` false means more may come: call again with after=next."""
         return Remote.from_credentials().job_logs(job_id, after=after)
 
-    @tool(mcp, annotations=REACHES_OUT)
-    def record_deployment(
+    @tool(mcp, operation("deployments", "record"), annotations=REACHES_OUT)
+    def deployments_record(
         target: Annotated[
             str, Field(description="A target name of [deploy] in platform.toml")
         ],
@@ -219,8 +219,8 @@ def register(mcp: Any) -> None:
             project_id, app_id, target, version, stage, url, None, not failed
         )
 
-    @tool(mcp, annotations=REACHES_OUT)
-    def deploy(
+    @tool(mcp, operation("deployments", "create"), annotations=REACHES_OUT)
+    def deployments_create(
         project: ProjectDir = None,
         stage: Stage = None,
         dry_run: Annotated[bool, Field(description="true runs preflight only")] = True,
@@ -279,8 +279,8 @@ def register(mcp: Any) -> None:
             for r in results
         ]
 
-    @tool(mcp, annotations=DESTRUCTIVE)
-    def rollback(
+    @tool(mcp, operation("deployments", "rollback"), annotations=DESTRUCTIVE)
+    def deployments_rollback(
         to_version: Annotated[
             str | None,
             Field(description="Version to return to; default is the previous one"),

@@ -86,6 +86,7 @@ from action_platform.remote.schemas.context import (
 from action_platform.remote.schemas.deploy import (
     DeploymentRow,
     Deployments,
+    DeploymentStatus,
     DeployResult,
     DeployTargetRow,
     Diagnosis,
@@ -253,6 +254,7 @@ __all__ = [
     "NameMoveTarget",
     "ScopeTornDown",
     "DeploymentRow",
+    "DeploymentStatus",
     "Deployments",
     "ReadinessCheck",
     "ReadinessRow",

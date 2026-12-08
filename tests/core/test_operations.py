@@ -11,6 +11,8 @@ from action_platform.core.operations import (
     Status,
     of_resource,
     operation,
+    shown,
+    status_of,
 )
 
 NAME = re.compile(r"^[a-z]+$")
@@ -71,3 +73,27 @@ def test_status_is_the_one_lifecycle():
         "canceled",
         "waiting_approval",
     ]
+
+
+def test_the_words_of_deployments_and_jobs_map_to_the_lifecycle():
+    assert status_of("running") is Status.RUNNING
+    assert status_of("rolling_back") is Status.RUNNING
+    assert status_of("success") is Status.SUCCEEDED
+    assert status_of("done") is Status.SUCCEEDED
+    assert status_of("failure") is Status.FAILED
+    assert status_of("failed") is Status.FAILED
+    assert status_of("cancelled") is Status.CANCELED
+
+
+def test_a_word_without_a_clear_mapping_is_shown_as_it_is():
+    assert status_of("unverified") is None
+    assert shown("unverified") == "unverified"
+    assert shown("success") == "succeeded"
+
+
+def test_the_deployments_tools_keep_their_old_names():
+    assert operation("deployments", "create").legacy_mcp == ("deploy",)
+    assert operation("deployments", "list").legacy_mcp == ("list_deployments",)
+    assert operation("deployments", "rollback").legacy_mcp == ("rollback",)
+    assert operation("deployments", "record").legacy_mcp == ("record_deployment",)
+    assert operation("deployments", "readiness").legacy_mcp == ("readiness",)

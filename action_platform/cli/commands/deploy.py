@@ -63,6 +63,12 @@ SKIP_GATE = typer.Option(
     "--skip-gate",
     help="Skip a gate of the target's workflow (a name from gates in its [[deploy.targets]]); needs --reason, and on the platform project.manage",
 )
+YES = typer.Option(
+    False,
+    "--yes",
+    "-y",
+    help="Do it; without it, only a dry run shows what would happen",
+)
 SYNC = typer.Option(
     False,
     "--sync",
@@ -78,21 +84,30 @@ def _here(error: CIServerMissing) -> DeployError:
     return DeployError(f"{error}: {without_app(Path.cwd())}")
 
 
-def queued(answer: JobQueued, action: str, server: str) -> None:
-    """Print a job the platform queued: the approval it waits for, or how to follow it."""
+def queued(answer: JobQueued, action: str, server: str, app: str | None = None) -> None:
+    """Print what the platform queued: the approval it waits for, or how to follow a deployment."""
     if answer.approval:
         console.print(f"waiting for approval: {escape(answer.approval)}")
-    else:
-        console.print(
-            f"{action} is {answer.status} on {escape(server)}: "
-            f"action-platform jobs logs {answer.job} --follow"
-        )
+        return
+
+    follow = ""
+
+    if action in ("deploy", "rollback"):
+        on_app = f" --app {app}" if app else ""
+        follow = f": action-platform deployments logs --follow{on_app}"
+
+    console.print(f"{action} is {answer.status} on {escape(server)}{escape(follow)}")
 
 
-def _handed(answer: list[DeployResult] | JobQueued, action: str, server: str) -> None:
+def _handed(
+    answer: list[DeployResult] | JobQueued,
+    action: str,
+    server: str,
+    app: str | None = None,
+) -> None:
     """Print what the platform answered to a deploy or rollback it runs; a failed target fails the command."""
     if isinstance(answer, JobQueued):
-        queued(answer, action, server)
+        queued(answer, action, server, app)
         return
 
     for r in answer:
@@ -112,15 +127,18 @@ def _handed(answer: list[DeployResult] | JobQueued, action: str, server: str) ->
         raise DeployError(failed.error or f"{failed.target} failed")
 
 
+VERSION = typer.Option(
+    None,
+    "--version",
+    help="Release to ship (tag v<version>); default: the tag HEAD sits on",
+)
+
+
 def run(
     target: str | None = TARGET,
     stage: str | None = STAGE,
     dry_run: bool = typer.Option(False, "--dry-run"),
-    version: str | None = typer.Option(
-        None,
-        "--version",
-        help="Release to ship (tag v<version>); default: the tag HEAD sits on",
-    ),
+    version: str | None = VERSION,
     reason: str | None = REASON,
     app: str | None = ON_APP,
     skip_gate: list[str] | None = SKIP_GATE,
@@ -138,6 +156,7 @@ def run(
             link.deploy(stage, dry_run, version, target, reason, gates),
             "deploy",
             link.server,
+            app,
         )
         return
 
@@ -161,25 +180,73 @@ def run(
             raise DeployError(r.error or f"{r.target} failed")
 
 
+def create(
+    target: str | None = TARGET,
+    stage: str | None = STAGE,
+    yes: bool = YES,
+    version: str | None = VERSION,
+    reason: str | None = REASON,
+    app: str | None = ON_APP,
+    skip_gate: list[str] | None = SKIP_GATE,
+) -> None:
+    """Ship a release to the [deploy] target in platform.toml — a tag, never a working tree. A dry run unless --yes. On a project linked to the platform you are logged in to, or with --app, the platform ships it, with its freezes and approval policies."""
+    run(target, stage, not yes, version, reason, app, skip_gate)
+
+    if not yes:
+        console.print("dry run: run again with --yes to deploy")
+
+
+ROLLBACK_TO = typer.Argument(None, help="Version to return to (default: previous)")
+
+
 def rollback(
-    to_version: str | None = typer.Argument(
-        None, help="Version to return to (default: previous)"
-    ),
+    to_version: str | None = ROLLBACK_TO,
     target: str | None = TARGET,
     stage: str | None = STAGE,
     reason: str | None = REASON,
     app: str | None = ON_APP,
 ) -> None:
     """Return the target to a previous version. On a project linked to the platform you are logged in to, or with --app, the platform deploys that earlier release, with its freezes and approval policies."""
+    _rollback(to_version, target, stage, reason, app, True)
+
+
+def rollback_to(
+    to_version: str | None = ROLLBACK_TO,
+    target: str | None = TARGET,
+    stage: str | None = STAGE,
+    yes: bool = YES,
+    reason: str | None = REASON,
+    app: str | None = ON_APP,
+) -> None:
+    """Return the target to a previous version. On a project linked to the platform you are logged in to, or with --app, a dry run unless --yes: the platform deploys that earlier release, with its freezes and approval policies. Without a link it runs here and needs --yes: there is no dry run here."""
+    _rollback(to_version, target, stage, reason, app, yes)
+
+
+def _rollback(
+    to_version: str | None,
+    target: str | None,
+    stage: str | None,
+    reason: str | None,
+    app: str | None,
+    yes: bool,
+) -> None:
     link = resolve(Path.cwd(), app)
 
     if link:
         _handed(
-            link.rollback(to_version, target, stage, reason=reason),
+            link.rollback(to_version, target, stage, not yes, reason),
             "rollback",
             link.server,
+            app,
         )
+
+        if not yes:
+            console.print("dry run: run again with --yes to roll back")
+
         return
+
+    if not yes:
+        raise DeployError("a rollback here has no dry run: pass --yes to roll back")
 
     try:
         _tool().rollback(target=target, to_version=to_version, stage=stage)
@@ -340,7 +407,7 @@ def destroy(
         answer = link.destroy(target, stage)
 
         if isinstance(answer, JobQueued):
-            queued(answer, "destroy", link.server)
+            queued(answer, "destroy", link.server, app)
         else:
             console.print(
                 f"{escape(answer.scope)} torn down on {escape(link.server)}"

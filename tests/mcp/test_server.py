@@ -29,7 +29,9 @@ class ToolSurfaceTest(McpCase):
                 "service_add",
                 "project_info",
                 "release",
+                "deployments_create",
                 "deploy",
+                "deployments_rollback",
                 "rollback",
                 "diagnose",
                 "gitflow_rules",
@@ -41,8 +43,10 @@ class ToolSurfaceTest(McpCase):
                 "push_branch",
                 "scopes_list",
                 "list_scopes",
+                "deployments_readiness",
                 "readiness",
                 "job_logs",
+                "deployments_record",
                 "record_deployment",
                 "ci_runs",
                 "ci_run",
@@ -106,7 +110,7 @@ class ToolSurfaceTest(McpCase):
         self.assertTrue(tools["list_matrix"].annotations.read_only_hint)
         self.assertTrue(tools["project_info"].annotations.read_only_hint)
         self.assertTrue(tools["push_project"].annotations.open_world_hint)
-        self.assertTrue(tools["rollback"].annotations.destructive_hint)
+        self.assertTrue(tools["deployments_rollback"].annotations.destructive_hint)
         self.assertFalse(tools["init_project"].annotations.destructive_hint)
         self.assertTrue(tools["start_branch"].annotations.open_world_hint)
         self.assertTrue(tools["open_pull_request"].annotations.open_world_hint)
@@ -116,14 +120,14 @@ class ToolSurfaceTest(McpCase):
         self.assertFalse(tools["install_platform"].annotations.open_world_hint)
         self.assertFalse(tools["install_hooks"].annotations.destructive_hint)
         self.assertTrue(tools["scopes_list"].annotations.read_only_hint)
-        self.assertTrue(tools["readiness"].annotations.read_only_hint)
+        self.assertTrue(tools["deployments_readiness"].annotations.read_only_hint)
         self.assertTrue(tools["job_logs"].annotations.read_only_hint)
-        self.assertTrue(tools["record_deployment"].annotations.open_world_hint)
+        self.assertTrue(tools["deployments_record"].annotations.open_world_hint)
 
     def test_dry_run_is_the_default_where_it_matters(self):
         tools = self.tools()
 
-        for name in ("release", "deploy", "install_platform"):
+        for name in ("release", "deployments_create", "install_platform"):
             self.assertIs(
                 tools[name].input_schema["properties"]["dry_run"]["default"], True
             )
@@ -201,7 +205,10 @@ class ReadOnlyToolsTest(McpCase):
             ActionPlatform, "check_readiness", return_value=checks
         ) as check:
             data = self.call(
-                "readiness", project=str(project), scope="prod", version="1.2.3"
+                "deployments_readiness",
+                project=str(project),
+                scope="prod",
+                version="1.2.3",
             )
 
         check.assert_called_once_with("prod", version="1.2.3", target=None)
@@ -215,7 +222,9 @@ class ReadOnlyToolsTest(McpCase):
             "check_readiness",
             return_value=[Check("lockfile", False, "none", severity="warning")],
         ):
-            data = self.call("readiness", project=str(project), scope="prod")
+            data = self.call(
+                "deployments_readiness", project=str(project), scope="prod"
+            )
 
         self.assertEqual(data["verdict"], "ok")
 
