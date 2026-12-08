@@ -128,10 +128,12 @@ See [git-flow](concept_git_flow.md).
 ```bash
 action-platform release [patch|minor|major|X.Y.Z] [--dry-run] [--rc|--stable] [--component web]
 action-platform readiness [--version X.Y.Z] [--target name] [--stage|--scope name] [--app id|name]
-action-platform deploy [--version X.Y.Z] [--target name] [--stage|--scope name] [--dry-run] [--reason text] [--skip-gate name] [--app id|name]   # a dispatched Jenkins target needs the app's connected server: deploy it from the platform
-action-platform rollback [X.Y.Z] [--target name] [--stage|--scope name] [--reason text] [--app id|name]
-action-platform destroy [--target name] [--stage|--scope name] [--yes] [--app id|name]
+action-platform deployments create [--version X.Y.Z] [--target name] [--stage|--scope name] [--yes] [--reason text] [--skip-gate name] [--app id|name]   # a dry run unless --yes; a dispatched Jenkins target needs the app's connected server: deploy it from the platform
+action-platform deployments rollback [X.Y.Z] [--target name] [--stage|--scope name] [--yes] [--reason text] [--app id|name]
+action-platform deployments destroy [--target name] [--stage|--scope name] [--yes] [--app id|name]
 ```
+
+`deploy`, `rollback` and `destroy` still work as hidden, deprecated names of `deployments create`, `deployments rollback` and `deployments destroy`: they behave as they always did (`deploy` ships unless `--dry-run`) and print a notice on stderr. The text below uses the old names for what they share with the new ones.
 
 `release` plans first (refuses a dirty tree, an existing version or tag), then bumps `LAST_VERSION`, prepends `CHANGELOG.md`, syncs `pyproject.toml` / `package.json` / `Cargo.toml` / `composer.json` / `pom.xml`, `__version__` and version constants, commits `chore(release): X.Y.Z`, tags, pushes, publishes the release on the source host and triggers CI runners. A push the remote refuses undoes the commit and the tag. Off `main`/`master` the version is `X.Y.Z-rc.N`. `--component <name>` releases one [component](concept_releases.md). Off `main`/`master` (except `support/*`) it first fetches the stable branch from origin and refuses when the branch lacks any of its changes, listing the missing commits — see [Keeping develop in sync](concept_git_flow.md#keeping-develop-in-sync).
 
@@ -139,7 +141,7 @@ action-platform destroy [--target name] [--stage|--scope name] [--yes] [--app id
 
 `readiness` says whether a release can reach a scope without building or changing anything: the static checks (stage, tag shape, manifests at the tag's version, lockfiles) and what the `[deploy]` targets can verify (credentials, permissions, the destination's state); one line per check with its fix, a verdict per scope, exit `1` when something blocks. The same checks the hosted platform runs after every release — see [deployments › readiness](concept_deployments.md#readiness).
 
-`deploy` ships a release, never a working tree: `--version X.Y.Z` names the tag `vX.Y.Z` (or pass the tag itself); without it, HEAD must sit on a release tag, otherwise the command refuses. The tag is checked out for the duration and the branch put back afterwards. It runs the `[deploy]` target's `preflight`, then `create` / `deploy` / `switch_traffic`; `--dry-run` stops after preflight.
+`deployments create` (and the old `deploy`) ships a release, never a working tree: `--version X.Y.Z` names the tag `vX.Y.Z` (or pass the tag itself); without it, HEAD must sit on a release tag, otherwise the command refuses. The tag is checked out for the duration and the branch put back afterwards. It runs the `[deploy]` target's `preflight`, then `create` / `deploy` / `switch_traffic`; `deployments create` stops after preflight unless `--yes`; the old `deploy` ships unless `--dry-run`, which stops after preflight.
 
 ### On a linked project
 
@@ -147,13 +149,13 @@ A project is **linked** when the CLI is logged in (`action-platform login`, or `
 
 | The platform answers | The command |
 |---|---|
-| the deploy or release ran | prints each target's result (`<target> ok <version> <url>`), or the release's steps and next version; a job still running after fifteen minutes prints `action-platform jobs logs <job> --follow` |
+| the deploy or release ran | prints each target's result (`<target> ok <version> <url>`), or the release's steps and next version; a deploy or rollback still running after fifteen minutes prints `action-platform deployments logs --follow` (with `--app <name>` when one was given) |
 | `409`, code `frozen` | refuses with the freeze's reason and exits `1` |
 | a hotfix release deployed during a freeze with `--reason` | prints `waiting for approval: <id>`: the request is open, nothing ships before it is approved |
 | an approval policy holds it (`202` with `approval`) | prints `waiting for approval: <id>` |
 | it cannot be reached, or fails (`5xx`) | refuses, naming the server, and exits `1`; there is no flag to run it locally instead |
 
-`--reason` is what the approvers read; a hotfix release deployed during a freeze needs one. `rollback` deploys the earlier release on the platform: without a version it needs `--target` and `--scope` and takes the release the target ran there before the current one. `release` is cut from the checkout's current branch; the platform decides rc or stable from that branch, so `--rc` and `--stable` are refused. While logged in, a platform that cannot be reached refuses even before it is known whether the checkout is an app there.
+`--reason` is what the approvers read; a hotfix release deployed during a freeze needs one. `deployments rollback` deploys the earlier release on the platform, and on a linked project or with `--app` it is a dry run unless `--yes` (the old `rollback` rolls back at once); without a platform it rolls back here at once, with or without `--yes`. Without a version it needs `--target` and `--scope` and takes the release the target ran there before the current one. `release` is cut from the checkout's current branch; the platform decides rc or stable from that branch, so `--rc` and `--stable` are refused. While logged in, a platform that cannot be reached refuses even before it is known whether the checkout is an app there.
 
 Since 0.68.0, `destroy` follows the same rule. On a linked project it asks the platform to tear down what the scope runs (`POST /api/v1/projects/{id}/apps/{id}/scopes/{name}/destroy`, platform 0.83.0 or later), every target serving it or the one `--target` names, as a job on the worker recorded with who asked; the scope itself stays. It needs `--scope` (there is no default there), `project.manage` and `app.release` on the project (owner, admin or maintainer, as **Delete stacks** in the web) and a token with the `release` and `admin` scopes; a scope a [freeze](concept_freezes.md) holds refuses it (code `frozen`), and no [approval policy](concept_approvals.md) action holds it. Whether the checkout is linked is decided before the confirmation is asked, so a refusal never follows a `yes`. The same table applies: it prints `<scope> torn down on <server>` when the job ended, or how to follow it.
 
@@ -174,6 +176,11 @@ Not logged in, or logged in to a platform where the checkout's remote is no app 
 
 ```bash
 action-platform deployments [list] [--app id|name] [--sync]   # on the hosted platform: every target, what arrived at each; --sync asks the observed pipelines first
+action-platform deployments get [id] [--app id|name]      # on the hosted platform: one deployment as JSON; default the app's latest
+action-platform deployments status [id] [--app id|name]   # queued, running, succeeded, failed or canceled (a status with no clear equivalent, such as unverified, is printed as the platform names it)
+action-platform deployments logs [id] [--follow] [--app id|name]   # what the platform wrote while it ran the deployment, live with -f; a deployment made outside the platform has no log
+action-platform deployments wait [id] [--timeout seconds] [--app id|name]   # waits until the deployment finishes; exit 1 when it failed or was canceled, or still runs after --timeout (default 900)
+action-platform deployments create | rollback | destroy | readiness   # see Release & deploy
 action-platform deployments record <target> <version> [--stage|--scope s] [--url u] [--failed] [--app id|name]   # on the hosted platform: write down a delivery made outside it
 action-platform diagnose [--target name] [--stage|--scope name] [--app id|name]
 action-platform jobs status <job-id>                      # on the hosted platform: where a job stands, with its result or error (JSON)
@@ -182,9 +189,10 @@ action-platform scopes [list]                             # the repository's [[s
 action-platform insights [overview|delivery|risk] [--period 7|30|90] [--project id|slug] [--page n]   # on the hosted platform: the management dashboard over the projects you see, JSON
 ```
 
-Bare `deployments` is `deployments list`; bare `scopes` is `scopes list`.
+Bare `deployments` is `deployments list`; bare `scopes` is `scopes list`. `get`, `status`, `logs` and `wait` take a deployment id from `deployments list` and default to the app's latest deployment; `--app` defaults to this repository's project name. They never print a job id.
 
 Commands follow `action-platform <resource> <verb>` (`releases`, `deployments`, `pipelines`, `scopes`, `logs`, `metrics`, `traces`, `alerts`). A renamed resource command keeps its old name as a hidden, deprecated alias.
+
 
 ## Code host & CI
 
@@ -258,10 +266,13 @@ action-platform-api setup token                              # the token the fir
 
 ## Renamed commands
 
-The old names still work for one release, hidden from the help; each runs the new command and prints `` `<old>` is now `<new>`; the old name goes away in the next minor release`` to stderr.
+The old names still work for one release, hidden from the help; each runs the new command (`deploy` and `rollback` keep acting at once, where `deployments create` and, on the platform, `deployments rollback` need `--yes`) and prints `` `<old>` is now `<new>`; the old name goes away in the next minor release`` to stderr.
 
 | Old | New |
 |---|---|
+| `deploy` | `deployments create` |
+| `rollback` | `deployments rollback` |
+| `destroy` | `deployments destroy` |
 | `deploy-record` | `deployments record` |
 | `logs` | `jobs logs` |
 | `github` | `host settings` |

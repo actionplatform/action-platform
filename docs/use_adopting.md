@@ -136,7 +136,7 @@ action-platform deployments record api-prod 1.4.0 --scope prod-eu --url https://
 action-platform deployments record api-prod 1.3.9 --scope prod-eu --failed
 ```
 
-`--app` names the app when the command does not run inside its repository. It needs `action-platform login`. `POST /api/v1/projects/{p}/apps/{a}/deployments` and the `record_deployment` tool do the same; use them to backfill what each scope runs today so Deployments starts truthful.
+`--app` names the app when the command does not run inside its repository. It needs `action-platform login`. `POST /api/v1/projects/{p}/apps/{a}/deployments` and the `deployments_record` tool do the same; use them to backfill what each scope runs today so Deployments starts truthful.
 
 What the platform does with an observed target:
 

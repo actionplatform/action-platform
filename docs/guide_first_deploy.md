@@ -107,7 +107,7 @@ action-platform whoami
 action-platform mcp --remote
 ```
 
-`login` opens the browser to approve a code and lets you choose where the token may act. With that token an agent can run the web steps above through the remote tools `create_scope`, `release`, `release_readiness`, `deploy` and `list_deployments`. What a token may do is your role narrowed by its scope and reach: [Access control](concept_access_control.md).
+`login` opens the browser to approve a code and lets you choose where the token may act. With that token an agent can run the web steps above through the remote tools `create_scope`, `release`, `release_readiness`, `deployments_create` and `deployments_list`. What a token may do is your role narrowed by its scope and reach: [Access control](concept_access_control.md).
 
 ## Next steps
 
