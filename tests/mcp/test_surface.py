@@ -75,6 +75,7 @@ class OperationNamesTest(unittest.TestCase):
         names = {t.name for t in asyncio.run(server.build(None).list_tools())}
 
         self.assertLessEqual({"scopes_list", "list_scopes"}, names)
+        self.assertLessEqual({"scopes_get"}, names)
         self.assertLessEqual(
             {"deployments_create", "deploy", "deployments_readiness", "readiness"},
             names,

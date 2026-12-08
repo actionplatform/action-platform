@@ -44,6 +44,7 @@ class ToolSurfaceTest(McpCase):
                 "push_branch",
                 "scopes_list",
                 "list_scopes",
+                "scopes_get",
                 "deployments_readiness",
                 "readiness",
                 "job_logs",
@@ -125,6 +126,7 @@ class ToolSurfaceTest(McpCase):
         self.assertFalse(tools["install_platform"].annotations.open_world_hint)
         self.assertFalse(tools["install_hooks"].annotations.destructive_hint)
         self.assertTrue(tools["scopes_list"].annotations.read_only_hint)
+        self.assertTrue(tools["scopes_get"].annotations.read_only_hint)
         self.assertTrue(tools["deployments_readiness"].annotations.read_only_hint)
         self.assertTrue(tools["job_logs"].annotations.read_only_hint)
         self.assertTrue(tools["deployments_record"].annotations.open_world_hint)
@@ -196,6 +198,39 @@ class ReadOnlyToolsTest(McpCase):
             ],
         )
         self.assertIn("critical", data["criticalities"])
+
+    def test_scopes_get_reads_one_scope_of_platform_toml(self):
+        project = self.tmp_path / "p"
+        project.mkdir()
+        (project / "platform.toml").write_text(
+            '[project]\nname = "x"\n\n[[scopes]]\nname = "prod"\nkind = "job"\ncriticality = "high"\n',
+            encoding="utf-8",
+        )
+
+        result = asyncio.run(
+            self.server.call_tool(
+                "scopes_get", {"name": "prod", "project": str(project)}
+            )
+        )
+        data = result.structured_content
+
+        self.assertEqual(data, {"name": "prod", "kind": "job", "criticality": "high"})
+
+    def test_scopes_get_refuses_a_scope_platform_toml_lacks(self):
+        project = self.tmp_path / "p"
+        project.mkdir()
+        (project / "platform.toml").write_text(
+            '[project]\nname = "x"\n', encoding="utf-8"
+        )
+
+        with self.assertRaises(Exception) as caught:
+            asyncio.run(
+                self.server.call_tool(
+                    "scopes_get", {"name": "nope", "project": str(project)}
+                )
+            )
+
+        self.assertIn("scopes_list", str(caught.exception))
 
     def test_readiness_answers_with_a_verdict_and_the_checks(self):
         from action_platform.core.context import Check

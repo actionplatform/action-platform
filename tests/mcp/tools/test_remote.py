@@ -680,6 +680,45 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         {},
     ),
     (
+        "scopes_create",
+        {"id": "a1", "name": "staging"},
+        "create_scope",
+        (
+            "p1",
+            "d1",
+            {"name": "staging", "criticality": "low"},
+            None,
+        ),
+        {},
+    ),
+    (
+        "scopes_update",
+        {"id": "a1", "name": "prod", "criticality": "critical"},
+        "update_scope",
+        (
+            "p1",
+            "d1",
+            "prod",
+            {"name": "prod", "kind": "web", "criticality": "critical"},
+            None,
+        ),
+        {},
+    ),
+    (
+        "scopes_delete",
+        {"id": "a1", "name": "prod"},
+        "delete_scope",
+        ("p1", "d1", "prod", None),
+        {},
+    ),
+    (
+        "scopes_get",
+        {"id": "a1", "name": "prod"},
+        "scopes",
+        ("p1", "d1", None),
+        {},
+    ),
+    (
         "releases_readiness",
         {"id": "a1", "tag": "1.2.3"},
         "readiness",
@@ -1260,10 +1299,20 @@ class RemoteToolsTest(TempCase):
         self.assertIn("nope", str(caught.exception))
         self.assertNotIn("preview_install", [c[0] for c in self.fake.calls])
 
-    def test_update_scope_refuses_an_unknown_scope(self):
+    def test_scopes_update_refuses_an_unknown_scope(self):
+        for tool in ("scopes_update", "update_scope"):
+            with self.subTest(tool=tool):
+                with self.assertRaises(ToolError) as caught:
+                    asyncio.run(
+                        self.server.call_tool(tool, {"id": "a1", "name": "nope"})
+                    )
+
+                self.assertIn("scopes_list", str(caught.exception))
+
+    def test_scopes_get_refuses_an_unknown_scope(self):
         with self.assertRaises(ToolError) as caught:
             asyncio.run(
-                self.server.call_tool("update_scope", {"id": "a1", "name": "nope"})
+                self.server.call_tool("scopes_get", {"id": "a1", "name": "nope"})
             )
 
         self.assertIn("scopes_list", str(caught.exception))
@@ -1655,8 +1704,12 @@ CONCERNS = {
     "deploy": {
         "scopes_list",
         "list_scopes",
+        "scopes_get",
+        "scopes_create",
         "create_scope",
+        "scopes_update",
         "update_scope",
+        "scopes_delete",
         "delete_scope",
         "releases_readiness",
         "release_readiness",
