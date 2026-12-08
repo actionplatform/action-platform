@@ -19,6 +19,7 @@ from action_platform.remote.resources.github import GithubAPI
 from action_platform.remote.resources.insights import InsightsAPI
 from action_platform.remote.resources.jobs import JobsAPI
 from action_platform.remote.resources.matrix import MatrixAPI
+from action_platform.remote.resources.observe import ObserveAPI
 from action_platform.remote.resources.protection import ProtectionAPI
 from action_platform.remote.resources.release_notes import ReleaseNotesAPI
 from action_platform.remote.resources.security import SecurityAPI
@@ -42,6 +43,7 @@ __all__ = [
     "InsightsAPI",
     "JobsAPI",
     "MatrixAPI",
+    "ObserveAPI",
     "ProtectionAPI",
     "ReleaseNotesAPI",
     "Resource",

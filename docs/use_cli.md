@@ -1,5 +1,7 @@
 # CLI
 
+`logs`, `traces` and `alerts` are read by the platform from what the app's deploy target resolves for the scope; nothing about where they come from is configured or shown. An app with nothing to read them answers `no observability source for this app` and exits non-zero. The platform caps every read at a day back and 500 items per target.
+
 ```bash
 pipx install action-platform   # library + CLI + MCP server
 ```
@@ -194,6 +196,10 @@ action-platform scopes create <name> [--kind k] [--criticality c] [--yes] [--app
 action-platform scopes update <name> [--kind k] [--criticality c] [--yes] [--app id|name]   # on the hosted platform: a dry run that shows what changes; --yes applies it; the name cannot change
 action-platform scopes delete <name> [--yes] [--app id|name]   # on the hosted platform: a dry run; --yes deletes it, refused while a deploy to it runs (project.manage)
 action-platform metrics delivery [--section overview|delivery|risk] [--since 7d|30d|90d] [--project id|slug] [--page n]   # on the hosted platform: the delivery metrics (DORA, lead time, release cadence, CI health) over the projects you see, JSON; --section overview or risk reads the other tabs; any other --since is refused with the allowed list
+action-platform logs query --scope prod [--app id|name] [--since 60] [--limit 100] [--filter text]   # on the hosted platform: the app's log lines in the scope, oldest first; --since is minutes (at most 1440), --limit items per target (at most 500)
+action-platform logs tail --scope prod [--app id|name] [--filter text] [--seconds 600]   # the last 15 minutes, then new lines every 5 seconds; stops after --seconds (at most 600) or Ctrl-C
+action-platform traces list --scope prod [--app id|name] [--since 60] [--limit 100] [--filter text]   # the app's request traces: when, name, duration, status
+action-platform alerts list --scope prod [--app id|name] [--limit 100]   # the app's alerts: name, state, since when, why
 ```
 
 `insights [overview|delivery|risk] [--period 7|30|90]` still works as a hidden, deprecated name of `metrics delivery`, with its old arguments and a notice on stderr.
@@ -285,11 +291,12 @@ The old names still work for one release, hidden from the help; each runs the ne
 | `rollback` | `deployments rollback` |
 | `destroy` | `deployments destroy` |
 | `deploy-record` | `deployments record` |
-| `logs` | `admin jobs logs` |
 | `jobs` | `admin jobs` |
 | `connection` | `admin connection` |
 | `github` | `host settings` |
 | `protection` | `host protection` |
+
+The old `logs <job-id>` alias is gone: `logs` is the resource that reads an app's log lines; a job's log is `admin jobs logs <job-id>`.
 
 ## Environment
 
