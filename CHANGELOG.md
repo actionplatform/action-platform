@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.74.0 — 2026-12-08
+
+### Features
+- **api:** projects listing returns each app's CI kind (#1774) (#1775)
+- **cli:** metrics query and delivery without a project (#1720) (#1773)
+- **cli:** logs, traces and alerts resources (#1764) (#1770)
+- **api:** observe driver contract and the app's observe endpoint (#1763) (#1765)
+
+### Bug Fixes
+- **release:** resume a left release branch and open pull request, publish before cleanup (#1766) (#1771)
+
+### Refactoring
+- **mcp:** resource_verb names for the remaining tools (#1722) (#1772)
+
 ## v0.73.0 — 2026-12-08
 
 ### Features
