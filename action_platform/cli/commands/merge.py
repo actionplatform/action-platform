@@ -8,7 +8,7 @@ from rich.markup import escape
 
 from action_platform.cli.commands.deploy import _remote_app
 from action_platform.core.exception import ActionPlatformError
-from action_platform.remote.schemas import ApprovalHeld, JobQueued
+from action_platform.remote.schemas import ApprovalHeld, JobQueued, MergePreview
 
 console = Console()
 
@@ -25,11 +25,24 @@ def run(
         "--dry-run/--merge",
         help="Check the gates and name the method (default); --merge merges",
     ),
+    yes: bool = typer.Option(
+        False,
+        "--yes",
+        "-y",
+        help="Check the gates and merge in the same call when all of them pass; a blocked pull request is not merged",
+    ),
 ) -> None:
     """Merge a pull request once CI is green, the reviews are in, it is not a draft and git-flow passes; the method comes from the git-flow rules."""
     remote, _, row = _remote_app(app)
-    answer = remote.merge_pr(row.registry_id, number, dry_run)
+    answer = remote.merge_pr(row.registry_id, number, dry_run or yes)
 
+    if yes and isinstance(answer, MergePreview) and answer.ok:
+        answer = remote.merge_pr(row.registry_id, number, False)
+
+    _report(number, answer)
+
+
+def _report(number: int, answer: MergePreview | JobQueued | ApprovalHeld) -> None:
     if isinstance(answer, ApprovalHeld) or (
         isinstance(answer, JobQueued) and answer.approval
     ):
