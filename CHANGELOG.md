@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.73.0 — 2026-12-08
+
+### Features
+- **cli:** metrics delivery replaces insights (#1720) (#1760)
+- **cli:** scopes list, get, create, update, delete (#1718) (#1758)
+- **cli:** pipelines resource replaces ci (#1717) (#1757)
+- **cli:** releases resource with resource_verb tools (#1716) (#1756)
+- **cli:** deployments resource with resource_verb tools (#1715) (#1755)
+- **core:** operation registry with resource_verb names (#1714) (#1754)
+
+### Refactoring
+- **cli:** jobs and connection move under hidden admin (#1719) (#1759)
+
+### Tests
+- **mcp:** check the resource catalog on both servers (#1722) (#1761)
+
 ## v0.72.0 — 2026-12-08
 
 ### Features
