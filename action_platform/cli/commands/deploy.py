@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
 
 import typer
@@ -10,17 +11,25 @@ from rich.markup import escape
 
 from action_platform.bootstrap import project as open_project
 from action_platform.core.config import Config
-from action_platform.core.exception import ActionPlatformError, DeployError
+from action_platform.core.context import Check
+from action_platform.core.exception import (
+    ActionPlatformError,
+    CIServerMissing,
+    DeployError,
+)
 from action_platform.core.facade import ActionPlatform
 from action_platform.core.files import CONFIG_FILE
+from action_platform.core.flow.local.repository import Repository
 from action_platform.remote.client import Remote
-from action_platform.remote.link import linked
+from action_platform.remote.link import Link, resolve, without_app
 from action_platform.remote.schemas import (
     AppRef,
     DeployResult,
     JobQueued,
     NameMove,
     ProjectRow,
+    ReadinessCheck,
+    ReadinessRow,
 )
 from action_platform.runtime.logging import logger
 
@@ -40,6 +49,11 @@ APP = typer.Option(
     "--app",
     help="App id or name on the platform; default: this repository's project name",
 )
+ON_APP = typer.Option(
+    None,
+    "--app",
+    help="App id or name on the platform the CLI is logged in to: run it there for that app from any directory; default: the app this checkout is",
+)
 REASON = typer.Option(
     None,
     "--reason",
@@ -54,6 +68,10 @@ SYNC = typer.Option(
 
 def _tool() -> ActionPlatform:
     return open_project()
+
+
+def _here(error: CIServerMissing) -> DeployError:
+    return DeployError(f"{error}: {without_app(Path.cwd())}")
 
 
 def queued(answer: JobQueued, action: str, server: str) -> None:
@@ -96,9 +114,10 @@ def run(
         help="Release to ship (tag v<version>); default: the tag HEAD sits on",
     ),
     reason: str | None = REASON,
+    app: str | None = ON_APP,
 ) -> None:
-    """Ship a release to the [deploy] target in platform.toml — a tag, never a working tree. On a project linked to the platform you are logged in to, the platform ships it, with its freezes and approval policies."""
-    link = linked(Path.cwd())
+    """Ship a release to the [deploy] target in platform.toml — a tag, never a working tree. On a project linked to the platform you are logged in to, or with --app, the platform ships it, with its freezes and approval policies."""
+    link = resolve(Path.cwd(), app)
 
     if link:
         _handed(
@@ -106,9 +125,14 @@ def run(
         )
         return
 
-    for r in _tool().deploy(
-        target=target, dry_run=dry_run, stage=stage, version=version
-    ):
+    try:
+        results = _tool().deploy(
+            target=target, dry_run=dry_run, stage=stage, version=version
+        )
+    except CIServerMissing as e:
+        raise _here(e) from e
+
+    for r in results:
         logger.info(
             "deploy %s ok=%s version=%s url=%s", r.target, r.ok, r.version, r.url
         )
@@ -124,9 +148,10 @@ def rollback(
     target: str | None = TARGET,
     stage: str | None = STAGE,
     reason: str | None = REASON,
+    app: str | None = ON_APP,
 ) -> None:
-    """Return the target to a previous version. On a project linked to the platform you are logged in to, the platform deploys that earlier release, with its freezes and approval policies."""
-    link = linked(Path.cwd())
+    """Return the target to a previous version. On a project linked to the platform you are logged in to, or with --app, the platform deploys that earlier release, with its freezes and approval policies."""
+    link = resolve(Path.cwd(), app)
 
     if link:
         _handed(
@@ -138,17 +163,30 @@ def rollback(
 
     try:
         _tool().rollback(target=target, to_version=to_version, stage=stage)
+    except CIServerMissing as e:
+        raise _here(e) from e
     except NotImplementedError as e:
         raise DeployError(str(e)) from e
     logger.info("rollback done")
 
 
-def diagnose(target: str | None = TARGET, stage: str | None = STAGE) -> None:
-    """Health, status and URL of the deployed target."""
+def diagnose(
+    target: str | None = TARGET, stage: str | None = STAGE, app: str | None = ON_APP
+) -> None:
+    """Health, status and URL of the deployed target. On a project linked to the platform you are logged in to, or with --app, as the platform sees it."""
+    link = resolve(Path.cwd(), app)
+
     try:
-        results = _tool().diagnose(target=target, stage=stage)
+        results = (
+            [d for d in link.diagnose(stage) if target in (None, d.target)]
+            if link
+            else _tool().diagnose(target=target, stage=stage)
+        )
+    except CIServerMissing as e:
+        raise _here(e) from e
     except NotImplementedError as e:
         raise DeployError(str(e)) from e
+
     for d in results:
         mark = "[green]ok[/green]" if d.ok else "[red]not ok[/red]"
         console.print(f"[bold]{d.target}[/bold] {mark} {d.status}")
@@ -178,12 +216,69 @@ def readiness(
         "--version",
         help="Release to check (tag v<version>); default: the tag HEAD sits on",
     ),
+    app: str | None = ON_APP,
 ) -> None:
-    """Whether a release can reach a stage: configuration, manifests, credentials, permissions, the destination's state. Nothing is built or changed."""
+    """Whether a release can reach a stage: configuration, manifests, credentials, permissions, the destination's state. Nothing is built or changed. On a project linked to the platform you are logged in to, or with --app, the readiness the platform recorded for the release, which gates its deploys."""
+    link = resolve(Path.cwd(), app)
+
+    if link:
+        _hosted_readiness(link, target, stage, version or _head_tag(app))
+        return
+
     tool = _tool()
     chosen = stage or tool.releaser.context().stage
     checks = tool.check_readiness(chosen, version=version, target=target)
+    _print_checks(checks)
+    blocking = [c for c in checks if c.blocking]
+    _verdict(chosen, len(blocking))
 
+    if blocking:
+        raise typer.Exit(1)
+
+
+def _head_tag(app: str | None) -> str:
+    tag = None if app else Repository(Path.cwd()).tag_at_head()
+
+    if not tag:
+        raise ActionPlatformError(
+            "name the release to check (--version): the platform checks releases, and HEAD sits on no tag here"
+        )
+
+    return tag
+
+
+def _hosted_readiness(
+    link: Link, target: str | None, stage: str | None, version: str
+) -> None:
+    rows: list[ReadinessRow] = link.readiness(version, stage)
+
+    if not rows:
+        raise ActionPlatformError(
+            f"{link.server} has no readiness of {version} for {link.app.name}"
+            + (f" in {stage}" if stage else "")
+            + ": the MCP tool recheck_readiness queues a check"
+        )
+
+    for row in rows:
+        _print_checks(
+            [c for c in row.checks if target is None or c.target in (None, target)]
+        )
+
+        if row.verdict == "ok":
+            _verdict(row.stage, 0)
+        elif row.verdict == "blocked":
+            _verdict(
+                row.stage,
+                sum(1 for c in row.checks if not c.ok and c.severity != "warning"),
+            )
+        else:
+            console.print(f"[bold]{escape(row.stage)}[/bold]: {escape(row.verdict)}")
+
+    if any(row.verdict != "ok" for row in rows):
+        raise typer.Exit(1)
+
+
+def _print_checks(checks: Sequence[Check | ReadinessCheck]) -> None:
     for c in checks:
         mark = (
             "[green]ok[/green]"
@@ -198,27 +293,26 @@ def readiness(
         if c.fix and not c.ok:
             console.print(f"     fix: {escape(c.fix)}")
 
-    blocking = [c for c in checks if c.blocking]
+
+def _verdict(stage: str, blocking: int) -> None:
     console.print(
-        f"[bold]{chosen}[/bold]: "
+        f"[bold]{escape(stage)}[/bold]: "
         + (
             "[green]deployable[/green]"
             if not blocking
-            else f"[red]not deployable[/red] ({len(blocking)} blocking)"
+            else f"[red]not deployable[/red] ({blocking} blocking)"
         )
     )
-
-    if blocking:
-        raise typer.Exit(1)
 
 
 def destroy(
     target: str | None = TARGET,
     stage: str | None = STAGE,
     yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation"),
+    app: str | None = ON_APP,
 ) -> None:
-    """Tear the target down. Irreversible. On a project linked to the platform you are logged in to, the platform tears the scope down, with its permissions and freezes."""
-    link = linked(Path.cwd())
+    """Tear the target down. Irreversible. On a project linked to the platform you are logged in to, or with --app, the platform tears the scope down, with its permissions and freezes."""
+    link = resolve(Path.cwd(), app)
 
     if link:
         link.names_scope(stage)
@@ -241,6 +335,8 @@ def destroy(
 
     try:
         _tool().destroy(target=target, stage=stage)
+    except CIServerMissing as e:
+        raise _here(e) from e
     except NotImplementedError as e:
         raise DeployError(str(e)) from e
     logger.info("destroy done")

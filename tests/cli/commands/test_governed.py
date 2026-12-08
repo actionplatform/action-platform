@@ -52,7 +52,14 @@ class GovernedCase(PlatformCase):
 
 class DeployTest(GovernedCase):
     def test_not_logged_in_deploys_here(self):
-        deploy.run(target=None, stage="prod", dry_run=False, version=None, reason=None)
+        deploy.run(
+            app=None,
+            target=None,
+            stage="prod",
+            dry_run=False,
+            version=None,
+            reason=None,
+        )
 
         self.assertEqual(self.local, ["deploy"])
         self.assertEqual(self.calls, [])
@@ -61,7 +68,14 @@ class DeployTest(GovernedCase):
         self.login()
         self.apps = [{"id": "r9", "name": "x", "url": "https://github.com/a/x.git"}]
 
-        deploy.run(target=None, stage="prod", dry_run=False, version=None, reason=None)
+        deploy.run(
+            app=None,
+            target=None,
+            stage="prod",
+            dry_run=False,
+            version=None,
+            reason=None,
+        )
 
         self.assertEqual(self.local, ["deploy"])
 
@@ -72,7 +86,12 @@ class DeployTest(GovernedCase):
 
         with self.assertRaisesRegex(ActionPlatformError, "token"):
             deploy.run(
-                target=None, stage="prod", dry_run=False, version=None, reason=None
+                app=None,
+                target=None,
+                stage="prod",
+                dry_run=False,
+                version=None,
+                reason=None,
             )
 
         self.assertEqual(self.local, [])
@@ -81,7 +100,12 @@ class DeployTest(GovernedCase):
         self.login()
 
         deploy.run(
-            target="web", stage="prod", dry_run=False, version="1.3.0", reason=None
+            app=None,
+            target="web",
+            stage="prod",
+            dry_run=False,
+            version="1.3.0",
+            reason=None,
         )
 
         self.assertEqual(self.local, [])
@@ -95,7 +119,9 @@ class DeployTest(GovernedCase):
     def test_a_linked_dry_run_is_the_platforms_dry_run(self):
         self.login()
 
-        deploy.run(target=None, stage="prod", dry_run=True, version=None, reason=None)
+        deploy.run(
+            app=None, target=None, stage="prod", dry_run=True, version=None, reason=None
+        )
 
         self.assertEqual(self.local, [])
         self.assertTrue(self.sent("/deploy")[0]["dry_run"])
@@ -106,7 +132,12 @@ class DeployTest(GovernedCase):
 
         with self.assertRaisesRegex(ActionPlatformError, "frozen.*Weekend"):
             deploy.run(
-                target=None, stage="prod", dry_run=False, version=None, reason=None
+                app=None,
+                target=None,
+                stage="prod",
+                dry_run=False,
+                version=None,
+                reason=None,
             )
 
         self.assertEqual(self.local, [])
@@ -116,6 +147,7 @@ class DeployTest(GovernedCase):
         self.mode = "frozen"
 
         deploy.run(
+            app=None,
             target=None,
             stage="prod",
             dry_run=False,
@@ -131,7 +163,14 @@ class DeployTest(GovernedCase):
         self.login()
         self.mode = "approval"
 
-        deploy.run(target=None, stage="prod", dry_run=False, version=None, reason=None)
+        deploy.run(
+            app=None,
+            target=None,
+            stage="prod",
+            dry_run=False,
+            version=None,
+            reason=None,
+        )
 
         self.assertIn("waiting for approval: a1", self.out())
         self.assertEqual(self.local, [])
@@ -142,7 +181,12 @@ class DeployTest(GovernedCase):
 
         with self.assertRaisesRegex(ActionPlatformError, SERVER):
             deploy.run(
-                target=None, stage="prod", dry_run=False, version=None, reason=None
+                app=None,
+                target=None,
+                stage="prod",
+                dry_run=False,
+                version=None,
+                reason=None,
             )
 
         self.assertEqual(self.local, [])
@@ -153,7 +197,12 @@ class DeployTest(GovernedCase):
 
         with self.assertRaisesRegex(ActionPlatformError, SERVER):
             deploy.run(
-                target=None, stage="prod", dry_run=False, version=None, reason=None
+                app=None,
+                target=None,
+                stage="prod",
+                dry_run=False,
+                version=None,
+                reason=None,
             )
 
         self.assertEqual(self.local, [])
@@ -161,14 +210,18 @@ class DeployTest(GovernedCase):
 
 class RollbackTest(GovernedCase):
     def test_not_logged_in_rolls_back_here(self):
-        deploy.rollback(to_version="1.2.0", target=None, stage="prod", reason=None)
+        deploy.rollback(
+            app=None, to_version="1.2.0", target=None, stage="prod", reason=None
+        )
 
         self.assertEqual(self.local, ["rollback"])
 
     def test_a_linked_rollback_deploys_the_earlier_release_on_the_platform(self):
         self.login()
 
-        deploy.rollback(to_version=None, target="web", stage="prod", reason=None)
+        deploy.rollback(
+            app=None, to_version=None, target="web", stage="prod", reason=None
+        )
 
         self.assertEqual(self.local, [])
         body = self.sent("/deploy")[0]
@@ -180,7 +233,9 @@ class RollbackTest(GovernedCase):
         self.login()
 
         with self.assertRaisesRegex(ActionPlatformError, "the target and the scope"):
-            deploy.rollback(to_version=None, target=None, stage=None, reason=None)
+            deploy.rollback(
+                app=None, to_version=None, target=None, stage=None, reason=None
+            )
 
         self.assertEqual(self.local, [])
 
@@ -189,7 +244,9 @@ class RollbackTest(GovernedCase):
         self.mode = "frozen"
 
         with self.assertRaisesRegex(ActionPlatformError, "frozen"):
-            deploy.rollback(to_version="1.2.0", target="web", stage="prod", reason=None)
+            deploy.rollback(
+                app=None, to_version="1.2.0", target="web", stage="prod", reason=None
+            )
 
         self.assertEqual(self.local, [])
 
@@ -197,7 +254,9 @@ class RollbackTest(GovernedCase):
         self.login()
         self.mode = "approval"
 
-        deploy.rollback(to_version="1.2.0", target="web", stage="prod", reason="bad")
+        deploy.rollback(
+            app=None, to_version="1.2.0", target="web", stage="prod", reason="bad"
+        )
 
         self.assertEqual(self.sent("/deploy")[0]["reason"], "bad")
         self.assertIn("waiting for approval: a1", self.out())
@@ -208,7 +267,9 @@ class RollbackTest(GovernedCase):
         self.apps = ActionPlatformError(f"cannot reach {SERVER}: refused")
 
         with self.assertRaisesRegex(ActionPlatformError, SERVER):
-            deploy.rollback(to_version="1.2.0", target=None, stage=None, reason=None)
+            deploy.rollback(
+                app=None, to_version="1.2.0", target=None, stage=None, reason=None
+            )
 
         self.assertEqual(self.local, [])
 
@@ -288,7 +349,7 @@ class ReleaseTest(GovernedCase):
 
 class DestroyTest(GovernedCase):
     def destroy(self, stage: str | None = "prod", target: str | None = None) -> None:
-        deploy.destroy(target=target, stage=stage, yes=True)
+        deploy.destroy(app=None, target=target, stage=stage, yes=True)
 
     def test_not_logged_in_destroys_here(self):
         self.destroy()
@@ -405,11 +466,11 @@ class DestroyTest(GovernedCase):
         self.patch(deploy.typer, "confirm", lambda *a, **k: self.fail("asked"))
 
         with self.assertRaisesRegex(ActionPlatformError, "token"):
-            deploy.destroy(target=None, stage="prod", yes=False)
+            deploy.destroy(app=None, target=None, stage="prod", yes=False)
 
     def test_a_missing_scope_is_refused_before_the_confirmation(self):
         self.login()
         self.patch(deploy.typer, "confirm", lambda *a, **k: self.fail("asked"))
 
         with self.assertRaisesRegex(ActionPlatformError, "--scope"):
-            deploy.destroy(target=None, stage=None, yes=False)
+            deploy.destroy(app=None, target=None, stage=None, yes=False)
