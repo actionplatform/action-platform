@@ -154,7 +154,7 @@ def test_the_rollback_alias_rolls_back_for_real_and_says_the_new_name(link):
     assert "`rollback` is now `deployments rollback`" in result.stderr
 
 
-def test_rollback_without_a_platform_runs_here_as_before(monkeypatch):
+def test_rollback_without_a_platform_needs_yes_and_then_runs_here(monkeypatch):
     ran: list[dict] = []
     monkeypatch.setattr(deploy_cmd, "resolve", lambda cwd, app: None)
     monkeypatch.setattr(
@@ -163,11 +163,30 @@ def test_rollback_without_a_platform_runs_here_as_before(monkeypatch):
         lambda: SimpleNamespace(rollback=lambda **kw: ran.append(kw)),
     )
 
-    result = run("deployments", "rollback", "1.3.0")
+    refused = run("deployments", "rollback", "1.3.0")
+
+    assert refused.exit_code != 0
+    assert ran == []
+
+    result = run("deployments", "rollback", "1.3.0", "--yes")
 
     assert result.exit_code == 0
     assert ran == [{"target": None, "to_version": "1.3.0", "stage": None}]
-    assert "dry run" not in result.stdout
+
+
+def test_the_old_rollback_without_a_platform_runs_here_as_before(monkeypatch):
+    ran: list[dict] = []
+    monkeypatch.setattr(deploy_cmd, "resolve", lambda cwd, app: None)
+    monkeypatch.setattr(
+        deploy_cmd,
+        "_tool",
+        lambda: SimpleNamespace(rollback=lambda **kw: ran.append(kw)),
+    )
+
+    result = run("rollback", "1.3.0")
+
+    assert result.exit_code == 0
+    assert ran == [{"target": None, "to_version": "1.3.0", "stage": None}]
 
 
 def test_destroy_lives_under_deployments_and_keeps_its_old_name(link):

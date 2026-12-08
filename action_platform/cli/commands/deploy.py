@@ -218,7 +218,7 @@ def rollback_to(
     reason: str | None = REASON,
     app: str | None = ON_APP,
 ) -> None:
-    """Return the target to a previous version. On a project linked to the platform you are logged in to, or with --app, a dry run unless --yes: the platform deploys that earlier release, with its freezes and approval policies. Without a link it runs here, as it always did."""
+    """Return the target to a previous version. On a project linked to the platform you are logged in to, or with --app, a dry run unless --yes: the platform deploys that earlier release, with its freezes and approval policies. Without a link it runs here and needs --yes: there is no dry run here."""
     _rollback(to_version, target, stage, reason, app, yes)
 
 
@@ -244,6 +244,9 @@ def _rollback(
             console.print("dry run: run again with --yes to roll back")
 
         return
+
+    if not yes:
+        raise DeployError("a rollback here has no dry run: pass --yes to roll back")
 
     try:
         _tool().rollback(target=target, to_version=to_version, stage=stage)
