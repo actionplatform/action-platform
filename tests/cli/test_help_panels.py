@@ -11,7 +11,7 @@ PANELS = {
     "Session": ["login", "logout", "whoami"],
     "Project": ["init", "install", "cloud", "service", "app"],
     "Git-flow": ["issue", "branch", "push", "pr", "merge", "gitflow"],
-    "Release & deploy": ["release", "readiness"],
+    "Release & deploy": ["releases"],
     "Observe": ["deployments", "diagnose", "jobs", "scopes", "insights"],
     "Code host & CI": ["ci", "host"],
     "Organization": ["access", "connection"],
@@ -49,7 +49,7 @@ def test_the_commands_are_listed_panel_by_panel_in_flow_order():
 def test_the_old_deploy_commands_stay_out_of_the_help():
     listed = CliRunner().invoke(app, ["--help"]).output
 
-    for old in ("deploy", "rollback", "destroy"):
+    for old in ("deploy", "rollback", "destroy", "release", "readiness"):
         assert f"│ {old} " not in listed
 
 

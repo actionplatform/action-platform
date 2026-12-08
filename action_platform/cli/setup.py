@@ -32,6 +32,7 @@ from action_platform.cli.commands import (
     protection as protection_cmd,
     push as push_cmd,
     release as release_cmd,
+    releases as releases_cmd,
     scopes as scopes_cmd,
     service as service_cmd,
 )
@@ -53,8 +54,7 @@ ORDER = [
     "pr",
     "merge",
     "gitflow",
-    "release",
-    "readiness",
+    "releases",
     "deployments",
     "diagnose",
     "jobs",
@@ -127,8 +127,13 @@ app.add_typer(gitflow_cmd.app, name="gitflow", rich_help_panel=GITFLOW)
 app.command("gitflow-check", hidden=True)(gitflow_cmd.check)
 app.command("hook", hidden=True)(gitflow_cmd.hook)
 
-app.command("release", rich_help_panel=RELEASE)(release_cmd.run)
-app.command("readiness", rich_help_panel=RELEASE)(deploy_cmd.readiness)
+app.add_typer(releases_cmd.app, name="releases", rich_help_panel=RELEASE)
+app.command("release", hidden=True)(
+    alias.command("release", "releases create", release_cmd.run)
+)
+app.command("readiness", hidden=True)(
+    alias.command("readiness", "releases readiness", deploy_cmd.readiness)
+)
 app.command("deploy", hidden=True)(
     alias.command("deploy", "deployments create", deploy_cmd.run)
 )
