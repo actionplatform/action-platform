@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime
+
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session as DbSession
 
@@ -29,6 +31,10 @@ class JobLogStore:
             )
             or 0
         )
+
+    def add(self, job_id: str, line: str, at: datetime) -> None:
+        """One more line after the last the job wrote."""
+        self.db.add(JobLog(job_id=job_id, seq=self.count(job_id), line=line, at=at))
 
     def forget(self, job_id: str) -> None:
         self.db.execute(delete(JobLog).where(JobLog.job_id == job_id))

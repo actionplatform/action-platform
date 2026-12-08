@@ -198,6 +198,105 @@ class QueueTest(TempCase):
         self.assertEqual(queue.reap(), 0)
         self.assertEqual(queue.get(job.id).status, "running")
 
+    def lines(self, queue, id):
+        from app.services.jobs.logs import JobLogs
+
+        return [r.line for r in JobLogs(queue.database).after(id)]
+
+    def test_a_job_that_ends_without_a_line_says_how_it_ended(self):
+        queue = self.queue()
+        done = queue.enqueue(Kind.SYNC, {})
+        failed = queue.enqueue(Kind.DEPLOY, {})
+        queue.claim("w")
+        queue.claim("w")
+        queue.finish(done.id, {})
+        queue.fail(failed.id, "boom", retry=False)
+
+        self.assertEqual(self.lines(queue, done.id), ["done"])
+        self.assertEqual(self.lines(queue, failed.id), ["failed: boom"])
+
+    def test_a_job_that_wrote_lines_gets_no_extra_one(self):
+        from app.services.jobs.logs import JobLogs
+
+        queue = self.queue()
+        job = queue.enqueue(Kind.SYNC, {})
+        queue.claim("w")
+
+        with JobLogs(queue.database).record(job.id) as recorder:
+            recorder.write("synced")
+
+        queue.finish(job.id, {})
+
+        self.assertEqual(self.lines(queue, job.id), ["synced"])
+
+    def test_a_lost_job_says_its_worker_was_lost(self):
+        from datetime import timedelta
+
+        from app.core.db.models import Job
+        from app.core.shared.clock import now
+
+        queue = self.queue()
+        job = queue.enqueue(Kind.RELEASE, {})
+        queue.claim("w")
+
+        with queue.database.session() as s:
+            s.query(Job).filter(Job.id == job.id).update(
+                {"locked_at": now() - timedelta(hours=1)}
+            )
+
+        queue.reap()
+
+        self.assertEqual(
+            self.lines(queue, job.id),
+            ["the worker running this job was lost (attempt 1)"],
+        )
+
+    def test_a_second_release_of_the_same_branch_joins_the_live_one(self):
+        from app.services.access.job_dispatcher import dedupe_key
+
+        queue = self.queue()
+        key = dedupe_key(Kind.RELEASE, {"branch": "master"})
+        first = queue.enqueue(Kind.RELEASE, {}, app_id="a1", dedupe_key=key)
+        again = queue.enqueue(Kind.RELEASE, {}, app_id="a1", dedupe_key=key)
+        other = queue.enqueue(
+            Kind.RELEASE,
+            {},
+            app_id="a1",
+            dedupe_key=dedupe_key(Kind.RELEASE, {"branch": "develop"}),
+        )
+
+        self.assertEqual(again.id, first.id)
+        self.assertNotEqual(other.id, first.id)
+        self.assertIsNone(dedupe_key(Kind.DEPLOY, {"branch": "master"}))
+
+    def test_a_real_release_does_not_join_a_live_dry_run(self):
+        from app.services.access.job_dispatcher import dedupe_key
+
+        queue = self.queue()
+        body = {"branch": "master", "level": "patch"}
+        shown = queue.enqueue(
+            Kind.RELEASE,
+            {},
+            app_id="a1",
+            dedupe_key=dedupe_key(Kind.RELEASE, {**body, "dry_run": True}),
+        )
+        real = queue.enqueue(
+            Kind.RELEASE,
+            {},
+            app_id="a1",
+            dedupe_key=dedupe_key(Kind.RELEASE, {**body, "dry_run": False}),
+        )
+        minor = queue.enqueue(
+            Kind.RELEASE,
+            {},
+            app_id="a1",
+            dedupe_key=dedupe_key(
+                Kind.RELEASE, {**body, "level": "minor", "dry_run": False}
+            ),
+        )
+
+        self.assertEqual(len({shown.id, real.id, minor.id}), 3)
+
     def test_the_worker_keeps_the_lock_fresh_while_a_job_runs(self):
         from unittest import mock
 
