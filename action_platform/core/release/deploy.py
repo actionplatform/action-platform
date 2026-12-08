@@ -16,6 +16,12 @@ from action_platform.core.config import Config
 from action_platform.core.context import Context, Deferred, DeployResult, Diagnosis
 from action_platform.core.exception import DeployError
 from action_platform.core.flow.local.repository import Repository
+from action_platform.core.observe import (
+    NoObserveSource,
+    Observation,
+    ObserveQuery,
+    signal_of,
+)
 from action_platform.core.release.tags import split_tag
 from action_platform.core.repo_view import RepoView
 from action_platform.core.targets import TargetSpec
@@ -226,6 +232,32 @@ class Deployer:
         ctx = self._context(stage=stage)
 
         return [t.diagnose(ctx) for t in self.targets(target, ctx.stage)]
+
+    def observe(
+        self,
+        signal: str,
+        query: ObserveQuery,
+        target: str | None = None,
+        stage: str | None = None,
+    ) -> list[Observation]:
+        """`signal` of every target serving `stage` that resolves a driver reading it; refused with NoObserveSource when none does."""
+        signal = signal_of(signal)
+        ctx = self._context(stage=stage)
+        found: list[Observation] = []
+
+        for t in self.runnable(target, ctx.stage or None):
+            driver = t.observer(ctx)
+
+            if driver is None or signal not in driver.signals:
+                continue
+
+            items = getattr(driver, signal)(query)
+            found.append(Observation(t.name, ctx.stage, signal, list(items)))
+
+        if not found:
+            raise NoObserveSource()
+
+        return found
 
     def destroy(self, target: str | None = None, stage: str | None = None) -> None:
         ctx = self._context(stage=stage)

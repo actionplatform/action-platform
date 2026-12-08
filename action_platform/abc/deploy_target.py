@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from action_platform.abc.observe_driver import ObserveDriver
     from action_platform.abc.target_operations import TargetOperations
     from action_platform.core.context import Check, Context, DeployResult, Diagnosis
     from action_platform.core.language_runtime import RuntimeVersion
@@ -78,4 +79,8 @@ class DeployTarget(ABC):
 
     def operations(self) -> "TargetOperations | None":
         """The steps a deployment strategy may ask of this target; None runs `recreate` only, through `deploy`."""
+        return None
+
+    def observer(self, ctx: "Context") -> "ObserveDriver | None":
+        """What reads this target's logs, traces and alerts in `ctx.stage`, resolved from what its deploy knows; None when nothing does."""
         return None

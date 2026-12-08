@@ -152,6 +152,7 @@ extend-immutable-calls = [
 "apps/api/app/core/db/database.py" = ["E402"]
 "apps/api/app/core/db/models/__init__.py" = ["F822"]
 "action_platform/abc/plugin.py" = ["B027"]
+"action_platform/abc/observe_driver.py" = ["B024"]
 "action_platform/abc/target_operations.py" = ["B024"]
 "action_platform/core/service_access/provider.py" = ["B027"]
 
