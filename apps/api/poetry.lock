@@ -2,7 +2,7 @@
 
 [[package]]
 name = "action-platform"
-version = "0.68.0"
+version = "0.74.0"
 description = "Your platform team, as a CLI."
 optional = false
 python-versions = ">=3.10.0"
@@ -329,18 +329,18 @@ dev = ["pytest (>=8)", "ruff (>=0.6)"]
 
 [[package]]
 name = "apx-aws-lambda"
-version = "3.0.0"
+version = "3.1.0"
 description = "AWS Lambda for Action Platform: the aws/lambda deploy target (SAM) with its overlay, and tools to read stacks and functions."
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "apx_aws_lambda-3.0.0-py3-none-any.whl", hash = "sha256:072c036a9dfbd424af306519243f63f6696b1da954948c495c3d7c564910582f"},
-    {file = "apx_aws_lambda-3.0.0.tar.gz", hash = "sha256:d0ae32ac60816af51e152dda6d67da4148659d2ab520d063d987559052395588"},
+    {file = "apx_aws_lambda-3.1.0-py3-none-any.whl", hash = "sha256:46d8d21a024998f50214e0091bd231cd29153eaf07fc7379ade98153a5e5372f"},
+    {file = "apx_aws_lambda-3.1.0.tar.gz", hash = "sha256:c2788febbed1e918fbb9b674197549a18693e1b0d0876933e28384e58ef7a875"},
 ]
 
 [package.dependencies]
-action-platform = ">=0.62.0"
+action-platform = ">=0.74.0"
 aws-sam-cli = ">=1.120"
 awscli = ">=1.34"
 
@@ -4922,4 +4922,4 @@ propcache = ">=0.2.1"
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "d3644b797e4282d54e50a02a02ab6029b08af0a200505d8f8e74cc4c44769355"
+content-hash = "97a19ae2368cd50056d0351ff6d5ac895ae1c4637dd0dae95e27ea4cc09bc3c3"
