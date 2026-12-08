@@ -9,6 +9,7 @@ from typer.core import TyperGroup
 from action_platform.cli import alias
 from action_platform.cli.commands import (
     access as access_cmd,
+    admin as admin_cmd,
     app as app_cmd,
     branch as branch_cmd,
     ci as ci_cmd,
@@ -58,13 +59,11 @@ ORDER = [
     "releases",
     "deployments",
     "diagnose",
-    "jobs",
     "scopes",
     "insights",
     "pipelines",
     "host",
     "access",
-    "connection",
     "plugin",
     "mcp",
 ]
@@ -147,7 +146,6 @@ app.command("destroy", hidden=True)(
 
 app.add_typer(deployments_cmd.app, name="deployments", rich_help_panel=OBSERVE)
 app.command("diagnose", rich_help_panel=OBSERVE)(deploy_cmd.diagnose)
-app.add_typer(jobs_cmd.app, name="jobs", rich_help_panel=OBSERVE)
 app.add_typer(scopes_cmd.app, name="scopes", rich_help_panel=OBSERVE)
 app.command("insights", rich_help_panel=OBSERVE)(insights_cmd.insights)
 
@@ -155,14 +153,22 @@ app.add_typer(pipelines_cmd.app, name="pipelines", rich_help_panel=HOST)
 app.add_typer(host_cmd.app, name="host", rich_help_panel=HOST)
 
 app.add_typer(access_cmd.app, name="access", rich_help_panel=ORGANIZATION)
-app.add_typer(connection_cmd.app, name="connection", rich_help_panel=ORGANIZATION)
 
 app.add_typer(plugin_cmd.app, name="plugin", rich_help_panel=EXTEND)
 app.command("mcp", rich_help_panel=EXTEND)(mcp_cmd.run)
 app.command("deploy-record", hidden=True)(
     alias.command("deploy-record", "deployments record", deploy_cmd.record)
 )
-app.command("logs", hidden=True)(alias.command("logs", "jobs logs", jobs_cmd.logs))
+app.add_typer(admin_cmd.app, name="admin", hidden=True)
+app.add_typer(alias.group("jobs", "admin jobs", jobs_cmd.app), name="jobs", hidden=True)
+app.add_typer(
+    alias.group("connection", "admin connection", connection_cmd.app),
+    name="connection",
+    hidden=True,
+)
+app.command("logs", hidden=True)(
+    alias.command("logs", "admin jobs logs", jobs_cmd.logs)
+)
 app.add_typer(alias.group("ci", "pipelines", ci_cmd.app), name="ci", hidden=True)
 app.add_typer(
     alias.group("github", "host settings", github_cmd.app), name="github", hidden=True

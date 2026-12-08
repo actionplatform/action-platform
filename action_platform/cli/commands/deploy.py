@@ -509,7 +509,7 @@ def _print_move(move: NameMove) -> None:
         console.print("dry run: run again with --migrate")
     elif move.job and move.status not in (None, "done"):
         console.print(
-            f"migration is {move.status}: action-platform jobs logs {move.job} --follow"
+            f"migration is {move.status}: action-platform admin jobs logs {move.job} --follow"
         )
     else:
         console.print("[green]migrated[/green]: the old resources are deleted")

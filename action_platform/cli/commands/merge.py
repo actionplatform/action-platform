@@ -51,7 +51,7 @@ def _report(number: int, answer: MergePreview | JobQueued | ApprovalHeld) -> Non
 
     if isinstance(answer, JobQueued):
         console.print(
-            f"merge of #{number} is {answer.status}: action-platform jobs logs {answer.job} --follow"
+            f"merge of #{number} is {answer.status}: action-platform admin jobs logs {answer.job} --follow"
         )
         return
 

@@ -12,9 +12,9 @@ PANELS = {
     "Project": ["init", "install", "cloud", "service", "app"],
     "Git-flow": ["issue", "branch", "push", "pr", "merge", "gitflow"],
     "Release & deploy": ["releases"],
-    "Observe": ["deployments", "diagnose", "jobs", "scopes", "insights"],
+    "Observe": ["deployments", "diagnose", "scopes", "insights"],
     "Code host & CI": ["pipelines", "host"],
-    "Organization": ["access", "connection"],
+    "Organization": ["access"],
     "Extend": ["plugin", "mcp"],
 }
 
@@ -58,7 +58,16 @@ def test_the_deprecated_commands_are_hidden_not_removed():
         (c.name or c.callback.__name__) for c in app.registered_commands if c.hidden
     } | {g.name for g in app.registered_groups if g.hidden}
 
-    assert {"ci", "release", "deploy", "github", "protection"} <= hidden
+    assert {
+        "ci",
+        "release",
+        "deploy",
+        "github",
+        "protection",
+        "jobs",
+        "connection",
+        "admin",
+    } <= hidden
     assert "pipelines" not in hidden
 
 
