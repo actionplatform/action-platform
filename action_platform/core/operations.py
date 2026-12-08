@@ -95,6 +95,7 @@ SPEC: dict[str, dict[str, str]] = {
         "cancel": WRITES,
         "retry": WRITES,
         "queue": READS,
+        "checks": READS,
     },
     "scopes": {
         "list": READS,
@@ -122,6 +123,12 @@ LEGACY_MCP: dict[str, tuple[str, ...]] = {
     "deployments_rollback": ("rollback",),
     "deployments_record": ("record_deployment",),
     "deployments_readiness": ("readiness",),
+    "pipelines_runs": ("ci_runs",),
+    "pipelines_get": ("ci_run", "get_ci_run"),
+    "pipelines_logs": ("ci_log", "get_ci_run_log"),
+    "pipelines_queue": ("ci_queue", "get_ci_queue"),
+    "pipelines_run": ("run_ci",),
+    "pipelines_checks": ("get_ci_checks",),
 }
 
 OPERATIONS: dict[str, Operation] = {

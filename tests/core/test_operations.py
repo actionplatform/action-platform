@@ -105,3 +105,13 @@ def test_the_releases_tools_keep_their_old_names():
     assert operation("releases", "notes").legacy_mcp == ("release_notes",)
     assert operation("releases", "readiness").legacy_mcp == ("release_readiness",)
     assert operation("releases", "get").legacy_mcp == ()
+
+
+def test_the_pipelines_tools_keep_their_old_names():
+    assert operation("pipelines", "runs").legacy_mcp == ("ci_runs",)
+    assert operation("pipelines", "get").legacy_mcp == ("ci_run", "get_ci_run")
+    assert operation("pipelines", "logs").legacy_mcp == ("ci_log", "get_ci_run_log")
+    assert operation("pipelines", "queue").legacy_mcp == ("ci_queue", "get_ci_queue")
+    assert operation("pipelines", "run").legacy_mcp == ("run_ci",)
+    assert operation("pipelines", "checks").legacy_mcp == ("get_ci_checks",)
+    assert operation("pipelines", "list").legacy_mcp == ()
