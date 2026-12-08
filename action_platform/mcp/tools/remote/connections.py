@@ -24,10 +24,10 @@ def register(mcp: Any, remote: Remote) -> None:
     def test_connection(
         plugin: PluginSlug, organization: OrgId = None
     ) -> schemas.ConnectionResult:
-        """Run a plugin connection's check now, as Test on its Connect card does (needs org.manage): the platform asks the plugin's service with the organization's options and identity and keeps the answer. `status` is connected, unauthorized, error or not_configured; `detail` is what the service answered and `facts` what the check reported (for AWS the role, the token subject and prefix tag; for Dokploy the URL). Secrets are never in it."""
+        """Internal: the platform resolves connections itself; prefer the resource tools (deployments_*, pipelines_*). Run a plugin connection's check now, as Test on its Connect card does (needs org.manage): the platform asks the plugin's service with the organization's options and identity and keeps the answer. `status` is connected, unauthorized, error or not_configured; `detail` is what the service answered and `facts` what the check reported (for AWS the role, the token subject and prefix tag; for Dokploy the URL). Secrets are never in it."""
         return remote.test_connection(plugin, organization)
 
     @tool(mcp, annotations=READ_ONLY)
     def connection_fix_prompt(plugin: PluginSlug, organization: OrgId = None) -> str:
-        """The Markdown brief that makes a plugin connection pass its check, from its last result: the plugin, the status, what the service answered and the facts the check reported (for AWS the role, the token subject and prefix tag, with the trust condition to add; for Dokploy the URL), the options it needs, the exact steps, then test_connection (or Test on its Connect card). Secrets are never in it. Same data as the Connect card; paste it into any agent terminal or follow it yourself."""
+        """Internal: the platform resolves connections itself; prefer the resource tools (deployments_*, pipelines_*). The Markdown brief that makes a plugin connection pass its check, from its last result: the plugin, the status, what the service answered and the facts the check reported (for AWS the role, the token subject and prefix tag, with the trust condition to add; for Dokploy the URL), the options it needs, the exact steps, then test_connection (or Test on its Connect card). Secrets are never in it. Same data as the Connect card; paste it into any agent terminal or follow it yourself."""
         return remote.connection_fix_prompt(plugin, organization)

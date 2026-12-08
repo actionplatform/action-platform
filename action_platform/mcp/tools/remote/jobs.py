@@ -24,7 +24,7 @@ def register(mcp: Any, remote: Remote) -> None:
     def job_status(
         id: OptionalJobId = None, job_id: OptionalJobId = None
     ) -> schemas.Job:
-        """Where a job stands: queued, running, done or failed, with its result or error once it finished. Pass the job as `id` or `job_id`."""
+        """Internal: prefer the resource tools (deployments_status, deployments_logs, releases_readiness). Where a job stands: queued, running, done or failed, with its result or error once it finished. Pass the job as `id` or `job_id`."""
         return remote.job(chosen(id, job_id))
 
     @tool(mcp, annotations=READ_ONLY)
@@ -39,7 +39,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = 0,
     ) -> schemas.JobLogs:
-        """What the worker wrote while running a job, from line `after` on. `finished` false means more may come: call again with after=next until it is true. Pass the job as `id` or `job_id`."""
+        """Internal: prefer the resource tools (deployments_logs, deployments_status). What the worker wrote while running a job, from line `after` on. `finished` false means more may come: call again with after=next until it is true. Pass the job as `id` or `job_id`."""
         return remote.job_logs(chosen(id, job_id), after=after)
 
 
