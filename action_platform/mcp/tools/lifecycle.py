@@ -126,6 +126,24 @@ def register(mcp: Any) -> None:
             "criticalities": list(CRITICALITIES),
         }
 
+    @tool(mcp, operation("scopes", "get"), annotations=READ_ONLY)
+    def scopes_get(
+        name: Annotated[str, Field(description="A scope name from scopes_list")],
+        project: ProjectDir = None,
+    ) -> schemas.ScopeSpecRow:
+        """One scope of this repository from `[[scopes]]` of platform.toml: its name, kind and criticality (test, low, medium, high, critical)."""
+        config = Config.from_toml(_root(project) / CONFIG_FILE)
+        found = next((s for s in config.scopes if s.name == name), None)
+
+        if found is None:
+            raise ActionPlatformError(f"no scope {name!r}: scopes_list shows them")
+
+        return {
+            "name": found.name,
+            "kind": found.kind,
+            "criticality": found.criticality,
+        }
+
     @tool(mcp, operation("deployments", "readiness"), annotations=READ_ONLY)
     def deployments_readiness(
         scope: Annotated[

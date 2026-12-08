@@ -180,10 +180,11 @@ An app has no scopes until someone creates them.
 
 ## Creating scopes
 
-Three ways, all producing the same name, kind and criticality (kind defaults to the [kind of the project type](#kinds), criticality to `low`):
+Four ways, all producing the same name, kind and criticality (kind defaults to the [kind of the project type](#kinds), criticality to `low`):
 
 - **Web**: the app's **Scopes** tab, **New scope**.
-- **MCP**: the `create_scope` tool on the hosted platform.
+- **CLI**: `action-platform scopes create <name>` on the hosted platform (a dry run unless `--yes`).
+- **MCP**: the `scopes_create` tool on the hosted platform.
 - **`platform.toml`**: `[[scopes]]` for a repository that deploys on its own (below).
 
 Editing a scope changes its kind and criticality, never its name; deleting it is refused while a deploy to it is running. Creating or deleting a scope and changing its criticality need `project.manage` (owner, admin, maintainer); changing its kind needs `app.release`.
@@ -211,13 +212,18 @@ POST   projects/{p}/apps/{a}/releases/{tag}/readiness    {stage?}: queue the che
 
 ```
 action-platform scopes                                    list the [[scopes]] of platform.toml
+action-platform scopes list --app orders                  list the platform's scopes of an app
+action-platform scopes get prod                           one scope as JSON
+action-platform scopes create staging --criticality medium --yes
+action-platform scopes update staging --criticality high --yes
+action-platform scopes delete staging --yes
 action-platform deploy --scope prod-eu --version 1.4.0
 action-platform readiness --scope prod-eu --version 1.4.0
 ```
 
-`scopes` only reads the manifest; the CLI does not create scopes. `--scope` is the same option as `--stage`.
+`scopes list` and `scopes get` read the manifest, or the platform's scopes with `--app`. `scopes create`, `update` and `delete` change the platform's scopes only, are a dry run unless `--yes`, and never edit `platform.toml`; the name of a scope cannot change. `--scope` is the same option as `--stage`.
 
-MCP, on a repository (reads `platform.toml`): `scopes_list`, `deployments_readiness`, `deployments_create`. On the hosted platform: `scopes_list`, `create_scope`, `update_scope`, `delete_scope`, `releases_readiness`, `recheck_readiness`, `deployments_create`.
+MCP, on a repository (reads `platform.toml`): `scopes_list`, `scopes_get`, `deployments_readiness`, `deployments_create`. On the hosted platform: `scopes_list`, `scopes_get`, `scopes_create`, `scopes_update`, `scopes_delete`, `releases_readiness`, `recheck_readiness`, `deployments_create`.
 
 `platform.toml` for a repository deploying on its own:
 

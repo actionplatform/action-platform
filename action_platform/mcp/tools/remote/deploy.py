@@ -6,13 +6,12 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
-from action_platform.core.exception import ActionPlatformError
 from action_platform.core.operations import operation, shown
 from action_platform.core.release.tags import normalize_tag
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import AppId, app_in_project, org_of
-from action_platform.remote import deployments as lookup
+from action_platform.remote import deployments as lookup, scopes as scope_lookup
 from action_platform.remote.client import Remote
 from action_platform.remote.link import previous_release
 
@@ -42,8 +41,17 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.scopes(project.id, app.id, org_of(project))
 
-    @tool(mcp, annotations=REACHES_OUT)
-    def update_scope(
+    @tool(mcp, operation("scopes", "get"), annotations=READ_ONLY)
+    def scopes_get(id: AppId, name: ScopeName) -> schemas.ScopeRow:
+        """One scope of the app: its name, kind and criticality (test, low, medium, high, critical)."""
+        project, app = app_in_project(remote, id)
+
+        return scope_lookup.find(
+            remote.scopes(project.id, app.id, org_of(project)).items, name
+        )
+
+    @tool(mcp, operation("scopes", "update"), annotations=REACHES_OUT)
+    def scopes_update(
         id: AppId,
         name: ScopeName,
         criticality: Criticality | None = None,
@@ -52,17 +60,9 @@ def register(mcp: Any, remote: Remote) -> None:
         """Change a scope's criticality or kind; what is not given stays. Changing the criticality needs project.manage, the kind alone app.release. Raising the criticality narrows what the scope takes (medium and above refuse candidates). Show the change and ask first. When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (list_approvals, decide_approval)."""
         project, app = app_in_project(remote, id)
         organization = org_of(project)
-        current = next(
-            (
-                s
-                for s in remote.scopes(project.id, app.id, organization).items
-                if s.name == name
-            ),
-            None,
+        current = scope_lookup.find(
+            remote.scopes(project.id, app.id, organization).items, name
         )
-
-        if current is None:
-            raise ActionPlatformError(f"no scope {name!r}: scopes_list shows them")
 
         return remote.update_scope(
             project.id,
@@ -76,8 +76,8 @@ def register(mcp: Any, remote: Remote) -> None:
             organization,
         )
 
-    @tool(mcp, annotations=DESTRUCTIVE)
-    def delete_scope(
+    @tool(mcp, operation("scopes", "delete"), annotations=DESTRUCTIVE)
+    def scopes_delete(
         id: AppId, name: ScopeName
     ) -> schemas.Scopes | schemas.ApprovalHeld:
         """Delete a scope, so deployments_create no longer accepts it; refused while a deploy to it is running. Needs project.manage. Ask first. When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (list_approvals, decide_approval)."""
@@ -132,8 +132,8 @@ def register(mcp: Any, remote: Remote) -> None:
             project.id, app.id, normalize_tag(tag), scope, org_of(project)
         )
 
-    @tool(mcp, annotations=REACHES_OUT)
-    def create_scope(
+    @tool(mcp, operation("scopes", "create"), annotations=REACHES_OUT)
+    def scopes_create(
         id: AppId,
         name: Annotated[
             str,
