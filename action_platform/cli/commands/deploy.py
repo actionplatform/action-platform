@@ -92,7 +92,7 @@ def queued(answer: JobQueued, action: str, server: str, app: str | None = None) 
 
     follow = ""
 
-    if action != "destroy":
+    if action in ("deploy", "rollback"):
         on_app = f" --app {app}" if app else ""
         follow = f": action-platform deployments logs --follow{on_app}"
 

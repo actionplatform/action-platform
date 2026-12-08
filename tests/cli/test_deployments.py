@@ -323,3 +323,16 @@ def test_wait_exits_non_zero_when_it_is_still_running_after_the_timeout(platform
 
     assert result.exit_code == 1
     assert "running  web 1.4.0" in result.stdout
+
+
+def test_a_queued_release_does_not_point_to_deployment_logs(monkeypatch):
+    console = Console(record=True, width=200)
+    monkeypatch.setattr(deploy_cmd, "console", console)
+
+    deploy_cmd.queued(
+        JobQueued(job="job-secret", poll="x", status="queued"), "release", "s"
+    )
+    text = console.export_text()
+
+    assert "deployments logs" not in text
+    assert "job-secret" not in text
