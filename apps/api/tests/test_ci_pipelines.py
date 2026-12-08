@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 from collections.abc import Iterator
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 from action_platform.abc.ci_runner import (
@@ -749,6 +749,17 @@ class LogTailTest(PipelinesCase):
         self.assertEqual(self.read(Sized(), before=-1).status_code, 400)
 
 
+class Waiting(FakeRunner):
+    def checks(self, ref: str) -> list[Check]:
+        started = datetime.now(timezone.utc) - timedelta(minutes=10)
+
+        return [
+            Check(name="build", status="queued", started_at=started),
+            Check(name="test", status="failure"),
+            Check(name="lint", status="success", started_at=started, duration_ms=5),
+        ]
+
+
 class Checking(FakeRunner):
     def checks(self, ref: str) -> list[Check]:
         self.calls.append(("checks", ref))
@@ -784,6 +795,16 @@ class ChecksTest(PipelinesCase):
             [("test", "failure", 9001, "12"), ("lint", "success", None, None)],
         )
         self.assertIn(("checks", "feature/x"), runner.calls)
+
+    def test_a_waiting_check_has_its_wait_and_the_problems_list_names_it(self):
+        self.as_viewer()
+        body = self.read(Waiting(), ref="feature/x").json()
+        waits = {c["name"]: c["elapsed_ms"] for c in body["checks"]}
+
+        self.assertGreaterEqual(waits["build"], 600_000)
+        self.assertIsNone(waits["test"])
+        self.assertIsNone(waits["lint"])
+        self.assertEqual(body["problems"], ["build queued for 10 min", "test failed"])
 
     def test_without_a_ref_it_is_the_default_branch(self):
         from app.core.db.models import App, RegistryEntry

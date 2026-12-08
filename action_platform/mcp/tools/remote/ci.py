@@ -132,7 +132,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> schemas.CiChecks:
-        """The checks of a branch, commit or pull request read live from the app's CI (GitHub Actions and the other checks of the commit): name, status, and the `run` and `job` to pass to get_ci_run_log (`job` is the node) when one failed."""
+        """The checks of a branch, commit or pull request read live from the app's CI (GitHub Actions and the other checks of the commit): name, status, `elapsed_ms` for a check still queued or running, and the `run` and `job` to pass to get_ci_run_log (`job` is the node) when one failed; `problems` names each check that is queued, running or failed, with how long it has waited when the CI gave a start time."""
         project, app = app_in_project(remote, id)
 
         return remote.ci_checks(project.id, app.id, ref, org_of(project))

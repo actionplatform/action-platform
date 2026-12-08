@@ -201,7 +201,7 @@ For an app on the platform the CLI is logged in to, the platform reads its CI wi
 
 ```bash
 action-platform ci pipelines <app> [--status failure] [--limit 20] [--job ci.yml]   # the app's runs, newest first
-action-platform ci checks <app> [--ref branch|sha|pr-number]                         # the checks of a ref, with the run and job of each
+action-platform ci checks <app> [--ref branch|sha|pr-number]                         # the checks of a ref, with the run and job of each, the wait of a queued or running check and a `problems` list of what is not green
 action-platform ci run-log <app> [number] [--job j] [--node id] [--start n]          # a run's log, the latest failed run's when no number; a GitHub Actions job by --node
 ```
 
