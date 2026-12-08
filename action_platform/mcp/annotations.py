@@ -52,7 +52,7 @@ DESTRUCTIVE = ToolAnnotations(
 
 
 def tool(mcp: Any, operation: Operation | None = None, **options: Any) -> Callable:
-    """`@tool(mcp, annotations=...)`: registers the function as an MCP tool whose platform errors — a refused permission, an unknown app, a git-flow violation — reach the model as the tool's error text instead of a bare `Error executing tool`. With an `operation` the tool takes its `<resource>_<verb>` name and its old names stay registered, marked deprecated, for one minor release."""
+    """`@tool(mcp, annotations=...)`: registers the function as an MCP tool whose platform errors — a refused permission, an unknown app, a git-flow violation — reach the model as the tool's error text instead of a bare `Error executing tool`. With an `operation` the tool takes its `<resource>_<verb>` name and its old names stay registered, marked deprecated."""
 
     def decorate(fn: Callable) -> Callable:
         @functools.wraps(fn)
@@ -80,4 +80,4 @@ def tool(mcp: Any, operation: Operation | None = None, **options: Any) -> Callab
 
 
 def deprecated(old: str, new: str, doc: str | None) -> str:
-    return f"Deprecated: `{old}` is now `{new}` and the old name goes away in the next minor release. {doc or ''}".strip()
+    return f"Deprecated: `{old}` is now `{new}`. {doc or ''}".strip()

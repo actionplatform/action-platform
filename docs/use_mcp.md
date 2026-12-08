@@ -58,7 +58,7 @@ Apps live in projects: `add_app` and `init_app` take a `project` (id or slug fro
 
 ## Tool names
 
-Tools that belong to a resource are named `<resource>_<verb>`, like the CLI's `action-platform <resource> <verb>`. A renamed tool keeps its old name registered as a deprecated alias for one minor release; the alias's description names the new tool.
+Tools that belong to a resource are named `<resource>_<verb>`, like the CLI's `action-platform <resource> <verb>`. A renamed tool keeps its old name registered as a deprecated alias; the alias's description names the new tool.
 
 | Deprecated | Use |
 |---|---|
