@@ -269,6 +269,34 @@ class QueueTest(TempCase):
         self.assertNotEqual(other.id, first.id)
         self.assertIsNone(dedupe_key(Kind.DEPLOY, {"branch": "master"}))
 
+    def test_a_real_release_does_not_join_a_live_dry_run(self):
+        from app.services.access.job_dispatcher import dedupe_key
+
+        queue = self.queue()
+        body = {"branch": "master", "level": "patch"}
+        shown = queue.enqueue(
+            Kind.RELEASE,
+            {},
+            app_id="a1",
+            dedupe_key=dedupe_key(Kind.RELEASE, {**body, "dry_run": True}),
+        )
+        real = queue.enqueue(
+            Kind.RELEASE,
+            {},
+            app_id="a1",
+            dedupe_key=dedupe_key(Kind.RELEASE, {**body, "dry_run": False}),
+        )
+        minor = queue.enqueue(
+            Kind.RELEASE,
+            {},
+            app_id="a1",
+            dedupe_key=dedupe_key(
+                Kind.RELEASE, {**body, "level": "minor", "dry_run": False}
+            ),
+        )
+
+        self.assertEqual(len({shown.id, real.id, minor.id}), 3)
+
     def test_the_worker_keeps_the_lock_fresh_while_a_job_runs(self):
         from unittest import mock
 
