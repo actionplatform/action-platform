@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from action_platform.abc.source_host import ListsPullRequests
+from action_platform.abc.source_host import ListsOpenPullRequests
 from action_platform.core.context import PullRequestRow
 from action_platform.core.exception import ActionPlatformError, ReleaseError
 from action_platform.core.flow import gitflow
@@ -44,11 +44,11 @@ def refusal(stable: str, rows: Sequence[PullRequestRow]) -> str:
 
 def guard(host: object, repo: str | None, stable: str, own: str | None) -> None:
     """Refuse a release on `stable` while another promotion into it is open; a host that does not list pull requests, or fails to, is not checked."""
-    if not repo or not isinstance(host, ListsPullRequests):
+    if not repo or not isinstance(host, ListsOpenPullRequests):
         return
 
     try:
-        rows = host.pull_requests(repo)
+        rows = host.open_pull_requests(repo, stable)
     except (ActionPlatformError, OSError) as e:
         logger.warning("open promotions into %s not checked: %s", stable, e)
         return

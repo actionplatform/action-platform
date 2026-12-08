@@ -495,7 +495,7 @@ class OpenPromotionTest(ReleaseCase):
 
     def test_an_open_promotion_into_main_refuses_before_anything_is_written(self):
         rows = [self.promotion("release/promote-0.3.0")]
-        self.host.pull_requests = lambda repo, since=None: rows
+        self.host.open_pull_requests = lambda repo, base: rows
 
         with self.assertRaisesRegex(ReleaseError, "#1285 release/promote-0.3.0"):
             self.release("patch")
@@ -505,6 +505,6 @@ class OpenPromotionTest(ReleaseCase):
 
     def test_a_merged_promotion_does_not_refuse(self):
         rows = [self.promotion("release/promote-0.3.0", state="merged")]
-        self.host.pull_requests = lambda repo, since=None: rows
+        self.host.open_pull_requests = lambda repo, base: rows
 
         self.assertEqual(self.release("patch").next_version, "0.3.2")

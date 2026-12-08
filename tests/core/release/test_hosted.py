@@ -437,8 +437,11 @@ class ListingHost(Host):
     def __init__(self, rows, **kwargs) -> None:
         super().__init__(**kwargs)
         self.rows = rows
+        self.asked: list[str] = []
 
-    def pull_requests(self, repo, since=None):
+    def open_pull_requests(self, repo, base):
+        self.asked.append(base)
+
         return self.rows
 
 
@@ -448,6 +451,8 @@ class OpenPromotionTest(HostReleaserTest):
 
         with self.assertRaisesRegex(ReleaseError, "#1285 release/promote-0.91.2"):
             self.releaser(host).plan("patch")
+
+        self.assertEqual(host.asked, ["main"])
 
     def test_develop_and_hotfix_heads_count_as_promotions(self):
         host = ListingHost([pr(3, "develop"), pr(4, "hotfix/9")])
