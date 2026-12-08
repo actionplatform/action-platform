@@ -604,7 +604,7 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         ("a1", "prod", True, None),
         {"reason": None},
     ),
-    ("list_scopes", {"id": "a1"}, "scopes", ("p1", "d1", None), {}),
+    ("scopes_list", {"id": "a1"}, "scopes", ("p1", "d1", None), {}),
     (
         "create_scope",
         {"id": "a1", "name": "staging"},
@@ -1172,7 +1172,7 @@ class RemoteToolsTest(TempCase):
                 self.server.call_tool("update_scope", {"id": "a1", "name": "nope"})
             )
 
-        self.assertIn("list_scopes", str(caught.exception))
+        self.assertIn("scopes_list", str(caught.exception))
 
     def test_release_readiness_keeps_the_scope_asked_for(self):
         self.fake.readiness_rows = [
@@ -1554,7 +1554,7 @@ CONCERNS = {
         "commit_changes",
     },
     "deploy": {
-        "list_scopes",
+        "scopes_list",
         "create_scope",
         "update_scope",
         "delete_scope",
@@ -1805,7 +1805,7 @@ class RemoteToolsOverTheWireTest(TempCase):
         )
         self.assertEqual(self.sent[-1][3], "o2")
 
-        self.call("list_scopes", {"id": "a1"})
+        self.call("scopes_list", {"id": "a1"})
         self.assertEqual(
             self.sent[-1][1], "https://p.example/api/v1/projects/p1/apps/d1/scopes"
         )

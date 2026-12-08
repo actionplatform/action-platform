@@ -12,6 +12,7 @@ from action_platform.core.config import Config
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.facade import ActionPlatform
 from action_platform.core.files import CONFIG_FILE
+from action_platform.core.operations import operation
 from action_platform.core.scopes import CRITICALITIES, KINDS
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
@@ -111,8 +112,8 @@ def register(mcp: Any) -> None:
             "pull_request": ctx.pull_request or None,
         }
 
-    @tool(mcp, annotations=READ_ONLY)
-    def list_scopes(project: ProjectDir = None) -> schemas.ScopeSpecs:
+    @tool(mcp, operation("scopes", "list"), annotations=READ_ONLY)
+    def scopes_list(project: ProjectDir = None) -> schemas.ScopeSpecs:
         """Where this repository's releases are deployed: `[[scopes]]` of platform.toml, each with its kind and criticality (test, low, medium, high, critical). Criticality decides what a scope takes: test and low take candidates, stable and hotfix releases; medium and above take stable and hotfix only. No scopes, no deploy."""
         config = Config.from_toml(_root(project) / CONFIG_FILE)
 
@@ -130,7 +131,7 @@ def register(mcp: Any) -> None:
         scope: Annotated[
             str | None,
             Field(
-                description="A scope from list_scopes; default comes from the branch (main/master → prod)"
+                description="A scope from scopes_list; default comes from the branch (main/master → prod)"
             ),
         ] = None,
         version: Annotated[

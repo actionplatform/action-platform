@@ -7,6 +7,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field
 
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.operations import operation
 from action_platform.core.release.tags import normalize_tag
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
@@ -16,7 +17,7 @@ from action_platform.remote.link import previous_release
 
 Criticality = Literal["test", "low", "medium", "high", "critical"]
 ScopeKind = Literal["web", "job", "worker", "static", "library"]
-ScopeName = Annotated[str, Field(description="A scope name from list_scopes")]
+ScopeName = Annotated[str, Field(description="A scope name from scopes_list")]
 Tag = Annotated[
     str,
     Field(
@@ -26,8 +27,8 @@ Tag = Annotated[
 
 
 def register(mcp: Any, remote: Remote) -> None:
-    @tool(mcp, annotations=READ_ONLY)
-    def list_scopes(id: AppId) -> schemas.Scopes:
+    @tool(mcp, operation("scopes", "list"), annotations=READ_ONLY)
+    def scopes_list(id: AppId) -> schemas.Scopes:
         """Where the app's releases are deployed: each scope with its kind and its criticality (test, low, medium, high, critical). Criticality decides what a scope takes: test and low take candidates, stable and hotfix releases; medium and above take stable and hotfix only. A deploy always names a scope; an app without scopes does not deploy."""
         project, app = app_in_project(remote, id)
 
@@ -53,7 +54,7 @@ def register(mcp: Any, remote: Remote) -> None:
         )
 
         if current is None:
-            raise ActionPlatformError(f"no scope {name!r}: list_scopes shows them")
+            raise ActionPlatformError(f"no scope {name!r}: scopes_list shows them")
 
         return remote.update_scope(
             project.id,
@@ -153,7 +154,7 @@ def register(mcp: Any, remote: Remote) -> None:
         stage: Annotated[
             str | None,
             Field(
-                description="The scope to deploy to (list_scopes); default from the branch: prod on main, dev elsewhere"
+                description="The scope to deploy to (scopes_list); default from the branch: prod on main, dev elsewhere"
             ),
         ] = None,
         dry_run: Annotated[bool, Field(description="true runs preflight only")] = True,
@@ -190,7 +191,7 @@ def register(mcp: Any, remote: Remote) -> None:
             Field(description="The deploy target to roll back, from list_deployments"),
         ],
         stage: Annotated[
-            str, Field(description="The scope to roll back in (list_scopes)")
+            str, Field(description="The scope to roll back in (scopes_list)")
         ],
         version: Annotated[
             Tag | None,

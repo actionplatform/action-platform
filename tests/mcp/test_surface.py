@@ -45,3 +45,33 @@ class SurfaceTest(unittest.TestCase):
 
             self.assertIn("Git-flow always", text)
             self.assertIn("only through these tools", text)
+
+
+@unittest.skipUnless(HAS_MCP, "mcp is not installed")
+class OperationNamesTest(unittest.TestCase):
+    def setUp(self):
+        self.original = Remote.from_credentials
+        Remote.from_credentials = classmethod(lambda cls, s=None: Remote.__new__(cls))
+
+    def tearDown(self):
+        Remote.from_credentials = self.original
+
+    def test_a_resource_tool_is_a_declared_operation_or_a_marked_old_name(self):
+        from action_platform.core.operations import OPERATIONS, RESOURCES
+
+        old = {n for op in OPERATIONS.values() for n in op.legacy_mcp}
+
+        for remote in (None, ""):
+            for t in asyncio.run(server.build(remote).list_tools()):
+                resource = t.name.split("_", 1)[0]
+
+                with self.subTest(remote=remote, tool=t.name):
+                    if t.name in old:
+                        self.assertTrue(t.description.startswith("Deprecated:"))
+                    elif resource in RESOURCES:
+                        self.assertIn(t.name, OPERATIONS)
+
+    def test_an_old_name_still_answers_next_to_the_new_one(self):
+        names = {t.name for t in asyncio.run(server.build(None).list_tools())}
+
+        self.assertLessEqual({"scopes_list", "list_scopes"}, names)

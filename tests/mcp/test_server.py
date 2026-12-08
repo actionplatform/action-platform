@@ -39,6 +39,7 @@ class ToolSurfaceTest(McpCase):
                 "propose_pull_request",
                 "open_pull_request",
                 "push_branch",
+                "scopes_list",
                 "list_scopes",
                 "readiness",
                 "job_logs",
@@ -114,7 +115,7 @@ class ToolSurfaceTest(McpCase):
         self.assertTrue(tools["gitflow_rules"].annotations.read_only_hint)
         self.assertFalse(tools["install_platform"].annotations.open_world_hint)
         self.assertFalse(tools["install_hooks"].annotations.destructive_hint)
-        self.assertTrue(tools["list_scopes"].annotations.read_only_hint)
+        self.assertTrue(tools["scopes_list"].annotations.read_only_hint)
         self.assertTrue(tools["readiness"].annotations.read_only_hint)
         self.assertTrue(tools["job_logs"].annotations.read_only_hint)
         self.assertTrue(tools["record_deployment"].annotations.open_world_hint)
@@ -162,7 +163,7 @@ class ReadOnlyToolsTest(McpCase):
         self.assertEqual(data["type"], "web")
         self.assertEqual(data["github_owner"], "acme")
 
-    def test_list_scopes_reads_platform_toml(self):
+    def test_scopes_list_reads_platform_toml(self):
         project = self.tmp_path / "p"
         project.mkdir()
         (project / "platform.toml").write_text(
@@ -171,7 +172,7 @@ class ReadOnlyToolsTest(McpCase):
             encoding="utf-8",
         )
 
-        data = self.call("list_scopes", project=str(project))
+        data = self.call("scopes_list", project=str(project))
 
         self.assertEqual(
             data["items"],

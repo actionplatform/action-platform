@@ -218,11 +218,11 @@ def register_remote(mcp: Any) -> None:
         return (
             "Deploy an app on the hosted platform.\n\n"
             f"App: {app or 'current_context or list_apps'}. "
-            f"Scope: {stage or 'ask — list_scopes shows them'}. "
+            f"Scope: {stage or 'ask — scopes_list shows them'}. "
             f"Release: {version or 'the one the user names, else the latest in app_releases'}.\n\n"
             "1. Call app_info; without a deploy target offer set_cloud (then "
             "commit_changes on a branch and a pull request) and stop.\n"
-            "2. Call list_scopes; the scope must exist and its criticality must "
+            "2. Call scopes_list; the scope must exist and its criticality must "
             "take the release (medium and above refuse candidates).\n"
             "3. Call release_readiness for the release and the scope. blocked: relay "
             "each failing check with its fix and stop. No row: recheck_readiness, "
