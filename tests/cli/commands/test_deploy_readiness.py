@@ -32,7 +32,7 @@ class ReadinessPrintsChecksVerbatimTest(TempCase):
 
     def test_a_fix_keeps_its_table_name(self):
         with self.assertRaises(typer.Exit):
-            deploy.readiness(target=None, stage="prod", version=None)
+            deploy.readiness(app=None, target=None, stage="prod", version=None)
 
         out = self.console.export_text()
         self.assertIn("fix: declare a target under [deploy] in platform.toml", out)
