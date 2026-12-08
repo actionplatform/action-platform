@@ -133,7 +133,7 @@ class SkipGateTest(TempCase):
         self.patch(client, "_request", fake_request)
         remote = client.Remote("https://p.example", "tok")
         app = type("App", (), {"id": "r1"})()
-        self.patch(deploy, "linked", lambda path: Link(remote, app, "main"))
+        self.patch(deploy, "resolve", lambda path, ref: Link(remote, app, "main"))
 
     def run_deploy(self, **options):
         deploy.run(
@@ -141,6 +141,7 @@ class SkipGateTest(TempCase):
             stage="prod",
             dry_run=True,
             version="1.2.0",
+            app=None,
             **options,
         )
 
