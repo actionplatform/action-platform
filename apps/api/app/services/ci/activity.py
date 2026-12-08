@@ -8,6 +8,7 @@ from typing import TypeVar
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.exception import ActionPlatformError
 from app.core.db.models import App, CiHost, Project
+from app.core.errors import Invalid, NotFound
 from app.repositories.projects import ProjectsRepository
 from app.schemas import ci as schemas
 from app.services.ci.pipelines import Pipelines
@@ -77,6 +78,22 @@ class CiActivity:
         return schemas.CiActivity(
             hosts=[self.host(organization_id, h, reach) for h in hosts]
         )
+
+    def of_app(
+        self, organization_id: str, app: App, reach: Reach
+    ) -> schemas.CiHostActivity:
+        """The queue and executors of the CI server `app` is linked to."""
+        if not app.ci_host_id:
+            raise Invalid(
+                "the app's CI has no queue or executors to read: link it to a CI server first"
+            )
+
+        host = self.pipelines.ci.directory.ci_host(organization_id, app.ci_host_id)
+
+        if host is None:
+            raise NotFound("the app's CI host is gone; connect it again")
+
+        return self.host(organization_id, host, reach)
 
     def host(
         self, organization_id: str, host: CiHost, reach: Reach
