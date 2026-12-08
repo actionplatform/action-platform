@@ -98,6 +98,7 @@ class DeployAppTest(TempCase):
             version="0.96.0",
             reason=None,
             app=app,
+            skip_gate=None,
         )
 
         return self.calls[-1]

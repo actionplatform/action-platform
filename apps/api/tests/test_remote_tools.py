@@ -1507,7 +1507,9 @@ class RollbackToolTest(AppToolsCase):
 
         asked: list = []
 
-        def deploy(tool, target=None, dry_run=False, stage=None, version=None):
+        def deploy(
+            tool, target=None, dry_run=False, stage=None, version=None, skip_gates=()
+        ):
             asked.append((target, stage, dry_run, version))
 
             return [DeployResult(True, target, "1.2.3", stage=stage)]

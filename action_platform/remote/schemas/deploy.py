@@ -13,6 +13,7 @@ class DeployResult(BaseModel):
     version: str
     url: str | None = None
     error: str | None = None
+    failure: str | None = None
 
 
 class RolledBack(BaseModel):

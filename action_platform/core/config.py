@@ -171,6 +171,7 @@ class Config:
                 spec.job if spec.server else spec.workflow,
                 str(spec.options.get("registry") or ""),
                 version_parameter=spec.version_parameter if spec.server else "",
+                gates=spec.gates,
             )
             for spec in self.targets
             if spec.dispatched and (keep is None or keep(spec))

@@ -163,6 +163,92 @@ class ForceTest(DeployGateCase):
         )
 
 
+class SkipGateTest(DeployGateCase):
+    def setUp(self):
+        super().setUp()
+        self.stored("prod", [Check("aws.permissions", True, "ok")])
+
+    def test_skipping_a_gate_needs_project_manage(self):
+        for role in ROLES:
+            with self.subTest(role=role):
+                self.clear_deploys()
+                self.as_role(role)
+                res = self.deploy(skip_gates=["integration"], reason="partner API down")
+
+                self.assertEqual(
+                    res.status_code, self.expected(role, MANAGERS, 202), res.text
+                )
+
+        self.as_role("deployer")
+        res = self.deploy(skip_gates=["integration"], reason="partner API down")
+
+        self.assertIn("skipping a gate", res.text)
+        self.assertIn("project.manage", res.text)
+
+    def test_skipping_a_gate_names_its_reason(self):
+        self.as_role("maintainer")
+
+        for reason in (None, "", "   "):
+            with self.subTest(reason=reason):
+                res = self.deploy(skip_gates=["integration"], reason=reason)
+
+                self.assertEqual(res.status_code, 400, res.text)
+                self.assertIn("reason", res.json()["detail"])
+
+    def test_the_skipped_gates_and_the_reason_are_kept_on_the_job_and_the_deployment(
+        self,
+    ):
+        from app.core.db.models import App
+        from app.repositories.configuration.config_store import ConfigStore
+        from app.services.deployments.records import DeploymentRecords
+
+        self.as_role("maintainer")
+        res = self.deploy(skip_gates=["integration"], reason="  partner API down  ")
+
+        self.assertEqual(res.status_code, 202, res.text)
+
+        job = self.client.get(
+            f"/api/v1/jobs/{res.json()['job']}", headers=self.h()
+        ).json()
+
+        self.assertEqual(job["force_reason"], "partner API down")
+        self.assertEqual(job["skipped_gates"], ["integration"])
+
+        configs = ConfigStore(self.app.state.db)
+        configs.set(
+            self.registry_id,
+            {
+                "project": {"name": "demo"},
+                "deploy": {"targets": [{"name": "lambda", "kind": "aws/lambda"}]},
+            },
+        )
+
+        with self.app.state.db.session() as s:
+            DeploymentRecords(
+                s,
+                self.app.state.sealer,
+                force_reason="partner API down",
+                skipped_gates=["integration"],
+            ).record_start(
+                s.get(App, "a1"),
+                configs.config_of(self.registry_id),
+                "prod",
+                "1.2.3",
+                res.json()["job"],
+                "Ana",
+                datetime.now(timezone.utc),
+            )
+
+        rows = self.client.get(
+            "/api/v1/projects/p1/apps/a1/deployments", headers=self.h()
+        ).json()["deployments"]
+
+        self.assertEqual(
+            [(r["force_reason"], r["skipped_gates"]) for r in rows],
+            [("partner API down", ["integration"])],
+        )
+
+
 class GuardedScopeTest(DeployGateCase):
     def critical(self) -> None:
         from app.core.db.models import Scope

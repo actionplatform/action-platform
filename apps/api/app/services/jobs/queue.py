@@ -580,7 +580,10 @@ class JobQueue:
             "stage": body.get("stage"),
             "dry_run": body.get("dry_run"),
             "version": body.get("version"),
-            "force_reason": (body.get("reason") or None) if body.get("force") else None,
+            "force_reason": (body.get("reason") or None)
+            if body.get("force") or body.get("skip_gates")
+            else None,
+            "skipped_gates": body.get("skip_gates") or None,
             "started_at": job.locked_at,
             "user_id": payload.get("user_id") or payload.get("by"),
             "result": _result(job.result),

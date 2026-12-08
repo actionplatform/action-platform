@@ -485,7 +485,13 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         ("a1", "minor", True, None, "api"),
         {},
     ),
-    ("deploy", {"id": "a1"}, "deploy", ("a1", None, True, None), {"reason": None}),
+    (
+        "deploy",
+        {"id": "a1"},
+        "deploy",
+        ("a1", None, True, None),
+        {"reason": None, "skip_gates": ()},
+    ),
     ("diagnose", {"id": "a1"}, "diagnose", ("a1", None), {}),
     (
         "rollback",
@@ -607,14 +613,14 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         {"id": "a1", "stage": "prod", "dry_run": False, "background": True},
         "deploy_later",
         ("a1", "prod", None),
-        {"reason": None},
+        {"reason": None, "skip_gates": ()},
     ),
     (
         "deploy",
         {"id": "a1", "stage": "prod", "background": True},
         "deploy",
         ("a1", "prod", True, None),
-        {"reason": None},
+        {"reason": None, "skip_gates": ()},
     ),
     ("list_scopes", {"id": "a1"}, "scopes", ("p1", "d1", None), {}),
     (

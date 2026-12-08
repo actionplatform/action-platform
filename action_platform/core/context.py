@@ -217,6 +217,7 @@ class DeployResult:
     error: str | None = None
     stage: str | None = None
     verified: bool | None = None
+    failure: str | None = None
 
 
 CHECK_LEVELS = ("static", "target", "plan", "proof")
@@ -315,6 +316,7 @@ class Context:
     files: RepoView | None = None
     steps: list[str] = field(default_factory=list)
     pull_request: str = ""
+    skip_gates: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         root = self.__dict__.get("_repo_root")

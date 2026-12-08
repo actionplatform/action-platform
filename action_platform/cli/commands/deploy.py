@@ -58,6 +58,11 @@ REASON = typer.Option(
     "--reason",
     help="Why it ships now; on a linked project the platform's approvers read it, and a hotfix during a freeze needs one",
 )
+SKIP_GATE = typer.Option(
+    None,
+    "--skip-gate",
+    help="Skip a gate of the target's workflow (a name from gates in its [[deploy.targets]]); needs --reason, and on the platform project.manage",
+)
 SYNC = typer.Option(
     False,
     "--sync",
@@ -92,6 +97,10 @@ def _handed(answer: list[DeployResult] | JobQueued, action: str, server: str) ->
 
     for r in answer:
         mark = "ok" if r.ok else "[red]failed[/red]"
+
+        if not r.ok and r.failure:
+            mark += f" ({r.failure})"
+
         console.print(
             f"[bold]{escape(r.target)}[/bold] {mark} {escape(r.version)}"
             + (f" {escape(r.url)}" if r.url else "")
@@ -114,19 +123,31 @@ def run(
     ),
     reason: str | None = REASON,
     app: str | None = ON_APP,
+    skip_gate: list[str] | None = SKIP_GATE,
 ) -> None:
     """Ship a release to the [deploy] target in platform.toml — a tag, never a working tree. On a project linked to the platform you are logged in to, or with --app, the platform ships it, with its freezes and approval policies."""
+    gates = tuple(skip_gate or ())
+
+    if gates and not (reason or "").strip():
+        raise DeployError("--skip-gate needs --reason: why the gate is skipped")
+
     link = resolve(Path.cwd(), app)
 
     if link:
         _handed(
-            link.deploy(stage, dry_run, version, target, reason), "deploy", link.server
+            link.deploy(stage, dry_run, version, target, reason, gates),
+            "deploy",
+            link.server,
         )
         return
 
     try:
         results = _tool().deploy(
-            target=target, dry_run=dry_run, stage=stage, version=version
+            target=target,
+            dry_run=dry_run,
+            stage=stage,
+            version=version,
+            skip_gates=gates,
         )
     except CIServerMissing as e:
         raise _here(e) from e

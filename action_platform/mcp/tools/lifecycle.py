@@ -9,7 +9,7 @@ from pydantic import Field
 
 from action_platform.bootstrap import project as bootstrap_project
 from action_platform.core.config import Config
-from action_platform.core.exception import ActionPlatformError
+from action_platform.core.exception import ActionPlatformError, DeployError
 from action_platform.core.facade import ActionPlatform
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.scopes import CRITICALITIES, KINDS
@@ -230,6 +230,12 @@ def register(mcp: Any) -> None:
             ),
         ] = None,
         reason: Reason = None,
+        skip_gates: Annotated[
+            list[str] | None,
+            Field(
+                description="Gates of the target's workflow to skip (names from `gates` in its [[deploy.targets]]), sent as the skip_gates input; needs a reason, and on the platform project.manage"
+            ),
+        ] = None,
     ) -> list[schemas.DeployResult] | schemas.JobQueued:
         """Ship a release to the [deploy] target of platform.toml.
 
@@ -246,12 +252,19 @@ def register(mcp: Any) -> None:
         refuses. Nothing runs on this machine then; unlinked projects deploy
         here, with no platform rules.
         """
+        gates = tuple(skip_gates or ())
+
+        if gates and not (reason or "").strip():
+            raise DeployError("skip_gates needs a reason: why the gate is skipped")
+
         link = linked(_root(project))
 
         if link:
-            return link.deploy(stage, dry_run, version, reason=reason)
+            return link.deploy(stage, dry_run, version, reason=reason, skip_gates=gates)
 
-        results = _tool(project).deploy(stage=stage, dry_run=dry_run, version=version)
+        results = _tool(project).deploy(
+            stage=stage, dry_run=dry_run, version=version, skip_gates=gates
+        )
 
         return [
             {
