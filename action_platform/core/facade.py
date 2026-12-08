@@ -138,9 +138,14 @@ class ActionPlatform:
         dry_run: bool = False,
         stage: str | None = None,
         version: str | None = None,
+        skip_gates: tuple[str, ...] = (),
     ) -> list[DeployResult]:
         results = self.deployer.deploy(
-            target, dry_run=dry_run, stage=stage, version=version
+            target,
+            dry_run=dry_run,
+            stage=stage,
+            version=version,
+            skip_gates=skip_gates,
         )
 
         if not dry_run:

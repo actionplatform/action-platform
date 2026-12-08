@@ -156,9 +156,11 @@ class Deployer:
         dry_run: bool = False,
         stage: str | None = None,
         version: str | None = None,
+        skip_gates: tuple[str, ...] = (),
     ) -> list[DeployResult]:
         ctx = self._context(dry_run=dry_run, stage=stage)
         ctx.criticality = self.config.scope(ctx.stage).criticality
+        ctx.skip_gates = tuple(skip_gates)
         tag, shipped = self.release_tag(version)
         ctx.current_version = ctx.next_version = shipped
         ctx.tag = tag
@@ -177,6 +179,15 @@ class Deployer:
                     shipped,
                     tag,
                 )
+                undeclared = [
+                    g for g in ctx.skip_gates if g not in getattr(t, "gates", ())
+                ]
+
+                if undeclared:
+                    raise DeployError(
+                        f"{t.name} has no gate {', '.join(undeclared)}: declare it in gates of [[deploy.targets]], or deploy another --target"
+                    )
+
                 explaining(ctx, partial(t.preflight, ctx))
 
                 if dry_run:

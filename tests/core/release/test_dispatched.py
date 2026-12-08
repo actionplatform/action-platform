@@ -1,8 +1,13 @@
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 
-from action_platform.abc.ci_runner import CIRunner
+import pytest
+
+from action_platform.abc.ci_runner import CIRunner, Stage
 from action_platform.core.config import Config
 from action_platform.core.context import Context, Run, RunRef
+from action_platform.core.exception import DeployError
+from action_platform.core.release.deploy import Deployer
 from action_platform.providers.deploy.dispatched import DispatchedTarget
 from action_platform.providers.deploy.pypi import DeployPypi
 
@@ -526,3 +531,112 @@ def test_a_shutdown_suspends_the_follow_and_leaves_the_run_in_the_journal(tmp_pa
         target.deploy(context(tmp_path))
 
     assert journal.runs["lambda-prod"]["number"] == 31
+
+
+class StagedRunner(FakeRunner):
+    def __init__(self, statuses, stages):
+        super().__init__(statuses)
+        self.jobs = stages
+
+    def stages(self, job, number):
+        return [
+            Stage(id=str(i), name=n, status=s) for i, (n, s) in enumerate(self.jobs)
+        ]
+
+
+def gated(runner):
+    return DispatchedTarget(
+        DeployPypi(package="my-lib"), runner, "publish.yml", gates=("integration",)
+    )
+
+
+def test_skipped_gates_reach_the_workflow_as_an_input(tmp_path, monkeypatch):
+    monkeypatch.setattr("action_platform.providers.deploy.dispatched.POLL_SECONDS", 0)
+    runner = FakeRunner(["failure"])
+    ctx = context(tmp_path)
+    ctx.skip_gates = ("integration",)
+
+    gated(runner).deploy(ctx)
+
+    assert runner.started[0][2] == {
+        "version": "1.2.0",
+        "registry": "pypi",
+        "skip_gates": "integration",
+    }
+
+
+def test_a_failed_gate_is_reported_apart_from_the_package(tmp_path, monkeypatch):
+    monkeypatch.setattr("action_platform.providers.deploy.dispatched.POLL_SECONDS", 0)
+    runner = StagedRunner(
+        ["failure"],
+        [
+            ("Run Tests / test", "success"),
+            ("integration / Issue a real document", "failure"),
+            ("Deploy to PyPI", "aborted"),
+        ],
+    )
+
+    result = gated(runner).deploy(context(tmp_path))
+
+    assert not result.ok
+    assert result.failure == "gate"
+    assert "gate integration / Issue a real document failed" in result.error
+    assert "not the package" in result.error
+
+
+def test_a_failed_package_job_is_a_package_failure(tmp_path, monkeypatch):
+    monkeypatch.setattr("action_platform.providers.deploy.dispatched.POLL_SECONDS", 0)
+    runner = StagedRunner(
+        ["failure"],
+        [("integration", "success"), ("Deploy to PyPI", "failure")],
+    )
+
+    result = gated(runner).deploy(context(tmp_path))
+
+    assert result.failure == "package"
+    assert "Deploy to PyPI failed" in result.error
+
+
+def test_config_hands_a_target_its_gates():
+    config = Config.from_dict(
+        {
+            "project": {"name": "lib"},
+            "source_host": {"kind": "github", "repo": "o/r"},
+            "deploy": {
+                "targets": [
+                    {
+                        "name": "pypi",
+                        "kind": "pypi",
+                        "run_by": "github_actions",
+                        "workflow": "publish.yml",
+                        "package": "lib",
+                        "gates": ["integration"],
+                    }
+                ]
+            },
+        }
+    )
+
+    assert config.dispatched()[0].gates == ("integration",)
+
+
+def test_a_deploy_refuses_to_skip_a_gate_the_target_does_not_declare(
+    tmp_path, monkeypatch
+):
+    config = Config.from_dict(
+        {
+            "project": {"name": "lib"},
+            "scopes": [{"name": "prod", "criticality": "high"}],
+        }
+    )
+    deployer = Deployer(config, tmp_path)
+    target = gated(FakeRunner(["success"]))
+    monkeypatch.setattr(deployer, "_context", lambda **_: context(tmp_path))
+    monkeypatch.setattr(deployer, "release_tag", lambda version: ("v1.2.0", "1.2.0"))
+    monkeypatch.setattr(deployer, "targets", lambda name, stage: [target])
+    monkeypatch.setattr(deployer, "at_release", lambda tag: nullcontext())
+
+    with pytest.raises(DeployError, match="pypi has no gate smoke"):
+        deployer.deploy(dry_run=True, skip_gates=("smoke",))
+
+    assert deployer.deploy(dry_run=True, skip_gates=("integration",))[0].ok

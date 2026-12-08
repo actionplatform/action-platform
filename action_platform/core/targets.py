@@ -24,6 +24,10 @@ the tag it built or, with `version_parameter`, by a build parameter; its scope
 comes from `stage_parameter`, else the target's only stage. A dispatched workflow receives the
 registry the kind pairs with the scope's criticality — a `test` scope publishes
 to TestPyPI or the npm `next` tag — unless the target fixes one with `registry`.
+`gates` names jobs of that workflow that check against an outside service (a
+smoke test on a partner's API): a deploy may skip them with a reason, sent to
+the workflow as the `skip_gates` input, and a failed run says whether a gate or
+the package failed.
 """
 
 from __future__ import annotations
@@ -94,6 +98,16 @@ class TargetSpec:
     @property
     def workflow(self) -> str:
         return str(self.options.get("workflow") or "")
+
+    @property
+    def gates(self) -> tuple[str, ...]:
+        """The jobs of the dispatched workflow that check against something outside the package, which a deploy may skip."""
+        found = self.options.get("gates") or ()
+
+        if isinstance(found, str):
+            found = (found,)
+
+        return tuple(str(g).strip() for g in found if str(g).strip())
 
     @property
     def job(self) -> str:
