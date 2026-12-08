@@ -76,10 +76,6 @@ def test_the_internal_groups_are_hidden(name):
     assert hidden("group", name)
 
 
-def test_the_logs_alias_is_hidden():
-    assert hidden("command", "logs")
-
-
 def test_the_public_help_lists_no_internal_group():
     listed = ANSI.sub("", run("--help").stdout)
 
@@ -132,13 +128,6 @@ def test_the_connection_alias_works_and_names_admin_connection(platform):
     assert result.exit_code == 0
     assert "`connection` is now `admin connection`" in result.stderr
     assert platform.calls == [("test", "dokploy", None)]
-
-
-def test_the_logs_alias_points_to_admin_jobs_logs(platform):
-    result = run("logs", "j1")
-
-    assert "built" in result.stdout
-    assert "`logs` is now `admin jobs logs`" in result.stderr
 
 
 def test_a_queued_merge_points_to_admin_jobs_logs(monkeypatch):

@@ -10,6 +10,7 @@ from action_platform.cli import alias
 from action_platform.cli.commands import (
     access as access_cmd,
     admin as admin_cmd,
+    alerts as alerts_cmd,
     app as app_cmd,
     branch as branch_cmd,
     ci as ci_cmd,
@@ -26,6 +27,7 @@ from action_platform.cli.commands import (
     issue as issue_cmd,
     jobs as jobs_cmd,
     login as login_cmd,
+    logs as logs_cmd,
     mcp as mcp_cmd,
     merge as merge_cmd,
     metrics as metrics_cmd,
@@ -38,6 +40,7 @@ from action_platform.cli.commands import (
     releases as releases_cmd,
     scopes as scopes_cmd,
     service as service_cmd,
+    traces as traces_cmd,
 )
 from action_platform.core import home
 from action_platform.plugins import registry
@@ -62,6 +65,9 @@ ORDER = [
     "diagnose",
     "scopes",
     "metrics",
+    "logs",
+    "traces",
+    "alerts",
     "pipelines",
     "host",
     "access",
@@ -149,6 +155,9 @@ app.add_typer(deployments_cmd.app, name="deployments", rich_help_panel=OBSERVE)
 app.command("diagnose", rich_help_panel=OBSERVE)(deploy_cmd.diagnose)
 app.add_typer(scopes_cmd.app, name="scopes", rich_help_panel=OBSERVE)
 app.add_typer(metrics_cmd.app, name="metrics", rich_help_panel=OBSERVE)
+app.add_typer(logs_cmd.app, name="logs", rich_help_panel=OBSERVE)
+app.add_typer(traces_cmd.app, name="traces", rich_help_panel=OBSERVE)
+app.add_typer(alerts_cmd.app, name="alerts", rich_help_panel=OBSERVE)
 app.command("insights", hidden=True)(
     alias.command("insights", "metrics delivery", insights_cmd.insights)
 )
@@ -169,9 +178,6 @@ app.add_typer(
     alias.group("connection", "admin connection", connection_cmd.app),
     name="connection",
     hidden=True,
-)
-app.command("logs", hidden=True)(
-    alias.command("logs", "admin jobs logs", jobs_cmd.logs)
 )
 app.add_typer(alias.group("ci", "pipelines", ci_cmd.app), name="ci", hidden=True)
 app.add_typer(

@@ -153,6 +153,11 @@ from action_platform.remote.schemas.matrix import (
     MatrixType,
     Version,
 )
+from action_platform.remote.schemas.observe import (
+    ObservationView,
+    ObserveLimits,
+    ObserveView,
+)
 from action_platform.remote.schemas.project import (
     CloudSet,
     Generated,
@@ -227,6 +232,9 @@ __all__ = [
     "CloudSet",
     "ServiceAdded",
     "Insights",
+    "ObservationView",
+    "ObserveLimits",
+    "ObserveView",
     "InstallPlan",
     "InstallReport",
     "InstallSeed",

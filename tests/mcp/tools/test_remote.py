@@ -1638,6 +1638,7 @@ CONCERNS = {
         "open_security_fix_pr",
     },
     "metrics": {"metrics_delivery", "insights"},
+    "observe": {"logs_query", "logs_tail", "traces_list", "alerts_list"},
     "freezes": {"list_freezes"},
     "approvals": {"list_approvals", "decide_approval"},
     "ai_fix": {"fix_with_ai", "ai_fix_run"},
@@ -1941,6 +1942,33 @@ class RemoteToolsOverTheWireTest(TempCase):
                     "message": "waiting for approval: r1",
                 }
 
+            if "/observe/" in path:
+                signal = path.rsplit("/", 1)[-1]
+
+                if signal == "traces":
+                    return {
+                        "signal": "traces",
+                        "scope": "prod",
+                        "available": False,
+                        "detail": "no observability source for this app",
+                        "observations": [],
+                        "limits": {"since_minutes": 60, "limit": 100},
+                    }
+
+                return {
+                    "signal": signal,
+                    "scope": "prod",
+                    "available": True,
+                    "observations": [
+                        {
+                            "target": "api",
+                            "scope": "prod",
+                            "items": [{"timestamp": 9, "message": "up", "stream": ""}],
+                        }
+                    ],
+                    "limits": {"since_minutes": 60, "limit": 100},
+                }
+
             if path.endswith("/insights"):
                 return {
                     "scope": "project",
@@ -2000,6 +2028,45 @@ class RemoteToolsOverTheWireTest(TempCase):
         self.assertIn("scope=org", self.sent[-1][1])
         self.assertIn("period=30", self.sent[-1][1])
         self.assertIn("section=delivery", self.sent[-1][1])
+
+    def test_logs_query_reads_the_app_in_its_project_and_scope(self):
+        found = self.call(
+            "logs_query", {"id": "a1", "scope": "prod", "since": 30, "filter": "up"}
+        )
+
+        self.assertTrue(found["available"])
+        self.assertEqual(found["observations"][0]["items"][0]["message"], "up")
+        method, url, _, organization = self.sent[-1]
+        self.assertEqual(method, "GET")
+        self.assertIn("/api/v1/projects/p1/apps/d1/observe/logs?", url)
+        self.assertIn("scope=prod", url)
+        self.assertIn("since=30", url)
+        self.assertIn("filter=up", url)
+        self.assertEqual(organization, "o2")
+
+    def test_logs_tail_passes_its_cursor_over_the_last_minutes(self):
+        self.call("logs_tail", {"id": "a1", "scope": "prod", "after": 1700000000000})
+
+        url = self.sent[-1][1]
+        self.assertIn("after=1700000000000", url)
+        self.assertIn("since=15", url)
+
+    def test_alerts_list_reads_the_alerts_signal(self):
+        self.call("alerts_list", {"id": "a1", "scope": "prod"})
+
+        self.assertIn("/observe/alerts?", self.sent[-1][1])
+
+    def test_an_app_nothing_reads_answers_why(self):
+        found = self.call("traces_list", {"id": "a1", "scope": "prod"})
+
+        self.assertFalse(found["available"])
+        self.assertEqual(found["detail"], "no observability source for this app")
+
+    def test_the_window_beyond_a_day_is_refused(self):
+        from mcp.server.mcpserver.exceptions import ToolError
+
+        with self.assertRaises(ToolError):
+            self.call("logs_query", {"id": "a1", "scope": "prod", "since": 5000})
 
     def test_metrics_delivery_refuses_a_window_it_does_not_know(self):
         from mcp.server.mcpserver.exceptions import ToolError

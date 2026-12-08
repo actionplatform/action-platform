@@ -220,12 +220,11 @@ class ContextCommandsTest(TempCase):
         self.assertIn("`jobs` is now `admin jobs`", result.stderr)
         self.assertEqual(self.platform.calls, [("logs", "j1")])
 
-    def test_logs_is_a_hidden_alias_with_a_notice(self):
+    def test_logs_is_no_longer_a_job_alias(self):
         result = self.run_cli("logs", "j1")
 
-        self.assertIn("built", result.stdout)
-        self.assertIn("`logs` is now `admin jobs logs`", result.stderr)
-        self.assertIn(GONE, result.stderr)
+        self.assertNotEqual(result.exit_code, 0)
+        self.assertEqual(self.platform.calls, [])
 
     def test_jobs_status_prints_the_job(self):
         result = self.run_cli("jobs", "status", "j1")
