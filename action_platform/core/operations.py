@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import Enum
 
 
-class Status(StrEnum):
+class Status(str, Enum):
     """The one lifecycle every deployment, pipeline run and long operation reports, whatever runs it."""
 
     QUEUED = "queued"
