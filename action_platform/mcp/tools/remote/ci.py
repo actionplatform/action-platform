@@ -1,4 +1,4 @@
-"""The CI an app's pipeline runs on: the organization's CI servers, the app's link to a job, its runs, starting one and the brief to fix a failed one."""
+"""The CI an app's pipeline runs on: the organization's CI servers, the app's link to a job, its runs, starting, stopping and rerunning one and the brief to fix a failed one."""
 
 from __future__ import annotations
 
@@ -11,12 +11,19 @@ from pydantic import Field
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.operations import operation
 from action_platform.mcp import schemas
-from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
+from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import AppId, OrgId, app_in_project, org_of
 from action_platform.remote.client import Remote
 
 ENV_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 CiHostId = Annotated[str, Field(description="CI server id from list_ci_hosts")]
+RunNumber = Annotated[
+    int, Field(ge=1, description="The run's number from pipelines_runs")
+]
+RunJob = Annotated[
+    str,
+    Field(description="The job the run belongs to; empty is the app's linked job"),
+]
 
 
 def token_from(variable: str) -> str:
@@ -303,6 +310,28 @@ def register(mcp: Any, remote: Remote) -> None:
         project, app = app_in_project(remote, id)
 
         return remote.run_ci(project.id, app.id, ref, org_of(project))
+
+    @tool(mcp, operation("pipelines", "cancel"), annotations=DESTRUCTIVE)
+    def pipelines_cancel(
+        id: AppId,
+        number: RunNumber,
+        job: RunJob = "",
+    ) -> schemas.CiRunAction:
+        """Ask the app's CI to stop a run (needs app.flow). The CI server is resolved from the app; one that cannot stop runs refuses with the reason. The run ends when the CI has stopped it: read it with pipelines_get."""
+        project, app = app_in_project(remote, id)
+
+        return remote.cancel_ci_run(project.id, app.id, number, job, org_of(project))
+
+    @tool(mcp, operation("pipelines", "retry"), annotations=REACHES_OUT)
+    def pipelines_retry(
+        id: AppId,
+        number: RunNumber,
+        job: RunJob = "",
+    ) -> schemas.CiRunAction:
+        """Run a CI run again (needs app.flow; app.release when the job deploys or the run was not on a work branch or an open pull request's head). Whatever the pipeline does — tests, a deploy — runs again; ask first. The CI server is resolved from the app; one that cannot rerun refuses with the reason. Read it with pipelines_get."""
+        project, app = app_in_project(remote, id)
+
+        return remote.retry_ci_run(project.id, app.id, number, job, org_of(project))
 
     @tool(mcp, annotations=READ_ONLY)
     def list_ci_hosts(organization: OrgId = None) -> list[schemas.CiHostRow]:

@@ -14,6 +14,7 @@ from action_platform.remote.schemas import (
     CiLink,
     CiLogChunk,
     CiPipelines,
+    CiRunAction,
     CiRunDetail,
     CiRuns,
     CiStarted,
@@ -65,6 +66,44 @@ class CiAPI(Resource):
                 f"projects/{project}/apps/{app}/ci/run",
                 {"ref": ref},
                 organization,
+            ),
+        )
+
+    def cancel_ci_run(
+        self,
+        project: str,
+        app: str,
+        number: int,
+        job: str = "",
+        organization: str | None = None,
+    ) -> CiRunAction:
+        return _as(
+            CiRunAction,
+            self._call(
+                "POST",
+                f"projects/{project}/apps/{app}/ci/runs/{number}/cancel",
+                None,
+                organization,
+                job=job,
+            ),
+        )
+
+    def retry_ci_run(
+        self,
+        project: str,
+        app: str,
+        number: int,
+        job: str = "",
+        organization: str | None = None,
+    ) -> CiRunAction:
+        return _as(
+            CiRunAction,
+            self._call(
+                "POST",
+                f"projects/{project}/apps/{app}/ci/runs/{number}/retry",
+                None,
+                organization,
+                job=job,
             ),
         )
 

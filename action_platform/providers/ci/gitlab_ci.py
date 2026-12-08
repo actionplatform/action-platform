@@ -80,6 +80,23 @@ class CIGitlab(CIRunner):
             or {}
         )
 
+    def cancel(self, job: str, number: int) -> None:
+        rest.call(
+            "POST", f"{self._project}/pipelines/{int(number)}/cancel", self._headers()
+        )
+
+    def retry(self, job: str, number: int) -> RunRef:
+        retried = (
+            rest.call(
+                "POST",
+                f"{self._project}/pipelines/{int(number)}/retry",
+                self._headers(),
+            )
+            or {}
+        )
+
+        return RunRef(id=str(retried.get("id", number)), url=retried.get("web_url"))
+
     def start(self, job: str, ref: str, params: dict | None = None) -> RunRef:
         body = {
             "ref": ref,

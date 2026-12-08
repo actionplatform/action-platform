@@ -283,3 +283,118 @@ class CiStartTest(GateCase):
             "/api/v1/projects/p1/apps/a1/ci/run", json={"ref": " "}, headers=self.h()
         )
         self.assertEqual(empty.status_code, 400)
+
+    def test_cancel_and_retry_ask_the_ci_and_answer_the_run(self):
+        from action_platform.core.context import RunRef
+        from app.core.db.models import App, SourceHost
+
+        self.register()
+        with self.app.state.db.session() as s:
+            s.add(
+                SourceHost(
+                    id="h1",
+                    organization_id=self.org["id"],
+                    kind="gitlab",
+                    name="GitLab",
+                    auth_kind="token",
+                    token_encrypted=self.app.state.sealer.seal("glpat"),
+                )
+            )
+            s.get(App, "a1").source_host_id = "h1"
+
+        base = "/api/v1/projects/p1/apps/a1/ci/runs/41"
+
+        with (
+            mock.patch(
+                "action_platform.providers.ci.gitlab_ci.CIGitlab.cancel"
+            ) as cancel,
+            mock.patch(
+                "action_platform.providers.ci.gitlab_ci.CIGitlab.retry",
+                return_value=RunRef(id="41", url="https://gl/p/41"),
+            ) as retry,
+        ):
+            stopped = self.client.post(f"{base}/cancel", headers=self.h())
+            again = self.client.post(f"{base}/retry", headers=self.h())
+
+        self.assertEqual(stopped.status_code, 202, stopped.text)
+        self.assertEqual(
+            stopped.json(),
+            {"number": 41, "job": "", "action": "cancel", "url": None},
+        )
+        self.assertEqual(again.status_code, 202, again.text)
+        self.assertEqual(
+            again.json(),
+            {"number": 41, "job": "", "action": "retry", "url": "https://gl/p/41"},
+        )
+        self.assertEqual(cancel.call_args.args, ("", 41))
+        self.assertEqual(retry.call_args.args, ("", 41))
+
+    def test_a_runner_that_cannot_cancel_answers_the_reason(self):
+        from app.core.db.models import App, SourceHost
+
+        self.register()
+        with self.app.state.db.session() as s:
+            s.add(
+                SourceHost(
+                    id="h1",
+                    organization_id=self.org["id"],
+                    kind="bitbucket",
+                    name="Bitbucket",
+                    auth_kind="token",
+                    token_encrypted=self.app.state.sealer.seal("bbt"),
+                )
+            )
+            s.get(App, "a1").source_host_id = "h1"
+
+        res = self.client.post(
+            "/api/v1/projects/p1/apps/a1/ci/runs/3/cancel", headers=self.h()
+        )
+
+        self.assertEqual(res.status_code, 404, res.text)
+        self.assertIn("cannot cancel", res.text)
+
+
+class RetryRulesTest(unittest.TestCase):
+    def pipelines(self, branch, refusal):
+        from app.services.ci.pipelines import Pipelines
+
+        runner = mock.Mock()
+        runner.run.return_value = Run(number=5, status="failure", branch=branch)
+        ci = mock.Mock()
+        ci.runner_for.return_value = runner
+        ci.refusal.return_value = refusal
+
+        return Pipelines(ci, mock.Mock()), runner
+
+    def test_a_caller_who_cannot_release_is_held_to_the_rules_of_starting_a_run(self):
+        from app.core.errors import Forbidden
+
+        pipelines, runner = self.pipelines(
+            "main", "starting CI on main needs app.release"
+        )
+
+        with self.assertRaises(Forbidden):
+            pipelines.retry("o1", mock.Mock(), "", 5)
+
+        runner.retry.assert_not_called()
+
+    def test_a_run_without_a_known_branch_needs_app_release(self):
+        from app.core.errors import Forbidden
+
+        pipelines, runner = self.pipelines(None, None)
+
+        with self.assertRaises(Forbidden):
+            pipelines.retry("o1", mock.Mock(), "", 5)
+
+        runner.retry.assert_not_called()
+
+    def test_a_caller_who_can_release_retries_without_the_rules(self):
+        from action_platform.core.context import RunRef
+
+        pipelines, runner = self.pipelines("main", "refused")
+        runner.retry.return_value = RunRef(id="5", url="https://ci/5")
+
+        done = pipelines.retry("o1", mock.Mock(), "", 5, releases=True)
+
+        self.assertEqual(done.url, "https://ci/5")
+        runner.run.assert_not_called()

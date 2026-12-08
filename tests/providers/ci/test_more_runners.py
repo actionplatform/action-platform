@@ -100,6 +100,64 @@ class StartTest(unittest.TestCase):
         self.assertEqual(ref.url, "https://github.com/acme/x/actions/workflows/ci.yml")
 
 
+class CancelAndRetryTest(unittest.TestCase):
+    def test_github_cancels_and_reruns_a_run(self):
+        ci = CIGithubActions(repo="acme/x", token="ghp")
+
+        with mock.patch(
+            "action_platform.providers.ci.github_actions.rest.call", return_value=None
+        ) as call:
+            ci.cancel("ci.yml", 41)
+            ref = ci.retry("ci.yml", 41)
+
+        self.assertEqual(
+            [c.args[:2] for c in call.call_args_list],
+            [
+                ("POST", "https://api.github.com/repos/acme/x/actions/runs/41/cancel"),
+                ("POST", "https://api.github.com/repos/acme/x/actions/runs/41/rerun"),
+            ],
+        )
+        self.assertEqual(ref.id, "41")
+        self.assertEqual(ref.url, "https://github.com/acme/x/actions/runs/41")
+
+    def test_gitlab_cancels_and_retries_a_pipeline(self):
+        ci = CIGitlab(repo="acme/x", token="glpat", base_url="https://git.acme.io")
+
+        with mock.patch(
+            "action_platform.providers.ci.gitlab_ci.rest.call",
+            return_value={
+                "id": 41,
+                "web_url": "https://git.acme.io/acme/x/-/pipelines/41",
+            },
+        ) as call:
+            ci.cancel("", 41)
+            ref = ci.retry("", 41)
+
+        self.assertEqual(
+            [c.args[:2] for c in call.call_args_list],
+            [
+                (
+                    "POST",
+                    "https://git.acme.io/api/v4/projects/acme%2Fx/pipelines/41/cancel",
+                ),
+                (
+                    "POST",
+                    "https://git.acme.io/api/v4/projects/acme%2Fx/pipelines/41/retry",
+                ),
+            ],
+        )
+        self.assertEqual(ref.id, "41")
+
+    def test_a_runner_without_the_operation_refuses_with_the_reason(self):
+        ci = CIBitbucket(repo="acme/x", token="t", username="ada")
+
+        with self.assertRaisesRegex(NotImplementedError, "cannot cancel"):
+            ci.cancel("", 1)
+
+        with self.assertRaisesRegex(NotImplementedError, "cannot retry"):
+            ci.retry("", 1)
+
+
 class FactoryTest(unittest.TestCase):
     def test_embedded_kinds(self):
         self.assertEqual(embedded_ci_kind("gitlab"), "gitlab_ci")

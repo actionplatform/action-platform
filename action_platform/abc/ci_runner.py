@@ -147,6 +147,14 @@ class CIRunner(ABC):
         """Start a run of `job` on `ref` (a branch or tag) from outside a release — what Run CI on an app's Overview does."""
         raise NotImplementedError(f"{self.name} cannot start runs")
 
+    def cancel(self, job: str, number: int) -> None:
+        """Ask the CI to stop run `number` of `job`."""
+        raise NotImplementedError(f"{self.name} cannot cancel runs")
+
+    def retry(self, job: str, number: int) -> RunRef:
+        """Run `number` of `job` again; the reference is the run that answers, which on some CI systems is the same number."""
+        raise NotImplementedError(f"{self.name} cannot retry runs")
+
     def run_of(self, job: str, ref: RunRef) -> Run | None:
         """The run a `start` became, once the server has given it a number; None while it waits. NotImplementedError when the server cannot tell, and the run is looked for among the job's runs."""
         raise NotImplementedError(f"{self.name} cannot follow a started run")

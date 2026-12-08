@@ -179,7 +179,7 @@ Tools are named `<resource>_<verb>`: `organizations`, `projects`, `teams`, `memb
 | `list_matrix` | `templates_list` |
 | `template_prompt` (remote server) | `templates_prompt` |
 
-The pipelines tools resolve the CI server themselves: from the app on the remote server, and on the local server from the only CI server plugin installed or set up on the machine; the new names take no `kind`, while the deprecated `ci_*` tools of the local server keep it. `pipelines_runs`, `pipelines_get`, `pipelines_logs`, `pipelines_queue` and `pipelines_checks` read; `pipelines_run` (remote server) starts the app's pipeline on a ref, and whatever it does runs, so ask first. `pipelines_cancel` and `pipelines_retry` are not available.
+The pipelines tools resolve the CI server themselves: from the app on the remote server, and on the local server from the only CI server plugin installed or set up on the machine; the new names take no `kind`, while the deprecated `ci_*` tools of the local server keep it. `pipelines_runs`, `pipelines_get`, `pipelines_logs`, `pipelines_queue` and `pipelines_checks` read; `pipelines_run` (remote server) starts the app's pipeline on a ref, and whatever it does runs, so ask first. `pipelines_cancel` (`id`, `number`, optional `job`; needs `app.flow`) asks the CI to stop a run and `pipelines_retry` (same parameters; `app.release` when the job deploys or the run was not on a work branch or an open pull request's head) runs it again; both are on the remote server, ask first, and answer the run with `action`. GitHub Actions and GitLab CI support them; Jenkins and Bitbucket Pipelines refuse with the reason.
 
 ### Catalog
 
@@ -189,7 +189,7 @@ Resource tools by server. `tests/mcp/test_catalog.py` checks that every `<resour
 |---|---|---|---|
 | `releases` | `releases_create` |  | `releases_list`, `releases_get`, `releases_notes`, `releases_readiness`, `releases_fix`, `releases_recheck` |
 | `deployments` | `deployments_create`, `deployments_rollback`, `deployments_record` | `deployments_readiness` | `deployments_list`, `deployments_get`, `deployments_status`, `deployments_logs`, `deployments_wait`, `deployments_approvals`, `deployments_decide`, `deployments_migrate`, `deployments_fix`, `deployments_brief`, `deployments_freezes` |
-| `pipelines` | `pipelines_get`, `pipelines_runs`, `pipelines_logs`, `pipelines_queue` |  | `pipelines_list`, `pipelines_run`, `pipelines_checks`, `pipelines_link`, `pipelines_fix` |
+| `pipelines` | `pipelines_get`, `pipelines_runs`, `pipelines_logs`, `pipelines_queue` |  | `pipelines_list`, `pipelines_run`, `pipelines_cancel`, `pipelines_retry`, `pipelines_checks`, `pipelines_link`, `pipelines_fix` |
 | `scopes` | `scopes_list`, `scopes_get` |  | `scopes_create`, `scopes_update`, `scopes_delete` |
 | `organizations` |  |  | `organizations_candidates`, `organizations_preview`, `organizations_import`, `organizations_whoami`, `organizations_list`, `organizations_leave` |
 | `projects` |  | `projects_hooks`, `projects_init`, `projects_push`, `projects_install`, `projects_get` | `projects_preview`, `projects_plan`, `projects_delete`, `projects_list`, `projects_prompt`, `projects_create`, `projects_assign` |

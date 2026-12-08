@@ -287,6 +287,27 @@ class CIGithubActions(CIRunner):
 
         return checks
 
+    def cancel(self, job: str, number: int) -> None:
+        rest.call(
+            "POST",
+            f"{self.api}/repos/{self.repo}/actions/runs/{int(number)}/cancel",
+            self._headers(),
+            ok=(200, 202),
+        )
+
+    def retry(self, job: str, number: int) -> RunRef:
+        rest.call(
+            "POST",
+            f"{self.api}/repos/{self.repo}/actions/runs/{int(number)}/rerun",
+            self._headers(),
+            ok=(200, 201),
+        )
+
+        return RunRef(
+            id=str(int(number)),
+            url=f"https://github.com/{self.repo}/actions/runs/{int(number)}",
+        )
+
     def start(self, job: str, ref: str, params: dict | None = None) -> RunRef:
         if not job:
             raise ProviderError(
