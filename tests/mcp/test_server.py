@@ -28,6 +28,7 @@ class ToolSurfaceTest(McpCase):
                 "cloud_set",
                 "service_add",
                 "project_info",
+                "releases_create",
                 "release",
                 "deployments_create",
                 "deploy",
@@ -127,7 +128,12 @@ class ToolSurfaceTest(McpCase):
     def test_dry_run_is_the_default_where_it_matters(self):
         tools = self.tools()
 
-        for name in ("release", "deployments_create", "install_platform"):
+        for name in (
+            "releases_create",
+            "release",
+            "deployments_create",
+            "install_platform",
+        ):
             self.assertIs(
                 tools[name].input_schema["properties"]["dry_run"]["default"], True
             )

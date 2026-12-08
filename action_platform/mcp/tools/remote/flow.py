@@ -7,9 +7,11 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
+from action_platform.core.operations import operation
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import AppId
+from action_platform.remote import releases as lookup
 from action_platform.remote.client import Remote
 from action_platform.remote.push import push_through
 
@@ -40,13 +42,26 @@ def register(mcp: Any, remote: Remote) -> None:
         """Tags, newest first."""
         return remote.tags(id)
 
-    @tool(mcp, annotations=READ_ONLY)
-    def app_releases(id: AppId) -> list[schemas.ReleaseRow]:
+    @tool(mcp, operation("releases", "list"), annotations=READ_ONLY)
+    def releases_list(id: AppId) -> list[schemas.ReleaseRow]:
         """Releases known from tags: version, tag, sha, date, whether it is a pre-release."""
         return remote.releases(id)
 
-    @tool(mcp, annotations=REACHES_OUT)
-    def release(
+    @tool(mcp, operation("releases", "get"), annotations=READ_ONLY)
+    def releases_get(
+        id: AppId,
+        version: Annotated[
+            str,
+            Field(
+                description="The release as releases_list shows it: v1.4.0, web/v1.4.0; a bare 1.4.0 means v1.4.0"
+            ),
+        ],
+    ) -> schemas.ReleaseRow:
+        """One release of the app: version, tag, sha, date, whether it is a pre-release and whether it is the latest."""
+        return lookup.find(remote.releases(id), version)
+
+    @tool(mcp, operation("releases", "create"), annotations=REACHES_OUT)
+    def releases_create(
         id: AppId,
         level: Annotated[
             str, Field(description="patch, minor, major or X.Y.Z")
@@ -76,13 +91,13 @@ def register(mcp: Any, remote: Remote) -> None:
         committed on release/X.Y.Z, a pull request is opened, its
         checks are awaited, the host merges it, and the merge commit is
         tagged and published; a branch whose rules need approving reviews is
-        refused with the reason. A release runs as a job on the platform's
-        worker and is followed until it ends; one still running after 15
-        minutes (waiting on checks) answers with its job id for job_status
-        and job_logs. When the app's approval policy holds releases, a
-        release with dry_run=false answers at once with the job, `approval`
-        and `message` (waiting for approval: <id>): the job only shows the
-        approvers its dry run, and the release runs once they approve it
+        refused with the reason. A release runs on the platform's worker and
+        is followed until it ends; one still running after 15 minutes
+        (waiting on checks) answers with its `status`, and releases_list
+        shows the release once it is tagged. When the app's approval policy
+        holds releases, a release with dry_run=false answers at once with
+        `approval` and `message` (waiting for approval: <id>): approvers only
+        see its dry run, and the release runs once they approve it
         (list_approvals, decide_approval); a new commit on the branch
         cancels the request.
         """

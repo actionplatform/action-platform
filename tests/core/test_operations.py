@@ -97,3 +97,11 @@ def test_the_deployments_tools_keep_their_old_names():
     assert operation("deployments", "rollback").legacy_mcp == ("rollback",)
     assert operation("deployments", "record").legacy_mcp == ("record_deployment",)
     assert operation("deployments", "readiness").legacy_mcp == ("readiness",)
+
+
+def test_the_releases_tools_keep_their_old_names():
+    assert operation("releases", "create").legacy_mcp == ("release",)
+    assert operation("releases", "list").legacy_mcp == ("app_releases",)
+    assert operation("releases", "notes").legacy_mcp == ("release_notes",)
+    assert operation("releases", "readiness").legacy_mcp == ("release_readiness",)
+    assert operation("releases", "get").legacy_mcp == ()

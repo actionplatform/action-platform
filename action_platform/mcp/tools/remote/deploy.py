@@ -29,7 +29,7 @@ Deployment = Annotated[
 Tag = Annotated[
     str,
     Field(
-        description="The release as app_releases lists it: v1.4.0, web/v1.4.0; a bare 1.4.0 means v1.4.0"
+        description="The release as releases_list shows it: v1.4.0, web/v1.4.0; a bare 1.4.0 means v1.4.0"
     ),
 ]
 
@@ -85,8 +85,8 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.delete_scope(project.id, app.id, name, org_of(project))
 
-    @tool(mcp, annotations=READ_ONLY)
-    def release_readiness(
+    @tool(mcp, operation("releases", "readiness"), annotations=READ_ONLY)
+    def releases_readiness(
         id: AppId,
         tag: Tag,
         scope: Annotated[
@@ -110,7 +110,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> str:
-        """The Markdown brief that makes any coding agent unblock a release: per scope the failed checks (and warnings) with id, detail and the fix the check reports, what each kind of fix needs, the platform tools that apply it, the git-flow rules when the fix is a repository change, and how to re-run readiness (recheck_readiness, job_status, release_readiness). Same data as the release page's readiness; paste it into any agent terminal or follow it yourself."""
+        """The Markdown brief that makes any coding agent unblock a release: per scope the failed checks (and warnings) with id, detail and the fix the check reports, what each kind of fix needs, the platform tools that apply it, the git-flow rules when the fix is a repository change, and how to re-run readiness (recheck_readiness, job_status, releases_readiness). Same data as the release page's readiness; paste it into any agent terminal or follow it yourself."""
         project, app = app_in_project(remote, id)
 
         return remote.readiness_fix_prompt(
@@ -125,7 +125,7 @@ def register(mcp: Any, remote: Remote) -> None:
             str | None, Field(description="Only this scope; default every scope")
         ] = None,
     ) -> schemas.ReadinessQueued:
-        """Queue a new readiness check of a release on the worker (needs app.release): configuration, manifests, credentials, permissions and the destination's state, nothing built or changed. Answers with the job ids; follow them with job_status, then read release_readiness."""
+        """Queue a new readiness check of a release on the worker (needs app.release): configuration, manifests, credentials, permissions and the destination's state, nothing built or changed. Answers with the job ids; follow them with job_status, then read releases_readiness."""
         project, app = app_in_project(remote, id)
 
         return remote.check_readiness(
@@ -191,7 +191,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> list[schemas.DeployResult] | schemas.JobQueued:
-        """Ship a release to one of the app's scopes. Defaults to preflight; call again with dry_run=false to deploy. Cut the release first (`release`) when none exists; the scope's criticality decides whether the release may go there, and, when `version` is given, a release whose readiness for the scope is blocked is refused (release_readiness says why). A deploy always runs as a job on the platform's worker: without background the tool follows it and answers with the results, or with the job id when it still runs after 15 minutes; with background=true it answers with the job id at once. When the scope's approval policy holds the deploy, it answers at once with the job, `approval` and `message` (waiting for approval: <id>): nothing ships until the people the policy names approve it (list_approvals, decide_approval). While a freeze holds the scope the deploy answers 409 (code `frozen`), forced or not: only a hotfix release (cut from a hotfix/* branch) passes, and deploying it with dry_run=false and a `reason` opens an approval request from the deploy policy of the scope's criticality instead of shipping. A failed dispatched target's `failure` says `gate` when only a declared gate failed (the outside check its workflow runs) and `package` when another job did. Follow a job with job_logs and job_status."""
+        """Ship a release to one of the app's scopes. Defaults to preflight; call again with dry_run=false to deploy. Cut the release first (`releases_create`) when none exists; the scope's criticality decides whether the release may go there, and, when `version` is given, a release whose readiness for the scope is blocked is refused (releases_readiness says why). A deploy always runs as a job on the platform's worker: without background the tool follows it and answers with the results, or with the job id when it still runs after 15 minutes; with background=true it answers with the job id at once. When the scope's approval policy holds the deploy, it answers at once with the job, `approval` and `message` (waiting for approval: <id>): nothing ships until the people the policy names approve it (list_approvals, decide_approval). While a freeze holds the scope the deploy answers 409 (code `frozen`), forced or not: only a hotfix release (cut from a hotfix/* branch) passes, and deploying it with dry_run=false and a `reason` opens an approval request from the deploy policy of the scope's criticality instead of shipping. A failed dispatched target's `failure` says `gate` when only a declared gate failed (the outside check its workflow runs) and `package` when another job did. Follow a job with job_logs and job_status."""
         gates = tuple(skip_gates or ())
 
         if background and not dry_run:
@@ -377,7 +377,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> str:
-        """The Markdown brief that makes any coding agent roll one deploy target back in one scope: the release it runs, the earlier successful ones, the releases going back undoes, the migrations between them where the platform can see them, the risks, and the steps with the platform's tools (release_readiness, a deploy dry run of the earlier tag, then the deploy). Same data as the Deployments screen; paste it into any agent terminal or follow it yourself."""
+        """The Markdown brief that makes any coding agent roll one deploy target back in one scope: the release it runs, the earlier successful ones, the releases going back undoes, the migrations between them where the platform can see them, the risks, and the steps with the platform's tools (releases_readiness, a deploy dry run of the earlier tag, then the deploy). Same data as the Deployments screen; paste it into any agent terminal or follow it yourself."""
         project, app = app_in_project(remote, id)
 
         return remote.rollback_prompt(
