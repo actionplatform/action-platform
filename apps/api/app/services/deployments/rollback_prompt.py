@@ -31,7 +31,13 @@ from app.services.workspace.host import host_reader
 log = logging.getLogger(__name__)
 
 SHIPPED = SHIPPED_STATUSES
-NAMED = ("list_deployments", "list_scopes", "rollback", "job_status", "diagnose")
+NAMED = (
+    "deployments_list",
+    "scopes_list",
+    "deployments_rollback",
+    "job_status",
+    "apps_diagnose",
+)
 EARLIER = 5
 NOTE_LINES = 8
 SHOWN_FILES = 25
@@ -261,7 +267,7 @@ class RollbackPrompt:
 
         if current is None:
             return [
-                f"No successful deployment of `{spec.name}` in {scope} is recorded, so there is no running release to roll back from. Stop here and tell the user; `list_deployments` with `sync=true` refreshes the records if a pipeline shipped something the platform has not seen yet.",
+                f"No successful deployment of `{spec.name}` in {scope} is recorded, so there is no running release to roll back from. Stop here and tell the user; `deployments_list` with `sync=true` refreshes the records if a pipeline shipped something the platform has not seen yet.",
             ]
 
         if goal is None:
@@ -289,7 +295,7 @@ class RollbackPrompt:
             "Action Platform manages apps (repositories) that ship releases (git tags) to deploy targets, each serving one or more scopes (environments such as dev, staging, prod). Every delivery to a target is recorded as a deployment, whoever executed it: the platform's worker, a CI pipeline the platform dispatches or observes, or a person. This brief is generated from those records.",
             "",
             "- `verified`: the platform found the version at the destination. `success`: the executor reported success, not yet confirmed there.",
-            "- `rollback` puts an earlier release back on one target in one scope: a deploy of that existing tag to that target alone, so the other targets of the scope keep what they run. It refuses a release whose readiness for the scope is blocked, and is recorded and audited like any deploy.",
+            "- `deployments_rollback` puts an earlier release back on one target in one scope: a deploy of that existing tag to that target alone, so the other targets of the scope keep what they run. It refuses a release whose readiness for the scope is blocked, and is recorded and audited like any deploy.",
         ]
 
     @staticmethod
@@ -314,7 +320,7 @@ class RollbackPrompt:
             f"- Scope: `{stage}`"
             + (f", criticality `{criticality}`." if criticality else ".")
             if stage
-            else "- Scope: none recorded on these deployments; name one from `list_scopes` before deploying.",
+            else "- Scope: none recorded on these deployments; name one from `scopes_list` before deploying.",
         ]
 
         if spec.component:
@@ -484,17 +490,17 @@ class RollbackPrompt:
             or "-" in goal.row.version
         ):
             out.append(
-                f"- `{goal.tag}` is a pre-release and scope `{stage}` is `{criticality}`: it takes stable and hotfix releases only, so `rollback` will refuse it. Pick an earlier stable release from the table."
+                f"- `{goal.tag}` is a pre-release and scope `{stage}` is `{criticality}`: it takes stable and hotfix releases only, so `deployments_rollback` will refuse it. Pick an earlier stable release from the table."
             )
 
         if spec.observed:
             out.append(
-                f"- `{spec.name}` is run by {spec.run_by}, which the platform does not start: `rollback` does not move it."
+                f"- `{spec.name}` is run by {spec.run_by}, which the platform does not start: `deployments_rollback` does not move it."
             )
 
         if not stage:
             out.append(
-                "- No scope is recorded on these deployments; `rollback` needs `stage`: name one from `list_scopes`."
+                "- No scope is recorded on these deployments; `deployments_rollback` needs `stage`: name one from `scopes_list`."
             )
 
         return out
@@ -509,23 +515,23 @@ class RollbackPrompt:
         current: Shipped,
     ) -> None:
         id = app.registry_id
-        scope = f"`stage={stage}`" if stage else "`stage=<scope from list_scopes>`"
+        scope = f"`stage={stage}`" if stage else "`stage=<scope from scopes_list>`"
         steps: list[tuple[str, str]] = [
             (
-                "list_deployments",
+                "deployments_list",
                 f"`id={id}`, `sync=true`: confirm `{spec.name}` still runs `{current.tag}` and nothing newer arrived.",
             ),
-            ("app_releases", f"`id={id}`: confirm the tag `{goal.tag}` exists."),
+            ("releases_list", f"`id={id}`: confirm the tag `{goal.tag}` exists."),
         ]
 
         if spec.observed:
             steps += [
                 (
-                    "run_ci",
+                    "pipelines_run",
                     f"`id={id}`, `ref={goal.tag}`: only when the app's linked pipeline is the one that ships `{spec.name}` from a tag; otherwise the user re-runs that {spec.run_by} pipeline for `{goal.tag}` outside the platform. Ask first.",
                 ),
                 (
-                    "record_deployment",
+                    "deployments_record",
                     f"`id={id}`, `target={spec.name}`, `version={goal.tag}`"
                     + (f", `stage={stage}`" if stage else "")
                     + ": only for a delivery made by hand; a pipeline the platform observes is recorded by the next sync.",
@@ -534,23 +540,23 @@ class RollbackPrompt:
         else:
             steps += [
                 (
-                    "release_readiness",
+                    "releases_readiness",
                     f"`id={id}`, `tag={goal.tag}`"
                     + (f", `scope={stage}`" if stage else "")
                     + ": the verdict must be `ok`. A `blocked` one names the check to fix; no row means it was never checked.",
                 ),
                 (
-                    "recheck_readiness",
+                    "releases_recheck",
                     f"`id={id}`, `tag={goal.tag}`"
                     + (f", `scope={stage}`" if stage else "")
-                    + ": only when there is no row; follow the job with `job_status`, then read `release_readiness` again.",
+                    + ": only when there is no row; follow the job with `job_status`, then read `releases_readiness` again.",
                 ),
                 (
-                    "rollback",
+                    "deployments_rollback",
                     f"`id={id}`, `target={spec.name}`, {scope}, `version={goal.tag}`, `dry_run=true`: the preflight of this target alone. Show its result to the user and wait for an explicit yes.",
                 ),
                 (
-                    "rollback",
+                    "deployments_rollback",
                     "the same call with `dry_run=false`, `background=true`.",
                 ),
                 ("job_status", "the job id it answers, until `done` or `failed`."),
@@ -559,13 +565,13 @@ class RollbackPrompt:
 
         steps += [
             (
-                "diagnose",
+                "apps_diagnose",
                 f"`id={id}`"
                 + (f", `stage={stage}`" if stage else "")
                 + ": health, status and URL of what runs now.",
             ),
             (
-                "list_deployments",
+                "deployments_list",
                 f"`id={id}`, `sync=true`: `{spec.name}` shows `{goal.row.version}` as `verified` or `success`.",
             ),
         ]
@@ -593,14 +599,14 @@ class RollbackPrompt:
             return
 
         brief.verification(
-            f"- `list_deployments` (`sync=true`) shows `{spec.name}`"
+            f"- `deployments_list` (`sync=true`) shows `{spec.name}`"
             + (f" in `{stage}`" if stage else "")
             + f" at `{goal.row.version}`, `verified` once the platform finds it at the destination.",
-            "- `diagnose` reports the target healthy, at the URL it served before.",
+            "- `apps_diagnose` reports the target healthy, at the URL it served before.",
             "- The app answers as it did on the earlier release; any migration question above is settled.",
         )
         brief.checklist(
-            "Facts confirmed with `list_deployments` before acting",
+            "Facts confirmed with `deployments_list` before acting",
             "Migrations checked; no downgrade run without a backup and an explicit yes",
             "Readiness `ok` for the scope",
             "Dry run shown to the user and approved",

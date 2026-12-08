@@ -66,7 +66,7 @@ class Brief:
         self, steps: Sequence[tuple[str, str]], heading: str = "Through the platform"
     ) -> Brief:
         lines = [
-            "Act on the platform only through the tools of its `action-platform` MCP server, never its HTTP API or the code host's API directly. Before anything that leaves the machine (push, pull request, release, deploy) show the user what will happen and wait for an explicit yes; `release` and `deploy` answer a dry run until called again with `dry_run=false`.",
+            "Act on the platform only through the tools of its `action-platform` MCP server, never its HTTP API or the code host's API directly. Before anything that leaves the machine (push, pull request, release, deploy) show the user what will happen and wait for an explicit yes; `releases_create` and `deployments_create` answer a dry run until called again with `dry_run=false`.",
             "",
         ]
         lines += [f"- {self.tool(name)}: {what}" for name, what in steps]

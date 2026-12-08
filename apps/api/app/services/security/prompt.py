@@ -845,7 +845,7 @@ class FixPrompt:
         brief.platform(
             [
                 (
-                    "open_security_fix_pr",
+                    "security_open",
                     "start here, once per app (`project` and the app id under Apps). The platform bumps the app's vulnerable dependencies to their fixed versions, regenerates the lockfiles with their package manager and opens the pull request itself, on a `bugfix/<date>-security-<slug>` branch it creates: it needs no issue and no branch from you. An open fix pull request of the app is answered as it is.",
                 ),
                 (
@@ -859,7 +859,7 @@ class FixPrompt:
     def _rules(self, brief: Brief, facts: dict[str, AppFacts]) -> None:
         bases = ", ".join(f"`{f.app.name}`: `{f.base}`" for f in facts.values())
         brief.gitflow(
-            issue=f"A fix by hand (what `open_security_fix_pr` left, or the whole fix when you do not use it) needs one issue per app on its GitHub or GitLab repository: reference the issue if one exists, open it with the {brief.tool('create_issue')} tool of the `action-platform` MCP server if your client lists that tool (the app id is listed under Apps), or ask the user to open one. Its number is the `code` you pass to {brief.tool('start_branch')}. One branch and one pull request per app; never mix apps or concerns.",
+            issue=f"A fix by hand (what `security_open` left, or the whole fix when you do not use it) needs one issue per app on its GitHub or GitLab repository: reference the issue if one exists, open it with the {brief.tool('branches_issue')} tool of the `action-platform` MCP server if your client lists that tool (the app id is listed under Apps), or ask the user to open one. Its number is the `code` you pass to {brief.tool('branches_start')}. One branch and one pull request per app; never mix apps or concerns.",
             kinds=("bugfix", "chore"),
             purpose="dependency fixes",
             example="bugfix/123-bump-axios",
@@ -870,7 +870,7 @@ class FixPrompt:
 
     def _verify(self, brief: Brief) -> None:
         brief.verification(
-            f"- After the PR is merged, re-scan: press Scan now in the project's Security tab, or call the {brief.tool('scan_project_security')} tool of the `action-platform` MCP server.",
+            f"- After the PR is merged, re-scan: press Scan now in the project's Security tab, or call the {brief.tool('security_scan')} tool of the `action-platform` MCP server.",
             "- A vulnerability leaves the list only when a release that contains the fix runs in every scope that ran a vulnerable version. After the merge it shows as fix merged (cut a release), then released (deploy that release to each scope listed); the scan after each deploy marks it fixed.",
             "- A dev-only vulnerability (Scope: dev) ships in no release, so it needs no release or deploy: the scan after the merge marks it fixed once the default branch no longer has it. This holds for a library too.",
             "- If the vulnerability stays after a scan, the lockfile still resolves an affected version: look for a second copy of the package or a parent that pins it.",
@@ -878,7 +878,7 @@ class FixPrompt:
 
     def _checklist(self, brief: Brief) -> None:
         brief.checklist(
-            "Each app fixed by `open_security_fix_pr`, or by hand with one issue and one branch named `<kind>/<issue>-<slug>`.",
+            "Each app fixed by `security_open`, or by hand with one issue and one branch named `<kind>/<issue>-<slug>`.",
             "Every listed package bumped to the fixed version or later; lockfile regenerated.",
             "No major bump without a note in the PR.",
             "Lint, tests and build pass locally.",

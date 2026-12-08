@@ -329,7 +329,7 @@ def _hosted_readiness(
         raise ActionPlatformError(
             f"{link.server} has no readiness of {version} for {link.app.name}"
             + (f" in {stage}" if stage else "")
-            + ": the MCP tool recheck_readiness queues a check"
+            + ": the MCP tool releases_recheck queues a check"
         )
 
     for row in rows:

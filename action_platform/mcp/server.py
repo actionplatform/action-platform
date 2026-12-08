@@ -26,18 +26,18 @@ from action_platform.runtime.console import utf8
 
 INSTRUCTIONS = """Scaffold, deploy and operate projects on the Action Platform.
 
-Start with list_matrix to learn the project types, stacks, templates,
+Start with templates_list to learn the project types, stacks, templates,
 clouds and services that exist; pass `source` (url[@ref]) to read a custom
-templates repository instead of the official one. init_project generates a
-new project; install_platform brings an existing repository in. Both work
-locally; nothing reaches a remote host until push_project, which creates a
+templates repository instead of the official one. projects_init generates a
+new project; projects_install brings an existing repository in. Both work
+locally; nothing reaches a remote host until projects_push, which creates a
 repository visible to others — confirm with the user before calling it.
 
 Every project follows git-flow: work happens on <kind>/<code> branches
-started with start_branch, never directly on main or develop. Finish with
-propose_pull_request (preview) and open_pull_request (on approval), which
-pushes new commits to a pull request already open; push_branch pushes
-the branch on its own. gitflow_rules explains the rules when in doubt.
+started with branches_start, never directly on main or develop. Finish with
+pull_requests_propose (preview) and pull_requests_open (on approval), which
+pushes new commits to a pull request already open; branches_push pushes
+the branch on its own. branches_rules explains the rules when in doubt.
 
 releases_create and deployments_create default to dry runs: show the user what would happen,
 then call again with dry_run=false. deployments_rollback changes what is live; ask first."""
@@ -45,9 +45,9 @@ then call again with dry_run=false. deployments_rollback changes what is live; a
 RULES = """
 Rules, whatever the transport:
 - Git-flow always: never commit on main, master or develop; every change
-  starts on a <kind>/<code>[-slug] branch from start_branch, and a pull
-  request is opened only after gitflow_audit passes and the user approved
-  the preview from propose_pull_request. Commit messages follow Conventional
+  starts on a <kind>/<code>[-slug] branch from branches_start, and a pull
+  request is opened only after branches_audit passes and the user approved
+  the preview from pull_requests_propose. Commit messages follow Conventional
   Commits; one commit per concern.
 - The platform is reached only through these tools. Never call its HTTP
   API, its web app or the code host's API directly (no curl, fetch, gh api
@@ -72,25 +72,25 @@ narrowed by the token's scope (read, write, release, admin, chosen at
 login) and reach (one organization or all of them, optionally one project
 or app — pass `organization` to organization-level tools when it spans
 all): a
-refused call names the missing permission or scope. Start with whoami (who,
-where, what is allowed) or current_context (which platform app the local
-checkout is); list_organizations, list_projects, list_teams and
-list_members describe the organization; create_project, create_team,
-add_team_member, set_team_member_role, assign_project_team, set_member_role,
-invite_member, cancel_invitation, remove_team_member and remove_member change it when the
-role and the token's scope allow; leave_organization takes the token's own
-person out (ask first). invite_member emails the link when the
+refused call names the missing permission or scope. Start with organizations_whoami (who,
+where, what is allowed) or apps_context (which platform app the local
+checkout is); organizations_list, projects_list, teams_list and
+members_list describe the organization; projects_create, teams_create,
+teams_add, teams_role, projects_assign, members_role,
+members_invite, members_cancel, teams_remove and members_remove change it when the
+role and the token's scope allow; organizations_leave takes the token's own
+person out (ask first). members_invite emails the link when the
 platform has SMTP; otherwise hand the person its link. Every app is a repository the platform has cloned:
-sync_app before auditing, editing or releasing so the clone is current.
+apps_sync before auditing, editing or releasing so the clone is current.
 
-Work follows git-flow: create_issue when the work has no issue yet (its
-number is the code), start_branch, then write_manifest / set_cloud /
-add_service, then commit_changes (which can create the branch and open the
-pull request in one call), or propose_pull_request + open_pull_request.
+Work follows git-flow: branches_issue when the work has no issue yet (its
+number is the code), branches_start, then apps_configure / apps_cloud /
+apps_service, then branches_commit (which can create the branch and open the
+pull request in one call), or pull_requests_propose + pull_requests_open.
 Commits made in the local checkout (a regenerated lockfile) reach the code
-host with push_branch: the platform checks git-flow on them and pushes
+host with branches_push: the platform checks git-flow on them and pushes
 with its credentials as a job, opening or updating the pull request too.
-merge_pull_request merges it once CI is green, the reviews are in, it is
+pull_requests_merge merges it once CI is green, the reviews are in, it is
 not a draft and git-flow passes; it needs app.release and defaults to a
 dry run. Protected branches refuse direct commits.
 
@@ -99,11 +99,11 @@ then call again with dry_run=false. Stable versions come only from
 main/master; pass `branch` to release from another branch. Before a deploy,
 releases_readiness says whether the release can reach the scope; a deployment
 with background=true, an import and a readiness check answer with a job id
-that job_status and job_logs follow. remove_app deletes the platform's
+that job_status and job_logs follow. apps_remove deletes the platform's
 clone; ask first.
 
-Adopting what exists: preview_organization_import before
-import_organization, set_app_ci to connect the pipeline that already builds
+Adopting what exists: organizations_preview before
+organizations_import, set_app_ci to connect the pipeline that already builds
 an app, deployments_record for what it shipped."""
 
 

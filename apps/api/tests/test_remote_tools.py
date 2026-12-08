@@ -638,7 +638,7 @@ class ReadinessAndJobToolsTest(AppToolsCase):
         self.assertIn("# Unblock release v1.2.3 of", text)
         self.assertIn("`aws.permissions`", text)
         self.assertIn("Fix the check reports: grant it", text)
-        self.assertIn("`recheck_readiness`", text)
+        self.assertIn("`releases_recheck`", text)
         never = self.call(
             server,
             "readiness_fix_prompt",
@@ -1148,7 +1148,7 @@ class GitflowToolsTest(RemoteToolsCase):
         text = self.call(server, "gitflow_fix_prompt", id="a1")
 
         self.assertIn("## Rename the branch", text)
-        self.assertIn("`gitflow_audit`", text)
+        self.assertIn("`branches_audit`", text)
         self.assertIn("not a conventional commit", text)
         self.assertIn(
             "not found", self.refused(server, "gitflow_fix_prompt", id="nope")
@@ -1244,7 +1244,7 @@ class SecurityToolsTest(RemoteToolsCase):
 
         self.assertIn("# Work on demo", text)
         self.assertIn("## Where to start", text)
-        self.assertIn("`app_info`", text)
+        self.assertIn("`apps_get`", text)
 
     def test_the_fix_prompt_is_the_markdown_of_the_tab(self):
         self.register()

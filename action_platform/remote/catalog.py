@@ -31,7 +31,7 @@ def candidates(
 
 
 def find_app(
-    remote: Remote, wanted: str, names: bool = False, shows: str = "list_apps"
+    remote: Remote, wanted: str, names: bool = False, shows: str = "apps_list"
 ) -> tuple[ProjectRow, AppRef]:
     """The app whose id is `wanted`, or with `names` the one named `wanted`; an ambiguous name lists its candidates."""
     pairs = candidates(remote)

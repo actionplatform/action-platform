@@ -1,6 +1,6 @@
 """Every process of the core is a class looked up here by name, so a plugin can replace one — with a subclass, so the rest of the core keeps calling what it expects.
 
-Slots: `gitflow_rules` (branch kinds, protected branches, commit format),
+Slots: `branches_rules` (branch kinds, protected branches, commit format),
 `gitflow` (audit, branches, pull requests, hooks), `releaser` (plan and apply
 a release), `deployer` (deploy, rollback, diagnose, destroy), `readiness`
 (can a release reach a stage), `installer`

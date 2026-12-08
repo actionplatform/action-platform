@@ -11,18 +11,20 @@ from action_platform.core.operations import (
     Status,
     of_resource,
     operation,
+    resource_of,
     shown,
     status_of,
 )
 
 NAME = re.compile(r"^[a-z]+$")
+RESOURCE = re.compile(r"^[a-z]+(_[a-z]+)*$")
 
 
 def test_every_operation_is_resource_and_verb():
     for tool, op in OPERATIONS.items():
         assert tool == f"{op.resource}_{op.verb}" == op.tool
         assert op.command == f"{op.resource} {op.verb}"
-        assert NAME.match(op.resource)
+        assert RESOURCE.match(op.resource)
         assert NAME.match(op.verb)
 
 
@@ -119,3 +121,50 @@ def test_the_pipelines_tools_keep_their_old_names():
 
 def test_the_metrics_delivery_tool_keeps_the_insights_name():
     assert operation("metrics", "delivery").legacy_mcp == ("insights",)
+
+
+def test_a_name_belongs_to_the_longest_resource_that_starts_it():
+    assert resource_of("pull_requests_merge") == "pull_requests"
+    assert resource_of("apps_diagnose") == "apps"
+    assert resource_of("whoami") is None
+    assert resource_of("security_fix_prompt") == "security"
+
+
+def test_the_resource_map_is_declared():
+    assert {
+        "organizations",
+        "projects",
+        "teams",
+        "members",
+        "apps",
+        "branches",
+        "pull_requests",
+        "access",
+        "security",
+        "templates",
+    } <= set(RESOURCES)
+
+
+def test_every_old_name_resolves_to_an_existing_operation():
+    for tool, op in OPERATIONS.items():
+        for old in op.legacy_mcp:
+            assert old != tool
+            assert OPERATIONS[tool] is op
+
+
+def test_the_old_names_of_the_resource_map():
+    assert operation("branches", "start").legacy_mcp == ("start_branch",)
+    assert operation("pull_requests", "merge").legacy_mcp == ("merge_pull_request",)
+    assert operation("apps", "list").legacy_mcp == ("list_apps",)
+    assert operation("organizations", "whoami").legacy_mcp == ("whoami",)
+    assert operation("security", "branches").legacy_mcp == (
+        "branch_protection",
+        "github_branch_protection",
+    )
+    assert operation("apps", "cloud").legacy_mcp == ("set_cloud", "cloud_set")
+    assert operation("access", "audit").legacy_mcp == ()
+
+
+def test_the_internal_tools_have_no_resource_name():
+    for old in ("job_status", "job_logs", "test_connection", "connection_fix_prompt"):
+        assert old not in {n for op in OPERATIONS.values() for n in op.legacy_mcp}

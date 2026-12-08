@@ -8,6 +8,7 @@ from pydantic import Field
 from action_platform.core import project_types
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.manifest import Manifest
+from action_platform.core.operations import operation
 from action_platform.core.scaffold import identity, installer as installing
 from action_platform.core.scaffold.catalog import (
     Matrix,
@@ -27,7 +28,7 @@ ProjectDir = Annotated[
 TemplateSourceArg = Annotated[
     str | None,
     Field(
-        description="Templates repository as url[@ref]; default is the official one. Use the same value given to list_matrix."
+        description="Templates repository as url[@ref]; default is the official one. Use the same value given to templates_list."
     ),
 ]
 
@@ -51,9 +52,9 @@ def offered() -> Matrix:
 
 def described(kind: str, names: list[str]) -> str:
     if not names:
-        return f"A {kind} from list_matrix"
+        return f"A {kind} from templates_list"
 
-    return f"One of {', '.join(sorted(names))}; list_matrix describes each and lists more from a custom `source`"
+    return f"One of {', '.join(sorted(names))}; templates_list describes each and lists more from a custom `source`"
 
 
 def register(mcp: Any) -> None:
@@ -67,7 +68,12 @@ def register(mcp: Any) -> None:
     ]
     providers = sorted({p for x in matrix.services for p in x.providers})
 
-    @tool(mcp, annotations=WRITES_LOCAL)
+    @tool(
+        mcp,
+        operation("projects", "init"),
+        aliases=("init_project",),
+        annotations=WRITES_LOCAL,
+    )
     def init_project(
         type: Annotated[
             str, Field(description=described("project type", matrix.types()))
@@ -114,11 +120,11 @@ def register(mcp: Any) -> None:
     ) -> schemas.Generated:
         """Generate a project from the templates matrix, optionally with a cloud overlay.
 
-        Nothing leaves the machine: use `push_project` afterwards to create
-        the remote repository. Call `list_matrix` first when unsure of the
+        Nothing leaves the machine: use `projects_push` afterwards to create
+        the remote repository. Call `templates_list` first when unsure of the
         type, stack or template names. Owner, author and licence are the
         user's: the answer says which owner was used, empty when none was
-        found — push_project refuses until there is one.
+        found — projects_push refuses until there is one.
         """
         repo, matrix = load_matrix(source=source)
         leaf = matrix.resolve(type, stack, template)
@@ -151,7 +157,12 @@ def register(mcp: Any) -> None:
 
         return result
 
-    @tool(mcp, name="push_project", annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("projects", "push"),
+        aliases=("push_project",),
+        annotations=REACHES_OUT,
+    )
     def push(
         project: ProjectDir = None,
         private: Annotated[
@@ -169,7 +180,12 @@ def register(mcp: Any) -> None:
         """
         return {"remote": wired.scaffolder().push(_root(project), private=private)}
 
-    @tool(mcp, annotations=WRITES_LOCAL)
+    @tool(
+        mcp,
+        operation("apps", "cloud"),
+        aliases=("cloud_set",),
+        annotations=WRITES_LOCAL,
+    )
     def cloud_set(
         cloud: Cloud,
         project: ProjectDir = None,
@@ -186,7 +202,12 @@ def register(mcp: Any) -> None:
 
         return {"path": str(root), "deploy_target": cloud}
 
-    @tool(mcp, annotations=WRITES_LOCAL)
+    @tool(
+        mcp,
+        operation("apps", "service"),
+        aliases=("service_add",),
+        annotations=WRITES_LOCAL,
+    )
     def service_add(
         service: ServiceName,
         provider: Annotated[
@@ -195,7 +216,7 @@ def register(mcp: Any) -> None:
                 description=(
                     f"One of the service's providers ({', '.join(providers)})"
                     if providers
-                    else "One of the service's providers in list_matrix"
+                    else "One of the service's providers in templates_list"
                 )
                 + "; default is the first listed"
             ),
@@ -212,7 +233,12 @@ def register(mcp: Any) -> None:
 
         return {"path": str(root / "services" / service), "provider": provider}
 
-    @tool(mcp, annotations=WRITES_LOCAL)
+    @tool(
+        mcp,
+        operation("projects", "install"),
+        aliases=("install_platform",),
+        annotations=WRITES_LOCAL,
+    )
     def install_platform(
         project: ProjectDir = None,
         type: Annotated[str, Field(description=project_types.names())] = "web",
@@ -273,7 +299,12 @@ def register(mcp: Any) -> None:
             "dry_run": dry_run,
         }
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("projects", "get"),
+        aliases=("project_info",),
+        annotations=READ_ONLY,
+    )
     def project_info(project: ProjectDir = None) -> schemas.ProjectInfo:
         """Read platform.toml: name, type, stack, language, deploy target, services."""
         return Manifest.of(_root(project)).project

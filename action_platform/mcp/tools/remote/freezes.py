@@ -6,6 +6,7 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
+from action_platform.core.operations import operation
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import (
@@ -18,18 +19,23 @@ from action_platform.remote.client import Remote
 
 
 def register(mcp: Any, remote: Remote) -> None:
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("deployments", "freezes"),
+        aliases=("list_freezes",),
+        annotations=READ_ONLY,
+    )
     def list_freezes(
         project: Annotated[
             str | None,
             Field(
-                description="project id or slug from list_projects; only the freezes that reach it (organization-wide ones included)"
+                description="project id or slug from projects_list; only the freezes that reach it (organization-wide ones included)"
             ),
         ] = None,
         app: Annotated[
             str | None,
             Field(
-                description="app id from list_apps; only the freezes that reach it (organization-wide and its project's, holding every app or this one)"
+                description="app id from apps_list; only the freezes that reach it (organization-wide and its project's, holding every app or this one)"
             ),
         ] = None,
         organization: OrgId = None,

@@ -6,6 +6,7 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
+from action_platform.core.operations import operation
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import AppId
@@ -13,33 +14,50 @@ from action_platform.remote.client import Remote
 
 
 def register(mcp: Any, remote: Remote) -> None:
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("apps", "manifest"),
+        aliases=("read_manifest",),
+        annotations=READ_ONLY,
+    )
     def read_manifest(id: AppId) -> schemas.ManifestText:
         """The app's platform.toml as text."""
         return remote.manifest(id)
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("apps", "configure"),
+        aliases=("write_manifest",),
+        annotations=REACHES_OUT,
+    )
     def write_manifest(
         id: AppId, content: Annotated[str, Field(description="Full platform.toml")]
     ) -> schemas.ConfigurationChanged:
-        """Replace platform.toml in the clone. Validated as TOML; commit afterwards with commit_changes. Needs app.configure; adding, removing or editing a deploy target that serves a scope of criticality medium or above, or changing [project] runtime while one does, needs app.release."""
+        """Replace platform.toml in the clone. Validated as TOML; commit afterwards with branches_commit. Needs app.configure; adding, removing or editing a deploy target that serves a scope of criticality medium or above, or changing [project] runtime while one does, needs app.release."""
         return remote.write_manifest(id, content)
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp, operation("apps", "cloud"), aliases=("set_cloud",), annotations=REACHES_OUT
+    )
     def set_cloud(
         id: AppId,
         target: Annotated[str, Field(description="aws/lambda, aws/amplify, docker")],
         source: Annotated[
             str | None,
             Field(
-                description="Name of a custom template repository from list_matrix; default official"
+                description="Name of a custom template repository from templates_list; default official"
             ),
         ] = None,
     ) -> schemas.ConfigurationChanged:
-        """Apply a deploy overlay to the clone and set [deploy] target. Commit afterwards with commit_changes. The target serves every scope, so an app with a scope of criticality medium or above needs app.release."""
+        """Apply a deploy overlay to the clone and set [deploy] target. Commit afterwards with branches_commit. The target serves every scope, so an app with a scope of criticality medium or above needs app.release."""
         return remote.set_cloud(id, target, source)
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("apps", "service"),
+        aliases=("add_service",),
+        annotations=REACHES_OUT,
+    )
     def add_service(
         id: AppId,
         name: Annotated[str, Field(description="postgres, ...")],
@@ -47,14 +65,19 @@ def register(mcp: Any, remote: Remote) -> None:
         source: Annotated[
             str | None,
             Field(
-                description="Name of a custom template repository from list_matrix; default official"
+                description="Name of a custom template repository from templates_list; default official"
             ),
         ] = None,
     ) -> schemas.ConfigurationChanged:
-        """Add services/<name>/ to the clone. Commit afterwards with commit_changes. Needs app.configure; when the clone's [deploy] it saves adds, removes or edits a deploy target serving a scope of criticality medium or above, it needs app.release."""
+        """Add services/<name>/ to the clone. Commit afterwards with branches_commit. Needs app.configure; when the clone's [deploy] it saves adds, removes or edits a deploy target serving a scope of criticality medium or above, it needs app.release."""
         return remote.add_service(id, name, provider, source)
 
-    @tool(mcp, annotations=REACHES_OUT)
+    @tool(
+        mcp,
+        operation("branches", "commit"),
+        aliases=("commit_changes",),
+        annotations=REACHES_OUT,
+    )
     def commit_changes(
         id: AppId,
         message: Annotated[str, Field(description="Conventional Commit message")],
@@ -70,7 +93,7 @@ def register(mcp: Any, remote: Remote) -> None:
             bool, Field(description="Push and open a pull request for the branch")
         ] = False,
     ) -> schemas.Committed:
-        """Commit what write_manifest, set_cloud or add_service changed in the clone.
+        """Commit what apps_configure, apps_cloud or apps_service changed in the clone.
 
         Protected branches (main, master, develop) refuse direct commits —
         pass branch_kind and branch_code to move the changes onto a new

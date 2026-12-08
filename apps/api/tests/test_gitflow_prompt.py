@@ -90,7 +90,7 @@ class GitflowPromptTest(ToolsExist, GateCase):
         self.assertNotIn("git push -u origin", text)
         self.assertIn("No platform tool deletes a remote branch", text)
         self.assertIn("git push origin --delete login-fix", text)
-        self.assertIn("`push_branch`", text)
+        self.assertIn("`branches_push`", text)
         self.assertIn("cannot rename the head of an open pull request", text)
         self.assertIn("## Reword the commits", text)
         self.assertIn("git rebase -i origin/", text)
@@ -146,7 +146,7 @@ class GitflowPromptTest(ToolsExist, GateCase):
             builder = GitflowPrompt(db, SnapshotService(get_registry()))
             builder.build(registry_id)
 
-        self.assertIn("gitflow_audit", builder.tools)
+        self.assertIn("branches_audit", builder.tools)
         self.assertToolsExist(builder.tools)
 
     def test_it_is_read_like_the_audit_it_comes_from(self):

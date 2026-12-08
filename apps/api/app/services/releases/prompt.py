@@ -61,7 +61,7 @@ class ReadinessPrompt:
             brief.facts(
                 f"Stage `{stage}`: never checked",
                 [
-                    f"No readiness result is stored for `{stage}`. Queue one with {brief.tool('recheck_readiness')} (`scope` `{stage}`) and follow it as described below."
+                    f"No readiness result is stored for `{stage}`. Queue one with {brief.tool('releases_recheck')} (`scope` `{stage}`) and follow it as described below."
                 ],
             )
 
@@ -162,7 +162,7 @@ class ReadinessPrompt:
     def _steps(self, ids: list[str]) -> list[tuple[str, str]]:
         steps = [
             (
-                "sync_app",
+                "apps_sync",
                 "fetch the platform's clone of the app so the files you read are current.",
             )
         ]
@@ -170,51 +170,51 @@ class ReadinessPrompt:
         if any(i == "deploy.stage" for i in ids):
             steps += [
                 (
-                    "list_scopes",
+                    "scopes_list",
                     "the scopes the app has; the stage must be one of them.",
                 ),
                 (
-                    "create_scope",
+                    "scopes_create",
                     "create the missing scope (show the user what will exist first).",
                 ),
             ]
 
         if any(i == "deploy.targets" or i.startswith("target.") for i in ids):
             steps += [
-                ("read_manifest", "the app's `platform.toml` as text."),
+                ("apps_manifest", "the app's `platform.toml` as text."),
                 (
-                    "write_manifest",
-                    "replace `platform.toml` in the clone, then commit it with `commit_changes` on a git-flow branch.",
+                    "apps_configure",
+                    "replace `platform.toml` in the clone, then commit it with `branches_commit` on a git-flow branch.",
                 ),
             ]
 
         if any(i.startswith(("release.tag", "manifest.", "lockfile.")) for i in ids):
             steps += [
                 (
-                    "app_releases",
+                    "releases_list",
                     "the releases known from tags; check the version you are about to supersede.",
                 ),
                 (
-                    "release",
+                    "releases_create",
                     "cut the new release from the integration branch once the fix is merged (a dry run until called again with `dry_run=false`).",
                 ),
             ]
 
         if any(_needs_code({"id": i}) for i in ids):
             steps += [
-                ("start_branch", "start the git-flow branch for the change."),
-                ("commit_changes", "commit the change and open its pull request."),
+                ("branches_start", "start the git-flow branch for the change."),
+                ("branches_commit", "commit the change and open its pull request."),
             ]
 
         steps += [
             (
-                "recheck_readiness",
+                "releases_recheck",
                 "queue the check again once the fix is in place; it answers job ids.",
             ),
             ("job_status", "follow a job id until it ends."),
             ("job_logs", "the log of a job."),
             (
-                "release_readiness",
+                "releases_readiness",
                 "the stored verdict per stage and the checks with their fix.",
             ),
         ]
@@ -283,9 +283,9 @@ class ReadinessPrompt:
     def _verify(self, brief: Brief, tag: str, stages: list[str]) -> None:
         scope = f"; `scope` `{stages[0]}`" if len(stages) == 1 else ""
         brief.verification(
-            f"- A fix inside the repository only counts in a new release: after the merge cut one with {brief.tool('release')}, then check that release, not `{tag}`.",
-            f"- Queue the check again with {brief.tool('recheck_readiness')} (`tag`: the release to check{scope}); it answers job ids. Follow each with {brief.tool('job_status')} until it ends ({brief.tool('job_logs')} shows its log). In the web app, Re-check on the release's Timeline & readiness does the same.",
-            f"- Read the result with {brief.tool('release_readiness')}: the stage's verdict must be `ok`, and no blocking check failed.",
+            f"- A fix inside the repository only counts in a new release: after the merge cut one with {brief.tool('releases_create')}, then check that release, not `{tag}`.",
+            f"- Queue the check again with {brief.tool('releases_recheck')} (`tag`: the release to check{scope}); it answers job ids. Follow each with {brief.tool('job_status')} until it ends ({brief.tool('job_logs')} shows its log). In the web app, Re-check on the release's Timeline & readiness does the same.",
+            f"- Read the result with {brief.tool('releases_readiness')}: the stage's verdict must be `ok`, and no blocking check failed.",
             "- A check that still fails names a different cause than before: report it instead of repeating the same change.",
         )
 

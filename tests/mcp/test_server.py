@@ -22,12 +22,19 @@ class ToolSurfaceTest(McpCase):
             {name for name in self.tools() if not name.startswith(PLUGIN_PREFIXES)},
             {
                 "list_matrix",
+                "templates_list",
                 "init_project",
+                "projects_init",
                 "install_platform",
+                "projects_install",
                 "push_project",
+                "projects_push",
                 "cloud_set",
+                "apps_cloud",
                 "service_add",
+                "apps_service",
                 "project_info",
+                "projects_get",
                 "releases_create",
                 "release",
                 "deployments_create",
@@ -35,13 +42,21 @@ class ToolSurfaceTest(McpCase):
                 "deployments_rollback",
                 "rollback",
                 "diagnose",
+                "apps_diagnose",
                 "gitflow_rules",
+                "branches_rules",
                 "start_branch",
+                "branches_start",
                 "gitflow_audit",
+                "branches_audit",
                 "install_hooks",
+                "projects_hooks",
                 "propose_pull_request",
+                "pull_requests_propose",
                 "open_pull_request",
+                "pull_requests_open",
                 "push_branch",
+                "branches_push",
                 "scopes_list",
                 "list_scopes",
                 "scopes_get",
@@ -106,7 +121,7 @@ class ToolSurfaceTest(McpCase):
         tools = {t.name: t for t in asyncio.run(build().list_tools())}
 
         self.assertIn(
-            "list_matrix",
+            "templates_list",
             tools["service_add"].input_schema["properties"]["service"]["description"],
         )
 
@@ -145,7 +160,7 @@ class ToolSurfaceTest(McpCase):
             )
 
     def test_instructions_warn_before_reaching_out(self):
-        self.assertIn("push_project", self.server.instructions)
+        self.assertIn("projects_push", self.server.instructions)
         self.assertIn("dry_run", self.server.instructions)
 
 

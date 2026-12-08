@@ -138,7 +138,12 @@ def register(mcp: Any, remote: Remote) -> None:
             project.id, app.id, pipeline or None, status or None, limit, org_of(project)
         )
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("pipelines", "link"),
+        aliases=("get_app_ci",),
+        annotations=READ_ONLY,
+    )
     def get_app_ci(
         id: AppId,
         sync: Annotated[
@@ -244,7 +249,12 @@ def register(mcp: Any, remote: Remote) -> None:
         """The queue and executors of the CI server the app is linked to, read live with the credentials the platform holds; a job of an app outside your reach stays anonymous. An app on the code host's own CI has none."""
         return pipeline_queue(remote, id)
 
-    @tool(mcp, annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("pipelines", "fix"),
+        aliases=("ci_fix_prompt",),
+        annotations=READ_ONLY,
+    )
     def ci_fix_prompt(
         id: AppId,
         number: Annotated[
@@ -279,7 +289,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> schemas.CiLink:
-        """Point the app at the pipeline that already builds it, so get_app_ci and pipelines_run read and start it (needs app.release)."""
+        """Point the app at the pipeline that already builds it, so pipelines_link and pipelines_run read and start it (needs app.release)."""
         project, app = app_in_project(remote, id)
 
         return remote.link_app_ci(project.id, app.id, ci_host, job, org_of(project))

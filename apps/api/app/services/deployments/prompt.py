@@ -216,7 +216,7 @@ class DeployFixPrompt:
 
         if found is None:
             return [
-                f"Never checked. {brief.tool('recheck_readiness')} queues a check; {brief.tool('release_readiness')} reads it."
+                f"Never checked. {brief.tool('releases_recheck')} queues a check; {brief.tool('releases_readiness')} reads it."
             ]
 
         state = verdict(found)
@@ -333,7 +333,7 @@ class DeployFixPrompt:
                 out.append(f"- Failed stage or job: `{ci.stage}` (node `{ci.node}`)")
 
             out.append(
-                f"- The whole log: {brief.tool('get_ci_run_log')} with number {ci.number}, job `{ci.job}`"
+                f"- The whole log: {brief.tool('pipelines_logs')} with number {ci.number}, job `{ci.job}`"
                 + (f", node `{ci.node}`" if ci.node else "")
                 + "."
             )
@@ -389,7 +389,7 @@ class DeployFixPrompt:
         id = f"`{app.registry_id}`"
         stage = f"`{row.stage}`" if row.stage else "the stage"
         read = [
-            f"{brief.tool('diagnose')} with id {id}"
+            f"{brief.tool('apps_diagnose')} with id {id}"
             + (f" and stage {stage}" if row.stage else "")
         ]
 
@@ -397,10 +397,10 @@ class DeployFixPrompt:
             read.append(f"{brief.tool('job_logs')} for job `{row.job_id}`")
 
         if ci is not None and ci.number is not None:
-            read.append(f"{brief.tool('get_ci_run_log')} for run #{ci.number}")
+            read.append(f"{brief.tool('pipelines_logs')} for run #{ci.number}")
 
         read.append(
-            f"{brief.tool('release_readiness')} for tag `{tag}`"
+            f"{brief.tool('releases_readiness')} for tag `{tag}`"
             + (f", scope {stage}" if row.stage else "")
         )
         compare = (
@@ -410,13 +410,13 @@ class DeployFixPrompt:
         )
 
         lines = [
-            "Act on the platform only through the tools of its `action-platform` MCP server, never its HTTP API or the code host's API directly. Before anything that leaves the machine (push, pull request, release, deploy) show the user what will happen and wait for an explicit yes; `release` and `deploy` answer a dry run until called again with `dry_run=false`.",
+            "Act on the platform only through the tools of its `action-platform` MCP server, never its HTTP API or the code host's API directly. Before anything that leaves the machine (push, pull request, release, deploy) show the user what will happen and wait for an explicit yes; `releases_create` and `deployments_create` answer a dry run until called again with `dry_run=false`.",
             "",
             f"1. Diagnose. Read what is live and why it failed: {', '.join(read)}.{compare} Name the cause in one sentence before changing anything.",
-            f"2. Fix on a branch. A code fix: in your checkout of the repository, on a git-flow branch from the integration branch, with a pull request (rules below). A fix of the app's `platform.toml` (targets, stages, services): {brief.tool('start_branch')}, then {brief.tool('read_manifest')} and {brief.tool('write_manifest')}, then {brief.tool('commit_changes')} with branch_kind, branch_code and pull_request=true. A cause outside the repository (an expired credential, a quota, the destination down): tell the user what to change; nothing to commit.",
-            f"3. Release. Once the fix is merged, cut a new release with {brief.tool('release')} (dry run first, then dry_run=false; stable versions come from the default branch). Skip this when nothing in the repository changed.",
-            f"4. Check readiness. {brief.tool('recheck_readiness')} for the new tag and {stage}, follow it with {brief.tool('job_status')}, then read {brief.tool('release_readiness')}; it must say `ok`.",
-            f"5. Redeploy. {brief.tool('deploy')} with id {id}, stage {stage} and the version to ship: dry run first, show it, then dry_run=false. Follow the job with {brief.tool('job_logs')} until it ends.",
+            f"2. Fix on a branch. A code fix: in your checkout of the repository, on a git-flow branch from the integration branch, with a pull request (rules below). A fix of the app's `platform.toml` (targets, stages, services): {brief.tool('branches_start')}, then {brief.tool('apps_manifest')} and {brief.tool('apps_configure')}, then {brief.tool('branches_commit')} with branch_kind, branch_code and pull_request=true. A cause outside the repository (an expired credential, a quota, the destination down): tell the user what to change; nothing to commit.",
+            f"3. Release. Once the fix is merged, cut a new release with {brief.tool('releases_create')} (dry run first, then dry_run=false; stable versions come from the default branch). Skip this when nothing in the repository changed.",
+            f"4. Check readiness. {brief.tool('releases_recheck')} for the new tag and {stage}, follow it with {brief.tool('job_status')}, then read {brief.tool('releases_readiness')}; it must say `ok`.",
+            f"5. Redeploy. {brief.tool('deployments_create')} with id {id}, stage {stage} and the version to ship: dry run first, show it, then dry_run=false. Follow the job with {brief.tool('job_logs')} until it ends.",
         ]
 
         return lines
@@ -435,7 +435,7 @@ class DeployFixPrompt:
     def _verify(self, brief: Brief, app: App, row: Deployment) -> None:
         stage = f" and stage `{row.stage}`" if row.stage else ""
         brief.verification(
-            f"- {brief.tool('list_deployments')} with sync=true shows a new deployment of target `{row.target}`{stage} in status `success` or `verified`.",
-            f"- {brief.tool('diagnose')} for `{app.registry_id}`{stage} reports it healthy at the new version.",
+            f"- {brief.tool('deployments_list')} with sync=true shows a new deployment of target `{row.target}`{stage} in status `success` or `verified`.",
+            f"- {brief.tool('apps_diagnose')} for `{app.registry_id}`{stage} reports it healthy at the new version.",
             "- If it fails again, start over from step 1 with the new deployment's Copy prompt; do not retry the same release unchanged.",
         )

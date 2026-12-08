@@ -125,7 +125,7 @@ def refusal(base: str, stable: str, missing: list[Missing], pending: str = "") -
 
     lines.append(
         pending
-        or f"Merge {stable} into {base} first: the app's Sync develop action, the sync_develop MCP tool, or a {rules.SYNC_KIND}/{rules.SYNC_PREFIX}{stable}-… pull request from {stable} into {base}."
+        or f"Merge {stable} into {base} first: the app's Sync develop action, the branches_sync MCP tool, or a {rules.SYNC_KIND}/{rules.SYNC_PREFIX}{stable}-… pull request from {stable} into {base}."
     )
 
     return "\n".join(lines)

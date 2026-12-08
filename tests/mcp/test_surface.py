@@ -57,18 +57,16 @@ class OperationNamesTest(unittest.TestCase):
         Remote.from_credentials = self.original
 
     def test_a_resource_tool_is_a_declared_operation_or_a_marked_old_name(self):
-        from action_platform.core.operations import OPERATIONS, RESOURCES
+        from action_platform.core.operations import OPERATIONS, resource_of
 
         old = {n for op in OPERATIONS.values() for n in op.legacy_mcp}
 
         for remote in (None, ""):
             for t in asyncio.run(server.build(remote).list_tools()):
-                resource = t.name.split("_", 1)[0]
-
                 with self.subTest(remote=remote, tool=t.name):
                     if t.name in old:
                         self.assertTrue(t.description.startswith("Deprecated:"))
-                    elif resource in RESOURCES:
+                    elif resource_of(t.name):
                         self.assertIn(t.name, OPERATIONS)
 
     def test_an_old_name_still_answers_next_to_the_new_one(self):
