@@ -117,7 +117,7 @@ action-platform gitflow rules                     # the rules every project foll
 action-platform pr [--draft] [--dry-run]          # pull request: target from the rules, body from the commits
 action-platform pr [--body text]                  # again on a branch with an open pull request: pushes the new commits (never forced), reports it; --body replaces its description
 action-platform push [files…] -m "fix(deps): relock" [--pr] [--body text]  # commit the named files, audit, push; through the platform when logged in (a `push` job), --local with this machine's git credentials
-action-platform merge 42 [--app id|name] [--merge] # on the hosted platform: the gates and the method; --merge merges
+action-platform merge 42 [--app id|name] [--merge|--yes] # on the hosted platform: the gates and the method; --merge merges; --yes checks and merges in one call when every gate passes
 ```
 
 See [git-flow](concept_git_flow.md).
