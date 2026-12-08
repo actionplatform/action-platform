@@ -672,24 +672,7 @@ class SourceGithub(SourceHost):
         self, repo: str, since: datetime | None = None
     ) -> list[PullRequestRow]:
         return [
-            PullRequestRow(
-                number=r["number"],
-                title=r["title"],
-                url=r["html_url"],
-                author=(r.get("user") or {}).get("login"),
-                head=r["head"]["ref"],
-                base=r["base"]["ref"],
-                state="merged"
-                if r.get("merged_at")
-                else "open"
-                if r.get("state") == "open"
-                else "closed",
-                draft=bool(r.get("draft")),
-                created_at=rest.parse_utc(r["created_at"]),
-                updated_at=rest.parse_utc(r["updated_at"]),
-                merged_at=rest.parse_utc(r.get("merged_at")),
-                source="github",
-            )
+            self._pull_request_row(r)
             for r in rest.get_pages(
                 f"{self.api}/repos/{repo}/pulls?state=all&sort=updated&direction=desc",
                 self._read_headers(),
@@ -697,6 +680,37 @@ class SourceGithub(SourceHost):
                 enough=rest.older_than(since, "updated_at"),
             )
         ]
+
+    def open_pull_requests(self, repo: str, base: str) -> list[PullRequestRow]:
+        return [
+            self._pull_request_row(r)
+            for r in rest.get_pages(
+                f"{self.api}/repos/{repo}/pulls?state=open&base={quote(base, safe='')}",
+                self._read_headers(),
+                10,
+            )
+        ]
+
+    @staticmethod
+    def _pull_request_row(r: dict) -> PullRequestRow:
+        return PullRequestRow(
+            number=r["number"],
+            title=r["title"],
+            url=r["html_url"],
+            author=(r.get("user") or {}).get("login"),
+            head=r["head"]["ref"],
+            base=r["base"]["ref"],
+            state="merged"
+            if r.get("merged_at")
+            else "open"
+            if r.get("state") == "open"
+            else "closed",
+            draft=bool(r.get("draft")),
+            created_at=rest.parse_utc(r["created_at"]),
+            updated_at=rest.parse_utc(r["updated_at"]),
+            merged_at=rest.parse_utc(r.get("merged_at")),
+            source="github",
+        )
 
     def pull_request_review(
         self, repo: str, number: int, author: str | None = None
