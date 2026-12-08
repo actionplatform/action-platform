@@ -128,7 +128,7 @@ See [git-flow](concept_git_flow.md).
 ```bash
 action-platform release [patch|minor|major|X.Y.Z] [--dry-run] [--rc|--stable] [--component web]
 action-platform readiness [--version X.Y.Z] [--target name] [--stage|--scope name] [--app id|name]
-action-platform deploy [--version X.Y.Z] [--target name] [--stage|--scope name] [--dry-run] [--reason text] [--app id|name]   # a dispatched Jenkins target needs the app's connected server: deploy it from the platform
+action-platform deploy [--version X.Y.Z] [--target name] [--stage|--scope name] [--dry-run] [--reason text] [--skip-gate name] [--app id|name]   # a dispatched Jenkins target needs the app's connected server: deploy it from the platform
 action-platform rollback [X.Y.Z] [--target name] [--stage|--scope name] [--reason text] [--app id|name]
 action-platform destroy [--target name] [--stage|--scope name] [--yes] [--app id|name]
 ```

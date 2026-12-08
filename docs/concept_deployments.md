@@ -187,6 +187,24 @@ Observed targets are listed in `deploy.targets` as `app-prod (observed, jenkins)
 
 Each check carries an id (`aws.permissions`, `manifest.pyproject.toml`), a level, a severity — `error` blocks, `warning` informs — a detail and, when it fails, a fix. The verdict per scope is **Deployable** (no blocking failure), **Blocked** or **Checking**. Releases shows the verdict per scope, the release page lists the checks, the deploy form loads them for the release and scope picked and refuses to proceed while blocked unless *Deploy anyway* is ticked; the API does the same — `POST apps/{id}/deploy` answers `409` with the blocking checks unless the body says `force: true` with a `reason`. Forcing takes `project.manage` (owner, admin, maintainer; `403` for a deployer); the reason is kept on the deployment (`force_reason`) and on its job. On a scope of criticality `medium` or above a deploy names its `version` (`400` without), of a release the platform knows (`409`: sync first), and a release never checked there is checked first: the deploy queues its readiness check and answers `409` with code `readiness_pending` until the check passes, so a candidate never reaches such a scope unchecked. On `test` and `low` scopes a release never checked passes the gate and its check is queued with the deploy. During a freeze, `POST apps/{id}/deploy` (dry runs too) answers `409` with code `frozen` and the `scope.freeze` check naming the windows and when the last one lifts, in the organization's time zone. A **hotfix** release (cut from a `hotfix/*` branch) is not refused: it opens an [approval request](concept_approvals.md) from the deploy policy of the scope's criticality, and the deployment waits in `awaiting_approval` until that policy's approvers approve it ([step by step](#step-by-step)). Forcing never passes a freeze: a forced deploy answers the same `409` with code `frozen`, and the deploy form offers no *Deploy anyway* while `scope.freeze` fails. Two further levels are named but not run yet: `plan` (a change set, a dry build) and `proof` (a deploy to `dev` verified at the destination) — a green readiness does not prove the code compiles.
 
+### Gates of a dispatched workflow
+
+A target run by the repository's CI (`run_by = "github_actions"` and the like) may name jobs of its workflow that check against an outside service, such as a smoke test on a partner's homologation API:
+
+```toml
+[[deploy.targets]]
+name = "pypi"
+kind = "pypi"
+run_by = "github_actions"
+workflow = "publish.yml"
+package = "my-lib"
+gates = ["integration"]
+```
+
+`action-platform deploy --skip-gate integration --reason "partner API down"` (the MCP `deploy` parameter `skip_gates`, the API body `skip_gates`) dispatches the workflow with the extra input `skip_gates` (`integration`); the workflow declares that input and skips the job itself, for instance `if: ${{ !contains(inputs.skip_gates, 'integration') }}`. A gate the target does not declare is refused. The input is sent only when a gate is skipped. On the platform, skipping takes `project.manage` (owner, admin, maintainer; `403` for a deployer) and a reason (`400` without); the reason is kept in `force_reason` and the gates in `skipped_gates`, on the deployment and on its job.
+
+When a dispatched run fails, the result names the failed jobs and its `failure` says `gate` when only declared gates failed (a job named like the gate, or whose name before ` / ` is the gate) and `package` when another job did.
+
 ## Preflight
 
 **Run preflight** (`dry_run: true`, the default of the API body; `--dry-run` on the CLI) runs the target's checks and stops: the credentials can be obtained, the template renders, the toolchain is there. Nothing in the cloud changes. It answers on the request: no job is queued, the scope is not occupied and nothing is added to the history. Run it after connecting a new target or a new account; a deploy runs the same checks first anyway. Readiness is the same idea moved earlier — to the release, for every scope, stored — with more to say (permissions, the destination's state, the manifests).
