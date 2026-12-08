@@ -6,8 +6,8 @@ import typer
 from typer.testing import CliRunner
 
 from action_platform.cli.commands import app as app_cmd
-from action_platform.core.exception import ActionPlatformError
 from action_platform.remote import client
+from action_platform.remote.client import RemoteError
 from action_platform.remote.schemas import (
     AppDetail,
     AppsMoved,
@@ -65,8 +65,13 @@ class Platform:
         return self.rows
 
     def app_ci(self, project, app, organization=None):
+        self.calls.append(("ci", app))
+
         if app == "d3":
-            raise ActionPlatformError("503: down")
+            raise RemoteError(404, "no ci")
+
+        if app == "d2":
+            raise RemoteError(429, "slow down")
 
         return CiRuns(link=CiLink(kind=self.kinds.get(app, "none")), runs=[])
 
@@ -130,31 +135,45 @@ class AppListCommandTest(TempCase):
         self.app = typer.Typer()
         self.app.add_typer(app_cmd.app, name="app")
 
-    def test_it_lists_id_name_project_and_ci(self):
+    def test_it_lists_id_name_and_project_without_asking_per_app(self):
         result = self.runner.invoke(self.app, ["app", "list", "--json"])
 
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertEqual(
             json.loads(result.output),
             [
-                {
-                    "id": "a1",
-                    "name": "orders",
-                    "project": "Shop",
-                    "ci": "github_actions",
-                },
-                {"id": "a3", "name": "api", "project": "Shop", "ci": "-"},
-                {"id": "a2", "name": "api", "project": "Ops", "ci": "-"},
+                {"id": "a1", "name": "orders", "project": "Shop"},
+                {"id": "a3", "name": "api", "project": "Shop"},
+                {"id": "a2", "name": "api", "project": "Ops"},
             ],
         )
+        self.assertEqual([c for c in self.platform.calls if c[0] == "ci"], [])
 
-    def test_the_text_table_has_the_four_columns(self):
+    def test_the_text_table_has_no_ci_column_by_default(self):
         result = self.runner.invoke(self.app, ["app", "list"])
 
         self.assertEqual(result.exit_code, 0, result.output)
 
-        for text in ("ID", "NAME", "PROJECT", "CI", "orders", "Shop", "github_actions"):
+        for text in ("ID", "NAME", "PROJECT", "orders", "Shop"):
             self.assertIn(text, result.output)
+
+        self.assertNotIn("CI", result.output)
+
+    def test_ci_adds_the_column_with_one_request_per_app(self):
+        self.platform.rows = self.platform.rows[:1]
+
+        result = self.runner.invoke(self.app, ["app", "list", "--ci", "--json"])
+
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(
+            [r["ci"] for r in json.loads(result.output)], ["github_actions", "-"]
+        )
+
+    def test_ci_does_not_hide_a_failure_other_than_not_found(self):
+        result = self.runner.invoke(self.app, ["app", "list", "--ci"])
+
+        self.assertNotEqual(result.exit_code, 0)
+        self.assertIn("429", str(result.exception))
 
     def test_the_organization_narrows_the_listing(self):
         self.runner.invoke(self.app, ["app", "list", "--organization", "acme"])

@@ -5,17 +5,18 @@ from __future__ import annotations
 from pydantic import BaseModel
 
 from action_platform.core.exception import ActionPlatformError
-from action_platform.remote.client import Remote
+from action_platform.remote.client import Remote, RemoteError
 from action_platform.remote.schemas import AppRef, ProjectRow
 
 NO_CI = "-"
+UNREADABLE = (403, 404)
 
 
 class AppListing(BaseModel):
     id: str
     name: str
     project: str
-    ci: str
+    ci: str | None = None
 
 
 def candidates(
@@ -57,25 +58,30 @@ def find_app(
 
 
 def ci_of(remote: Remote, project: ProjectRow, app: AppRef) -> str:
-    """The kind of CI linked to the app, or `-` when none is or the platform cannot say."""
+    """The kind of CI linked to the app, or `-` when none is or the token may not read it; any other failure is raised."""
     org = project.organization.id if project.organization else None
 
     try:
         link = remote.app_ci(project.id, app.id, org).link
-    except ActionPlatformError:
-        return NO_CI
+    except RemoteError as error:
+        if error.status in UNREADABLE:
+            return NO_CI
+
+        raise
 
     return link.kind if link.kind != "none" else NO_CI
 
 
-def listing(remote: Remote, organization: str | None = None) -> list[AppListing]:
-    """Id, name, project and CI of each app the token reaches."""
+def listing(
+    remote: Remote, organization: str | None = None, with_ci: bool = False
+) -> list[AppListing]:
+    """Id, name and project of each app the token reaches, in one request; `with_ci` adds the CI kind at one more request per app."""
     return [
         AppListing(
             id=app.registry_id,
             name=app.name,
             project=project.name,
-            ci=ci_of(remote, project, app),
+            ci=ci_of(remote, project, app) if with_ci else None,
         )
         for project, app in candidates(remote, organization)
     ]

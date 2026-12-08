@@ -47,19 +47,27 @@ def list_apps(
         help="Organization id or slug; needed only when the token spans every organization",
     ),
     as_json: bool = typer.Option(False, "--json", help="Print the rows as JSON"),
+    with_ci: bool = typer.Option(
+        False,
+        "--ci",
+        help="Add the CI column; the platform has no listing with it, so this asks once per app and is slower",
+    ),
 ) -> None:
-    """The apps the token reaches: id, name, project and CI."""
-    rows = listing(Remote.from_credentials(), organization)
+    """The apps the token reaches: id, name and project, in one request."""
+    rows = listing(Remote.from_credentials(), organization, with_ci)
 
     if as_json:
-        typer.echo(json.dumps([row.model_dump() for row in rows], indent=2))
+        typer.echo(
+            json.dumps([row.model_dump(exclude_none=True) for row in rows], indent=2)
+        )
 
         return
 
-    table = Table("ID", "NAME", "PROJECT", "CI")
+    table = Table("ID", "NAME", "PROJECT", *(["CI"] if with_ci else []))
 
     for row in rows:
-        table.add_row(*(escape(v) for v in (row.id, row.name, row.project, row.ci)))
+        values = [row.id, row.name, row.project, *([row.ci or "-"] if with_ci else [])]
+        table.add_row(*(escape(v) for v in values))
 
     console.print(table)
 
