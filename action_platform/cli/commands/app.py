@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import typer
 from rich.console import Console
 from rich.markup import escape
+from rich.table import Table
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.flow.local.repository import Repository
 from action_platform.mcp.tools.remote.common import app_in_project, org_of
+from action_platform.remote.catalog import listing
 from action_platform.remote.client import Remote
 from action_platform.remote.link import repo_key
 
@@ -19,6 +22,8 @@ app = typer.Typer(
     no_args_is_help=True,
 )
 console = Console()
+SHOWS = "`action-platform app list`"
+APP_HELP = "App id or name, as `action-platform app list` shows"
 
 
 def _current(remote: Remote) -> str:
@@ -34,28 +39,56 @@ def _current(remote: Remote) -> str:
     )
 
 
+@app.command("list")
+def list_apps(
+    organization: str | None = typer.Option(
+        None,
+        "--organization",
+        help="Organization id or slug; needed only when the token spans every organization",
+    ),
+    as_json: bool = typer.Option(False, "--json", help="Print the rows as JSON"),
+) -> None:
+    """The apps the token reaches: id, name, project and CI."""
+    rows = listing(Remote.from_credentials(), organization)
+
+    if as_json:
+        typer.echo(json.dumps([row.model_dump() for row in rows], indent=2))
+
+        return
+
+    table = Table("ID", "NAME", "PROJECT", "CI")
+
+    for row in rows:
+        table.add_row(*(escape(v) for v in (row.id, row.name, row.project, row.ci)))
+
+    console.print(table)
+
+
 @app.command("info")
 def info(
-    id: str | None = typer.Argument(
-        None, help="App id from the platform's app list; default: this checkout"
-    ),
+    id: str | None = typer.Argument(None, help=f"{APP_HELP}; default: this checkout"),
 ) -> None:
     """platform.toml, current branch, latest tag and whether the clone is clean."""
     remote = Remote.from_credentials()
-    found = remote.app(id or _current(remote))
+    target = (
+        app_in_project(remote, id, True, SHOWS)[1].registry_id
+        if id
+        else _current(remote)
+    )
+    found = remote.app(target)
     typer.echo(found.model_dump_json(indent=2, exclude_none=True))
 
 
 @app.command("remove")
 def remove(
-    id: str = typer.Argument(..., help="App id from the platform's app list"),
+    id: str = typer.Argument(..., help=APP_HELP),
     yes: bool = typer.Option(
         False, "--yes", "-y", help="Remove it; without it, only show what would go"
     ),
 ) -> None:
     """Remove an app from its project and drop the platform's clone. The repository on the code host stays. A dry run unless --yes."""
     remote = Remote.from_credentials()
-    project, row = app_in_project(remote, id)
+    project, row = app_in_project(remote, id, True, SHOWS)
 
     if not yes:
         removal = remote.removal(project.id, row.id, org_of(project))
@@ -77,7 +110,7 @@ def remove(
 
 @app.command("move")
 def move(
-    id: str = typer.Argument(..., help="App id from the platform's app list"),
+    id: str = typer.Argument(..., help=APP_HELP),
     project: str = typer.Argument(..., help="Target project id or slug"),
     dry_run: bool = typer.Option(
         False,
@@ -86,7 +119,9 @@ def move(
     ),
 ) -> None:
     """Move the app into another project of the same organization, keeping its id, scopes, deployments, releases, readiness, jobs, scans, CI link, code host and protection."""
-    answer = Remote.from_credentials().move_apps([id], project, dry_run)
+    remote = Remote.from_credentials()
+    target = app_in_project(remote, id, True, SHOWS)[1].registry_id
+    answer = remote.move_apps([target], project, dry_run)
     verb = "would move" if answer.dry_run else "moved"
 
     for row in answer.apps:
