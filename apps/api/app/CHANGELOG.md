@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.93.1 — 2026-12-09
+
+### Features
+- **pipelines:** cancel and retry a CI run through the platform (#1779) (#1782)
+
 ## v0.93.0 — 2026-12-08
 
 ### Features
