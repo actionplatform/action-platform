@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.74.1 — 2026-12-09
+
+### Features
+- **pipelines:** cancel and retry a CI run through the platform (#1779) (#1782)
+
+### Chores
+- **api:** require apx-aws-lambda 3.1.0 (#1780) (#1781)
+
 ## v0.74.0 — 2026-12-08
 
 ### Features
