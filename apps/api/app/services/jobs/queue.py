@@ -179,12 +179,14 @@ class JobQueue:
         if session is not None:
             session.add(job)
             session.flush()
+            self._said(session, job.id, "done", moment)
 
             return job
 
         with self.database.session() as s:
             s.add(job)
             s.flush()
+            self._said(s, job.id, "done", moment)
 
             return job
 
