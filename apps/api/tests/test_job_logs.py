@@ -259,3 +259,17 @@ class WorkerMasksSealedValuesTest(JobLogsCase):
 
         self.assertNotIn(GITHUB, "\n".join(self.stored(job.id)))
         self.assertEqual(self.queue.get(job.id).status, "done")
+
+
+class WorkerLogsEveryFinishTest(JobLogsCase):
+    def test_a_job_of_a_kind_without_handler_fails_with_its_reason_in_the_log(self):
+        from app.services.jobs.worker import Worker
+
+        worker = Worker(self.db, self.secrets, "w", registry=mock.Mock())
+        worker.handlers = {}
+        job = self.queue.enqueue("unknown-kind", {}, organization_id="o1")
+
+        worker.handle(job)
+
+        self.assertEqual(self.queue.get(job.id).status, "failed")
+        self.assertIn("no handler for unknown-kind", "\n".join(self.stored(job.id)))

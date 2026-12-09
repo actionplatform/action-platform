@@ -385,7 +385,12 @@ class Worker:
         handler = self.handlers.get(job.kind)
 
         if handler is None:
-            self.queue.fail(job.id, f"no handler for {job.kind}", retry=False)
+            reason = f"no handler for {job.kind}"
+
+            with self.logs.record(job.id):
+                log.error("job %s %s failed: %s", job.kind, job.id, reason)
+
+            self.queue.fail(job.id, reason, retry=False)
 
             return
 
