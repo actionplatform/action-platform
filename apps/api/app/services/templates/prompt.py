@@ -220,7 +220,7 @@ class TemplatePrompt:
             ),
             (
                 "releases_readiness",
-                f"per scope a verdict (ok, blocked, pending) for the new tag; a blocked scope refuses the deploy. {brief.tool('releases_recheck')} queues a new check and {brief.tool('job_status')} follows it.",
+                f"per scope a verdict (ok, blocked, pending) for the new tag; a blocked scope refuses the deploy. {brief.tool('releases_recheck')} runs a new check and answers the readiness.",
             ),
             (
                 "deployments_create",

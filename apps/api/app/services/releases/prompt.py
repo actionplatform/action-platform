@@ -209,10 +209,8 @@ class ReadinessPrompt:
         steps += [
             (
                 "releases_recheck",
-                "queue the check again once the fix is in place; it answers job ids.",
+                "run the check again once the fix is in place; it waits for it and answers the readiness.",
             ),
-            ("job_status", "follow a job id until it ends."),
-            ("job_logs", "the log of a job."),
             (
                 "releases_readiness",
                 "the stored verdict per stage and the checks with their fix.",
@@ -284,7 +282,7 @@ class ReadinessPrompt:
         scope = f"; `scope` `{stages[0]}`" if len(stages) == 1 else ""
         brief.verification(
             f"- A fix inside the repository only counts in a new release: after the merge cut one with {brief.tool('releases_create')}, then check that release, not `{tag}`.",
-            f"- Queue the check again with {brief.tool('releases_recheck')} (`tag`: the release to check{scope}); it answers job ids. Follow each with {brief.tool('job_status')} until it ends ({brief.tool('job_logs')} shows its log). In the web app, Re-check on the release's Timeline & readiness does the same.",
+            f"- Queue the check again with {brief.tool('releases_recheck')} (`tag`: the release to check{scope}); it waits for the check and answers the readiness. In the web app, Re-check on the release's Timeline & readiness does the same.",
             f"- Read the result with {brief.tool('releases_readiness')}: the stage's verdict must be `ok`, and no blocking check failed.",
             "- A check that still fails names a different cause than before: report it instead of repeating the same change.",
         )

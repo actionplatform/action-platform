@@ -119,7 +119,7 @@ class BriefToolsTest(ToolsExist, unittest.TestCase):
         brief = Brief("x", gitflow.Rules())
         FixPrompt(None)._platform(brief, [{"id": "CVE-1"}])
 
-        self.assertEqual(brief.tools, {"security_open", "job_status"})
+        self.assertEqual(brief.tools, {"security_open"})
         self.assertToolsExist(brief.tools)
 
     def test_nothing_to_fix_names_no_platform_tool(self):

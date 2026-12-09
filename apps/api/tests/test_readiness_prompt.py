@@ -126,7 +126,6 @@ class ReadinessPromptTest(Case):
             "releases_create",
             "releases_recheck",
             "releases_readiness",
-            "job_status",
             "branches_start",
             "branches_commit",
         ):
@@ -190,5 +189,5 @@ class ReadinessPromptToolsTest(ToolsExist, Case):
             )
 
         self.assertIn("releases_recheck", builder.tools)
-        self.assertIn("job_status", builder.tools)
+        self.assertNotIn("job_status", builder.tools)
         self.assertToolsExist(builder.tools)
