@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.75.1 — 2026-12-09
+
+### Bug Fixes
+- **api:** give a job recorded as already run its outcome line in the log (#1792)
+- **release:** tag a release merged outside the release job instead of bumping again (#1788)
+
 ## v0.75.0 — 2026-12-09
 
 ### Features
