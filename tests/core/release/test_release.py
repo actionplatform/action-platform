@@ -249,6 +249,46 @@ class SingleProjectTest(ReleaseCase):
         )
         self.assertEqual(self.host.releases, ["v0.3.2"])
 
+    def merge_release_outside_the_job(self):
+        self.leave_release_branch()
+        self.host.merge_pull_request("acme/x", 1, "merge", "release/0.3.2")
+        self.host.releases = []
+        run(self.repo, "fetch", "-q", "origin")
+        run(self.repo, "reset", "-q", "--hard", "origin/main")
+
+        return run(self.origin, "rev-parse", "main")
+
+    def test_a_release_merged_outside_the_job_is_tagged_not_bumped_again(self):
+        merge = self.merge_release_outside_the_job()
+
+        ctx = self.release("patch")
+
+        self.assertEqual(ctx.next_version, "0.3.2")
+        self.assertEqual(run(self.origin, "rev-parse", "v0.3.2^{commit}"), merge)
+        self.assertEqual(run(self.origin, "rev-parse", "main"), merge)
+        self.assertNotIn("v0.3.3", run(self.origin, "tag"))
+        self.assertEqual(self.host.releases, ["v0.3.2"])
+        self.assertEqual(len(self.host.prs), 1)
+
+    def test_a_dry_run_shows_the_tag_of_the_merged_release(self):
+        merge = self.merge_release_outside_the_job()
+
+        ctx = releasing.release(self.hosted(), "patch", self.repo, dry_run=True)
+
+        self.assertEqual(ctx.next_version, "0.3.2")
+        self.assertIn(merge[:12], ctx.steps[0])
+        self.assertNotIn("v0.3.2", run(self.origin, "tag"))
+
+    def test_a_tagged_release_bumps_as_before(self):
+        self.merge_release_outside_the_job()
+        self.release("patch")
+        self.host.releases = []
+
+        run(self.repo, "commit", "-q", "--allow-empty", "-m", "fix: y")
+        ctx = releasing.release(self.hosted(), "patch", self.repo, dry_run=True)
+
+        self.assertEqual(ctx.next_version, "0.3.3")
+
     def leave_release_branch(self):
         self.host.checks = "failure"
 

@@ -49,6 +49,7 @@ class ReleasePlan:
     through: str | None = None
     since: str | None = None
     body: str | None = None
+    untagged: str | None = None
 
     @property
     def presented(self) -> str:
@@ -57,6 +58,12 @@ class ReleasePlan:
 
     @property
     def steps(self) -> list[str]:
+        if self.untagged is not None:
+            return [
+                f"tag {self.untagged[:12]}, the commit of {self.base} that brought {self.next}, {self.tag}",
+                f"publish the release {self.tag}",
+            ]
+
         return steps(self.base, self.through, self.tag)
 
 
@@ -105,6 +112,11 @@ class Releaser:
         if not self.repo.is_clean():
             raise ReleaseError("working tree is dirty")
 
+        left = self._untagged(comp, ctx)
+
+        if left is not None:
+            return left
+
         if prerelease is None:
             prerelease = ctx.branch not in STABLE_BRANCHES
 
@@ -148,8 +160,83 @@ class Releaser:
             since=since,
         )
 
+    def _untagged(self, comp: Component, ctx: Context) -> ReleasePlan | None:
+        """The release a pull request merged outside the release job left on a stable branch: `LAST_VERSION` holds a version whose tag exists neither here nor on origin. The commit that brought it gets the tag; nothing is bumped again."""
+        current = ctx.current_version
+
+        if ctx.branch not in STABLE_BRANCHES or current == "0.0.0":
+            return None
+
+        tag = comp.tag(current)
+
+        if tag in self.repo.tags() or self.repo.remote_tag_exists(tag):
+            return None
+
+        version_file = (comp.dir(self.repo.path) / LAST_VERSION_FILE).relative_to(
+            self.repo.path
+        )
+        commit = self.repo.run(
+            [
+                "log",
+                "-1",
+                "--first-parent",
+                "--format=%H",
+                "--",
+                version_file.as_posix(),
+            ]
+        )
+
+        if not commit:
+            return None
+
+        since = self.repo.latest_tag(match=comp.tag_glob)
+        span = f"{since}..{commit}" if since else commit
+        commits = [
+            line
+            for line in self.repo.run(
+                ["log", span, "--pretty=format:%s", "--", *comp.pathspecs()]
+            ).split("\n")
+            if line
+        ]
+        logger.info("%s is on %s without its tag %s", current, ctx.branch, tag)
+
+        return ReleasePlan(
+            component=comp,
+            current=current,
+            next=current,
+            tag=tag,
+            prerelease=False,
+            changelog=self.config.changelog.render(current, commits),
+            commits=commits,
+            base=ctx.branch,
+            since=since,
+            untagged=commit,
+        )
+
+    def _tag_untagged(self, plan: ReleasePlan) -> Context:
+        """Tag and publish the commit `plan.untagged`, the release already merged."""
+        ctx = self.context(component=plan.component)
+        ctx.next_version = plan.next
+        ctx.changelog = plan.changelog
+        self.repo.run(["tag", "-a", plan.tag, "-m", plan.tag, plan.untagged or ""])
+
+        try:
+            self.repo.push_tag(plan.tag)
+        except (subprocess.CalledProcessError, OSError) as e:
+            self.repo.delete_tag(plan.tag)
+            raise ReleaseError(
+                f"could not push {plan.tag}, nothing was published: {_stderr(e) or e}"
+            ) from e
+
+        self._publish(ctx, plan)
+
+        return ctx
+
     def apply(self, plan: ReleasePlan) -> Context:
-        """Write, commit, tag, push and publish `plan`; every step that fails undoes what came before it. A protected base gets the commit through a pull request."""
+        """Write, commit, tag, push and publish `plan`; every step that fails undoes what came before it. A protected base gets the commit through a pull request; a release already merged without its tag only gets the tag."""
+        if plan.untagged is not None:
+            return self._tag_untagged(plan)
+
         if plan.through is not None:
             return self._land(plan)
 
