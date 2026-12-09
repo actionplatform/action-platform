@@ -259,3 +259,16 @@ class WorkerMasksSealedValuesTest(JobLogsCase):
 
         self.assertNotIn(GITHUB, "\n".join(self.stored(job.id)))
         self.assertEqual(self.queue.get(job.id).status, "done")
+
+
+class RecordedJobLogTest(JobLogsCase):
+    def test_a_job_recorded_as_already_run_has_its_outcome_in_the_log(self):
+        job = self.queue.record("access_sync", {}, {"ok": True})
+
+        self.assertEqual(self.stored(job.id), ["done"])
+
+    def test_a_job_recorded_in_the_callers_session_has_its_outcome_in_the_log(self):
+        with self.db.session() as s:
+            job = self.queue.record("project_move", {}, {}, session=s)
+
+        self.assertEqual(self.stored(job.id), ["done"])
