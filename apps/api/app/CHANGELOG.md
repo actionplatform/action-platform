@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.94.0 — 2026-12-09
+
+### Features
+- **mcp:** serve jobs and connections only with --admin (#1719) (#1778)
+
 ## v0.93.1 — 2026-12-09
 
 ### Features
