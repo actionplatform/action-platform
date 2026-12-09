@@ -16,6 +16,7 @@ from action_platform.core.operations import operation
 from action_platform.core.scopes import CRITICALITIES, KINDS
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
+from action_platform.mcp.tools.remote.pending import hide
 from action_platform.remote.client import Remote
 from action_platform.remote.link import linked
 
@@ -76,7 +77,7 @@ def register(mcp: Any) -> None:
                 description="A [components.<name>] of platform.toml, e.g. web; default the repository"
             ),
         ] = None,
-    ) -> schemas.ReleasePlan | schemas.ReleasePreview | schemas.JobQueued:
+    ) -> schemas.ReleasePlan | schemas.ReleasePreview | schemas.Pending:
         """Bump version, write CHANGELOG, tag, push and publish a release.
 
         Defaults to a dry run. Show the user the next version, the changelog
@@ -99,7 +100,10 @@ def register(mcp: Any) -> None:
         link = linked(_root(project))
 
         if link:
-            return link.release(level, dry_run, component)
+            return hide(
+                link.release(level, dry_run, component),
+                "the platform's web app shows where it stands",
+            )
 
         ctx = _tool(project).release(level=level, dry_run=dry_run, component=component)
 
@@ -189,23 +193,6 @@ def register(mcp: Any) -> None:
             ],
         }
 
-    @tool(mcp, annotations=READ_ONLY)
-    def job_logs(
-        job_id: Annotated[
-            str,
-            Field(description="A job id the hosted platform answered with"),
-        ],
-        after: Annotated[
-            int,
-            Field(
-                ge=0,
-                description="Lines already read: pass the `next` of the previous answer to get only new ones",
-            ),
-        ] = 0,
-    ) -> schemas.JobLogs:
-        """What the hosted platform's worker wrote while running a job — a deploy, a release, a readiness check — from line `after` on. Needs `action-platform login`. `finished` false means more may come: call again with after=next."""
-        return Remote.from_credentials().job_logs(job_id, after=after)
-
     @tool(mcp, operation("deployments", "record"), annotations=REACHES_OUT)
     def deployments_record(
         target: Annotated[
@@ -255,7 +242,7 @@ def register(mcp: Any) -> None:
                 description="Gates of the target's workflow to skip (names from `gates` in its [[deploy.targets]]), sent as the skip_gates input; needs a reason, and on the platform project.manage"
             ),
         ] = None,
-    ) -> list[schemas.DeployResult] | schemas.JobQueued:
+    ) -> list[schemas.DeployResult] | schemas.Pending:
         """Ship a release to the [deploy] target of platform.toml.
 
         Defaults to a dry run (preflight). The release must exist — cut it
@@ -279,7 +266,10 @@ def register(mcp: Any) -> None:
         link = linked(_root(project))
 
         if link:
-            return link.deploy(stage, dry_run, version, reason=reason, skip_gates=gates)
+            return hide(
+                link.deploy(stage, dry_run, version, reason=reason, skip_gates=gates),
+                "the platform's web app shows where it stands",
+            )
 
         results = _tool(project).deploy(
             stage=stage, dry_run=dry_run, version=version, skip_gates=gates
@@ -312,12 +302,15 @@ def register(mcp: Any) -> None:
             ),
         ] = None,
         reason: Reason = None,
-    ) -> schemas.RolledBack | list[schemas.DeployResult] | schemas.JobQueued:
+    ) -> schemas.RolledBack | list[schemas.DeployResult] | schemas.Pending:
         """Return the deployed target to a previous version. Confirm with the user first. On a project linked to the platform the CLI is logged in to (its git remote is an app there) the platform deploys that earlier release with its freezes and approval policies, answering a refusal, or `approval` and `message` (waiting for approval: <id>) when held; a platform that cannot be reached refuses. Nothing runs on this machine then; unlinked projects roll back here, with no platform rules."""
         link = linked(_root(project))
 
         if link:
-            return link.rollback(to_version, target, stage, reason=reason)
+            return hide(
+                link.rollback(to_version, target, stage, reason=reason),
+                "the platform's web app shows where it stands",
+            )
 
         _tool(project).rollback(target=target, to_version=to_version, stage=stage)
 

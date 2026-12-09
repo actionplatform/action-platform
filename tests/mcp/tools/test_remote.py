@@ -196,6 +196,9 @@ SHAPES.update(
         "check_readiness": {"jobs": ["j1"], "readiness": []},
         "deploy_later": QUEUED,
         "job": {"id": "j1", "kind": "deploy", "status": "running"},
+        "wait_job": {"id": "j1", "kind": "deploy", "status": "done", "result": {}},
+        "scan_project_security": {"jobs": ["j1"]},
+        "project_security": {"summary": {}, "filters": {}},
         "job_logs": {"lines": [], "next": 0, "status": "running", "finished": False},
         "app_ci": CI,
         "sync_app_ci": CI,
@@ -935,7 +938,7 @@ class RemoteToolsTest(TempCase):
             }
         ]
         self.server = MCPServer("action-platform", instructions=REMOTE_INSTRUCTIONS)
-        remote_tools.register(self.server, self.fake)
+        remote_tools.register(self.server, self.fake, admin=True)
         flow.register_rules(self.server)
 
     def call(self, tool: str, args: dict[str, Any]):
@@ -949,10 +952,78 @@ class RemoteToolsTest(TempCase):
     def test_every_tool_calls_the_client(self):
         for tool, args, method, expected_args, expected_kwargs in CASES:
             with self.subTest(tool=tool, args=args):
+                self.fake.calls.clear()
                 self.call(tool, args)
-                self.assertEqual(
-                    self.fake.calls[-1], (method, expected_args, expected_kwargs)
-                )
+                self.assertIn((method, expected_args, expected_kwargs), self.fake.calls)
+
+    def test_a_queued_operation_answers_without_a_job_id(self):
+        for tool, args in (
+            (
+                "deployments_create",
+                {"id": "a1", "stage": "prod", "dry_run": False, "background": True},
+            ),
+            (
+                "deployments_rollback",
+                {
+                    "id": "a1",
+                    "target": "web",
+                    "stage": "prod",
+                    "version": "1.0.0",
+                    "dry_run": False,
+                    "background": True,
+                },
+            ),
+        ):
+            with self.subTest(tool=tool):
+                answer = self.call(tool, args)
+
+                self.assertEqual(answer["status"], "queued")
+                self.assertNotIn("job", answer)
+                self.assertNotIn("poll", answer)
+                self.assertIn("deployments_status", answer["message"])
+
+    def test_recheck_waits_and_answers_the_readiness(self):
+        self.fake.readiness_rows = []
+        answer = self.call(
+            "releases_recheck", {"id": "a1", "tag": "web/v1.2.3", "scope": "prod"}
+        )
+
+        self.assertEqual(answer, [])
+        self.assertEqual(
+            [
+                name
+                for name, *_ in self.fake.calls
+                if name in ("check_readiness", "wait_job", "readiness")
+            ],
+            ["check_readiness", "wait_job", "readiness"],
+        )
+
+    def test_preview_waits_and_answers_the_plan(self):
+        answer = self.call("projects_preview", {"project": "shop"})
+
+        self.assertEqual(answer["apps"], [])
+        self.assertEqual(self.fake.calls[-1][0], "install_plan")
+
+    def test_import_waits_and_answers_what_it_did(self):
+        answer = self.call(
+            "organizations_import",
+            {"host": "h1", "login": "acme", "repositories": ["acme/api"]},
+        )
+
+        self.assertEqual(answer, {})
+        self.assertIn("wait_job", [name for name, *_ in self.fake.calls])
+
+    def test_scan_waits_and_answers_the_vulnerabilities(self):
+        self.call("security_scan", {"project": "shop"})
+
+        self.assertEqual(
+            [
+                name
+                for name, *_ in self.fake.calls
+                if name in ("scan_project_security", "wait_job", "project_security")
+            ],
+            ["scan_project_security", "wait_job", "project_security"],
+        )
 
     def test_fix_with_ai_for_ci_names_the_run_and_the_app_exists(self):
         for args, wanted in (
@@ -1899,21 +1970,48 @@ class RemotePackageTest(unittest.TestCase):
 
         return {t.name for t in asyncio.run(server.list_tools())}
 
+    def internal(self) -> set[str]:
+        from action_platform.mcp.server import MCPServer
+        from action_platform.mcp.tools import remote as remote_tools
+
+        server = MCPServer("action-platform")
+        remote_tools.register(server, FakeRemote(), admin=True)
+
+        return {t.name for t in asyncio.run(server.list_tools())}
+
     def test_each_concern_registers_its_own_tools(self):
         from action_platform.mcp.tools import remote as remote_tools
 
-        for module in remote_tools.MODULES:
+        for module in (*remote_tools.MODULES, *remote_tools.INTERNAL):
             name = module.__name__.rsplit(".", 1)[-1]
 
             with self.subTest(module=name):
                 self.assertEqual(self.tools(module.register), CONCERNS[name])
 
-    def test_the_package_registers_every_concern(self):
+    def test_the_package_registers_every_public_concern(self):
         from action_platform.mcp.tools import remote as remote_tools
 
+        internal = {"jobs", "connections"}
+
         self.assertEqual(
-            self.tools(remote_tools.register), set().union(*CONCERNS.values())
+            self.tools(remote_tools.register),
+            set().union(*(v for k, v in CONCERNS.items() if k not in internal)),
         )
+
+    def test_the_internals_are_served_only_with_admin(self):
+        from action_platform.mcp.tools import remote as remote_tools
+
+        names = self.tools(remote_tools.register)
+
+        for internal in (
+            "job_status",
+            "job_logs",
+            "test_connection",
+            "connection_fix_prompt",
+        ):
+            with self.subTest(tool=internal):
+                self.assertNotIn(internal, names)
+                self.assertIn(internal, self.internal())
 
 
 WIRE_PROJECTS = [

@@ -35,7 +35,7 @@ NAMED = (
     "deployments_list",
     "scopes_list",
     "deployments_rollback",
-    "job_status",
+    "deployments_wait",
     "apps_diagnose",
 )
 EARLIER = 5
@@ -477,7 +477,7 @@ class RollbackPrompt:
 
         if latest is not None and latest.status in ("running", "queued"):
             out.append(
-                f"- A deploy of `{latest.version}` is still `{latest.status}` on this target: wait for it to end (`job_status`) before starting another."
+                f"- A deploy of `{latest.version}` is still `{latest.status}` on this target: wait for it to end (`deployments_wait`) before starting another."
             )
 
         if goal.row.status != "verified":
@@ -549,7 +549,7 @@ class RollbackPrompt:
                     "releases_recheck",
                     f"`id={id}`, `tag={goal.tag}`"
                     + (f", `scope={stage}`" if stage else "")
-                    + ": only when there is no row; follow the job with `job_status`, then read `releases_readiness` again.",
+                    + ": only when there is no row; it waits for the check and answers the readiness.",
                 ),
                 (
                     "deployments_rollback",
@@ -559,8 +559,14 @@ class RollbackPrompt:
                     "deployments_rollback",
                     "the same call with `dry_run=false`, `background=true`.",
                 ),
-                ("job_status", "the job id it answers, until `done` or `failed`."),
-                ("job_logs", "the same job, when it failed or to show progress."),
+                (
+                    "deployments_wait",
+                    "the rollback's deployment, until it finishes: `finished` true.",
+                ),
+                (
+                    "deployments_logs",
+                    "the same deployment, when it failed or to show progress.",
+                ),
             ]
 
         steps += [

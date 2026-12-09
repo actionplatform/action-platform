@@ -11,6 +11,7 @@ from action_platform.core.operations import operation
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import AppId
+from action_platform.mcp.tools.remote.pending import hide
 from action_platform.remote import releases as lookup
 from action_platform.remote.client import Remote
 from action_platform.remote.push import push_through
@@ -101,7 +102,7 @@ def register(mcp: Any, remote: Remote) -> None:
                 description="Release one component of the app's platform.toml (tag <component>/vX.Y.Z) instead of the repository; default the repository"
             ),
         ] = None,
-    ) -> schemas.ReleasePreview | schemas.JobQueued:
+    ) -> schemas.ReleasePreview | schemas.Pending:
         """Bump, changelog, tag and publish a release on the platform.
 
         Defaults to a dry run: show `next`, `branch`, `prerelease` and
@@ -121,7 +122,10 @@ def register(mcp: Any, remote: Remote) -> None:
         (deployments_approvals, deployments_decide); a new commit on the branch
         cancels the request.
         """
-        return remote.release(id, level, dry_run, branch, component)
+        return hide(
+            remote.release(id, level, dry_run, branch, component),
+            "releases_list shows the release once it is tagged",
+        )
 
     @tool(
         mcp,
@@ -194,7 +198,7 @@ def register(mcp: Any, remote: Remote) -> None:
             bool,
             Field(description="true only checks the gates and names the method"),
         ] = True,
-    ) -> schemas.MergePreview | schemas.JobQueued | schemas.ApprovalHeld:
+    ) -> schemas.MergePreview | schemas.Pending | schemas.ApprovalHeld:
         """Merge a pull request on the code host with the platform's credentials.
 
         Gated: open, not a draft, CI green on its head, the reviews the base
@@ -203,14 +207,17 @@ def register(mcp: Any, remote: Remote) -> None:
         hotfix, develop), squash otherwise, each kind overridable in
         `[gitflow.merge]`. Needs app.release and the release scope, like a
         release. Defaults to a dry run that lists `problems`: show it, then
-        call again with dry_run=false. The merge runs as a job on the worker.
+        call again with dry_run=false. The merge runs on the platform's worker and is followed until it ends.
         GitHub and GitLab only. When the approval policy holds merges to the
         default branch, a merge into main/master answers with `approval` and
         `message` (waiting for approval: <id>) and merges that head once
         approved (deployments_approvals, deployments_decide); a new commit on the pull
         request cancels the request.
         """
-        return remote.merge_pr(id, number, dry_run)
+        return hide(
+            remote.merge_pr(id, number, dry_run),
+            "the pull request on the code host shows when it merged",
+        )
 
     @tool(
         mcp,
@@ -226,13 +233,13 @@ def register(mcp: Any, remote: Remote) -> None:
                 description="true only lists what develop lacks of main/master and the branch it would open"
             ),
         ] = True,
-    ) -> schemas.SyncDevelopPreview | schemas.BackMergeOpened | schemas.JobQueued:
+    ) -> schemas.SyncDevelopPreview | schemas.BackMergeOpened | schemas.Pending:
         """Bring the stable branch (main/master) back into develop.
 
         The dry run (default) lists the commits the code host's compare shows
         on the stable branch and not on develop (merge commits left out), the
         `chore/sync-<main>-<sha>` branch it would open and the back-merge
-        already open, if any. With dry_run=false a `back_merge` job starts that
+        already open, if any. With dry_run=false the platform starts that
         branch at the stable head and opens a pull request into develop; it
         decides on content and patch-id, so a squashed or cherry-picked hotfix
         counts as there. In the organization's auto mode the platform merges it
@@ -240,7 +247,10 @@ def register(mcp: Any, remote: Remote) -> None:
         mode leaves it open and pending with the reason. Needs app.release and
         the release scope. GitHub and GitLab only.
         """
-        return remote.sync_develop(id, dry_run)
+        return hide(
+            remote.sync_develop(id, dry_run),
+            "branches_list shows the back-merge branch once it is open",
+        )
 
     @tool(
         mcp,
@@ -285,15 +295,17 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
         draft: bool = False,
-    ) -> schemas.BranchPushed | schemas.JobQueued:
+    ) -> schemas.BranchPushed | schemas.Pending:
         """Push the local checkout's current branch through the platform: for commits made on this machine, such as a regenerated lockfile.
 
         The branch must pass branches_audit here; its commits origin lacks
         travel as a git bundle, the platform checks git-flow on them again
-        and pushes with its credentials as a `push` job (app.flow) listed
-        with its author. Never forced, never to a protected branch. Commit
+        and pushes with its credentials (app.flow) as the author. Never forced, never to a protected branch. Commit
         with Conventional Commits first. Confirm with the user before calling.
         """
         root = Path(project).resolve() if project else Path.cwd()
 
-        return push_through(remote, id, root, pull_request, title, body, draft)
+        return hide(
+            push_through(remote, id, root, pull_request, title, body, draft),
+            "branches_list shows the branch once it is pushed",
+        )

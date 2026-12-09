@@ -19,6 +19,7 @@ from action_platform.mcp.tools.remote.common import (
     org_of,
     project_of,
 )
+from action_platform.mcp.tools.remote.pending import hide
 from action_platform.remote.client import Remote
 
 
@@ -169,9 +170,9 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp, operation("apps", "sync"), aliases=("sync_app",), annotations=REACHES_OUT
     )
-    def sync_app(id: AppId) -> schemas.AppEntry | schemas.JobQueued:
-        """git fetch + fast-forward the platform's clone. Run before auditing or releasing. Runs as a job on the platform's worker and is followed until it ends; one still running after 15 minutes answers with its job id."""
-        return remote.sync_app(id)
+    def sync_app(id: AppId) -> schemas.AppEntry | schemas.Pending:
+        """git fetch + fast-forward the platform's clone. Run before auditing or releasing. It runs on the platform's worker and is followed until it ends; one still running after 15 minutes answers its `status`, and apps_get shows the clone once it is current."""
+        return hide(remote.sync_app(id), "apps_get shows the clone once it is current")
 
     @tool(mcp, operation("apps", "get"), aliases=("app_info",), annotations=READ_ONLY)
     def app_info(id: AppId) -> schemas.AppDetail:

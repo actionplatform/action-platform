@@ -531,8 +531,7 @@ class AdoptionTest(AdoptionCase):
         from action_platform.mcp.tools import remote as remote_tools
         from action_platform.remote import client
         from action_platform.remote.client import Remote
-        from app.services.jobs.worker import Worker
-        from tests.test_remote_tools import SERVER, Answer
+        from tests.test_remote_tools import SERVER, Answer, worker_waits
 
         def urlopen(req, timeout=None):
             res = self.client.request(
@@ -565,18 +564,17 @@ class AdoptionTest(AdoptionCase):
 
             return content["result"] if set(content) == {"result"} else content
 
-        queued = call(
+        worker_waits(self)
+        plan = call(
             "projects_preview",
             project=self.project,
             apps=["r-shop", "a-docs"],
             overrides={"r-shop": {"type": "library"}},
         )
-        Worker(self.app.state.db, self.app.state.secrets, "test").run(once=True)
-        self.assertEqual(call("job_status", job_id=queued["job"])["status"], "done")
-
-        plan = call("projects_plan", project=self.project)
         apps = {r["name"]: r for r in plan["apps"]}
-        self.assertEqual(plan["job"], queued["job"])
+        self.assertEqual(
+            call("projects_plan", project=self.project)["job"], plan["job"]
+        )
         self.assertEqual(set(apps), {"shop", "docs"})
         self.assertEqual(apps["shop"]["plan"]["type"], "library")
         self.assertEqual(self.opened, [])

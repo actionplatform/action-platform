@@ -18,6 +18,22 @@ except ImportError:
     ToolError = None
 
 SERVER = "http://testserver"
+
+
+def worker_waits(case, run: bool = True) -> None:
+    """Make a tool's wait for a job end at once: the worker runs the queued jobs first, or not at all."""
+    from action_platform.remote.client import Remote
+    from app.services.jobs.worker import Worker
+
+    def wait(remote, id, timeout=0):
+        if run:
+            Worker(case.app.state.db, case.app.state.secrets, "test").run(once=True)
+
+        return remote.job(id)
+
+    case.patch(Remote, "wait_job", wait)
+
+
 FULL = "read,write,release,admin"
 
 
@@ -69,7 +85,7 @@ class RemoteToolsCase(GateCase):
 
         server = MCPServer("action-platform", instructions=REMOTE_INSTRUCTIONS)
         self.remote = Remote(SERVER, token or self.token(scope))
-        remote_tools.register(server, self.remote)
+        remote_tools.register(server, self.remote, admin=True)
 
         return server
 
@@ -648,19 +664,18 @@ class ReadinessAndJobToolsTest(AppToolsCase):
         )
         self.assertIn("never checked", never)
 
-    def test_recheck_queues_a_job_the_job_tools_follow(self):
+    def test_recheck_still_running_answers_a_status_without_a_job(self):
+        worker_waits(self, run=False)
         server = self.server()
 
         queued = self.call(
             server, "recheck_readiness", id=self.registry_id, tag="v1.2.3", scope="dev"
         )
-        (job_id,) = queued["jobs"]
 
-        self.assertEqual(
-            self.call(server, "job_status", job_id=job_id)["kind"], "readiness"
-        )
-        logs = self.call(server, "job_logs", job_id=job_id)
-        self.assertEqual((logs["lines"], logs["finished"]), ([], False))
+        self.assertEqual(queued["status"], "queued")
+        self.assertIn("releases_readiness", queued["message"])
+        self.assertNotIn("jobs", queued)
+        self.assertNotIn("job", queued)
 
     def test_recheck_needs_app_release(self):
         server = self.server("read,write")
@@ -689,7 +704,10 @@ class ReadinessAndJobToolsTest(AppToolsCase):
         )
 
     def test_a_background_deploy_answers_with_a_job_whose_log_can_be_followed(self):
+        from sqlalchemy import select
+
         from action_platform.runtime.logging import emit
+        from app.core.db.models import Job
         from app.services.jobs import registry
         from app.services.jobs.worker import Worker
 
@@ -705,6 +723,10 @@ class ReadinessAndJobToolsTest(AppToolsCase):
             background=True,
         )
         self.assertEqual(queued["status"], "queued")
+        self.assertNotIn("job", queued)
+
+        with self.app.state.db.session() as s:
+            job_id = s.scalars(select(Job.id).where(Job.kind == Kind.DEPLOY)).one()
 
         def fake(payload):
             emit("$ sam deploy")
@@ -720,19 +742,17 @@ class ReadinessAndJobToolsTest(AppToolsCase):
         finally:
             registry.register("deploy", original)
 
-        logs = self.call(server, "job_logs", job_id=queued["job"])
+        logs = self.call(server, "job_logs", job_id=job_id)
         lines = [row["line"] for row in logs["lines"]]
 
         self.assertIn("$ sam deploy", lines)
         self.assertTrue(logs["finished"])
         self.assertEqual(
-            self.call(server, "job_logs", job_id=queued["job"], after=logs["next"])[
-                "lines"
-            ],
+            self.call(server, "job_logs", job_id=job_id, after=logs["next"])["lines"],
             [],
         )
         self.assertEqual(
-            self.call(server, "job_status", job_id=queued["job"])["status"], "done"
+            self.call(server, "job_status", job_id=job_id)["status"], "done"
         )
 
     def test_a_job_of_another_organization_is_not_found(self):
@@ -971,9 +991,7 @@ class ImportToolsTest(RemoteToolsCase):
 
         self.patch(context, "GitUrl", KnownUrl)
 
-    def test_preview_then_import_and_follow_the_job(self):
-        from app.services.jobs.worker import Worker
-
+    def test_preview_then_import_waits_and_answers_what_it_did(self):
         server = self.server()
 
         self.assertEqual(
@@ -993,7 +1011,8 @@ class ImportToolsTest(RemoteToolsCase):
             {"ana": "member", "bob": "invitable", "ghost": "no_email"},
         )
 
-        queued = self.call(
+        worker_waits(self)
+        done = self.call(
             server,
             "import_organization",
             host="gh",
@@ -1002,15 +1021,9 @@ class ImportToolsTest(RemoteToolsCase):
             teams=["platform"],
             people=["bob"],
         )
-        self.assertEqual(
-            Worker(self.app.state.db, self.app.state.secrets, "test").run(once=True), 2
-        )
 
-        done = self.call(server, "job_status", job_id=queued["job"])
-        self.assertEqual(done["status"], "done", done)
-        self.assertEqual(done["result"]["projects"], ["web"])
-        self.assertEqual(done["result"]["invitations"], ["bob@example.com"])
-        self.assertTrue(self.call(server, "job_logs", job_id=queued["job"])["finished"])
+        self.assertEqual(done["projects"], ["web"])
+        self.assertEqual(done["invitations"], ["bob@example.com"])
         self.assertEqual(
             [i["email"] for i in self.call(server, "list_invitations")],
             ["bob@example.com"],
@@ -1063,7 +1076,7 @@ class LocalHostedToolsTest(AppToolsCase):
             "from_credentials",
             classmethod(lambda cls, server=None: cls(SERVER, self.token(self.scope))),
         )
-        self.local = build()
+        self.local = build(admin=True)
         self.checkout = self.tmp_path / "checkout"
         self.checkout.mkdir()
         (self.checkout / "platform.toml").write_text(
@@ -1232,8 +1245,10 @@ class SecurityToolsTest(RemoteToolsCase):
 
         self.assertIsNone(never["scanned_at"])
         self.assertEqual(never["items"], [])
+        worker_waits(self, run=False)
         queued = self.call(server, "scan_project_security", project="web")
-        self.assertEqual(len(queued["jobs"]), 1)
+        self.assertEqual(queued["status"], "queued")
+        self.assertNotIn("jobs", queued)
         self.assertTrue(self.call(server, "project_security", project="p1")["scanning"])
 
     def test_the_app_context_prompt_is_the_markdown_of_the_overview(self):
@@ -1281,10 +1296,11 @@ class SecurityToolsTest(RemoteToolsCase):
         self.register()
         server = self.server()
 
+        worker_waits(self, run=False)
         queued = self.call(server, "open_security_fix_pr", project="web", app="demo")
 
-        self.assertIsNotNone(queued["job_id"])
-        self.assertIsNone(queued["pull_request"])
+        self.assertEqual(queued["status"], "queued")
+        self.assertNotIn("job_id", queued)
         self.assertIn(
             "no app",
             self.refused(server, "open_security_fix_pr", project="web", app="nope"),

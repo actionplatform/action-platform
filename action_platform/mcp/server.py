@@ -12,6 +12,7 @@ from action_platform.bootstrap import bootstrap
 from action_platform.core.exception import ActionPlatformError
 from action_platform.mcp import annotations, prompts
 from action_platform.mcp.tools import (
+    admin as admin_tools,
     ci,
     flow,
     lifecycle,
@@ -98,18 +99,19 @@ releases_create and deployments_create default to dry runs: show the user what w
 then call again with dry_run=false. Stable versions come only from
 main/master; pass `branch` to release from another branch. Before a deploy,
 releases_readiness says whether the release can reach the scope; a deployment
-with background=true, an import and a readiness check answer with a job id
-that job_status and job_logs follow. apps_remove deletes the platform's
-clone; ask first.
+with background=true answers `queued` and deployments_wait follows it, and an
+import, a scan and a readiness check wait for the platform and answer their
+result. apps_remove deletes the platform's clone; ask first.
 
 Adopting what exists: organizations_preview before
 organizations_import, set_app_ci to connect the pipeline that already builds
 an app, deployments_record for what it shipped."""
 
 
-def build(remote: str | None = None) -> MCPServer:
+def build(remote: str | None = None, admin: bool = False) -> MCPServer:
     """Assemble the server. Local: tools call the core modules directly — same code path as the CLI.
-    Remote: tools call a hosted platform with the token from `action-platform login`."""
+    Remote: tools call a hosted platform with the token from `action-platform login`.
+    `admin` also serves the platform internals kept for debugging: jobs and connections."""
     if remote is not None:
         client = Remote.from_credentials(remote or None)
         mcp = MCPServer(
@@ -117,7 +119,7 @@ def build(remote: str | None = None) -> MCPServer:
             instructions=REMOTE_INSTRUCTIONS + RULES,
             version=__version__,
         )
-        remote_tools.register(mcp, client)
+        remote_tools.register(mcp, client, admin)
         flow.register_rules(mcp)
         prompts.register_remote(mcp)
         mcp.middleware.append(_name_the_client(client))
@@ -135,6 +137,10 @@ def build(remote: str | None = None) -> MCPServer:
     lifecycle.register(mcp)
     ci.register(mcp)
     prompts.register(mcp)
+
+    if admin:
+        admin_tools.register(mcp)
+
     registry.installed().register(mcp, None, annotations.tool)
 
     return mcp
@@ -198,6 +204,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument(
+        "--admin",
+        action="store_true",
+        help="Also serve the platform internals kept for debugging: jobs and connections.",
+    )
+    parser.add_argument(
         "--remote",
         nargs="?",
         const="",
@@ -213,7 +224,7 @@ def main(argv: list[str] | None = None) -> None:
     utf8()
     bootstrap("mcp")
     args = parse_args(argv)
-    mcp = build(remote=args.remote)
+    mcp = build(remote=args.remote, admin=args.admin)
 
     if args.http:
         mcp.run(transport="streamable-http", host=args.host, port=args.port)

@@ -152,7 +152,7 @@ class AdoptionPrompt:
             "Action Platform manages a project made of apps (repositories), each with git-flow rules, releases and deployments. Installing the platform on an app adds `platform.toml`, the code quality config, CI files and `AGENTS.md`, and never overwrites a file the repository already has. A project install dry run computed the plan below on a fresh clone; nothing was written to the repository.",
             "",
             "- Created: files the install adds. Kept: files already in the repository, left untouched.",
-            f"- A newer plan: {brief.tool('projects_preview')} starts a dry run of the project (per-app `overrides` for type, language and ci), {brief.tool('job_status')} follows its job, {brief.tool('projects_plan')} reads its plan and {brief.tool('apps_adopt')} turns it into this brief again.",
+            f"- A newer plan: {brief.tool('projects_preview')} runs a dry run of the project and answers its plan (per-app `overrides` for type, language and ci), {brief.tool('projects_plan')} reads it again and {brief.tool('apps_adopt')} turns it into this brief again.",
             "- The same install can be opened as a pull request by the platform itself from the adoption page. This brief is for when you want to review and install locally, which matters most when the plan has warnings.",
         ]
 

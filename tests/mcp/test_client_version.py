@@ -76,7 +76,7 @@ class CatalogTest(unittest.TestCase):
         from tests.mcp.tools.test_remote import FakeRemote
 
         server = MCPServer("action-platform")
-        remote_tools.register(server, FakeRemote())
+        remote_tools.register(server, FakeRemote(), admin=True)
         tools = {t.name for t in asyncio.run(server.list_tools())}
 
         self.assertEqual(set(SINCE), tools)

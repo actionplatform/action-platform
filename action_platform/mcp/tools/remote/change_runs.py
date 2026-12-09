@@ -113,7 +113,7 @@ def register(mcp: Any, remote: Remote) -> None:
         ],
         organization: OrgId = None,
     ) -> schemas.ChangeRun:
-        """How a change run stands: `status` — queued, running, waiting_ci (nothing holds a worker), releasing, deploying, open (manual: the pull request awaits its merge), blocked (a gate refused; the pull request stays open), failed or done — with `reason`, the `issue`, `branch`, `pull_request`, `release_tag`, `release_job` and `deploy_job` (follow them with job_status), `mergeable` and `events`, the timeline: issue, branch, commit, pull_request, ci, ci_passed, merged, release, released, deploy, deployed, or the step it stopped at."""
+        """How a change run stands: `status` — queued, running, waiting_ci (nothing holds a worker), releasing, deploying, open (manual: the pull request awaits its merge), blocked (a gate refused; the pull request stays open), failed or done — with `reason`, the `issue`, `branch`, `pull_request`, `release_tag`, `release_job` and `deploy_job`, `mergeable` and `events`, the timeline: issue, branch, commit, pull_request, ci, ci_passed, merged, release, released, deploy, deployed, or the step it stopped at."""
         row = project_of(remote, project, organization)
 
         return remote.change_run(row.id, _app(row, app), run_id, org_of(row))

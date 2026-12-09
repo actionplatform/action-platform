@@ -846,11 +846,7 @@ class FixPrompt:
             [
                 (
                     "security_open",
-                    "start here, once per app (`project` and the app id under Apps). The platform bumps the app's vulnerable dependencies to their fixed versions, regenerates the lockfiles with their package manager and opens the pull request itself, on a `bugfix/<date>-security-<slug>` branch it creates: it needs no issue and no branch from you. An open fix pull request of the app is answered as it is.",
-                ),
-                (
-                    "job_status",
-                    "follow the job it answers; its result names the pull request and every finding it left, with the reason. Fix only what it left, by hand, following the rules below.",
+                    "start here, once per app (`project` and the app id under Apps). The platform bumps the app's vulnerable dependencies to their fixed versions, regenerates the lockfiles with their package manager and opens the pull request itself, on a `bugfix/<date>-security-<slug>` branch it creates: it needs no issue and no branch from you. An open fix pull request of the app is answered as it is; otherwise it waits for the run and answers the pull request it opened and every finding it left, with the reason. Fix only what it left, by hand, following the rules below.",
                 ),
             ],
             heading="Fastest path: the platform's fix pull request",

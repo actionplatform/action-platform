@@ -62,7 +62,6 @@ class ToolSurfaceTest(McpCase):
                 "scopes_get",
                 "deployments_readiness",
                 "readiness",
-                "job_logs",
                 "deployments_record",
                 "record_deployment",
                 "pipelines_runs",
@@ -125,6 +124,13 @@ class ToolSurfaceTest(McpCase):
             tools["service_add"].input_schema["properties"]["service"]["description"],
         )
 
+    def test_job_logs_is_served_only_with_admin(self):
+        self.assertNotIn("job_logs", self.tools())
+
+        admin = {t.name: t for t in asyncio.run(server.build(admin=True).list_tools())}
+
+        self.assertTrue(admin["job_logs"].annotations.read_only_hint)
+
     def test_irreversible_tools_are_flagged(self):
         tools = self.tools()
 
@@ -143,7 +149,6 @@ class ToolSurfaceTest(McpCase):
         self.assertTrue(tools["scopes_list"].annotations.read_only_hint)
         self.assertTrue(tools["scopes_get"].annotations.read_only_hint)
         self.assertTrue(tools["deployments_readiness"].annotations.read_only_hint)
-        self.assertTrue(tools["job_logs"].annotations.read_only_hint)
         self.assertTrue(tools["deployments_record"].annotations.open_world_hint)
 
     def test_dry_run_is_the_default_where_it_matters(self):
@@ -384,7 +389,9 @@ class EntryPointTest(TempCase):
         server_ = mock.Mock()
         self.patch(server, "bootstrap", lambda component: calls.append(component))
         self.patch(
-            server, "build", lambda remote: calls.append(("build", remote)) or server_
+            server,
+            "build",
+            lambda remote, admin=False: calls.append(("build", remote)) or server_,
         )
 
         server.main([])

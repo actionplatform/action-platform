@@ -11,6 +11,7 @@ from action_platform.core.release.tags import normalize_tag
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import AppId, app_in_project, org_of
+from action_platform.mcp.tools.remote.pending import followed, hide
 from action_platform.remote import deployments as lookup, scopes as scope_lookup
 from action_platform.remote.client import Remote
 from action_platform.remote.link import previous_release
@@ -115,7 +116,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> str:
-        """The Markdown brief that makes any coding agent unblock a release: per scope the failed checks (and warnings) with id, detail and the fix the check reports, what each kind of fix needs, the platform tools that apply it, the git-flow rules when the fix is a repository change, and how to re-run readiness (releases_recheck, job_status, releases_readiness). Same data as the release page's readiness; paste it into any agent terminal or follow it yourself."""
+        """The Markdown brief that makes any coding agent unblock a release: per scope the failed checks (and warnings) with id, detail and the fix the check reports, what each kind of fix needs, the platform tools that apply it, the git-flow rules when the fix is a repository change, and how to re-run readiness (releases_recheck, then releases_readiness). Same data as the release page's readiness; paste it into any agent terminal or follow it yourself."""
         project, app = app_in_project(remote, id)
 
         return remote.readiness_fix_prompt(
@@ -134,13 +135,20 @@ def register(mcp: Any, remote: Remote) -> None:
         scope: Annotated[
             str | None, Field(description="Only this scope; default every scope")
         ] = None,
-    ) -> schemas.ReadinessQueued:
-        """Queue a new readiness check of a release on the worker (needs app.release): configuration, manifests, credentials, permissions and the destination's state, nothing built or changed. Answers with the job ids; follow them with job_status, then read releases_readiness."""
+    ) -> list[schemas.ReadinessRow] | schemas.Pending:
+        """Run a new readiness check of a release on the worker (needs app.release): configuration, manifests, credentials, permissions and the destination's state, nothing built or changed. It waits for the check and answers the release's readiness, as releases_readiness does; one still running after 15 minutes answers its `status`, and releases_readiness shows the result once it ends."""
         project, app = app_in_project(remote, id)
-
-        return remote.check_readiness(
+        queued = remote.check_readiness(
             project.id, app.id, normalize_tag(tag), scope, org_of(project)
         )
+        done = followed(remote, queued.jobs, "releases_readiness shows the result")
+
+        if isinstance(done, schemas.Pending):
+            return done
+
+        rows = remote.readiness(project.id, app.id, normalize_tag(tag), org_of(project))
+
+        return [row for row in rows if scope is None or row.stage == scope]
 
     @tool(mcp, operation("scopes", "create"), annotations=REACHES_OUT)
     def scopes_create(
@@ -185,7 +193,7 @@ def register(mcp: Any, remote: Remote) -> None:
         background: Annotated[
             bool,
             Field(
-                description="With dry_run=false: answer with the job id at once instead of following the job until it ends"
+                description="With dry_run=false: answer `queued` at once instead of waiting for the deployment to end; deployments_wait follows it"
             ),
         ] = False,
         reason: Annotated[
@@ -200,17 +208,21 @@ def register(mcp: Any, remote: Remote) -> None:
                 description="Gates of the target's workflow to skip (names from `gates` in its [[deploy.targets]], e.g. integration): sent to the workflow as the skip_gates input. Needs a reason and project.manage (owner, admin or the project team's maintainer); recorded on the deployment"
             ),
         ] = None,
-    ) -> list[schemas.DeployResult] | schemas.JobQueued:
-        """Ship a release to one of the app's scopes. Defaults to preflight; call again with dry_run=false to deploy. Cut the release first (`releases_create`) when none exists; the scope's criticality decides whether the release may go there, and, when `version` is given, a release whose readiness for the scope is blocked is refused (releases_readiness says why). A deploy always runs as a job on the platform's worker: without background the tool follows it and answers with the results, or with the job id when it still runs after 15 minutes; with background=true it answers with the job id at once. When the scope's approval policy holds the deploy, it answers at once with the job, `approval` and `message` (waiting for approval: <id>): nothing ships until the people the policy names approve it (deployments_approvals, deployments_decide). While a freeze holds the scope the deploy answers 409 (code `frozen`), forced or not: only a hotfix release (cut from a hotfix/* branch) passes, and deploying it with dry_run=false and a `reason` opens an approval request from the deploy policy of the scope's criticality instead of shipping. A failed dispatched target's `failure` says `gate` when only a declared gate failed (the outside check its workflow runs) and `package` when another job did. Follow a job with job_logs and job_status."""
+    ) -> list[schemas.DeployResult] | schemas.Pending:
+        """Ship a release to one of the app's scopes. Defaults to preflight; call again with dry_run=false to deploy. Cut the release first (`releases_create`) when none exists; the scope's criticality decides whether the release may go there, and, when `version` is given, a release whose readiness for the scope is blocked is refused (releases_readiness says why). A deploy always runs on the platform's worker: without background the tool follows it and answers with the results, or with its `status` when it still runs after 15 minutes; with background=true it answers `queued` at once. deployments_status, deployments_logs and deployments_wait follow the deployment. When the scope's approval policy holds the deploy, it answers at once with `approval` and `message` (waiting for approval: <id>): nothing ships until the people the policy names approve it (deployments_approvals, deployments_decide). While a freeze holds the scope the deploy answers 409 (code `frozen`), forced or not: only a hotfix release (cut from a hotfix/* branch) passes, and deploying it with dry_run=false and a `reason` opens an approval request from the deploy policy of the scope's criticality instead of shipping. A failed dispatched target's `failure` says `gate` when only a declared gate failed (the outside check its workflow runs) and `package` when another job did."""
         gates = tuple(skip_gates or ())
 
         if background and not dry_run:
-            return remote.deploy_later(
-                id, stage, version, reason=reason, skip_gates=gates
+            return hide(
+                remote.deploy_later(
+                    id, stage, version, reason=reason, skip_gates=gates
+                ),
+                "deployments_status shows it once it starts",
             )
 
-        return remote.deploy(
-            id, stage, dry_run, version, reason=reason, skip_gates=gates
+        return hide(
+            remote.deploy(id, stage, dry_run, version, reason=reason, skip_gates=gates),
+            "deployments_wait follows it",
         )
 
     @tool(mcp, operation("deployments", "rollback"), annotations=DESTRUCTIVE)
@@ -233,7 +245,7 @@ def register(mcp: Any, remote: Remote) -> None:
         background: Annotated[
             bool,
             Field(
-                description="With dry_run=false: answer with the job id at once instead of following the job until it ends"
+                description="With dry_run=false: answer `queued` at once instead of waiting for the deployment to end; deployments_wait follows it"
             ),
         ] = False,
         reason: Annotated[
@@ -242,8 +254,8 @@ def register(mcp: Any, remote: Remote) -> None:
                 description="Why it ships now. Required with dry_run=false for a hotfix release (cut from a hotfix/* branch) deployed during a freeze: it opens an approval request and the approvers read this"
             ),
         ] = None,
-    ) -> list[schemas.DeployResult] | schemas.JobQueued:
-        """Return one deploy target in one scope to an earlier release: a deploy of that existing tag to that target alone, so the other targets of the scope keep what they run. It goes through the platform's deploy path, so it needs what a deploy needs (app.release and a release-scoped token), is refused when the release's readiness for the scope is blocked or the scope's criticality refuses it, runs as a job on the worker and is recorded and audited like any deploy. When the organization's rollback policy holds it, it answers with `approval` (waiting for approval: <id>) and ships once approved. Defaults to preflight; show it, then call again with dry_run=false. Follow a job with job_status and job_logs."""
+    ) -> list[schemas.DeployResult] | schemas.Pending:
+        """Return one deploy target in one scope to an earlier release: a deploy of that existing tag to that target alone, so the other targets of the scope keep what they run. It goes through the platform's deploy path, so it needs what a deploy needs (app.release and a release-scoped token), is refused when the release's readiness for the scope is blocked or the scope's criticality refuses it, runs on the worker and is recorded and audited like any deploy. When the organization's rollback policy holds it, it answers with `approval` (waiting for approval: <id>) and ships once approved. Defaults to preflight; show it, then call again with dry_run=false."""
         if version is None:
             project, app = app_in_project(remote, id)
             version = previous_release(
@@ -253,9 +265,15 @@ def register(mcp: Any, remote: Remote) -> None:
         tag = normalize_tag(version)
 
         if background and not dry_run:
-            return remote.deploy_later(id, stage, tag, target, reason)
+            return hide(
+                remote.deploy_later(id, stage, tag, target, reason),
+                "deployments_status shows it once it starts",
+            )
 
-        return remote.deploy(id, stage, dry_run, tag, target=target, reason=reason)
+        return hide(
+            remote.deploy(id, stage, dry_run, tag, target=target, reason=reason),
+            "deployments_wait follows it",
+        )
 
     @tool(
         mcp,
@@ -281,7 +299,7 @@ def register(mcp: Any, remote: Remote) -> None:
             bool, Field(description="true answers the plan and changes nothing")
         ] = True,
     ) -> schemas.NameMove:
-        """Move a scope's AWS resources from the old name `ap-<org>-<project>-<app>` to the app's own prefix, without the project, as a rollout: every aws/lambda and aws/amplify target serving the scope gets its current release deployed under the new name, its health checked, and that deployment recorded as the URL the platform keeps for the target and scope; only after all of that succeeded are the old resources deleted, and the scope uses the new name from then on. Refused, with the reason, for a scope already on the new name when a custom domain belongs to the old resources, and when they hold data (a DynamoDB table, S3 bucket, SQS queue, Kinesis stream, RDS, EFS or ElastiCache resource, or a nested stack); a failed deploy or health check leaves the old resources serving. Defaults to a dry run that answers the plan (the old and new prefix, each target's release and old resources); show it and ask, then call again with dry_run=false, which runs as a job on the worker (followed here), recorded as a deployment and in the app's jobs. Needs app.release."""
+        """Move a scope's AWS resources from the old name `ap-<org>-<project>-<app>` to the app's own prefix, without the project, as a rollout: every aws/lambda and aws/amplify target serving the scope gets its current release deployed under the new name, its health checked, and that deployment recorded as the URL the platform keeps for the target and scope; only after all of that succeeded are the old resources deleted, and the scope uses the new name from then on. Refused, with the reason, for a scope already on the new name when a custom domain belongs to the old resources, and when they hold data (a DynamoDB table, S3 bucket, SQS queue, Kinesis stream, RDS, EFS or ElastiCache resource, or a nested stack); a failed deploy or health check leaves the old resources serving. Defaults to a dry run that answers the plan (the old and new prefix, each target's release and old resources); show it and ask, then call again with dry_run=false, which runs on the worker (followed here) and is recorded as a deployment. Needs app.release."""
         project, app = app_in_project(remote, id)
 
         return remote.migrate_name(project.id, app.id, target, scope, dry_run)
