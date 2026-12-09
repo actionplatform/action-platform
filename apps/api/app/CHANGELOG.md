@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.94.1 — 2026-12-09
+
+### Bug Fixes
+- **api:** give a job recorded as already run its outcome line in the log (#1792)
+
 ## v0.94.0 — 2026-12-09
 
 ### Features
