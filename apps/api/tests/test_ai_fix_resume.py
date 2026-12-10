@@ -371,6 +371,7 @@ class WatchTest(ResumeCase):
                 "ai_fix_checks": 0,
                 "change_run_checks": 0,
                 "back_merge_checks": 0,
+                "deployment_checks": 0,
             },
         )
 
