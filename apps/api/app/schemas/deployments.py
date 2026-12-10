@@ -107,6 +107,7 @@ class DeploymentRow(BaseModel):
     force_reason: str | None = None
     skipped_gates: list[str] | None = None
     traffic: Traffic | None = None
+    stale: bool = False
 
     @field_validator(
         "strategy_config", "safety", "operations", "skipped_gates", mode="before"

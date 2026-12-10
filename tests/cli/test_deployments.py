@@ -336,3 +336,21 @@ def test_a_queued_release_does_not_point_to_deployment_logs(monkeypatch):
 
     assert "deployments logs" not in text
     assert "job-secret" not in text
+
+
+def test_list_marks_a_stale_deployment(platform, monkeypatch):
+    stuck = {**row("stuck", "running", "2026-12-02T10:00:00"), "stale": True}
+    monkeypatch.setattr(
+        platform,
+        "deployments",
+        lambda project, app: Deployments(
+            targets=[{"name": "web", "kind": "docker", "run_by": "jenkins"}],
+            deployments=[stuck, row("old", "success", "2026-12-01T10:00:00")],
+        ),
+    )
+
+    result = run("deployments", "list", "--app", "r1")
+
+    assert result.exit_code == 0, result.output
+    assert "running (stale)" in result.stdout
+    assert "success (stale)" not in result.stdout

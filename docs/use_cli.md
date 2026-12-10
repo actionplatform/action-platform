@@ -206,7 +206,7 @@ action-platform metrics query cpu|memory|requests|errors|latency --scope prod [-
 
 `insights [overview|delivery|risk] [--period 7|30|90]` still works as a hidden, deprecated name of `metrics delivery`, with its old arguments and a notice on stderr.
 
-Bare `deployments` is `deployments list`; bare `scopes` is `scopes list`. `scopes create`, `update` and `delete` change the platform's scopes only: they need `action-platform login`, never edit `platform.toml` (edit `[[scopes]]` there yourself), and `--app` defaults to this repository's project name; a change the approval policy holds prints its message and happens once approved. `get`, `status`, `logs` and `wait` take a deployment id from `deployments list` and default to the app's latest deployment; `--app` defaults to this repository's project name. They never print a job id.
+Bare `deployments` is `deployments list`, which marks `(stale)` a deployment still queued or running past its target's `stale_after` minutes (60 by default); bare `scopes` is `scopes list`. `scopes create`, `update` and `delete` change the platform's scopes only: they need `action-platform login`, never edit `platform.toml` (edit `[[scopes]]` there yourself), and `--app` defaults to this repository's project name; a change the approval policy holds prints its message and happens once approved. `get`, `status`, `logs` and `wait` take a deployment id from `deployments list` and default to the app's latest deployment; `--app` defaults to this repository's project name. They never print a job id.
 
 Commands follow `action-platform <resource> <verb>` (`releases`, `deployments`, `pipelines`, `scopes`, `logs`, `metrics`, `traces`, `alerts`). A renamed resource command keeps its old name as a hidden, deprecated alias.
 

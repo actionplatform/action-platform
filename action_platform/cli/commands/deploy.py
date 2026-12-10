@@ -446,8 +446,9 @@ def deployments(app: str | None = APP, sync: bool = SYNC) -> None:
 
         for d in [d for d in body.deployments if d.target == target.name][:10]:
             stage = f" {d.stage}" if d.stage else ""
+            status = f"{d.status} (stale)" if d.stale else d.status
             console.print(
-                f"  {d.version}{stage}  {d.status}  {d.executor}  {d.finished_at or d.started_at or ''}"
+                f"  {d.version}{stage}  {status}  {d.executor}  {d.finished_at or d.started_at or ''}"
             )
 
     if body.error:

@@ -79,6 +79,7 @@ from app.services.deployments import (
     sync_observed,
 )
 from app.services.deployments.identity import AppIdentity
+from app.services.deployments.watch import DeploymentWatch
 from app.services.integrations.hosts import AppHostCredentials
 from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.integrations.plugins import (
@@ -271,6 +272,24 @@ class JobHandlers:
             "ai_fix_checks": AiFixWatch(self.database, queue).sweep(),
             "change_run_checks": ChangeRunWatch(self.database, queue).sweep(),
             "back_merge_checks": BackMergeWatch(self.database, queue).sweep(),
+            "deployment_checks": DeploymentWatch(self.database, queue).sweep(),
+        }
+
+    def deployments_sync(self, payload: dict[str, Any]) -> Any:
+        """The app's observed pipelines read again, so a deployment recorded while its run went on gets the run's end."""
+        registry_id = payload["registry_id"]
+        repo = GitUrl(self._url_of(registry_id)).repo
+
+        with self.database.session() as db:
+            app = row_of(db, App, payload["app_id"])
+
+        if not repo:
+            return {"deployments": None}
+
+        return {
+            "deployments": self._import_deployments(
+                payload["organization_id"], app, registry_id, repo
+            )
         }
 
     def _back_merges(self, queue: Any = None) -> BackMergeService:
@@ -1691,6 +1710,7 @@ register(Kind.INSTALL, lambda s: JobHandlers.of(s).install, locks=(WORKSPACE,))
 register(Kind.PROTECTION, lambda s: JobHandlers.of(s).protection, locks=(PROTECTION,))
 register(Kind.PROTECTION_SWEEP, lambda s: JobHandlers.of(s).protection_sweep)
 register(Kind.SYNC_SWEEP, lambda s: JobHandlers.of(s).sync_sweep)
+register(Kind.DEPLOYMENTS_SYNC, lambda s: JobHandlers.of(s).deployments_sync)
 register(Kind.RETENTION_SWEEP, lambda s: JobHandlers.of(s).retention_sweep)
 register(
     Kind.SECURITY_SCAN, lambda s: JobHandlers.of(s).security_scan, locks=(SECURITY,)

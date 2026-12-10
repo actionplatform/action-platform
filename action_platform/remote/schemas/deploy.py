@@ -45,6 +45,7 @@ class DeploymentRow(Open):
     started_at: str | None = None
     finished_at: str | None = None
     verified_at: str | None = None
+    stale: bool = False
 
 
 class DeploymentStatus(Open):

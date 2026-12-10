@@ -4,14 +4,14 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.config import Config
 from action_platform.core.context import DeployResult, Run
 from action_platform.core.exception import ActionPlatformError, ProviderError
-from action_platform.core.targets import TargetSpec, version_from_ref
+from action_platform.core.targets import STALE_AFTER, TargetSpec, version_from_ref
 from action_platform.providers.ci import build_ci_runner
 from app.core.auth.crypto import Sealer
 from app.core.db import DbSession
@@ -41,6 +41,7 @@ from app.services.workspace.app_context import AppContext
 
 LIMIT = 50
 LISTED = 200
+IN_FLIGHT = ("queued", "running")
 
 RUN_STATUS = {
     "queued": "queued",
@@ -58,6 +59,25 @@ def _status_of(result: DeployResult) -> str:
         return "failure"
 
     return "unverified" if result.verified is False else "success"
+
+
+def _naive(moment: datetime) -> datetime:
+    if moment.tzinfo is None:
+        return moment
+
+    return moment.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def is_stale(row: Deployment, limits: dict[str, int], at: datetime) -> bool:
+    """Whether `row` is still queued or running past its target's `stale_after` minutes, counted from its start, else from its last sync."""
+    since = row.started_at or row.synced_at
+
+    if row.status not in IN_FLIGHT or since is None:
+        return False
+
+    limit = timedelta(minutes=limits.get(row.target, STALE_AFTER))
+
+    return _naive(at) - _naive(since) > limit
 
 
 class DeploymentRecords:
@@ -109,7 +129,9 @@ class DeploymentRecords:
             self.db, history if page is not None else history.limit(LISTED), page, per
         )
         traffic = traffics(self.db, found.items)
-        rows = [self.row(r, traffic.get(r.id)) for r in found.items]
+        limits = self.limits(app)
+        at = now()
+        rows = [self.row(r, traffic.get(r.id), limits, at) for r in found.items]
         targets = self.targets(app)
 
         if page is None:
@@ -124,9 +146,19 @@ class DeploymentRecords:
             per=found.per,
         )
 
+    def limits(self, app: App) -> dict[str, int]:
+        """target name → the minutes its deployments may stay queued or running."""
+        return {t.name: t.stale_after for t in self._context().config_of(app).targets}
+
     @staticmethod
-    def row(found: Deployment, traffic: dict[str, Any] | None) -> DeploymentRow:
+    def row(
+        found: Deployment,
+        traffic: dict[str, Any] | None,
+        limits: dict[str, int] | None = None,
+        at: datetime | None = None,
+    ) -> DeploymentRow:
         row = DeploymentRow.model_validate(found, from_attributes=True)
+        row.stale = is_stale(found, limits or {}, at or now())
 
         if traffic is not None:
             row.traffic = Traffic.model_validate(traffic)
