@@ -21,6 +21,8 @@ class ToolSurfaceTest(McpCase):
         self.assertEqual(
             {name for name in self.tools() if not name.startswith(PLUGIN_PREFIXES)},
             {
+                "capabilities",
+                "mcp_doctor",
                 "list_matrix",
                 "templates_list",
                 "init_project",
@@ -391,7 +393,7 @@ class EntryPointTest(TempCase):
         self.patch(
             server,
             "build",
-            lambda remote, admin=False, profiles=None: (
+            lambda remote, admin=False, profiles=None, toolsets=None: (
                 calls.append(("build", remote)) or server_
             ),
         )

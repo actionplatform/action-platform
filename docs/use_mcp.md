@@ -227,6 +227,14 @@ Resource tools by server. `tests/mcp/test_catalog.py` checks that every `<resour
 
 Not renamed: `list_hosts`, `set_app_host`, `list_ci_hosts`, `add_ci_host`, `test_ci_host` and `set_app_ci` stay as they are. They name CI and code hosts, which the platform resolves on its own and a public name does not expose; another change handles them.
 
+## Finding your way
+
+Both servers answer `capabilities`: every tool grouped by domain (`orient`, `organization`, `apps`, `git_flow`, `release`, `deploy`, `ci`, `access`, `security`, `observe`) with a one-line summary, whether it writes, and the usual flows such as "ship a change" and "cut and deploy a release". `capabilities(domain="release")` narrows it; deprecated names are left out unless `include_deprecated=true`. `mcp_doctor` checks the server: its version, how many tools it serves and how many are deprecated names, and on the hosted server that the platform answers and the client is recent enough.
+
+The same data is served as resources: `mcp://capabilities`, `mcp://glossary` (the words the tools use, also [concept_glossary](concept_glossary.md): token scope against deploy scope, stage, criticality, release, readiness, freeze, approval) and `mcp://whats-new` (the tools each library version added).
+
+A client that wants fewer tools in its context starts the server with `--toolsets`, a comma-separated list of the domains above: `action-platform mcp --remote --toolsets release,deploy` serves those domains plus orientation (`capabilities`, `mcp_doctor`).
+
 ## Rules the server states
 
 Both servers hand the client the same rules in their instructions, and the skills repeat them:

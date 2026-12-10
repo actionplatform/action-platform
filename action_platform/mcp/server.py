@@ -11,7 +11,7 @@ from mcp.server.mcpserver import MCPServer
 from action_platform import __version__
 from action_platform.bootstrap import bootstrap
 from action_platform.core.exception import ActionPlatformError
-from action_platform.mcp import annotations, prompts
+from action_platform.mcp import annotations, catalog, prompts
 from action_platform.mcp.profiles import ProfiledRemote, ProfiledServer, Profiles, names
 from action_platform.mcp.tools import (
     admin as admin_tools,
@@ -123,10 +123,11 @@ def build(
     remote: str | None = None,
     admin: bool = False,
     profiles: list[str] | None = None,
+    toolsets: list[str] | None = None,
 ) -> MCPServer:
     """Assemble the server. Local: tools call the core modules directly — same code path as the CLI.
     Remote: tools call a hosted platform with the token from `action-platform login`; `profiles` names the profiles to act on, and with two or more every tool takes `profile`.
-    `admin` also serves the platform internals kept for debugging: jobs and connections."""
+    `admin` also serves the platform internals kept for debugging: jobs and connections. `toolsets` keeps only the tools of those domains (see `capabilities`)."""
     if profiles and len(profiles) == 1:
         os.environ["AP_PROFILE"] = profiles[0]
 
@@ -149,8 +150,12 @@ def build(
         remote_tools.register(target, client, admin)
         flow.register_rules(mcp)
         prompts.register_remote(mcp)
+        catalog.register(mcp, client)
         mcp.middleware.append(_name_the_client(client))
         mcp.middleware.append(_check_the_version(client))
+
+        if toolsets:
+            catalog.apply_toolsets(mcp, toolsets)
 
         return mcp
 
@@ -169,6 +174,10 @@ def build(
         admin_tools.register(mcp)
 
     registry.installed().register(mcp, None, annotations.tool)
+    catalog.register(mcp)
+
+    if toolsets:
+        catalog.apply_toolsets(mcp, toolsets)
 
     return mcp
 
@@ -250,7 +259,22 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         metavar="NAME",
         help="Act on the platform this profile is logged in to (implies --remote). Repeat to serve several; each tool then takes `profile`, the first is the default. Default: AP_MCP_PROFILES (comma-separated).",
     )
+    parser.add_argument(
+        "--toolsets",
+        default=None,
+        metavar="LIST",
+        help="Serve only the tools of these comma-separated domains (plus orientation): "
+        + ", ".join(catalog.DOMAINS)
+        + ". Default: every tool.",
+    )
     args = parser.parse_args(argv)
+
+    try:
+        args.toolsets = catalog.check_toolsets(
+            [n.strip() for n in (args.toolsets or "").split(",") if n.strip()]
+        )
+    except ActionPlatformError as e:
+        parser.error(str(e))
 
     try:
         args.profile = names(args.profile, os.environ.get("AP_MCP_PROFILES"))
@@ -269,7 +293,12 @@ def main(argv: list[str] | None = None) -> None:
     utf8()
     bootstrap("mcp")
     args = parse_args(argv)
-    mcp = build(remote=args.remote, admin=args.admin, profiles=args.profile)
+    mcp = build(
+        remote=args.remote,
+        admin=args.admin,
+        profiles=args.profile,
+        toolsets=args.toolsets,
+    )
 
     if args.http:
         mcp.run(transport="streamable-http", host=args.host, port=args.port)

@@ -1,0 +1,292 @@
+"""What an MCP server can do, grouped by domain and read from the tools it registered."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Iterable
+from typing import Annotated, Any
+
+from pydantic import Field
+
+from action_platform import __version__
+from action_platform.core.exception import ActionPlatformError
+from action_platform.core.operations import resource_of
+from action_platform.mcp import glossary
+from action_platform.mcp.annotations import READ_ONLY, ToolError
+from action_platform.mcp.tools.remote.since import SINCE, outdated
+
+DOMAINS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "orient": (
+        "Who you are, what is reachable, the local checkout, templates and written context.",
+        ("organizations", "templates", "context"),
+    ),
+    "organization": (
+        "Projects, teams, members and invitations.",
+        ("projects", "teams", "members"),
+    ),
+    "apps": (
+        "Apps: add, configure, clouds, services, health and code hosts.",
+        ("apps",),
+    ),
+    "git_flow": (
+        "Issues, branches, commits, pull requests, merge and branch protection.",
+        ("branches", "pull_requests"),
+    ),
+    "release": (
+        "Versions, release notes, readiness and scopes.",
+        ("releases", "scopes"),
+    ),
+    "deploy": (
+        "Deployments, rollbacks, approvals, freezes and recorded deliveries.",
+        ("deployments",),
+    ),
+    "ci": ("Pipelines, runs, logs and CI servers.", ("pipelines",)),
+    "access": ("Who has access to the organization's services.", ("access",)),
+    "security": (
+        "Vulnerabilities, scans, fix pull requests and repository settings.",
+        ("security",),
+    ),
+    "observe": (
+        "Logs, metrics, traces and alerts of a deployed app.",
+        ("logs", "metrics", "traces", "alerts"),
+    ),
+}
+
+ALWAYS = "orient"
+
+NAMES: dict[str, str] = {
+    "capabilities": "orient",
+    "mcp_doctor": "orient",
+    "set_app_ci": "ci",
+    "list_ci_hosts": "ci",
+    "add_ci_host": "ci",
+    "test_ci_host": "ci",
+    "list_hosts": "apps",
+    "set_app_host": "apps",
+    "job_status": "internal",
+    "job_logs": "internal",
+    "test_connection": "internal",
+    "connection_fix_prompt": "internal",
+}
+
+FLOWS: dict[str, list[str]] = {
+    "ship a change": [
+        "branches_issue",
+        "branches_start",
+        "branches_commit",
+        "pull_requests_propose",
+        "pull_requests_open",
+        "pull_requests_merge",
+    ],
+    "cut and deploy a release": [
+        "releases_create",
+        "releases_readiness",
+        "deployments_create",
+        "deployments_wait",
+        "apps_diagnose",
+    ],
+    "undo a deploy": ["deployments_list", "deployments_rollback", "apps_diagnose"],
+    "bring in an existing repository": [
+        "projects_preview",
+        "projects_plan",
+        "apps_adopt",
+    ],
+    "understand a failing deploy": [
+        "deployments_status",
+        "deployments_logs",
+        "deployments_fix",
+    ],
+}
+
+OF_DOMAIN: dict[str, str] = {
+    resource: domain
+    for domain, (_, resources) in DOMAINS.items()
+    for resource in resources
+}
+
+
+def domain_of(name: str) -> str:
+    """The domain a tool belongs to; plugin tools that name no resource are `plugins`."""
+    if name in NAMES:
+        return NAMES[name]
+
+    resource = resource_of(name)
+
+    return OF_DOMAIN.get(resource, "plugins") if resource else "plugins"
+
+
+def deprecated(description: str | None) -> bool:
+    return (description or "").startswith("Deprecated:")
+
+
+def summary(description: str | None) -> str:
+    line = (description or "").strip().split("\n")[0]
+
+    return line if len(line) <= 160 else line[:157].rstrip() + "..."
+
+
+def describe(tools: Iterable[Any], include_deprecated: bool = False) -> dict[str, Any]:
+    """Groups the registered tools by domain: name, one-line summary and whether it writes."""
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    old = 0
+
+    for tool in sorted(tools, key=lambda t: t.name):
+        if deprecated(tool.description):
+            old += 1
+
+            if not include_deprecated:
+                continue
+
+        hints = tool.annotations
+        grouped.setdefault(domain_of(tool.name), []).append(
+            {
+                "name": tool.name,
+                "summary": summary(tool.description),
+                "writes": not (hints and hints.read_only_hint),
+                "deprecated": deprecated(tool.description),
+            }
+        )
+
+    domains = [
+        {"name": name, "summary": text, "tools": grouped.get(name, [])}
+        for name, (text, _) in DOMAINS.items()
+        if name in grouped
+    ]
+
+    for name in ("plugins", "internal"):
+        if name in grouped:
+            domains.append({"name": name, "summary": "", "tools": grouped[name]})
+
+    return {"domains": domains, "deprecated": old}
+
+
+def check_toolsets(names: list[str]) -> list[str]:
+    unknown = [n for n in names if n not in DOMAINS]
+
+    if unknown:
+        raise ActionPlatformError(
+            f"no toolset {', '.join(unknown)}: use {', '.join(DOMAINS)}"
+        )
+
+    return names
+
+
+def apply_toolsets(mcp: Any, names: list[str]) -> None:
+    """Keeps only the tools of the chosen domains, plus orientation."""
+    import asyncio
+
+    keep = {*check_toolsets(names), ALWAYS}
+
+    for tool in asyncio.run(mcp.list_tools()):
+        if domain_of(tool.name) in keep:
+            continue
+
+        if tool.name in NAMES and NAMES[tool.name] == "internal":
+            continue
+
+        mcp.remove_tool(tool.name)
+
+
+def whats_new() -> dict[str, list[str]]:
+    versions: dict[str, list[str]] = {}
+
+    for tool, version in SINCE.items():
+        versions.setdefault(version, []).append(tool)
+
+    return {
+        version: sorted(versions[version])
+        for version in sorted(
+            versions, key=lambda v: tuple(int(p) for p in v.split(".")), reverse=True
+        )
+    }
+
+
+def register(mcp: Any, client: Any = None) -> None:
+    """Registers `capabilities`, `mcp_doctor` and the `mcp://` resources on a server."""
+    remote = client is not None
+
+    async def capabilities(
+        domain: Annotated[
+            str | None,
+            Field(description=f"One of {', '.join(DOMAINS)}; omitted, every domain"),
+        ] = None,
+        include_deprecated: Annotated[
+            bool,
+            Field(description="Also list the deprecated names that still answer"),
+        ] = False,
+    ) -> dict[str, Any]:
+        """What this MCP server can do: its tools grouped by domain with a one-line summary and whether each writes, the usual flows, and the `--toolsets` that load only some domains. Start here when the task is not clear."""
+        if domain is not None and domain not in DOMAINS:
+            raise ToolError(f"no domain {domain!r}: use {', '.join(DOMAINS)}")
+
+        described = describe(await mcp.list_tools(), include_deprecated)
+
+        if domain is not None:
+            described["domains"] = [
+                d for d in described["domains"] if d["name"] == domain
+            ]
+
+        return {
+            "server": "remote" if remote else "local",
+            "version": __version__,
+            "toolsets": list(DOMAINS),
+            "flows": FLOWS,
+            **described,
+        }
+
+    async def mcp_doctor() -> list[dict[str, str]]:
+        """Checks this MCP server: its version, how many tools it serves and how many are deprecated names, and, on the hosted server, that the platform answers and the client is recent enough."""
+        tools = await mcp.list_tools()
+        old = sum(1 for t in tools if deprecated(t.description))
+        checks = [
+            {"check": "version", "status": "ok", "detail": __version__},
+            {
+                "check": "tools",
+                "status": "ok",
+                "detail": f"{len(tools) - old} tools, {old} deprecated names",
+            },
+        ]
+
+        if not remote:
+            return checks
+
+        try:
+            who = client.whoami()
+        except (ActionPlatformError, OSError) as e:
+            return [*checks, {"check": "platform", "status": "fail", "detail": str(e)}]
+
+        scope = ", ".join(who.scope or []) or "none"
+        checks.append(
+            {
+                "check": "platform",
+                "status": "ok",
+                "detail": f"{client.server}, role {who.role or 'none'}, token scope {scope}",
+            }
+        )
+        notice = outdated(who.min_client_version)
+        checks.append(
+            {
+                "check": "client version",
+                "status": "warn" if notice else "ok",
+                "detail": notice or "up to date",
+            }
+        )
+
+        return checks
+
+    mcp.tool(name="capabilities", annotations=READ_ONLY)(capabilities)
+    mcp.tool(name="mcp_doctor", annotations=READ_ONLY)(mcp_doctor)
+
+    @mcp.resource(
+        "mcp://capabilities", name="capabilities", mime_type="application/json"
+    )
+    async def capabilities_resource() -> str:
+        return json.dumps(describe(await mcp.list_tools()), indent=2)
+
+    @mcp.resource("mcp://glossary", name="glossary", mime_type="text/markdown")
+    def glossary_resource() -> str:
+        return glossary.render()
+
+    @mcp.resource("mcp://whats-new", name="whats-new", mime_type="application/json")
+    def whats_new_resource() -> str:
+        return json.dumps(whats_new(), indent=2)
