@@ -82,6 +82,12 @@ action-platform app list [--organization id|slug] [--ci] [--json]   # on the hos
 action-platform app info [id]                     # on the hosted platform: platform.toml, branch, latest tag and whether the clone is clean; the id defaults to this checkout's app
 action-platform app move <app> <project> [--dry-run]   # on the hosted platform: move the app into another project of its organization, keeping its id, scopes, deployments, releases, readiness, jobs, scans, CI link, code host and protection; needs project.manage on both
 action-platform app remove <id> [--yes]           # on the hosted platform: remove the app and drop the platform's clone; a dry run without --yes, the repository on the code host stays
+action-platform context list [--app id|name | --project id|slug] [--tag t] [--json]   # on the hosted platform: the Markdown notes kept on the app (default: this checkout's) or the project, last changed first
+action-platform context search <text> [--app | --project] [--tag t] [--json]          # the notes whose title or body contains the text, any case
+action-platform context get <entry> [--app | --project] [--json]                      # one note with its Markdown body
+action-platform context add --title T [--body md | --file note.md] [--tag t ...] [--app | --project]   # needs app.configure (developer or higher); a body is at most 8 KB
+action-platform context edit <entry> [--title T] [--body md | --file note.md] [--tag t ...]           # what is not given stays; --tag replaces every tag
+action-platform context remove <entry> [--yes] [--app | --project]                    # a dry run without --yes; needs the maintainer role or higher
 ```
 
 `init` renders a cookiecutter from the matrix, applies the cloud overlay, then by default creates the remote repository through `[source_host]` and pushes the first commit.
