@@ -110,7 +110,9 @@ def link(monkeypatch):
 
 
 def squeezed(text: str) -> str:
-    return " ".join(re.sub(r"\x1b\[[0-9;]*m|[│╭╮╰╯─]", " ", text).split())
+    bare = re.sub(r"\x1b\[[0-9;]*m", "", text)
+
+    return " ".join(re.sub(r"[│╭╮╰╯─]", " ", bare).split())
 
 
 def run(*args: str):
