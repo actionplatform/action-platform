@@ -96,8 +96,14 @@ export function scopesOf(items: HubItemRow[]): HubScope[] {
   return (["organization", "project", "app"] as const).filter((s) => present.has(s));
 }
 
-export function versionLabel(version: string | null): string {
+export function versionLabel(version: string | null | undefined): string {
   if (!version) return "no version";
 
   return version.startsWith("v") ? version : `v${version}`;
+}
+
+export function listTitle(kind: KindTab): string {
+  if (kind === "all") return "All packages";
+
+  return KIND_TABS.find((t) => t.id === kind)?.label ?? "All packages";
 }
