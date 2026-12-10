@@ -247,7 +247,7 @@ class GitFlow:
         """Everything a pull request needs, computed from the branch."""
         head = self.repo.branch
 
-        if head in rules.current().protected:
+        if head in rules.current().protected and not rules.current().promotes(head):
             raise PullRequestError(
                 f"'{head}' is a protected branch — start a branch first: action-platform branch feature <code>"
             )
@@ -308,7 +308,7 @@ class GitFlow:
             )
 
         proposal = self.propose(base=base, title=title)
-        pushed = self._push(proposal.head)
+        pushed = self._published(proposal.head)
         host = config.source_host
 
         if isinstance(host, UpdatesPullRequests):
@@ -413,6 +413,15 @@ class GitFlow:
             )
 
         return head
+
+    def _published(self, head: str) -> Pushed:
+        if head not in rules.current().protected:
+            return self._push(head)
+
+        if not self.repo.remote_branch_exists(head):
+            raise PullRequestError(f"'{head}' is not on origin")
+
+        return Pushed(branch=head, commits=[], created=False)
 
     def _push(self, head: str) -> Pushed:
         if not self.repo.remote_branch_exists(head):
