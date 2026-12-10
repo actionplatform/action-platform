@@ -1,4 +1,4 @@
-"""The organization's audit trail: invitations, imports, members added, given another role, leaving or removed, team changes, the default branch protection and approved requests run, each with who did it."""
+"""The organization's audit trail: invitations, imports, members added, given another role, leaving or removed, team changes, the default branch protection, approved requests run and hub versions published, yanked or installed, each with who did it."""
 
 from __future__ import annotations
 
@@ -27,6 +27,9 @@ class AuditKind(StrEnum):
     PROTECTION_DEFAULT_CHANGED = "protection.default_changed"
     REPO_SETTINGS_DEFAULT_CHANGED = "repo_settings.default_changed"
     APPROVAL_EXECUTED = "approval.executed"
+    HUB_PUBLISHED = "hub.published"
+    HUB_YANKED = "hub.yanked"
+    HUB_INSTALLED = "hub.installed"
 
 
 class AuditTrail:
