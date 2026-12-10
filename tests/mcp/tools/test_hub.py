@@ -84,10 +84,15 @@ def test_search_passes_the_filters_and_answers_the_rows(server, hub, skill):
     published(server, skill)
     hub.calls.clear()
 
-    found = call(server, "hub_search", query="pdf", kind="skill", target="claude")
+    found = call(server, "hub_search", query="pdf", kind="skill")
+    none = call(server, "hub_search", target="claude")
 
     assert [row["slug"] for row in found["items"]] == ["pdf"]
-    assert hub.calls == [("items", "skill", None, "claude", "pdf")]
+    assert none == {"items": []}
+    assert hub.calls == [
+        ("items", "skill", None, None, "pdf"),
+        ("items", None, None, "claude", None),
+    ]
 
 
 def test_search_finds_nothing_for_another_kind(server, skill):
@@ -151,7 +156,9 @@ def test_publish_a_rejected_package_names_the_rules_and_sends_nothing(
 ):
     (skill / "SKILL.md").write_text("broken", encoding="utf-8")
 
-    message = failure(server, "hub_publish", path=str(skill), dry_run=False)
+    message = failure(
+        server, "hub_publish", path=str(skill), version="1.0.0", dry_run=False
+    )
 
     assert "quality gate" in message
     assert sent(hub) == []
