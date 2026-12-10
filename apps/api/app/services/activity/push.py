@@ -18,6 +18,7 @@ from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
 from app.schemas import PushBranchRequest
 from app.services.workspace import git_auth as auth
+from app.services.workspace.snapshot import SnapshotService
 
 
 class PushService:
@@ -88,7 +89,22 @@ class PushService:
                     "updated": ref.updated,
                 }
 
+        self._follow(id, pushed.branch)
+
         return result
+
+    def _follow(self, id: str, branch: str) -> None:
+        previous = self.registry.get(id)
+        before = previous.branch or previous.default_branch
+
+        self.registry.set_branch(id, branch)
+
+        try:
+            SnapshotService(self.registry, self.configs).take(id)
+        except Exception:
+            self.registry.set_branch(id, before)
+
+            raise
 
 
 def _decoded(text: str) -> bytes:
