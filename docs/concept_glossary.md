@@ -8,6 +8,7 @@
 - **dry run**: A call that checks and reports without changing anything. `releases_create`, `deployments_create`, `pull_requests_merge` and other writes default to one.
 - **freeze**: A window in which changes to a destination are refused. A tool answers `frozen` and names it.
 - **hotfix**: A release cut from a `hotfix/*` branch; it may go to any deploy scope.
+- **hub**: The skills, plugins and assets an organization publishes, as versioned items with a quality score and the targets they declare. The dashboard labels it Registry. `hub_publish` and `hub_install` default to a dry run.
 - **organization role**: `owner`, `admin` or `member`. A member reaches only the projects of their teams.
 - **profile**: One platform and token a server can act on; with several, every tool takes `profile`.
 - **project**: A group of apps owned by a team.

@@ -5,6 +5,8 @@ from pydantic import BaseModel
 from action_platform.remote.schemas import *  # noqa: F401,F403
 from action_platform.remote.schemas import (
     BranchStarted,
+    HubInstallPlan,
+    HubPublished,
     PullRequestOpened,
     __all__ as _all,  # noqa: F401
 )
@@ -28,6 +30,52 @@ class Pending(BaseModel):
     approval: str | None = None
 
 
+class HubFinding(BaseModel):
+    rule: str
+    severity: str
+    message: str
+    fix: str
+    detail: str = ""
+
+
+class HubReport(BaseModel):
+    target: str
+    score: int
+    band: str
+    minimum: int
+    accepted: bool
+    findings: list[HubFinding] = []
+
+
+class HubPublishResult(BaseModel):
+    """What publishing a package does or did: the lint verdict per target and, once sent, the version the platform stored."""
+
+    dry_run: bool
+    slug: str
+    kind: str
+    version: str
+    previous: str | None = None
+    item_id: str | None = None
+    size: int
+    sha256: str
+    targets: list[str] = []
+    reports: list[HubReport]
+    published: HubPublished | None = None
+    message: str
+
+
+class HubInstallResult(BaseModel):
+    """What installing an item plans or did: the platform's plan, where the files land and whether anything was written."""
+
+    dry_run: bool
+    plan: HubInstallPlan
+    destination: str | None = None
+    exists: bool = False
+    command: str | None = None
+    installed: bool = False
+    message: str
+
+
 class LocalBranchPushed(BaseModel):
     branch: str
     created: bool
@@ -36,6 +84,10 @@ class LocalBranchPushed(BaseModel):
 
 __all__ = [
     *_all,
+    "HubFinding",
+    "HubInstallResult",
+    "HubPublishResult",
+    "HubReport",
     "LocalBranchPushed",
     "LocalBranchStarted",
     "LocalPullRequestOpened",
