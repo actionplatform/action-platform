@@ -38,7 +38,14 @@ TAGS = typer.Option(
     help="A tag (letters, digits, `.`, `_`, `-`); repeat for several, up to 10",
 )
 BODY = typer.Option(None, "--body", help="Markdown, at most 8 KB")
-FILE = typer.Option(None, "--file", help="Read the Markdown body from this file")
+FILE = typer.Option(
+    None,
+    "--file",
+    exists=True,
+    dir_okay=False,
+    readable=True,
+    help="Read the Markdown body from this file",
+)
 JSON = typer.Option(False, "--json", help="Print the answer as JSON")
 
 
