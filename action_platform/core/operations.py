@@ -213,6 +213,14 @@ SPEC: dict[str, dict[str, str]] = {
         "fix": READS,
         "open": WRITES,
     },
+    "context": {
+        "list": READS,
+        "get": READS,
+        "search": READS,
+        "add": WRITES,
+        "edit": WRITES,
+        "remove": WRITES,
+    },
     "templates": {
         "list": READS,
         "prompt": READS,

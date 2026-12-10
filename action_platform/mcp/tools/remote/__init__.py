@@ -23,6 +23,7 @@ from action_platform.mcp.tools.remote import (
     jobs,
     matrix,
     metrics,
+    notes,
     observe,
     protection,
     release_notes,
@@ -33,6 +34,7 @@ from action_platform.remote.client import Remote
 MODULES = (
     directory,
     context,
+    notes,
     apps,
     flow,
     configuration,

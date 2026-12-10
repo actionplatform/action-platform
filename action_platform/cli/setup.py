@@ -31,6 +31,7 @@ from action_platform.cli.commands import (
     mcp as mcp_cmd,
     merge as merge_cmd,
     metrics as metrics_cmd,
+    notes as notes_cmd,
     pipelines as pipelines_cmd,
     plugin as plugin_cmd,
     pr as pr_cmd,
@@ -54,6 +55,7 @@ ORDER = [
     "cloud",
     "service",
     "app",
+    "context",
     "issue",
     "branch",
     "push",
@@ -124,6 +126,7 @@ app.command("install", rich_help_panel=PROJECT)(install_cmd.run)
 app.add_typer(cloud_cmd.app, name="cloud", rich_help_panel=PROJECT)
 app.add_typer(service_cmd.app, name="service", rich_help_panel=PROJECT)
 app.add_typer(app_cmd.app, name="app", rich_help_panel=PROJECT)
+app.add_typer(notes_cmd.app, name="context", rich_help_panel=PROJECT)
 
 app.command("issue", rich_help_panel=GITFLOW)(issue_cmd.run)
 app.command("branch", rich_help_panel=GITFLOW)(branch_cmd.run)
