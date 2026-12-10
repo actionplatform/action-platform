@@ -88,6 +88,7 @@ def log(
     number: int,
     start: int = typer.Option(0, help="Offset to read from"),
     node: str = typer.Option("", help="One stage or step by id"),
+    tail: bool = typer.Option(False, "--tail", help="Read only the end of the log"),
     follow: bool = typer.Option(
         False, "--follow", "-f", help="Keep reading while the run writes"
     ),
@@ -97,9 +98,14 @@ def log(
     runner = ci.runner(kind)
 
     while True:
-        chunk = ci.log(runner, job, number, start, node)
+        chunk = ci.log(runner, job, number, start, node, None, tail)
         typer.echo(chunk["text"], nl=False)
         start = chunk["next_start"]
+
+        if tail and not follow:
+            return
+
+        tail = False
 
         if chunk["more"] and chunk["text"]:
             continue
@@ -163,10 +169,21 @@ def run_log_command(
     job: str = typer.Option("", help="The job the run belongs to"),
     node: str = typer.Option("", help="One job or stage of the run, by id"),
     start: int = typer.Option(0, help="Offset to read from"),
+    tail: bool = typer.Option(False, "--tail", help="Read only the end of the log"),
+    limit: int = typer.Option(
+        0, min=0, help="At most this many bytes per window; 0 is the default"
+    ),
 ) -> None:
-    """A run's log from the app's CI, one window with secrets masked; --start resumes where the last window ended."""
+    """A run's log from the app's CI, one window with secrets masked; --start resumes where the last window ended, --tail reads the end."""
     chunk = run_log(
-        Remote.from_credentials(), id, number or None, job, start, node or None
+        Remote.from_credentials(),
+        id,
+        number or None,
+        job,
+        start,
+        node or None,
+        tail,
+        limit or None,
     )
     typer.echo(chunk.text, nl=False)
 

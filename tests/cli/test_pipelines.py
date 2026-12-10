@@ -92,8 +92,22 @@ class Platform:
             id="c1", name="Jenkins", kind="jenkins", queue=[], executors=[]
         )
 
-    def ci_log(self, project, app, number, job, start, node, organization=None):
+    def ci_log(
+        self,
+        project,
+        app,
+        number,
+        job,
+        start,
+        node,
+        organization=None,
+        tail=False,
+        limit=None,
+    ):
         self.calls.append(("log", number, job, start, node))
+
+        if tail:
+            self.calls.append(("tail", limit))
 
         return (
             self.windows.pop(0)
@@ -285,6 +299,29 @@ def test_logs_of_one_run_resume_at_an_offset_and_node(platform):
 
     assert result.exit_code == 0, result.output
     assert platform.calls == [("log", 9, "", 5, "12")]
+
+
+def test_logs_tail_reads_the_end_once_and_stops(platform):
+    platform.windows = [CiLogChunk(text="end\n", next_start=40, more=True)]
+
+    result = invoke("logs", "9", "--tail", "--limit", "500", "--app", "r1")
+
+    assert result.exit_code == 0, result.output
+    assert result.stdout == "end\n"
+    assert platform.calls == [("log", 9, "", 0, None), ("tail", 500)]
+
+
+def test_logs_tail_then_follow_goes_on_from_the_end(platform, monkeypatch):
+    monkeypatch.setattr(pipelines_cmd, "FOLLOW_SECONDS", 0)
+    platform.windows = [
+        CiLogChunk(text="end\n", next_start=40, more=True),
+        CiLogChunk(text="more\n", next_start=45, more=False),
+    ]
+
+    result = invoke("logs", "9", "--tail", "--follow", "--app", "r1")
+
+    assert result.stdout == "end\nmore\n"
+    assert [c[3] for c in platform.calls if c[0] == "log"] == [0, 40]
 
 
 def test_logs_follow_reads_until_the_run_ends(platform, monkeypatch):

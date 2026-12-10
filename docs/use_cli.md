@@ -228,7 +228,7 @@ action-platform pipelines get [number] [--pipeline name] [--app id|name]   # one
 action-platform pipelines run <ref> [--yes] [--app id|name]   # on the hosted platform: start the app's pipeline on a branch or tag; a dry run unless --yes
 action-platform pipelines cancel <number> [--pipeline name] [--yes] [--app id|name]   # on the hosted platform: ask the CI to stop a run (GitHub Actions, GitLab CI); a dry run unless --yes
 action-platform pipelines retry <number> [--pipeline name] [--yes] [--app id|name]    # on the hosted platform: run it again (GitHub Actions, GitLab CI); a dry run unless --yes
-action-platform pipelines logs [number] [--pipeline name] [--node id] [--start n] [--follow] [--app id|name]   # a run's log, secrets masked; the latest failed run's when no number on the platform
+action-platform pipelines logs [number] [--pipeline name] [--node id] [--start n] [--tail] [--limit bytes] [--follow] [--app id|name]   # a run's log, secrets masked; the latest failed run's when no number on the platform
 action-platform pipelines checks [--ref branch|sha|pr-number] [--app id|name]   # on the hosted platform: the checks of a ref, with the run and pipeline of each, the wait of a queued or running check and a `problems` list of what is not green
 action-platform pipelines queue [--app id|name]               # what waits in the CI server's queue and why; with the platform also its executors
 ```
