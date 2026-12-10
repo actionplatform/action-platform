@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.78.0 — 2026-12-10
+
+### Bug Fixes
+- **web:** read an app as installed when the platform has a manifest (#1823) (#1825)
+
 ## v0.77.0 — 2026-12-10
 
 ### Features
