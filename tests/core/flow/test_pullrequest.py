@@ -112,6 +112,7 @@ class OpenPullRequestTest(TempCase):
         self.calls: list[tuple] = []
         self.found: PRRef | None = None
         self.merged: PRRef | None = None
+        self.merged_sha: str | None = None
         calls = self.calls
         test = self
 
@@ -130,9 +131,10 @@ class OpenPullRequestTest(TempCase):
             def update_pull_request(self, repo, number, body):
                 calls.append(("update", repo, number, body))
 
-            def merged_pull_request_for(self, repo, head, base):
+            def merged_pull_request_for(self, repo, head, base, sha):
                 calls.append(("merged", repo, head, base))
-                return test.merged
+
+                return test.merged if sha == test.merged_sha else None
 
         host = Host()
         self.patch(
@@ -161,6 +163,7 @@ class OpenPullRequestTest(TempCase):
 
     def test_a_head_that_was_already_merged_is_refused_and_not_pushed(self):
         self.merged = PRRef(number=10, url="https://example.com/pr/10", existing=True)
+        self.merged_sha = git(self.repo, "rev-parse", "HEAD")
 
         with self.assertRaisesRegex(PullRequestError, "already merged.*#10"):
             GitFlow(self.repo).open_pr()
@@ -169,6 +172,16 @@ class OpenPullRequestTest(TempCase):
         self.assertEqual(
             git(self.repo, "ls-remote", "origin", "refs/heads/feature/7-login"), ""
         )
+
+    def test_a_branch_with_commits_after_the_merged_head_opens_a_pull_request(self):
+        self.merged = PRRef(number=10, url="https://example.com/pr/10", existing=True)
+        self.merged_sha = git(self.repo, "rev-parse", "HEAD")
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "fix(login): trim")
+
+        ref = GitFlow(self.repo).open_pr()
+
+        self.assertEqual(ref.number, 1)
+        self.assertIn(("open", "feature/7-login", "develop"), self.calls)
 
     def test_an_open_pull_request_gets_the_new_commits_and_is_reported(self):
         GitFlow(self.repo).open_pr()

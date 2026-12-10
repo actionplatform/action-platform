@@ -95,28 +95,44 @@ class GithubMergedTest(unittest.TestCase):
                 "number": 5,
                 "html_url": "https://github.com/acme/x/pull/5",
                 "merged_at": None,
+                "head": {"sha": "abc"},
             },
             {
                 "number": 4,
                 "html_url": "https://github.com/acme/x/pull/4",
                 "merged_at": "2026-12-01T10:00:00Z",
+                "head": {"sha": "abc"},
+            },
+            {
+                "number": 3,
+                "html_url": "https://github.com/acme/x/pull/3",
+                "merged_at": "2026-11-01T10:00:00Z",
+                "head": {"sha": "old"},
             },
         ]
         calls = Calls({"&base=develop": rows})
 
         with mock.patch.object(rest, "call", calls):
-            found = host.merged_pull_request_for("acme/x", "feature/7-x", "develop")
+            found = host.merged_pull_request_for(
+                "acme/x", "feature/7-x", "develop", "abc"
+            )
+            stale = host.merged_pull_request_for(
+                "acme/x", "feature/7-x", "develop", "newer"
+            )
 
         self.assertEqual(found.number, 4)
+        self.assertIsNone(stale)
         self.assertIn("head=acme%3Afeature%2F7-x", calls.seen[0][1])
 
     def test_none_when_nothing_was_merged(self):
         host = SourceGithub(repo="acme/x", token="ghp")
-        rows = [{"number": 5, "html_url": "u", "merged_at": None}]
+        rows = [
+            {"number": 5, "html_url": "u", "merged_at": None, "head": {"sha": "abc"}}
+        ]
 
         with mock.patch.object(rest, "call", Calls({"&base=develop": rows})):
             self.assertIsNone(
-                host.merged_pull_request_for("acme/x", "feature/7-x", "develop")
+                host.merged_pull_request_for("acme/x", "feature/7-x", "develop", "abc")
             )
 
     def test_without_a_token_the_gh_cli_lists_merged(self):
@@ -127,14 +143,19 @@ class GithubMergedTest(unittest.TestCase):
             seen.append(args)
 
             return subprocess.CompletedProcess(
-                args, 0, stdout=json.dumps([{"number": 4, "url": "u"}]), stderr=""
+                args,
+                0,
+                stdout=json.dumps([{"number": 4, "url": "u", "headRefOid": "abc"}]),
+                stderr="",
             )
 
         with (
             mock.patch("shutil.which", return_value="gh"),
             mock.patch("subprocess.run", run),
         ):
-            found = host.merged_pull_request_for("acme/x", "feature/7-x", "develop")
+            found = host.merged_pull_request_for(
+                "acme/x", "feature/7-x", "develop", "abc"
+            )
 
         self.assertEqual(found.number, 4)
         self.assertIn("merged", seen[0])
@@ -170,12 +191,22 @@ class GitlabUpdatesTest(unittest.TestCase):
 class GitlabMergedTest(unittest.TestCase):
     def test_finds_a_merged_merge_request(self):
         host = SourceGitlab(repo="acme/x", token="glpat")
-        calls = Calls({"&target_branch=develop": [{"iid": 3, "web_url": "u"}]})
+        rows = [
+            {"iid": 3, "web_url": "u", "sha": "abc"},
+            {"iid": 2, "web_url": "u", "sha": "old"},
+        ]
+        calls = Calls({"&target_branch=develop": rows})
 
         with mock.patch.object(rest, "call", calls):
-            found = host.merged_pull_request_for("acme/x", "feature/7-x", "develop")
+            found = host.merged_pull_request_for(
+                "acme/x", "feature/7-x", "develop", "abc"
+            )
+            stale = host.merged_pull_request_for(
+                "acme/x", "feature/7-x", "develop", "newer"
+            )
 
         self.assertEqual(found.number, 3)
+        self.assertIsNone(stale)
         self.assertIn("source_branch=feature%2F7-x", calls.seen[0][1])
 
 

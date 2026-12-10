@@ -227,7 +227,9 @@ class SourceGitlab(SourceHost):
 
         return PRRef(number=rows[0]["iid"], url=rows[0]["web_url"], existing=True)
 
-    def merged_pull_request_for(self, repo: str, head: str, base: str) -> PRRef | None:
+    def merged_pull_request_for(
+        self, repo: str, head: str, base: str, sha: str
+    ) -> PRRef | None:
         project = urllib.parse.quote(repo, safe="")
         rows = self._rest(
             "GET",
@@ -235,11 +237,12 @@ class SourceGitlab(SourceHost):
             f"&source_branch={urllib.parse.quote(head, safe='')}"
             f"&target_branch={urllib.parse.quote(base, safe='')}",
         )
+        found = [r for r in rows or [] if r.get("sha") == sha]
 
-        if not rows:
+        if not found:
             return None
 
-        return PRRef(number=rows[0]["iid"], url=rows[0]["web_url"], existing=True)
+        return PRRef(number=found[0]["iid"], url=found[0]["web_url"], existing=True)
 
     def update_pull_request(self, repo: str, number: int, body: str) -> None:
         project = urllib.parse.quote(repo, safe="")
