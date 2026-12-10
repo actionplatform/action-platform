@@ -12,17 +12,24 @@ from rich.table import Table
 from action_platform.cli.apply import DRY_RUN, YES, confirmed
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.hub import package as packages, targets
-from action_platform.core.hub.lint import DEFAULT_MINIMUM, Report, Severity, lint
-from action_platform.core.hub.lint.context import MANIFESTS, Context
+from action_platform.core.hub.lint import DEFAULT_MINIMUM, Report, Severity
+from action_platform.core.hub.local import (
+    kind_of as _kind,
+    manifest_of as _manifest,
+    plugin_spec as _plugin_spec,
+    reports as _reports,
+    slug_of as _slug,
+    verified,
+)
 from action_platform.core.hub.targets import Scope
 from action_platform.core.release.versioning import Version
 from action_platform.plugins.installer import PipInstaller
 from action_platform.remote.client import Remote
+from action_platform.remote.hub_lookup import find as _find, newest as _newest
 from action_platform.remote.schemas import (
     HubDownload,
     HubInstallPlan,
     HubItem,
-    HubItemDetail,
 )
 
 console = Console()
@@ -42,45 +49,6 @@ TARGETS = typer.Option(
     help="A target to check, repeatable; default: the ones the package declares",
 )
 MINIMUM = typer.Option(DEFAULT_MINIMUM, "--minimum", help="The lowest score accepted")
-
-
-def _kind(package: dict[str, bytes]) -> str:
-    for kind, manifest in MANIFESTS.items():
-        if manifest in package:
-            return kind
-
-    raise ActionPlatformError(
-        f"no manifest at the root: expected {', '.join(MANIFESTS.values())}"
-    )
-
-
-def _manifest(kind: str, package: dict[str, bytes]) -> dict:
-    return Context.build(kind, package).manifest or {}
-
-
-def _slug(manifest: dict, folder: Path) -> str:
-    name = manifest.get("name")
-
-    return name if isinstance(name, str) and name else folder.resolve().name
-
-
-def _reports(
-    kind: str,
-    package: dict[str, bytes],
-    chosen: list[str] | None,
-    minimum: int,
-    slug: str,
-    previous: str | None = None,
-) -> dict[str, Report]:
-    if kind != "skill":
-        if chosen:
-            raise ActionPlatformError("--target applies to skills only")
-
-        return {kind: lint(kind, package, minimum, slug, previous)}
-
-    return targets.lint_targets(
-        package, chosen or None, minimum, slug, previous
-    ).targets
 
 
 def _show(name: str, report: Report) -> None:
@@ -124,39 +92,6 @@ def lint_(
 
 def _remote() -> Remote:
     return Remote.from_credentials()
-
-
-def _find(
-    remote: Remote,
-    ref: str,
-    kind: str | None = None,
-    project: str | None = None,
-    app_: str | None = None,
-) -> HubItem | None:
-    """The item `ref` names: an id, or a slug at the scope of `project` and `app_`."""
-    rows = remote.hub_items(kind=kind).items
-    by_id = [row for row in rows if row.id == ref]
-
-    if by_id:
-        return by_id[0]
-
-    same = [
-        row
-        for row in rows
-        if row.slug == ref and row.project_id == project and row.app_id == app_
-    ]
-
-    return same[0] if same else None
-
-
-def _newest(detail: HubItemDetail) -> str | None:
-    found = [
-        Version.parse(row.version)
-        for row in detail.versions
-        if Version.is_valid(row.version)
-    ]
-
-    return str(max(found)) if found else None
 
 
 def _known(
@@ -351,16 +286,9 @@ def info(
 
 
 def _verified(download: HubDownload, plan: HubInstallPlan) -> dict[str, bytes]:
-    """The files of a download whose sha256 is the one the platform planned and the one it sent; anything else is refused."""
-    actual = packages.sha256(download.content)
-
-    if actual != plan.sha256 or (download.sha256 and download.sha256 != actual):
-        raise ActionPlatformError(
-            f"sha256 mismatch for {plan.slug} {plan.version}: planned {plan.sha256}, "
-            f"received {actual}; nothing was written"
-        )
-
-    return packages.unpack(download.content)
+    return verified(
+        download.content, download.sha256, plan.sha256, plan.slug, plan.version
+    )
 
 
 def _destination(plan: HubInstallPlan, scope: Scope, path: Path | None) -> Path | None:
@@ -375,16 +303,6 @@ def _destination(plan: HubInstallPlan, scope: Scope, path: Path | None) -> Path 
         raise ActionPlatformError("an asset installs where you say: pass --path")
 
     return None
-
-
-def _plugin_spec(manifest: dict) -> str:
-    pypi = manifest.get("pypi")
-    version = manifest.get("version")
-
-    if not isinstance(pypi, str) or not pypi:
-        raise ActionPlatformError("the plugin manifest names no PyPI package")
-
-    return f"{pypi}=={version}" if isinstance(version, str) and version else pypi
 
 
 @app.command("install")
