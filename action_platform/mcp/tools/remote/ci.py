@@ -371,7 +371,9 @@ def register(mcp: Any, remote: Remote) -> None:
             str, Field(description="The account the token belongs to")
         ] = "",
         name: Annotated[str, Field(description="A label; default Jenkins")] = "",
-        kind: Literal["jenkins"] = "jenkins",
+        kind: Annotated[
+            Literal["jenkins"], Field(description="CI server kind, such as jenkins")
+        ] = "jenkins",
         organization: OrgId = None,
     ) -> schemas.CiHostRow:
         """Connect a CI server to the organization (needs org.manage and an admin-scoped token). The token is read from `token_env` on this machine and sealed on the platform; ask the user to export it rather than typing it into the chat. test_ci_host checks it afterwards."""

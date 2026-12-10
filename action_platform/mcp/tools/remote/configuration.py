@@ -21,7 +21,7 @@ def register(mcp: Any, remote: Remote) -> None:
         annotations=READ_ONLY,
     )
     def read_manifest(id: AppId) -> schemas.ManifestText:
-        """The app's platform.toml as text."""
+        """The app's platform.toml as text, as it is in the platform's clone: read it before apps_configure replaces it."""
         return remote.manifest(id)
 
     @tool(
@@ -61,7 +61,12 @@ def register(mcp: Any, remote: Remote) -> None:
     def add_service(
         id: AppId,
         name: Annotated[str, Field(description="postgres, ...")],
-        provider: str | None = None,
+        provider: Annotated[
+            str | None,
+            Field(
+                description="Where the service runs: docker for local development, aws-rds or aws for AWS"
+            ),
+        ] = None,
         source: Annotated[
             str | None,
             Field(
@@ -87,8 +92,15 @@ def register(mcp: Any, remote: Remote) -> None:
                 description="With branch_code: commit on a new <kind>/<code> branch first"
             ),
         ] = None,
-        branch_code: str | None = None,
-        branch_slug: str | None = None,
+        branch_code: Annotated[
+            str | None,
+            Field(
+                description="Issue or ticket code for the new branch, with branch_kind"
+            ),
+        ] = None,
+        branch_slug: Annotated[
+            str | None, Field(description="Optional words for the new branch name")
+        ] = None,
         pull_request: Annotated[
             bool, Field(description="Push and open a pull request for the branch")
         ] = False,

@@ -30,8 +30,14 @@ def register(mcp: Any, remote: Remote) -> None:
                 description="all, prod (running in a production scope), fixable (a fixed version exists) or fixed (the history: fixed in every scope in the last 90 days)"
             ),
         ] = "all",
-        page: Annotated[int, Field(ge=1)] = 1,
-        per_page: Annotated[int, Field(ge=1, le=100)] = 25,
+        page: Annotated[
+            Annotated[int, Field(ge=1)],
+            Field(description="Page of the vulnerabilities table"),
+        ] = 1,
+        per_page: Annotated[
+            Annotated[int, Field(ge=1, le=100)],
+            Field(description="Rows per page, up to 100"),
+        ] = 25,
         organization: OrgId = None,
     ) -> schemas.ProjectSecurity:
         """Known vulnerabilities (OSV.dev) in the dependencies of every app of the project, on the default branch and in what each scope runs: counts by severity, how many run in production and have a fix, the median days to fix; one row per vulnerability with the affected package versions, the apps and where each runs, the dependency path, the fixed version, an open fix pull request when there is one, and its status per app: open (the default branch is vulnerable), fix_merged (release it), released (the newest release has the fix; deploy it to `deploy_to`). A vulnerability leaves the list only when every scope that ran a vulnerable version runs a fixed release; filter=fixed lists those. Ordered by what to fix first: in production, then fix available, then severity, then age. `scanned_at` null means never scanned: call security_scan."""

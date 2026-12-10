@@ -263,7 +263,12 @@ def register(mcp: Any, remote: Remote) -> None:
                 description="Logins to invite; emailed when the platform has SMTP, members_invitations has the links"
             ),
         ] = None,
-        role: Literal["admin", "deployer", "developer", "viewer"] = "developer",
+        role: Annotated[
+            Literal["admin", "deployer", "developer", "viewer"],
+            Field(
+                description="Platform role of the people imported by default: admin, deployer, developer or viewer"
+            ),
+        ] = "developer",
         roles: Annotated[
             dict[str, Literal["admin", "deployer", "developer", "viewer"]] | None,
             Field(
