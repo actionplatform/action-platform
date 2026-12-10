@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.95.0 — 2026-12-10
+
+### Features
+- **ci:** strip console annotations, cap the window and tail pipelines logs (#1804) (#1808)
+
+### Bug Fixes
+- **api:** reconcile observed deployments on their own and flag stale ones (#1807)
+
 ## v0.94.2 — 2026-12-10
 
 ## v0.94.1 — 2026-12-09
