@@ -65,8 +65,11 @@ class DatabaseBlobStore:
             .distinct()
         )
 
-        return self.db.scalar(
-            select(func.coalesce(func.sum(HubBlob.size), 0)).where(
-                HubBlob.sha256.in_(shas)
+        return (
+            self.db.scalar(
+                select(func.coalesce(func.sum(HubBlob.size), 0)).where(
+                    HubBlob.sha256.in_(shas)
+                )
             )
+            or 0
         )
