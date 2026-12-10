@@ -120,3 +120,39 @@ class RemotePromptsTest(unittest.TestCase):
         from action_platform.mcp import server
 
         self.assertEqual(LEGACY.findall(server.build().instructions or ""), [])
+
+    def test_every_tool_a_remote_prompt_names_exists_on_the_remote_server(self):
+        import asyncio
+
+        from action_platform.core.operations import OPERATIONS, RESOURCES, resource_of
+        from action_platform.mcp import server
+
+        built = server.build("")
+        tools = {t.name for t in asyncio.run(built.list_tools())}
+        named = set(
+            re.findall(r"\b[a-z]+(?:_[a-z]+)+\b", "\n".join(rendered(built).values()))
+        )
+
+        for name in sorted(named):
+            if resource_of(name) in RESOURCES and name in OPERATIONS:
+                with self.subTest(tool=name):
+                    self.assertIn(name, tools)
+
+    def test_the_remote_prompts_cover_access_members_security_holds_ci_and_delivery(
+        self,
+    ):
+        from action_platform.mcp import server
+
+        names = set(rendered(server.build("")))
+
+        self.assertLessEqual(
+            {
+                "review_access",
+                "manage_members",
+                "fix_vulnerabilities",
+                "unblock",
+                "fix_ci",
+                "delivery_review",
+            },
+            names,
+        )

@@ -307,3 +307,112 @@ def register_remote(mcp: Any) -> None:
             "4. Say in one paragraph what you can do here and what you cannot, and "
             "which role or scope would be needed for the rest. Do not act yet."
         )
+
+    @mcp.prompt(
+        title="Review access",
+        description="Audit who has access to the organization's services and bring it in line, one change at a time.",
+    )
+    def review_access(person: str = "", service: str = "") -> str:
+        return (
+            "Review access on the hosted platform.\n\n"
+            f"Person: {person or 'everyone'}. Service: {service or 'every service'}.\n\n"
+            "1. Call organizations_whoami; access tools need org.manage with an admin-scoped token.\n"
+            "2. Call access_audit: the services, the drift of each, members with no account "
+            "linked. A service that is not imported yet is imported with access_sync first; "
+            "show its dry run and wait for a yes.\n"
+            "3. For one person or one service call access_who.\n"
+            "4. Every change (access_grant, access_revoke, access_offboard, access_sync) is a "
+            "dry run first: show it, wait for an explicit yes, then repeat with apply=true.\n"
+            "5. Report each change's status: applied, refused or failed."
+        )
+
+    @mcp.prompt(
+        title="Manage members",
+        description="Invite people, set roles and teams, with the role shown and a yes for every change.",
+    )
+    def manage_members(email: str = "", role: str = "member") -> str:
+        return (
+            "Change who belongs to the organization.\n\n"
+            f"Person: {email or 'ask the user'}. Organization role: {role}.\n\n"
+            "1. Call organizations_whoami, then members_list, teams_list and members_invitations.\n"
+            "2. An organization role is owner, admin or member; a member also gets team roles "
+            "(maintainer, deployer, developer, viewer) from teams. Say the role and the teams "
+            "and wait for a yes before members_invite, teams_add, teams_role, members_role, "
+            "teams_remove or members_remove.\n"
+            "3. members_invite answers a link when the platform has no SMTP: give it to the user.\n"
+            "4. Only an owner invites or removes an owner. A refusal names the missing "
+            "permission: report it and stop."
+        )
+
+    @mcp.prompt(
+        title="Fix vulnerabilities",
+        description="Read what is vulnerable in production and open the fix pull request on approval.",
+    )
+    def fix_vulnerabilities(project: str = "", app: str = "") -> str:
+        return (
+            "Fix the known vulnerabilities of a project.\n\n"
+            f"Project: {project or 'projects_list'}. App: {app or 'every app with a fix'}.\n\n"
+            "1. Call security_list with filter=prod: what runs in production first, then what "
+            "has a fixed version. scanned_at null means call security_scan.\n"
+            "2. Show the findings by severity and the apps they affect.\n"
+            "3. On a yes call security_open for the app: it opens the pull request on its code "
+            "host. A transitive dependency that needs a lockfile change goes through "
+            "pull_requests_fix with kind=security.\n"
+            "4. Once the pull request merges, releases_create and deployments_create carry the "
+            "fix to the scope; each is a dry run first.\n"
+            "5. A leaked secret is already exposed: tell the user to revoke it first."
+        )
+
+    @mcp.prompt(
+        title="Unblock a held change",
+        description="Find why a deploy, release or merge is frozen or waiting for approval and decide it.",
+    )
+    def unblock(app: str = "") -> str:
+        return (
+            "Find out why a change on the hosted platform is held.\n\n"
+            f"App: {app or 'apps_context or apps_list'}.\n\n"
+            "1. A tool answered `frozen`: call deployments_freezes and report the window and "
+            "who set it. A freeze is not worked around.\n"
+            "2. A tool answered `waiting for approval: <id>`: call deployments_approvals, show "
+            "the request and what its approvers were shown.\n"
+            "3. If the user may decide it (can_decide), wait for an explicit yes, then call "
+            "deployments_decide with approve or reject and a note. The requester cannot "
+            "approve their own request while another approver exists.\n"
+            "4. After an approval the held action runs; when the request was cancelled, repeat "
+            "the action."
+        )
+
+    @mcp.prompt(
+        title="Fix a failed CI run",
+        description="Read the failing check and its log, then fix it on a git-flow branch or with Fix with AI.",
+    )
+    def fix_ci(app: str = "", ref: str = "") -> str:
+        return (
+            "Fix a failing CI run of an app on the hosted platform.\n\n"
+            f"App: {app or 'apps_context or apps_list'}. Ref: {ref or 'the default branch'}.\n\n"
+            "1. Call pipelines_checks for the ref: which checks failed.\n"
+            "2. Call pipelines_logs for the failed run and quote the decisive lines.\n"
+            "3. Call pipelines_fix for the brief that repairs it, or, with a yes, "
+            "pull_requests_fix with kind=ci and the run number to have the platform's AI open "
+            "a draft pull request.\n"
+            "4. A manual fix starts with branches_start, is committed as a Conventional Commit "
+            "and opened with pull_requests_propose and pull_requests_open.\n"
+            "5. pipelines_run re-runs the pipeline: say it executes the pipeline and wait for a yes."
+        )
+
+    @mcp.prompt(
+        title="How are we delivering",
+        description="Read delivery and risk figures for the organization or a project and point at what needs attention.",
+    )
+    def delivery_review(project: str = "", since: str = "30d") -> str:
+        return (
+            "Review how delivery is going.\n\n"
+            f"Project: {project or 'the whole organization'}. Window: {since}.\n\n"
+            "1. Call metrics_delivery with section=delivery, then section=risk; since is "
+            "7d, 30d or 90d.\n"
+            "2. Durations are seconds and rates 0 to 1: say days and percent. `collecting` "
+            "names figures with no data yet: say so.\n"
+            "3. Point at what needs attention: failing deploys, apps with critical findings, "
+            "stale releases. No figure is per person.\n"
+            "4. Offer the next tool for each: apps_diagnose, security_list, releases_list."
+        )
