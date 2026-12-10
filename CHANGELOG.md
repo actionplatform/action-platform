@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.78.0 — 2026-12-10
+
+### Features
+- **core:** name the scope that publishes an observed target when its deploy is refused (#1822) (#1824)
+- **api:** limit and filter the deployments list and summarize each scope (#1815)
+- **cli:** accept --dry-run as the explicit default of every --yes command (#1810) (#1812)
+
+### Docs
+- **mcp:** say a configured server loads in a new session and how to check it (#1820) (#1821)
+
+### Tests
+- **cli:** repeat dry-run deploys and assert nothing is left behind (#1818) (#1819)
+
 ## v0.77.0 — 2026-12-10
 
 ### Features
