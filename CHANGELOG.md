@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.76.0 — 2026-12-10
+
+### Features
+- **mcp:** serve more than one profile from one server (#1795) (#1796)
+
+### Bug Fixes
+- **core:** retry a GET once when the provider drops the connection (#1798) (#1799)
+
 ## v0.75.1 — 2026-12-09
 
 ### Bug Fixes
