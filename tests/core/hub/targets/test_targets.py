@@ -67,6 +67,9 @@ class RegistryTest(unittest.TestCase):
     def test_copilot_is_registered(self):
         self.assertIn("copilot", targets.names())
 
+    def test_windsurf_is_registered(self):
+        self.assertIn("windsurf", targets.names())
+
     def test_unknown_target_is_rejected(self):
         with self.assertRaises(ActionPlatformError):
             targets.get("nope")
