@@ -7,6 +7,7 @@ import io
 import json
 import unittest
 import urllib.error
+from email.message import Message
 from typing import Any
 
 from app.services.jobs.kinds import Kind
@@ -40,6 +41,7 @@ FULL = "read,write,release,admin"
 class Answer:
     def __init__(self, body: bytes) -> None:
         self.body = body
+        self.headers = Message()
 
     def read(self) -> bytes:
         return self.body
