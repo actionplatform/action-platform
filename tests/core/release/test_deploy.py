@@ -9,6 +9,8 @@ from action_platform.core.exception import ConfigError, DeployError
 from action_platform.core.release.deploy import Deployer
 from action_platform.testing.fixtures import TempCase, git, platform_repo
 
+SYNC = "; once its pipeline ran, sync the deployments: `deployments list --sync`, or deployments_list(sync=true)"
+
 
 class Recording(DeployTarget):
     name = "fake"
@@ -138,7 +140,42 @@ class ObservedTargetsAreNeverRunTest(TempCase):
 
         self.assertEqual(
             str(caught.exception),
-            "app-prod is deployed by jenkins; the platform records it, it does not run it",
+            "app-prod is deployed by jenkins; the platform records it, it does not run it"
+            + SYNC,
+        )
+
+    def test_a_deploy_to_an_observed_scope_names_the_scope_that_publishes_it(self):
+        deployer = self.deployer(
+            [
+                {
+                    "name": "lambda-prod",
+                    "kind": "docker",
+                    "run_by": "jenkins",
+                    "observe": False,
+                    "job": "team/app-prod",
+                    "version_parameter": "RELEASE_TAG",
+                    "image": "ghcr.io/acme/app",
+                    "stages": ["prod-lambda"],
+                },
+                {
+                    "name": "danfe-prod",
+                    "kind": "docker",
+                    "run_by": "jenkins",
+                    "job": "team/app-prod",
+                    "image": "ghcr.io/acme/danfe",
+                    "stages": ["prod"],
+                },
+            ]
+        )
+
+        with self.assertRaises(DeployError) as caught:
+            deployer.targets(stage="prod")
+
+        self.assertEqual(
+            str(caught.exception),
+            "danfe-prod is deployed by jenkins; the platform records it, it does not run it:"
+            " team/app-prod publishes it, run by the platform as lambda-prod on prod-lambda"
+            " — deploy that scope instead" + SYNC,
         )
 
     def test_an_observed_ci_target_is_not_dispatched(self):

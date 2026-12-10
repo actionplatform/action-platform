@@ -140,7 +140,7 @@ action-platform deployments record api-prod 1.3.9 --scope prod-eu --failed
 
 What the platform does with an observed target:
 
-- **Deploy.** A deploy whose only matching targets are observed is refused, naming the executor: `api-prod is deployed by jenkins; the platform records it, it does not run it`.
+- **Deploy.** A deploy whose only matching targets are observed is refused, naming the executor: `api-prod is deployed by jenkins; the platform records it, it does not run it`; when a target the platform runs starts the same job, the message names it and its scopes to deploy instead, and it ends with the reminder to sync the deployments once the pipeline ran.
 - **Readiness.** The target is listed as `api-prod (observed, jenkins)` and passes, so an app deployed only by Jenkins is not blocked for lacking a target the platform runs. Its own checks run when its kind has a provider, and every one is a warning, never a block.
 - **History.** Each run becomes a deployment on **Sync** (`action-platform deployments list --sync`), linked to the CI run, and is verified at the destination when the kind can answer. While one of those deployments is queued or running, the worker reads the pipeline again every minute, so it ends without a manual sync; one still queued or running after the target's `stale_after` minutes (60 when left out) is flagged `stale` instead of shown in progress.
 
