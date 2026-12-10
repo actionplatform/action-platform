@@ -14,6 +14,7 @@ from action_platform.core.exception import ActionPlatformError
 from action_platform.core.flow.local.repository import Repository
 from action_platform.mcp.tools.remote.common import app_in_project, org_of
 from action_platform.remote.catalog import listing
+from action_platform.cli.apply import DRY_RUN, YES, confirmed
 from action_platform.remote.client import Remote
 from action_platform.remote.link import repo_key
 
@@ -90,11 +91,11 @@ def info(
 @app.command("remove")
 def remove(
     id: str = typer.Argument(..., help=APP_HELP),
-    yes: bool = typer.Option(
-        False, "--yes", "-y", help="Remove it; without it, only show what would go"
-    ),
+    yes: bool = YES,
+    dry_run: bool = DRY_RUN,
 ) -> None:
     """Remove an app from its project and drop the platform's clone. The repository on the code host stays. A dry run unless --yes."""
+    yes = confirmed(yes, dry_run)
     remote = Remote.from_credentials()
     project, row = app_in_project(remote, id, True, SHOWS)
 

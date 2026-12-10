@@ -122,6 +122,31 @@ def test_create_is_a_dry_run_unless_yes(link):
     assert "run again with --yes" not in real.stdout
 
 
+def test_create_takes_dry_run_as_the_default_said_out_loud(link):
+    result = run("deployments", "create", "--scope", "prod", "--dry-run")
+
+    assert result.exit_code == 0
+    assert link.sent == [("deploy", True)]
+    assert "run again with --yes to deploy" in result.stdout
+
+
+def test_dry_run_with_yes_is_refused_and_nothing_is_sent(link):
+    result = run("deployments", "create", "--scope", "prod", "--dry-run", "--yes")
+
+    assert result.exit_code == 2
+    assert "--dry-run and --yes contradict each other" in result.stderr
+    assert link.sent == []
+
+
+def test_rollback_takes_dry_run_and_refuses_it_with_yes(link):
+    dry = run("deployments", "rollback", "--scope", "prod", "--dry-run")
+    both = run("deployments", "rollback", "--scope", "prod", "--dry-run", "--yes")
+
+    assert dry.exit_code == 0
+    assert both.exit_code == 2
+    assert link.sent == [("rollback", True)]
+
+
 def test_the_deploy_alias_keeps_deploying_for_real_and_says_the_new_name(link):
     result = run("deploy", "--scope", "prod")
 

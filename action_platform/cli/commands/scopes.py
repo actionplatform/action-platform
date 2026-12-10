@@ -8,6 +8,7 @@ import typer
 from rich.console import Console
 from rich.markup import escape
 
+from action_platform.cli.apply import DRY_RUN, confirmed
 from action_platform.cli.commands import deploy as deploy_cmd
 from action_platform.core.config import Config
 from action_platform.core.exception import ActionPlatformError
@@ -135,8 +136,10 @@ def create(
     ),
     yes: bool = deploy_cmd.YES,
     app_: str | None = deploy_cmd.APP,
+    dry_run: bool = DRY_RUN,
 ) -> None:
     """Create a scope of the app on the platform (needs project.manage). A dry run unless --yes. platform.toml is not edited: add `[[scopes]]` there by hand."""
+    yes = confirmed(yes, dry_run)
     _checked(kind, criticality)
     remote, project, row, organization = _remote(app_)
     current = remote.scopes(project.id, row.id, organization).items
@@ -168,8 +171,10 @@ def update(
     criticality: str | None = CRITICALITY,
     yes: bool = deploy_cmd.YES,
     app_: str | None = deploy_cmd.APP,
+    dry_run: bool = DRY_RUN,
 ) -> None:
     """Change a scope's kind or criticality on the platform; what is not given stays, and the name cannot change. A dry run unless --yes. Changing the criticality needs project.manage, the kind alone app.release. platform.toml is not edited."""
+    yes = confirmed(yes, dry_run)
     _checked(kind, criticality)
 
     if kind is None and criticality is None:
@@ -200,8 +205,10 @@ def delete(
     name: str = NAME,
     yes: bool = deploy_cmd.YES,
     app_: str | None = deploy_cmd.APP,
+    dry_run: bool = DRY_RUN,
 ) -> None:
     """Delete a scope of the app on the platform, so deployments no longer accept it; refused while a deploy to it is running (needs project.manage). A dry run unless --yes. platform.toml is not edited."""
+    yes = confirmed(yes, dry_run)
     remote, project, row, organization = _remote(app_)
     current = found.find(remote.scopes(project.id, row.id, organization).items, name)
 

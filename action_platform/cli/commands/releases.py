@@ -6,6 +6,7 @@ import typer
 from rich.console import Console
 from rich.markup import escape
 
+from action_platform.cli.apply import DRY_RUN, confirmed
 from action_platform.cli.commands import deploy as deploy_cmd, release as release_cmd
 from action_platform.core.release.tags import normalize_tag
 from action_platform.remote import releases as found
@@ -60,8 +61,10 @@ def notes(
     tag: str = typer.Argument(..., help="A release from `releases list`"),
     yes: bool = deploy_cmd.YES,
     app_: str | None = deploy_cmd.APP,
+    dry_run: bool = DRY_RUN,
 ) -> None:
     """Release notes written by the organization's AI provider from the release's changelog, commits and pull requests. A dry run unless --yes: it shows the notes, and --yes writes them on the code host's release (needs app.release)."""
+    yes = confirmed(yes, dry_run)
     remote, project, row = deploy_cmd._remote_app(app_)
     organization = project.organization.id if project.organization else None
     tag = normalize_tag(tag)

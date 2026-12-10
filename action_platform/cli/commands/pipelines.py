@@ -11,6 +11,7 @@ import typer
 from rich.console import Console
 from rich.markup import escape
 
+from action_platform.cli.apply import DRY_RUN, confirmed
 from action_platform.cli.commands import deploy as deploy_cmd
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.operations import Status, status_of
@@ -163,8 +164,10 @@ def run(
     ref: str = typer.Argument(..., help="Branch or tag to build"),
     yes: bool = deploy_cmd.YES,
     app_: str | None = deploy_cmd.APP,
+    dry_run: bool = DRY_RUN,
 ) -> None:
     """Start the app's pipeline on a branch or tag; whatever it does, tests or a deploy, runs. A dry run unless --yes. Platform only: it needs `action-platform login`."""
+    yes = confirmed(yes, dry_run)
     found = _platform(app_)
 
     if found is None:
@@ -217,13 +220,14 @@ def cancel(
     pipeline: str = PIPELINE,
     yes: bool = deploy_cmd.YES,
     app_: str | None = deploy_cmd.APP,
+    dry_run: bool = DRY_RUN,
 ) -> None:
     """Ask the app's CI to stop a run. A dry run unless --yes. Platform only: it needs `action-platform login`."""
     _act(
         "cancel",
         number,
         pipeline,
-        yes,
+        confirmed(yes, dry_run),
         app_,
     )
 
@@ -233,13 +237,14 @@ def retry(
     pipeline: str = PIPELINE,
     yes: bool = deploy_cmd.YES,
     app_: str | None = deploy_cmd.APP,
+    dry_run: bool = DRY_RUN,
 ) -> None:
     """Run a pipeline run again; whatever the pipeline does, tests or a deploy, runs again. A dry run unless --yes. Platform only: it needs `action-platform login`."""
     _act(
         "retry",
         number,
         pipeline,
-        yes,
+        confirmed(yes, dry_run),
         app_,
     )
 
