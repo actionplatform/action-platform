@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.79.0 — 2026-12-10
+
+### Features
+- **web:** Registry page in the dashboard (#1859) (#1875)
+- **hub:** services, routes, permissions and audit (#1855) (#1863)
+
 ## v0.78.0 — 2026-12-10
 
 ### Bug Fixes
