@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.79.1 — 2026-12-10
+
+### Features
+- **web:** publish and lint registry forms as pages (#1887) (#1888)
+
 ## v0.79.0 — 2026-12-10
 
 ### Features
