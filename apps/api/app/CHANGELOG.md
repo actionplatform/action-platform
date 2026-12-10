@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.96.0 — 2026-12-10
+
+### Features
+- **api:** limit and filter the deployments list and summarize each scope (#1815)
+
 ## v0.95.0 — 2026-12-10
 
 ### Features
