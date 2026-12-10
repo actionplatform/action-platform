@@ -506,3 +506,35 @@ def export(
         f"[green]ok[/green] {escape(plan.slug)} {escape(plan.version)} for "
         f"{escape(target)} written to {escape(str(destination))}"
     )
+
+
+@app.command("yank")
+def yank(
+    item: str = typer.Argument(..., help="An item id or slug"),
+    version: str = typer.Argument(..., help="The version to withdraw"),
+    yes: bool = YES,
+    dry_run: bool = DRY_RUN,
+) -> None:
+    """Withdraw a version: it stays downloadable but is no longer installed by default. A dry run only says what would be yanked."""
+    go = confirmed(yes, dry_run)
+    remote = _remote()
+    row = _item(remote, item)
+    known = {v.version: v for v in remote.hub_item(row.id).versions}
+
+    if version not in known:
+        raise ActionPlatformError(f"{row.slug} has no version {version}")
+
+    if known[version].yanked_at:
+        console.print(f"{escape(row.slug)} {escape(version)} is already yanked")
+
+        return
+
+    console.print(f"yank [bold]{escape(row.slug)}[/bold] {escape(version)}")
+
+    if not go:
+        console.print("dry run: nothing was yanked; pass --yes to yank")
+
+        return
+
+    remote.hub_yank(row.id, version)
+    console.print(f"[green]ok[/green] {escape(row.slug)} {escape(version)} yanked")

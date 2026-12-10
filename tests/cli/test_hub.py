@@ -374,3 +374,38 @@ def test_export_refuses_a_package_that_is_not_a_skill(hub, project):
     add_item(hub, "asset", "logo", {"asset.json": b"{}"})
 
     assert run("export", "logo", "-t", "claude").exit_code != 0
+
+
+def test_yank_is_a_dry_run_without_yes(hub, skill):
+    published(hub, skill)
+
+    result = run("yank", "pdf", "1.0.0")
+
+    assert result.exit_code == 0
+    assert "dry run" in result.stdout
+    assert hub.versions["i1"][0].yanked_at is None
+    assert not any(c[0] == "yank" for c in hub.calls)
+
+
+def test_yank_yes_withdraws_the_version(hub, skill):
+    published(hub, skill)
+
+    result = run("yank", "pdf", "1.0.0", "--yes")
+
+    assert result.exit_code == 0
+    assert hub.calls[-1] == ("yank", "i1", "1.0.0")
+    assert hub.versions["i1"][0].yanked_at is not None
+    assert "yanked" in run("info", "pdf").stdout
+
+
+def test_yank_of_an_unknown_version_or_a_yanked_one(hub, skill):
+    published(hub, skill)
+
+    missing = run("yank", "pdf", "9.9.9", "--yes")
+    run("yank", "pdf", "1.0.0", "--yes")
+    again = run("yank", "pdf", "1.0.0", "--yes")
+
+    assert missing.exit_code != 0
+    assert again.exit_code == 0
+    assert "already yanked" in again.stdout
+    assert [c[0] for c in hub.calls].count("yank") == 1
