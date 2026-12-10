@@ -29,6 +29,7 @@ describe("Rail", () => {
       ["Dashboard", "/dashboard"],
       ["Projects", "/projects"],
       ["Templates", "/templates"],
+      ["Registry", "/hub"],
       ["Approvals", "/approvals"],
       ["Policies", "/policies"],
       ["Calendar", "/calendar"],

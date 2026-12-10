@@ -1,4 +1,4 @@
-import { Bell, CalendarDays, ClipboardCheck, Cloud, FolderGit2, GitBranch, KeyRound, LayoutDashboard, LayoutTemplate, Plug, Radar, Scale, Settings, ShieldCheck, Users, UsersRound, Workflow } from "lucide-react";
+import { Bell, CalendarDays, ClipboardCheck, Cloud, FolderGit2, GitBranch, KeyRound, LayoutDashboard, LayoutTemplate, Package, Plug, Radar, Scale, Settings, ShieldCheck, Users, UsersRound, Workflow } from "lucide-react";
 
 import type { LucideIcon } from "lucide-react";
 
@@ -25,6 +25,7 @@ export const DESTINATIONS: Destination[] = [
   { href: "/dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard, group: "Workspace" },
   { href: "/projects", label: "Projects", short: "Projects", icon: FolderGit2, group: "Workspace" },
   { href: "/templates", label: "Templates", short: "Templates", icon: LayoutTemplate, group: "Workspace" },
+  { href: "/hub", label: "Registry", short: "Registry", icon: Package, group: "Workspace", hint: "Skills, plugins and assets your organization publishes" },
   { href: "/approvals", label: "Approvals", short: "Approvals", icon: ClipboardCheck, group: "Governance", hint: "Requests waiting for a decision" },
   { href: "/policies", label: "Policies", short: "Policies", icon: Scale, group: "Governance", hint: "Who approves each action" },
   { href: "/calendar", label: "Calendar", short: "Calendar", icon: CalendarDays, group: "Governance", hint: "Production deploys and freeze windows" },
