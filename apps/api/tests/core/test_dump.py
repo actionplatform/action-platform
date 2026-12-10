@@ -107,7 +107,7 @@ class RestoreTest(unittest.TestCase):
             count[-2:],
             [
                 "-tAc",
-                "SELECT count(*) FROM pg_tables WHERE schemaname IN ('public', 'governance')",
+                "SELECT count(*) FROM pg_tables WHERE schemaname IN ('public', 'governance', 'context')",
             ],
         )
         self.assertEqual(load[0], "psql")
@@ -135,6 +135,7 @@ class RestoreTest(unittest.TestCase):
         self.assertTrue(
             script.startswith(
                 b"DROP SCHEMA IF EXISTS governance CASCADE;\n"
+                b"DROP SCHEMA IF EXISTS context CASCADE;\n"
                 b"DROP SCHEMA public CASCADE;\nCREATE SCHEMA public;\n"
             )
         )
