@@ -211,9 +211,23 @@ class DeployAPI(JobsAPI):
             ),
         )
 
-    def deployments(self, project: str, app: str) -> Deployments:
+    def deployments(
+        self,
+        project: str,
+        app: str,
+        limit: int | None = None,
+        stage: str | None = None,
+        target: str | None = None,
+    ) -> Deployments:
         return _as(
-            Deployments, self._call("GET", f"projects/{project}/apps/{app}/deployments")
+            Deployments,
+            self._call(
+                "GET",
+                f"projects/{project}/apps/{app}/deployments",
+                limit=limit,
+                stage=stage,
+                target=target,
+            ),
         )
 
     def deploy_fix_prompt(
@@ -232,10 +246,23 @@ class DeployAPI(JobsAPI):
 
         return str((body or {}).get("markdown", ""))
 
-    def sync_deployments(self, project: str, app: str) -> Deployments:
+    def sync_deployments(
+        self,
+        project: str,
+        app: str,
+        limit: int | None = None,
+        stage: str | None = None,
+        target: str | None = None,
+    ) -> Deployments:
         return _as(
             Deployments,
-            self._call("POST", f"projects/{project}/apps/{app}/deployments/sync"),
+            self._call(
+                "POST",
+                f"projects/{project}/apps/{app}/deployments/sync",
+                limit=limit,
+                stage=stage,
+                target=target,
+            ),
         )
 
     def record_deployment(

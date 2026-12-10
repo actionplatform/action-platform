@@ -101,6 +101,7 @@ from action_platform.remote.schemas.deploy import (
     Scopes,
     ScopeSpecRow,
     ScopeSpecs,
+    ScopeSummary,
     ScopeTornDown,
 )
 from action_platform.remote.schemas.directory import (
@@ -272,6 +273,7 @@ __all__ = [
     "DeploymentRow",
     "DeploymentStatus",
     "Deployments",
+    "ScopeSummary",
     "ReadinessCheck",
     "ReadinessRow",
     "ReadinessQueued",

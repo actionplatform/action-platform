@@ -644,7 +644,13 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         {"reason": None, "skip_gates": ()},
     ),
     ("scopes_list", {"id": "a1"}, "scopes", ("p1", "d1", None), {}),
-    ("deployments_list", {"id": "a1"}, "deployments", ("p1", "d1"), {}),
+    (
+        "deployments_list",
+        {"id": "a1"},
+        "deployments",
+        ("p1", "d1"),
+        {"limit": 10, "stage": None, "target": None},
+    ),
     (
         "deployments_record",
         {"id": "a1", "target": "web", "version": "1.3.0"},

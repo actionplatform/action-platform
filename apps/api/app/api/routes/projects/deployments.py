@@ -32,11 +32,17 @@ def deployments(
     records: DeploymentRecordsDep,
     page: int | None = None,
     per: int = 10,
+    limit: int | None = None,
+    stage: str | None = None,
+    target: str | None = None,
 ) -> schemas.Deployments | schemas.DeploymentsPage:
+    """The app's targets, the newest deployment of each target and scope in `summary`, and the deployments newest first: the latest `limit` (200 at most and by default) or page `page`, of `stage` and `target` when named."""
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
-    return records.page(app, page=page, per=per)
+    return records.page(
+        app, page=page, per=per, limit=limit, stage=stage, target=target
+    )
 
 
 @router.post("/projects/{project_id}/apps/{app_id}/deployments/sync")
@@ -47,6 +53,9 @@ def sync_deployments(
     caller: CallerDep,
     writes: ProjectDirectoryDep,
     records: DeploymentRecordsDep,
+    limit: int | None = None,
+    stage: str | None = None,
+    target: str | None = None,
 ) -> schemas.Deployments:
     project = project_of(writes, caller, org, project_id, "app.sync")
     app = app_of(writes, caller, project, app_id)
@@ -57,7 +66,7 @@ def sync_deployments(
     except ActionPlatformError as e:
         error = str(e)
 
-    return records.page(app, error)
+    return records.page(app, error, limit=limit, stage=stage, target=target)
 
 
 @router.post("/projects/{project_id}/apps/{app_id}/deployments", status_code=201)

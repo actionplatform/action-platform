@@ -40,12 +40,12 @@ class Platform:
     def apps(self, organization=None):
         return []
 
-    def deployments(self, project, app):
+    def deployments(self, project, app, **filters):
         self.calls.append(("deployments", project, app))
 
         return Deployments(targets=[], deployments=[])
 
-    def sync_deployments(self, project, app):
+    def sync_deployments(self, project, app, **filters):
         self.calls.append(("sync", project, app))
 
         return Deployments(targets=[], deployments=[])

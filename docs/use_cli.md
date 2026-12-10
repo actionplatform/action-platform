@@ -189,7 +189,7 @@ Not logged in, or logged in to a platform where the checkout's remote is no app 
 ## Observe
 
 ```bash
-action-platform deployments [list] [--app id|name] [--sync]   # on the hosted platform: every target, what arrived at each; --sync asks the observed pipelines first
+action-platform deployments [list] [--app id|name] [--sync] [--limit n] [--stage scope] [--target name]   # on the hosted platform: every target with the newest deployment of each scope and the release live there, then the latest --limit deployments (10); --sync asks the observed pipelines first
 action-platform deployments get [id] [--app id|name]      # on the hosted platform: one deployment as JSON; default the app's latest
 action-platform deployments status [id] [--app id|name]   # queued, running, succeeded, failed or canceled (a status with no clear equivalent, such as unverified, is printed as the platform names it)
 action-platform deployments logs [id] [--follow] [--app id|name]   # what the platform wrote while it ran the deployment, live with -f; a deployment made outside the platform has no log

@@ -108,8 +108,23 @@ class ReadinessQueued(Open):
     readiness: list[ReadinessRow]
 
 
+class ScopeSummary(Open):
+    target: str
+    stage: str | None = None
+    id: str
+    version: str
+    status: str
+    executor: str
+    stale: bool = False
+    started_at: str | None = None
+    finished_at: str | None = None
+    live_version: str | None = None
+    live_at: str | None = None
+
+
 class Deployments(Open):
     targets: list[DeployTargetRow]
+    summary: list[ScopeSummary] = Field(default_factory=list)
     deployments: list[DeploymentRow]
     error: str | None = None
 

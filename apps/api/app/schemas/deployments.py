@@ -122,8 +122,23 @@ class DeploymentRow(BaseModel):
         return value or "recreate"
 
 
+class ScopeSummary(BaseModel):
+    target: str
+    stage: str | None = None
+    id: str
+    version: str
+    status: str
+    executor: str
+    stale: bool = False
+    started_at: UtcDateTime | None = None
+    finished_at: UtcDateTime | None = None
+    live_version: str | None = None
+    live_at: UtcDateTime | None = None
+
+
 class Deployments(BaseModel):
     targets: list[TargetRow]
+    summary: list[ScopeSummary] = []
     deployments: list[DeploymentRow]
     error: str | None = None
 
