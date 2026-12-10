@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.81.1 — 2026-12-10
+
+### Bug Fixes
+- **flow:** refuse to open a pull request for a head that was already merged (#1892) (#1895)
+- **flow:** propose and open a pull request from develop (#1890) (#1893)
+- **api:** move the platform clone to the pushed branch (#1891) (#1894)
+
+### Chores
+- **api:** require action-platform 0.81.0 (#1883) (#1884)
+
 ## v0.81.0 — 2026-12-10
 
 ### Features
