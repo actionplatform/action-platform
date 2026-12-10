@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import os
 
 from mcp.server.mcpserver import MCPServer
 
@@ -11,6 +12,7 @@ from action_platform import __version__
 from action_platform.bootstrap import bootstrap
 from action_platform.core.exception import ActionPlatformError
 from action_platform.mcp import annotations, prompts
+from action_platform.mcp.profiles import ProfiledRemote, ProfiledServer, Profiles, names
 from action_platform.mcp.tools import (
     admin as admin_tools,
     ci,
@@ -108,18 +110,43 @@ organizations_import, set_app_ci to connect the pipeline that already builds
 an app, deployments_record for what it shipped."""
 
 
-def build(remote: str | None = None, admin: bool = False) -> MCPServer:
+PROFILES_INSTRUCTIONS = """
+
+This server acts on more than one platform, one per profile: {names}. Every
+tool takes `profile`; without it the tool acts on {default}. whoami lists
+each profile with its server and whether it is logged in. A profile that is
+not logged in refuses with the command that logs it in; never retry the call
+on another profile."""
+
+
+def build(
+    remote: str | None = None,
+    admin: bool = False,
+    profiles: list[str] | None = None,
+) -> MCPServer:
     """Assemble the server. Local: tools call the core modules directly — same code path as the CLI.
-    Remote: tools call a hosted platform with the token from `action-platform login`.
+    Remote: tools call a hosted platform with the token from `action-platform login`; `profiles` names the profiles to act on, and with two or more every tool takes `profile`.
     `admin` also serves the platform internals kept for debugging: jobs and connections."""
-    if remote is not None:
-        client = Remote.from_credentials(remote or None)
+    if profiles and len(profiles) == 1:
+        os.environ["AP_PROFILE"] = profiles[0]
+
+    if remote is not None or profiles:
+        instructions = REMOTE_INSTRUCTIONS
+        served = Profiles(profiles) if profiles and len(profiles) > 1 else None
+
+        if served is None:
+            client = Remote.from_credentials(remote or None)
+        else:
+            client = ProfiledRemote(served)
+            instructions += PROFILES_INSTRUCTIONS.format(
+                names=", ".join(served.names), default=served.default
+            )
+
         mcp = MCPServer(
-            "action-platform",
-            instructions=REMOTE_INSTRUCTIONS + RULES,
-            version=__version__,
+            "action-platform", instructions=instructions + RULES, version=__version__
         )
-        remote_tools.register(mcp, client, admin)
+        target = mcp if served is None else ProfiledServer(mcp, served)
+        remote_tools.register(target, client, admin)
         flow.register_rules(mcp)
         prompts.register_remote(mcp)
         mcp.middleware.append(_name_the_client(client))
@@ -216,15 +243,33 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         metavar="SERVER",
         help="Act on the hosted platform from `action-platform login` (optionally which one) instead of local files.",
     )
+    parser.add_argument(
+        "--profile",
+        action="append",
+        default=None,
+        metavar="NAME",
+        help="Act on the platform this profile is logged in to (implies --remote). Repeat to serve several; each tool then takes `profile`, the first is the default. Default: AP_MCP_PROFILES (comma-separated).",
+    )
+    args = parser.parse_args(argv)
 
-    return parser.parse_args(argv)
+    try:
+        args.profile = names(args.profile, os.environ.get("AP_MCP_PROFILES"))
+    except ActionPlatformError as e:
+        parser.error(str(e))
+
+    if args.remote and len(args.profile) > 1:
+        parser.error(
+            "--remote SERVER takes one platform; with several profiles each profile names its own"
+        )
+
+    return args
 
 
 def main(argv: list[str] | None = None) -> None:
     utf8()
     bootstrap("mcp")
     args = parse_args(argv)
-    mcp = build(remote=args.remote, admin=args.admin)
+    mcp = build(remote=args.remote, admin=args.admin, profiles=args.profile)
 
     if args.http:
         mcp.run(transport="streamable-http", host=args.host, port=args.port)

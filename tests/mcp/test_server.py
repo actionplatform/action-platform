@@ -391,7 +391,9 @@ class EntryPointTest(TempCase):
         self.patch(
             server,
             "build",
-            lambda remote, admin=False: calls.append(("build", remote)) or server_,
+            lambda remote, admin=False, profiles=None: (
+                calls.append(("build", remote)) or server_
+            ),
         )
 
         server.main([])

@@ -242,3 +242,18 @@ Point Claude Code at a hosted platform:
 ```json
 { "mcpServers": { "platform": { "command": "action-platform", "args": ["mcp", "--remote"] } } }
 ```
+
+### Several platforms in one server
+
+A [profile](use_cli.md) keeps its own server and token. Log each one in, then start one server with every profile (`--profile` repeats; without it, `AP_MCP_PROFILES=cloud,stackin` lists them):
+
+```bash
+action-platform --profile cloud login https://<cloud-platform>
+action-platform --profile stackin login https://<stackin-platform>
+```
+
+```json
+{ "mcpServers": { "platform": { "command": "action-platform-mcp", "args": ["--profile", "cloud", "--profile", "stackin"] } } }
+```
+
+`--profile` implies `--remote`. With one profile the server is the one above, acting on that profile. With two or more every remote tool takes an optional `profile` argument: without it the tool acts on the first profile listed (`cloud` here), with `profile="stackin"` on that profile's server with its token. An unknown name is refused with the valid ones; a profile that is not logged in is refused with the command that logs it in, and the call never moves to another profile. `organizations_whoami` adds `profile` (the one it answered for) and `profiles`: each one's `name`, `server`, `logged_in` and `default`, never a token. `action-platform mcp --profile NAME` passes the same flag.
