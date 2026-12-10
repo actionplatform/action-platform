@@ -101,9 +101,9 @@ class PushBranchTest(GateCase):
     def test_the_clone_follows_the_pushed_branch(self):
         self.assertEqual(self.app_branch(), "main")
 
-        job = self.push({"branch": "bugfix/9-lockfile", "bundle": self.bundle()}).json()[
-            "job"
-        ]
+        job = self.push(
+            {"branch": "bugfix/9-lockfile", "bundle": self.bundle()}
+        ).json()["job"]
         self.run_jobs()
 
         self.assertEqual(self.job(job)["status"], "done")
