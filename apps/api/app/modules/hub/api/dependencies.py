@@ -63,7 +63,7 @@ class HubAccess:
 
         return item
 
-    def require(
+    def allowed(
         self, project_id: str | None, app_id: str | None, permission: str
     ) -> None:
         """`permission` where an item lives: the organization (owner or admin), one project or one app of it."""
@@ -80,9 +80,12 @@ class HubAccess:
         if app_id is not None:
             app_of(self.writes, self.caller, project, app_id)
 
-    def permits(self, item: T, permission: str) -> T:
+    def permitted(self, item: T, permission: str) -> T:
+        """The item, when the caller sees it and holds `permission` where it lives; reading needs nothing more than seeing it."""
         self.visible(item)
-        self.require(item.project_id, item.app_id, permission)
+
+        if permission != READ:
+            self.allowed(item.project_id, item.app_id, permission)
 
         return item
 

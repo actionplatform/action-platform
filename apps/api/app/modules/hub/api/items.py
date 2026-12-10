@@ -10,6 +10,7 @@ from app.api.dependencies import CallerDep, OrgDep, ProjectDirectoryDep
 from app.modules.hub.api.dependencies import (
     ADMIN,
     PUBLISH,
+    READ,
     CatalogDep,
     HubAccess,
     InstallsDep,
@@ -72,7 +73,7 @@ def create_item(
     catalog: CatalogDep,
 ) -> ItemView:
     """An item of the organization (owner or admin), of `project_id` or of its `app_id` (developer and up there); `hub.publish` either way."""
-    _access(caller, org, writes).require(body.project_id, body.app_id, PUBLISH)
+    _access(caller, org, writes).allowed(body.project_id, body.app_id, PUBLISH)
 
     return ItemView.of(catalog.create(org.id, body, caller.user.id))
 
@@ -106,7 +107,9 @@ def publish_version(
     publisher: PublisherDep,
 ) -> Published:
     """Publish a version: at most 1 MiB for a skill or plugin and 5 MiB for an asset, a semver above the last one, safe paths, the manifest of its kind, the quality gate (422 with the report below the organization's minimum) and the organization's quota."""
-    item = _access(caller, org, writes).permits(catalog.item(org.id, item_id), PUBLISH)
+    item = _access(caller, org, writes).permitted(
+        catalog.item(org.id, item_id), PUBLISH
+    )
     upload = Upload(
         version=body.version,
         content=body.content,
@@ -166,7 +169,7 @@ def yank_version(
     publisher: PublisherDep,
 ) -> VersionView:
     """A yanked version stays downloadable but is no longer installed; `hub.admin` at the item's level."""
-    item = _access(caller, org, writes).permits(catalog.item(org.id, item_id), ADMIN)
+    item = _access(caller, org, writes).permitted(catalog.item(org.id, item_id), ADMIN)
 
     return VersionView.of(publisher.yank(item, version, caller.user.id))
 
@@ -182,7 +185,7 @@ def preview_install(
     installs: InstallsDep,
 ) -> InstallPlan:
     """What installing would do, writing nothing."""
-    item = _access(caller, org, writes).visible(catalog.item(org.id, item_id))
+    item = _access(caller, org, writes).permitted(catalog.item(org.id, item_id), READ)
 
     return installs.preview(item, body.target, body.version)
 
@@ -198,6 +201,6 @@ def install_item(
     installs: InstallsDep,
 ) -> InstallPlan:
     """Record the install of a version that is not yanked for `target`."""
-    item = _access(caller, org, writes).visible(catalog.item(org.id, item_id))
+    item = _access(caller, org, writes).permitted(catalog.item(org.id, item_id), READ)
 
     return installs.install(item, body.target, body.version, caller.user.id)
