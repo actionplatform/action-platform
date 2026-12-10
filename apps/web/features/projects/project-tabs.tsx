@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { id: "apps", label: "Apps", path: "" },
   { id: "security", label: "Security", path: "/security" },
+  { id: "context", label: "Context", path: "/context" },
   { id: "overview", label: "Overview", path: "/insights?tab=overview" },
   { id: "delivery", label: "Delivery", path: "/insights?tab=delivery" },
   { id: "risk", label: "Risk", path: "/insights?tab=risk" },

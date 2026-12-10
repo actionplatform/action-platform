@@ -1535,6 +1535,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/ci/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pipeline_queue_api_v1_projects__project_id__apps__app_id__ci_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/apps/{app_id}/ci/deploy-runs": {
         parameters: {
             query?: never;
@@ -1577,6 +1593,38 @@ export interface paths {
         get: operations["pipeline_run_api_v1_projects__project_id__apps__app_id__ci_runs__number__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/ci/runs/{number}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel_pipeline_run_api_v1_projects__project_id__apps__app_id__ci_runs__number__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/ci/runs/{number}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retry_pipeline_run_api_v1_projects__project_id__apps__app_id__ci_runs__number__retry_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2127,6 +2175,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/observe/{signal}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["observe_api_v1_projects__project_id__apps__app_id__observe__signal__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/adoption": {
         parameters: {
             query?: never;
@@ -2285,6 +2349,70 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_project_context_api_v1_projects__project_id__context_get"];
+        put?: never;
+        post: operations["create_project_context_api_v1_projects__project_id__context_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/context/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_project_context_api_v1_projects__project_id__context__entry_id__get"];
+        put?: never;
+        post?: never;
+        delete: operations["delete_project_context_api_v1_projects__project_id__context__entry_id__delete"];
+        options?: never;
+        head?: never;
+        patch: operations["change_project_context_api_v1_projects__project_id__context__entry_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_app_context_api_v1_projects__project_id__apps__app_id__context_get"];
+        put?: never;
+        post: operations["create_app_context_api_v1_projects__project_id__apps__app_id__context_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/context/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_app_context_api_v1_projects__project_id__apps__app_id__context__entry_id__get"];
+        put?: never;
+        post?: never;
+        delete: operations["delete_app_context_api_v1_projects__project_id__apps__app_id__context__entry_id__delete"];
+        options?: never;
+        head?: never;
+        patch: operations["change_app_context_api_v1_projects__project_id__apps__app_id__context__entry_id__patch"];
         trace?: never;
     };
     "/api/v1/import/github/organizations": {
@@ -4429,6 +4557,7 @@ export interface components {
             source_host_id?: string | null;
             last_synced_at?: string | null;
             tearing_down: boolean;
+            ci?: string | null;
         };
         AppInitialized: {
             id: string;
@@ -4836,11 +4965,13 @@ export interface components {
             job?: string | null;
             started_at?: string | null;
             duration_ms?: number | null;
+            elapsed_ms?: number | null;
         };
         CiChecks: {
             kind: string;
             ref: string;
             checks: components["schemas"]["CiCheck"][];
+            problems: string[];
         };
         CiDeployRun: {
             target: string;
@@ -4930,6 +5061,12 @@ export interface components {
             since?: string | null;
             why?: string | null;
             app?: components["schemas"]["CiAppRef"] | null;
+        };
+        CiRunAction: {
+            number: number;
+            job: string;
+            action: string;
+            url?: string | null;
         };
         CiRunDetail: {
             run: components["schemas"]["CiPipelineRun"];
@@ -5292,6 +5429,33 @@ export interface components {
                 [key: string]: string;
             };
         };
+        Entries: {
+            items: components["schemas"]["EntryView"][];
+            can_write: boolean;
+            can_delete: boolean;
+        };
+        EntryChange: {
+            title?: string | null;
+            body?: string | null;
+            tags?: string[] | null;
+        };
+        EntryRequest: {
+            title: string;
+            body: string;
+            tags?: string[];
+        };
+        EntryView: {
+            id: string;
+            project_id: string | null;
+            app_id: string | null;
+            title: string;
+            body: string;
+            tags: string[];
+            created_by: string | null;
+            updated_by: string | null;
+            created_at: string;
+            updated_at: string;
+        };
         Event: {
             app_id: string;
             app: string;
@@ -5366,7 +5530,7 @@ export interface components {
             email: string;
         };
         GitHubAppManifestRequest: {
-            origin: string;
+            origin?: string | null;
             host: string;
             return_to: string | null;
             github_org: string | null;
@@ -5378,6 +5542,7 @@ export interface components {
             ok: boolean;
             stable?: string | null;
             behind: components["schemas"]["MissingCommit"][];
+            hooks: string[];
         };
         GitflowRules: {
             kinds: string[];
@@ -5385,7 +5550,7 @@ export interface components {
             types: string[];
         };
         GoogleCallbackRequest: {
-            origin: string;
+            origin?: string | null;
             code: string;
             state: string;
             verifier: string;
@@ -5402,7 +5567,7 @@ export interface components {
             verifier: string;
         };
         GoogleStartRequest: {
-            origin: string;
+            origin?: string | null;
             next: string;
         };
         GrantIn: {
@@ -6123,7 +6288,7 @@ export interface components {
             configured: boolean;
         };
         OAuthCallbackRequest: {
-            origin: string;
+            origin?: string | null;
             code?: string | null;
             state?: string | null;
             installation_id?: string | null;
@@ -6137,11 +6302,30 @@ export interface components {
             };
         };
         OAuthStartRequest: {
-            origin: string;
+            origin?: string | null;
             return_to: string | null;
         };
         OAuthStarted: {
             url: string;
+        };
+        ObservationView: {
+            target: string;
+            scope: string;
+            items: {
+                [key: string]: unknown;
+            }[];
+        };
+        ObserveLimits: {
+            since_minutes: number;
+            limit: number;
+        };
+        ObserveView: {
+            signal: "logs" | "traces" | "alerts" | "metrics";
+            scope: string;
+            available: boolean;
+            detail?: string | null;
+            observations: components["schemas"]["ObservationView"][];
+            limits: components["schemas"]["ObserveLimits"];
         };
         Ok: {
             ok: boolean;
@@ -7107,12 +7291,12 @@ export interface components {
             ctx?: Record<string, never>;
         };
         VerifyLoginCallback: {
-            origin: string;
+            origin?: string | null;
             code: string;
             state: string;
         };
         VerifyLoginStart: {
-            origin: string;
+            origin?: string | null;
         };
         VerifyLoginStarted: {
             url: string;
@@ -10079,6 +10263,7 @@ export interface operations {
             query?: {
                 page?: number | null;
                 per?: number;
+                ci?: boolean;
             };
             header?: {
                 "X-Organization"?: string | null;
@@ -10968,6 +11153,38 @@ export interface operations {
             };
         };
     };
+    pipeline_queue_api_v1_projects__project_id__apps__app_id__ci_queue_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiHostActivity"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     deploy_runs_api_v1_projects__project_id__apps__app_id__ci_deploy_runs_get: {
         parameters: {
             query: {
@@ -11063,6 +11280,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CiRunDetail"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_pipeline_run_api_v1_projects__project_id__apps__app_id__ci_runs__number__cancel_post: {
+        parameters: {
+            query?: {
+                job?: string;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiRunAction"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_pipeline_run_api_v1_projects__project_id__apps__app_id__ci_runs__number__retry_post: {
+        parameters: {
+            query?: {
+                job?: string;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CiRunAction"];
                 };
             };
             422: {
@@ -12626,6 +12913,46 @@ export interface operations {
             };
         };
     };
+    observe_api_v1_projects__project_id__apps__app_id__observe__signal__get: {
+        parameters: {
+            query: {
+                scope: string;
+                since?: number | null;
+                limit?: number | null;
+                filter?: string | null;
+                after?: number | null;
+                metric?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                signal: "logs" | "traces" | "alerts" | "metrics";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObserveView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     adoption_api_v1_projects__project_id__adoption_get: {
         parameters: {
             query?: never;
@@ -12951,6 +13278,345 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SyncDevelopPreview"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_project_context_api_v1_projects__project_id__context_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                tag?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entries"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_project_context_api_v1_projects__project_id__context_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_project_context_api_v1_projects__project_id__context__entry_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_project_context_api_v1_projects__project_id__context__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_project_context_api_v1_projects__project_id__context__entry_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_app_context_api_v1_projects__project_id__apps__app_id__context_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                tag?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entries"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_app_context_api_v1_projects__project_id__apps__app_id__context_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_app_context_api_v1_projects__project_id__apps__app_id__context__entry_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_app_context_api_v1_projects__project_id__apps__app_id__context__entry_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_app_context_api_v1_projects__project_id__apps__app_id__context__entry_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntryChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryView"];
                 };
             };
             422: {
