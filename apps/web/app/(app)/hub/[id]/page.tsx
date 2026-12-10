@@ -37,7 +37,7 @@ export default async function HubItemPage({ params }: { params: Promise<{ id: st
       <Link href="/hub" className="mb-3 inline-flex items-center gap-1 text-[13px] text-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground">
         <ChevronLeft aria-hidden className="size-4" strokeWidth={1.75} />Registry
       </Link>
-      <HubItemView item={item} canYank={isAdmin(session.role)} actions={<PublishVersionButton item={{ id: item.id, name: item.name }} />} />
+      <HubItemView item={item} canYank={isAdmin(session.role)} actions={<PublishVersionButton item={{ id: item.id }} />} />
     </>
   );
 }
