@@ -79,13 +79,33 @@ class Deployer:
 
         if observed:
             raise DeployError(
-                "; ".join(
-                    f"{t.name} is deployed by {t.run_by}; the platform records it, it does not run it"
-                    for t in observed
-                )
+                "; ".join(self._not_run(t) for t in observed)
+                + "; once its pipeline ran, sync the deployments: `deployments list --sync`, or deployments_list(sync=true)"
             )
 
         raise DeployError(missing_target(name, stage))
+
+    def _not_run(self, spec: TargetSpec) -> str:
+        """Why `spec` is not deployed here and, when a target the platform runs starts the same pipeline, which scope to deploy instead."""
+        found = f"{spec.name} is deployed by {spec.run_by}; the platform records it, it does not run it"
+        pipeline = spec.job or spec.workflow
+        publishers = [
+            t
+            for t in self.config.targets
+            if pipeline
+            and not t.observed
+            and t.run_by == spec.run_by
+            and (t.job or t.workflow) == pipeline
+        ]
+
+        if not publishers:
+            return found
+
+        scopes = ", ".join(
+            f"{t.name} on {', '.join(t.stages) or 'every scope'}" for t in publishers
+        )
+
+        return f"{found}: {pipeline} publishes it, run by the platform as {scopes} — deploy that scope instead"
 
     def _context(self, dry_run: bool = False, stage: str | None = None) -> Context:
         if self.files is not None:

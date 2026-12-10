@@ -41,7 +41,7 @@ What the platform says when it refuses something, what it means and what to do. 
 
 **`<tag> is not deployable to <scope> — <reasons>. Fix it and re-check, or force the deploy.`** (`409`) — readiness blocked the release for that scope. Each reason names the check; the release's **Timeline & readiness** page lists the fix. **Re-check** after fixing, or tick *Deploy anyway* (`force: true`).
 
-**`<target> is deployed by jenkins; the platform records it, it does not run it`** — every target that matches the scope is observed. Deploy through that pipeline, record what it shipped with `deployments record`, or set `observe = false` to let the platform dispatch it ([deployments](concept_deployments.md#targets-and-executors)).
+**`<target> is deployed by jenkins; the platform records it, it does not run it`** — every target that matches the scope is observed. When the message goes on with `<job> publishes it, run by the platform as <target> on <scope>`, deploy that scope instead: the same pipeline ships both. Otherwise deploy through that pipeline, record what it shipped with `deployments record`, or set `observe = false` to let the platform dispatch it; then sync the deployments (`deployments list --sync`) so the run is recorded ([deployments](concept_deployments.md#targets-and-executors)).
 
 **`<target> is published by a pipeline outside the platform; the platform only verifies it`** — the target is an observed registry target. The pipeline publishes; the platform verifies.
 
