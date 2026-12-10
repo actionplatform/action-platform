@@ -47,6 +47,10 @@ DOMAINS: dict[str, tuple[str, tuple[str, ...]]] = {
         "Vulnerabilities, scans, fix pull requests and repository settings.",
         ("security",),
     ),
+    "hub": (
+        "Skills, plugins and assets the organization publishes: search, publish and install them.",
+        ("hub",),
+    ),
     "observe": (
         "Logs, metrics, traces and alerts of a deployed app.",
         ("logs", "metrics", "traces", "alerts"),
@@ -92,6 +96,7 @@ FLOWS: dict[str, list[str]] = {
         "projects_plan",
         "apps_adopt",
     ],
+    "publish and install a skill": ["hub_search", "hub_publish", "hub_install"],
     "understand a failing deploy": [
         "deployments_status",
         "deployments_logs",
