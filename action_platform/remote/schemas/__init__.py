@@ -140,6 +140,15 @@ from action_platform.remote.schemas.flow import (
     SyncDevelopPreview,
 )
 from action_platform.remote.schemas.freezes import FreezeRow, Freezes
+from action_platform.remote.schemas.hub import (
+    HubDownload,
+    HubInstallPlan,
+    HubItem,
+    HubItemDetail,
+    HubItems,
+    HubPublished,
+    HubVersion,
+)
 from action_platform.remote.schemas.insights import Insights
 from action_platform.remote.schemas.jobs import (
     Job,
@@ -356,6 +365,13 @@ __all__ = [
     "Version",
     "ContextEntries",
     "ContextEntry",
+    "HubDownload",
+    "HubInstallPlan",
+    "HubItem",
+    "HubItemDetail",
+    "HubItems",
+    "HubPublished",
+    "HubVersion",
     "FreezeRow",
     "Freezes",
     "ApprovalApprover",
