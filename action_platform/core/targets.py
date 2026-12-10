@@ -28,6 +28,8 @@ to TestPyPI or the npm `next` tag — unless the target fixes one with `registry
 smoke test on a partner's API): a deploy may skip them with a reason, sent to
 the workflow as the `skip_gates` input, and a failed run says whether a gate or
 the package failed.
+`stale_after` is how many minutes a deployment of the target may stay queued or
+running before it is flagged stale (60 when left out).
 """
 
 from __future__ import annotations
@@ -51,6 +53,7 @@ RESERVED = {
     "target",
     "targets",
 }
+STALE_AFTER = 60
 VERSION = re.compile(
     r"^(?:refs/)?(?:tags/)?(?:(?P<component>[A-Za-z0-9_.-]+)/)?v?(?P<version>\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?)$"
 )
@@ -108,6 +111,11 @@ class TargetSpec:
             found = (found,)
 
         return tuple(str(g).strip() for g in found if str(g).strip())
+
+    @property
+    def stale_after(self) -> int:
+        """Minutes a deployment of the target may stay queued or running before it is flagged stale."""
+        return int(self.options.get("stale_after") or STALE_AFTER)
 
     @property
     def job(self) -> str:
@@ -185,6 +193,17 @@ def parse_targets(cfg: dict) -> list[TargetSpec]:
                 '[[deploy.targets]] observe applies to a target another executor runs, not to run_by = "platform"'
             )
 
+        stale_after = raw.get("stale_after")
+
+        if stale_after is not None and (
+            isinstance(stale_after, bool)
+            or not isinstance(stale_after, int)
+            or stale_after < 1
+        ):
+            raise ConfigError(
+                "[[deploy.targets]] stale_after is a whole number of minutes, 1 or more"
+            )
+
         stages = raw.get("stages") or ()
         specs.append(
             TargetSpec(
@@ -224,6 +243,7 @@ def version_from_ref(ref: str | None, component: str = "") -> str | None:
 __all__ = [
     "EMBEDDED_EXECUTORS",
     "EXECUTORS",
+    "STALE_AFTER",
     "TargetSpec",
     "parse_targets",
     "version_from_ref",

@@ -321,7 +321,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = False,
     ) -> schemas.Deployments:
-        """The app's deploy targets — where releases go and who ships them — and what arrived at each, whoever executed it: the platform's worker, a workflow, a Jenkins job or a person. `verified` means the version was found at the destination."""
+        """The app's deploy targets — where releases go and who ships them — and what arrived at each, whoever executed it: the platform's worker, a workflow, a Jenkins job or a person. `verified` means the version was found at the destination; `stale` marks a deployment still queued or running past its target's `stale_after` minutes (60 by default), which the observed pipeline most likely finished: read it again with sync=true. The worker reads the observed pipelines again every minute while one of their deployments is queued or running."""
         project, app = app_in_project(remote, id)
 
         if sync:

@@ -64,6 +64,7 @@ version_parameter = "RELEASE_TAG"
 | `job` | the Jenkins job path, `team/app` or `team/app/main` |
 | `version_parameter` | the Jenkins build parameter that carries the release when the build's ref is not a release tag; required on a dispatched Jenkins target |
 | `stage_parameter` | the Jenkins build parameter that carries the scope of an observed build |
+| `stale_after` | minutes a deployment of the target may stay queued or running before the deployments list flags it `stale`; 60 when left out |
 | `package` | the project on `pypi`, `npm` and `packagist` (`vendor/name`) |
 | `image` | the image on `docker` |
 | `module` | the module path on `go` |

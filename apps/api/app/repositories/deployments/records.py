@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Collection
+from datetime import datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session as DbSession
 
-from app.core.db.models import Deployment, JobLog, Release, Scope
+from app.core.db.models import App, Deployment, JobLog, Project, Release, Scope
 from app.core.db.models.deployments import SHIPPED_STATUSES
 
 
@@ -68,6 +69,27 @@ class DeploymentRows:
                 Deployment.stage.not_in(stages),
             )
         )
+
+    def observed_in_flight(
+        self, excluded: Collection[str], since: datetime
+    ) -> list[tuple[str, str, str]]:
+        """(app id, registry id, organization id) of each app with a deployment run by none of `excluded` still queued or running, started or synced after `since`."""
+        moment = func.coalesce(Deployment.started_at, Deployment.synced_at)
+
+        return [
+            (app_id, registry_id, organization_id)
+            for app_id, registry_id, organization_id in self.db.execute(
+                select(App.id, App.registry_id, Project.organization_id)
+                .join(Deployment, Deployment.app_id == App.id)
+                .join(Project, Project.id == App.project_id)
+                .where(
+                    Deployment.status.in_(("queued", "running")),
+                    Deployment.executor.not_in(excluded),
+                    moment >= since,
+                )
+                .distinct()
+            )
+        ]
 
     def previous(self, row: Deployment, statuses: Collection[str]) -> Deployment | None:
         """The last deployment of the same target and stage in one of `statuses` that started before `row`."""

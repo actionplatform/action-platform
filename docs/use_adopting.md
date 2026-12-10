@@ -142,7 +142,7 @@ What the platform does with an observed target:
 
 - **Deploy.** A deploy whose only matching targets are observed is refused, naming the executor: `api-prod is deployed by jenkins; the platform records it, it does not run it`.
 - **Readiness.** The target is listed as `api-prod (observed, jenkins)` and passes, so an app deployed only by Jenkins is not blocked for lacking a target the platform runs. Its own checks run when its kind has a provider, and every one is a warning, never a block.
-- **History.** Each run becomes a deployment on **Sync** (`action-platform deployments list --sync`), linked to the CI run, and is verified at the destination when the kind can answer.
+- **History.** Each run becomes a deployment on **Sync** (`action-platform deployments list --sync`), linked to the CI run, and is verified at the destination when the kind can answer. While one of those deployments is queued or running, the worker reads the pipeline again every minute, so it ends without a manual sync; one still queued or running after the target's `stale_after` minutes (60 when left out) is flagged `stale` instead of shown in progress.
 
 A Jenkins job the platform should also be able to start is a dispatched target (`observe = false`): see [dispatched Jenkins jobs](concept_deployments.md#dispatched-jenkins-jobs).
 

@@ -10,6 +10,27 @@ from action_platform.core.targets import TargetSpec, parse_targets, version_from
 
 
 class ParseTargetsTest(unittest.TestCase):
+    def test_stale_after_defaults_to_an_hour_and_takes_whole_minutes(self):
+        specs = parse_targets(
+            {
+                "targets": [
+                    {"name": "a", "kind": "docker", "run_by": "jenkins"},
+                    {
+                        "name": "b",
+                        "kind": "docker",
+                        "run_by": "jenkins",
+                        "stale_after": 20,
+                    },
+                ]
+            }
+        )
+
+        self.assertEqual([s.stale_after for s in specs], [60, 20])
+
+        for wrong in (0, -5, "10", 1.5, True):
+            with self.assertRaises(ConfigError):
+                parse_targets({"targets": [{"kind": "docker", "stale_after": wrong}]})
+
     def test_short_form_is_one_platform_target_named_after_its_kind(self):
         specs = parse_targets({"target": "aws/lambda", "region": "us-east-1"})
 
