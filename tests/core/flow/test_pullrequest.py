@@ -196,6 +196,75 @@ class OpenPullRequestTest(TempCase):
         self.assertEqual(self.remote_head(), before)
 
 
+class PromotionTest(TempCase):
+    def setUp(self):
+        super().setUp()
+        self.repo = repo_with_origin(
+            self.tmp_path, files={}, message="chore: bootstrap"
+        )
+        git(self.repo, "checkout", "-qb", "develop")
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "feat(login): form")
+        git(self.repo, "push", "-q", "-u", "origin", "develop")
+
+    def test_develop_is_proposed_into_main(self):
+        proposal = GitFlow(self.repo).propose(base="main")
+
+        self.assertEqual((proposal.head, proposal.base), ("develop", "main"))
+        self.assertEqual(GitFlow(self.repo).propose().base, "main")
+
+    def test_release_and_hotfix_are_proposed_into_main(self):
+        for branch in ("release/1.2.0", "hotfix/9"):
+            git(self.repo, "checkout", "-q", "develop")
+            git(self.repo, "checkout", "-qb", branch)
+            git(self.repo, "commit", "-q", "--allow-empty", "-m", "fix: prod is down")
+
+            self.assertEqual(GitFlow(self.repo).propose(base="main").head, branch)
+
+    def test_main_and_develop_into_develop_stay_refused(self):
+        with self.assertRaisesRegex(PullRequestError, "may not merge"):
+            GitFlow(self.repo).propose(base="develop")
+
+        git(self.repo, "checkout", "-q", "main")
+
+        with self.assertRaisesRegex(PullRequestError, "protected"):
+            GitFlow(self.repo).propose(base="develop")
+
+        with self.assertRaisesRegex(PullRequestError, "protected"):
+            GitFlow(self.repo).propose()
+
+    def test_open_from_develop_does_not_push_it(self):
+        (self.repo / "platform.toml").write_text(
+            '[project]\nname = "x"\n[source_host]\nkind = "github"\nrepo = "acme/x"\n',
+            encoding="utf-8",
+        )
+        git(self.repo, "add", "platform.toml")
+        git(self.repo, "commit", "-q", "-m", "chore(platform): install")
+        remote = git(self.repo, "ls-remote", "origin", "refs/heads/develop")
+        calls: list = []
+
+        class Host:
+            name = "fake"
+            repo = "acme/x"
+
+            def open_pr(self, ctx, base, head, title, body, draft=False):
+                calls.append((head, base))
+                return PRRef(number=3, url="https://example.com/pr/3")
+
+        self.patch(
+            workflow.Config,
+            "from_toml",
+            classmethod(lambda cls, p: type("C", (), {"source_host": Host()})()),
+        )
+
+        ref = GitFlow(self.repo).open_pr(base="main")
+
+        self.assertEqual((ref.number, ref.pushed), (3, 0))
+        self.assertEqual(calls, [("develop", "main")])
+        self.assertEqual(
+            git(self.repo, "ls-remote", "origin", "refs/heads/develop"), remote
+        )
+
+
 class PushTest(TempCase):
     def setUp(self):
         super().setUp()
