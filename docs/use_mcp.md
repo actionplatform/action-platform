@@ -235,6 +235,49 @@ The same data is served as resources: `mcp://capabilities`, `mcp://glossary` (th
 
 A client that wants fewer tools in its context starts the server with `--toolsets`, a comma-separated list of the domains above: `action-platform mcp --remote --toolsets release,deploy` serves those domains plus orientation (`capabilities`, `mcp_doctor`).
 
+## Permissions
+
+The remote server decides every call as the account's role, narrowed by the token's scope and reach. A refused call names the missing permission. The permissions the tool descriptions name, and the tools that need each:
+
+<!-- permissions:start -->
+| Permission | Tools |
+|---|---|
+| `app.configure` | `apps_apply`, `apps_configure`, `apps_service`, `branches_protect`, `context_add`, `context_edit`, `context_remove` |
+| `app.flow` | `branches_issue`, `pipelines_cancel`, `pipelines_retry`, `pipelines_run`, `pull_requests_fix`, `security_open` |
+| `app.release` | `apps_apply`, `apps_cloud`, `apps_configure`, `apps_service`, `branches_sync`, `deployments_migrate`, `pull_requests_merge`, `releases_notes`, `releases_recheck`, `set_app_ci` |
+| `app.sync` | `security_scan` |
+| `org.manage` | `access_audit`, `access_who`, `add_ci_host`, `members_cancel`, `members_invitations`, `members_invite`, `members_remove`, `members_role`, `organizations_candidates`, `organizations_import`, `organizations_preview`, `security_branches`, `security_configure`, `security_defaults`, `security_settings`, `security_standardize`, `teams_create`, `test_connection` |
+| `project.manage` | `apps_adopt`, `apps_move`, `apps_suggest`, `projects_assign`, `projects_create`, `projects_plan`, `projects_preview`, `scopes_create`, `scopes_delete`, `scopes_update`, `set_app_host` |
+| `team.manage` | `teams_add`, `teams_remove`, `teams_role` |
+<!-- permissions:end -->
+
+Roles come in two layers. The organization role is `owner`, `admin` or `member`. A `member` reaches only the projects of the teams they belong to, with the team role: `maintainer`, `deployer`, `developer` or `viewer`. The token's scope (`read`, `write`, `release`, `admin`) can only narrow what the role allows; `organizations_whoami` shows the result in `can`.
+
+## Workflows
+
+| Goal | Tools in order |
+|---|---|
+| Ship a change | `branches_issue`, `branches_start`, `branches_commit`, `branches_audit`, `pull_requests_propose`, `pull_requests_open`, `pull_requests_merge` |
+| Cut and deploy a release | `releases_create` (dry run, then real), `releases_readiness`, `deployments_create` (dry run, then real), `deployments_wait`, `apps_diagnose` |
+| Undo a deploy | `deployments_list`, `deployments_rollback`, `apps_diagnose` |
+| Bring in an existing repository | `projects_preview`, `projects_plan`, `apps_adopt` |
+| Understand a failing deploy | `deployments_status`, `deployments_logs`, `deployments_fix` |
+| Fix a failing CI run | `pipelines_checks`, `pipelines_logs`, `pipelines_fix` or `pull_requests_fix` |
+
+`capabilities` lists the same flows. The prompts `new_app`, `ship_change`, `cut_release`, `deploy_app`, `adopt_organization`, `adopt_repository`, `orient`, `review_access`, `manage_members`, `fix_vulnerabilities`, `unblock`, `fix_ci` and `delivery_review` walk through them on the remote server.
+
+## Troubleshooting
+
+| What you see | What it means | What to do |
+|---|---|---|
+| A refusal that names a permission | The role or the token's scope does not allow it | `organizations_whoami` shows `can`; ask for the role, or log in again with a wider `--scope`. Do not look for another tool |
+| `frozen` (409) | A freeze window holds that destination | `deployments_freezes` shows the window and who set it |
+| `waiting for approval: <id>` | The policy holds the change until approvers decide | `deployments_approvals` shows it; `deployments_decide` approves or rejects |
+| `no scope '<name>'` | The app has no deploy scope of that name | `scopes_list` shows the names; `scopes_create` makes one |
+| `profile ... is not logged in` | The server acts on several platforms and that profile has no token | Run the `action-platform --profile <name> login` command it prints |
+| Tools missing or named `list_apps`, `release` | The server is older than the client, or the names are deprecated | `mcp_doctor` reports it; restart with `uvx --refresh --from "action-platform[mcp]" action-platform-mcp --remote` |
+| A long operation answers its `status` | It still runs after fifteen minutes | The resource tool shows the result once it ends: `apps_get`, `projects_plan`, `releases_readiness`, `security_list` |
+
 ## Rules the server states
 
 Both servers hand the client the same rules in their instructions, and the skills repeat them:
