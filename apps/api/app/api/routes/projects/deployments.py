@@ -1,6 +1,8 @@
 """The deployments of an app inside a project: its targets, what arrived at each, whoever executed it."""
 
-from fastapi import APIRouter, Request
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Request
 
 from action_platform.core.exception import ActionPlatformError
 from app.api.dependencies import (
@@ -32,7 +34,7 @@ def deployments(
     records: DeploymentRecordsDep,
     page: int | None = None,
     per: int = 10,
-    limit: int | None = None,
+    limit: Annotated[int | None, Query(ge=1, le=200)] = None,
     stage: str | None = None,
     target: str | None = None,
 ) -> schemas.Deployments | schemas.DeploymentsPage:
@@ -53,7 +55,7 @@ def sync_deployments(
     caller: CallerDep,
     writes: ProjectDirectoryDep,
     records: DeploymentRecordsDep,
-    limit: int | None = None,
+    limit: Annotated[int | None, Query(ge=1, le=200)] = None,
     stage: str | None = None,
     target: str | None = None,
 ) -> schemas.Deployments:

@@ -126,3 +126,9 @@ class DeploymentsListTest(GateCase):
         self.assertEqual(
             [d["id"] for d in res.json()["deployments"]], ["lambda-dev-1.0.0"]
         )
+
+    def test_a_limit_outside_one_to_two_hundred_is_refused(self):
+        for wrong in (0, 201):
+            res = self.client.get(self.base, params={"limit": wrong}, headers=self.h())
+
+            self.assertEqual(res.status_code, 422, res.text)

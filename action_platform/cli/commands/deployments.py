@@ -31,10 +31,13 @@ def main(
     ctx: typer.Context,
     app_: str | None = deploy_cmd.APP,
     sync: bool = deploy_cmd.SYNC,
+    limit: int = deploy_cmd.LIMIT,
+    stage: str | None = deploy_cmd.SCOPE_FILTER,
+    target: str | None = deploy_cmd.TARGET_FILTER,
 ) -> None:
     """What arrived at each of the app's targets on the platform, whoever shipped it."""
     if ctx.invoked_subcommand is None:
-        deploy_cmd.deployments(app_, sync, deploy_cmd.LIST_LIMIT, None, None)
+        deploy_cmd.deployments(app_, sync, limit, stage, target)
 
 
 def _row(app_: str | None, deployment: str | None) -> DeploymentRow:
