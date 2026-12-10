@@ -7,6 +7,7 @@ import { aiFix } from "./api/ai-fix";
 import { changeRuns } from "./api/change-runs";
 import { context } from "./api/context";
 import { freezes } from "./api/freezes";
+import { hub } from "./api/hub";
 import { instance } from "./api/instance";
 import { integrations } from "./api/integrations";
 import { jobs } from "./api/jobs";
@@ -84,4 +85,4 @@ export type AccessWho = Schemas["Who"];
 export type AccessPlan = Schemas["Plan"];
 export type AccessChange = Schemas["Change"];
 
-export const v1 = { ...ai, ...aiFix, ...approvals, ...approvalPolicies, ...changeRuns, ...context, ...freezes, ...organization, ...projects, ...integrations, ...instance, ...jobs, ...serviceAccess, ...rollout, ...runtime };
+export const v1 = { ...ai, ...aiFix, ...approvals, ...approvalPolicies, ...changeRuns, ...context, ...freezes, ...hub, ...organization, ...projects, ...integrations, ...instance, ...jobs, ...serviceAccess, ...rollout, ...runtime };

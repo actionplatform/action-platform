@@ -12,7 +12,7 @@ const config: NextConfig = {
   poweredByHeader: false,
   output: "standalone",
   env: { WEB_VERSION: version },
-  experimental: { optimizePackageImports: features },
+  experimental: { optimizePackageImports: features, serverActions: { bodySizeLimit: "10mb" } },
   async redirects() {
     return [
       { source: "/teams", destination: "/organization/teams", permanent: true },
