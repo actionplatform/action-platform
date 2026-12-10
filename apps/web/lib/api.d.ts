@@ -3279,6 +3279,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hub/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["search_items_api_v1_hub_items_get"];
+        put?: never;
+        post: operations["create_item_api_v1_hub_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hub/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_item_api_v1_hub_items__item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hub/items/{item_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["publish_version_api_v1_hub_items__item_id__versions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hub/items/{item_id}/versions/{version}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["download_version_api_v1_hub_items__item_id__versions__version__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hub/items/{item_id}/versions/{version}/yank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["yank_version_api_v1_hub_items__item_id__versions__version__yank_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hub/items/{item_id}/install:preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["preview_install_api_v1_hub_items__item_id__install_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hub/items/{item_id}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["install_item_api_v1_hub_items__item_id__install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/security": {
         parameters: {
             query?: never;
@@ -5368,14 +5480,17 @@ export interface components {
             force_reason?: string | null;
             skipped_gates?: string[] | null;
             traffic?: components["schemas"]["Traffic"] | null;
+            stale: boolean;
         };
         Deployments: {
             targets: components["schemas"]["TargetRow"][];
+            summary: components["schemas"]["ScopeSummary"][];
             deployments: components["schemas"]["DeploymentRow"][];
             error?: string | null;
         };
         DeploymentsPage: {
             targets: components["schemas"]["TargetRow"][];
+            summary: components["schemas"]["ScopeSummary"][];
             deployments: components["schemas"]["DeploymentRow"][];
             error?: string | null;
             total: number;
@@ -5986,6 +6101,18 @@ export interface components {
             success: number;
             failed: number;
         };
+        InstallPlan: {
+            item_id: string;
+            slug: string;
+            kind: string;
+            version: string;
+            sha256: string;
+            size: number;
+            target: string;
+            files: string[];
+            dry_run: boolean;
+            install_id?: string | null;
+        };
         InstallQueued: {
             job: string;
             poll: string;
@@ -5995,6 +6122,10 @@ export interface components {
             detected_ci: string[];
             warnings: string[];
             ci_snippet: string;
+        };
+        InstallRequest: {
+            target: string;
+            version?: string | null;
         };
         InstallSpec: {
             type: string;
@@ -6050,6 +6181,51 @@ export interface components {
             project_id?: string | null;
             app_id?: string | null;
         };
+        ItemDetail: {
+            id: string;
+            kind: components["schemas"]["Kind"];
+            scope: components["schemas"]["Visibility"];
+            slug: string;
+            name: string;
+            description: string;
+            tags: string[];
+            project_id: string | null;
+            app_id: string | null;
+            created_by: string | null;
+            created_at: string;
+            latest?: string | null;
+            quality_score?: number | null;
+            targets: string[];
+            versions: components["schemas"]["VersionView"][];
+        };
+        ItemRequest: {
+            kind: components["schemas"]["Kind"];
+            slug: string;
+            name: string;
+            description: string;
+            tags?: string[];
+            project_id?: string | null;
+            app_id?: string | null;
+        };
+        ItemView: {
+            id: string;
+            kind: components["schemas"]["Kind"];
+            scope: components["schemas"]["Visibility"];
+            slug: string;
+            name: string;
+            description: string;
+            tags: string[];
+            project_id: string | null;
+            app_id: string | null;
+            created_by: string | null;
+            created_at: string;
+            latest?: string | null;
+            quality_score?: number | null;
+            targets: string[];
+        };
+        Items: {
+            items: components["schemas"]["ItemView"][];
+        };
         JobLogsOut: {
             lines: components["schemas"]["LogLine"][];
             next: number;
@@ -6086,6 +6262,7 @@ export interface components {
             page: number;
             per: number;
         };
+        Kind: "skill" | "plugin" | "asset";
         LogLine: {
             seq: number;
             at: string;
@@ -6643,6 +6820,12 @@ export interface components {
             fix?: components["schemas"]["ProtectionFix"] | null;
             unavailable?: string | null;
         };
+        Published: {
+            version: components["schemas"]["VersionView"];
+            report: {
+                [key: string]: unknown;
+            };
+        };
         PullRequestPage: {
             items: components["schemas"]["PullRequestRow"][];
             total: number;
@@ -6978,6 +7161,19 @@ export interface components {
             missing: string[];
             reason?: string | null;
         };
+        ScopeSummary: {
+            target: string;
+            stage?: string | null;
+            id: string;
+            version: string;
+            status: string;
+            executor: string;
+            stale: boolean;
+            started_at?: string | null;
+            finished_at?: string | null;
+            live_version?: string | null;
+            live_at?: string | null;
+        };
         Scopes: {
             items: components["schemas"]["ScopeRow"][];
             kinds: string[];
@@ -7311,6 +7507,33 @@ export interface components {
             ready: boolean;
             database?: string | null;
         };
+        VersionUpload: {
+            version: string;
+            changelog: string;
+            targets?: string[];
+            content: string;
+            sha256?: string | null;
+        };
+        VersionView: {
+            id: string;
+            version: string;
+            changelog: string;
+            targets: string[];
+            manifest: {
+                [key: string]: unknown;
+            };
+            sha256: string;
+            size: number;
+            quality_score: number | null;
+            quality_report: {
+                [key: string]: unknown;
+            };
+            ruleset_version: string | null;
+            created_by: string | null;
+            created_at: string;
+            yanked_at: string | null;
+        };
+        Visibility: "organization" | "project" | "app";
         Vulnerability: {
             id: string;
             aliases: string[];
@@ -11370,6 +11593,7 @@ export interface operations {
                 node?: string | null;
                 tail?: boolean;
                 before?: number | null;
+                limit?: number | null;
             };
             header?: {
                 "X-Organization"?: string | null;
@@ -11579,6 +11803,9 @@ export interface operations {
             query?: {
                 page?: number | null;
                 per?: number;
+                limit?: number | null;
+                stage?: string | null;
+                target?: string | null;
             };
             header?: {
                 "X-Organization"?: string | null;
@@ -11647,7 +11874,11 @@ export interface operations {
     };
     sync_deployments_api_v1_projects__project_id__apps__app_id__deployments_sync_post: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number | null;
+                stage?: string | null;
+                target?: string | null;
+            };
             header?: {
                 "X-Organization"?: string | null;
             };
@@ -15667,6 +15898,273 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApprovalRequestView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_items_api_v1_hub_items_get: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["Kind"] | null;
+                q?: string | null;
+                scope?: components["schemas"]["Visibility"] | null;
+                target?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Items"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_item_api_v1_hub_items_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_item_api_v1_hub_items__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDetail"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_version_api_v1_hub_items__item_id__versions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VersionUpload"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Published"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_version_api_v1_hub_items__item_id__versions__version__download_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                item_id: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    yank_version_api_v1_hub_items__item_id__versions__version__yank_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                item_id: string;
+                version: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_install_api_v1_hub_items__item_id__install_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallPlan"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    install_item_api_v1_hub_items__item_id__install_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallPlan"];
                 };
             };
             422: {

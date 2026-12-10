@@ -29,6 +29,8 @@ class BlobStore(Protocol):
 
     def exists(self, sha256: str) -> bool: ...
 
+    def used(self, organization_id: str) -> int: ...
+
 
 class DatabaseBlobStore:
     def __init__(self, db: DbSession) -> None:

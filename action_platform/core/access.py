@@ -17,6 +17,9 @@ PERMISSIONS = (
     "app.configure",
     "app.flow",
     "app.sync",
+    "hub.read",
+    "hub.publish",
+    "hub.admin",
 )
 ORG_PERMISSIONS = ("org.manage",)
 PROJECT_PERMISSIONS = (
@@ -31,7 +34,7 @@ SCOPES = ("read", "write", "release", "admin")
 GRANTS: dict[str, tuple[str, ...]] = {
     "owner": PERMISSIONS,
     "admin": PERMISSIONS,
-    "member": (),
+    "member": ("hub.read",),
     "maintainer": (
         "team.manage",
         "project.manage",
@@ -39,17 +42,27 @@ GRANTS: dict[str, tuple[str, ...]] = {
         "app.configure",
         "app.flow",
         "app.sync",
+        "hub.read",
+        "hub.publish",
+        "hub.admin",
     ),
-    "deployer": ("app.release", "app.configure", "app.flow", "app.sync"),
-    "developer": ("app.configure", "app.flow", "app.sync"),
-    "viewer": (),
+    "deployer": (
+        "app.release",
+        "app.configure",
+        "app.flow",
+        "app.sync",
+        "hub.read",
+        "hub.publish",
+    ),
+    "developer": ("app.configure", "app.flow", "app.sync", "hub.read", "hub.publish"),
+    "viewer": ("hub.read",),
 }
 
 SCOPE_PERMISSIONS: dict[str, tuple[str, ...]] = {
-    "read": (),
-    "write": ("app.configure", "app.flow", "app.sync"),
+    "read": ("hub.read",),
+    "write": ("app.configure", "app.flow", "app.sync", "hub.publish"),
     "release": ("app.release",),
-    "admin": ("project.manage", "team.manage", "org.manage"),
+    "admin": ("project.manage", "team.manage", "org.manage", "hub.admin"),
 }
 
 DEFAULT_SCOPES = ("read", "write", "release", "admin")
@@ -82,6 +95,9 @@ PERMISSION_DESCRIPTIONS = {
     "app.configure": "Edit configuration, deploy target, services and commit",
     "app.flow": "Start branches, check out, push and open pull requests",
     "app.sync": "Sync workspaces with the code host",
+    "hub.read": "Find, download and install hub items",
+    "hub.publish": "Create hub items and publish their versions",
+    "hub.admin": "Yank hub versions",
 }
 
 SCOPE_INFO = {
