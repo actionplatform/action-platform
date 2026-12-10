@@ -44,4 +44,11 @@ describe("Markdown", () => {
     expect(container.querySelector("blockquote")).toHaveTextContent("quoted");
     expect(container.querySelector("hr")).not.toBeNull();
   });
+
+  it("keeps underscores inside words and spaced asterisks", () => {
+    const { container } = render(<Markdown source={"snake_case_name and 2 * 3 * 4 but _this_ is em"} />);
+
+    expect(container).toHaveTextContent("snake_case_name and 2 * 3 * 4 but this is em");
+    expect(container.querySelectorAll("em")).toHaveLength(1);
+  });
 });
