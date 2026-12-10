@@ -790,7 +790,14 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         "get_ci_run_log",
         {"id": "a1", "number": 7, "job": "app", "start": 10, "node": "build"},
         "ci_log",
-        ("p1", "d1", 7, "app", 10, "build", None),
+        ("p1", "d1", 7, "app", 10, "build", None, False, None),
+        {},
+    ),
+    (
+        "get_ci_run_log",
+        {"id": "a1", "number": 7, "job": "app", "tail": True, "limit": 4096},
+        "ci_log",
+        ("p1", "d1", 7, "app", 0, None, None, True, 4096),
         {},
     ),
     (
@@ -1074,7 +1081,9 @@ class RemoteToolsTest(TempCase):
         self.assertEqual(
             self.fake.calls[-2][1:], (("p1", "d1", None, "failure", 1, None), {})
         )
-        self.assertEqual(self.fake.calls[-1][1], ("p1", "d1", 9, "app", 0, None, None))
+        self.assertEqual(
+            self.fake.calls[-1][1], ("p1", "d1", 9, "app", 0, None, None, False, None)
+        )
 
     def test_ci_fix_prompt_without_a_number_is_the_latest_failed_run(self):
         text = self.call("ci_fix_prompt", {"id": "a1"})

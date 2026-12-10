@@ -11,7 +11,7 @@ from action_platform.abc.ci_runner import Check, CIRunner, LogChunk
 from action_platform.core.context import Run
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.flow.waiting import describe
-from action_platform.core.security.redact import redact
+from action_platform.core.security.redact import redact, strip_console_notes
 from action_platform.core.targets import TargetSpec
 from app.core.db.models import App, RegistryEntry
 from app.core.errors import Forbidden, Invalid, NotFound, Upstream
@@ -22,6 +22,7 @@ from app.services.ci.trigger import clean_trigger
 from app.services.workspace.app_context import AppContext
 
 MAX_LOG_BYTES = 256 * 1024
+DEFAULT_LOG_BYTES = 64 * 1024
 DOWNLOAD_WINDOW = 1024 * 1024
 MAX_PENDING_LINE = 64 * 1024
 RUNS_PER_JOB = 25
@@ -96,10 +97,10 @@ def masked_lines(chunks: Iterable[str]) -> Iterator[bytes]:
         head, pending = (
             (pending[: cut + 1], pending[cut + 1 :]) if cut != -1 else (pending, "")
         )
-        yield redact(head).encode("utf-8")
+        yield redact(strip_console_notes(head)).encode("utf-8")
 
     if pending:
-        yield redact(pending).encode("utf-8")
+        yield redact(strip_console_notes(pending)).encode("utf-8")
 
 
 def capped(text: str, limit: int = MAX_LOG_BYTES) -> tuple[str, bool]:
@@ -497,6 +498,7 @@ class Pipelines:
         node: str | None = None,
         tail: bool = False,
         before: int | None = None,
+        limit: int | None = None,
     ) -> schemas.CiLogChunk:
         if start < 0:
             raise Invalid("start is an offset: 0 or more")
@@ -507,28 +509,26 @@ class Pipelines:
         if tail and before is not None:
             raise Invalid("read the tail or the window before an offset, not both")
 
+        if limit is not None and not 1 <= limit <= MAX_LOG_BYTES:
+            raise Invalid(f"limit is a size in bytes: 1 to {MAX_LOG_BYTES}")
+
+        window = limit or DEFAULT_LOG_BYTES
         self.job_of(organization_id, app, job)
         runner = self.runner(organization_id, app)
 
         if tail:
-            chunk = upstream(
-                lambda: runner.log_tail(job, number, node or None, MAX_LOG_BYTES)
-            )
+            chunk = upstream(lambda: runner.log_tail(job, number, node or None, window))
         elif before is not None:
             chunk = upstream(
-                lambda: runner.log_before(
-                    job, number, before, node or None, MAX_LOG_BYTES
-                )
+                lambda: runner.log_before(job, number, before, node or None, window)
             )
         else:
             chunk = upstream(
-                lambda: read_log(
-                    runner, job, number, start, node or None, MAX_LOG_BYTES
-                )
+                lambda: read_log(runner, job, number, start, node or None, window)
             )
             chunk = replace(chunk, start=start)
 
-        text, truncated = capped(chunk.text)
+        text, truncated = capped(strip_console_notes(chunk.text), window)
 
         return schemas.CiLogChunk(
             text=redact(text),

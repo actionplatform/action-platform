@@ -162,6 +162,22 @@ class Answers(unittest.TestCase):
 
         self.assertEqual(ci.log(self.ci, "team/app", 7)["text"], "token ****\n")
 
+    def test_annotations_are_stripped_from_the_log(self):
+        self.ci.chunks = [LogChunk("\x1b[8mha:////4Abc=\x1b[0mok\n", 9, False)]
+
+        self.assertEqual(ci.log(self.ci, "team/app", 7)["text"], "ok\n")
+
+    def test_the_tail_reads_the_end_with_the_default_window(self):
+        sizes = []
+        self.ci.log_tail = lambda job, number, node=None, limit=None: (
+            sizes.append(limit) or LogChunk("end\n", 99, False, 90, 99)
+        )
+
+        found = ci.log(self.ci, "team/app", 7, tail=True)
+
+        self.assertEqual((found["text"], found["next_start"]), ("end\n", 99))
+        self.assertEqual(sizes, [ci.LOG_DEFAULT])
+
     def test_what_the_ci_cannot_answer_is_a_provider_error(self):
         with self.assertRaisesRegex(ProviderError, "cannot list executors"):
             ci._ask(self.ci.executors)

@@ -12,12 +12,13 @@ from typing import Any
 
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core.exception import ConfigError, ProviderError
-from action_platform.core.security.redact import redact
+from action_platform.core.security.redact import redact, strip_console_notes
 from action_platform.plugins.environment import machine_env, stored_options
 from action_platform.plugins.options import Options
 from action_platform.providers.ci.factory import CI_RUNNERS, build_ci_runner, ci_kinds
 
 KEYS = ("url", "user", "token")
+LOG_DEFAULT = 64 * 1024
 
 
 def server_kinds() -> tuple[str, ...]:
@@ -149,10 +150,17 @@ def log(
     start: int = 0,
     node: str | None = None,
     limit: int | None = None,
+    tail: bool = False,
 ) -> dict[str, Any]:
-    """One window of a run's log, secrets masked."""
-    found = plain(_ask(ci.log, job, number, start, node or None, limit))
-    found["text"] = redact(found["text"])
+    """One window of a run's log, or its end with `tail`, console annotations stripped and secrets masked."""
+    limit = limit or LOG_DEFAULT
+
+    if tail:
+        found = plain(_ask(ci.log_tail, job, number, node or None, limit))
+    else:
+        found = plain(_ask(ci.log, job, number, start, node or None, limit))
+
+    found["text"] = redact(strip_console_notes(found["text"]))
     found.pop("start", None)
     found.pop("size", None)
 

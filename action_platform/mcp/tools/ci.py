@@ -35,6 +35,10 @@ Node = Annotated[
         description="One stage or step, by the id its stages give; empty for the whole console"
     ),
 ]
+Tail = Annotated[
+    bool,
+    Field(description="Read the end of the log instead of a window from `start`"),
+]
 Window = Annotated[
     int,
     Field(description="At most this many bytes per read", ge=1024, le=LOG_WINDOW),
@@ -59,9 +63,10 @@ def register(mcp: Any) -> None:
         start: Start = 0,
         node: Node = "",
         limit: Window = 64 * 1024,
+        tail: Tail = False,
     ) -> dict[str, Any]:
         """A window of a run's log from an offset, secrets masked: `text`, `next_start` to resume from and `more` while there is more to read or the run still writes. The CI server is the one this machine is set up for."""
-        return ci.log(ci.automatic(), pipeline, number, start, node, limit)
+        return ci.log(ci.automatic(), pipeline, number, start, node, limit, tail)
 
     @tool(mcp, operation("pipelines", "queue"), aliases=(), annotations=READ_ONLY)
     def pipelines_queue() -> list[dict[str, Any]]:
@@ -86,9 +91,10 @@ def register(mcp: Any) -> None:
         node: Node = "",
         limit: Window = 64 * 1024,
         kind: Kind = "",
+        tail: Tail = False,
     ) -> dict[str, Any]:
         """A window of a run's log from an offset, secrets masked: `text`, `next_start` to resume from and `more` while there is more to read or the run still writes."""
-        return ci.log(ci.runner(kind), job, number, start, node, limit)
+        return ci.log(ci.runner(kind), job, number, start, node, limit, tail)
 
     @legacy_tool(mcp, "ci_queue", "pipelines_queue", annotations=READ_ONLY)
     def ci_queue(kind: Kind = "") -> list[dict[str, Any]]:

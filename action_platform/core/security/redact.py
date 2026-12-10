@@ -23,6 +23,14 @@ LABELLED = re.compile(
 )
 
 
+NOTE = re.compile(r"(?:\x1b?\[8m)?ha:////[A-Za-z0-9+/=]+(?:\x1b?\[0m)?")
+
+
+def strip_console_notes(text: str) -> str:
+    """`text` without the console annotations Jenkins embeds in its log lines (`ha:////...`)."""
+    return NOTE.sub("", text)
+
+
 def redact(text: str, known: Iterable[str] = ()) -> str:
     """`text` with every `known` value and every known secret shape replaced by `MASK`."""
     for value in sorted(known, key=len, reverse=True):

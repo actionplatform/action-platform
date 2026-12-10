@@ -78,7 +78,18 @@ class Platform:
             executors=[{"node": "built-in", "busy": True, "number": 9}],
         )
 
-    def ci_log(self, project, app, number, job, start, node, organization=None):
+    def ci_log(
+        self,
+        project,
+        app,
+        number,
+        job,
+        start,
+        node,
+        organization=None,
+        tail=False,
+        limit=None,
+    ):
         self.calls.append(("log", number, job, start, node))
 
         return CiLogChunk(text="boom\n", next_start=5, more=start == 0)

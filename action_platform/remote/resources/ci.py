@@ -185,6 +185,8 @@ class CiAPI(Resource):
         start: int = 0,
         node: str | None = None,
         organization: str | None = None,
+        tail: bool = False,
+        limit: int | None = None,
     ) -> CiLogChunk:
         return _as(
             CiLogChunk,
@@ -196,6 +198,8 @@ class CiAPI(Resource):
                 job=job,
                 start=start,
                 node=node,
+                tail=tail or None,
+                limit=limit,
             ),
         )
 

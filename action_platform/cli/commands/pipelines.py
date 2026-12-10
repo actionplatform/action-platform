@@ -268,12 +268,18 @@ def logs(
     pipeline: str = PIPELINE,
     node: str = typer.Option("", "--node", help="One stage or step by id"),
     start: int = typer.Option(0, "--start", help="Offset to read from"),
+    tail: bool = typer.Option(
+        False, "--tail", help="Read only the end of the log, then stop or --follow on"
+    ),
+    limit: int = typer.Option(
+        0, "--limit", min=0, help="At most this many bytes per window; 0 is the default"
+    ),
     follow: bool = typer.Option(
         False, "--follow", "-f", help="Keep reading while the run writes"
     ),
     app_: str | None = deploy_cmd.APP,
 ) -> None:
-    """A run's log, window by window with secrets masked; --follow tails it until the run ends. With the platform and no number, the latest failed run's."""
+    """A run's log, window by window with secrets masked; --tail reads its end, --follow keeps reading until the run ends. With the platform and no number, the latest failed run's."""
     found = _platform(app_)
 
     if found is None:
@@ -283,12 +289,12 @@ def logs(
         if number <= 0:
             raise typer.BadParameter("name the run number")
 
-        def read_local(at: int) -> tuple[str, int, bool]:
-            chunk = ci.log(local, named, number, at, node)
+        def read_local(at: int, end: bool) -> tuple[str, int, bool]:
+            chunk = ci.log(local, named, number, at, node, limit or None, end)
 
             return chunk["text"], chunk["next_start"], chunk["more"]
 
-        _stream(read_local, start, follow)
+        _stream(read_local, start, follow, tail)
 
         return
 
@@ -298,20 +304,30 @@ def logs(
     if wanted is None:
         wanted, named = latest_failed(remote, row.registry_id, pipeline, "read")
 
-    def read_remote(at: int) -> tuple[str, int, bool]:
-        chunk = run_log(remote, row.registry_id, wanted, named, at, node or None)
+    def read_remote(at: int, end: bool) -> tuple[str, int, bool]:
+        chunk = run_log(
+            remote, row.registry_id, wanted, named, at, node or None, end, limit or None
+        )
 
         return chunk.text, chunk.next_start, chunk.more
 
-    _stream(read_remote, start, follow)
+    _stream(read_remote, start, follow, tail)
 
 
 def _stream(
-    read: Callable[[int], tuple[str, int, bool]], start: int, follow: bool
+    read: Callable[[int, bool], tuple[str, int, bool]],
+    start: int,
+    follow: bool,
+    tail: bool = False,
 ) -> None:
     while True:
-        text, start, more = read(start)
+        text, start, more = read(start, tail)
         typer.echo(text, nl=False)
+
+        if tail and not follow:
+            return
+
+        tail = False
 
         if more and text:
             continue

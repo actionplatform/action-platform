@@ -60,15 +60,19 @@ def run_log(
     job: str = "",
     start: int = 0,
     node: str | None = None,
+    tail: bool = False,
+    limit: int | None = None,
 ) -> schemas.CiLogChunk:
-    """One window of a run's log; the latest failed run's when `number` is None."""
+    """One window of a run's log, or its end with `tail`; the latest failed run's when `number` is None."""
     project, app = app_in_project(remote, id)
     organization = org_of(project)
 
     if number is None:
         number, job = latest_failed(remote, id, job, "read")
 
-    return remote.ci_log(project.id, app.id, number, job, start, node, organization)
+    return remote.ci_log(
+        project.id, app.id, number, job, start, node, organization, tail, limit
+    )
 
 
 def pipeline_run(
@@ -218,9 +222,23 @@ def register(mcp: Any, remote: Remote) -> None:
             str | None,
             Field(description="One stage or step of the run, from its stages"),
         ] = None,
+        tail: Annotated[
+            bool,
+            Field(
+                description="Read the end of the log instead of a window from `start`: what a finished run ended with"
+            ),
+        ] = False,
+        limit: Annotated[
+            int | None,
+            Field(
+                ge=1,
+                le=256 * 1024,
+                description="At most this many bytes per answer; 64 KiB when null",
+            ),
+        ] = None,
     ) -> schemas.CiLogChunk:
-        """A CI run's log, read live from the app's CI with the credentials the platform holds: the Jenkins console, a GitHub Actions or GitLab CI job. Without `number` it is the latest failed run's. Capped per answer; `more` says the log goes on from `next_start`; secrets are redacted."""
-        return run_log(remote, id, number, job, start, node)
+        """A CI run's log, read live from the app's CI with the credentials the platform holds: the Jenkins console, a GitHub Actions or GitLab CI job. Without `number` it is the latest failed run's. Capped per answer, console annotations stripped; `tail` reads the end; `more` says the log goes on from `next_start`; secrets are redacted."""
+        return run_log(remote, id, number, job, start, node, tail, limit)
 
     @tool(
         mcp,

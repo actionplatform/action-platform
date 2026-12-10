@@ -23,7 +23,7 @@ from action_platform.abc.ci_runner import (
 from action_platform.core.context import Cause, Change, Run
 from action_platform.core.exception import ProviderError
 from action_platform.core.security.redact import redact
-from app.services.ci.pipelines import MAX_LOG_BYTES, capped
+from app.services.ci.pipelines import DEFAULT_LOG_BYTES, MAX_LOG_BYTES, capped
 from tests.support import seat_everywhere
 from tests.test_access import GateCase
 
@@ -675,8 +675,8 @@ class LargeLogTest(PipelinesCase):
                 f"{self.base}/7/log", params={"job": CI_JOB}, headers=self.h()
             ).json()
 
-        self.assertEqual(windowed.reads, [(0, MAX_LOG_BYTES)])
-        self.assertEqual(body["next_start"], MAX_LOG_BYTES)
+        self.assertEqual(windowed.reads, [(0, DEFAULT_LOG_BYTES)])
+        self.assertEqual(body["next_start"], DEFAULT_LOG_BYTES)
         self.assertTrue(body["more"])
         self.assertFalse(body["truncated"])
 
@@ -711,11 +711,11 @@ class LogTailTest(PipelinesCase):
         body = self.read(sized, tail=True).json()
         size = len(BIG.encode())
 
-        self.assertEqual(sized.reads, [(size - MAX_LOG_BYTES, MAX_LOG_BYTES)])
+        self.assertEqual(sized.reads, [(size - DEFAULT_LOG_BYTES, DEFAULT_LOG_BYTES)])
         self.assertEqual(body["size"], size)
         self.assertEqual(body["next_start"], size)
         self.assertFalse(body["more"])
-        self.assertGreater(body["start"], size - MAX_LOG_BYTES)
+        self.assertGreater(body["start"], size - DEFAULT_LOG_BYTES)
         self.assertTrue(body["text"].startswith("line "))
         self.assertTrue(body["text"].endswith("token ****\n"))
         self.assertEqual(
@@ -726,7 +726,7 @@ class LogTailTest(PipelinesCase):
         windowed = Windowed()
         body = self.read(windowed, tail=True).json()
 
-        self.assertEqual(windowed.reads, [(0, MAX_LOG_BYTES)])
+        self.assertEqual(windowed.reads, [(0, DEFAULT_LOG_BYTES)])
         self.assertEqual((body["start"], body["size"]), (0, None))
         self.assertTrue(body["more"])
 
@@ -734,10 +734,38 @@ class LogTailTest(PipelinesCase):
         sized = Sized()
         body = self.read(sized, before=1_000_000).json()
 
-        self.assertEqual(sized.reads, [(1_000_000 - MAX_LOG_BYTES, MAX_LOG_BYTES)])
+        self.assertEqual(
+            sized.reads, [(1_000_000 - DEFAULT_LOG_BYTES, DEFAULT_LOG_BYTES)]
+        )
         self.assertEqual(body["next_start"], 1_000_000)
         self.assertTrue(body["text"].startswith("line "))
         self.assertEqual(BIG.encode()[body["start"] : 1_000_000], body["text"].encode())
+
+    def test_a_limit_narrows_the_window_and_the_ceiling_holds(self):
+        windowed = Windowed()
+        body = self.read(windowed, limit=1000).json()
+
+        self.assertEqual(windowed.reads, [(0, 1000)])
+        self.assertEqual(body["next_start"], 1000)
+        self.assertEqual(self.read(Windowed(), limit=0).status_code, 400)
+        self.assertEqual(
+            self.read(Windowed(), limit=MAX_LOG_BYTES + 1).status_code, 400
+        )
+
+    def test_a_limit_narrows_the_tail_too(self):
+        sized = Sized()
+        self.read(sized, tail=True, limit=2000)
+
+        self.assertEqual(sized.reads, [(len(BIG.encode()) - 2000, 2000)])
+
+    def test_console_annotations_are_stripped(self):
+        noted = Windowed()
+        noted.data = (
+            "\x1b[8mha:////4ABCdef0123456789+/=\x1b[0mhello\nha:////4ZZZ999aaa== world\n"
+        ).encode()
+        body = self.read(noted).json()
+
+        self.assertEqual(body["text"], "hello\n world\n")
 
     def test_a_read_from_an_offset_says_where_it_starts(self):
         body = self.read(Windowed(), start=1000).json()
