@@ -7,7 +7,7 @@ const view = (over: Partial<Parameters<typeof proposeBlocker>[0]> = {}) => ({
   repositoryUrl: "https://github.com/acme/app",
   onProtectedBranch: false,
   workingTree: "clean" as const,
-  health: { branch: "feature/7-login", problems: [], checked_commits: 2, ok: true, stable: null, behind: [] },
+  health: { branch: "feature/7-login", problems: [], checked_commits: 2, ok: true, stable: null, behind: [], hooks: [] },
   ...over,
 });
 
@@ -22,7 +22,7 @@ describe("proposeBlocker", () => {
     expect(proposeBlocker(view({ branch: "develop", onProtectedBranch: true }), null)).toMatch(/^develop is protected/);
     expect(proposeBlocker(view(), { number: 9 })).toBe("Pull request #9 is already open from feature/7-login.");
     expect(proposeBlocker(view({ workingTree: "dirty" }), null)).toBe("Commit or discard the pending changes first.");
-    expect(proposeBlocker(view({ health: { branch: "feature/7-login", problems: [], checked_commits: 0, ok: true, stable: null, behind: [] } }), null)).toBe("feature/7-login has no commits beyond its base yet.");
+    expect(proposeBlocker(view({ health: { branch: "feature/7-login", problems: [], checked_commits: 0, ok: true, stable: null, behind: [], hooks: [] } }), null)).toBe("feature/7-login has no commits beyond its base yet.");
   });
 });
 
