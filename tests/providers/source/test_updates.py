@@ -7,7 +7,7 @@ import subprocess
 import unittest
 from unittest import mock
 
-from action_platform.abc.source_host import UpdatesPullRequests
+from action_platform.abc.source_host import FindsMergedPullRequests, UpdatesPullRequests
 from action_platform.providers.source import build_source_host, rest
 from action_platform.providers.source.github import SourceGithub
 from action_platform.providers.source.gitlab import SourceGitlab
@@ -87,6 +87,59 @@ class GithubUpdatesTest(unittest.TestCase):
         self.assertEqual(seen[1][:5], ["gh", "pr", "edit", "7", "--body"])
 
 
+class GithubMergedTest(unittest.TestCase):
+    def test_finds_a_closed_pull_request_only_when_it_was_merged(self):
+        host = SourceGithub(repo="acme/x", token="ghp")
+        rows = [
+            {
+                "number": 5,
+                "html_url": "https://github.com/acme/x/pull/5",
+                "merged_at": None,
+            },
+            {
+                "number": 4,
+                "html_url": "https://github.com/acme/x/pull/4",
+                "merged_at": "2026-12-01T10:00:00Z",
+            },
+        ]
+        calls = Calls({"&base=develop": rows})
+
+        with mock.patch.object(rest, "call", calls):
+            found = host.merged_pull_request_for("acme/x", "feature/7-x", "develop")
+
+        self.assertEqual(found.number, 4)
+        self.assertIn("head=acme%3Afeature%2F7-x", calls.seen[0][1])
+
+    def test_none_when_nothing_was_merged(self):
+        host = SourceGithub(repo="acme/x", token="ghp")
+        rows = [{"number": 5, "html_url": "u", "merged_at": None}]
+
+        with mock.patch.object(rest, "call", Calls({"&base=develop": rows})):
+            self.assertIsNone(
+                host.merged_pull_request_for("acme/x", "feature/7-x", "develop")
+            )
+
+    def test_without_a_token_the_gh_cli_lists_merged(self):
+        host = SourceGithub(repo="acme/x")
+        seen: list[list[str]] = []
+
+        def run(args, **kwargs):
+            seen.append(args)
+
+            return subprocess.CompletedProcess(
+                args, 0, stdout=json.dumps([{"number": 4, "url": "u"}]), stderr=""
+            )
+
+        with (
+            mock.patch("shutil.which", return_value="gh"),
+            mock.patch("subprocess.run", run),
+        ):
+            found = host.merged_pull_request_for("acme/x", "feature/7-x", "develop")
+
+        self.assertEqual(found.number, 4)
+        self.assertIn("merged", seen[0])
+
+
 class GitlabUpdatesTest(unittest.TestCase):
     def setUp(self):
         self.host = SourceGitlab(repo="acme/x", token="glpat")
@@ -114,9 +167,24 @@ class GitlabUpdatesTest(unittest.TestCase):
         self.assertEqual(calls.seen[1][2], {"description": "new body"})
 
 
+class GitlabMergedTest(unittest.TestCase):
+    def test_finds_a_merged_merge_request(self):
+        host = SourceGitlab(repo="acme/x", token="glpat")
+        calls = Calls({"&target_branch=develop": [{"iid": 3, "web_url": "u"}]})
+
+        with mock.patch.object(rest, "call", calls):
+            found = host.merged_pull_request_for("acme/x", "feature/7-x", "develop")
+
+        self.assertEqual(found.number, 3)
+        self.assertIn("source_branch=feature%2F7-x", calls.seen[0][1])
+
+
 class CapabilityTest(unittest.TestCase):
     def test_github_and_gitlab_update_pull_requests(self):
         for kind in ("github", "gitlab"):
             self.assertIsInstance(
                 build_source_host(kind, "acme/x", token="t"), UpdatesPullRequests
+            )
+            self.assertIsInstance(
+                build_source_host(kind, "acme/x", token="t"), FindsMergedPullRequests
             )

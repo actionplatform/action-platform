@@ -8,7 +8,10 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from action_platform.abc.source_host import UpdatesPullRequests
+from action_platform.abc.source_host import (
+    FindsMergedPullRequests,
+    UpdatesPullRequests,
+)
 from action_platform.core import extensions
 from action_platform.core.config import Config
 from action_platform.core.context import PRRef
@@ -308,8 +311,9 @@ class GitFlow:
             )
 
         proposal = self.propose(base=base, title=title)
-        pushed = self._push(proposal.head)
         host = config.source_host
+        self._refuse_merged(host, proposal)
+        pushed = self._push(proposal.head)
 
         if isinstance(host, UpdatesPullRequests):
             existing = host.open_pull_request_for(
@@ -342,6 +346,17 @@ class GitFlow:
         extensions.current().after_pull_request(ref)
 
         return ref
+
+    def _refuse_merged(self, host: object, proposal: Proposal) -> None:
+        if not isinstance(host, FindsMergedPullRequests):
+            return
+
+        merged = host.merged_pull_request_for(host.repo, proposal.head, proposal.base)
+
+        if merged is not None:
+            raise PullRequestError(
+                f"'{proposal.head}' was already merged into {proposal.base} by pull request #{merged.number}: start a new branch for new work"
+            )
 
     def commit(self, paths: list[str], message: str) -> None:
         """Commit exactly `paths` with `message` on the current work branch; a protected branch or a message that is not a Conventional Commit is refused before anything is staged."""

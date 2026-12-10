@@ -227,6 +227,20 @@ class SourceGitlab(SourceHost):
 
         return PRRef(number=rows[0]["iid"], url=rows[0]["web_url"], existing=True)
 
+    def merged_pull_request_for(self, repo: str, head: str, base: str) -> PRRef | None:
+        project = urllib.parse.quote(repo, safe="")
+        rows = self._rest(
+            "GET",
+            f"/projects/{project}/merge_requests?state=merged"
+            f"&source_branch={urllib.parse.quote(head, safe='')}"
+            f"&target_branch={urllib.parse.quote(base, safe='')}",
+        )
+
+        if not rows:
+            return None
+
+        return PRRef(number=rows[0]["iid"], url=rows[0]["web_url"], existing=True)
+
     def update_pull_request(self, repo: str, number: int, body: str) -> None:
         project = urllib.parse.quote(repo, safe="")
         self._rest(
