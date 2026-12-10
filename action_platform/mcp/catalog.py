@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Iterable
 from typing import Annotated, Any
 
@@ -182,6 +183,33 @@ def apply_toolsets(mcp: Any, names: list[str]) -> None:
     for tool in registered(mcp):
         if domain_of(tool.name) not in keep:
             mcp.remove_tool(tool.name)
+
+
+NEEDS = re.compile(r"[Nn]eeds?\s+(?:the\s+)?([a-z]+\.[a-z]+)")
+
+
+def permissions(tools: Iterable[Any]) -> dict[str, list[str]]:
+    """The permission each current tool's description says it needs, with the tools that need it."""
+    needed: dict[str, set[str]] = {}
+
+    for tool in tools:
+        if deprecated(tool.description):
+            continue
+
+        for permission in NEEDS.findall(tool.description or ""):
+            needed.setdefault(permission, set()).add(tool.name)
+
+    return {p: sorted(needed[p]) for p in sorted(needed)}
+
+
+def render_permissions(tools: Iterable[Any]) -> str:
+    """The Markdown table `docs/use_mcp.md` carries between its permissions markers."""
+    lines = ["| Permission | Tools |", "|---|---|"]
+
+    for permission, names in permissions(tools).items():
+        lines.append(f"| `{permission}` | {', '.join(f'`{n}`' for n in names)} |")
+
+    return "\n".join(lines)
 
 
 def whats_new() -> dict[str, list[str]]:

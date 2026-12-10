@@ -131,3 +131,20 @@ class CapabilitiesTest(McpCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(HAS_MCP, "mcp is not installed")
+class PermissionsDocTest(McpCase):
+    def test_use_mcp_lists_the_permissions_the_tools_name(self):
+        from action_platform.mcp import catalog
+        from action_platform.mcp.server import MCPServer
+        from action_platform.mcp.tools import remote as remote_tools
+
+        remote = MCPServer("action-platform")
+        remote_tools.register(remote, FakeRemote(), True)
+        page = (ROOT / "docs" / "use_mcp.md").read_text(encoding="utf-8")
+        table = catalog.render_permissions(asyncio.run(remote.list_tools()))
+
+        self.assertIn(
+            f"<!-- permissions:start -->\n{table}\n<!-- permissions:end -->", page
+        )
