@@ -11,6 +11,7 @@ from action_platform.core.flow import gitflow
 from action_platform.core.targets import parse_targets
 from app.core.db import DbSession
 from app.core.db.models import App, Project
+from app.modules.context import ContextService, Owner
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.scopes.store import ScopeStore
 from app.services.briefs import Brief, compact, day, plural, repo_of
@@ -56,6 +57,12 @@ class ProjectContext:
         events = InsightsService(self.db).project_events(project, apps, EVENTS)
         self._goal(brief, project, facts)
         self._overview(brief, project, facts)
+        brief.facts(
+            "Team context",
+            ContextService(self.db).brief(
+                Owner(project.organization_id, project_id=project.id)
+            ),
+        )
         brief.facts("Apps", self._apps(facts))
         brief.facts("How the apps relate", self._relations(facts))
         brief.facts("What runs where", self._running(facts))

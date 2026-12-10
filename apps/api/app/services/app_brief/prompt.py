@@ -7,6 +7,7 @@ from typing import Any
 from action_platform.core.flow import gitflow
 from app.core.db import DbSession
 from app.core.db.models import App, Project
+from app.modules.context import ContextService, Owner
 from app.repositories.deployments import DeploymentHistory
 from app.repositories.releases import ReleaseStore
 from app.repositories.scopes import ScopeStore
@@ -41,6 +42,12 @@ class ContextPrompt:
             f'You are about to work on the app `{app.name}` of the project `{project.name}`, managed by Action Platform. This brief is what the platform knows about it today: where the code lives, how it is built and deployed, what runs where, and the rules every change follows. Read it fully, then start from "Where to start".',
         )
         brief.facts("App overview", self._overview(app, repo, meta), keep=True)
+        brief.facts(
+            "Team context",
+            ContextService(self.db).brief(
+                Owner(project.organization_id, app_id=app.id)
+            ),
+        )
         brief.facts("Scopes and deploy targets", self._scopes(app, targets))
         brief.facts("CI", self._ci(link))
         brief.facts("Vulnerabilities", self._vulnerabilities(project, app))
