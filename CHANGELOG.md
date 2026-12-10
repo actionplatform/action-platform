@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.79.0 — 2026-12-10
+
+### Features
+- **mcp:** capabilities, mcp_doctor, toolsets, glossary and whats-new resources (#1844)
+
 ## v0.78.0 — 2026-12-10
 
 ### Features
