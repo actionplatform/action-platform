@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.81.0 — 2026-12-10
+
+### Features
+- **mcp:** remote MCP tools for the hub (#1858) (#1880)
+- **hub:** windsurf target adapter (#1870) (#1881)
+- **hub:** copilot target adapter (#1869) (#1879)
+- **hub:** qwen target adapter (#1868) (#1878)
+- **hub:** hub CLI commands (#1857) (#1876)
+- **hub:** chatgpt target adapter (#1867) (#1877)
+- **hub:** gemini target adapter (#1866) (#1874)
+- **hub:** cursor target adapter (#1865) (#1873)
+- **hub:** services, routes, permissions and audit (#1855) (#1863)
+- **hub:** codex target adapter (#1864) (#1872)
+- **hub:** targets core and the claude adapter (#1856) (#1862)
+- **hub:** model, migration and repositories (#1853) (#1861)
+- **hub:** quality linter, score and gate as a shared lib (#1854) (#1860)
+
 ## v0.80.0 — 2026-12-10
 
 ### Features
