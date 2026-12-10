@@ -107,3 +107,48 @@ export function listTitle(kind: KindTab): string {
 
   return KIND_TABS.find((t) => t.id === kind)?.label ?? "All packages";
 }
+
+export type Finding = { rule: string; severity: string; weight: number; message: string; fix: string; detail: string };
+
+export type QualityReport = {
+  score: number;
+  band: string;
+  minimum: number;
+  accepted: boolean;
+  findings: Finding[];
+  hardFailures: Finding[];
+};
+
+function findingsOf(raw: unknown): Finding[] {
+  if (!Array.isArray(raw)) return [];
+
+  return raw.map((f) => ({
+    rule: String(f?.rule ?? ""),
+    severity: String(f?.severity ?? "soft"),
+    weight: Number(f?.weight ?? 0),
+    message: String(f?.message ?? ""),
+    fix: String(f?.fix ?? ""),
+    detail: String(f?.detail ?? ""),
+  }));
+}
+
+export function parseReport(raw: Record<string, unknown> | null | undefined): QualityReport | null {
+  if (!raw || typeof raw.score !== "number") return null;
+
+  return {
+    score: raw.score,
+    band: String(raw.band ?? ""),
+    minimum: Number(raw.minimum ?? 0),
+    accepted: raw.accepted !== false,
+    findings: findingsOf(raw.findings),
+    hardFailures: findingsOf(raw.hard_failures),
+  };
+}
+
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}

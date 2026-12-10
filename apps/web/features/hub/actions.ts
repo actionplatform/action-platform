@@ -5,17 +5,9 @@ import { failed, type Result } from "@/lib/result";
 import { requireOrg } from "@/lib/session";
 import { type HubInstallPlan, type HubKind, type HubVersionRow } from "@/lib/api/hub";
 import { v1 } from "@/lib/v1";
-import { MAX_PACKAGE_BYTES } from "./hub-item";
+import { MAX_PACKAGE_BYTES, parseReport, type QualityReport } from "./hub-item";
 
-export type PublishReport = {
-  score: number;
-  band: string;
-  minimum: number;
-  accepted: boolean;
-  findings: { rule: string; severity: string; message: string; fix: string; detail: string }[];
-};
-
-export type PublishOutcome = { itemId: string; version: string; report: PublishReport | null };
+export type PublishOutcome = { itemId: string; version: string; report: QualityReport | null };
 
 function text(form: FormData, key: string): string {
   const value = form.get(key);
@@ -25,12 +17,6 @@ function text(form: FormData, key: string): string {
 
 function listOf(value: string): string[] {
   return value.split(/[\s,]+/).filter(Boolean);
-}
-
-function reportOf(raw: Record<string, unknown>): PublishReport | null {
-  if (typeof raw.score !== "number") return null;
-
-  return raw as unknown as PublishReport;
 }
 
 export async function publishPackage(form: FormData): Promise<Result<PublishOutcome>> {
@@ -67,7 +53,7 @@ export async function publishPackage(form: FormData): Promise<Result<PublishOutc
     revalidatePath("/hub");
     revalidatePath(`/hub/${itemId}`);
 
-    return { ok: true, data: { itemId, version: published.version.version, report: reportOf(published.report) } };
+    return { ok: true, data: { itemId, version: published.version.version, report: parseReport(published.report) } };
   } catch (e) {
     return failed(e);
   }
