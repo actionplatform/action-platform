@@ -12,7 +12,9 @@ from tests.mcp.support import HAS_MCP, McpCase
 from tests.mcp.tools.test_remote import FakeRemote
 
 ROOT = Path(__file__).resolve().parents[2]
-GOLDEN = json.loads((Path(__file__).parent / "golden_tasks.json").read_text())
+GOLDEN = json.loads(
+    (Path(__file__).parent / "golden_tasks.json").read_text(encoding="utf-8")
+)
 
 
 @unittest.skipUnless(HAS_MCP, "mcp is not installed")

@@ -150,7 +150,7 @@ def build(
         remote_tools.register(target, client, admin)
         flow.register_rules(mcp)
         prompts.register_remote(mcp)
-        catalog.register(mcp, client)
+        catalog.register(mcp, client, target)
         mcp.middleware.append(_name_the_client(client))
         mcp.middleware.append(_check_the_version(client))
 

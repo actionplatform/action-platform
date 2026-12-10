@@ -171,20 +171,17 @@ def check_toolsets(names: list[str]) -> list[str]:
     return names
 
 
+def registered(mcp: Any) -> list[Any]:
+    return mcp._tool_manager.list_tools()
+
+
 def apply_toolsets(mcp: Any, names: list[str]) -> None:
     """Keeps only the tools of the chosen domains, plus orientation."""
-    import asyncio
-
     keep = {*check_toolsets(names), ALWAYS}
 
-    for tool in asyncio.run(mcp.list_tools()):
-        if domain_of(tool.name) in keep:
-            continue
-
-        if tool.name in NAMES and NAMES[tool.name] == "internal":
-            continue
-
-        mcp.remove_tool(tool.name)
+    for tool in registered(mcp):
+        if domain_of(tool.name) not in keep:
+            mcp.remove_tool(tool.name)
 
 
 def whats_new() -> dict[str, list[str]]:
@@ -201,11 +198,12 @@ def whats_new() -> dict[str, list[str]]:
     }
 
 
-def register(mcp: Any, client: Any = None) -> None:
-    """Registers `capabilities`, `mcp_doctor` and the `mcp://` resources on a server."""
+def register(mcp: Any, client: Any = None, through: Any = None) -> None:
+    """Registers `capabilities`, `mcp_doctor` and the `mcp://` resources on a server; `through` registers the tools on a wrapper that adds arguments, such as `profile`."""
     remote = client is not None
+    tools = through or mcp
 
-    async def capabilities(
+    def capabilities(
         domain: Annotated[
             str | None,
             Field(description=f"One of {', '.join(DOMAINS)}; omitted, every domain"),
@@ -219,7 +217,7 @@ def register(mcp: Any, client: Any = None) -> None:
         if domain is not None and domain not in DOMAINS:
             raise ToolError(f"no domain {domain!r}: use {', '.join(DOMAINS)}")
 
-        described = describe(await mcp.list_tools(), include_deprecated)
+        described = describe(registered(mcp), include_deprecated)
 
         if domain is not None:
             described["domains"] = [
@@ -234,16 +232,16 @@ def register(mcp: Any, client: Any = None) -> None:
             **described,
         }
 
-    async def mcp_doctor() -> list[dict[str, str]]:
+    def mcp_doctor() -> list[dict[str, str]]:
         """Checks this MCP server: its version, how many tools it serves and how many are deprecated names, and, on the hosted server, that the platform answers and the client is recent enough."""
-        tools = await mcp.list_tools()
-        old = sum(1 for t in tools if deprecated(t.description))
+        listed = registered(mcp)
+        old = sum(1 for t in listed if deprecated(t.description))
         checks = [
             {"check": "version", "status": "ok", "detail": __version__},
             {
                 "check": "tools",
                 "status": "ok",
-                "detail": f"{len(tools) - old} tools, {old} deprecated names",
+                "detail": f"{len(listed) - old} tools, {old} deprecated names",
             },
         ]
 
@@ -274,14 +272,14 @@ def register(mcp: Any, client: Any = None) -> None:
 
         return checks
 
-    mcp.tool(name="capabilities", annotations=READ_ONLY)(capabilities)
-    mcp.tool(name="mcp_doctor", annotations=READ_ONLY)(mcp_doctor)
+    tools.tool(name="capabilities", annotations=READ_ONLY)(capabilities)
+    tools.tool(name="mcp_doctor", annotations=READ_ONLY)(mcp_doctor)
 
     @mcp.resource(
         "mcp://capabilities", name="capabilities", mime_type="application/json"
     )
-    async def capabilities_resource() -> str:
-        return json.dumps(describe(await mcp.list_tools()), indent=2)
+    def capabilities_resource() -> str:
+        return json.dumps(describe(registered(mcp)), indent=2)
 
     @mcp.resource("mcp://glossary", name="glossary", mime_type="text/markdown")
     def glossary_resource() -> str:
