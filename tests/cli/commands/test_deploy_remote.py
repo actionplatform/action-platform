@@ -75,13 +75,15 @@ class DeployRemoteTest(TempCase):
         self.patch(client, "_request", fake_request)
 
     def test_deployments_prints_targets_and_what_arrived(self):
-        deploy.deployments(app="orders", sync=False)
+        deploy.deployments(app="orders", sync=False, limit=10, stage=None, target=None)
 
         out = self.console.export_text()
         self.assertIn("web docker · platform · ci.yml", out)
-        self.assertIn("1.2.0 prod  verified  platform  2026-09-01", out)
+        self.assertIn("web 1.2.0 prod  verified  platform  2026-09-01", out)
         self.assertIn("jenkins unreachable", out)
-        self.assertTrue(self.calls[-1][1].endswith("/projects/p1/apps/d1/deployments"))
+        self.assertTrue(
+            self.calls[-1][1].endswith("/projects/p1/apps/d1/deployments?limit=10")
+        )
 
     def test_record_sends_the_app_of_its_project(self):
         deploy.record(
@@ -102,7 +104,9 @@ class DeployRemoteTest(TempCase):
 
     def test_unknown_app_is_a_readable_error(self):
         with self.assertRaisesRegex(ActionPlatformError, "no app 'nope'"):
-            deploy.deployments(app="nope", sync=False)
+            deploy.deployments(
+                app="nope", sync=False, limit=10, stage=None, target=None
+            )
 
 
 class SkipGateTest(TempCase):
