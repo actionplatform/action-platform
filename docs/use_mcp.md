@@ -216,6 +216,7 @@ Resource tools by server. `tests/mcp/test_catalog.py` checks that every `<resour
 | `access` |  |  | `access_audit`, `access_who`, `access_grant`, `access_revoke`, `access_offboard`, `access_sync` |
 | `security` |  |  | `security_branches`, `security_settings`, `security_configure`, `security_defaults`, `security_standardize`, `security_list`, `security_scan`, `security_fix`, `security_open` |
 | `templates` | `templates_list` |  | `templates_prompt` |
+| `hub` |  |  | `hub_search`, `hub_publish`, `hub_install` |
 | `logs` |  |  | `logs_query`, `logs_tail` |
 | `metrics` |  |  | `metrics_delivery`, `metrics_query` |
 | `traces` |  |  | `traces_list` |
@@ -227,11 +228,15 @@ Resource tools by server. `tests/mcp/test_catalog.py` checks that every `<resour
 
 Not renamed: `list_hosts`, `set_app_host`, `list_ci_hosts`, `add_ci_host`, `test_ci_host` and `set_app_ci` stay as they are. They name CI and code hosts, which the platform resolves on its own and a public name does not expose; another change handles them.
 
+### Hub
+
+`hub_search` (`query`, `kind`, `scope`, `target`) lists the skills, plugins and assets of the organization the caller reaches, read-only (`hub.read`). `hub_publish` takes a local folder (`path`) or an inline package (`files`, relative path to text) with its manifest at the root, lints it with the rules the platform applies on upload, and publishes a new version (`hub.publish`); `version` defaults to the manifest's and must be above the newest one, `targets` defaults to the ones a skill declares. `hub_install` (`item`, `version`, `target`, `scope`, `path`, `force`) puts a skill into its target's folder, a plugin through pip or an asset into `path` on the machine the server runs on. Both default to `dry_run=true`: publish lints and reads the platform and sends nothing, install answers the platform's plan, the destination and whether it exists, and writes nothing. With `dry_run=false` an install checks the download against the planned sha256 first, and replaces an existing folder only with `force`. A quality gate rejection, a version that is not newer and a refusal from the platform (missing permission, quota) are reported as they are. Load them alone with `--toolsets hub`.
+
 ## Finding your way
 
-Both servers answer `capabilities`: every tool grouped by domain (`orient`, `organization`, `apps`, `git_flow`, `release`, `deploy`, `ci`, `access`, `security`, `observe`) with a one-line summary, whether it writes, and the usual flows such as "ship a change" and "cut and deploy a release". `capabilities(domain="release")` narrows it; deprecated names are left out unless `include_deprecated=true`. `mcp_doctor` checks the server: its version, how many tools it serves and how many are deprecated names, and on the hosted server that the platform answers and the client is recent enough.
+Both servers answer `capabilities`: every tool grouped by domain (`orient`, `organization`, `apps`, `git_flow`, `release`, `deploy`, `ci`, `access`, `security`, `hub`, `observe`) with a one-line summary, whether it writes, and the usual flows such as "ship a change" and "cut and deploy a release". `capabilities(domain="release")` narrows it; deprecated names are left out unless `include_deprecated=true`. `mcp_doctor` checks the server: its version, how many tools it serves and how many are deprecated names, and on the hosted server that the platform answers and the client is recent enough.
 
-The same data is served as resources: `mcp://capabilities`, `mcp://glossary` (the words the tools use, also [concept_glossary](concept_glossary.md): token scope against deploy scope, stage, criticality, release, readiness, freeze, approval) and `mcp://whats-new` (the tools each library version added).
+The same data is served as resources: `mcp://capabilities`, `mcp://glossary` (the words the tools use, also [concept_glossary](concept_glossary.md): token scope against deploy scope, stage, criticality, release, readiness, freeze, approval, hub) and `mcp://whats-new` (the tools each library version added).
 
 A client that wants fewer tools in its context starts the server with `--toolsets`, a comma-separated list of the domains above: `action-platform mcp --remote --toolsets release,deploy` serves those domains plus orientation (`capabilities`, `mcp_doctor`).
 
@@ -246,6 +251,8 @@ The remote server decides every call as the account's role, narrowed by the toke
 | `app.flow` | `branches_issue`, `pipelines_cancel`, `pipelines_retry`, `pipelines_run`, `pull_requests_fix`, `security_open` |
 | `app.release` | `apps_apply`, `apps_cloud`, `apps_configure`, `apps_service`, `branches_sync`, `deployments_migrate`, `pull_requests_merge`, `releases_notes`, `releases_recheck`, `set_app_ci` |
 | `app.sync` | `security_scan` |
+| `hub.publish` | `hub_publish` |
+| `hub.read` | `hub_install`, `hub_search` |
 | `org.manage` | `access_audit`, `access_who`, `add_ci_host`, `members_cancel`, `members_invitations`, `members_invite`, `members_remove`, `members_role`, `organizations_candidates`, `organizations_import`, `organizations_preview`, `security_branches`, `security_configure`, `security_defaults`, `security_settings`, `security_standardize`, `teams_create`, `test_connection` |
 | `project.manage` | `apps_adopt`, `apps_move`, `apps_suggest`, `projects_assign`, `projects_create`, `projects_plan`, `projects_preview`, `scopes_create`, `scopes_delete`, `scopes_update`, `set_app_host` |
 | `team.manage` | `teams_add`, `teams_remove`, `teams_role` |
@@ -261,6 +268,7 @@ Roles come in two layers. The organization role is `owner`, `admin` or `member`.
 | Cut and deploy a release | `releases_create` (dry run, then real), `releases_readiness`, `deployments_create` (dry run, then real), `deployments_wait`, `apps_diagnose` |
 | Undo a deploy | `deployments_list`, `deployments_rollback`, `apps_diagnose` |
 | Bring in an existing repository | `projects_preview`, `projects_plan`, `apps_adopt` |
+| Publish and install a skill | `hub_search`, `hub_publish` (dry run, then real), `hub_install` (dry run, then real) |
 | Understand a failing deploy | `deployments_status`, `deployments_logs`, `deployments_fix` |
 | Fix a failing CI run | `pipelines_checks`, `pipelines_logs`, `pipelines_fix` or `pull_requests_fix` |
 
