@@ -10,6 +10,7 @@ from rich.console import Console
 from rich.markup import escape
 
 from action_platform.bootstrap import project as open_project
+from action_platform.cli.apply import DRY_RUN, YES, confirmed
 from action_platform.core.config import Config
 from action_platform.core.context import Check
 from action_platform.core.exception import (
@@ -62,12 +63,6 @@ SKIP_GATE = typer.Option(
     None,
     "--skip-gate",
     help="Skip a gate of the target's workflow (a name from gates in its [[deploy.targets]]); needs --reason, and on the platform project.manage",
-)
-YES = typer.Option(
-    False,
-    "--yes",
-    "-y",
-    help="Do it; without it, only a dry run shows what would happen",
 )
 LIST_LIMIT = 10
 LIMIT = typer.Option(
@@ -202,8 +197,10 @@ def create(
     reason: str | None = REASON,
     app: str | None = ON_APP,
     skip_gate: list[str] | None = SKIP_GATE,
+    dry_run: bool = DRY_RUN,
 ) -> None:
     """Ship a release to the [deploy] target in platform.toml — a tag, never a working tree. A dry run unless --yes. On a project linked to the platform you are logged in to, or with --app, the platform ships it, with its freezes and approval policies."""
+    yes = confirmed(yes, dry_run)
     run(target, stage, not yes, version, reason, app, skip_gate)
 
     if not yes:
@@ -231,8 +228,10 @@ def rollback_to(
     yes: bool = YES,
     reason: str | None = REASON,
     app: str | None = ON_APP,
+    dry_run: bool = DRY_RUN,
 ) -> None:
     """Return the target to a previous version. On a project linked to the platform you are logged in to, or with --app, a dry run unless --yes: the platform deploys that earlier release, with its freezes and approval policies. Without a link it runs here and needs --yes: there is no dry run here."""
+    yes = confirmed(yes, dry_run)
     _rollback(to_version, target, stage, reason, app, yes)
 
 

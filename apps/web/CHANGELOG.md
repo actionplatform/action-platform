@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.77.0 — 2026-12-10
+
+### Features
+- **web:** Context tab on the app and project pages (#1811)
+
 ## v0.76.0 — 2026-12-08
 
 ### Features

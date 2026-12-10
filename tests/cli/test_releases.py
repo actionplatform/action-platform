@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -120,6 +121,12 @@ def here(monkeypatch):
     return ran
 
 
+def squeezed(text: str) -> str:
+    bare = re.sub(r"\x1b\[[0-9;]*m", "", text)
+
+    return " ".join(re.sub(r"[│╭╮╰╯─]", " ", bare).split())
+
+
 def run(*args: str):
     return CliRunner(mix_stderr=False).invoke(app, list(args))
 
@@ -132,6 +139,21 @@ def test_create_on_the_platform_is_a_dry_run_unless_yes(link):
     assert link.sent == [("minor", True, None), ("minor", False, None)]
     assert "run again with --yes to release" in dry.stdout
     assert "run again with --yes" not in real.stdout
+
+
+def test_create_takes_dry_run_as_the_default_said_out_loud(link):
+    result = run("releases", "create", "minor", "--dry-run")
+
+    assert result.exit_code == 0
+    assert link.sent == [("minor", True, None)]
+
+
+def test_create_refuses_dry_run_with_yes_and_releases_nothing(link, here):
+    result = run("releases", "create", "minor", "--dry-run", "--yes")
+
+    assert result.exit_code == 2
+    assert "--dry-run and --yes are opposites" in squeezed(result.stderr)
+    assert link.sent == [] and here == []
 
 
 def test_create_here_is_a_dry_run_unless_yes(here):
