@@ -55,6 +55,9 @@ class RegistryTest(unittest.TestCase):
     def test_cursor_is_registered(self):
         self.assertIn("cursor", targets.names())
 
+    def test_gemini_is_registered(self):
+        self.assertIn("gemini", targets.names())
+
     def test_unknown_target_is_rejected(self):
         with self.assertRaises(ActionPlatformError):
             targets.get("nope")
