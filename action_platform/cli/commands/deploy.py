@@ -64,6 +64,20 @@ SKIP_GATE = typer.Option(
     "--skip-gate",
     help="Skip a gate of the target's workflow (a name from gates in its [[deploy.targets]]); needs --reason, and on the platform project.manage",
 )
+LIST_LIMIT = 10
+LIMIT = typer.Option(
+    LIST_LIMIT,
+    "--limit",
+    min=1,
+    max=200,
+    help="How many of the latest deployments to list",
+)
+SCOPE_FILTER = typer.Option(
+    None, "--stage", "--scope", help="Only the deployments of this scope"
+)
+TARGET_FILTER = typer.Option(
+    None, "--target", help="Only the deployments of this target"
+)
 SYNC = typer.Option(
     False,
     "--sync",
@@ -428,27 +442,38 @@ def _remote_app(app: str | None) -> tuple[Remote, ProjectRow, AppRef]:
     )
 
 
-def deployments(app: str | None = APP, sync: bool = SYNC) -> None:
-    """What arrived at each of the app's targets on the platform, whoever shipped it."""
+def deployments(
+    app: str | None = APP,
+    sync: bool = SYNC,
+    limit: int = LIMIT,
+    stage: str | None = SCOPE_FILTER,
+    target: str | None = TARGET_FILTER,
+) -> None:
+    """What arrived at each of the app's targets on the platform, whoever shipped it: the newest deployment of each target and scope, then the latest deployments."""
     remote, project, row = _remote_app(app)
-    body = (
-        remote.sync_deployments(project.id, row.id)
-        if sync
-        else remote.deployments(project.id, row.id)
-    )
+    read = remote.sync_deployments if sync else remote.deployments
+    body = read(project.id, row.id, limit=limit, stage=stage, target=target)
 
-    for target in body.targets:
-        source = target.workflow or target.job or ""
+    for target_row in body.targets:
+        source = target_row.workflow or target_row.job or ""
         console.print(
-            f"[bold]{target.name}[/bold] {target.kind} · {target.run_by}{' · ' + source if source else ''}"
+            f"[bold]{target_row.name}[/bold] {target_row.kind} · {target_row.run_by}{' · ' + source if source else ''}"
         )
 
-        for d in [d for d in body.deployments if d.target == target.name][:10]:
-            stage = f" {d.stage}" if d.stage else ""
-            status = f"{d.status} (stale)" if d.stale else d.status
-            console.print(
-                f"  {d.version}{stage}  {status}  {d.executor}  {d.finished_at or d.started_at or ''}"
-            )
+        for s in [s for s in body.summary if s.target == target_row.name]:
+            status = f"{s.status} (stale)" if s.stale else s.status
+            live = f"  live {s.live_version}" if s.live_version else ""
+            console.print(f"  {s.stage or '-'}: {s.version}  {status}{live}")
+
+    if body.deployments:
+        console.print("[bold]latest deployments[/bold]")
+
+    for d in body.deployments:
+        scope = f" {d.stage}" if d.stage else ""
+        status = f"{d.status} (stale)" if d.stale else d.status
+        console.print(
+            f"  {d.target} {d.version}{scope}  {status}  {d.executor}  {d.finished_at or d.started_at or ''}"
+        )
 
     if body.error:
         console.print(f"[yellow]{body.error}[/yellow]")

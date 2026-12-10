@@ -52,7 +52,7 @@ class Platform:
     def projects(self, organization=None):
         return [PROJECT]
 
-    def deployments(self, project, app):
+    def deployments(self, project, app, **filters):
         return Deployments(targets=[], deployments=self.rows)
 
     def job_logs(self, id, after=0):
@@ -375,7 +375,7 @@ def test_list_marks_a_stale_deployment(platform, monkeypatch):
     monkeypatch.setattr(
         platform,
         "deployments",
-        lambda project, app: Deployments(
+        lambda project, app, **filters: Deployments(
             targets=[{"name": "web", "kind": "docker", "run_by": "jenkins"}],
             deployments=[stuck, row("old", "success", "2026-12-01T10:00:00")],
         ),
@@ -386,3 +386,35 @@ def test_list_marks_a_stale_deployment(platform, monkeypatch):
     assert result.exit_code == 0, result.output
     assert "running (stale)" in result.stdout
     assert "success (stale)" not in result.stdout
+
+
+def test_list_shows_the_summary_and_asks_for_the_latest_few(platform, monkeypatch):
+    asked = {}
+
+    def deployments(project, app, **filters):
+        asked.update(filters)
+
+        return Deployments(
+            targets=[{"name": "web", "kind": "docker", "run_by": "jenkins"}],
+            summary=[
+                {
+                    "target": "web",
+                    "stage": "prod",
+                    "id": "new",
+                    "version": "1.5.0",
+                    "status": "running",
+                    "executor": "jenkins",
+                    "live_version": "1.4.0",
+                }
+            ],
+            deployments=[row("new", "running", "2026-12-02T10:00:00")],
+        )
+
+    monkeypatch.setattr(platform, "deployments", deployments)
+
+    result = run("deployments", "list", "--app", "r1", "--stage", "prod")
+
+    assert result.exit_code == 0, result.output
+    assert asked == {"limit": 10, "stage": "prod", "target": None}
+    assert "prod: 1.5.0  running  live 1.4.0" in result.stdout
+    assert "latest deployments" in result.stdout

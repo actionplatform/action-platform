@@ -320,14 +320,26 @@ def register(mcp: Any, remote: Remote) -> None:
                 description="true asks the observed pipelines (GitHub Actions, Jenkins) for new runs and verifies versions at their destinations first"
             ),
         ] = False,
+        limit: Annotated[
+            int,
+            Field(
+                ge=1,
+                le=200,
+                description="How many of the latest deployments `deployments` lists",
+            ),
+        ] = 10,
+        stage: Annotated[
+            str | None, Field(description="Only the deployments of this scope")
+        ] = None,
+        target: Annotated[
+            str | None, Field(description="Only the deployments of this target")
+        ] = None,
     ) -> schemas.Deployments:
-        """The app's deploy targets — where releases go and who ships them — and what arrived at each, whoever executed it: the platform's worker, a workflow, a Jenkins job or a person. `verified` means the version was found at the destination; `stale` marks a deployment still queued or running past its target's `stale_after` minutes (60 by default), which the observed pipeline most likely finished: read it again with sync=true. The worker reads the observed pipelines again every minute while one of their deployments is queued or running."""
+        """The app's deploy targets — where releases go and who ships them — and what arrived at each, whoever executed it: the platform's worker, a workflow, a Jenkins job or a person. `verified` means the version was found at the destination; `stale` marks a deployment still queued or running past its target's `stale_after` minutes (60 by default), which the observed pipeline most likely finished: read it again with sync=true. The worker reads the observed pipelines again every minute while one of their deployments is queued or running. `summary` holds, per target and scope, its newest deployment and `live_version`, the release that last shipped there; `deployments` the latest `limit` deployments (10 by default), newest first, of `stage` and `target` when named."""
         project, app = app_in_project(remote, id)
+        read = remote.sync_deployments if sync else remote.deployments
 
-        if sync:
-            return remote.sync_deployments(project.id, app.id)
-
-        return remote.deployments(project.id, app.id)
+        return read(project.id, app.id, limit=limit, stage=stage, target=target)
 
     @tool(mcp, operation("deployments", "get"), annotations=READ_ONLY)
     def deployments_get(

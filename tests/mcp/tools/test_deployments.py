@@ -172,3 +172,28 @@ class DeploymentsToolsTest(unittest.TestCase):
                 text = json.dumps([tool.description, tool.input_schema]).lower()
 
                 self.assertNotIn("job", text)
+
+    def test_list_asks_for_a_few_deployments_by_default(self):
+        self.call("deployments_list", {"id": "a1"})
+
+        name, args, kwargs = self.fake.calls[-1]
+
+        self.assertEqual(name, "deployments")
+        self.assertEqual(kwargs, {"limit": 10, "stage": None, "target": None})
+
+    def test_list_passes_its_filters(self):
+        self.call(
+            "deployments_list",
+            {
+                "id": "a1",
+                "sync": False,
+                "limit": 3,
+                "stage": "prod",
+                "target": "lambda",
+            },
+        )
+
+        name, args, kwargs = self.fake.calls[-1]
+
+        self.assertEqual(name, "deployments")
+        self.assertEqual(kwargs, {"limit": 3, "stage": "prod", "target": "lambda"})

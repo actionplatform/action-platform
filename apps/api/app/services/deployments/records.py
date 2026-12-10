@@ -32,6 +32,7 @@ from app.schemas.deployments import (
     Deployments,
     DeploymentsPage,
     RecordDeploymentRequest,
+    ScopeSummary,
     TargetRow,
     Traffic,
 )
@@ -122,29 +123,75 @@ class DeploymentRecords:
         error: str | None = None,
         page: int | None = None,
         per: int = 10,
+        limit: int | None = None,
+        stage: str | None = None,
+        target: str | None = None,
     ) -> Deployments | DeploymentsPage:
-        """The app's targets and its deployments, newest first: the latest `LISTED`, or page `page` of them."""
-        history = DeploymentHistory.of_app(app.id)
+        """The app's targets, the newest deployment of each target and scope, and its deployments newest first, of `stage` and `target` when named: the latest `limit` (at most `LISTED`), or page `page` of them."""
+        history = DeploymentHistory.of_app(app.id, stage, target)
+        latest = min(max(limit or LISTED, 1), LISTED)
         found = paginate(
-            self.db, history if page is not None else history.limit(LISTED), page, per
+            self.db, history if page is not None else history.limit(latest), page, per
         )
         traffic = traffics(self.db, found.items)
         limits = self.limits(app)
         at = now()
         rows = [self.row(r, traffic.get(r.id), limits, at) for r in found.items]
         targets = self.targets(app)
+        summary = self.summary(app, limits, at, stage, target)
 
         if page is None:
-            return Deployments(targets=targets, deployments=rows, error=error)
+            return Deployments(
+                targets=targets, summary=summary, deployments=rows, error=error
+            )
 
         return DeploymentsPage(
             targets=targets,
+            summary=summary,
             deployments=rows,
             error=error,
             total=found.total,
             page=found.page,
             per=found.per,
         )
+
+    def summary(
+        self,
+        app: App,
+        limits: dict[str, int],
+        at: datetime,
+        stage: str | None = None,
+        target: str | None = None,
+    ) -> list[ScopeSummary]:
+        """Per target and scope: its newest deployment and the release that last shipped there."""
+        history = DeploymentHistory(self.db)
+        live = {
+            (r.target, r.stage): r
+            for r in history.latest_per_scope(app.id, stage, target, shipped=True)
+        }
+        found = []
+
+        for row in history.latest_per_scope(app.id, stage, target):
+            shipped = live.get((row.target, row.stage))
+            found.append(
+                ScopeSummary(
+                    target=row.target,
+                    stage=row.stage,
+                    id=row.id,
+                    version=row.version,
+                    status=row.status,
+                    executor=row.executor,
+                    stale=is_stale(row, limits, at),
+                    started_at=row.started_at,
+                    finished_at=row.finished_at,
+                    live_version=shipped.version if shipped else None,
+                    live_at=(shipped.finished_at or shipped.started_at)
+                    if shipped
+                    else None,
+                )
+            )
+
+        return found
 
     def limits(self, app: App) -> dict[str, int]:
         """target name → the minutes its deployments may stay queued or running."""

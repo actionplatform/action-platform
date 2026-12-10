@@ -40,12 +40,13 @@ class Platform:
     def apps(self, organization=None):
         return []
 
-    def deployments(self, project, app):
+    def deployments(self, project, app, **filters):
         self.calls.append(("deployments", project, app))
+        self.filters = filters
 
         return Deployments(targets=[], deployments=[])
 
-    def sync_deployments(self, project, app):
+    def sync_deployments(self, project, app, **filters):
         self.calls.append(("sync", project, app))
 
         return Deployments(targets=[], deployments=[])
@@ -158,6 +159,16 @@ class ContextCommandsTest(TempCase):
         self.assertEqual(
             self.platform.calls,
             [("deployments", "p1", "d1"), ("deployments", "p1", "d1")],
+        )
+
+    def test_bare_deployments_takes_the_list_filters(self):
+        result = self.run_cli(
+            "deployments", "--app", "r1", "--limit", "3", "--stage", "prod"
+        )
+
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(
+            self.platform.filters, {"limit": 3, "stage": "prod", "target": None}
         )
 
     def test_bare_deployments_keeps_the_sync_option(self):

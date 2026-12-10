@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from sqlalchemy import ScalarSelect, Select, or_, select
+from sqlalchemy import ScalarSelect, Select, func, or_, select
 from sqlalchemy.orm import Session as DbSession, aliased
 
 from app.core.db.models import Deployment, Release
@@ -33,13 +33,55 @@ class DeploymentHistory:
         ]
 
     @staticmethod
-    def of_app(app_id: str) -> Select[Deployment]:
-        return (
-            select(Deployment)
-            .where(Deployment.app_id == app_id)
-            .order_by(
-                Deployment.started_at.desc().nullslast(),
-                Deployment.synced_at.desc(),
+    def of_app(
+        app_id: str, stage: str | None = None, target: str | None = None
+    ) -> Select[Deployment]:
+        """The app's deployments newest first, of `stage` and `target` when named."""
+        query = select(Deployment).where(Deployment.app_id == app_id)
+
+        if stage:
+            query = query.where(Deployment.stage == stage)
+
+        if target:
+            query = query.where(Deployment.target == target)
+
+        return query.order_by(
+            Deployment.started_at.desc().nullslast(),
+            Deployment.synced_at.desc(),
+        )
+
+    def latest_per_scope(
+        self,
+        app_id: str,
+        stage: str | None = None,
+        target: str | None = None,
+        shipped: bool = False,
+    ) -> list[Deployment]:
+        """The newest deployment of each target and scope, of `stage` and `target` when named; only the ones that shipped with `shipped`."""
+        query = self.of_app(app_id, stage, target)
+
+        if shipped:
+            query = query.where(Deployment.status.in_(SHIPPED_STATUSES))
+
+        rank = (
+            func.row_number()
+            .over(
+                partition_by=(Deployment.target, Deployment.stage),
+                order_by=(
+                    Deployment.started_at.desc().nullslast(),
+                    Deployment.synced_at.desc(),
+                ),
+            )
+            .label("rank")
+        )
+        ranked = query.add_columns(rank).order_by(None).subquery()
+        newest = aliased(Deployment, ranked)
+
+        return list(
+            self.db.scalars(
+                select(newest)
+                .where(ranked.c.rank == 1)
+                .order_by(newest.target, newest.stage)
             )
         )
 
