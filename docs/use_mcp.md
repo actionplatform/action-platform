@@ -21,6 +21,20 @@ Any client — add to `.mcp.json`:
 { "mcpServers": { "action-platform": { "command": "uvx", "args": ["--from", "action-platform", "action-platform-mcp"] } } }
 ```
 
+## Loading the server
+
+A client reads its MCP configuration when a session starts. A server added to `.mcp.json` or to the client's settings, a plugin installed afterwards and a changed `command` or `env` reach the tools only in a new session: close the client and open it again. Nothing is wrong with the configuration when the tools are missing until then.
+
+Check what the client sees, with the name `claude mcp list` prints:
+
+```bash
+claude mcp get <name>      # scope, command, and whether the client reached the server
+```
+
+`Status: ✓ Connected` means the server started and answered. A failure names the command that did not start; run that command by hand to see why (the plugin repository's README covers the launcher). Inside a session `/mcp` lists the servers and reconnects one that failed.
+
+The server does not send `notifications/tools/list_changed`: it assembles its tools once, when it starts, and never changes them afterwards, so there is nothing to announce. Tools of a plugin installed with `action-platform plugin install` appear after the server restarts, which a new session does.
+
 ## Local vs remote
 
 ```mermaid
