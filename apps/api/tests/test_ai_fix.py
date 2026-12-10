@@ -91,7 +91,7 @@ class AiFixCase(FixCase):
             "action_platform.providers.source.github.SourceGithub",
             open_pr=open_pr,
             open_pull_request_for=lambda self, repo, head, base: None,
-            merged_pull_request_for=lambda self, repo, head, base: None,
+            merged_pull_request_for=lambda self, repo, head, base, sha: None,
         )
         host.start()
         self.addCleanup(host.stop)

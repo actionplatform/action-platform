@@ -420,7 +420,9 @@ class SourceGithub(SourceHost):
 
         return PRRef(number=found[0]["number"], url=found[0]["url"], existing=True)
 
-    def merged_pull_request_for(self, repo: str, head: str, base: str) -> PRRef | None:
+    def merged_pull_request_for(
+        self, repo: str, head: str, base: str, sha: str
+    ) -> PRRef | None:
         if self.token:
             owner = repo.split("/")[0]
             rows = self._rest(
@@ -430,7 +432,7 @@ class SourceGithub(SourceHost):
             found = [
                 {"number": r["number"], "url": r["html_url"]}
                 for r in rows or []
-                if r.get("merged_at")
+                if r.get("merged_at") and r["head"]["sha"] == sha
             ]
         else:
             found = json.loads(
@@ -444,10 +446,11 @@ class SourceGithub(SourceHost):
                     "--state",
                     "merged",
                     "--json",
-                    "number,url",
+                    "number,url,headRefOid",
                 )
                 or "[]"
             )
+            found = [r for r in found if r.get("headRefOid") == sha]
 
         if not found:
             return None

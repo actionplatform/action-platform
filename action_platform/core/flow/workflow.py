@@ -352,7 +352,9 @@ class GitFlow:
         if not isinstance(host, FindsMergedPullRequests):
             return
 
-        merged = host.merged_pull_request_for(host.repo, proposal.head, proposal.base)
+        merged = host.merged_pull_request_for(
+            host.repo, proposal.head, proposal.base, self.repo.head
+        )
 
         if merged is not None:
             raise PullRequestError(
