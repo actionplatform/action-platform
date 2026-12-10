@@ -111,6 +111,7 @@ class OpenPullRequestTest(TempCase):
         git(self.repo, "commit", "-q", "--allow-empty", "-m", "feat(login): form")
         self.calls: list[tuple] = []
         self.found: PRRef | None = None
+        self.merged: PRRef | None = None
         calls = self.calls
         test = self
 
@@ -128,6 +129,10 @@ class OpenPullRequestTest(TempCase):
 
             def update_pull_request(self, repo, number, body):
                 calls.append(("update", repo, number, body))
+
+            def merged_pull_request_for(self, repo, head, base):
+                calls.append(("merged", repo, head, base))
+                return test.merged
 
         host = Host()
         self.patch(
@@ -148,9 +153,21 @@ class OpenPullRequestTest(TempCase):
         self.assertEqual(
             self.calls,
             [
+                ("merged", "acme/x", "feature/7-login", "develop"),
                 ("find", "acme/x", "feature/7-login", "develop"),
                 ("open", "feature/7-login", "develop"),
             ],
+        )
+
+    def test_a_head_that_was_already_merged_is_refused_and_not_pushed(self):
+        self.merged = PRRef(number=10, url="https://example.com/pr/10", existing=True)
+
+        with self.assertRaisesRegex(PullRequestError, "already merged.*#10"):
+            GitFlow(self.repo).open_pr()
+
+        self.assertEqual([c[0] for c in self.calls], ["merged"])
+        self.assertEqual(
+            git(self.repo, "ls-remote", "origin", "refs/heads/feature/7-login"), ""
         )
 
     def test_an_open_pull_request_gets_the_new_commits_and_is_reported(self):
@@ -164,7 +181,13 @@ class OpenPullRequestTest(TempCase):
         self.assertEqual(
             (ref.number, ref.existing, ref.updated, ref.pushed), (1, True, False, 1)
         )
-        self.assertEqual(self.calls, [("find", "acme/x", "feature/7-login", "develop")])
+        self.assertEqual(
+            self.calls,
+            [
+                ("merged", "acme/x", "feature/7-login", "develop"),
+                ("find", "acme/x", "feature/7-login", "develop"),
+            ],
+        )
         self.assertEqual(self.remote_head(), git(self.repo, "rev-parse", "HEAD"))
 
     def test_body_replaces_the_description_of_the_open_pull_request(self):

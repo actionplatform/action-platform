@@ -420,6 +420,40 @@ class SourceGithub(SourceHost):
 
         return PRRef(number=found[0]["number"], url=found[0]["url"], existing=True)
 
+    def merged_pull_request_for(self, repo: str, head: str, base: str) -> PRRef | None:
+        if self.token:
+            owner = repo.split("/")[0]
+            rows = self._rest(
+                "GET",
+                f"/repos/{repo}/pulls?state=closed&head={quote(f'{owner}:{head}', safe='')}&base={quote(base, safe='')}",
+            )
+            found = [
+                {"number": r["number"], "url": r["html_url"]}
+                for r in rows or []
+                if r.get("merged_at")
+            ]
+        else:
+            found = json.loads(
+                self._gh(
+                    "pr",
+                    "list",
+                    "--head",
+                    head,
+                    "--base",
+                    base,
+                    "--state",
+                    "merged",
+                    "--json",
+                    "number,url",
+                )
+                or "[]"
+            )
+
+        if not found:
+            return None
+
+        return PRRef(number=found[0]["number"], url=found[0]["url"], existing=True)
+
     def update_pull_request(self, repo: str, number: int, body: str) -> None:
         if self.token:
             self._rest("PATCH", f"/repos/{repo}/pulls/{number}", {"body": body})

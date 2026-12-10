@@ -137,6 +137,16 @@ class UpdatesPullRequests(Protocol):
 
 
 @runtime_checkable
+class FindsMergedPullRequests(Protocol):
+    """A host that says whether a branch was already merged through a pull (merge) request."""
+
+    def merged_pull_request_for(
+        self, repo: str, head: str, base: str
+    ) -> "PRRef | None":
+        """The latest merged pull request from `head` into `base`; None when there is none."""
+
+
+@runtime_checkable
 class MergesPullRequests(Protocol):
     """A host that reports a pull (merge) request's CI and reviews and merges it."""
 
