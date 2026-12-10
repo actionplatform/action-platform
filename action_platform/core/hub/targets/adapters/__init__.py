@@ -2,10 +2,11 @@
 
 from action_platform.core.hub.targets.adapters.claude import CLAUDE
 from action_platform.core.hub.targets.adapters.codex import CODEX
+from action_platform.core.hub.targets.adapters.cursor import CURSOR
 from action_platform.core.hub.targets.registry import ADAPTERS, register
 
-for adapter in (CLAUDE, CODEX):
+for adapter in (CLAUDE, CODEX, CURSOR):
     if adapter.name not in ADAPTERS:
         register(adapter)
 
-__all__ = ["CLAUDE", "CODEX"]
+__all__ = ["CLAUDE", "CODEX", "CURSOR"]
