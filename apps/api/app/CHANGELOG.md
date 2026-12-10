@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.97.1 — 2026-12-10
+
+### Bug Fixes
+- **api:** move the platform clone to the pushed branch (#1891) (#1894)
+
 ## v0.97.0 — 2026-12-10
 
 ### Features
