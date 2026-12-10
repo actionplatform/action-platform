@@ -8,6 +8,7 @@ import typer
 from rich.console import Console
 from rich.markup import escape
 
+from action_platform.cli.apply import DRY_RUN, confirmed
 from action_platform.cli.commands import deploy as deploy_cmd
 from action_platform.core.exception import ActionPlatformError
 from action_platform.remote.client import Remote
@@ -203,8 +204,10 @@ def remove(
     yes: bool = deploy_cmd.YES,
     app_: str | None = APP,
     project: str | None = PROJECT,
+    dry_run: bool = DRY_RUN,
 ) -> None:
     """Delete an entry; there is no history to bring it back. A dry run unless --yes. Needs app.configure and the maintainer role or higher."""
+    yes = confirmed(yes, dry_run)
     remote, project_id, app_id, org = _owner(app_, project)
     found = remote.context_entry(project_id, entry, app_id, org)
 

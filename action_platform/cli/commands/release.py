@@ -9,6 +9,7 @@ from rich.console import Console
 from rich.markup import escape
 
 from action_platform.bootstrap import project
+from action_platform.cli.apply import DRY_RUN, YES, confirmed
 from action_platform.cli.commands.deploy import queued
 from action_platform.core.exception import ActionPlatformError
 from action_platform.remote.link import Link, linked
@@ -43,16 +44,13 @@ def run(
 
 def create(
     level: str = LEVEL,
-    yes: bool = typer.Option(
-        False,
-        "--yes",
-        "-y",
-        help="Do it; without it, only a dry run shows what would happen",
-    ),
+    yes: bool = YES,
     rc: bool | None = RC,
     component: str | None = COMPONENT,
+    dry_run: bool = DRY_RUN,
 ) -> None:
     """Bump version, generate changelog, tag, and publish a release. A dry run unless --yes. Off main/master it cuts an rc. On main, master or develop the bump lands through a release/X.Y.Z pull request merged once its checks pass, and the merge commit is tagged. On a project linked to the platform you are logged in to, the platform cuts it from this branch, with its approval policies."""
+    yes = confirmed(yes, dry_run)
     cut(level, not yes, rc, component)
 
     if not yes:
