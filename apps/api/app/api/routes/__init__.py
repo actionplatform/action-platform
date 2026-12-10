@@ -67,6 +67,7 @@ from app.api.routes.projects import (
 )
 from app.modules.context.api import entries_routes as context_routes
 from app.modules.governance.api import approvals_routes, freezes_routes
+from app.modules.hub.api import items_routes as hub_routes
 
 routers = [
     sessions,
@@ -118,6 +119,7 @@ routers = [
     protection,
     freezes_routes,
     approvals_routes,
+    hub_routes,
     security,
     plugins,
     plugin_checks,

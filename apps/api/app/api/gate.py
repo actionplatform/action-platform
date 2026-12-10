@@ -18,6 +18,8 @@ WEBHOOK = re.compile(r"^webhooks/[A-Za-z0-9_-]{1,64}$")
 PREFIX = "/api/v1/"
 DEPRECATION = [(b"deprecation", b"true")]
 MAX_BODY = 2 * 1024 * 1024
+UPLOADS = re.compile(r"^hub/items/[^/]+/versions$")
+MAX_UPLOAD = 8 * 1024 * 1024
 
 
 class AccessGate:
@@ -44,16 +46,17 @@ class AccessGate:
 
             return
 
+        path = scope["path"][len(PREFIX) :].strip("/")
+        method = scope["method"]
+
         try:
-            body = await self._read(receive)
+            body = await self._read(receive, self._limit(method, path))
         except Refused as e:
             await self._json(send, e.status, {"detail": e.detail})
 
             return
 
         headers = {k.decode().lower(): v.decode() for k, v in scope["headers"]}
-        path = scope["path"][len(PREFIX) :].strip("/")
-        method = scope["method"]
 
         if method == "POST" and WEBHOOK.match(path):
             await self.app(scope, self._replay(body, receive), send)
@@ -142,8 +145,13 @@ class AccessGate:
             scope["state"]["allowed_registry_ids"] = plan.allowed_registry_ids
 
     @staticmethod
-    async def _read(receive: Receive) -> bytes:
-        """The body, up to `MAX_BODY` — every call the gate accepts is a small JSON document."""
+    def _limit(method: str, path: str) -> int:
+        """`MAX_UPLOAD` for a hub version upload, whose JSON carries the package in base64; `MAX_BODY` for every other call."""
+        return MAX_UPLOAD if method == "POST" and UPLOADS.match(path) else MAX_BODY
+
+    @staticmethod
+    async def _read(receive: Receive, limit: int = MAX_BODY) -> bytes:
+        """The body, up to `limit` — every call the gate accepts is a small JSON document."""
         chunks = []
         size = 0
 
@@ -152,9 +160,9 @@ class AccessGate:
             chunk = message.get("body", b"")
             size += len(chunk)
 
-            if size > MAX_BODY:
+            if size > limit:
                 raise Refused(
-                    413, f"request body larger than {MAX_BODY // (1024 * 1024)} MB"
+                    413, f"request body larger than {limit // (1024 * 1024)} MB"
                 )
 
             chunks.append(chunk)
