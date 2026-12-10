@@ -10,6 +10,7 @@ from pathlib import Path
 
 from action_platform.abc.source_host import (
     FindsMergedPullRequests,
+    SourceHost,
     UpdatesPullRequests,
 )
 from action_platform.core import extensions
@@ -347,7 +348,7 @@ class GitFlow:
 
         return ref
 
-    def _refuse_merged(self, host: object, proposal: Proposal) -> None:
+    def _refuse_merged(self, host: SourceHost, proposal: Proposal) -> None:
         if not isinstance(host, FindsMergedPullRequests):
             return
 
