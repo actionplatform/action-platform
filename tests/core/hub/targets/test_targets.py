@@ -49,6 +49,9 @@ class RegistryTest(unittest.TestCase):
     def test_claude_is_registered(self):
         self.assertIn("claude", targets.names())
 
+    def test_codex_is_registered(self):
+        self.assertIn("codex", targets.names())
+
     def test_unknown_target_is_rejected(self):
         with self.assertRaises(ActionPlatformError):
             targets.get("nope")
