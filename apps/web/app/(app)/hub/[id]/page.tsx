@@ -7,7 +7,7 @@ import type { HubItemDetail } from "@/lib/api/hub";
 import { isAdmin } from "@/lib/permissions";
 import { requireOrg } from "@/lib/session";
 import { v1 } from "@/lib/v1";
-import { HubErrorState, HubItemView } from "@/features/hub";
+import { HubErrorState, HubItemView, PublishVersionButton } from "@/features/hub";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +37,7 @@ export default async function HubItemPage({ params }: { params: Promise<{ id: st
       <Link href="/hub" className="mb-3 inline-flex items-center gap-1 text-[13px] text-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground">
         <ChevronLeft aria-hidden className="size-4" strokeWidth={1.75} />Registry
       </Link>
-      <HubItemView item={item} canYank={isAdmin(session.role)} />
+      <HubItemView item={item} canYank={isAdmin(session.role)} actions={<PublishVersionButton item={{ id: item.id, name: item.name }} />} />
     </>
   );
 }

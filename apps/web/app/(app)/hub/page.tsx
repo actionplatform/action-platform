@@ -1,5 +1,5 @@
 import { PageHeader } from "@/components/layout/page";
-import { HubCatalog, HubErrorState } from "@/features/hub";
+import { HubActions, HubCatalog, HubErrorState } from "@/features/hub";
 import type { HubItemRow } from "@/lib/api/hub";
 import { requireOrg } from "@/lib/session";
 import { v1 } from "@/lib/v1";
@@ -24,5 +24,5 @@ export default async function HubPage() {
     );
   }
 
-  return <HubCatalog items={items} />;
+  return <HubCatalog items={items} actions={<HubActions />} />;
 }
