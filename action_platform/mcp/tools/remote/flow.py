@@ -44,7 +44,12 @@ def register(mcp: Any, remote: Remote) -> None:
         aliases=("app_commits",),
         annotations=READ_ONLY,
     )
-    def app_commits(id: AppId, limit: int = 20) -> list[schemas.Commit]:
+    def app_commits(
+        id: AppId,
+        limit: Annotated[
+            int, Field(description="How many commits, newest first; default 20")
+        ] = 20,
+    ) -> list[schemas.Commit]:
         """Recent commits: sha, subject, author, date."""
         return remote.commits(id, limit)
 
@@ -60,7 +65,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(mcp, operation("apps", "tags"), aliases=("app_tags",), annotations=READ_ONLY)
     def app_tags(id: AppId) -> list[str]:
-        """Tags, newest first."""
+        """The app's git tags, newest first; releases_list shows which are releases."""
         return remote.tags(id)
 
     @tool(mcp, operation("releases", "list"), annotations=READ_ONLY)
@@ -142,7 +147,10 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ],
         code: Annotated[str, Field(description="Issue or ticket code: 42, PROJ-123")],
-        slug: str | None = None,
+        slug: Annotated[
+            str | None,
+            Field(description="Two or three words for the branch name; normalized"),
+        ] = None,
     ) -> schemas.BranchStarted:
         """Start a git-flow branch on the app: right base, create <kind>/<code>[-slug], push it; the app is then checked out on it."""
         return remote.start_branch(id, kind, code, slug, True)
@@ -153,7 +161,12 @@ def register(mcp: Any, remote: Remote) -> None:
         aliases=("checkout_branch",),
         annotations=REACHES_OUT,
     )
-    def checkout_branch(id: AppId, branch: str) -> schemas.CheckedOut:
+    def checkout_branch(
+        id: AppId,
+        branch: Annotated[
+            str, Field(description="The remote branch to check the app out on")
+        ],
+    ) -> schemas.CheckedOut:
         """Check the app out on another branch of its remote. Refuses while there are uncommitted changes."""
         return remote.checkout(id, branch)
 
@@ -164,7 +177,15 @@ def register(mcp: Any, remote: Remote) -> None:
         annotations=READ_ONLY,
     )
     def propose_pull_request(
-        id: AppId, base: str | None = None, title: str | None = None
+        id: AppId,
+        base: Annotated[
+            str | None,
+            Field(description="Target branch; default from the git-flow rules"),
+        ] = None,
+        title: Annotated[
+            str | None,
+            Field(description="Pull request title; default from the commits"),
+        ] = None,
     ) -> schemas.PullRequestPlan:
         """Compute the pull request for the clone's current branch: target, title, body, commits. Nothing is opened."""
         return remote.propose_pr(id, base, title)
@@ -177,10 +198,15 @@ def register(mcp: Any, remote: Remote) -> None:
     )
     def open_pull_request(
         id: AppId,
-        base: str | None = None,
-        title: str | None = None,
-        body: str | None = None,
-        draft: bool = False,
+        base: Annotated[
+            str | None,
+            Field(description="Target branch; default from the git-flow rules"),
+        ] = None,
+        title: Annotated[str | None, Field(description="Pull request title")] = None,
+        body: Annotated[
+            str | None, Field(description="Pull request body in Markdown")
+        ] = None,
+        draft: Annotated[bool, Field(description="Open it as a draft")] = False,
     ) -> schemas.PullRequestOpened:
         """Open the pull request on the code host with the platform's credentials. Confirm with the user first."""
         return remote.open_pr(id, base, title, body, draft)
@@ -260,8 +286,8 @@ def register(mcp: Any, remote: Remote) -> None:
     )
     def create_issue(
         id: AppId,
-        title: str,
-        body: str = "",
+        title: Annotated[str, Field(description="Issue title")],
+        body: Annotated[str, Field(description="Issue body in Markdown")] = "",
         labels: Annotated[
             list[str] | None, Field(description="Labels the repository already has")
         ] = None,
@@ -287,14 +313,18 @@ def register(mcp: Any, remote: Remote) -> None:
                 description="Also open the pull request, or update the one already open for the branch"
             ),
         ] = False,
-        title: str | None = None,
+        title: Annotated[
+            str | None, Field(description="Pull request title when one is opened")
+        ] = None,
         body: Annotated[
             str | None,
             Field(
                 description="Pull request description; on an open pull request it replaces the current one"
             ),
         ] = None,
-        draft: bool = False,
+        draft: Annotated[
+            bool, Field(description="Open the pull request as a draft")
+        ] = False,
     ) -> schemas.BranchPushed | schemas.Pending:
         """Push the local checkout's current branch through the platform: for commits made on this machine, such as a regenerated lockfile.
 

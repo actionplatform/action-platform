@@ -112,7 +112,7 @@ def register(mcp: Any, remote: Remote) -> None:
         annotations=REACHES_OUT,
     )
     def create_project(
-        name: str,
+        name: Annotated[str, Field(description="Project name")],
         description: Annotated[str, Field(description="Optional description")] = "",
         team_id: Annotated[
             str | None,
@@ -134,7 +134,7 @@ def register(mcp: Any, remote: Remote) -> None:
         annotations=REACHES_OUT,
     )
     def create_team(
-        name: str,
+        name: Annotated[str, Field(description="Team name")],
         description: Annotated[str, Field(description="Optional description")] = "",
         organization: OrgId = None,
     ) -> schemas.Created:

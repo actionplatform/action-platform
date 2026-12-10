@@ -171,14 +171,17 @@ def register(mcp: Any) -> None:
         base: Annotated[
             str | None, Field(description="Target branch; default from git-flow")
         ] = None,
-        title: str | None = None,
+        title: Annotated[
+            str | None,
+            Field(description="Pull request title; default from the commits"),
+        ] = None,
         body: Annotated[
             str | None,
             Field(
                 description="Description; on a pull request already open for the branch it replaces the current one, left out it keeps it"
             ),
         ] = None,
-        draft: bool = False,
+        draft: Annotated[bool, Field(description="Open it as a draft")] = False,
     ) -> schemas.LocalPullRequestOpened:
         """Open the pull request on the source host after the git-flow audit, pushing the branch's new commits first (never forced).
 

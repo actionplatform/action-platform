@@ -55,8 +55,14 @@ def register(mcp: Any, remote: Remote) -> None:
     def scopes_update(
         id: AppId,
         name: ScopeName,
-        criticality: Criticality | None = None,
-        kind: ScopeKind | None = None,
+        criticality: Annotated[
+            Criticality | None,
+            Field(description="New criticality: test, low, medium, high or critical"),
+        ] = None,
+        kind: Annotated[
+            ScopeKind | None,
+            Field(description="New kind: web, job, worker, static or library"),
+        ] = None,
     ) -> schemas.Scopes | schemas.ApprovalHeld:
         """Change a scope's criticality or kind; what is not given stays. Changing the criticality needs project.manage, the kind alone app.release. Raising the criticality narrows what the scope takes (medium and above refuse candidates). Show the change and ask first. When the approval policy holds it, nothing changes yet: the answer is `approval` and `message` (waiting for approval: <id>), and it happens once the people the policy names approve it (deployments_approvals, deployments_decide)."""
         project, app = app_in_project(remote, id)
@@ -307,7 +313,13 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp, operation("apps", "diagnose"), aliases=("diagnose",), annotations=READ_ONLY
     )
-    def diagnose(id: AppId, stage: str | None = None) -> list[schemas.Diagnosis]:
+    def diagnose(
+        id: AppId,
+        stage: Annotated[
+            str | None,
+            Field(description="The deploy scope to check; default follows the branch"),
+        ] = None,
+    ) -> list[schemas.Diagnosis]:
         """Health, status and URL of what is deployed."""
         return remote.diagnose(id, stage)
 
@@ -450,7 +462,9 @@ def register(mcp: Any, remote: Remote) -> None:
         version: Annotated[
             str, Field(description="The release that was shipped: 1.4.0 or v1.4.0")
         ],
-        stage: str | None = None,
+        stage: Annotated[
+            str | None, Field(description="The deploy scope the release reached")
+        ] = None,
         url: Annotated[
             str | None, Field(description="Where it can be seen, if anywhere")
         ] = None,

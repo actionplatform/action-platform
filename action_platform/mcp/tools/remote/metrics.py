@@ -100,8 +100,10 @@ def register(mcp: Any, remote: Remote) -> None:
             Field(description="window, compared with the same span before"),
         ] = "30d",
         project: PROJECT = None,
-        page: PAGE = 1,
-        per_page: PER_PAGE = 25,
+        page: Annotated[PAGE, Field(description="Page of the section's table")] = 1,
+        per_page: Annotated[
+            PER_PAGE, Field(description="Rows per page, up to 100")
+        ] = 25,
         organization: OrgId = None,
     ) -> schemas.Insights:
         """The management dashboard over the projects the caller sees (owner/admin: every project; members: their teams' projects), for the last the last `since` against the same span before. Durations are seconds, rates 0-1. The section's table is paginated: overview.projects, delivery.ci, risk.vulnerabilities. Package, version and advisory id are null for a viewer of the project; risk.by_team (governance per team) only for owner/admin. `collecting` names the figures read from pull request reviews (lead_time, stages, reviewed) that have no data yet, with `collecting_since`. No figure is per person."""

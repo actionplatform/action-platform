@@ -79,8 +79,15 @@ def register(mcp: Any) -> None:
             str, Field(description=described("project type", matrix.types()))
         ],
         name: Annotated[str, Field(description="Human name; the slug is derived.")],
-        stack: str | None = None,
-        template: str | None = None,
+        stack: Annotated[
+            str | None,
+            Field(
+                description="Stack of the template, such as python or node; list_matrix shows them"
+            ),
+        ] = None,
+        template: Annotated[
+            str | None, Field(description="Template of the stack; omit for the default")
+        ] = None,
         ci: Annotated[
             str, Field(description="github, gitlab, jenkins or bitbucket")
         ] = "github",
