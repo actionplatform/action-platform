@@ -11,7 +11,7 @@ def load(kind, case):
     root = FIXTURES / kind / case
 
     return {
-        path.relative_to(root).as_posix(): path.read_bytes()
+        path.relative_to(root).as_posix(): path.read_bytes().replace(b"\r\n", b"\n")
         for path in sorted(root.rglob("*"))
         if path.is_file()
     }
