@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.80.0 — 2026-12-10
+
+### Features
+- **mcp:** remote prompts for access, members, security, held changes, ci and delivery (#1833) (#1846)
+
+### Bug Fixes
+- **api:** big ci_run.duration_ms and a post-push sync that cannot fail the job (#1850)
+
+### Docs
+- **mcp:** permissions, roles, workflows and troubleshooting in use_mcp (#1832) (#1848)
+- **mcp:** describe every tool argument and keep it that way (#1831) (#1847)
+
 ## v0.79.0 — 2026-12-10
 
 ### Features
