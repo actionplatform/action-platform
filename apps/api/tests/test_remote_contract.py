@@ -55,6 +55,8 @@ SHARED = {
     "CiRuns": "CiRuns",
     "CiStarted": "CiStarted",
     "Commit": "Commit",
+    "ContextEntries": "Entries",
+    "ContextEntry": "EntryView",
     "ConnectionResult": "ConnectionResult",
     "Deployments": "Deployments",
     "DeploymentRow": "DeploymentRow",

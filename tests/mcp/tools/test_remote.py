@@ -1736,6 +1736,14 @@ CONCERNS = {
     "metrics": {"metrics_delivery", "insights", "metrics_query"},
     "observe": {"logs_query", "logs_tail", "traces_list", "alerts_list"},
     "freezes": {"list_freezes", "deployments_freezes"},
+    "notes": {
+        "context_list",
+        "context_search",
+        "context_get",
+        "context_add",
+        "context_edit",
+        "context_remove",
+    },
     "approvals": {
         "list_approvals",
         "deployments_approvals",
