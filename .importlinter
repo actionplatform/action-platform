@@ -173,6 +173,7 @@ modules =
     app.modules.*
 ignore_imports =
     app.modules.** -> app.modules.*
+    app.modules.*.api.** -> app.api.**
 unmatched_ignore_imports_alerting = none
 
 [importlinter:contract:modules-internals]
@@ -219,7 +220,7 @@ type = layers
 containers =
     app.modules.*
 layers =
-    api | jobs
+    api | (jobs)
     services
     repositories
     schemas

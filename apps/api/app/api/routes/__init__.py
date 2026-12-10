@@ -65,6 +65,7 @@ from app.api.routes.projects import (
     runtime as project_runtime,
     scopes as project_scopes,
 )
+from app.modules.context.api import entries_routes as context_routes
 from app.modules.governance.api import approvals_routes, freezes_routes
 
 routers = [
@@ -105,6 +106,7 @@ routers = [
     project_adoption,
     project_ai_fix,
     project_back_merge,
+    context_routes,
     organization_import,
     apps,
     releases,
