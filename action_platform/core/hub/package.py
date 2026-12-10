@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import shutil
 import zipfile
 from pathlib import Path
 
@@ -114,3 +115,26 @@ def write(files: dict[str, bytes], destination: Path) -> list[Path]:
         written.append(target)
 
     return written
+
+
+def install(files: dict[str, bytes], destination: Path, force: bool = False) -> None:
+    """Put `files` at `destination` through a sibling staging folder, so a failure leaves nothing half written; `force` replaces what is there."""
+    root = Path(destination)
+
+    if root.exists() and not force:
+        raise ActionPlatformError(f"{root} already exists: pass --force to replace it")
+
+    staging = root.with_name(f".{root.name}.hub-staging")
+
+    if staging.exists():
+        shutil.rmtree(staging)
+
+    try:
+        write(files, staging)
+
+        if root.exists():
+            shutil.rmtree(root)
+
+        staging.rename(root)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)

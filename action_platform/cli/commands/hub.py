@@ -14,9 +14,16 @@ from action_platform.core.exception import ActionPlatformError
 from action_platform.core.hub import package as packages, targets
 from action_platform.core.hub.lint import DEFAULT_MINIMUM, Report, Severity, lint
 from action_platform.core.hub.lint.context import MANIFESTS, Context
+from action_platform.core.hub.targets import Scope
 from action_platform.core.release.versioning import Version
+from action_platform.plugins.installer import PipInstaller
 from action_platform.remote.client import Remote
-from action_platform.remote.schemas import HubItem, HubItemDetail
+from action_platform.remote.schemas import (
+    HubDownload,
+    HubInstallPlan,
+    HubItem,
+    HubItemDetail,
+)
 
 console = Console()
 
@@ -341,3 +348,161 @@ def info(
             f"sha256 {row.sha256}{status}",
             soft_wrap=True,
         )
+
+
+def _verified(download: HubDownload, plan: HubInstallPlan) -> dict[str, bytes]:
+    """The files of a download whose sha256 is the one the platform planned and the one it sent; anything else is refused."""
+    actual = packages.sha256(download.content)
+
+    if actual != plan.sha256 or (download.sha256 and download.sha256 != actual):
+        raise ActionPlatformError(
+            f"sha256 mismatch for {plan.slug} {plan.version}: planned {plan.sha256}, "
+            f"received {actual}; nothing was written"
+        )
+
+    return packages.unpack(download.content)
+
+
+def _destination(plan: HubInstallPlan, scope: Scope, path: Path | None) -> Path | None:
+    """Where the item lands: `path` when given; a skill's target folder; a plugin goes through pip, so nowhere."""
+    if path is not None:
+        return path
+
+    if plan.kind == "skill":
+        return targets.get(plan.target).install_path(scope, plan.slug, Path.cwd())
+
+    if plan.kind == "asset":
+        raise ActionPlatformError("an asset installs where you say: pass --path")
+
+    return None
+
+
+def _plugin_spec(manifest: dict) -> str:
+    pypi = manifest.get("pypi")
+    version = manifest.get("version")
+
+    if not isinstance(pypi, str) or not pypi:
+        raise ActionPlatformError("the plugin manifest names no PyPI package")
+
+    return f"{pypi}=={version}" if isinstance(version, str) and version else pypi
+
+
+@app.command("install")
+def install(
+    item: str = typer.Argument(..., help="An item id or slug"),
+    version: str | None = typer.Option(
+        None, "--version", help="Default: the newest not yanked"
+    ),
+    target: str | None = typer.Option(
+        None,
+        "--target",
+        "-t",
+        help="The tool a skill installs for; default: claude (local for a plugin or asset)",
+    ),
+    scope: Scope = typer.Option(
+        Scope.USER, "--scope", help="user: your home folder; project: this checkout"
+    ),
+    path: Path | None = typer.Option(
+        None,
+        "--path",
+        help="Install here instead of the target's folder; an asset needs it",
+    ),
+    force: bool = typer.Option(
+        False, "--force", help="Replace a folder that is already there"
+    ),
+    yes: bool = YES,
+    dry_run: bool = DRY_RUN,
+) -> None:
+    """Install an item: a skill into its target's folder, a plugin through pip, an asset into --path. A dry run prints the plan and writes nothing."""
+    go = confirmed(yes, dry_run)
+    remote = _remote()
+    row = _item(remote, item)
+    chosen = target or ("claude" if row.kind == "skill" else "local")
+    plan = remote.hub_preview_install(row.id, chosen, version)
+    destination = _destination(plan, scope, path)
+    manifest = {}
+
+    if row.kind == "plugin":
+        manifest = next(
+            (
+                v.manifest
+                for v in remote.hub_item(row.id).versions
+                if v.version == plan.version
+            ),
+            {},
+        )
+
+    console.print(
+        f"install [bold]{escape(plan.slug)}[/bold] {escape(plan.version)} ({plan.kind}, "
+        f"{plan.size} bytes, sha256 {plan.sha256[:12]}) for {escape(plan.target)}"
+    )
+
+    if destination is not None:
+        replaced = " (replaces what is there)" if destination.exists() and force else ""
+        console.print(f"  to {escape(str(destination))}{replaced}")
+
+        if destination.exists() and not force:
+            console.print(
+                "  [yellow]already exists: pass --force to replace it[/yellow]"
+            )
+    else:
+        console.print(f"  pip install {escape(_plugin_spec(manifest))}")
+
+    for name in plan.files:
+        console.print(f"  {escape(name)}")
+
+    if not go:
+        console.print("dry run: nothing was written; pass --yes to install")
+
+        return
+
+    files = _verified(remote.hub_download(row.id, plan.version), plan)
+
+    if plan.kind == "plugin":
+        PipInstaller().install(_plugin_spec(_manifest("plugin", files)))
+    elif destination is not None:
+        rendered = targets.render(plan.target, files) if plan.kind == "skill" else files
+        packages.install(rendered, destination, force)
+
+    remote.hub_install(row.id, plan.target, plan.version)
+    console.print(
+        f"[green]ok[/green] {escape(plan.slug)} {escape(plan.version)} installed"
+    )
+
+
+@app.command("export")
+def export(
+    item: str = typer.Argument(..., help="An item id or slug"),
+    target: str = typer.Option(..., "--target", "-t", help="The target to render for"),
+    version: str | None = typer.Option(
+        None, "--version", help="Default: the newest not yanked"
+    ),
+    out: Path | None = typer.Option(
+        None, "--out", help="A folder, or a .zip file; default: ./<slug>-<target>"
+    ),
+    force: bool = typer.Option(False, "--force", help="Replace what is at --out"),
+) -> None:
+    """Render a skill for a target and write the result to --out, for targets with no folder to install into. It records no install."""
+    remote = _remote()
+    row = _item(remote, item)
+
+    if row.kind != "skill":
+        raise ActionPlatformError("only a skill is rendered for a target")
+
+    plan = remote.hub_preview_install(row.id, target, version)
+    files = _verified(remote.hub_download(row.id, plan.version), plan)
+    rendered = targets.render(target, files)
+    destination = out or Path(f"{plan.slug}-{target}")
+
+    if destination.suffix == ".zip":
+        if destination.exists() and not force:
+            raise ActionPlatformError(f"{destination} already exists: pass --force")
+
+        destination.write_bytes(packages.pack(rendered))
+    else:
+        packages.install(rendered, destination, force)
+
+    console.print(
+        f"[green]ok[/green] {escape(plan.slug)} {escape(plan.version)} for "
+        f"{escape(target)} written to {escape(str(destination))}"
+    )
