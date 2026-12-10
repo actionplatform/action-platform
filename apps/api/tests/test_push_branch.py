@@ -7,6 +7,7 @@ import unittest
 from unittest import mock
 
 from action_platform.core.context import PRRef
+from action_platform.core.exception import ActionPlatformError
 from action_platform.core.flow.local.repository import Repository
 from action_platform.testing.fixtures import git
 from app.services.jobs.kinds import Kind
@@ -68,6 +69,13 @@ class PushBranchTest(GateCase):
     def job(self, id: str) -> dict:
         return self.client.get(f"/api/v1/jobs/{id}", headers=self.h()).json()
 
+    def app_branch(self) -> str:
+        from app.repositories.workspace.source import get_registry
+
+        entry = get_registry().get(self.registry_id)
+
+        return entry.branch or entry.default_branch
+
     def origin_has(self, branch: str) -> str:
         return git(self.repo, "branch", "--list", branch)
 
@@ -89,6 +97,42 @@ class PushBranchTest(GateCase):
             git(self.repo, "rev-parse", "bugfix/9-lockfile"),
             git(self.local, "rev-parse", "HEAD"),
         )
+
+    def test_the_clone_follows_the_pushed_branch(self):
+        self.assertEqual(self.app_branch(), "main")
+
+        job = self.push(
+            {"branch": "bugfix/9-lockfile", "bundle": self.bundle()}
+        ).json()["job"]
+        self.run_jobs()
+
+        self.assertEqual(self.job(job)["status"], "done")
+        self.assertEqual(self.app_branch(), "bugfix/9-lockfile")
+
+    def test_a_refused_push_leaves_the_clone_where_it_was(self):
+        git(self.local, "commit", "-q", "--allow-empty", "-m", "wip")
+        job = self.push(
+            {"branch": "bugfix/9-lockfile", "bundle": self.bundle()}
+        ).json()["job"]
+        self.run_jobs()
+
+        self.assertEqual(self.job(job)["status"], "failed")
+        self.assertEqual(self.app_branch(), "main")
+
+    def test_the_clone_goes_back_when_it_cannot_be_moved(self):
+        with mock.patch(
+            "app.services.activity.push.SnapshotService.take",
+            side_effect=ActionPlatformError("clone broke"),
+        ):
+            job = self.push(
+                {"branch": "bugfix/9-lockfile", "bundle": self.bundle()}
+            ).json()["job"]
+            self.run_jobs()
+
+        done = self.job(job)
+
+        self.assertEqual(done["status"], "failed", done)
+        self.assertEqual(self.app_branch(), "main")
 
     def test_a_commit_that_breaks_git_flow_is_refused_on_the_platform(self):
         git(self.local, "commit", "-q", "--allow-empty", "-m", "wip")
