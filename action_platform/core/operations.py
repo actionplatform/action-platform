@@ -225,6 +225,7 @@ SPEC: dict[str, dict[str, str]] = {
         "list": READS,
         "prompt": READS,
     },
+    "hub": {"search": READS, "publish": WRITES, "install": WRITES},
     "logs": {"query": READS, "tail": READS},
     "metrics": {"query": READS, "delivery": READS},
     "traces": {"list": READS, "get": READS},

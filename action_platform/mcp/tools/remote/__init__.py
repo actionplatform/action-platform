@@ -20,6 +20,7 @@ from action_platform.mcp.tools.remote import (
     flow,
     freezes,
     github,
+    hub,
     jobs,
     matrix,
     metrics,
@@ -53,6 +54,7 @@ MODULES = (
     matrix,
     access,
     github,
+    hub,
 )
 
 INTERNAL = (jobs, connections)
