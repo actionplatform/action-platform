@@ -113,10 +113,10 @@ an app, deployments_record for what it shipped."""
 PROFILES_INSTRUCTIONS = """
 
 This server acts on more than one platform, one per profile: {names}. Every
-tool takes `profile`; without it the tool acts on {default}. whoami lists
-each profile with its server and whether it is logged in. A profile that is
-not logged in refuses with the command that logs it in; never retry the call
-on another profile."""
+tool that reaches a platform takes `profile`; without it the tool acts on
+{default}. whoami lists each profile with its server and whether it is
+logged in. A profile that is not logged in refuses with the command that
+logs it in; never retry the call on another profile."""
 
 
 def build(

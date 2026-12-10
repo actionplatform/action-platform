@@ -143,6 +143,19 @@ class ProfilesTest(TempCase):
         )
         self.assertNotIn("token", json.dumps(answer))
 
+    def test_whoami_on_a_profile_not_logged_in_still_lists_the_profiles(self):
+        mcp = server.build(profiles=["absent", "cloud"])
+
+        with self.assertRaises(ToolError) as caught:
+            self.call(mcp, "whoami")
+
+        message = str(caught.exception)
+
+        self.assertIn("action-platform --profile absent login", message)
+        self.assertIn(f"cloud ({CLOUD})", message)
+        self.assertIn("absent (not logged in)", message)
+        self.assertNotIn("token", message)
+
 
 @unittest.skipUnless(HAS_MCP, "mcp is not installed")
 class ProfileArgsTest(TempCase):

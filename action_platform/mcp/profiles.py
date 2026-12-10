@@ -70,6 +70,12 @@ class Profiles:
 
         return Remote(creds.server, creds.token)
 
+    def summary(self) -> str:
+        return ", ".join(
+            f"{r.name} ({r.server if r.logged_in else 'not logged in'})"
+            for r in self.rows()
+        )
+
     def rows(self) -> list[ProfileRow]:
         rows = []
 
@@ -151,6 +157,11 @@ class ProfiledServer:
 
             try:
                 result = fn(*args, **kwargs)
+            except ToolError as e:
+                if not whoami:
+                    raise
+
+                raise ToolError(f"{e}; profiles: {self.profiles.summary()}") from e
             finally:
                 ACTIVE.reset(token)
 
