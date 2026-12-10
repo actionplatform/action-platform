@@ -16,7 +16,17 @@ describe("toView", () => {
     expect(view.version).toBeNull();
   });
 
-  it("reads a declared project type as installed", () => {
-    expect(toView(input(detail({ name: "front", type: "web" }))).installed).toBe(true);
+  it("reads a platform.toml without a type as installed", () => {
+    const view = toView({ ...input(detail({ name: "front", type: null })), manifest: "name = \"front\"\n" });
+    expect(view.installed).toBe(true);
+    expect(view.type).toBeNull();
+  });
+
+  it("reads a manifest with a declared type as installed", () => {
+    expect(toView({ ...input(detail({ name: "front", type: "web" })), manifest: "type = \"web\"\n" }).installed).toBe(true);
+  });
+
+  it("does not read a declared type alone as a manifest", () => {
+    expect(toView(input(detail({ name: "front", type: "web" }))).installed).toBe(false);
   });
 });
