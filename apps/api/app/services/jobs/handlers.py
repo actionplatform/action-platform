@@ -535,7 +535,7 @@ class JobHandlers:
             if ctx.app is not None:
                 SyncSweep(self.database, JobQueue(self.database)).changed(ctx.app.id)
 
-        self.import_activity(payload)
+        self._import_after(payload)
 
         return result
 
@@ -544,7 +544,10 @@ class JobHandlers:
         result = PushService(self.registry, self.configs).push(
             ctx.registry_id, PushBranchRequest(**ctx.body)
         )
-        self.import_activity(payload)
+        warning = self._import_after(payload)
+
+        if warning:
+            result = {**result, "warnings": [warning]}
 
         return result
 
@@ -780,7 +783,7 @@ class JobHandlers:
                 payload.get("user_id"),
             )
 
-        self.import_activity(payload)
+        self._import_after(payload)
 
         return result
 
@@ -1526,6 +1529,19 @@ class JobHandlers:
         )
 
         return errors
+
+    def _import_after(self, payload: dict[str, Any]) -> str | None:
+        """The activity import that follows work already done on the code host; its failure is logged and returned, never raised."""
+        try:
+            errors = self.import_activity(payload)
+        except Exception as e:
+            log.exception("activity import after the job failed")
+
+            return f"activity import failed: {e}"
+
+        failed = [f"{k}: {v}" for k, v in errors.items() if v]
+
+        return f"activity import incomplete ({'; '.join(failed)})" if failed else None
 
     def _url_of(self, registry_id: str) -> str:
         try:
