@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.77.0 — 2026-12-10
+
+### Features
+- **ci:** strip console annotations, cap the window and tail pipelines logs (#1804) (#1808)
+- read and change context entries from the CLI and MCP (#1806)
+- **api:** keep context entries on apps and projects (#1800)
+
+### Bug Fixes
+- **api:** reconcile observed deployments on their own and flag stale ones (#1807)
+
 ## v0.76.0 — 2026-12-10
 
 ### Features
