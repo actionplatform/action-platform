@@ -103,6 +103,6 @@ export function toView(input: { projectId: string; projectName: string; projectS
     can: input.grants,
     type: meta.type ?? null,
     language: meta.language ?? null,
-    installed: !!meta.type,
+    installed: input.manifest.trim() !== "",
   };
 }
