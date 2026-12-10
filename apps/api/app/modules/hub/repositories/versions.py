@@ -73,6 +73,23 @@ class VersionStore:
             self.db.scalars(query.order_by(HubVersion.created_at.desc(), HubVersion.id))
         )
 
+    def latest_of(self, item_ids: list[str]) -> dict[str, HubVersion]:
+        """The newest version of each item that is not yanked."""
+        if not item_ids:
+            return {}
+
+        rows = self.db.scalars(
+            select(HubVersion)
+            .where(HubVersion.item_id.in_(item_ids), HubVersion.yanked_at.is_(None))
+            .order_by(HubVersion.created_at.desc(), HubVersion.id)
+        )
+        latest: dict[str, HubVersion] = {}
+
+        for row in rows:
+            latest.setdefault(row.item_id, row)
+
+        return latest
+
     def content(self, row: HubVersion) -> bytes | None:
         return self.blobs.get(row.blob_sha256)
 

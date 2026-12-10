@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.shared.clock import now
@@ -75,14 +75,42 @@ class ItemStore:
             )
         ).one_or_none()
 
+    def by_slug(self, owner: Owner, kind: Kind, slug: str) -> HubItem | None:
+        return self.db.scalars(
+            select(HubItem).where(
+                HubItem.organization_id == owner.organization_id,
+                HubItem.scope == owner.scope.value,
+                HubItem.owner_id == owner.id,
+                HubItem.kind == kind.value,
+                HubItem.slug == slug,
+            )
+        ).one_or_none()
+
     def find(
         self,
         organization_id: str,
         kind: Kind | None = None,
         scope: Visibility | None = None,
         archived: bool = False,
+        text: str | None = None,
     ) -> list[HubItem]:
+        """The organization's items; `text` matches the slug, name, description or tags, case ignored."""
         query = select(HubItem).where(HubItem.organization_id == organization_id)
+
+        if text:
+            query = query.where(
+                or_(
+                    *(
+                        column.icontains(text, autoescape=True)
+                        for column in (
+                            HubItem.slug,
+                            HubItem.name,
+                            HubItem.description,
+                            HubItem.tags,
+                        )
+                    )
+                )
+            )
 
         if kind is not None:
             query = query.where(HubItem.kind == kind.value)
