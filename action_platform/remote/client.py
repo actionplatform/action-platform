@@ -42,6 +42,7 @@ from action_platform.remote.resources import (
     FlowAPI,
     FreezesAPI,
     GithubAPI,
+    HubAPI,
     InsightsAPI,
     JobsAPI,
     MatrixAPI,
@@ -117,6 +118,13 @@ def _request(
     try:
         with destination.urlopen(req, timeout=timeout) as res:
             raw = res.read()
+
+            if res.headers.get_content_type() == "application/zip":
+                return {
+                    "content": raw,
+                    "sha256": res.headers.get("x-content-sha256") or "",
+                }
+
             return json.loads(raw) if raw else None
     except urllib.error.HTTPError as e:
         raw = e.read()
@@ -171,6 +179,7 @@ class Remote(
     ApprovalsAPI,
     FreezesAPI,
     ContextAPI,
+    HubAPI,
 ):
     """The hosted platform as seen from one client. `client` names the program driving these calls (an MCP client such as Claude Code, Codex or Cursor; the CLI otherwise) so the platform can show which apps use a token."""
 

@@ -267,6 +267,26 @@ action-platform plugin index list | add <url>              # the indexes search 
 action-platform mcp [--http] [--remote]                     # MCP server (local tools, or the hosted platform's)
 ```
 
+### Hub
+
+The skills, plugins and assets your organization publishes, each visible at the organization, one project or one app.
+
+```bash
+action-platform hub lint <path> [-t target]... [--minimum 70]            # local, the rules the platform applies on upload; prints score, band and findings; exit 1 when it would be rejected
+action-platform hub publish <path> [-t target]... [--version v] [--changelog text] [--project id [--app id]] [--yes]
+action-platform hub search [-q text] [--kind skill|plugin|asset] [--scope organization|project|app] [-t target]
+action-platform hub info <item>                                            # the item and every version: score, size, sha256, yanked
+action-platform hub install <item> [--version v] [-t target] [--scope user|project] [--path dir] [--force] [--yes]
+action-platform hub export <item> -t <target> [--version v] [--out dir|file.zip] [--force]
+action-platform hub yank <item> <version> [--yes]
+```
+
+`<item>` is an id or a slug. `<path>` is the package folder with `SKILL.md`, `plugin.json` or `asset.json` at its root; the kind is the manifest found. `publish`, `install` and `yank` are dry runs until `--yes`, like the rest of the CLI (`--dry-run` says so out loud; with `--yes` they are opposites). The dry run of `publish` lints locally and, when the CLI is logged in, checks the item and its newest version on the platform; it sends nothing. `publish` packs the folder into a zip (a symlink is refused, `.git` and `__pycache__` are left out), sends it with its sha256 and creates the item on the first version; the version comes from the manifest or `--version` and must be above the last. A skill's `--target` repeats a check per target and defaults to the targets `SKILL.md` declares; the overall score is the lowest.
+
+`install` asks the platform for the plan, prints it, and with `--yes` downloads the archive, refuses it unless its sha256 is the planned one, and places it: a skill in its target's folder (`claude`: `~/.claude/skills/<slug>` for `--scope user`, `.claude/skills/<slug>` for `--scope project`; `codex`: `.agents/skills/<slug>`), written through a staging folder and refused over an existing one without `--force`; a plugin through `pip install <pypi>==<version>` into the CLI's environment; an asset into `--path`, which it requires. It then records the install on the platform. The target is `claude` for a skill and `local` for a plugin or an asset.
+
+`export` renders a skill with the target's adapter and writes the result to `--out` (a folder, or a `.zip` file; default `./<slug>-<target>`) without installing or recording anything. It is the way out for a target whose destination is a setting in a tool rather than a folder; until an adapter for such a target is registered, it writes the same rendered layout the folder targets install.
+
 Installed plugins add their own command groups, for example `action-platform aws-lambda connect|stacks|functions` and `action-platform dokploy projects|applications|deployments`. See [plugins](use_plugins.md).
 
 ### API server

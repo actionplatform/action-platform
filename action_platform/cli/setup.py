@@ -21,6 +21,7 @@ from action_platform.cli.commands import (
     gitflow as gitflow_cmd,
     github as github_cmd,
     host as host_cmd,
+    hub as hub_cmd,
     init as init_cmd,
     insights as insights_cmd,
     install as install_cmd,
@@ -73,6 +74,7 @@ ORDER = [
     "pipelines",
     "host",
     "access",
+    "hub",
     "plugin",
     "mcp",
 ]
@@ -170,6 +172,7 @@ app.add_typer(host_cmd.app, name="host", rich_help_panel=HOST)
 
 app.add_typer(access_cmd.app, name="access", rich_help_panel=ORGANIZATION)
 
+app.add_typer(hub_cmd.app, name="hub", rich_help_panel=EXTEND)
 app.add_typer(plugin_cmd.app, name="plugin", rich_help_panel=EXTEND)
 app.command("mcp", rich_help_panel=EXTEND)(mcp_cmd.run)
 app.command("deploy-record", hidden=True)(
