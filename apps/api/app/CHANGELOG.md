@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.96.1 — 2026-12-10
+
+### Bug Fixes
+- **api:** big ci_run.duration_ms and a post-push sync that cannot fail the job (#1850)
+
 ## v0.96.0 — 2026-12-10
 
 ### Features
