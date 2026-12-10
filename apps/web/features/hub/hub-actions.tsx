@@ -1,31 +1,15 @@
-"use client";
-
-import { useState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { LintDialog } from "./lint-dialog";
-import { PublishDialog, type PublishTarget } from "./publish-dialog";
 
 export function HubActions() {
-  const [lint, setLint] = useState(false);
-  const [publish, setPublish] = useState(false);
-
   return (
     <>
-      <Button variant="outline" onClick={() => setLint(true)}>Lint a folder</Button>
-      <Button onClick={() => setPublish(true)}>Publish</Button>
-      <LintDialog open={lint} onClose={() => setLint(false)} />
-      {publish && <PublishDialog open onClose={() => setPublish(false)} />}
+      <Link href="/hub/lint"><Button variant="outline">Lint a folder</Button></Link>
+      <Link href="/hub/publish"><Button>Publish</Button></Link>
     </>
   );
 }
 
-export function PublishVersionButton({ item }: { item: PublishTarget }) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <>
-      <Button onClick={() => setOpen(true)}>Publish version</Button>
-      {open && <PublishDialog open item={item} onClose={() => setOpen(false)} />}
-    </>
-  );
+export function PublishVersionButton({ item }: { item: { id: string } }) {
+  return <Link href={`/hub/${item.id}/publish`}><Button>Publish version</Button></Link>;
 }
