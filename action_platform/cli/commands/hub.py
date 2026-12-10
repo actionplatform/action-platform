@@ -7,6 +7,7 @@ from pathlib import Path
 import typer
 from rich.console import Console
 from rich.markup import escape
+from rich.table import Table
 
 from action_platform.cli.apply import DRY_RUN, YES, confirmed
 from action_platform.core.exception import ActionPlatformError
@@ -249,3 +250,94 @@ def publish(
         f"[green]ok[/green] {escape(slug)} {escape(published.version.version)} "
         f"published, score {published.version.quality_score}"
     )
+
+
+def _item(remote: Remote, ref: str) -> HubItem:
+    row = _find(remote, ref)
+
+    if row is None:
+        raise ActionPlatformError(
+            f"no hub item {ref!r} (an id, or a slug of the organization)"
+        )
+
+    return row
+
+
+@app.command("search")
+def search(
+    q: str | None = typer.Option(
+        None, "--query", "-q", help="Text in the slug or description"
+    ),
+    kind: str | None = typer.Option(None, "--kind", help="skill, plugin or asset"),
+    scope: str | None = typer.Option(
+        None, "--scope", help="organization, project or app"
+    ),
+    target: str | None = typer.Option(
+        None,
+        "--target",
+        "-t",
+        help="Only items whose newest version declares this target",
+    ),
+) -> None:
+    """The items you can reach, with their newest version and score."""
+    rows = _remote().hub_items(kind=kind, scope=scope, target=target, q=q).items
+
+    if not rows:
+        console.print("no items")
+
+        return
+
+    table = Table(box=None, pad_edge=False)
+
+    for column in (
+        "slug",
+        "kind",
+        "scope",
+        "latest",
+        "score",
+        "targets",
+        "description",
+    ):
+        table.add_column(column)
+
+    for row in rows:
+        table.add_row(
+            row.slug,
+            row.kind,
+            row.scope,
+            row.latest or "",
+            "" if row.quality_score is None else str(row.quality_score),
+            ",".join(row.targets),
+            row.description,
+        )
+
+    console.print(table)
+
+
+@app.command("info")
+def info(
+    item: str = typer.Argument(..., help="An item id or slug"),
+) -> None:
+    """One item and its versions: score, size, sha256, yanked."""
+    remote = _remote()
+    detail = remote.hub_item(_item(remote, item).id)
+
+    console.print(
+        f"[bold]{escape(detail.slug)}[/bold] {detail.kind} — {escape(detail.name)}"
+    )
+    console.print(f"  id        {detail.id}")
+    console.print(f"  scope     {detail.scope}")
+    console.print(f"  latest    {detail.latest or 'none'}")
+    console.print(f"  targets   {', '.join(detail.targets) or 'any'}")
+
+    if detail.description:
+        console.print(f"  about     {escape(detail.description)}")
+
+    for row in detail.versions:
+        score = "" if row.quality_score is None else f" score {row.quality_score}"
+        status = " [red]yanked[/red]" if row.yanked_at else ""
+        console.print(
+            f"  [bold]{escape(row.version)}[/bold]{score} {row.size} bytes "
+            f"sha256 {row.sha256}{status}",
+            soft_wrap=True,
+        )

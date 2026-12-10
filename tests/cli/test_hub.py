@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import pytest
@@ -17,10 +16,6 @@ from tests.cli.hub_fake import SKILL, FakeHub, skill_files
 
 def run(*args: str):
     return CliRunner().invoke(app, ["hub", *args])
-
-
-def plain(text: str) -> str:
-    return re.sub(r"\s+", " ", text)
 
 
 @pytest.fixture
@@ -152,3 +147,46 @@ def test_the_archive_is_the_same_for_the_same_files():
 
     assert packages.pack(files) == packages.pack(dict(reversed(files.items())))
     assert packages.unpack(packages.pack(files)) == files
+
+
+def published(hub, skill):
+    assert run("publish", str(skill), "--yes").exit_code == 0
+
+
+def test_search_lists_the_items_with_their_newest_version(hub, skill):
+    published(hub, skill)
+
+    result = run("search")
+
+    assert result.exit_code == 0
+    assert "pdf" in result.stdout
+    assert "1.0.0" in result.stdout
+    assert "skill" in result.stdout
+
+
+def test_search_passes_the_filters_to_the_platform(hub, skill):
+    published(hub, skill)
+
+    result = run(
+        "search", "-q", "pdf", "--kind", "skill", "--scope", "organization", "-t", "x"
+    )
+
+    assert hub.calls[-1] == ("items", "skill", "organization", "x", "pdf")
+    assert "no items" in result.stdout
+
+
+def test_info_shows_the_item_and_every_version(hub, skill):
+    published(hub, skill)
+
+    result = run("info", "pdf")
+
+    assert result.exit_code == 0
+    assert "pdf" in result.stdout
+    assert "1.0.0" in result.stdout
+    assert packages.sha256(hub.archives[("i1", "1.0.0")]) in result.stdout
+
+
+def test_info_of_an_unknown_item_fails(hub):
+    result = run("info", "ghost")
+
+    assert result.exit_code != 0
