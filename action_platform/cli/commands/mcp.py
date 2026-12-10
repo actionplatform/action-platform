@@ -18,6 +18,11 @@ def run(
         "--remote",
         help="Act on the hosted platform from `action-platform login`, not on local files",
     ),
+    profile: list[str] = typer.Option(
+        [],
+        "--profile",
+        help="Act on the platform this profile is logged in to (implies --remote); repeat to serve several, each tool then takes `profile`",
+    ),
     admin: bool = typer.Option(
         False,
         "--admin",
@@ -30,6 +35,9 @@ def run(
 
     if remote:
         argv.append("--remote")
+
+    for name in profile:
+        argv.extend(["--profile", name])
 
     if admin:
         argv.append("--admin")

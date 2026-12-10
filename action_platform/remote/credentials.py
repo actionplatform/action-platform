@@ -16,13 +16,13 @@ from action_platform.core.home import home
 SERVICE = "action-platform"
 
 
-def path() -> Path:
-    return home() / "credentials.json"
+def path(profile: str | None = None) -> Path:
+    return home(profile) / "credentials.json"
 
 
-def entry() -> str:
+def entry(profile: str | None = None) -> str:
     """The keyring username: the config directory, so every profile has its own entry."""
-    return str(home())
+    return str(home(profile))
 
 
 @dataclass
@@ -48,13 +48,14 @@ def usable() -> bool:
         return False
 
 
-def load() -> Credentials | None:
+def load(profile: str | None = None) -> Credentials | None:
+    """The credentials of `profile`, or of AP_PROFILE when it is None; AP_SERVER and AP_TOKEN win only when no profile is named."""
     env_server, env_token = os.environ.get("AP_SERVER"), os.environ.get("AP_TOKEN")
 
-    if env_server and env_token:
+    if profile is None and env_server and env_token:
         return Credentials(env_server, env_token, os.environ.get("AP_SCOPE", ""))
 
-    file = path()
+    file = path(profile)
 
     if not file.exists():
         return None
@@ -68,10 +69,10 @@ def load() -> Credentials | None:
     token = data.get("token")
 
     if token:
-        _migrate(file, server, token, scope)
+        _migrate(file, server, token, scope, profile)
         return Credentials(server, token, scope)
 
-    token = _read_keyring()
+    token = _read_keyring(profile)
 
     return Credentials(server, token, scope) if token else None
 
@@ -108,28 +109,30 @@ def clear() -> bool:
     return removed
 
 
-def _migrate(file: Path, server: str, token: str, scope: str) -> None:
-    if _write_keyring(token):
+def _migrate(
+    file: Path, server: str, token: str, scope: str, profile: str | None = None
+) -> None:
+    if _write_keyring(token, profile):
         _write_file(file, server, scope, None)
 
 
-def _read_keyring() -> str | None:
+def _read_keyring(profile: str | None = None) -> str | None:
     if not usable():
         return None
 
     try:
-        return keyring.get_password(SERVICE, entry())
+        return keyring.get_password(SERVICE, entry(profile))
     except Exception:
         return None
 
 
-def _write_keyring(token: str) -> bool:
+def _write_keyring(token: str, profile: str | None = None) -> bool:
     if not usable():
         return False
 
     try:
-        keyring.set_password(SERVICE, entry(), token)
-        return keyring.get_password(SERVICE, entry()) == token
+        keyring.set_password(SERVICE, entry(profile), token)
+        return keyring.get_password(SERVICE, entry(profile)) == token
     except Exception:
         return False
 
