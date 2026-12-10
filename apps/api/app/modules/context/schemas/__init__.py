@@ -2,14 +2,28 @@
 
 from typing import Annotated
 
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, Field, StringConstraints
 
 from app.schemas.common import UtcDateTime
 
 MAX_TAGS = 10
+MAX_BODY_CHARS = 32 * 1024
+
+
+def _printable(value: str) -> str:
+    if "\x00" in value:
+        raise ValueError("NUL characters are not allowed")
+
+    return value
+
 
 Title = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=200),
+    AfterValidator(_printable),
+]
+Body = Annotated[
+    str, StringConstraints(max_length=MAX_BODY_CHARS), AfterValidator(_printable)
 ]
 Tag = Annotated[
     str,
@@ -27,7 +41,7 @@ class EntryRequest(BaseModel):
     """`body` is Markdown, at most 8 KB once encoded as UTF-8; `tags` are short words (letters, digits, `.`, `_`, `-`), stored in lower case."""
 
     title: Title
-    body: str = ""
+    body: Body = ""
     tags: list[Tag] = Field(default_factory=list, max_length=MAX_TAGS)
 
 
@@ -35,7 +49,7 @@ class EntryChange(BaseModel):
     """What a PATCH changes; a field left out keeps its value."""
 
     title: Title | None = None
-    body: str | None = None
+    body: Body | None = None
     tags: list[Tag] | None = Field(default=None, max_length=MAX_TAGS)
 
 

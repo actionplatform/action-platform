@@ -142,7 +142,11 @@ class LimitsTest(ContextCase):
         )
 
     def test_a_blank_title_or_a_bad_tag_is_refused(self):
-        for body in ({"title": "  "}, {"title": "t", "tags": ["two words"]}):
+        for body in (
+            {"title": "  "},
+            {"title": "t", "tags": ["two words"]},
+            {"title": "t", "body": "a\x00b"},
+        ):
             with self.subTest(body=body):
                 res = self.client.post(APP, json=body, headers=self.h())
 
