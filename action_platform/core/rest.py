@@ -131,6 +131,16 @@ def _spent(code: int, limit: Limit | None, detail: str) -> bool:
     return limit.remaining == 0 or "rate limit" in detail.lower()
 
 
+def _opened(req: urllib.request.Request, attempts: int) -> Any:
+    for _ in range(attempts - 1):
+        try:
+            return destination.urlopen(req, timeout=60)
+        except ConnectionResetError:
+            continue
+
+    return destination.urlopen(req, timeout=60)
+
+
 def call(
     method: str,
     url: str,
@@ -162,7 +172,7 @@ def call(
     )
 
     try:
-        with destination.urlopen(req, timeout=60) as res:
+        with _opened(req, 2 if method == "GET" else 1) as res:
             raw = res.read()
             _observe(current, res.headers)
 
@@ -214,6 +224,8 @@ def call(
         raise error(f"{method} {url} → {e.code}: {detail}") from e
     except urllib.error.URLError as e:
         raise ProviderError(f"cannot reach {url}: {e.reason}") from e
+    except ConnectionResetError as e:
+        raise ProviderError(f"{method} {url} → connection closed: {e}") from e
 
 
 def _not_permitted(method: str, url: str, detail: str) -> PermissionMissing:
