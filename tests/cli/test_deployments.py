@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -108,6 +109,10 @@ def link(monkeypatch):
     return found
 
 
+def squeezed(text: str) -> str:
+    return " ".join(re.sub(r"\x1b\[[0-9;]*m|[│╭╮╰╯─]", " ", text).split())
+
+
 def run(*args: str):
     return CliRunner(mix_stderr=False).invoke(app, list(args))
 
@@ -134,7 +139,7 @@ def test_dry_run_with_yes_is_refused_and_nothing_is_sent(link):
     result = run("deployments", "create", "--scope", "prod", "--dry-run", "--yes")
 
     assert result.exit_code == 2
-    assert "--dry-run and --yes contradict each other" in result.stderr
+    assert "--dry-run and --yes are opposites" in squeezed(result.stderr)
     assert link.sent == []
 
 

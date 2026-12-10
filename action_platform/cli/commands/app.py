@@ -10,11 +10,11 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
+from action_platform.cli.apply import DRY_RUN, YES, confirmed
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.flow.local.repository import Repository
 from action_platform.mcp.tools.remote.common import app_in_project, org_of
 from action_platform.remote.catalog import listing
-from action_platform.cli.apply import DRY_RUN, YES, confirmed
 from action_platform.remote.client import Remote
 from action_platform.remote.link import repo_key
 

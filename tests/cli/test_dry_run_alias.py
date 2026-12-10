@@ -6,7 +6,6 @@ from typer.main import get_command
 from action_platform.cli.apply import confirmed
 from action_platform.cli.setup import app
 
-
 HAS_ITS_OWN = {"merge"}
 ASKS_INSTEAD = {"destroy", "deployments destroy", "plugin install"}
 
@@ -45,6 +44,6 @@ def test_confirmed_passes_yes_through_and_refuses_both():
     try:
         confirmed(True, True)
     except click.UsageError as e:
-        assert "contradict" in e.message
+        assert "opposites" in e.message
     else:
         raise AssertionError("both flags were accepted")
