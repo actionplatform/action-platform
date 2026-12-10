@@ -760,9 +760,7 @@ class LogTailTest(PipelinesCase):
 
     def test_console_annotations_are_stripped(self):
         noted = Windowed()
-        noted.data = (
-            "\x1b[8mha:////4ABCdef0123456789+/=\x1b[0mhello\nha:////4ZZZ999aaa== world\n"
-        ).encode()
+        noted.data = b"\x1b[8mha:////4ABCdef0123456789+/=\x1b[0mhello\nha:////4ZZZ999aaa== world\n"
         body = self.read(noted).json()
 
         self.assertEqual(body["text"], "hello\n world\n")
