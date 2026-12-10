@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.81.2 — 2026-12-10
+
+### Bug Fixes
+- **flow:** refuse a merged head only when its commit is the branch head (#1900) (#1901)
+
+### Chores
+- **api:** require action-platform 0.81.1 (#1897) (#1898)
+
 ## v0.81.1 — 2026-12-10
 
 ### Bug Fixes
