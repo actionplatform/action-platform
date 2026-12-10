@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.97.0 — 2026-12-10
+
+### Features
+- **hub:** services, routes, permissions and audit (#1855) (#1863)
+- **hub:** model, migration and repositories (#1853) (#1861)
+
 ## v0.96.1 — 2026-12-10
 
 ### Bug Fixes
