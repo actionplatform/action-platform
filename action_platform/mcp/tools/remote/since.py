@@ -152,6 +152,7 @@ SINCE: dict[str, str] = {
     "context_list": "0.76.0",
     "context_remove": "0.76.0",
     "context_search": "0.76.0",
+    "feedback_send": "0.82.0",
     "hub_install": "0.81.0",
     "hub_publish": "0.81.0",
     "hub_search": "0.81.0",

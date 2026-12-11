@@ -1,6 +1,6 @@
 # MCP
 
-The platform ships as an MCP server. Claude Code, Codex, Cursor — anything that speaks MCP — gets 27 local tools, plus the tools of installed plugins (`templates_list`, `projects_init`, `projects_install`, `branches_start`, `branches_audit`, `pull_requests_propose`, `releases_create`, `scopes_list`, `scopes_get`, `deployments_readiness`, `deployments_create`, `apps_diagnose`, …) or 127 remote ones (projects and their apps, configuration and change runs, git-flow and back-merge, releases and their notes, readiness, deployments, jobs, CI, security and Fix with AI, the management insights, importing a GitHub organization, GitLab group or Bitbucket workspace, plus orientation, organization management, access on the organization's services and read-only checks of its GitHub repositories), prompts that put them in the right order (local: `new_service`, `ship_feature`, `cut_release`, `deploy_project`, `adopt_repository`, `fix_gitflow`; remote: `orient`, `new_app`, `ship_change`, `cut_release`, `deploy_app`, `adopt_repository`, `adopt_organization`) and, from the plugin repository, 17 skills that make the agent preview and ask before anything leaves the machine. Every tool carries an input schema and an output schema (`action_platform/mcp/schemas.py`), and a platform error — a refused permission, an unknown app, a git-flow violation — comes back as the tool's error text, so the agent can read why.
+The platform ships as an MCP server. Claude Code, Codex, Cursor — anything that speaks MCP — gets 27 local tools, plus the tools of installed plugins (`templates_list`, `projects_init`, `projects_install`, `branches_start`, `branches_audit`, `pull_requests_propose`, `releases_create`, `scopes_list`, `scopes_get`, `deployments_readiness`, `deployments_create`, `apps_diagnose`, …) or 128 remote ones (projects and their apps, configuration and change runs, git-flow and back-merge, releases and their notes, readiness, deployments, jobs, CI, security and Fix with AI, the management insights, importing a GitHub organization, GitLab group or Bitbucket workspace, plus orientation, organization management, access on the organization's services and read-only checks of its GitHub repositories), prompts that put them in the right order (local: `new_service`, `ship_feature`, `cut_release`, `deploy_project`, `adopt_repository`, `fix_gitflow`; remote: `orient`, `new_app`, `ship_change`, `cut_release`, `deploy_app`, `adopt_repository`, `adopt_organization`) and, from the plugin repository, 17 skills that make the agent preview and ask before anything leaves the machine. Every tool carries an input schema and an output schema (`action_platform/mcp/schemas.py`), and a platform error — a refused permission, an unknown app, a git-flow violation — comes back as the tool's error text, so the agent can read why.
 
 ```bash
 pipx install action-platform
@@ -216,6 +216,7 @@ Resource tools by server. `tests/mcp/test_catalog.py` checks that every `<resour
 | `access` |  |  | `access_audit`, `access_who`, `access_grant`, `access_revoke`, `access_offboard`, `access_sync` |
 | `security` |  |  | `security_branches`, `security_settings`, `security_configure`, `security_defaults`, `security_standardize`, `security_list`, `security_scan`, `security_fix`, `security_open` |
 | `templates` | `templates_list` |  | `templates_prompt` |
+| `feedback` |  |  | `feedback_send` |
 | `hub` |  |  | `hub_search`, `hub_publish`, `hub_install` |
 | `logs` |  |  | `logs_query`, `logs_tail` |
 | `metrics` |  |  | `metrics_delivery`, `metrics_query` |
@@ -227,6 +228,10 @@ Resource tools by server. `tests/mcp/test_catalog.py` checks that every `<resour
 `context_*` read and change the Markdown notes kept on an app (`app`, an id from `apps_list`) or on a project (`project`, id or slug); give one of the two. `context_search` matches its `query` case-insensitively in titles and bodies, `context_list` and `context_search` take a `tag`. A body is at most 8 KB. Reading takes what reading the app or project takes; `context_add` and `context_edit` need `app.configure` (developer or higher, a write token); `context_remove` also needs the maintainer role or higher. The app and project context prompts carry the entries under *Team context*.
 
 Not renamed: `list_hosts`, `set_app_host`, `list_ci_hosts`, `add_ci_host`, `test_ci_host` and `set_app_ci` stay as they are. They name CI and code hosts, which the platform resolves on its own and a public name does not expose; another change handles them.
+
+### Feedback
+
+`feedback_send` (`kind` bug, friction or idea; `title`; `what_happened`; `expected`; `tool_name`; `steps`) reports a problem, an awkward flow or a missing capability to the people who build the platform. The platform files it as an issue on its own repository with its own credentials, so the caller needs no access to that repository, and the issue carries no organization, project or user: tokens, secrets and email addresses in the text are replaced before it is filed. The same report sent twice answers the first issue (`duplicate: true`) while the API process lives, and a caller sends at most 10 an hour. It is always served with the orientation tools. A platform that does not set `AP_FEEDBACK_REPO` and `AP_FEEDBACK_TOKEN` (and, for another host than GitHub, `AP_FEEDBACK_HOST`) answers that feedback is not enabled.
 
 ### Hub
 

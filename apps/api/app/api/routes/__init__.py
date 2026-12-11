@@ -8,6 +8,7 @@ from app.api.routes import (
     apps,
     configuration,
     deployments,
+    feedback,
     identity,
     insights,
     instance,
@@ -127,6 +128,7 @@ routers = [
     insights,
     service_access,
     instance,
+    feedback,
 ]
 
 router = APIRouter()

@@ -1752,6 +1752,7 @@ CONCERNS = {
     "observe": {"logs_query", "logs_tail", "traces_list", "alerts_list"},
     "freezes": {"list_freezes", "deployments_freezes"},
     "hub": {"hub_search", "hub_publish", "hub_install"},
+    "feedback": {"feedback_send"},
     "notes": {
         "context_list",
         "context_search",

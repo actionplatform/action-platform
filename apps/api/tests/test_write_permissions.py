@@ -43,6 +43,7 @@ CHECKED_ELSEWHERE = {
     "POST /api/v1/projects": "ProjectDirectory.owning_team asks for an admin or the team's maintainer",
     "POST /api/v1/apps/move": "AppMover.plan asks for project.manage on every source and the target",
     "POST /api/v1/apps/{app_id}/move": "AppMover.plan asks for project.manage on the source and the target",
+    "POST /api/v1/feedback": "any signed-in caller may report; the report is redacted, rate limited and filed with the platform's own credentials",
 }
 
 

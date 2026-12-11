@@ -13,6 +13,7 @@ from action_platform.remote.resources.configuration import ConfigurationAPI
 from action_platform.remote.resources.connections import ConnectionsAPI
 from action_platform.remote.resources.deploy import DeployAPI
 from action_platform.remote.resources.directory import DirectoryAPI
+from action_platform.remote.resources.feedback import FeedbackAPI
 from action_platform.remote.resources.flow import FlowAPI
 from action_platform.remote.resources.freezes import FreezesAPI
 from action_platform.remote.resources.github import GithubAPI
@@ -40,6 +41,7 @@ __all__ = [
     "ConfigurationAPI",
     "DeployAPI",
     "DirectoryAPI",
+    "FeedbackAPI",
     "FlowAPI",
     "FreezesAPI",
     "GithubAPI",

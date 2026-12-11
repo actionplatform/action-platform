@@ -39,6 +39,7 @@ from action_platform.remote.resources import (
     ContextAPI,
     DeployAPI,
     DirectoryAPI,
+    FeedbackAPI,
     FlowAPI,
     FreezesAPI,
     GithubAPI,
@@ -157,6 +158,7 @@ def _request(
 
 class Remote(
     AppsAPI,
+    FeedbackAPI,
     FlowAPI,
     ConfigurationAPI,
     DeployAPI,
