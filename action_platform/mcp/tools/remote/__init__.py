@@ -17,6 +17,7 @@ from action_platform.mcp.tools.remote import (
     context,
     deploy,
     directory,
+    feedback,
     flow,
     freezes,
     github,
@@ -55,6 +56,7 @@ MODULES = (
     access,
     github,
     hub,
+    feedback,
 )
 
 INTERNAL = (jobs, connections)

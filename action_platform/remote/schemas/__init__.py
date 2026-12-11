@@ -118,6 +118,7 @@ from action_platform.remote.schemas.directory import (
     TeamSeat,
     WhoAmI,
 )
+from action_platform.remote.schemas.feedback import FeedbackSent
 from action_platform.remote.schemas.flow import (
     BackMergeOpened,
     BackMergeView,
@@ -246,6 +247,7 @@ __all__ = [
     "Pushed",
     "CloudSet",
     "ServiceAdded",
+    "FeedbackSent",
     "Insights",
     "MetricPoint",
     "MetricSeries",

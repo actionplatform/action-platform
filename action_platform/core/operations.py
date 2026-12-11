@@ -225,6 +225,7 @@ SPEC: dict[str, dict[str, str]] = {
         "list": READS,
         "prompt": READS,
     },
+    "feedback": {"send": WRITES},
     "hub": {
         "search": READS,
         "info": READS,

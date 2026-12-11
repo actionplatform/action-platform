@@ -18,8 +18,8 @@ from action_platform.mcp.tools.remote.since import SINCE, outdated
 
 DOMAINS: dict[str, tuple[str, tuple[str, ...]]] = {
     "orient": (
-        "Who you are, what is reachable, the local checkout, templates and written context.",
-        ("organizations", "templates", "context"),
+        "Who you are, what is reachable, the local checkout, templates, written context and feedback to the platform's makers.",
+        ("organizations", "templates", "context", "feedback"),
     ),
     "organization": (
         "Projects, teams, members and invitations.",
