@@ -10,6 +10,7 @@ from app.schemas.feedback import FeedbackRequest
 from app.services.feedback import FeedbackService, Reported, redact
 
 ENV = {"AP_FEEDBACK_REPO": "acme/platform", "AP_FEEDBACK_TOKEN": "t0ken"}
+MAIN = "actionplatform/action-platform"
 
 
 class FakeHost:
@@ -40,8 +41,10 @@ class FeedbackServiceTest(unittest.TestCase):
         self.build.return_value = self.host
         self.addCleanup(patch.stop)
 
-    def service(self, env=ENV, limit=10) -> FeedbackService:
-        return FeedbackService(env, RateLimiter(limit, 3600), Reported())
+    def service(self, env=ENV, limit=10, token=None) -> FeedbackService:
+        return FeedbackService(
+            env, RateLimiter(limit, 3600), Reported(), lambda repo: token
+        )
 
     def test_a_report_becomes_an_issue_on_the_configured_repository(self):
         result = self.service().send("u1", report(tool="releases_create"))
@@ -97,17 +100,29 @@ class FeedbackServiceTest(unittest.TestCase):
 
         self.assertNotIn("ana@acme.io", self.host.issues[0][1])
 
-    def test_a_platform_without_settings_does_not_file(self):
-        for env in (
-            {},
-            {"AP_FEEDBACK_REPO": "acme/platform"},
-            {"AP_FEEDBACK_TOKEN": "t"},
-        ):
-            with self.subTest(env=env), self.assertRaises(Refused) as error:
-                self.service(env).send("u1", report())
+    def test_without_settings_it_files_on_the_main_repository_with_the_platforms_token(
+        self,
+    ):
+        seen = []
 
-            self.assertEqual(error.exception.status, 503)
+        def token_of(repo):
+            seen.append(repo)
 
+            return "held"
+
+        service = FeedbackService({}, RateLimiter(10, 3600), Reported(), token_of)
+        service.send("u1", report())
+
+        self.assertEqual(seen, [MAIN])
+        self.assertEqual(self.host.issues[0][0], MAIN)
+        self.build.assert_called_once_with("github", MAIN, token="held")
+
+    def test_a_platform_that_holds_no_token_for_the_repository_does_not_file(self):
+        with self.assertRaises(Refused) as error:
+            self.service({}).send("u1", report())
+
+        self.assertEqual(error.exception.status, 503)
+        self.assertIn(MAIN, str(error.exception))
         self.assertEqual(self.host.issues, [])
 
     def test_a_caller_is_limited(self):

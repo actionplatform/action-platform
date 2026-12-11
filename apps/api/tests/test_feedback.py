@@ -34,9 +34,13 @@ class FeedbackRouteTest(GateCase):
         feedback.REPORTED.found.clear()
         self.host = FakeHost()
         env = mock.patch.dict(
-            "os.environ",
-            {"AP_FEEDBACK_REPO": "acme/platform", "AP_FEEDBACK_TOKEN": "t0ken"},
+            "os.environ", {"AP_FEEDBACK_REPO": "", "AP_FEEDBACK_TOKEN": ""}
         )
+        token = mock.patch(
+            "app.services.feedback.TrackerToken.__call__", return_value="t0ken"
+        )
+        self.token = token.start()
+        self.addCleanup(token.stop)
         build = mock.patch(
             "app.services.feedback.build_source_host", return_value=self.host
         )
@@ -60,7 +64,7 @@ class FeedbackRouteTest(GateCase):
                 "duplicate": False,
             },
         )
-        self.assertEqual(self.host.issues[0][0], "acme/platform")
+        self.assertEqual(self.host.issues[0][0], "actionplatform/action-platform")
 
     def test_the_issue_names_no_organization(self):
         self.post()
@@ -87,9 +91,9 @@ class FeedbackRouteTest(GateCase):
 
         self.assertEqual(res.status_code, 422)
 
-    def test_a_platform_without_settings_answers_it_is_not_enabled(self):
-        with mock.patch.dict("os.environ", {"AP_FEEDBACK_TOKEN": ""}):
-            res = self.post()
+    def test_a_platform_holding_no_token_answers_it_is_not_enabled(self):
+        self.token.return_value = None
+        res = self.post()
 
         self.assertEqual(res.status_code, 503)
         self.assertIn("not enabled", res.text)
