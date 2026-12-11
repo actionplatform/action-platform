@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.98.1 — 2026-12-11
+
+### Bug Fixes
+- **api:** file feedback on the main repository with the token the platform already holds (#1910) (#1911)
+
 ## v0.98.0 — 2026-12-11
 
 ### Features
