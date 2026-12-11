@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.82.1 — 2026-12-11
+
+### Bug Fixes
+- **api:** file feedback on the main repository with the token the platform already holds (#1910) (#1911)
+
+### Docs
+- **mcp:** scope feedback_send to the platform and document the hub (#1915) (#1916)
+
 ## v0.82.0 — 2026-12-11
 
 ### Features
