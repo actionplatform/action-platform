@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.82.0 — 2026-12-11
+
+### Features
+- **mcp:** feedback_send tool files agent feedback as an issue (#1906) (#1907)
+
+### Chores
+- **api:** require action-platform 0.81.2 (#1903) (#1904)
+
 ## v0.81.2 — 2026-12-10
 
 ### Bug Fixes
