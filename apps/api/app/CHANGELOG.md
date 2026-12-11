@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.98.0 — 2026-12-11
+
+### Features
+- **mcp:** feedback_send tool files agent feedback as an issue (#1906) (#1907)
+
 ## v0.97.2 — 2026-12-10
 
 ## v0.97.1 — 2026-12-10
