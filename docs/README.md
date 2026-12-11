@@ -25,6 +25,7 @@ The website renders these pages at [actionplatform.io/docs](https://actionplatfo
 | [Cloud identity](concept_identity.md) | the platform as an OIDC issuer; AWS deploys without access keys |
 | [Access control](concept_access_control.md) | roles, permissions, token scopes and reach |
 | [Service access](concept_service_access.md) | access on GitHub and other services, kept in line with roles |
+| [Hub](concept_hub.md) | the Registry: skills, plugins and assets an organization publishes, the quality gate, targets, permissions |
 | [Observability](concept_observability.md) | instance health and Sentry per component |
 | [Plugins](use_plugins.md) | what a plugin adds, its options, the index |
 

@@ -130,6 +130,12 @@ A git URL. With a `platform.toml` the app is registered as it is. Without one, t
 
 Each app runs on its own: one that fails — archived, no permission to push, a language the platform cannot detect, a `chore/platform` branch that already exists with no install pull request — is reported with the reason and the others go on. Running it again opens nothing twice: an app whose base branch has `platform.toml` is *installed*, one with its install pull request still open is skipped. An installed app sits under **Already on the platform** with the type, language and CI its `platform.toml` declares; select it to change them: a setting that differs makes its plan a *settings change*, listing each change (old → new) and the CI and quality files the new settings add, and its pull request commits `chore(platform): update the platform settings`, rewriting only those keys of `[project]` and never overwriting a file. An install pull request the code host reports merged reads as *installed* once the app's activity is imported; a closed one reads as *no platform.toml* again (*installed*, for a settings pull request). Any member sees the list; previewing and opening pull requests need `project.manage`.
 
+## Registry
+
+The Registry page lists the skills, plugins and assets the organization publishes ([the hub](concept_hub.md)). Tabs split them by kind with a count each; the toolbar filters by scope and target, searches by text and sorts. A card shows the item, its newest version, its quality score and the targets it declares.
+
+An item opens to its versions, each with its score, size and whether it was yanked, and to the install panel: pick a target and the platform shows the plan before anything is written. **Publish** takes a kind, a package and a changelog, runs the quality rules the platform applies on upload and shows the report; a package under the minimum score is refused with each finding and its fix. **Lint** checks a package the same way without publishing, and its guide lists the rules.
+
 ## The app page
 
 The header carries the name, the branch, **Last synced** and **Sync** (or **Push to remote** while there is none). Tabs: Overview, Releases, Scopes, Deployments, Pipelines, Activity, Settings — the path of a change, from its branch to where it runs. The old CI address redirects to Pipelines.
