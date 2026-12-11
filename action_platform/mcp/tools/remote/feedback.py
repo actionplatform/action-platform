@@ -1,4 +1,4 @@
-"""Feedback about the platform: what an agent hit while using it, filed as an issue on the platform's repository."""
+"""Feedback about Action Platform itself: a bug or a gap in the platform an agent hit while using it, filed as an issue on the platform's repository."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def register(mcp: Any, remote: Remote) -> None:
         kind: Annotated[
             Literal["bug", "friction", "idea"],
             Field(
-                description="bug: a tool failed or answered wrongly. friction: it worked but the flow was confusing, slow or took too many calls. idea: a tool or option that is missing"
+                description="bug: a platform tool failed or answered wrongly. friction: it worked but the platform flow was confusing, slow or took too many calls. idea: a platform tool or option that is missing"
             ),
         ],
         title: Annotated[
@@ -42,7 +42,7 @@ def register(mcp: Any, remote: Remote) -> None:
             Field(description="The calls that lead to it, in order, to reproduce it"),
         ] = "",
     ) -> schemas.FeedbackSent:
-        """Report a problem, an awkward flow or a missing capability of this platform to the people who build it: it becomes an issue on the platform's repository. Send it when a tool fails unexpectedly, refuses without a reason you can act on, needs a workaround, or the flow to reach a goal was longer than it should be. Describe the platform's behaviour only: never put tokens, secrets, names of people, organizations, projects or apps, repository URLs or customer data in it; secrets and emails found are removed before it is filed. The same report sent twice answers the first issue (`duplicate`). A server that does not file feedback refuses, and a caller is limited to a few reports an hour."""
+        """Report feedback about Action Platform itself, to the people who build it: a bug in the platform, a platform tool that fails unexpectedly or refuses without a reason you can act on, a workaround the platform forces, a platform flow longer than it should be, or a capability it lacks. It becomes an issue on the platform's repository. Never use it for problems in the user's own project, code or apps, or for anything the platform did correctly. Describe the platform's behaviour only: no tokens, secrets, names of people, organizations, projects or apps, repository URLs or customer data; secrets and emails found are removed before it is filed. The same report sent twice answers the first issue (`duplicate`). A server that does not file feedback refuses, and a caller is limited to a few reports an hour."""
         return remote.feedback_send(
             {
                 "kind": kind,
