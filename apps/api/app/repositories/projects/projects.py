@@ -251,6 +251,11 @@ class ProjectsReads(TeamsReads):
 
         return (row[0], row[1]) if row else None
 
+    def registry_ids_for_urls(self, urls: list[str]) -> list[str]:
+        return list(
+            self.db.scalars(select(RegistryEntry.id).where(RegistryEntry.url.in_(urls)))
+        )
+
     def registry_ids_of(
         self,
         organization_id: str,

@@ -149,7 +149,7 @@ Both worker services have a healthcheck that reads the worker's heartbeat (`acti
 | `ACTION_PLATFORM_TEMPLATES_REPO` | no | templates matrix, default `https://github.com/actionplatform/templates.git` |
 | `AP_TRUSTED_PROXIES` | no | proxies whose `X-Forwarded-For` the API trusts for the client IP of rate limits (default: the private ranges) |
 | `AP_CORS` | no | origins the API allows cross-origin; off by default |
-| `AP_FEEDBACK_REPO`, `AP_FEEDBACK_TOKEN`, `AP_FEEDBACK_HOST` | no | repository (`owner/name`), token that may open issues on it, and its host kind (default `github`) for the MCP `feedback_send` tool; without the first two the tool answers that feedback is not enabled |
+| `AP_FEEDBACK_REPO`, `AP_FEEDBACK_TOKEN`, `AP_FEEDBACK_HOST` | no | override where the MCP `feedback_send` tool files: by default `actionplatform/action-platform` with the token of the host connection of the app registered for it; `AP_FEEDBACK_HOST` is the host kind (default `github`) |
 | `AP_BACKUP_HOUR`, `AP_BACKUP_KEEP_DAYS`, `AP_BACKUP_DIR` | no | the `backup` profile: hour of the daily dump (default 3), days kept (7), where dumps go (`./backups`) — see [backups](#backups) |
 | `AP_SECRETS_DIR` | no | directory of the secret files (default `./secrets`) |
 | `AP_SMTP_HOST`, `AP_SMTP_PORT`, `AP_SMTP_USER`, `AP_SMTP_PASSWORD`, `AP_SMTP_FROM`, `AP_SMTP_SECURITY` | no | SMTP server the API sends email through (password recovery and invitations). `AP_SMTP_SECURITY` is `starttls` (default, port 587), `ssl` (465) or `none`; `AP_SMTP_PASSWORD_FILE` reads the password from a file. Empty `AP_SMTP_HOST` means the API sends no email. An organization owner's Settings → Status sends a test message to them and shows the server's error. |
