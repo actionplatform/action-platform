@@ -18,6 +18,7 @@ TERMS: dict[str, str] = {
     "freeze": "A window in which changes to a destination are refused. A tool answers `frozen` and names it.",
     "approval": "A request the policy holds until the people it resolves to decide it. A tool answers `waiting for approval: <id>`.",
     "hub": "The skills, plugins and assets an organization publishes, as versioned items with a quality score and the targets they declare. The dashboard labels it Registry. `hub_publish` and `hub_install` default to a dry run.",
+    "secret": "A named value of an app applied to one or several deploy scopes, kept in the organization's default secret backend. The platform keeps its name, version and per-scope state (`pending`, `applied`, `failed`); no tool returns the value.",
     "dry run": "A call that checks and reports without changing anything. `releases_create`, `deployments_create`, `pull_requests_merge` and other writes default to one.",
     "profile": "One platform and token a server can act on; with several, every tool takes `profile`.",
 }

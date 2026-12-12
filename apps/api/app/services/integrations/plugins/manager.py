@@ -10,6 +10,7 @@ from action_platform.plugins import registry
 from app.core.auth.crypto import Sealer
 from app.core.errors import NotFound
 from app.services.integrations.plugins.checks import checkable
+from app.services.integrations.plugins.kinds import kinds_by_package
 from app.services.integrations.plugins.options import DbOptions
 from app.services.templates import plugins_index
 
@@ -68,6 +69,7 @@ class PluginManager:
         plugins = registry.installed()
         capable = {r.slug for r in plugins.enabled() if checkable(r.plugin)}
         latest = self.latest()
+        kinds = kinds_by_package()
 
         return {
             "plugins": [
@@ -82,6 +84,7 @@ class PluginManager:
                     "options": row["options"],
                     "error": None,
                     "checks": row["slug"] in capable,
+                    "kinds": kinds.get(row["package"], []),
                     "latest": latest.get(row["slug"], ""),
                     "update_available": newer(
                         latest.get(row["slug"], ""), row["version"]

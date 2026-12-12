@@ -36,7 +36,14 @@ def granted(found):
     return sorted(p for p, ok in (found or {}).items() if ok)
 
 
-EVERYTHING = ["app.configure", "app.flow", "app.release", "app.sync", "project.manage"]
+EVERYTHING = [
+    "app.configure",
+    "app.flow",
+    "app.release",
+    "app.sync",
+    "project.manage",
+    "secrets.manage",
+]
 
 
 class EffectivePermissionsTest(unittest.TestCase):
@@ -53,7 +60,13 @@ class EffectivePermissionsTest(unittest.TestCase):
     def test_each_team_role(self):
         expected = {
             "maintainer": EVERYTHING,
-            "deployer": ["app.configure", "app.flow", "app.release", "app.sync"],
+            "deployer": [
+                "app.configure",
+                "app.flow",
+                "app.release",
+                "app.sync",
+                "secrets.manage",
+            ],
             "developer": ["app.configure", "app.flow", "app.sync"],
             "viewer": [],
         }

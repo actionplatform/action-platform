@@ -194,6 +194,17 @@ from action_platform.remote.schemas.release_notes import (
     ReleaseNotes,
     ReleaseNotesDropped,
 )
+from action_platform.remote.schemas.secrets import (
+    SecretAccessLog,
+    SecretAccessRow,
+    SecretBackendRow,
+    SecretConnectionRow,
+    SecretConnections,
+    SecretDeleted,
+    SecretRow,
+    Secrets,
+    SecretScopeRow,
+)
 from action_platform.remote.schemas.security import (
     AcceptedRiskView,
     AppProduction,
@@ -376,6 +387,15 @@ __all__ = [
     "HubVersion",
     "FreezeRow",
     "Freezes",
+    "SecretAccessLog",
+    "SecretAccessRow",
+    "SecretBackendRow",
+    "SecretConnectionRow",
+    "SecretConnections",
+    "SecretDeleted",
+    "SecretRow",
+    "SecretScopeRow",
+    "Secrets",
     "ApprovalApprover",
     "ApprovalCounts",
     "ApprovalHeld",

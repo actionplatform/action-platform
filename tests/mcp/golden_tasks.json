@@ -16,5 +16,7 @@
   {"task": "find a skill the organization published", "tools": ["hub_search"], "domain": "hub"},
   {"task": "publish this skill folder to the registry", "tools": ["hub_publish"], "domain": "hub"},
   {"task": "install the pdf skill for claude", "tools": ["hub_install"], "domain": "hub"},
-  {"task": "tell the platform makers that this tool failed", "tools": ["feedback_send"], "domain": "orient"}
+  {"task": "tell the platform makers that this tool failed", "tools": ["feedback_send"], "domain": "orient"},
+  {"task": "store the database url as a secret for prod", "tools": ["secrets_set"], "domain": "secrets"},
+  {"task": "which secrets failed to apply on staging", "tools": ["secrets_list"], "domain": "secrets"}
 ]

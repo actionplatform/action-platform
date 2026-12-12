@@ -111,6 +111,21 @@ action-platform cloud list [-p path]                       # cloud overlays, or 
 action-platform cloud set <name> [-p path] [--update] [--source url@ref]   # apply an overlay and set [deploy] target
 action-platform service list                               # services and their providers
 action-platform service add <name> [--provider p] [-p path] [--update] [--source url@ref]
+action-platform service add secrets                        # only records secrets = "platform" under [services]
+```
+
+### Secrets
+
+On the platform the CLI is logged in to; `--app` names the app (default: this repository's project name). Values are prompted for, hidden, or read with `--stdin`, and never shown back. See [Secrets](concept_secrets.md).
+
+```bash
+action-platform secrets list [--app a]                                   # secrets and the state of each scope
+action-platform secrets set <NAME> --scope dev --scope prod [--stdin]    # a new secret (secrets.manage)
+action-platform secrets set <NAME> --id <id> [--scope s]... [--stdin]    # overwrite as a new version
+action-platform secrets retry <id> <scope> [--value]                     # write a failed scope again
+action-platform secrets delete <id> [--yes]                              # dry run unless --yes
+action-platform secrets log [--limit n]                                  # the access log
+action-platform secrets connections                                      # the organization's connections (org.manage)
 ```
 
 ## Git-flow

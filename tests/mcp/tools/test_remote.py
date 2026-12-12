@@ -2003,6 +2003,14 @@ CONCERNS = {
         "github_repo_settings",
     },
     "release_notes": {"releases_notes", "release_notes"},
+    "secrets": {
+        "secrets_list",
+        "secrets_set",
+        "secrets_retry",
+        "secrets_delete",
+        "secrets_log",
+        "secrets_connections",
+    },
 }
 
 

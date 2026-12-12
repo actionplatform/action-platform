@@ -50,6 +50,7 @@ from action_platform.remote.resources import (
     ObserveAPI,
     ProtectionAPI,
     ReleaseNotesAPI,
+    SecretsAPI,
     SecurityAPI,
 )
 from action_platform.remote.resources.base import (
@@ -182,6 +183,7 @@ class Remote(
     FreezesAPI,
     ContextAPI,
     HubAPI,
+    SecretsAPI,
 ):
     """The hosted platform as seen from one client. `client` names the program driving these calls (an MCP client such as Claude Code, Codex or Cursor; the CLI otherwise) so the platform can show which apps use a token."""
 

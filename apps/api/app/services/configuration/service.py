@@ -8,6 +8,10 @@ from action_platform.abc.deploy_target import DeployTarget
 from action_platform.core.exception import TemplateError
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.scaffold.installer import install
+from action_platform.core.scaffold.platform_services import (
+    enable_platform_service,
+    is_platform_service,
+)
 from action_platform.core.wiring import wired
 from app.core.errors import Invalid
 from app.repositories.configuration.config_store import ConfigStore
@@ -131,7 +135,14 @@ class ConfigurationService:
         source: SourceSpec | str | None = None,
         guard: ConfigGuard | None = None,
     ) -> dict:
-        """A service's template applied to the clone; `guard` checks the configuration it leaves against the stored one before anything is kept."""
+        """A service's template applied to the clone, or for a service the platform runs (secrets) its `<name> = "platform"` line; `guard` checks the configuration it leaves against the stored one before anything is kept."""
+        if is_platform_service(name):
+            with self._editing(id) as root:
+                chosen = enable_platform_service(root, name, provider)
+                self._remember(id, root, deploy=False, guard=guard)
+
+            return {"name": name, "provider": chosen}
+
         repo, matrix = TemplateRepos.resolve(source)
         service = next((s for s in matrix.services if s.name == name), None)
 

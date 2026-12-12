@@ -222,6 +222,7 @@ Resource tools by server. `tests/mcp/test_catalog.py` checks that every `<resour
 | `templates` | `templates_list` |  | `templates_prompt` |
 | `feedback` |  |  | `feedback_send` |
 | `hub` |  |  | `hub_search`, `hub_publish`, `hub_install` |
+| `secrets` |  |  | `secrets_list`, `secrets_set`, `secrets_retry`, `secrets_delete`, `secrets_log`, `secrets_connections` |
 | `logs` |  |  | `logs_query`, `logs_tail` |
 | `metrics` |  |  | `metrics_delivery`, `metrics_query` |
 | `traces` |  |  | `traces_list` |
@@ -238,6 +239,10 @@ Not renamed: `list_hosts`, `set_app_host`, `list_ci_hosts`, `add_ci_host`, `test
 `feedback_send` (`kind` bug, friction or idea; `title`; `what_happened`; `expected`; `tool_name`; `steps`) is only for feedback about Action Platform itself: a bug in the platform, a platform tool that fails or refuses without a reason the agent can act on, a flow that takes far more calls than it should, a capability the platform lacks. It is not for problems in the user's own project or apps. The platform files it as an issue on its own repository, labelled `agent-feedback`, with its own credentials, so the caller needs no access to that repository, and the issue carries no organization, project or user: tokens, secrets and email addresses in the text are replaced before it is filed. The same report sent twice answers the first issue (`duplicate: true`) while the API process lives, and a caller sends at most 10 an hour. It is always served with the orientation tools. It needs no configuration: the issue goes to `actionplatform/action-platform` with the host connection the platform already holds for the app registered for that repository. `AP_FEEDBACK_REPO` and `AP_FEEDBACK_TOKEN` override the repository and the token. A platform with no token for the repository answers that feedback is not enabled.
 
 The local server (`action-platform mcp`) has its own `feedback_send`, with the same arguments, and so does the CLI: `action-platform feedback <kind> "<title>" --what-happened "..."`. It needs no platform, no login and no platform token: it files the issue from the machine as the user. With the GitHub CLI signed in (`gh auth login`) it runs `gh issue create`; otherwise with `GH_TOKEN` or `GITHUB_TOKEN` in the environment it uses the GitHub API; with neither it answers `{url, filed: false}`, a link that opens the report pre-filled on GitHub (the body is cut to fit the link and the answer says so), which the CLI opens in the browser when the session is interactive and the agent hands to the user. Filed, it answers `{number, url, duplicate}`: an open issue with the same fingerprint is answered instead of a new one. Tokens, secrets and email addresses are removed on the machine before anything leaves it, and a machine files at most 5 reports an hour.
+
+### Secrets
+
+`secrets_list` (`app`) reads an app's secrets: name, version, who changed it and, per scope, `pending`, `applied` or `failed` with the error. `secrets_set` (`app`, `name`, `value`, `scopes`, `id`) registers a secret on one or several scopes, or overwrites one (`id`) as a new version, through the organization's default connection; `secrets_retry` (`app`, `id`, `scope`, `value`) writes a failed scope again, copying the current version from an applied scope when no value is given; `secrets_delete` removes it from every scope. `secrets_log` reads the access log and `secrets_connections` the organization's connections and installed backends. The value goes to the backend only: no tool, answer or log carries it back. Writes need secrets.manage and the secrets service on the app (`apps_service` with `secrets`); connections need org.manage. See [Secrets](concept_secrets.md).
 
 ### Hub
 
@@ -264,8 +269,9 @@ The remote server decides every call as the account's role, narrowed by the toke
 | `app.sync` | `security_scan` |
 | `hub.publish` | `hub_publish` |
 | `hub.read` | `hub_install`, `hub_search` |
-| `org.manage` | `access_audit`, `access_who`, `add_ci_host`, `members_cancel`, `members_invitations`, `members_invite`, `members_remove`, `members_role`, `organizations_candidates`, `organizations_import`, `organizations_preview`, `security_branches`, `security_configure`, `security_defaults`, `security_settings`, `security_standardize`, `teams_create`, `test_connection` |
+| `org.manage` | `access_audit`, `access_who`, `add_ci_host`, `members_cancel`, `members_invitations`, `members_invite`, `members_remove`, `members_role`, `organizations_candidates`, `organizations_import`, `organizations_preview`, `secrets_connections`, `security_branches`, `security_configure`, `security_defaults`, `security_settings`, `security_standardize`, `teams_create`, `test_connection` |
 | `project.manage` | `apps_adopt`, `apps_move`, `apps_suggest`, `projects_assign`, `projects_create`, `projects_plan`, `projects_preview`, `scopes_create`, `scopes_delete`, `scopes_update`, `set_app_host` |
+| `secrets.manage` | `secrets_delete`, `secrets_log`, `secrets_retry`, `secrets_set` |
 | `team.manage` | `teams_add`, `teams_remove`, `teams_role` |
 <!-- permissions:end -->
 
