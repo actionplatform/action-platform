@@ -70,7 +70,7 @@ describe("Rail", () => {
     const rail = renderAt("/connect/cloud");
     expect(rail.getByRole("link", { name: "Connect" })).toHaveAttribute("aria-current", "page");
     const panel = within(screen.getByRole("complementary", { name: "Connect pages" }));
-    expect(panel.getAllByRole("link").map((a) => a.textContent)).toEqual(["Git", "CI", "Cloud"]);
+    expect(panel.getAllByRole("link").map((a) => a.textContent)).toEqual(["Git", "Pipelines", "Cloud"]);
     expect(panel.getByRole("link", { name: "Cloud" })).toHaveAttribute("aria-current", "page");
     expect(panel.getByRole("link", { name: "Git" })).not.toHaveAttribute("aria-current");
   });

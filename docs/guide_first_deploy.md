@@ -92,7 +92,7 @@ Open the app's **Settings › CI** and pick the runner and the job:
 
 | Runner | Job |
 |---|---|
-| a **CI server** added under **Connect → CI** → Servers (Jenkins: base URL, user, API token) | the path in the Jenkins URL: `team/app`, or `team/app/main` for a multibranch branch |
+| a **CI server** added under **Connect → Pipelines** → Servers (Jenkins: base URL, user, API token) | the path in the Jenkins URL: `team/app`, or `team/app/main` for a multibranch branch |
 | the CI built into the source host: GitHub Actions, GitLab CI, Bitbucket Pipelines (the host's own token, nothing to add) | a workflow file such as `ci.yml` for GitHub Actions (empty means every workflow); nothing for GitLab and Bitbucket |
 
 Once connected, the **Pipelines** tab lists the runs, read live from the CI. Overview shows the latest run of the current branch, Releases shows the run of each release, and **Run CI** on Overview starts the job on a branch or tag. This is the *observed* side: the platform reads what the CI does. A deploy can also be *dispatched* through CI, a workflow or Jenkins job the platform starts on a release tag. That is declared as a deploy target, not here: [Targets and executors](concept_deployments.md#targets-and-executors).

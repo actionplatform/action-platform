@@ -18,7 +18,7 @@ export default async function CiPage({ searchParams }: { searchParams: Promise<{
   return (
     <>
       <p className="mb-5 text-sm text-secondary">Where the code is tested and built: the CI servers the organization connects, and what they ran.</p>
-      <PageTabs label="CI" tabs={TABS} active={tab} />
+      <PageTabs label="Pipelines" tabs={TABS} active={tab} />
       {tab === "activity" ? (
         <CiActivityView hosts={await ciActivityOf()} />
       ) : (

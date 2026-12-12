@@ -148,11 +148,11 @@ A Jenkins job the platform should also be able to start is a dispatched target (
 
 ## Connect Jenkins
 
-1. Connect → **CI** → Servers → add a server: name, base URL, username and API token (Jenkins → your user → Security → API Token), or `POST /api/v1/ci-hosts {kind: "jenkins", name, base_url, username, token}`. *Test* (`POST /api/v1/ci-hosts/{id}/test`) reaches it with the sealed token.
+1. Connect → **Pipelines** → Servers → add a server: name, base URL, username and API token (Jenkins → your user → Security → API Token), or `POST /api/v1/ci-hosts {kind: "jenkins", name, base_url, username, token}`. *Test* (`POST /api/v1/ci-hosts/{id}/test`) reaches it with the sealed token.
 2. On the app's **Settings › CI** choose the server and the job path as Jenkins shows it in the URL (`team/api`, or `team/api/main` for a multibranch branch), or `PUT /api/v1/projects/{p}/apps/{a}/ci {"ci_host_id": "<id>", "job": "team/api"}`. **Sync** (`POST …/ci/sync`) imports the runs.
 3. Put the same job path in the target's `job`, then **Sync** the app's deployments.
 
-The Jenkins account needs only read on the jobs it observes: *Overall/Read* and *Job/Read* on their folders. A `404` from Jenkins on a job that exists usually means the account cannot see that folder — Jenkins answers not found where it would otherwise say forbidden — so grant it read on the folder rather than checking the path first. Starting a job needs more, only for dispatched targets ([web](use_web.md#ci)).
+The Jenkins account needs only read on the jobs it observes: *Overall/Read* and *Job/Read* on their folders. A `404` from Jenkins on a job that exists usually means the account cannot see that folder — Jenkins answers not found where it would otherwise say forbidden — so grant it read on the folder rather than checking the path first. Starting a job needs more, only for dispatched targets ([web](use_web.md#pipelines)).
 
 For GitHub Actions, GitLab CI and Bitbucket Pipelines nothing is connected here: the app's source host token is used.
 
