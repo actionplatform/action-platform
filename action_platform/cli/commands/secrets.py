@@ -152,9 +152,65 @@ def connections() -> None:
     )
 
 
+def tokens(app_: str | None = deploy_cmd.APP) -> None:
+    """The app's runtime tokens, newest first; never the token itself."""
+    remote, project_id, app_id = _app(app_)
+
+    for row in remote.runtime_tokens(project_id, app_id).items:
+        state = (
+            f"revoked {row.revoked_at:%Y-%m-%d %H:%M}"
+            if row.revoked_at
+            else f"last used {row.last_used_at:%Y-%m-%d %H:%M}"
+            if row.last_used_at
+            else "never used"
+        )
+        console.print(
+            f"[bold]{escape(row.name)}[/bold] [dim]{escape(row.id)}[/dim] "
+            f"{escape(row.scope)} {escape(row.prefix)}...  {state}"
+        )
+
+
+def issue(
+    scope: str = typer.Argument(..., help="The one scope the token reads"),
+    name: str = typer.Option("", "--name", help="A label; the scope when empty"),
+    app_: str | None = deploy_cmd.APP,
+) -> None:
+    """Issue a read-only runtime token for one scope (needs secrets.manage). The token is printed once: store it in the application's environment."""
+    remote, project_id, app_id = _app(app_)
+    issued = remote.issue_runtime_token(project_id, app_id, scope, name)
+    console.print(
+        f"runtime token {escape(issued.name)} [dim]{escape(issued.id)}[/dim] for scope {escape(issued.scope)}"
+    )
+    console.print("shown once, store it now:", style="yellow")
+    typer.echo(issued.token)
+
+
+def revoke(
+    token: str = typer.Argument(..., help="A runtime token id from `secrets tokens`"),
+    yes: bool = YES,
+    dry_run: bool = DRY_RUN,
+    app_: str | None = deploy_cmd.APP,
+) -> None:
+    """Revoke a runtime token for good (needs secrets.manage). A dry run unless --yes."""
+    yes = confirmed(yes, dry_run)
+    remote, project_id, app_id = _app(app_)
+
+    if not yes:
+        console.print(f"would revoke runtime token {escape(token)}")
+        console.print("dry run: run again with --yes to revoke it")
+
+        return
+
+    remote.revoke_runtime_token(project_id, app_id, token)
+    console.print(f"revoked {escape(token)}")
+
+
 app.command("list")(listing)
 app.command("set")(set_)
 app.command("retry")(retry)
 app.command("delete")(delete)
 app.command("log")(log)
 app.command("connections")(connections)
+app.command("tokens")(tokens)
+app.command("issue")(issue)
+app.command("revoke")(revoke)
