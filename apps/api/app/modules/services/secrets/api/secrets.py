@@ -3,8 +3,10 @@
 from typing import Any
 
 from fastapi import APIRouter, Query, Response
+from fastapi.responses import JSONResponse
 
 from app.api.dependencies import CallerDep, OrgDep, ProjectDirectoryDep
+from app.modules.services import AppServicesService
 from app.modules.services.api import BASE, AppServicesDep, app_at
 from app.modules.services.secrets.api.dependencies import CatalogDep
 from app.modules.services.secrets.schemas import (
@@ -31,7 +33,7 @@ def _writable(
     writes: ProjectDirectory,
     caller: Caller,
     org: OrganizationRef,
-    services: Any,
+    services: AppServicesService,
     project_id: str,
     app_id: str,
 ) -> Any:
@@ -144,7 +146,11 @@ def retry_secret_scope(
     return secret_view(*catalog.retry(app.id, secret_id, scope, value, caller.user.id))
 
 
-@router.delete(ONE, status_code=204)
+@router.delete(
+    ONE,
+    status_code=204,
+    responses={409: {"model": SecretView, "description": "Scopes still held"}},
+)
 def delete_secret(
     project_id: str,
     app_id: str,
@@ -155,8 +161,13 @@ def delete_secret(
     services: AppServicesDep,
     catalog: CatalogDep,
 ) -> Response:
-    """Remove the value from every scope, then the secret; nothing is removed when the backend refuses one."""
+    """Remove the value from every scope, then the secret (`204`). A scope the backend refuses stays `failed` and keeps the secret: `409` answers the secret with those scopes, and deleting again retries them."""
     app = _writable(writes, caller, org, services, project_id, app_id)
-    catalog.delete(app.id, secret_id, caller.user.id)
 
-    return Response(status_code=204)
+    if not catalog.delete(app.id, secret_id, caller.user.id):
+        return Response(status_code=204)
+
+    return JSONResponse(
+        secret_view(*catalog.get(app.id, secret_id)).model_dump(mode="json"),
+        status_code=409,
+    )

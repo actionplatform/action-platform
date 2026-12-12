@@ -1,4 +1,4 @@
-"""A secret backend in memory for tests: values live in a class-level dict, and `plug_memory_backend` makes it the only installed backend."""
+"""A secret backend in memory for tests: values live in a class-level dict keyed by the connection's account, and `plug_memory_backend` makes it the only installed backend."""
 
 from __future__ import annotations
 
@@ -22,8 +22,8 @@ SLUG = "memory"
 class MemorySecretBackend(SecretBackend):
     slug = SLUG
     name = "In memory"
-    values: dict[tuple[str, str, str], str] = {}
-    versions: dict[tuple[str, str, str], int] = {}
+    values: dict[tuple[str, str, str, str], str] = {}
+    versions: dict[tuple[str, str, str, str], int] = {}
     refused: set[str] = set()
 
     @classmethod
@@ -32,9 +32,8 @@ class MemorySecretBackend(SecretBackend):
         cls.versions.clear()
         cls.refused.clear()
 
-    @staticmethod
-    def _key(ref: SecretRef) -> tuple[str, str, str]:
-        return (ref.app, ref.scope, ref.name)
+    def _key(self, ref: SecretRef) -> tuple[str, str, str, str]:
+        return (self.settings.get("account", ""), ref.app, ref.scope, ref.name)
 
     def _guard(self, ref: SecretRef) -> None:
         if ref.scope in self.refused:
@@ -63,9 +62,9 @@ class MemorySecretBackend(SecretBackend):
 
     def list(self, app: str, scope: str) -> builtins.list[SecretMetadata]:
         return [
-            SecretMetadata(SecretRef(a, s, n), str(self.versions[(a, s, n)]))
-            for a, s, n in sorted(self.values)
-            if a == app and s == scope
+            SecretMetadata(SecretRef(a, s, n), str(self.versions[(o, a, s, n)]))
+            for o, a, s, n in sorted(self.values)
+            if o == self.settings.get("account", "") and a == app and s == scope
         ]
 
     def metadata(self, ref: SecretRef) -> SecretMetadata | None:

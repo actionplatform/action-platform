@@ -42,6 +42,8 @@ Writes to several scopes are not atomic. Each scope is written on its own and ke
 
 Two secrets of an app may share a name when their scopes do not overlap, such as `DB_URL` on `dev` and another `DB_URL` on `prod`. A scope the app does not have is refused.
 
+Deleting a secret removes its value scope by scope; a scope the backend refuses stays `failed` and keeps the secret, and deleting again retries it. When the default connection changed, the next write of a scope removes the copy the previous connection held.
+
 Values are **overwrite only**. A value goes in with `POST` (a new secret) or `PUT` (a new version, optionally on a new set of scopes; a scope left out loses its value). No answer, log, job or table ever carries a value: not the management API, not the database, not `platform.toml`.
 
 ## Who may do what

@@ -9,7 +9,6 @@ from app.modules.services.secrets.models import (
     ScopeState,
     Secret,
     SecretAccessLog,
-    SecretConnection,
     SecretScope,
 )
 from app.modules.services.secrets.repositories import SecretStore
@@ -29,7 +28,7 @@ class SecretsCatalog:
         self.store = SecretStore(db)
         self.audit = SecretAudit(db)
         self.connections = ConnectionsService(db, factory)
-        self.writer = ScopeWriter(self.store, self.audit, factory)
+        self.writer = ScopeWriter(self.store, self.audit, factory, self.connections)
 
     def of_app(self, app_id: str) -> list[tuple[Secret, list[SecretScope]]]:
         rows = self.store.of_app(app_id)
@@ -69,7 +68,7 @@ class SecretsCatalog:
     def overwrite(
         self, app_id: str, secret_id: str, body: SecretWrite, actor: str | None
     ) -> tuple[Secret, list[SecretScope]]:
-        """A new version everywhere the secret is applied; `scopes`, when sent, replaces where: a scope left out loses its value."""
+        """A new version everywhere the secret is applied; `scopes`, when sent, replaces where: a scope left out loses its value, or stays `failed` with the reason when the backend refuses to remove it."""
         secret, rows = self.get(app_id, secret_id)
         connection = self.connections.default(secret.organization_id)
         wanted = (
@@ -80,8 +79,7 @@ class SecretsCatalog:
 
         for row in rows:
             if row.scope not in wanted:
-                self.writer.erase(row, self._where(secret, row))
-                self.store.delete_scope(row)
+                self._remove(secret, row, actor, Action.UPDATED)
 
         kept = {row.scope: row for row in rows if row.scope in wanted}
         targets = [kept.get(s) or self.store.add_scope(secret, s) for s in wanted]
@@ -121,15 +119,22 @@ class SecretsCatalog:
 
         return self.get(app_id, secret.id)
 
-    def delete(self, app_id: str, secret_id: str, actor: str | None) -> None:
-        """Remove the value from every scope, then the secret; nothing is removed when the backend refuses one."""
+    def delete(
+        self, app_id: str, secret_id: str, actor: str | None
+    ) -> list[SecretScope]:
+        """Remove the value from every scope, then the secret; a scope the backend refuses stays `failed` with the secret, and those scopes are answered."""
         secret, rows = self.get(app_id, secret_id)
+        left = [
+            row for row in rows if not self._remove(secret, row, actor, Action.DELETED)
+        ]
 
-        for row in rows:
-            self.writer.erase(row, self._where(secret, row))
+        if left:
+            return left
 
         self.audit.record(secret, Action.DELETED, ScopeState.APPLIED, actor)
         self.store.delete(secret)
+
+        return []
 
     def log(self, app_id: str, limit: int) -> list[SecretAccessLog]:
         return self.audit.of_app(app_id, limit)
@@ -155,11 +160,21 @@ class SecretsCatalog:
 
         return wanted
 
-    def _where(self, secret: Secret, row: SecretScope) -> SecretConnection | None:
-        if row.connection_id is None:
-            return None
+    def _remove(
+        self, secret: Secret, row: SecretScope, actor: str | None, action: Action
+    ) -> bool:
+        """Erase the scope's value and drop the scope; False, with the scope `failed` and logged, when the backend refused."""
+        why = self.writer.erase(secret, row)
 
-        return self.connections.find(secret.organization_id, row.connection_id)
+        if why is None:
+            self.store.delete_scope(row)
+
+            return True
+
+        self.store.mark(row, ScopeState.FAILED, row.version, row.connection_id, why)
+        self.audit.record(secret, action, ScopeState.FAILED, actor, row.scope, why)
+
+        return False
 
     def _copy(self, secret: Secret, rows: list[SecretScope]) -> str:
         source = next(
@@ -170,7 +185,7 @@ class SecretsCatalog:
             ),
             None,
         )
-        connection = self._where(secret, source) if source is not None else None
+        connection = self.writer.where(secret, source) if source is not None else None
 
         if source is None or connection is None:
             raise Unprocessable(

@@ -1,4 +1,4 @@
-"""Writes a value to each scope of a secret through a connection's backend, one scope at a time: each ends `applied` or `failed` on its own, and each is logged. Errors are redacted of the value."""
+"""Writes and erases a secret's value scope by scope through a connection's backend: each scope ends `applied` or `failed` on its own and is logged, nothing raises once a backend changed, and errors are redacted of the value."""
 
 from __future__ import annotations
 
@@ -14,7 +14,10 @@ from app.modules.services.secrets.models import (
 )
 from app.modules.services.secrets.repositories import SecretStore
 from app.modules.services.secrets.services.catalog.audit import Action, SecretAudit
-from app.modules.services.secrets.services.connections import BackendFactory
+from app.modules.services.secrets.services.connections import (
+    BackendFactory,
+    ConnectionsService,
+)
 from app.modules.services.secrets.services.errors import BackendUnavailable
 
 
@@ -28,11 +31,23 @@ def failure(error: Exception, value: str) -> str:
 
 class ScopeWriter:
     def __init__(
-        self, store: SecretStore, audit: SecretAudit, factory: BackendFactory
+        self,
+        store: SecretStore,
+        audit: SecretAudit,
+        factory: BackendFactory,
+        connections: ConnectionsService,
     ) -> None:
         self.store = store
         self.audit = audit
         self.factory = factory
+        self.connections = connections
+
+    def where(self, secret: Secret, row: SecretScope) -> SecretConnection | None:
+        """The connection the scope's value was written through, None when it never was."""
+        if row.connection_id is None:
+            return None
+
+        return self.connections.find(secret.organization_id, row.connection_id)
 
     def write(
         self,
@@ -67,16 +82,19 @@ class ScopeWriter:
                 f"could not read {row.name} in {row.scope}: {type(e).__name__}"
             ) from e
 
-    def erase(self, row: SecretScope, connection: SecretConnection | None) -> None:
+    def erase(self, secret: Secret, row: SecretScope) -> str | None:
+        """Remove the scope's value where it was written; the reason when the backend refused, None once it is gone."""
+        connection = self.where(secret, row)
+
         if connection is None:
-            return
+            return None
 
         try:
             self.factory.open(connection).delete(ref_of(row))
         except Exception as e:
-            raise BackendUnavailable(
-                f"could not delete {row.name} in {row.scope}: {type(e).__name__}: {e}"
-            ) from e
+            return f"could not delete {row.name} in {row.scope}: {type(e).__name__}"
+
+        return None
 
     def _put(
         self,
@@ -95,8 +113,20 @@ class ScopeWriter:
 
             return
 
+        left = self._moved(secret, row, connection)
         self.store.mark(row, ScopeState.APPLIED, secret.version, connection.id)
-        self.audit.record(secret, action, ScopeState.APPLIED, actor, row.scope)
+        self.audit.record(
+            secret, action, ScopeState.APPLIED, actor, row.scope, left or ""
+        )
+
+    def _moved(
+        self, secret: Secret, row: SecretScope, connection: SecretConnection
+    ) -> str | None:
+        """Erase the copy a previous default connection still holds once the value moved to `connection`."""
+        if row.connection_id in (None, connection.id):
+            return None
+
+        return self.erase(secret, row)
 
     def _failed(
         self,

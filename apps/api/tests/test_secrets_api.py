@@ -130,7 +130,7 @@ class CatalogTest(SecretsCase):
         self.assertEqual(self.states(secret), {"dev": "applied", "prod": "applied"})
         self.assertEqual(
             self.backend.values,
-            {("a1", "dev", "DB_URL"): VALUE, ("a1", "prod", "DB_URL"): VALUE},
+            {("", "a1", "dev", "DB_URL"): VALUE, ("", "a1", "prod", "DB_URL"): VALUE},
         )
 
     def test_a_name_never_holds_one_scope_twice(self):
@@ -159,7 +159,7 @@ class CatalogTest(SecretsCase):
 
         self.assertEqual(res.status_code, 200, res.text)
         self.assertEqual(self.states(res.json()), {"dev": "applied", "prod": "applied"})
-        self.assertEqual(self.backend.values[("a1", "prod", "DB_URL")], VALUE)
+        self.assertEqual(self.backend.values[("", "a1", "prod", "DB_URL")], VALUE)
 
     def test_an_overwrite_is_a_new_version_and_drops_a_scope_left_out(self):
         self.ready()
@@ -172,7 +172,7 @@ class CatalogTest(SecretsCase):
 
         self.assertEqual(res.status_code, 200, res.text)
         self.assertEqual(res.json()["version"], 2)
-        self.assertEqual(self.backend.values, {("a1", "dev", "DB_URL"): "new"})
+        self.assertEqual(self.backend.values, {("", "a1", "dev", "DB_URL"): "new"})
 
     def test_a_delete_removes_every_value(self):
         self.ready()
@@ -184,6 +184,34 @@ class CatalogTest(SecretsCase):
         self.assertEqual(
             self.client.get(SECRETS, headers=self.h()).json(), {"items": []}
         )
+
+    def test_a_refused_scope_keeps_the_secret_until_deleted_again(self):
+        self.ready()
+        secret = self.created()
+        self.backend.refused.add("prod")
+        refused = self.client.delete(f"{SECRETS}/{secret['id']}", headers=self.h())
+
+        self.assertEqual(refused.status_code, 409, refused.text)
+        self.assertEqual(self.states(refused.json()), {"prod": "failed"})
+        self.assertNotIn(("", "a1", "dev", "DB_URL"), self.backend.values)
+
+        self.backend.refused.clear()
+        again = self.client.delete(f"{SECRETS}/{secret['id']}", headers=self.h())
+
+        self.assertEqual(again.status_code, 204, again.text)
+        self.assertEqual(self.backend.values, {})
+
+    def test_a_write_after_the_default_moved_clears_the_old_copy(self):
+        self.ready()
+        secret = self.created(scopes=("dev",))
+        other = self.connect(name="Other", account="222", default=True)
+        res = self.client.put(
+            f"{SECRETS}/{secret['id']}", json={"value": "new"}, headers=self.h()
+        )
+
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertTrue(other["is_default"])
+        self.assertEqual(self.backend.values, {("222", "a1", "dev", "DB_URL"): "new"})
 
     def test_every_write_is_logged(self):
         self.ready()

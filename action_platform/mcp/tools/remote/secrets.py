@@ -83,7 +83,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(mcp, operation("secrets", "delete"), annotations=DESTRUCTIVE)
     def secrets_delete(app: AppId, id: SecretId) -> schemas.SecretDeleted:
-        """Remove a secret's value from every scope, then the secret; nothing is removed when the backend refuses one. Needs secrets.manage. Ask the user first."""
+        """Remove a secret's value from every scope, then the secret; a scope the backend refuses stays `failed` with the secret and the call answers 409, deleting again retries it. Needs secrets.manage. Ask the user first."""
         remote.delete_secret(*placed(app), id)
 
         return schemas.SecretDeleted(deleted=id)

@@ -69,7 +69,7 @@ class CatalogServiceTest(SecretsCase):
             states = [(row.scope, row.state, row.version) for row in scopes]
 
         self.assertEqual(states, [("dev", "applied", 1)])
-        self.assertEqual(self.backend.values[("a1", "dev", "API_KEY")], VALUE)
+        self.assertEqual(self.backend.values[("", "a1", "dev", "API_KEY")], VALUE)
 
     def test_a_backend_error_is_redacted_of_the_value(self):
         from pydantic import SecretStr
@@ -116,7 +116,7 @@ class CatalogServiceTest(SecretsCase):
             )
 
         self.assertEqual({r.scope: r.state for r in scopes}["prod"], "applied")
-        self.assertEqual(self.backend.values[("a1", "prod", "DB_URL")], "given")
+        self.assertEqual(self.backend.values[("", "a1", "prod", "DB_URL")], "given")
 
 
 class RegistryTest(unittest.TestCase):
