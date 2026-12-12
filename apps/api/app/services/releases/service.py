@@ -16,12 +16,13 @@ from action_platform.core.release.hosted import Head, HostReleaser
 from action_platform.core.release.release import STABLE_BRANCHES, ReleasePlan
 from action_platform.core.release.tags import released_at
 from action_platform.core.remote_view import HostView
-from app.core.errors import Conflict, Gone, Invalid
+from app.core.errors import AlreadyReleased, Gone, Invalid
 from app.core.shared.urls import GitUrl
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
 from app.schemas import ReleaseRequest, SourceCredentials
 from app.services.activity.back_merge import pending_note
+from app.services.releases import next_steps
 from app.services.workspace import git_auth as auth
 from app.services.workspace.develop_sync import behind_on_host
 from app.services.workspace.host import host_reader, host_refs
@@ -155,6 +156,11 @@ class ReleasesService:
             if not body.component:
                 with self._hosted(id, body.branch, body.credentials) as hosted:
                     if hosted is not None:
+                        branches = (
+                            set(hosted.head.refs.branches)
+                            if hosted.head.refs
+                            else set()
+                        )
                         self._not_released(
                             [
                                 t
@@ -163,6 +169,7 @@ class ReleasesService:
                             ],
                             "",
                             hosted.head.branch,
+                            branches,
                         )
                         ctx = hosted.release(
                             level=body.level,
@@ -176,13 +183,15 @@ class ReleasesService:
                         if not body.dry_run:
                             extensions.current().after_release(ctx)
 
-                        return self._result(ctx, body.dry_run)
+                        return self._result(ctx, body.dry_run, branches)
 
             with self._cloned(id, body.branch, body.credentials) as platform:
+                branches = self._remote_branches(platform)
                 self._not_released(
                     platform.repo.run(["tag", "--points-at", "HEAD"]).split(),
                     body.component or "",
                     platform.repo.branch,
+                    branches,
                 )
                 ctx = platform.release(
                     level=body.level,
@@ -194,28 +203,51 @@ class ReleasesService:
                     describe=describe,
                 )
 
-        return self._result(ctx, body.dry_run)
+        return self._result(ctx, body.dry_run, branches)
 
     @staticmethod
-    def _not_released(tags: list[str], component: str, branch: str) -> None:
-        """Refuse a release of a commit that already carries a version tag of the same series."""
+    def _remote_branches(platform: ActionPlatform) -> set[str]:
+        """The branches of origin among the stable ones and develop, the only ones the next steps name; none when origin does not answer."""
+        names = (*sorted(STABLE_BRANCHES), next_steps.DEVELOP)
+        listed = platform.repo.attempt(["ls-remote", "--heads", "origin", *names])
+
+        if listed.returncode:
+            return set()
+
+        return {
+            line.split("refs/heads/", 1)[1]
+            for line in listed.stdout.splitlines()
+            if "refs/heads/" in line
+        }
+
+    @staticmethod
+    def _not_released(
+        tags: list[str], component: str, branch: str, branches: set[str]
+    ) -> None:
+        """Refuse a release of a commit that already carries a version tag of the same series, naming what to call instead."""
         tag = released_at(tags, component, branch not in STABLE_BRANCHES)
 
         if tag:
-            raise Conflict(f"{branch} is already released at this commit as {tag}")
+            raise AlreadyReleased(
+                branch, tag, next_steps.after_released(branch, branches)
+            )
 
     @staticmethod
-    def _result(ctx: Context, dry_run: bool) -> dict:
+    def _result(ctx: Context, dry_run: bool, branches: set[str]) -> dict:
+        prerelease = ctx.branch not in STABLE_BRANCHES
+        next_step = next_steps.after_release(ctx.branch, prerelease, branches)
+
         return {
             "current": ctx.current_version,
             "next": ctx.next_version,
             "changelog": ctx.changelog,
             "branch": ctx.branch,
-            "prerelease": ctx.branch not in STABLE_BRANCHES,
+            "prerelease": prerelease,
             "dry_run": dry_run,
             "steps": ctx.steps,
             **({"pull_request": ctx.pull_request} if ctx.pull_request else {}),
             **({"warnings": ctx.warnings} if ctx.warnings else {}),
+            **({"next_step": next_step} if next_step else {}),
         }
 
     def next_version(

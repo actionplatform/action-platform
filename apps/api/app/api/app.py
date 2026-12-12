@@ -173,7 +173,15 @@ def build(
 
     @app.exception_handler(ServiceError)
     def _service_error(_, exc: ServiceError):
-        detail = {"code": exc.code, "detail": str(exc)} if exc.code else str(exc)
+        detail = (
+            {
+                "code": exc.code,
+                "detail": str(exc),
+                **({"next_step": exc.next_step} if exc.next_step else {}),
+            }
+            if exc.code
+            else str(exc)
+        )
 
         return JSONResponse(status_code=exc.status, content={"detail": detail})
 

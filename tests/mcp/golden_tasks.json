@@ -3,6 +3,7 @@
   {"task": "start work on issue 42", "tools": ["branches_start"], "domain": "git_flow"},
   {"task": "open a pull request for this branch", "tools": ["pull_requests_propose", "pull_requests_open"], "domain": "git_flow"},
   {"task": "merge pull request 57", "tools": ["pull_requests_merge"], "domain": "git_flow"},
+  {"task": "promote develop to master", "tools": ["branches_checkout", "pull_requests_propose", "pull_requests_open", "pull_requests_merge"], "domain": "git_flow"},
   {"task": "cut a minor release", "tools": ["releases_create"], "domain": "release"},
   {"task": "can this release go to prod", "tools": ["releases_readiness"], "domain": "release"},
   {"task": "deploy 0.3.1 to staging", "tools": ["deployments_create"], "domain": "deploy"},

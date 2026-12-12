@@ -70,6 +70,19 @@ What counts as missing: the commits of `main`/`master` whose change `develop` do
 - A release readiness check of a stable tag adds `synced` too: a warning, never a block, when the stable branch has commits past the tag (a promotion merged after it was cut), listing them and pointing to a new patch release from the stable branch.
 - A stable release on `main`/`master` (`action-platform release`, the `release` MCP tool, the app's Release action, dry runs included) is refused while another promotion pull request into that branch is open — head `develop`, `release/*` or `hotfix/*`, the release's own `release/<version>` left out — naming each one: merged after the tag, it would move the stable branch past it. Merge or close it first. A host that does not list pull requests, or fails to, skips this check.
 
+### Promoting develop to the stable branch
+
+An rc release on `develop` stays on `develop`. A stable version of what `develop` holds is a pull request from `develop` into `main`/`master`, merged with a merge commit, followed by a stable release there. Through the remote MCP tools:
+
+1. `branches_checkout` with `branch=develop`: the pull request tools act on the branch the platform's clone is on;
+2. `pull_requests_propose` and `pull_requests_open` with `base=master` (or `main`): git-flow lets `develop` target only the stable branch;
+3. `pull_requests_merge` with its number, a dry run first, then `dry_run=false`;
+4. `releases_create` with `branch=master`, a dry run first, then `dry_run=false`.
+
+A release of a commit that already carries a tag of its series is refused with `409`, the code `already_released` and a `next_step` naming the calls to make instead: on `develop`, the promotion above; on the stable branch with `develop` ahead, the same; elsewhere, a pull request into the branch first. The `next_step` is in the error payload (`detail.next_step`) and at the end of its text. A successful rc release from `develop` answers the promotion as its `next_step`; a stable release answers that it queued the back-merge.
+
+The back-merge into `develop` is queued by the merge into the stable branch and by the stable release, never by an rc release.
+
 ### Automatic back-merge
 
 On the hosted platform, when the platform merges a pull request into `main`/`master` (`merge_pull_request`, `action-platform merge`) or cuts a stable release there, and the repository has a `develop` branch, it queues a `back_merge` job:

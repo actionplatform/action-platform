@@ -163,6 +163,34 @@ class LoginTest(LoginCase):
             caught.exception.detail,
             "v1.2.3 has no passing readiness check for prod yet",
         )
+        self.assertIsNone(caught.exception.next_step)
+
+    def test_reads_the_next_step_the_api_sends_with_its_code(self):
+        import io
+        import urllib.error
+
+        body = json.dumps(
+            {
+                "detail": {
+                    "code": "already_released",
+                    "detail": "develop is already released at this commit as v1.3.0-rc.1: nothing new to release. Next: promote",
+                    "next_step": "promote",
+                }
+            }
+        ).encode()
+        err = urllib.error.HTTPError("u", 409, "Conflict", {}, io.BytesIO(body))
+        self.patch(
+            client.destination,
+            "urlopen",
+            lambda *a, **k: (_ for _ in ()).throw(err),
+        )
+
+        with self.assertRaises(client.RemoteError) as caught:
+            client._request("POST", "https://p.example/x", {})
+
+        self.assertEqual(caught.exception.code, "already_released")
+        self.assertEqual(caught.exception.next_step, "promote")
+        self.assertTrue(str(caught.exception).endswith("Next: promote"))
 
     def test_a_failure_while_reading_the_answer_names_the_url(self):
         import http.client

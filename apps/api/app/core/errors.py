@@ -4,10 +4,11 @@ from action_platform.core.exception import ActionPlatformError
 
 
 class ServiceError(ActionPlatformError):
-    """A refusal a caller can act on; `status` is what the API answers with, `code` a machine-readable name when a client should branch on it."""
+    """A refusal a caller can act on; `status` is what the API answers with, `code` a machine-readable name when a client should branch on it, `next_step` the call that moves past it."""
 
     status = 400
     code: str | None = None
+    next_step: str | None = None
 
 
 class Invalid(ServiceError):
@@ -49,6 +50,18 @@ class Frozen(Conflict):
     """A deploy to a scope a freeze window holds now."""
 
     code = "frozen"
+
+
+class AlreadyReleased(Conflict):
+    """A release of a commit that already carries a version tag of the same series."""
+
+    code = "already_released"
+
+    def __init__(self, branch: str, tag: str, next_step: str) -> None:
+        super().__init__(
+            f"{branch} is already released at this commit as {tag}: nothing new to release. Next: {next_step}"
+        )
+        self.next_step = next_step
 
 
 class Gone(ServiceError):
