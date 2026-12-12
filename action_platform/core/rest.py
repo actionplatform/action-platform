@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -22,6 +23,10 @@ from action_platform.core.security import destination
 
 class Missing(ProviderError):
     """The host answered 404."""
+
+
+class Unavailable(ProviderError):
+    """The host answered 502, 503 or 504: it could not serve the request right now."""
 
 
 class RateLimited(ProviderError):
@@ -124,6 +129,10 @@ def limit_of(headers: Mapping[str, str] | Message) -> Limit | None:
     return Limit(remaining, number("x-ratelimit-limit", "ratelimit-limit"), reset_at)
 
 
+UNAVAILABLE = (502, 503, 504)
+BACKOFF = (1.0, 3.0)
+
+
 def _spent(code: int, limit: Limit | None, detail: str) -> bool:
     if code not in (403, 429) or limit is None:
         return False
@@ -147,6 +156,28 @@ def call(
     headers: dict[str, str],
     body: dict | None = None,
     ok: tuple[int, ...] = (200, 201, 204),
+) -> Any:
+    """A JSON request; a GET the host could not serve (502, 503, 504) is asked again after a short wait, a write never is, since it may have been applied."""
+    waits = iter(BACKOFF if method == "GET" else ())
+
+    while True:
+        try:
+            return _send(method, url, headers, body, ok)
+        except Unavailable:
+            wait = next(waits, None)
+
+            if wait is None:
+                raise
+
+            time.sleep(wait)
+
+
+def _send(
+    method: str,
+    url: str,
+    headers: dict[str, str],
+    body: dict | None,
+    ok: tuple[int, ...],
 ) -> Any:
     data = json.dumps(body).encode() if body is not None else None
     current = _transport.get()
@@ -219,7 +250,13 @@ def call(
         ):
             raise _not_permitted(method, url, str(detail)) from e
 
-        error = Missing if e.code == 404 else ProviderError
+        error = (
+            Missing
+            if e.code == 404
+            else Unavailable
+            if e.code in UNAVAILABLE
+            else ProviderError
+        )
 
         raise error(f"{method} {url} → {e.code}: {detail}") from e
     except urllib.error.URLError as e:
