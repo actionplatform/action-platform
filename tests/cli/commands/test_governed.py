@@ -43,7 +43,10 @@ class GovernedCase(PlatformCase):
         self.local.append("release")
 
         return SimpleNamespace(
-            steps=["tag v1.4.0"], pull_request=None, next_version="1.4.0"
+            steps=["tag v1.4.0"],
+            pull_request=None,
+            warnings=[],
+            next_version="1.4.0",
         )
 
     def out(self) -> str:
