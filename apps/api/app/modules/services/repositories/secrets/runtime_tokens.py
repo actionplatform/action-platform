@@ -42,6 +42,7 @@ class RuntimeTokenStore:
         actor: str | None,
         expires_at: datetime | None,
         allowed_cidrs: str,
+        issued_on_deploy: bool = False,
     ) -> RuntimeToken:
         row = RuntimeToken(
             id=new_id(),
@@ -55,11 +56,24 @@ class RuntimeTokenStore:
             created_at=now(),
             expires_at=expires_at,
             allowed_cidrs=allowed_cidrs,
+            issued_on_deploy=issued_on_deploy,
         )
         self.db.add(row)
         self.db.flush()
 
         return row
+
+    def issued_on_deploy(self, app_id: str, scope: str) -> list[RuntimeToken]:
+        return list(
+            self.db.scalars(
+                select(RuntimeToken).where(
+                    RuntimeToken.app_id == app_id,
+                    RuntimeToken.scope == scope,
+                    RuntimeToken.issued_on_deploy.is_(True),
+                    RuntimeToken.revoked_at.is_(None),
+                )
+            )
+        )
 
     def revoke(self, row: RuntimeToken) -> RuntimeToken:
         if row.revoked_at is None:

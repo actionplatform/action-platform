@@ -413,3 +413,58 @@ class DeployCoversScopesTest(TempCase):
         results = self.deployer.deploy(version="1.2.3", stage="worker")
 
         self.assertEqual(len(results), 1)
+
+
+class Receiving(Recording):
+    def environment(self, ctx: Context, variables: dict[str, str]) -> None:
+        self.seen.append(("environment", ctx.next_version, ",".join(sorted(variables))))
+
+
+class WorkloadEnvTest(TempCase):
+    def setUp(self):
+        super().setUp()
+        self.repo = platform_repo(Path(self.tmp_path))
+        self.config = Config.from_dict({"scopes": [{"name": "prod"}]})
+
+    def deployer(self, target: DeployTarget) -> Deployer:
+        self.config._deploy = [target]
+
+        return Deployer(self.config, self.repo)
+
+    def test_the_target_receives_the_workload_env_before_its_deploy(self):
+        target = Receiving()
+        env = {
+            "AP_RUNTIME_TOKEN": "apsr_x",
+            "AP_API_URL": "https://platform.example.com",
+        }
+
+        results = self.deployer(target).deploy(
+            version="1.2.3", stage="prod", workload_env=env
+        )
+
+        self.assertTrue(results[0].ok)
+        self.assertEqual(
+            [s[0] for s in target.seen], ["preflight", "environment", "deploy"]
+        )
+        self.assertEqual(target.seen[1][2], "AP_API_URL,AP_RUNTIME_TOKEN")
+
+    def test_a_target_without_the_method_still_deploys(self):
+        target = Recording()
+
+        results = self.deployer(target).deploy(
+            version="1.2.3", stage="prod", workload_env={"AP_API_URL": "x"}
+        )
+
+        self.assertTrue(results[0].ok)
+        self.assertIsNone(target.environment(None, {"A": "b"}))
+
+    def test_a_dry_run_or_no_env_hands_nothing(self):
+        target = Receiving()
+        deployer = self.deployer(target)
+
+        deployer.deploy(
+            version="1.2.3", stage="prod", dry_run=True, workload_env={"A": "b"}
+        )
+        deployer.deploy(version="1.2.3", stage="prod")
+
+        self.assertNotIn("environment", [s[0] for s in target.seen])

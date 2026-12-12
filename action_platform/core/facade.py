@@ -140,6 +140,7 @@ class ActionPlatform:
         stage: str | None = None,
         version: str | None = None,
         skip_gates: tuple[str, ...] = (),
+        workload_env: dict[str, str] | None = None,
     ) -> list[DeployResult]:
         results = self.deployer.deploy(
             target,
@@ -147,6 +148,7 @@ class ActionPlatform:
             stage=stage,
             version=version,
             skip_gates=skip_gates,
+            workload_env=workload_env,
         )
 
         if not dry_run:

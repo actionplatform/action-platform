@@ -1,10 +1,11 @@
-"""The secrets kind, as the services module's registry knows it: run by the platform, and not turned off while the app keeps a secret."""
+"""The secrets kind, as the services module's registry knows it: run by the platform, not turned off while the app keeps a secret, and handing every deploy of the app a runtime token."""
 
 from __future__ import annotations
 
 from app.core.errors import Conflict
 from app.modules.services import ServiceKind
 from app.modules.services.repositories.secrets import SecretStore
+from app.modules.services.services.secrets.runtime.deploy import DeployTokens
 from app.shared.db import DbSession
 
 KIND = "secrets"
@@ -26,4 +27,5 @@ SECRETS = ServiceKind(
     "Secrets kept in the organization's backend, applied per scope and read at runtime only through the platform.",
     (PROVIDER,),
     keeps_no_secret,
+    DeployTokens(KIND),
 )
