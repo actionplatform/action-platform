@@ -39,7 +39,12 @@ class RuntimeTokenExpiryTest(unittest.TestCase):
         self.assertEqual(issued.expires_at.day, 31)
         self.assertEqual(
             self.remote.sent[0][2],
-            {"scope": "prod", "name": "web", "expires_in_days": 30},
+            {
+                "scope": "prod",
+                "name": "web",
+                "expires_in_days": 30,
+                "allowed_cidrs": [],
+            },
         )
 
     def test_the_policy_is_read_and_set_on_the_organization(self):
@@ -62,3 +67,16 @@ class RuntimeTokenExpiryTest(unittest.TestCase):
                 ),
             ],
         )
+
+
+class RuntimeTokenNetworksTest(unittest.TestCase):
+    def test_issuing_sends_the_networks_and_reads_them_back(self):
+        remote = Recorded()
+        remote.answer = {**TOKEN, "allowed_cidrs": ["10.0.0.0/8"]}
+
+        issued = remote.issue_runtime_token(
+            "p1", "a1", "prod", allowed_cidrs=["10.0.0.0/8"]
+        )
+
+        self.assertEqual(issued.allowed_cidrs, ["10.0.0.0/8"])
+        self.assertEqual(remote.sent[0][2]["allowed_cidrs"], ["10.0.0.0/8"])

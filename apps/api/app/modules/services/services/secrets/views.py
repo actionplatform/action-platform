@@ -26,6 +26,7 @@ from app.modules.services.schemas.secrets import (
 )
 from app.modules.services.services.secrets.connections import options_of
 from app.modules.services.services.secrets.runtime import RuntimeRead
+from app.modules.services.services.secrets.runtime.networks import listed
 
 
 def secret_view(secret: Secret, scopes: list[SecretScope]) -> SecretView:
@@ -102,6 +103,7 @@ def token_view(row: RuntimeToken) -> RuntimeTokenView:
         created_at=row.created_at,
         last_used_at=row.last_used_at,
         expires_at=row.expires_at,
+        allowed_cidrs=listed(row.allowed_cidrs),
         revoked_at=row.revoked_at,
     )
 

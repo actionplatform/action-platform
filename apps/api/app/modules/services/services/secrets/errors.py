@@ -24,3 +24,8 @@ class RuntimeTokenInvalid(ServiceError):
 class RuntimeRateLimited(ServiceError):
     status = 429
     code = "secrets_rate_limited"
+
+
+class RuntimeAddressRefused(ServiceError):
+    status = 403
+    code = "secrets_address_refused"

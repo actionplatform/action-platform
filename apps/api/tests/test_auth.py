@@ -592,9 +592,9 @@ class LimitsTest(AuthCase):
 
         from unittest import mock
 
-        from app.api.routes.auth import support
+        from app.api import client_address
 
-        with mock.patch.object(support, "_trusted", return_value=True):
+        with mock.patch.object(client_address, "_trusted", return_value=True):
             other = self.client.post(
                 "/api/auth/sign-in",
                 json={"email": "ana@example.com", "password": "password1"},

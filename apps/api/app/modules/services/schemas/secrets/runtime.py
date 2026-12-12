@@ -8,11 +8,12 @@ MAX_DAYS = 3650
 
 
 class RuntimeTokenRequest(BaseModel):
-    """A token that reads the app's secrets in `scope`, and only there; with `expires_in_days` it stops working that many days from now."""
+    """A token that reads the app's secrets in `scope`, and only there; with `expires_in_days` it stops working that many days from now; with `allowed_cidrs` it is read only from those networks."""
 
     scope: str = Field(min_length=1, max_length=255)
     name: str = Field(default="", max_length=255)
     expires_in_days: int | None = Field(default=None, ge=1, le=MAX_DAYS)
+    allowed_cidrs: list[str] = Field(default_factory=list, max_length=50)
 
 
 class RuntimeTokenView(BaseModel):
@@ -24,6 +25,7 @@ class RuntimeTokenView(BaseModel):
     created_at: UtcDateTime
     last_used_at: UtcDateTime | None
     expires_at: UtcDateTime | None
+    allowed_cidrs: list[str]
     revoked_at: UtcDateTime | None
 
 

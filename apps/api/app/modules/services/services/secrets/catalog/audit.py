@@ -20,6 +20,7 @@ class Action(StrEnum):
     RETRIED = "retried"
     DELETED = "deleted"
     READ = "read"
+    REFUSED = "refused"
 
 
 class SecretAudit:
@@ -63,6 +64,21 @@ class SecretAudit:
             version=row.version,
             actor_id=None,
             detail=" ".join(part for part in (f"token {token.prefix}", detail) if part),
+        )
+
+    def refused(self, token: RuntimeToken, address: str) -> SecretAccessLog:
+        """A runtime read with `token` from `address`, outside the token's networks."""
+        return self.store.add(
+            organization_id=token.organization_id,
+            app_id=token.app_id,
+            secret_id=None,
+            name="",
+            scope=token.scope,
+            action=Action.REFUSED.value,
+            outcome="failed",
+            version=None,
+            actor_id=None,
+            detail=f"token {token.prefix} from {address}: outside its allowed networks",
         )
 
     def of_app(self, app_id: str, limit: int) -> list[SecretAccessLog]:

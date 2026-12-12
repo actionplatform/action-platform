@@ -155,7 +155,7 @@ Both worker services have a healthcheck that reads the worker's heartbeat (`acti
 | `AP_DATABASE_AUTO_MIGRATE` | no | `0` keeps the API and the worker from migrating on boot — the compose files set it and run `db migrate` once in the `migrate` service |
 | `GITHUB_CLIENT_ID/SECRET`, `GITLAB_*`, `BITBUCKET_*` | no | OAuth apps, read by the API, that every organization falls back to; each organization's own (entered under Connect → Git, or its GitHub App created from the manifest) are stored with that organization and win for it, and no organization sees or uses another's |
 | `ACTION_PLATFORM_TEMPLATES_REPO` | no | templates matrix, default `https://github.com/actionplatform/templates.git` |
-| `AP_TRUSTED_PROXIES` | no | proxies whose `X-Forwarded-For` the API trusts for the client IP of rate limits (default: the private ranges) |
+| `AP_TRUSTED_PROXIES` | no | proxies whose `X-Forwarded-For` the API trusts for the client IP of rate limits, the audit log and runtime token networks (default: the private ranges) |
 | `AP_CORS` | no | origins the API allows cross-origin; off by default |
 | `AP_FEEDBACK_REPO`, `AP_FEEDBACK_TOKEN`, `AP_FEEDBACK_HOST` | no | override where the MCP `feedback_send` tool files: by default `actionplatform/action-platform` with the token of the host connection of the app registered for it; `AP_FEEDBACK_HOST` is the host kind (default `github`) |
 | `AP_BACKUP_HOUR`, `AP_BACKUP_KEEP_DAYS`, `AP_BACKUP_DIR` | no | the `backup` profile: hour of the daily dump (default 3), days kept (7), where dumps go (`./backups`) — see [backups](#backups) |

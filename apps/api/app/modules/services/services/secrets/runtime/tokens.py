@@ -10,7 +10,9 @@ from app.core.shared.clock import now
 from app.modules.services.models.secrets import RuntimeToken
 from app.modules.services.repositories.secrets import RuntimeTokenStore, SecretStore
 from app.modules.services.schemas.secrets import RuntimeTokenRequest
+from app.modules.services.services.secrets.catalog import SecretAudit
 from app.modules.services.services.secrets.errors import RuntimeTokenInvalid
+from app.modules.services.services.secrets.runtime.networks import admits, normalized
 from app.modules.services.services.secrets.runtime.policy import SecretPolicies
 from app.shared.db import DbSession
 
@@ -35,6 +37,7 @@ class RuntimeTokens:
         self.store = RuntimeTokenStore(db)
         self.secrets = SecretStore(db)
         self.policies = SecretPolicies(db)
+        self.audit = SecretAudit(db)
 
     def of_app(self, app_id: str) -> list[RuntimeToken]:
         return self.store.of_app(app_id)
@@ -55,6 +58,7 @@ class RuntimeTokens:
             )
 
         expires_at = self.policies.expiry(organization_id, body.expires_in_days)
+        allowed = normalized(body.allowed_cidrs)
         token = new_token()
         row = self.store.add(
             organization_id,
@@ -65,6 +69,7 @@ class RuntimeTokens:
             digest_of(token),
             actor,
             expires_at,
+            allowed,
         )
 
         return row, token
@@ -85,3 +90,12 @@ class RuntimeTokens:
             raise RuntimeTokenInvalid("missing, unknown or revoked runtime token")
 
         return self.store.touch(row)
+
+    def admits(self, row: RuntimeToken, address: str) -> bool:
+        """Whether a read from `address` may use `row`; a refused one is audited."""
+        if admits(row.allowed_cidrs, address):
+            return True
+
+        self.audit.refused(row, address)
+
+        return False

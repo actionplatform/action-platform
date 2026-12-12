@@ -3,8 +3,10 @@
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
+from app.api.client_address import client_ip
 from app.api.dependencies import DbDep, OrganizationDirectoryDep
 from app.api.ratelimit import RateLimiter
+from app.core.errors import ServiceError
 from app.modules.services.api import AppServicesDep
 from app.modules.services.api.secrets.dependencies import (
     RuntimeTokensDep,
@@ -14,6 +16,7 @@ from app.modules.services.schemas.secrets import RuntimeSecrets
 from app.modules.services.services.secrets import (
     KIND,
     BackendUnavailable,
+    RuntimeAddressRefused,
     RuntimeRateLimited,
     RuntimeRead,
     RuntimeReader,
@@ -36,6 +39,15 @@ def bearer(request: Request) -> str:
     return header[7:].strip() if header.lower().startswith("bearer ") else ""
 
 
+def _failed(failure: ServiceError, detail: str) -> JSONResponse:
+    """The refusal as an answer rather than a raise, so the request still commits what it logged."""
+    return JSONResponse(
+        {"detail": {"code": failure.code, "detail": detail}},
+        status_code=failure.status,
+        headers=NO_STORE,
+    )
+
+
 def _answer(
     request: Request,
     db: DbSession,
@@ -50,6 +62,12 @@ def _answer(
         raise RuntimeRateLimited("too many runtime reads with this token: slow down")
 
     row = tokens.live(token)
+
+    if not tokens.admits(row, client_ip(request)):
+        detail = "this runtime token may not be read from this address"
+
+        return _failed(RuntimeAddressRefused(detail), detail)
+
     services.require(row.app_id, KIND)
     organization = directory.organization(row.organization_id)
 
@@ -60,13 +78,7 @@ def _answer(
     read: RuntimeRead = reader.all(row) if name is None else reader.one(row, name)
 
     if read.error:
-        failure = BackendUnavailable(read.error)
-
-        return JSONResponse(
-            {"detail": {"code": failure.code, "detail": read.error}},
-            status_code=failure.status,
-            headers=NO_STORE,
-        )
+        return _failed(BackendUnavailable(read.error), read.error)
 
     return JSONResponse(
         runtime_secrets_view(row, read).model_dump(mode="json"), headers=NO_STORE

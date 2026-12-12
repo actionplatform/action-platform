@@ -171,7 +171,7 @@ def tokens(app_: str | None = deploy_cmd.APP) -> None:
         )
         console.print(
             f"[bold]{escape(row.name)}[/bold] [dim]{escape(row.id)}[/dim] "
-            f"{escape(row.scope)} {escape(row.prefix)}...  {state}{expiry}"
+            f"{escape(row.scope)} {escape(row.prefix)}...  {state}{expiry}{_networks(row.allowed_cidrs)}"
         )
 
 
@@ -185,12 +185,17 @@ def issue(
         max=3650,
         help="Stop working after this many days; never, or the organization's maximum, when left out",
     ),
+    allow: list[str] | None = typer.Option(
+        None,
+        "--allow",
+        help="A network (CIDR or address) the token may be read from; repeat for several, anywhere when left out",
+    ),
     app_: str | None = deploy_cmd.APP,
 ) -> None:
     """Issue a read-only runtime token for one scope (needs secrets.manage). The token is printed once: store it in the application's environment."""
     remote, project_id, app_id = _app(app_)
     issued = remote.issue_runtime_token(
-        project_id, app_id, scope, name, expires_in_days
+        project_id, app_id, scope, name, expires_in_days, allow or []
     )
     expiry = (
         f", expires {issued.expires_at:%Y-%m-%d %H:%M} UTC" if issued.expires_at else ""
@@ -198,6 +203,9 @@ def issue(
     console.print(
         f"runtime token {escape(issued.name)} [dim]{escape(issued.id)}[/dim] for scope {escape(issued.scope)}{expiry}"
     )
+    if issued.allowed_cidrs:
+        console.print("read only from " + ", ".join(issued.allowed_cidrs))
+
     console.print("shown once, store it now:", style="yellow")
     typer.echo(issued.token)
 
@@ -252,6 +260,10 @@ def cap(
 
     remote = Remote.from_credentials()
     _print_policy(remote.set_secret_policy(days).runtime_token_max_days)
+
+
+def _networks(cidrs: list[str]) -> str:
+    return f"  from {escape(', '.join(cidrs))}" if cidrs else ""
 
 
 def _lifetime(days: int | None) -> str:

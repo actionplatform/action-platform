@@ -13,6 +13,7 @@ from app.modules.services.services.secrets.connections import (
 from app.modules.services.services.secrets.errors import (
     BackendUnavailable,
     NoDefaultConnection,
+    RuntimeAddressRefused,
     RuntimeRateLimited,
     RuntimeTokenInvalid,
     ScopesOverlap,
@@ -48,6 +49,7 @@ __all__ = [
     "BackendUnavailable",
     "ConnectionsService",
     "NoDefaultConnection",
+    "RuntimeAddressRefused",
     "RuntimeRateLimited",
     "RuntimeRead",
     "RuntimeReader",

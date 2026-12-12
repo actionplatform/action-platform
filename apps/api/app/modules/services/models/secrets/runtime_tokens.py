@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, func
+from sqlalchemy import DateTime, ForeignKey, Index, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.modules.services.models import SCHEMA
@@ -10,7 +10,7 @@ from app.shared.db import KEY, SHORT, Base, now
 
 
 class RuntimeToken(Base):
-    """Bound to one app and one scope, read-only; `prefix` names it in lists, `revoked_at` ends it for good and `expires_at`, when set, ends it then."""
+    """Bound to one app and one scope, read-only; `prefix` names it in lists, `revoked_at` ends it for good and `expires_at`, when set, ends it then; `allowed_cidrs`, comma-separated, limits where it is read from (empty for anywhere)."""
 
     __tablename__ = "runtime_token"
     __table_args__ = (
@@ -36,4 +36,7 @@ class RuntimeToken(Base):
     )
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime)
+    allowed_cidrs: Mapped[str] = mapped_column(
+        Text, nullable=False, default="", server_default=""
+    )
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime)
