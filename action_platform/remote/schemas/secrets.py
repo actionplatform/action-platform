@@ -81,7 +81,7 @@ class SecretConnections(Open):
 
 
 class RuntimeTokenRow(Open):
-    """Reads the app's secrets in `scope` only; `prefix` names it, `revoked_at` ends it, and so does `expires_at` when set."""
+    """Reads the app's secrets in `scope` only; `prefix` names it, `revoked_at` ends it, and so does `expires_at` when set; `allowed_cidrs` limits where it is read from."""
 
     id: str
     name: str
@@ -91,6 +91,7 @@ class RuntimeTokenRow(Open):
     created_at: UtcDateTime
     last_used_at: datetime | None = None
     expires_at: datetime | None = None
+    allowed_cidrs: list[str] = []
     revoked_at: datetime | None = None
 
 

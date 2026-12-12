@@ -105,13 +105,19 @@ class SecretsAPI(Resource):
         scope: str,
         name: str = "",
         expires_in_days: int | None = None,
+        allowed_cidrs: list[str] | None = None,
     ) -> RuntimeTokenIssued:
         return _as(
             RuntimeTokenIssued,
             self._call(
                 "POST",
                 f"projects/{_segment(project_id)}/apps/{_segment(app_id)}/services/secrets/runtime-tokens",
-                {"scope": scope, "name": name, "expires_in_days": expires_in_days},
+                {
+                    "scope": scope,
+                    "name": name,
+                    "expires_in_days": expires_in_days,
+                    "allowed_cidrs": allowed_cidrs or [],
+                },
             ),
         )
 

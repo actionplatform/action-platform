@@ -50,9 +50,11 @@ Values are **overwrite only**. A value goes in with `POST` (a new secret) or `PU
 
 An application reads its secrets at runtime through the platform, never from the backend. It presents a **runtime token**: bound to one app and one scope, read-only and revocable.
 
-`POST projects/{project}/apps/{app}/services/secrets/runtime-tokens {scope, name?, expires_in_days?}` issues one (`201`). The answer carries `token`, which starts with `apsr_`, once: the platform keeps only its SHA-256 digest and its first twelve characters (`prefix`) to name it. `GET .../runtime-tokens` lists the tokens with `last_used_at`, `expires_at` and `revoked_at`, never the token itself; `DELETE .../runtime-tokens/{id}` revokes one for good (`204`).
+`POST projects/{project}/apps/{app}/services/secrets/runtime-tokens {scope, name?, expires_in_days?, allowed_cidrs?}` issues one (`201`). The answer carries `token`, which starts with `apsr_`, once: the platform keeps only its SHA-256 digest and its first twelve characters (`prefix`) to name it. `GET .../runtime-tokens` lists the tokens with `last_used_at`, `expires_at`, `allowed_cidrs` and `revoked_at`, never the token itself; `DELETE .../runtime-tokens/{id}` revokes one for good (`204`).
 
 A token issued with `expires_in_days` (1 to 3650) stops working at `expires_at`; an expired token answers the same `401` as a revoked one. Without it a token lives until revoked: the platform imposes no default expiry. An organization can cap the lifetime with `PUT services/secrets/policy {runtime_token_max_days}` (`GET` reads it, null lifts the cap; both need `org.manage`): a token asked for longer is refused with `422`, and one asked without an expiry gets the cap. Tokens already issued keep their expiry.
+
+A token issued with `allowed_cidrs` (IPv4 or IPv6 networks or single addresses, kept in canonical form) answers only reads from those networks; a read from anywhere else answers `403` (code `secrets_address_refused`, no value) and lands in the access log as `refused` with the token's prefix and the address. An empty list means anywhere. The client address is the one the rate limits and the audit log use: the peer, or the address a trusted proxy appended to `X-Forwarded-For`. Behind a reverse proxy, set `AP_TRUSTED_PROXIES` to the proxy's network; otherwise every read seems to come from the proxy, and a network list that leaves it out refuses every read. A header the client sends itself never counts.
 
 The application sends the token as `Authorization: Bearer apsr_...`:
 
@@ -91,7 +93,7 @@ Secrets().get("DB_URL")
 
 ## Access log
 
-Every write and every runtime read lands in the app's access log (`GET .../secrets/access-log`): who, which secret and scope, the action (`created`, `updated`, `retried`, `deleted`, `read`), the version and how it ended. A read names the runtime token by its prefix in `detail`.
+Every write and every runtime read lands in the app's access log (`GET .../secrets/access-log`): who, which secret and scope, the action (`created`, `updated`, `retried`, `deleted`, `read`, `refused`), the version and how it ended. A read names the runtime token by its prefix in `detail`.
 
 ## From the CLI and the MCP
 
@@ -105,6 +107,7 @@ action-platform secrets log
 action-platform secrets connections
 action-platform secrets issue prod --name web               # prints the runtime token once
 action-platform secrets issue prod --expires-in-days 30     # stops working in 30 days
+action-platform secrets issue prod --allow 10.0.0.0/8       # read only from that network
 action-platform secrets cap 90 --yes                        # no runtime token lives longer than 90 days
 action-platform secrets tokens
 action-platform secrets revoke <id> --yes

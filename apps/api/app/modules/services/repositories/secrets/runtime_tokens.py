@@ -41,6 +41,7 @@ class RuntimeTokenStore:
         digest: str,
         actor: str | None,
         expires_at: datetime | None,
+        allowed_cidrs: str,
     ) -> RuntimeToken:
         row = RuntimeToken(
             id=new_id(),
@@ -53,6 +54,7 @@ class RuntimeTokenStore:
             created_by=actor,
             created_at=now(),
             expires_at=expires_at,
+            allowed_cidrs=allowed_cidrs,
         )
         self.db.add(row)
         self.db.flush()

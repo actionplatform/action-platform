@@ -1,13 +1,12 @@
 """What every auth route shares: rate limits, the current session, and how rows are shaped for the web app."""
 
-import ipaddress
 from collections.abc import Iterator
 from contextlib import contextmanager
 
 from fastapi import Depends, Header, HTTPException, Request
 
 from action_platform.core.access import Grant, grants_of, parse_scopes
-from action_platform.runtime.settings import settings
+from app.api.client_address import client_ip
 from app.api.dependencies import get_auth
 from app.api.ratelimit import Lockout, RateLimiter
 from app.core.auth.cookies import SessionCookie
@@ -42,38 +41,6 @@ ACCOUNT_LOCKOUT = Lockout(
     "auth:account-lockout", 5, LOCKOUT_MINUTES * 60, LOCKOUT_MINUTES * 60
 )
 WRONG_PASSWORD = {"invalid_credentials", "wrong_password"}
-
-
-def _trusted(peer: str) -> bool:
-    try:
-        address = ipaddress.ip_address(peer)
-    except ValueError:
-        return False
-
-    for cidr in settings.api.trusted_proxies.split(","):
-        cidr = cidr.strip()
-
-        if not cidr:
-            continue
-
-        try:
-            if address in ipaddress.ip_network(cidr, strict=False):
-                return True
-        except ValueError:
-            continue
-
-    return False
-
-
-def client_ip(request: Request) -> str:
-    """The peer's address — or, when the peer is one of the trusted proxies, the address that proxy appended to X-Forwarded-For; what the client itself put in the header never counts."""
-    peer = request.client.host if request.client else "unknown"
-    forwarded = request.headers.get("x-forwarded-for", "")
-
-    if forwarded and _trusted(peer):
-        return forwarded.rsplit(",", 1)[-1].strip() or peer
-
-    return peer
 
 
 def limited(name: str):
