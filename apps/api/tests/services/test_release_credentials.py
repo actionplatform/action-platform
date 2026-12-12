@@ -1,3 +1,4 @@
+import subprocess
 import unittest
 from contextlib import contextmanager
 from types import SimpleNamespace
@@ -30,7 +31,11 @@ class ReleaseCredentialsTest(unittest.TestCase):
 
             yield SimpleNamespace(
                 release=lambda **_: context,
-                repo=SimpleNamespace(run=lambda args: "", branch="main"),
+                repo=SimpleNamespace(
+                    run=lambda args: "",
+                    attempt=lambda args: subprocess.CompletedProcess(args, 1, "", ""),
+                    branch="main",
+                ),
             )
 
         registry = mock.Mock()
@@ -71,9 +76,10 @@ class ReleasedCommitTest(unittest.TestCase):
         ):
             service.release("app", ReleaseRequest(dry_run=False))
 
-        self.assertEqual(
-            str(raised.exception),
-            "master is already released at this commit as v0.32.1",
+        self.assertTrue(
+            str(raised.exception).startswith(
+                "master is already released at this commit as v0.32.1: nothing new to release. Next: "
+            )
         )
         releaser.release.assert_not_called()
 
