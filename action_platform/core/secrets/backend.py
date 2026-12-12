@@ -1,4 +1,4 @@
-"""SecretBackend: the store a secret's value lives in. The core knows no provider; a plugin ships one under the `action_platform.secret_backend` entry-point group."""
+"""SecretBackend: the store a secret's value lives in. The core knows no provider: the package's providers ship the built-in ones and a plugin ships another under the `action_platform.secret_backend` entry-point group."""
 
 from __future__ import annotations
 

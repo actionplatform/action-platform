@@ -1,19 +1,27 @@
-"""The secret backends installed plugins provide, by entry-point name."""
+"""The secret backends the package ships and those installed plugins provide, by slug."""
 
 from __future__ import annotations
 
-from action_platform.core import module
+from action_platform.core import module, wiring
 from action_platform.core.secrets.backend import SecretBackend, SecretBackendError
 
 GROUP = "action_platform.secret_backend"
+PACKAGE = "action-platform"
+
+
+def builtin_backends() -> dict[str, type]:
+    """The backends the composition root registered as built in."""
+    return dict(wiring.builder("secret_backends")())
 
 
 def backends() -> dict[str, type[SecretBackend]]:
-    """Every installed backend that really is a `SecretBackend`, by its entry-point name."""
+    """Every backend that really is a `SecretBackend`: the built-in ones, then those plugins register under a slug not taken."""
+    found = {**module.load_secret_backends(), **builtin_backends()}
+
     return {
-        slug: found
-        for slug, found in module.load_secret_backends().items()
-        if isinstance(found, type) and issubclass(found, SecretBackend)
+        slug: cls
+        for slug, cls in found.items()
+        if isinstance(cls, type) and issubclass(cls, SecretBackend)
     }
 
 
@@ -31,5 +39,8 @@ def backend_class(slug: str) -> type[SecretBackend]:
 
 
 def packages() -> dict[str, str]:
-    """The distribution that ships each backend, by entry-point name."""
-    return module.provider_packages(GROUP)
+    """The distribution that ships each backend, by slug."""
+    return {
+        **module.provider_packages(GROUP),
+        **{slug: PACKAGE for slug in builtin_backends()},
+    }

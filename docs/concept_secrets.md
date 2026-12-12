@@ -17,16 +17,49 @@ secrets = "platform"
 
 A **connection** belongs to the organization. It names a secret backend plugin, the account, the region and the role the platform assumes through its [identity](concept_identity.md), never a scope. One connection is the organization's **default**, and every secret is written through it. The first connection becomes the default; another one takes over with `POST services/secrets/connections/{id}/default`. A test (`POST services/secrets/connections/{id}/test`) asks the backend whether the connection works and keeps the answer as the connection's state. A connection still holding a value cannot be removed, and the default cannot be removed while another connection exists. Every connection route needs `org.manage`.
 
-## Backends are plugins
+## Backends
 
-The core knows no provider. It defines the `SecretBackend` interface (`put`, `get`, `delete`, `list`, `metadata` and an optional `check`) in `action_platform.core.secrets`. A plugin package ships a backend under the `action_platform.secret_backend` entry-point group, the same way a deploy target ships under `action_platform.deploy_target`:
+The core knows no provider. It defines the `SecretBackend` interface (`put`, `get`, `delete`, `list`, `metadata` and an optional `check`) in `action_platform.core.secrets`. The package's providers ship the built-in backends, and a plugin package ships another under the `action_platform.secret_backend` entry-point group, the same way a deploy target ships under `action_platform.deploy_target`:
 
 ```toml
 [tool.poetry.plugins."action_platform.secret_backend"]
-aws-ssm = "apx_secrets_ssm:SsmBackend"
+vault = "my_vault_backend:VaultBackend"
 ```
 
-The entry-point name is the backend's slug, the value a connection's `plugin` names. A backend is built from the connection's settings (`account`, `region`, `role` and the plugin's own options) and, where the platform can sign one, a function that answers its OIDC token for an audience. Each value is addressed by app, scope and name. `GET services/secrets/connections` lists the installed backends next to the connections.
+The entry-point name is the backend's slug, the value a connection's `plugin` names; a plugin cannot take the slug of a built-in backend. A backend is built from the connection's settings (`account`, `region`, `role` and the backend's own options) and, where the platform can sign one, a function that answers its OIDC token for an audience. Each value is addressed by app, scope and name. `GET services/secrets/connections` lists the available backends next to the connections.
+
+## AWS SSM Parameter Store (`aws-ssm`)
+
+`aws-ssm` is built in. It keeps each value as a `SecureString` parameter, encrypted with the account's default `aws/ssm` key, at `/action-platform/<app>/<scope>/<NAME>`. The API image ships boto3; elsewhere install it with `pip install 'action-platform[aws]'`.
+
+The Secrets connection is its own: it does not reuse the AWS account connected for a deploy target under Connect › Cloud. The platform does the connecting. It is the OIDC issuer, and it assumes the role the connection names with its token for the organization (subject `org:<slug>:...`, audience `sts.amazonaws.com`), so no AWS key is ever stored.
+
+Connect the account once with the connect stack the package ships, `action_platform/providers/secrets/aws_ssm/connect.yaml`, from AWS CloudShell:
+
+```bash
+aws cloudformation deploy --region us-east-1 --stack-name action-platform-secrets \
+  --template-file connect.yaml --capabilities CAPABILITY_NAMED_IAM \
+  --parameter-overrides IssuerUrl=https://platform.example.com Organization=<slug>
+aws cloudformation describe-stacks --region us-east-1 --stack-name action-platform-secrets \
+  --query "Stacks[0].Outputs[?OutputKey=='SecretsRoleArn'].OutputValue" --output text
+```
+
+The stack creates:
+
+- the IAM OIDC provider for the issuer. AWS allows one provider per URL in an account: when another stack already created it (the AWS Lambda connect stack, for one), pass its ARN as `OidcProviderArn` and the stack creates only the role;
+- the role `ActionPlatformSecrets` (path `/action-platform/`), trusting tokens of `Organization` and any slug in `Organizations`;
+- its policy: `ssm:PutParameter`, `GetParameter`, `GetParameters`, `GetParametersByPath` and `DeleteParameter` on `/action-platform/*` only, `ssm:DescribeParameters` (AWS grants it on every parameter or none), and the `aws/ssm` key through SSM.
+
+Then add the connection with these settings:
+
+| Setting | Value |
+|---|---|
+| `plugin` | `aws-ssm` |
+| `role` | the `SecretsRoleArn` the stack prints |
+| `region` | where the parameters live; default `us-east-1` |
+| `tier` (option) | `standard` (default) or `advanced` |
+
+A standard parameter holds up to 4 KB, and a larger value is refused before it reaches AWS. The `advanced` tier holds up to 8 KB and AWS charges for each advanced parameter. The connection test assumes the role, writes a throw-away parameter under `/action-platform/_check/`, reads it back and deletes it, and reports each step. A refusal to assume the role answers `unauthorized` and names the token's subject.
 
 ## The catalog
 

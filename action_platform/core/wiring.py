@@ -134,7 +134,7 @@ _composed = False
 
 
 def register(name: str, build: Callable[..., Any]) -> None:
-    """A provider package hands the core what builds `name`: `source_host`, `ci_runner`, `deploy_targets`, `dispatched_target`, `unverified_target`."""
+    """A provider package hands the core what builds `name`: `source_host`, `ci_runner`, `deploy_targets`, `dispatched_target`, `unverified_target`, `secret_backends`."""
     BUILDERS[name] = build
 
 
