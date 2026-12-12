@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.100.0 — 2026-12-12
+
+### Bug Fixes
+- **flow:** start_branch is idempotent and survives a failure after the push (#1700) (#1929)
+
 ## v0.99.0 — 2026-12-12
 
 ### Features
