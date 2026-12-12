@@ -16,8 +16,8 @@ A person has an **organization role** (`owner`, `admin` or `member`) and, in eac
 
 | Role | Permissions on the team's projects |
 |---|---|
-| `maintainer` | `project.manage`, `app.release`, `app.configure`, `app.flow`, `app.sync`, and `team.manage` on their team |
-| `deployer` | `app.release`, `app.configure`, `app.flow`, `app.sync` |
+| `maintainer` | `project.manage`, `app.release`, `app.configure`, `app.flow`, `app.sync`, `secrets.manage`, and `team.manage` on their team |
+| `deployer` | `app.release`, `app.configure`, `app.flow`, `app.sync`, `secrets.manage` |
 | `developer` | `app.configure`, `app.flow`, `app.sync` |
 | `viewer` | read only |
 
@@ -32,6 +32,7 @@ A person has an **organization role** (`owner`, `admin` or `member`) and, in eac
 | `app.configure` | edit `platform.toml`, deploy target and services, commit the changes; a deploy target serving a scope of criticality `medium` or above, and the runtime of an app with one, need `app.release`, through the deploy-target and runtime routes as through `PUT …/manifest` (which compares the new `[deploy]` and `[project] runtime` with the platform's), `PUT …/cloud` (whose target serves every scope), `POST …/services` (which saves the clone's `[deploy]`) and `POST …/install` (whose new `platform.toml` is compared with the platform's); `[[scopes]]` in `platform.toml` changes no scope | the role on the project: the above, plus `developer` |
 | `app.flow` | start branches, check out, push, open pull requests | the role on the project: the above, plus `developer` |
 | `app.sync` | sync the workspace with the source host | the role on the project: the above, plus `developer` |
+| `secrets.manage` | create, overwrite, retry and delete an app's [secrets](concept_secrets.md), read their access log | the role on the project: `owner`, `admin`, `maintainer`, `deployer` |
 
 Reading (lists, detail, logs, jobs, briefs) needs no permission, only a role on the project: `viewer` and above in the owning team, or `owner` / `admin`.
 
@@ -125,7 +126,7 @@ A token's scope is unrelated to a deploy [scope](concept_scopes.md). It is chose
 |---|---|
 | `read` | always present: list projects, apps, releases, branches, activity |
 | `write` | `app.configure`, `app.flow`, `app.sync` |
-| `release` | `app.release` |
+| `release` | `app.release`, `secrets.manage` |
 | `admin` | `project.manage`, `team.manage`, `org.manage` |
 
 A scope never widens a role: a `developer` with a `release` token still cannot release, an `owner` with a `read` token can only look. On a project the effective permissions are the role on the project ∩ the token's scope ∩ the token's project or app. The scopes a token may carry are the union over the organization role and every team role the person holds, in the chosen organization (a `maintainer` of any team can grant `admin`); the approval page offers only those, and `POST /api/v1/tokens` clamps the request the same way. With every organization chosen, a scope is offered only when each organization's roles can grant it.

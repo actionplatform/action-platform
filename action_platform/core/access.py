@@ -17,6 +17,7 @@ PERMISSIONS = (
     "app.configure",
     "app.flow",
     "app.sync",
+    "secrets.manage",
     "hub.read",
     "hub.publish",
     "hub.admin",
@@ -28,6 +29,7 @@ PROJECT_PERMISSIONS = (
     "app.configure",
     "app.flow",
     "app.sync",
+    "secrets.manage",
 )
 SCOPES = ("read", "write", "release", "admin")
 
@@ -42,6 +44,7 @@ GRANTS: dict[str, tuple[str, ...]] = {
         "app.configure",
         "app.flow",
         "app.sync",
+        "secrets.manage",
         "hub.read",
         "hub.publish",
         "hub.admin",
@@ -51,6 +54,7 @@ GRANTS: dict[str, tuple[str, ...]] = {
         "app.configure",
         "app.flow",
         "app.sync",
+        "secrets.manage",
         "hub.read",
         "hub.publish",
     ),
@@ -61,7 +65,7 @@ GRANTS: dict[str, tuple[str, ...]] = {
 SCOPE_PERMISSIONS: dict[str, tuple[str, ...]] = {
     "read": ("hub.read",),
     "write": ("app.configure", "app.flow", "app.sync", "hub.publish"),
-    "release": ("app.release",),
+    "release": ("app.release", "secrets.manage"),
     "admin": ("project.manage", "team.manage", "org.manage", "hub.admin"),
 }
 
@@ -95,6 +99,7 @@ PERMISSION_DESCRIPTIONS = {
     "app.configure": "Edit configuration, deploy target, services and commit",
     "app.flow": "Start branches, check out, push and open pull requests",
     "app.sync": "Sync workspaces with the code host",
+    "secrets.manage": "Write, retry and delete the secrets of the project's apps",
     "hub.read": "Find, download and install hub items",
     "hub.publish": "Create hub items and publish their versions",
     "hub.admin": "Yank hub versions",
