@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.82.0 — 2026-12-12
+
+### Features
+- **web:** app Services tab with secrets, runtime tokens and access log (#1998) (#1999)
+- **web:** Connect > Secrets page for the secrets backend connection (#1947) (#1997)
+
 ## v0.81.2 — 2026-12-12
 
 ### Bug Fixes
