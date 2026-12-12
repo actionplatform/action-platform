@@ -105,10 +105,10 @@ describe("PluginCards", () => {
 
   it("an unauthorized AWS role says so and shows the organization's trust condition to copy", () => {
     const check = { status: "unauthorized", detail: "AccessDenied", facts: {}, checked_at: fresh };
-    render(<PluginCards plugins={[{ ...configuredLambda, check }]} canManage organization="acme" issuerHost="cloud.actionplatform.io" />);
+    render(<PluginCards plugins={[{ ...configuredLambda, check }]} canManage organization="acme" issuerHost="platform.example.com" />);
     expect(screen.getByText("Not authorized for this organization")).toBeInTheDocument();
     expect(screen.getByText("AccessDenied")).toBeInTheDocument();
-    const condition = screen.getByText(/cloud\.actionplatform\.io:sub/);
+    const condition = screen.getByText(/platform\.example\.com:sub/);
     expect(condition.textContent).toContain('"org:acme:*"');
     expect(condition.textContent).toContain('"ap-acme-*"');
     expect(screen.getByRole("button", { name: "Copy condition" })).toBeInTheDocument();

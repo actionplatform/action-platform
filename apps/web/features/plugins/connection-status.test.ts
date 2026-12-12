@@ -15,8 +15,8 @@ describe("checkState", () => {
 
 describe("trustCondition", () => {
   it("is the exact pair of values the role's trust policy needs for the organization", () => {
-    expect(JSON.parse(trustCondition("acme", "cloud.actionplatform.io"))).toEqual({
-      "cloud.actionplatform.io:sub": "org:acme:*",
+    expect(JSON.parse(trustCondition("acme", "platform.example.com"))).toEqual({
+      "platform.example.com:sub": "org:acme:*",
       "aws:RequestTag/action-platform:prefix": "ap-acme-*",
     });
   });
