@@ -5,10 +5,16 @@ from sqlalchemy import engine_from_config, pool
 
 from app.core.db.models import Base
 
-MODULES = ("governance", "context", "hub", "services", "services.secrets")
+MODELS = (
+    "governance.models",
+    "context.models",
+    "hub.models",
+    "services.models",
+    "services.models.secrets",
+)
 
-for module in MODULES:
-    import_module(f"app.modules.{module}.models")
+for module in MODELS:
+    import_module(f"app.modules.{module}")
 
 config = context.config
 target_metadata = Base.metadata

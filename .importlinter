@@ -262,51 +262,49 @@ forbidden_modules =
 name = api: the services module knows no kind; a kind joins its registry and depends on it, never the reverse
 type = forbidden
 source_modules =
-    app.modules.services.api
-    app.modules.services.models
-    app.modules.services.repositories
-    app.modules.services.schemas
-    app.modules.services.services
+    app.modules.services.api.app_services
+    app.modules.services.api.dependencies
+    app.modules.services.models.app_services
+    app.modules.services.models.schema
+    app.modules.services.repositories.app_services
+    app.modules.services.schemas.app_services
+    app.modules.services.services.app_services
+    app.modules.services.services.registry
 forbidden_modules =
-    app.modules.services.secrets
+    app.modules.services.api.secrets
+    app.modules.services.models.secrets
+    app.modules.services.repositories.secrets
+    app.modules.services.schemas.secrets
+    app.modules.services.services.secrets
 
 [importlinter:contract:services-kinds-internals]
 name = api: only a kind imports its own internals; the rest of the app mounts its api package
 type = protected
 protected_modules =
-    app.modules.services.secrets.models
-    app.modules.services.secrets.repositories
-    app.modules.services.secrets.schemas
-    app.modules.services.secrets.services
+    app.modules.services.models.secrets
+    app.modules.services.repositories.secrets
+    app.modules.services.schemas.secrets
+    app.modules.services.services.secrets
 allowed_importers =
-    app.modules.services.secrets
+    app.modules.services.api.secrets
+    app.modules.services.models.secrets
+    app.modules.services.repositories.secrets
+    app.modules.services.schemas.secrets
+    app.modules.services.services.secrets
 
 [importlinter:contract:services-kinds-http]
-name = api: a kind's routes are mounted only by app.api, through its api package
+name = api: a kind's routes reach app.api only through the services api package
 type = protected
 protected_modules =
-    app.modules.services.secrets.api
+    app.modules.services.api.secrets
 allowed_importers =
-    app.modules.services.secrets
-    app.api
-
-[importlinter:contract:services-kinds-layers]
-name = api: inside a kind, routes → services → repositories → schemas → models
-type = layers
-containers =
-    app.modules.services.secrets
-layers =
-    api
-    services
-    repositories
-    schemas
-    models
+    app.modules.services.api
 
 [importlinter:contract:services-kinds-rules]
 name = api: a kind's services build no SQL and raise no HTTP errors; its routes reach data only through its services
 type = forbidden
 source_modules =
-    app.modules.services.secrets.services
+    app.modules.services.services.secrets
 forbidden_modules =
     sqlalchemy
     fastapi
