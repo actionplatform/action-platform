@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.83.1 — 2026-12-12
+
+### Features
+- **web:** move Connect to the Organization group for org managers (#1932) (#1934)
+- make the bundled plugins optional in the API image (#1928)
+
+### Bug Fixes
+- **api:** pending edits no longer block branches_start or revert merged work (#1925) (#1935)
+- **mcp:** branches_audit audits a local checkout and says what it checked (#1919) (#1933)
+- **release:** ask the host again to delete the release branch and report one that stays (#1696) (#1931)
+- **rest:** ask a GET again when the host answers 502, 503 or 504 (#1710) (#1930)
+- **flow:** start_branch is idempotent and survives a failure after the push (#1700) (#1929)
+
 ## v0.83.0 — 2026-12-12
 
 ### Features
