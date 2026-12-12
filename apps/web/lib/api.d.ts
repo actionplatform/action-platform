@@ -3391,6 +3391,246 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_services_api_v1_projects__project_id__apps__app_id__services_get"];
+        put?: never;
+        post: operations["add_service_api_apps__id__services_post_in_project"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/services/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["enable_service_api_v1_projects__project_id__apps__app_id__services__kind__put"];
+        post?: never;
+        delete: operations["disable_service_api_v1_projects__project_id__apps__app_id__services__kind__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/services/secrets/runtime-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_runtime_tokens_api_v1_projects__project_id__apps__app_id__services_secrets_runtime_tokens_get"];
+        put?: never;
+        post: operations["issue_runtime_token_api_v1_projects__project_id__apps__app_id__services_secrets_runtime_tokens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/services/secrets/runtime-tokens/{token_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["revoke_runtime_token_api_v1_projects__project_id__apps__app_id__services_secrets_runtime_tokens__token_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/services/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_secrets_api_v1_projects__project_id__apps__app_id__services_secrets_get"];
+        put?: never;
+        post: operations["create_secret_api_v1_projects__project_id__apps__app_id__services_secrets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/services/secrets/access-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["secrets_access_log_api_v1_projects__project_id__apps__app_id__services_secrets_access_log_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/services/secrets/{secret_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_secret_api_v1_projects__project_id__apps__app_id__services_secrets__secret_id__get"];
+        put: operations["overwrite_secret_api_v1_projects__project_id__apps__app_id__services_secrets__secret_id__put"];
+        post?: never;
+        delete: operations["delete_secret_api_v1_projects__project_id__apps__app_id__services_secrets__secret_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/services/secrets/{secret_id}/scopes/{scope}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retry_secret_scope_api_v1_projects__project_id__apps__app_id__services_secrets__secret_id__scopes__scope__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runtime/secrets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["read_runtime_secrets_api_v1_runtime_secrets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/runtime/secrets/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["read_runtime_secret_api_v1_runtime_secrets__name__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/services/secrets/connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_connections_api_v1_services_secrets_connections_get"];
+        put?: never;
+        post: operations["create_connection_api_v1_services_secrets_connections_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/services/secrets/connections/{connection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_connection_api_v1_services_secrets_connections__connection_id__delete"];
+        options?: never;
+        head?: never;
+        patch: operations["update_connection_api_v1_services_secrets_connections__connection_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/services/secrets/connections/{connection_id}/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["make_default_connection_api_v1_services_secrets_connections__connection_id__default_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/services/secrets/connections/{connection_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["test_connection_api_v1_services_secrets_connections__connection_id__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/services/secrets/policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["read_secret_policy_api_v1_services_secrets_policy_get"];
+        put: operations["set_secret_policy_api_v1_services_secrets_policy_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/security": {
         parameters: {
             query?: never;
@@ -3951,6 +4191,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["send_feedback_api_v1_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/apps/{app_id}/sync": {
         parameters: {
             query?: never;
@@ -4271,22 +4527,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/projects/{project_id}/apps/{app_id}/services": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["add_service_api_apps__id__services_post_in_project"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/projects/{project_id}/apps/{app_id}/changes": {
         parameters: {
             query?: never;
@@ -4379,6 +4619,21 @@ export interface components {
             permissions: components["schemas"]["PermissionInfo"][];
             scopes: components["schemas"]["ScopeInfo"][];
             default_scopes: string[];
+        };
+        AccessLog: {
+            items: components["schemas"]["AccessLogView"][];
+        };
+        AccessLogView: {
+            id: string;
+            secret_id: string | null;
+            name: string;
+            scope: string;
+            action: string;
+            outcome: string;
+            version: number | null;
+            actor_id: string | null;
+            detail: string;
+            created_at: string;
         };
         ActionPreview: {
             action: "deploy_critical" | "deploy_high_medium" | "deploy_test_low" | "rollback" | "release" | "merge" | "team_membership" | "app_settings" | "repo_settings";
@@ -4760,6 +5015,17 @@ export interface components {
         AppSecurityList: {
             items: components["schemas"]["AppSecurity"][];
         };
+        AppServiceView: {
+            kind: string;
+            name: string;
+            provider: string;
+            enabled_by: string | null;
+            created_at: string;
+        };
+        AppServices: {
+            items: components["schemas"]["AppServiceView"][];
+            available: components["schemas"]["ServiceKindView"][];
+        };
         ApprovalCounts: {
             pending: number;
             history: number;
@@ -4895,6 +5161,11 @@ export interface components {
             created_at: string;
             updated_at: string;
         };
+        BackendView: {
+            slug: string;
+            name: string;
+            package: string;
+        };
         Branch: {
             name: string;
             date: string;
@@ -4918,6 +5189,7 @@ export interface components {
             branch: string;
             base: string;
             pushed: boolean;
+            warning?: string | null;
         };
         BriefView: {
             markdown: string;
@@ -5035,6 +5307,10 @@ export interface components {
         Changes: {
             files: string[];
             clean: boolean;
+        };
+        CheckStep: {
+            step: string;
+            ok: boolean;
         };
         CheckedOut: {
             branch: string;
@@ -5285,8 +5561,28 @@ export interface components {
             pushed: boolean;
             pull_request?: components["schemas"]["CommitPullRequest"] | null;
         };
+        ConnectionChange: {
+            name?: string | null;
+            account?: string | null;
+            region?: string | null;
+            role?: string | null;
+            options?: {
+                [key: string]: string;
+            } | null;
+        };
         ConnectionFixPromptView: {
             markdown: string;
+        };
+        ConnectionRequest: {
+            plugin: string;
+            name: string;
+            account: string;
+            region: string;
+            role: string;
+            options: {
+                [key: string]: string;
+            };
+            default: boolean;
         };
         ConnectionResult: {
             plugin: string;
@@ -5309,6 +5605,33 @@ export interface components {
             missing: string[];
             expires_at?: string | null;
             connected_at?: string | null;
+        };
+        ConnectionTest: {
+            status: string;
+            detail: string;
+            steps: components["schemas"]["CheckStep"][];
+            connection: components["schemas"]["ConnectionView"];
+        };
+        ConnectionView: {
+            id: string;
+            plugin: string;
+            name: string;
+            account: string;
+            region: string;
+            role: string;
+            options: {
+                [key: string]: string;
+            };
+            is_default: boolean;
+            state: string;
+            detail: string;
+            checked_at: string | null;
+            created_at: string;
+            updated_at: string;
+        };
+        Connections: {
+            items: components["schemas"]["ConnectionView"][];
+            backends: components["schemas"]["BackendView"][];
         };
         CreateOrganizationRequest: {
             name: string;
@@ -5582,6 +5905,19 @@ export interface components {
             status?: string | null;
             detail?: string | null;
             url?: string | null;
+        };
+        FeedbackRequest: {
+            kind: "bug" | "friction" | "idea";
+            title: string;
+            what_happened: string;
+            expected: string;
+            tool: string;
+            steps: string;
+        };
+        FeedbackResult: {
+            number: number;
+            url: string;
+            duplicate: boolean;
         };
         FixPromptView: {
             markdown: string;
@@ -6662,6 +6998,7 @@ export interface components {
             options: components["schemas"]["PluginOption"][];
             error?: string | null;
             checks: boolean;
+            kinds: string[];
             latest: string;
             update_available: boolean;
         };
@@ -6961,6 +7298,8 @@ export interface components {
             dry_run: boolean;
             steps: string[];
             pull_request?: string | null;
+            warnings: string[];
+            next_step?: string | null;
         };
         ReleaseRequest: {
             level: string;
@@ -7112,12 +7451,58 @@ export interface components {
             label: string;
             deprecates?: string | null;
         };
+        RuntimeSecret: {
+            name: string;
+            version: number;
+            value: string;
+        };
+        RuntimeSecrets: {
+            app_id: string;
+            scope: string;
+            items: components["schemas"]["RuntimeSecret"][];
+        };
         RuntimeTarget: {
             name: string;
             kind: string;
             supported?: components["schemas"]["RuntimeOption"][] | null;
             status: "unset" | "ok" | "unsupported" | "mismatch" | "deprecating";
             checks: components["schemas"]["ReadinessCheck"][];
+        };
+        RuntimeTokenIssued: {
+            id: string;
+            name: string;
+            scope: string;
+            prefix: string;
+            created_by: string | null;
+            created_at: string;
+            last_used_at: string | null;
+            last_address: string | null;
+            expires_at: string | null;
+            allowed_cidrs: string[];
+            revoked_at: string | null;
+            token: string;
+        };
+        RuntimeTokenRequest: {
+            scope: string;
+            name: string;
+            expires_in_days?: number | null;
+            allowed_cidrs?: string[];
+        };
+        RuntimeTokenView: {
+            id: string;
+            name: string;
+            scope: string;
+            prefix: string;
+            created_by: string | null;
+            created_at: string;
+            last_used_at: string | null;
+            last_address: string | null;
+            expires_at: string | null;
+            allowed_cidrs: string[];
+            revoked_at: string | null;
+        };
+        RuntimeTokens: {
+            items: components["schemas"]["RuntimeTokenView"][];
         };
         RuntimeView: {
             language: string;
@@ -7180,6 +7565,46 @@ export interface components {
             criticalities: string[];
             default_kind: string;
         };
+        SecretPolicyRequest: {
+            runtime_token_max_days?: number | null;
+        };
+        SecretPolicyView: {
+            runtime_token_max_days: number | null;
+            updated_by: string | null;
+            updated_at: string | null;
+        };
+        SecretRequest: {
+            name: string;
+            value: string;
+            scopes: string[];
+        };
+        SecretRetry: {
+            value?: string | null;
+        };
+        SecretScopeView: {
+            scope: string;
+            state: string;
+            version: number;
+            error: string;
+            updated_at: string;
+        };
+        SecretView: {
+            id: string;
+            name: string;
+            version: number;
+            scopes: components["schemas"]["SecretScopeView"][];
+            created_by: string | null;
+            updated_by: string | null;
+            created_at: string;
+            updated_at: string;
+        };
+        SecretWrite: {
+            value: string;
+            scopes?: string[] | null;
+        };
+        Secrets: {
+            items: components["schemas"]["SecretView"][];
+        };
         SecurityFilters: {
             all: number;
             prod: number;
@@ -7236,6 +7661,15 @@ export interface components {
             drift?: components["schemas"]["Change"][];
             members_without_account?: string[];
             outside_accounts?: string[];
+        };
+        ServiceEnable: {
+            provider?: string | null;
+        };
+        ServiceKindView: {
+            kind: string;
+            name: string;
+            description: string;
+            providers: string[];
         };
         ServiceRequest: {
             name: string;
@@ -16177,6 +16611,788 @@ export interface operations {
             };
         };
     };
+    list_services_api_v1_projects__project_id__apps__app_id__services_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppServices"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_service_api_apps__id__services_post_in_project: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enable_service_api_v1_projects__project_id__apps__app_id__services__kind__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ServiceEnable"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppServiceView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disable_service_api_v1_projects__project_id__apps__app_id__services__kind__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_runtime_tokens_api_v1_projects__project_id__apps__app_id__services_secrets_runtime_tokens_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeTokens"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    issue_runtime_token_api_v1_projects__project_id__apps__app_id__services_secrets_runtime_tokens_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuntimeTokenRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeTokenIssued"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_runtime_token_api_v1_projects__project_id__apps__app_id__services_secrets_runtime_tokens__token_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                token_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_secrets_api_v1_projects__project_id__apps__app_id__services_secrets_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Secrets"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_secret_api_v1_projects__project_id__apps__app_id__services_secrets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecretRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    secrets_access_log_api_v1_projects__project_id__apps__app_id__services_secrets_access_log_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessLog"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_secret_api_v1_projects__project_id__apps__app_id__services_secrets__secret_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                secret_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    overwrite_secret_api_v1_projects__project_id__apps__app_id__services_secrets__secret_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                secret_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecretWrite"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_secret_api_v1_projects__project_id__apps__app_id__services_secrets__secret_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                secret_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_secret_scope_api_v1_projects__project_id__apps__app_id__services_secrets__secret_id__scopes__scope__retry_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                secret_id: string;
+                scope: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecretRetry"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_runtime_secrets_api_v1_runtime_secrets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeSecrets"];
+                };
+            };
+        };
+    };
+    read_runtime_secret_api_v1_runtime_secrets__name__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeSecrets"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_connections_api_v1_services_secrets_connections_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connections"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_connection_api_v1_services_secrets_connections_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_connection_api_v1_services_secrets_connections__connection_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_connection_api_v1_services_secrets_connections__connection_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectionChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_default_connection_api_v1_services_secrets_connections__connection_id__default_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_connection_api_v1_services_secrets_connections__connection_id__test_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                connection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectionTest"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_secret_policy_api_v1_services_secrets_policy_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretPolicyView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_secret_policy_api_v1_services_secrets_policy_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecretPolicyRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretPolicyView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     project_security_api_v1_projects__project_id__security_get: {
         parameters: {
             query?: {
@@ -17442,6 +18658,37 @@ export interface operations {
             };
         };
     };
+    send_feedback_api_v1_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedbackRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackResult"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     sync_app_api_apps__id__sync_post_in_project: {
         parameters: {
             query?: never;
@@ -18175,42 +19422,6 @@ export interface operations {
         };
         responses: {
             200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    add_service_api_apps__id__services_post_in_project: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                project_id: string;
-                app_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ServiceRequest"];
-            };
-        };
-        responses: {
-            201: {
                 headers: {
                     [name: string]: unknown;
                 };

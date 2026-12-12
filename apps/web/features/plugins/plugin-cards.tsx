@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, AlertTriangle, Check, Settings2, Zap } from "lucide-react";
+import { AlertCircle, AlertTriangle, Check, Settings2, X, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { savePluginOptions, testPluginConnection } from "./actions";
@@ -11,6 +11,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Hint } from "@/components/ui/hint";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
+import type { Result } from "@/lib/result";
 import { cn } from "@/lib/utils";
 
 export type PluginOption = {
@@ -39,6 +40,13 @@ export type PluginCardData = {
   check?: ConnectionCheck | null;
 };
 
+export type PluginCardActions = {
+  save: (slug: string, values: Record<string, unknown>) => Promise<Result<null>>;
+  test: (slug: string) => Promise<Result<ConnectionCheck>>;
+};
+
+const PLUGIN_ACTIONS: PluginCardActions = { save: savePluginOptions, test: testPluginConnection };
+
 const TONES: Record<Tone, string> = {
   ok: "border-[#1f4d2b] bg-[#0f1f14] text-[#7fd08f]",
   bad: "border-[#5a2a2a] bg-[#1a0f0f] text-[#e07070]",
@@ -65,12 +73,15 @@ export function PluginCards({
   canManage,
   organization = "",
   issuerHost = "",
+  actions,
 }: {
   plugins: PluginCardData[];
   canManage: boolean;
   organization?: string;
   issuerHost?: string;
+  actions?: PluginCardActions;
 }) {
+  const handlers = actions ?? PLUGIN_ACTIONS;
   const [editing, setEditing] = useState<PluginCardData | null>(null);
   const [tested, setTested] = useState<Record<string, ConnectionCheck>>({});
   const [testing, setTesting] = useState<string | null>(null);
@@ -80,7 +91,7 @@ export function PluginCards({
   const test = async (slug: string) => {
     setTesting(slug);
     setTestError((e) => ({ ...e, [slug]: "" }));
-    const r = await testPluginConnection(slug);
+    const r = await handlers.test(slug);
     setTesting(null);
     if (r.ok) {
       setTested((t) => ({ ...t, [slug]: r.data }));
@@ -153,6 +164,7 @@ export function PluginCards({
               {verified && check && (check.status === "unauthorized" || check.status === "error") && check.detail && (
                 <p className="mt-2 break-words text-[13px] text-[#e07070]">{check.detail}</p>
               )}
+              {verified && check?.steps && check.steps.length > 0 && <CheckSteps steps={check.steps} />}
               {warning && (
                 <p className="mt-2 flex items-start gap-1.5 text-[13px] text-[#d6b25e]">
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
@@ -194,7 +206,7 @@ export function PluginCards({
                     )}
                   </div>
                 )}
-                {verified && check && (check.status === "unauthorized" || check.status === "error") && (
+                {!actions && verified && check && (check.status === "unauthorized" || check.status === "error") && (
                   <ConnectionFixPromptButton slug={p.slug} name={p.name} />
                 )}
                 <div className="flex h-6 items-center gap-2 text-[13px] text-muted-foreground">
@@ -212,6 +224,7 @@ export function PluginCards({
       {editing && (
         <PluginOptionsDialog
           plugin={editing}
+          save={handlers.save}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null);
@@ -220,6 +233,20 @@ export function PluginCards({
         />
       )}
     </>
+  );
+}
+
+function CheckSteps({ steps }: { steps: { step: string; ok: boolean }[] }) {
+  return (
+    <ol aria-label="Check steps" className="mt-2 space-y-1">
+      {steps.map((s) => (
+        <li key={s.step} className={cn("flex items-center gap-1.5 text-[13px]", s.ok ? "text-[#7fd08f]" : "text-[#e07070]")}>
+          {s.ok ? <Check className="size-3.5 shrink-0" strokeWidth={2.5} aria-hidden="true" /> : <X className="size-3.5 shrink-0" strokeWidth={2.5} aria-hidden="true" />}
+          <span className="min-w-0 break-words">{s.step}</span>
+          <span className="sr-only">{s.ok ? "passed" : "failed"}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -243,10 +270,12 @@ function TrustPolicyHint({ organization, host }: { organization: string; host: s
 
 function PluginOptionsDialog({
   plugin,
+  save,
   onClose,
   onSaved,
 }: {
   plugin: PluginCardData;
+  save: PluginCardActions["save"];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -282,7 +311,7 @@ function PluginOptionsDialog({
   const submit = () => {
     setError(null);
     start(async () => {
-      const r = await savePluginOptions(plugin.slug, values);
+      const r = await save(plugin.slug, values);
       if (r.ok) onSaved();
       else setError(r.error);
     });

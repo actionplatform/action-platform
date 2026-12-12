@@ -15,6 +15,7 @@ import { organization } from "./api/organization";
 import { projects } from "./api/projects";
 import { rollout } from "./api/rollout";
 import { runtime } from "./api/runtime";
+import { secrets } from "./api/secrets";
 
 export type ProjectRow = Schemas["ProjectRow"];
 export type TeamRow = Schemas["TeamRow"];
@@ -78,10 +79,14 @@ export type ApprovalPreviewWarning = Schemas["PreviewWarning"];
 export type ApprovalPreviewPerson = Schemas["PreviewPerson"];
 export type ApprovalPreviewTeam = Schemas["PreviewTeam"];
 
+export type SecretConnectionRow = Schemas["ConnectionView"];
+export type SecretBackendRow = Schemas["BackendView"];
+export type SecretConnectionTest = Schemas["ConnectionTest"];
+
 export type AccessAudit = Schemas["Audit"];
 export type ServiceAuditRow = Schemas["ServiceAudit"];
 export type AccessWho = Schemas["Who"];
 export type AccessPlan = Schemas["Plan"];
 export type AccessChange = Schemas["Change"];
 
-export const v1 = { ...ai, ...aiFix, ...approvals, ...approvalPolicies, ...changeRuns, ...context, ...freezes, ...hub, ...organization, ...projects, ...integrations, ...instance, ...jobs, ...serviceAccess, ...rollout, ...runtime };
+export const v1 = { ...ai, ...aiFix, ...approvals, ...approvalPolicies, ...changeRuns, ...context, ...freezes, ...hub, ...organization, ...projects, ...integrations, ...instance, ...jobs, ...serviceAccess, ...rollout, ...runtime, ...secrets };

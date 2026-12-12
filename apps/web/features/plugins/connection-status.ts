@@ -5,6 +5,7 @@ export type ConnectionCheck = {
   detail: string;
   facts: Record<string, string>;
   checked_at: string | null;
+  steps?: { step: string; ok: boolean }[];
 };
 
 export type Tone = "ok" | "bad" | "warn" | "neutral";

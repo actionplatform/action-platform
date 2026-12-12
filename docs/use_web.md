@@ -314,7 +314,7 @@ The **Password** card changes your own password: the current one and a new one o
 
 ## Connect
 
-What the organization works with outside the platform, one page per kind: Git, Pipelines, Cloud. Each page also shows the cards of the plugins of that kind.
+What the organization works with outside the platform, one page per kind: Git, Pipelines, Cloud, Secrets. Each page also shows the cards of the plugins of that kind.
 
 Connect sits in the **Organization** group of the sidebar, between Team and Settings, and shows only to callers with `org.manage` (owner and admin by default). A member without it does not see the item; the pages keep gating each action on `org.manage`.
 
@@ -351,6 +351,18 @@ Build servers of their own, per organization: name, base URL, username and API t
 One card per plugin the platform runs, with its version, on its kind's page under Connect (Cloud, Pipelines); one that fits none of them shows under **Other plugins** on Connect → Git. **Configure** opens the settings the plugin declares, kept per organization; a plugin that failed to load shows the error. A plugin of the observability or notifications kind has no page in the web app: set its options with `GET/PUT /api/v1/plugins/{slug}/options` ([API](use_api.md)). There is no marketplace: a plugin ships inside the platform's image ([plugins](use_plugins.md)).
 
 **AWS Lambda** asks for the account ID of the connected AWS account's IAM-only stack (the deploy role's ARN works too); every deploy of the organization assumes it. Connecting the account: the [apx-aws-lambda](https://github.com/actionplatform/apx-aws-lambda) README; how it works: [identity](concept_identity.md).
+
+### Secrets
+
+Where the apps' secret values live. One card per secret backend: the built-in **AWS SSM Parameter Store** (`aws-ssm`) and any backend a plugin adds. **Configure** opens the connection options; a connection never asks for a scope:
+
+- **Connection name**, required.
+- **Role ARN**: the `ActionPlatformSecrets` role of the secrets connect stack; the platform assumes it with its OIDC identity. It is not the AWS cloud connection of Lambda or Amplify.
+- **Region**: `us-east-1` until set.
+- **Advanced tier**: parameters up to 8 KB instead of 4 KB.
+- **Default**: every secret is written through the default connection; the organization's first connection becomes it.
+
+Saving checks the connection; **Test** checks it again. The card shows each step of the check (assume role, write, read back, delete) with its result, and the backend's reason when one fails. The platform keeps only the names of the secrets; the values stay in the backend.
 
 ## Settings
 
