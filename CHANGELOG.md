@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.87.1 — 2026-12-12
+
+### Bug Fixes
+- **api:** end readiness blocked when the CI runner plugin is missing (#1973) (#2007)
+- **api:** keep a long-lived head branch the code host deletes on merge (#1971) (#2006)
+
 ## v0.87.0 — 2026-12-12
 
 ### Features
@@ -703,6 +709,12 @@
 - **install:** language detection and `--language` cover `csharp`, `elixir`, `swift` and `scala`: `mix.exs`, `Package.swift`, `build.sbt`, `*.sln` and `*.csproj` come before `package.json`, with the `.cs`, `.ex`, `.exs`, `.swift`, `.scala` and `.sc` extensions as fallback (#887)
 
 # Changelog
+
+## v0.87.1 — 2026-12-12
+
+### Bug Fixes
+- **api:** end readiness blocked when the CI runner plugin is missing (#1973) (#2007)
+- **api:** keep a long-lived head branch the code host deletes on merge (#1971) (#2006)
 
 ## v0.44.0 — 2026-11-28
 
