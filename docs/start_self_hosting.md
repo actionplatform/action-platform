@@ -93,6 +93,14 @@ The key is read from `DOKPLOY_API_KEY` (`--key-env` names another variable), or 
 
 The tag is deployable only once its release has the `docker-compose.dokploy.yml` asset: the image workflow attaches it after `deploy/compose_commands.py` ran every `action-platform-api` command of both compose files with `--help` on the images they pin, and the helper refuses a release without it. Before that, every pull request that touches `deploy/` or `apps/api/` runs the same check with `--local` against the CLI of its own commit, so a compose never asks for an option its own commit's image lacks.
 
+## Images without the bundled plugins
+
+The `api` and `worker` images bundle `apx-aws-amplify`, `apx-aws-lambda`, `apx-dokploy`, `apx-jenkins` and `apx-sentry`; they are the `plugins` extra of `apps/api`, found at start through the `action_platform.plugins` entry points. An image without them starts and serves the same API: its Plugins page lists none of them, and a CI server, Dokploy or Sentry connection has no plugin to answer it.
+
+Each stable and release-candidate tag also publishes `action-platform-api:X.Y.Z-core` and `action-platform-worker:X.Y.Z-core`, built without any plugin; `latest` never points at them. Pin them with `AP_IMAGE_API` and `AP_IMAGE_WORKER` (`python3 deploy/dokploy/deploy.py ... --api X.Y.Z-core` does both and keeps the compose of the `api/vX.Y.Z` release).
+
+To build one yourself, pass the `PLUGINS` build argument: `docker build -f deploy/Dockerfile.api --target api --build-arg PLUGINS=none .` installs none, `all` (the default) installs all five, and a list such as `PLUGINS="apx-dokploy apx-sentry"` installs only those (their other libraries stay in the image).
+
 ## The services
 
 The images are the supported way to run the API. From a checkout of the repository, `pip install ./apps/api` installs it with the `action-platform-api` command (`db migrate`, `serve`, `worker`), the way the images do.

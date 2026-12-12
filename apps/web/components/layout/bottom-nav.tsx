@@ -3,23 +3,26 @@
 import { FolderGit2, LayoutTemplate, Package, Plug, Settings, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { Grants } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
-const items = [
+const items: { href: string; label: string; icon: typeof Plug; permission?: keyof Grants }[] = [
   { href: "/projects", label: "Projects", icon: FolderGit2 },
   { href: "/templates", label: "Templates", icon: LayoutTemplate },
   { href: "/hub", label: "Registry", icon: Package },
-  { href: "/connect", label: "Connect", icon: Plug },
+  { href: "/connect", label: "Connect", icon: Plug, permission: "org.manage" },
   { href: "/organization", label: "Team", icon: Users },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
-export function BottomNav() {
+export function BottomNav({ grants = {} }: { grants?: Partial<Grants> }) {
   const pathname = usePathname();
+  const visible = items.filter((i) => !i.permission || grants[i.permission]);
+
   return (
     <nav aria-label="Main" className="md:hidden fixed inset-x-0 bottom-0 z-30 border-t border-border bg-sidebar pb-[env(safe-area-inset-bottom)]">
-      <ul className="grid h-[76px] grid-cols-6">
-        {items.map(({ href, label, icon: Icon }) => {
+      <ul className="grid h-[76px]" style={{ gridTemplateColumns: `repeat(${visible.length}, minmax(0, 1fr))` }}>
+        {visible.map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(`${href}/`);
           return (
             <li key={href} className="min-w-0">

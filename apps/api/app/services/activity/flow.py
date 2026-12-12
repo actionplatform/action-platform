@@ -1,8 +1,10 @@
+import logging
 from collections.abc import Iterator
 from contextlib import contextmanager
 
 from action_platform.core.flow.local import git
 from action_platform.core.flow.local.repository import Repository
+from action_platform.core.flow.workflow import Branch
 from action_platform.core.wiring import wired
 from app.core.errors import Conflict, Invalid, NotFound
 from app.repositories.configuration.config_store import ConfigStore
@@ -21,6 +23,8 @@ from app.services.workspace import Workspaces, git_auth as auth
 from app.services.workspace.host import host_refs
 from app.services.workspace.snapshot import SnapshotService
 
+log = logging.getLogger(__name__)
+
 
 class FlowService:
     def __init__(self, registry: Registry, configs: ConfigStore | None = None) -> None:
@@ -35,18 +39,40 @@ class FlowService:
             yield Repository(root)
 
     def start_branch(self, id: str, body: StartBranchRequest) -> dict:
-        """A git-flow branch started from the latest base; pending edits stay pending and are written on top of the new branch."""
+        """A git-flow branch started from the latest base on a clean clone; pending edits stay pending and are written on top of the new branch."""
         with (
             auth.git_auth(body.credentials),
             self._repo(id, ensure=False, drafts=False) as repo,
         ):
-            branch = wired.gitflow(repo).start(
-                body.kind, body.code, body.slug, push=True
-            )
-            self.registry.set_branch(id, branch.name)
-            SnapshotService(self.registry, self.configs).take(id, repo.path)
+            flow = wired.gitflow(repo)
+            planned = flow.plan_branch(body.kind, body.code, body.slug)
 
-        return {"branch": branch.name, "base": branch.base, "pushed": True}
+            if repo.remote_branch_exists(planned.name):
+                branch = Branch(name=planned.name, base=planned.base, pushed=True)
+            else:
+                branch = flow.start(body.kind, body.code, body.slug, push=True)
+
+        result = {"branch": branch.name, "base": branch.base, "pushed": True}
+        warning = self._record(id, branch.name)
+
+        if warning:
+            result["warning"] = warning
+
+        return result
+
+    def _record(self, id: str, branch: str) -> str | None:
+        """Point the app at `branch` and refresh its snapshot; a failure here must not hide a branch that already exists on the host."""
+        try:
+            self.registry.set_branch(id, branch)
+            self._snapshot(id)
+        except Exception as e:
+            log.warning(
+                "branch %s of %s was pushed but not recorded: %s", branch, id, e
+            )
+
+            return f"branch {branch} exists on the host, but the platform could not record it: {e}"
+
+        return None
 
     def _snapshot(self, id: str) -> None:
         SnapshotService(self.registry, self.configs).take(id)

@@ -214,6 +214,29 @@ class DeployTest(unittest.TestCase):
         ):
             self.assertEqual(deploy.repo_of_url(url), "actionplatform/action-platform")
 
+    def test_the_core_image_tag_deploys_the_compose_of_its_release(self):
+        code, calls, fetch, output = self.run_main(
+            service(), "--api", "0.62.0-core", "--apply"
+        )
+
+        self.assertEqual(code, 0)
+        fetch.assert_called_once_with(deploy.REPO, "0.62.0-core")
+        self.assertEqual(calls[1][1]["customGitBranch"], "api/v0.62.0")
+        self.assertIn(
+            "AP_IMAGE_API=actionplatformio/action-platform-api:0.62.0-core",
+            calls[1][1]["env"],
+        )
+        self.assertIn(
+            "AP_IMAGE_WORKER=actionplatformio/action-platform-worker:0.62.0-core",
+            calls[1][1]["env"],
+        )
+
+    def test_refuses_a_tag_that_is_not_a_version(self):
+        code, _, _, output = self.run_main(service(), "--api", "0.62.0-plugins")
+
+        self.assertEqual(code, 1)
+        self.assertIn("pass --api", output)
+
     def test_defaults_to_the_versions_pinned_now(self):
         _, _, fetch, _ = self.run_main(service())
 

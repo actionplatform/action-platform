@@ -17,6 +17,7 @@ class BranchResult(BaseModel):
     branch: str
     base: str
     pushed: bool
+    warning: str | None = None
 
 
 class CheckoutRequest(BaseModel):

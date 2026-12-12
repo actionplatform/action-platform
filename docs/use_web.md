@@ -316,6 +316,8 @@ The **Password** card changes your own password: the current one and a new one o
 
 What the organization works with outside the platform, one page per kind: Git, CI, Cloud, Observability, Notifications. Each page also shows the cards of the plugins of that kind.
 
+Connect sits in the **Organization** group of the sidebar, between Team and Settings, and shows only to callers with `org.manage` (owner and admin by default). A member without it does not see the item; the pages keep gating each action on `org.manage`.
+
 ### Git
 
 GitHub, GitLab and Bitbucket, connected per organization — organization A can connect a personal account, organization B the company's; nothing is shared. The OAuth apps and the GitHub App are the organization's own too: its owners and admins (`org.manage`) set them up, change, remove and read them, and the webhook secret of its GitHub App; another organization never sees or uses them, and anyone else in the organization reads *Owners and admins connect the organization's code hosts and set up its OAuth apps.* An organization with none uses the ones the deployment sets in the environment (`GITHUB_CLIENT_ID`…), if any.

@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DESTINATIONS, groupDestinations } from "./nav";
+import { DESTINATIONS, groupDestinations, visibleDestinations } from "./nav";
 import { BottomNav } from "./bottom-nav";
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/hub/abc" }));
@@ -19,5 +19,25 @@ describe("Registry navigation", () => {
     const link = screen.getByRole("link", { name: "Registry" });
     expect(link).toHaveAttribute("href", "/hub");
     expect(link).toHaveAttribute("aria-current", "page");
+  });
+
+  it("lists Connect in Organization between Team and Settings", () => {
+    const organization = groupDestinations(visibleDestinations({ "org.manage": true })).find((g) => g.name === "Organization");
+    expect(organization?.items.map((d) => d.label)).toEqual(["Team", "Connect", "Settings"]);
+    expect(DESTINATIONS.some((d) => d.group === "Integrations")).toBe(false);
+  });
+
+  it("drops Connect without org.manage", () => {
+    expect(visibleDestinations({}).map((d) => d.label)).not.toContain("Connect");
+    expect(visibleDestinations({ "org.manage": false }).map((d) => d.label)).not.toContain("Connect");
+    expect(visibleDestinations({ "org.manage": true }).map((d) => d.label)).toContain("Connect");
+  });
+
+  it("shows Connect in the mobile bar only with org.manage", () => {
+    render(<BottomNav grants={{ "org.manage": true }} />);
+    expect(screen.getByRole("link", { name: "Connect" })).toHaveAttribute("href", "/connect");
+    cleanup();
+    render(<BottomNav grants={{ "org.manage": false }} />);
+    expect(screen.queryByRole("link", { name: "Connect" })).toBeNull();
   });
 });

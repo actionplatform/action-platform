@@ -17,7 +17,7 @@ function renderRail(defaultExpanded = false, pathname = "/dashboard") {
     <>
       <input aria-label="Search" />
       <ScopeProvider>
-        <Sidebar versions={<span>web 1</span>} user={{ name: "Ana Souza", email: "ana@example.com" }} org={org} orgs={[org]} defaultExpanded={defaultExpanded} />
+        <Sidebar versions={<span>web 1</span>} user={{ name: "Ana Souza", email: "ana@example.com" }} org={org} orgs={[org]} defaultExpanded={defaultExpanded} grants={{ "org.manage": true }} />
       </ScopeProvider>
     </>,
   );
@@ -65,7 +65,7 @@ describe("Rail collapse", () => {
 
   it("shows the section groups when expanded", () => {
     renderRail(true);
-    expect(within(rail()).getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Workspace", "Governance", "Integrations", "Organization"]);
+    expect(within(rail()).getAllByRole("group").map((g) => g.getAttribute("aria-label"))).toEqual(["Workspace", "Governance", "Organization"]);
   });
 
   it("keeps the section panel beside an expanded rail", () => {

@@ -24,7 +24,8 @@ IMAGES = {
     "AP_IMAGE_WEB": "web",
 }
 DEFAULT_IMAGE = "actionplatformio/action-platform-{name}"
-VERSION = re.compile(r"^\d+\.\d+\.\d+$")
+CORE = "-core"
+VERSION = re.compile(r"^\d+\.\d+\.\d+(-core)?$")
 SERVICE = re.compile(r"^  ([A-Za-z0-9_.-]+):\s*$")
 GITHUB_URL = re.compile(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?/?$")
 REF_FIELDS = {"git": "customGitBranch", "github": "branch"}
@@ -61,7 +62,7 @@ class Composes:
 
 
 def release_tag(api: str) -> str:
-    return f"api/v{api}"
+    return f"api/v{api.removesuffix(CORE)}"
 
 
 def read_env(text: str) -> dict[str, str]:

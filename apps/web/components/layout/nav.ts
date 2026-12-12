@@ -1,6 +1,7 @@
 import { Bell, CalendarDays, ClipboardCheck, Cloud, FolderGit2, GitBranch, KeyRound, LayoutDashboard, LayoutTemplate, Package, Plug, Radar, Scale, Settings, ShieldCheck, Users, UsersRound, Workflow } from "lucide-react";
 
 import type { LucideIcon } from "lucide-react";
+import type { Grants, Permission } from "@/lib/permissions";
 
 export type SubPage = { href: string; label: string; icon: LucideIcon; exact?: boolean };
 
@@ -19,7 +20,7 @@ export const ORGANIZATION_PAGES: SubPage[] = [
   { href: "/organization/sessions", label: "Sessions", icon: KeyRound },
 ];
 
-export type Destination = { href: string; label: string; short: string; icon: LucideIcon; hint?: string; pages?: SubPage[]; group: string };
+export type Destination = { href: string; label: string; short: string; icon: LucideIcon; hint?: string; pages?: SubPage[]; group: string; permission?: Permission };
 
 export const DESTINATIONS: Destination[] = [
   { href: "/dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard, group: "Workspace" },
@@ -29,10 +30,14 @@ export const DESTINATIONS: Destination[] = [
   { href: "/approvals", label: "Approvals", short: "Approvals", icon: ClipboardCheck, group: "Governance", hint: "Requests waiting for a decision" },
   { href: "/policies", label: "Policies", short: "Policies", icon: Scale, group: "Governance", hint: "Who approves each action" },
   { href: "/calendar", label: "Calendar", short: "Calendar", icon: CalendarDays, group: "Governance", hint: "Production deploys and freeze windows" },
-  { href: "/connect", label: "Connect", short: "Connect", icon: Plug, group: "Integrations", hint: "Code hosts, pipelines and destinations", pages: CONNECT_PAGES },
   { href: "/organization", label: "Team", short: "Team", icon: Users, group: "Organization", hint: "People and what they can do", pages: ORGANIZATION_PAGES },
+  { href: "/connect", label: "Connect", short: "Connect", icon: Plug, group: "Organization", hint: "Code hosts, pipelines and destinations", pages: CONNECT_PAGES, permission: "org.manage" },
   { href: "/settings", label: "Settings", short: "Settings", icon: Settings, group: "Organization" },
 ];
+
+export function visibleDestinations(grants: Partial<Grants>): Destination[] {
+  return DESTINATIONS.filter((d) => !d.permission || grants[d.permission]);
+}
 
 export type NavCounts = Partial<Record<string, number>>;
 
