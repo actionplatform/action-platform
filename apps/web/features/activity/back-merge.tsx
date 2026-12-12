@@ -44,21 +44,29 @@ export function SyncDevelopButton({ projectId, appId }: { projectId: string; app
   const [preview, setPreview] = useState<SyncDevelopRow | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const [syncing, startSync] = useTransition();
 
   useEffect(() => {
     if (!open) return;
+
+    let current = true;
     setPreview(null);
     setError(null);
-    start(async () => {
-      const r = await previewSyncDevelop(projectId, appId);
+
+    previewSyncDevelop(projectId, appId).then((r) => {
+      if (!current) return;
+
       if (r.ok) setPreview(r.data);
       else setError(r.error);
     });
+
+    return () => {
+      current = false;
+    };
   }, [open, projectId, appId]);
 
   const confirm = () => {
-    start(async () => {
+    startSync(async () => {
       const r = await syncDevelop(projectId, appId);
       if (!r.ok) { setError(r.error); return; }
       setOpen(false);
@@ -81,7 +89,7 @@ export function SyncDevelopButton({ projectId, appId }: { projectId: string; app
         title="Sync develop"
         description="Opens a pull request from a chore/sync branch cut from the stable branch into develop. In auto mode the platform merges it once CI, reviews and git-flow pass; in manual mode it only opens it."
         confirmLabel="Open sync pull request"
-        pending={pending && !!preview}
+        pending={syncing}
         disabled={blocked}
       >
         <div className="space-y-2 text-sm">
