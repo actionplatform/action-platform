@@ -68,8 +68,9 @@ class RuntimeTokenStore:
 
         return row
 
-    def touch(self, row: RuntimeToken) -> RuntimeToken:
+    def touch(self, row: RuntimeToken, address: str) -> RuntimeToken:
         row.last_used_at = now()
+        row.last_address = address
         self.db.flush()
 
         return row

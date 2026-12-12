@@ -24,6 +24,7 @@ class RuntimeTokenView(BaseModel):
     created_by: str | None
     created_at: UtcDateTime
     last_used_at: UtcDateTime | None
+    last_address: str | None
     expires_at: UtcDateTime | None
     allowed_cidrs: list[str]
     revoked_at: UtcDateTime | None

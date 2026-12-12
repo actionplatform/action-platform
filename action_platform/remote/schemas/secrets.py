@@ -90,6 +90,7 @@ class RuntimeTokenRow(Open):
     created_by: str | None = None
     created_at: UtcDateTime
     last_used_at: datetime | None = None
+    last_address: str | None = None
     expires_at: datetime | None = None
     allowed_cidrs: list[str] = []
     revoked_at: datetime | None = None

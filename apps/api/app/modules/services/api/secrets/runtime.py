@@ -62,11 +62,14 @@ def _answer(
         raise RuntimeRateLimited("too many runtime reads with this token: slow down")
 
     row = tokens.live(token)
+    address = client_ip(request)
 
-    if not tokens.admits(row, client_ip(request)):
+    if not tokens.admits(row, address):
         detail = "this runtime token may not be read from this address"
 
         return _failed(RuntimeAddressRefused(detail), detail)
+
+    tokens.used(row, address)
 
     services.require(row.app_id, KIND)
     organization = directory.organization(row.organization_id)
