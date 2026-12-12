@@ -9,6 +9,7 @@ from action_platform.providers.deploy.dispatched import (
     DispatchedTarget,
     UnverifiedTarget,
 )
+from action_platform.providers.secrets import BUILTIN_SECRET_BACKENDS
 from action_platform.providers.source import build_source_host
 
 
@@ -18,3 +19,4 @@ def register() -> None:
     wiring.register("deploy_targets", lambda: BUILTIN_DEPLOY_TARGETS)
     wiring.register("dispatched_target", DispatchedTarget)
     wiring.register("unverified_target", UnverifiedTarget)
+    wiring.register("secret_backends", lambda: BUILTIN_SECRET_BACKENDS)

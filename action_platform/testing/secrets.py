@@ -80,9 +80,15 @@ class MemorySecretBackend(SecretBackend):
 def plug_memory_backend() -> Iterator[type[MemorySecretBackend]]:
     MemorySecretBackend.reset()
 
-    with mock.patch(
-        "action_platform.core.module.load_secret_backends",
-        return_value={SLUG: MemorySecretBackend},
+    with (
+        mock.patch(
+            "action_platform.core.module.load_secret_backends",
+            return_value={SLUG: MemorySecretBackend},
+        ),
+        mock.patch(
+            "action_platform.core.secrets.discovery.builtin_backends",
+            return_value={},
+        ),
     ):
         yield MemorySecretBackend
 
