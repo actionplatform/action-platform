@@ -1,4 +1,4 @@
-import { CalendarDays, ClipboardCheck, Cloud, FolderGit2, GitBranch, KeyRound, LayoutDashboard, LayoutTemplate, Package, Plug, Scale, Settings, ShieldCheck, Users, UsersRound, Workflow } from "lucide-react";
+import { CalendarDays, ClipboardCheck, Cloud, FolderGit2, GitBranch, KeyRound, LayoutDashboard, LayoutTemplate, LockKeyhole, Package, Plug, Scale, Settings, ShieldCheck, Users, UsersRound, Workflow } from "lucide-react";
 
 import type { LucideIcon } from "lucide-react";
 import type { Grants, Permission } from "@/lib/permissions";
@@ -9,6 +9,7 @@ export const CONNECT_PAGES: SubPage[] = [
   { href: "/connect/git", label: "Git", icon: GitBranch },
   { href: "/connect/ci", label: "Pipelines", icon: Workflow },
   { href: "/connect/cloud", label: "Cloud", icon: Cloud },
+  { href: "/connect/secrets", label: "Secrets", icon: LockKeyhole },
 ];
 
 export const ORGANIZATION_PAGES: SubPage[] = [

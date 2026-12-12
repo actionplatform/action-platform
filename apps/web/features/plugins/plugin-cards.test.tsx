@@ -231,3 +231,42 @@ describe("PluginCards", () => {
     expect(screen.queryByText(/unencrypted|IP address/)).toBeNull();
   });
 });
+
+describe("PluginCards with its own actions", () => {
+  afterEach(cleanup);
+
+  const ssm: PluginCardData = {
+    ...lambda,
+    slug: "aws-ssm",
+    name: "AWS SSM Parameter Store",
+    options: [{ key: "role", label: "Role ARN", kind: "text", help: "", required: true }],
+    values: { role: "arn:aws:iam::123456789012:role/x" },
+    checks: true,
+  };
+
+  it("saves and tests through the actions it was given and shows each check step", async () => {
+    const save = vi.fn(async () => ({ ok: true as const, data: null }));
+    const steps = [
+      { step: "assume role", ok: true },
+      { step: "write", ok: true },
+      { step: "read", ok: true },
+      { step: "delete", ok: false },
+    ];
+    const test = vi.fn(async () => ({ ok: true as const, data: { status: "error", detail: "delete refused", facts: {}, checked_at: null, steps } }));
+    render(<PluginCards plugins={[ssm]} canManage actions={{ save, test }} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /test/i }));
+
+    await waitFor(() => expect(test).toHaveBeenCalledWith("aws-ssm"));
+    const list = await screen.findByRole("list", { name: "Check steps" });
+    expect(list.querySelectorAll("li")).toHaveLength(4);
+    expect(screen.getByText("delete refused")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /prompt/i })).toBeNull();
+    expect(testPluginConnection).not.toHaveBeenCalledWith("aws-ssm");
+
+    fireEvent.click(screen.getByRole("button", { name: /configure/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(save).toHaveBeenCalledWith("aws-ssm", { role: "arn:aws:iam::123456789012:role/x" }));
+  });
+});
