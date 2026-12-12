@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.104.0 — 2026-12-12
+
+### Features
+- **secrets:** inject the runtime token and API URL on deploy (#1959) (#1994)
+
 ## v0.103.0 — 2026-12-12
 
 ### Features
