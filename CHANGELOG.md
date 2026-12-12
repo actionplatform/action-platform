@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.85.0 — 2026-12-12
+
+### Features
+- **secrets:** runtime token and read endpoint (#1945) (#1961)
+- **release:** name the next step after a release and when one is refused (#1958) (#1960)
+
 ## v0.84.0 — 2026-12-12
 
 ### Features
