@@ -28,7 +28,7 @@ class RuntimeTokensTest(SecretsCase):
         issued = self.issue(name="web")
         listed = self.client.get(TOKENS, headers=self.h()).json()["items"]
 
-        from app.modules.services.secrets.models import RuntimeToken
+        from app.modules.services.models.secrets import RuntimeToken
 
         with self.app.state.db.session() as s:
             row = s.get(RuntimeToken, issued["id"])
@@ -176,7 +176,7 @@ class RuntimeReadTest(SecretsCase):
         from app.api.ratelimit import RateLimiter
 
         with mock.patch(
-            "app.modules.services.secrets.api.runtime.LIMITER", RateLimiter(1, 60)
+            "app.modules.services.api.secrets.runtime.LIMITER", RateLimiter(1, 60)
         ):
             first = self.read()
             second = self.read()

@@ -15,7 +15,7 @@ except ImportError:
 @unittest.skipUnless(TestClient, "fastapi is not installed")
 class StoreTest(SecretsCase):
     def test_taken_names_the_scopes_another_secret_holds(self):
-        from app.modules.services.secrets.repositories import SecretStore
+        from app.modules.services.repositories.secrets import SecretStore
 
         self.ready()
         first = self.created(scopes=("prod",))
@@ -31,7 +31,7 @@ class StoreTest(SecretsCase):
             self.assertEqual(store.count_of_app("a1"), 1)
 
     def test_a_new_default_clears_the_old_one(self):
-        from app.modules.services.secrets.repositories import ConnectionStore
+        from app.modules.services.repositories.secrets import ConnectionStore
 
         first = self.connect()
         second = self.connect(name="Other")
@@ -48,14 +48,14 @@ class StoreTest(SecretsCase):
 @unittest.skipUnless(TestClient, "fastapi is not installed")
 class CatalogServiceTest(SecretsCase):
     def catalog(self, s):
-        from app.modules.services.secrets.services import BackendFactory, SecretsCatalog
+        from app.modules.services.services.secrets import BackendFactory, SecretsCatalog
 
         return SecretsCatalog(s, BackendFactory())
 
     def test_create_writes_the_value_and_returns_states_only(self):
         from pydantic import SecretStr
 
-        from app.modules.services.secrets.schemas import SecretRequest
+        from app.modules.services.schemas.secrets import SecretRequest
 
         self.connect()
 
@@ -74,7 +74,7 @@ class CatalogServiceTest(SecretsCase):
     def test_a_backend_error_is_redacted_of_the_value(self):
         from pydantic import SecretStr
 
-        from app.modules.services.secrets.schemas import SecretRequest
+        from app.modules.services.schemas.secrets import SecretRequest
 
         self.connect()
 
@@ -121,7 +121,7 @@ class CatalogServiceTest(SecretsCase):
 
 class RegistryTest(unittest.TestCase):
     def test_the_secrets_kind_registers_itself(self):
-        import app.modules.services.secrets  # noqa: F401
+        import app.modules.services.services.secrets  # noqa: F401
         from app.modules.services.services import kind_of
 
         found = kind_of("secrets")
