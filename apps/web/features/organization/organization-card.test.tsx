@@ -61,7 +61,7 @@ describe("OrganizationCard", () => {
   it("does not save a slug that is not lowercase words", () => {
     render(<OrganizationCard name="Acme" slug="acme" role="owner" canManage />);
     fireEvent.click(screen.getByRole("button", { name: /edit/i }));
-    for (const bad of ["Acme", "a", "-acme", "acme_inc", "ac me"]) {
+    for (const bad of ["Acme", "a", "-acme", "acme-", "ac--me", "acme_inc", "ac me"]) {
       fireEvent.change(screen.getByLabelText(/^Slug/), { target: { value: bad } });
       expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     }

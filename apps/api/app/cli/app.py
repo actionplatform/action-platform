@@ -14,6 +14,7 @@ from app.cli import (
     email as email_cmd,
     serve as serve_cmd,
     setup as setup_cmd,
+    slugs as slugs_cmd,
     tokens as tokens_cmd,
     users as users_cmd,
     worker as worker_cmd,
@@ -33,6 +34,7 @@ app.add_typer(db_cmd.app, name="db")
 app.add_typer(users_cmd.app, name="users")
 app.add_typer(tokens_cmd.app, name="tokens")
 app.add_typer(setup_cmd.app, name="setup")
+app.add_typer(slugs_cmd.app, name="slugs")
 
 
 def main() -> None:

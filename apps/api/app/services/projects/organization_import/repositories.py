@@ -9,6 +9,7 @@ from app.core.shared.credentials import Credentials
 from app.repositories.base import DirectoryError
 from app.schemas import SourceCredentials
 from app.services.activity import ActivityService
+from app.services.projects.naming import check_app_name
 from app.services.projects.organization_import.step import ImportStep
 from app.services.workspace import git_auth as auth
 from app.services.workspace.checkout import Workspaces
@@ -113,6 +114,7 @@ class RepositoryImporter(ImportStep):
         host_id: str,
         into: Project | None,
     ) -> Project:
+        check_app_name(repo["name"])
         self.ctx.checkpoint()
 
         with auth.git_auth(credentials):
