@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const v1 = vi.hoisted(() => ({ saveOAuthApp: vi.fn(), clearOAuthApp: vi.fn(), disconnectOAuthHost: vi.fn(), disconnectService: vi.fn() }));
+const v1 = vi.hoisted(() => ({ saveOAuthApp: vi.fn(), clearOAuthApp: vi.fn(), disconnectOAuthHost: vi.fn() }));
 const revalidatePath = vi.hoisted(() => vi.fn());
 const requireSession = vi.hoisted(() => vi.fn());
 
@@ -8,7 +8,7 @@ vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("@/lib/session", () => ({ requireSession }));
 vi.mock("@/lib/v1", () => ({ v1 }));
 
-import { disconnectHost, disconnectService, removeOAuthApp, saveOAuthApp } from "./oauth-actions";
+import { disconnectHost, removeOAuthApp, saveOAuthApp } from "./oauth-actions";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -67,18 +67,5 @@ describe("disconnectHost", () => {
   it("returns the failure", async () => {
     v1.disconnectOAuthHost.mockRejectedValue(new Error("not connected"));
     expect(await disconnectHost("github", "octocat")).toEqual({ ok: false, error: "not connected" });
-  });
-});
-
-describe("disconnectService", () => {
-  it("disconnects a known service", async () => {
-    v1.disconnectService.mockResolvedValue(undefined);
-    expect(await disconnectService("sentry")).toEqual({ ok: true });
-    expect(v1.disconnectService).toHaveBeenCalledWith("sentry");
-  });
-
-  it("refuses an unknown service", async () => {
-    expect(await disconnectService("svn" as never)).toEqual({ ok: false, error: "unknown provider" });
-    expect(v1.disconnectService).not.toHaveBeenCalled();
   });
 });

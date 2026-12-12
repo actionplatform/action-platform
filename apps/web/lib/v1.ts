@@ -23,7 +23,6 @@ export type InvitationRow = Schemas["InvitationRow"];
 export type AuditEventRow = Schemas["AuditEventRow"];
 export type HostRow = Schemas["HostRow"];
 export type OAuthAppRow = Schemas["OAuthAppRow"];
-export type ConnectionRow = Schemas["ConnectionRow"];
 export type TemplateSourceRow = Schemas["TemplateSourceRow"];
 export type ReleaseRow = Schemas["ReleaseRow"];
 export type PullRequestRow = Schemas["PullRequestRow"];
