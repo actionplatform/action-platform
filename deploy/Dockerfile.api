@@ -21,11 +21,20 @@ WORKDIR /src
 COPY pyproject.toml poetry.lock README.md LICENSE ./
 COPY action_platform ./action_platform
 RUN pip install --no-cache-dir --no-deps .
+ARG PLUGINS=all
 COPY apps/api/pyproject.toml apps/api/poetry.lock ./apps/api/
+COPY deploy/plugin_requirements.py /tmp/plugin_requirements.py
 RUN pip install --no-cache-dir "poetry>=1.8" poetry-plugin-export \
- && cd apps/api && poetry export --only main -f requirements.txt -o /tmp/requirements.txt \
+ && cd apps/api \
+ && extras="--extras plugins" && [ "$PLUGINS" != none ] || extras="" \
+ && poetry export --only main $extras -f requirements.txt -o /tmp/requirements.txt \
  && grep -Ev "^(-e )?(action-platform|file://)" /tmp/requirements.txt > /tmp/requirements.pinned.txt \
- && pip install --no-cache-dir --require-hashes -r /tmp/requirements.pinned.txt
+ && install_args="" \
+ && if [ "$PLUGINS" != all ] && [ "$PLUGINS" != none ]; then \
+      python /tmp/plugin_requirements.py "$PLUGINS" /tmp/requirements.pinned.txt /tmp/requirements.subset.txt \
+      && mv /tmp/requirements.subset.txt /tmp/requirements.pinned.txt && install_args="--no-deps"; \
+    fi \
+ && pip install --no-cache-dir --require-hashes $install_args -r /tmp/requirements.pinned.txt
 COPY apps/api ./apps/api
 RUN pip install --no-cache-dir --no-deps ./apps/api
 

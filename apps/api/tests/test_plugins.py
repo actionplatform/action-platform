@@ -121,6 +121,20 @@ class PluginsApiTest(GateCase):
             ],
         )
 
+    def test_the_api_serves_with_no_plugin_installed(self):
+        with mock.patch.object(registry, "entry_points", lambda group: []):
+            registry.reset()
+            catalog = self.client.get("/api/v1/plugins", headers=self.h())
+            options = self.client.get(
+                "/api/v1/plugins/aws-lambda/options", headers=self.h()
+            )
+            version = self.client.get("/api/version")
+
+        self.assertEqual(catalog.status_code, 200)
+        self.assertEqual(catalog.json()["plugins"], [])
+        self.assertEqual(options.status_code, 404)
+        self.assertEqual(version.status_code, 200)
+
     def test_catalog_says_when_the_index_has_a_newer_version(self):
         from tests.support import plug_plugins_index
 

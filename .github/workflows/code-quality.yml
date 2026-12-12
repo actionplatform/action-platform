@@ -68,7 +68,7 @@ jobs:
           key: api-py-${{ runner.os }}-${{ hashFiles('poetry.lock', 'apps/api/pyproject.toml') }}
           restore-keys: api-py-${{ runner.os }}-
       - uses: actionplatform/ci-github/setup@v1
-      - run: poetry run pip install -e apps/api httpx httpx2 import-linter pytest-xdist "mcp>=2.0"
+      - run: poetry run pip install -e "apps/api[plugins]" httpx httpx2 import-linter pytest-xdist "mcp>=2.0"
       - run: |
           python="$(poetry run python -c 'import sys; print(sys.executable)')"
           cd apps/api && "$python" -m pytest -q -n auto --durations=10
@@ -90,7 +90,7 @@ jobs:
           key: api-py-${{ runner.os }}-${{ hashFiles('poetry.lock', 'apps/api/pyproject.toml') }}
           restore-keys: api-py-${{ runner.os }}-
       - uses: actionplatform/ci-github/setup@v1
-      - run: poetry run pip install -e apps/api
+      - run: poetry run pip install -e "apps/api[plugins]"
       - run: poetry run pytest -q tests/deploy
       - name: The compose files run only options this commit's CLI has
         run: |
@@ -112,7 +112,7 @@ jobs:
           key: api-py-${{ runner.os }}-${{ hashFiles('poetry.lock', 'apps/api/pyproject.toml') }}
           restore-keys: api-py-${{ runner.os }}-
       - uses: actionplatform/ci-github/setup@v1
-      - run: poetry run pip install -e apps/api
+      - run: poetry run pip install -e "apps/api[plugins]"
       - run: |
           python="$(poetry run python -c 'import sys; print(sys.executable)')"
           cd apps/api && "$python" -m mypy
