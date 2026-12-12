@@ -15,6 +15,11 @@ from action_platform.core.scaffold.catalog import (
     load_matrix,
     with_plugin_clouds,
 )
+from action_platform.core.scaffold.platform_services import (
+    SERVICES as PLATFORM_SERVICES,
+    enable_platform_service,
+    is_platform_service,
+)
 from action_platform.core.scaffold.sources import LocalTemplateStore
 from action_platform.core.wiring import wired
 from action_platform.mcp import schemas
@@ -64,7 +69,11 @@ def register(mcp: Any) -> None:
     ]
     ServiceName = Annotated[
         str,
-        Field(description=described("service", [x.name for x in matrix.services])),
+        Field(
+            description=described(
+                "service", [x.name for x in matrix.services] + list(PLATFORM_SERVICES)
+            )
+        ),
     ]
     providers = sorted({p for x in matrix.services for p in x.providers})
 
@@ -231,9 +240,16 @@ def register(mcp: Any) -> None:
         project: ProjectDir = None,
         source: TemplateSourceArg = None,
     ) -> schemas.ServiceAdded:
-        """Add a dependency as services/<name>/ with `up` (provision) and `link` (env vars) scripts."""
-        repo, matrix = load_matrix(source=source)
+        """Add a dependency as services/<name>/ with `up` (provision) and `link` (env vars) scripts; `secrets`, which the platform runs, is only recorded as `secrets = "platform"` under [services]."""
         root = _root(project)
+
+        if is_platform_service(service):
+            return {
+                "path": str(root / "platform.toml"),
+                "provider": enable_platform_service(root, service, provider),
+            }
+
+        repo, matrix = load_matrix(source=source)
         wired.scaffolder().apply_service(
             repo, matrix.service(service), root, provider=provider
         )
