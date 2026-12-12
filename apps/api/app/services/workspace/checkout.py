@@ -20,8 +20,9 @@ from action_platform.core.flow.local.git import (
 )
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.scaffold.installer import InstallError, install
-from app.core.errors import Gone, Upstream
+from app.core.errors import Conflict, Gone, Upstream
 from app.core.shared.urls import GitUrl
+from app.repositories.workspace.drafts import StaleDraft
 from app.repositories.workspace.registry import (
     Entry,
     MissingManifest,
@@ -114,8 +115,10 @@ class Workspaces:
         )
 
     @contextmanager
-    def scratch(self, id: str, ensure: bool = True) -> Iterator[tuple[Entry, Path]]:
-        """The app's repository on the branch it is on, with its pending edits written on top, in a temporary folder deleted when the block ends; `ensure` puts back the platform files a branch lacks."""
+    def scratch(
+        self, id: str, ensure: bool = True, drafts: bool = True
+    ) -> Iterator[tuple[Entry, Path]]:
+        """The app's repository on the branch it is on, with its pending edits written on top unless `drafts` is False, in a temporary folder deleted when the block ends; `ensure` puts back the platform files a branch lacks."""
         entry = self.registry.get(id)
 
         if not entry.url:
@@ -129,8 +132,14 @@ class Workspaces:
             check_workspace(repo.path)
             installed = self.ensure_platform(entry, repo.path) if ensure else []
 
-            if self.registry.drafts is not None:
-                self.registry.drafts.overlay(id, repo.path)
+            if drafts and self.registry.drafts is not None:
+                try:
+                    self.registry.drafts.overlay(id, repo.path)
+                except StaleDraft as e:
+                    raise Conflict(
+                        f"the pending changes to {', '.join(e.paths)} conflict with commits made on "
+                        f"{repo.branch} since they were written: discard them (Discard changes on the app's Settings › Deploy) and apply the change again"
+                    ) from e
 
                 if installed:
                     self.registry.drafts.capture(id, repo.path)

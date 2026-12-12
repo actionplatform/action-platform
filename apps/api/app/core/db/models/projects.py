@@ -7,6 +7,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    String,
     Text,
     func,
 )
@@ -120,6 +121,7 @@ class Draft(Base):
     registry_id: Mapped[str] = mapped_column(KEY, primary_key=True)
     path: Mapped[str] = mapped_column(Text, primary_key=True)
     content: Mapped[str | None] = mapped_column(Text)
+    base: Mapped[str | None] = mapped_column(String(64))
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )

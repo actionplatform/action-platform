@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import shutil
+import tempfile
+from pathlib import Path
+
 from action_platform.core.flow.local.repo.runner import GitCommands, checked
 
 NO_COMMITS = ("does not have any commits yet",)
@@ -67,6 +71,32 @@ class History(GitCommands):
         """Record the executable bit in the index, which holds wherever `chmod` is a no-op."""
         if paths:
             self.run(["update-index", "--chmod=+x", "--", *paths])
+
+    def blob_at(self, relative: str, ref: str = "HEAD") -> str:
+        """The blob id of `relative` at `ref`, empty when the file is not there."""
+        result = self.attempt(["rev-parse", "--verify", "-q", f"{ref}:{relative}"])
+
+        return result.stdout.strip() if result.returncode == 0 else ""
+
+    def merge_text(self, ours: str, base_blob: str, theirs: str) -> str | None:
+        """`theirs` replayed onto `ours` from the common `base_blob` with a three-way merge; None when the two sides conflict."""
+        args = ["cat-file", "blob", base_blob]
+        base = checked(self.attempt(args), args).stdout
+        folder = Path(tempfile.mkdtemp(prefix="ap-merge-"))
+
+        try:
+            files = []
+
+            for name, text in (("ours", ours), ("base", base), ("theirs", theirs)):
+                file = folder / name
+                file.write_text(text, encoding="utf-8")
+                files.append(str(file))
+
+            result = self.attempt(["merge-file", "-p", "-q", *files])
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+
+        return result.stdout if result.returncode == 0 else None
 
     def commit(self, message: str) -> None:
         self.run(["commit", "-m", message, "--end-of-options"])
