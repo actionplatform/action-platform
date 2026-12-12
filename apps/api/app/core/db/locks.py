@@ -42,7 +42,7 @@ class NamedLocks:
     @contextmanager
     def _postgres(self, keys: list[str]) -> Iterator[bool]:
         with (
-            self.database.engine.connect() as connection,
+            self.database.lock_engine.connect() as connection,
             connection.begin(),
         ):
             held = all(connection.scalar(try_advisory_lock(key)) for key in keys)
@@ -51,7 +51,7 @@ class NamedLocks:
 
     @contextmanager
     def _mysql(self, keys: list[str]) -> Iterator[bool]:
-        with self.database.engine.connect() as connection, ExitStack() as stack:
+        with self.database.lock_engine.connect() as connection, ExitStack() as stack:
             for key in keys:
                 name = f"ap:{hashlib.sha1(key.encode()).hexdigest()}"
 

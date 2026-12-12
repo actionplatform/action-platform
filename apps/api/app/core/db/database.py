@@ -1,4 +1,5 @@
 import logging
+import threading
 
 logging.getLogger("alembic").setLevel(logging.WARNING)
 
@@ -22,7 +23,7 @@ from sqlalchemy import (
     select,
 )
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.pool import NullPool, StaticPool
 
 from action_platform.core.exception import ConfigError
 from action_platform.runtime.options import DatabaseConfig
@@ -91,7 +92,10 @@ class Database:
             raise ConfigError("AP_DATABASE_URL is empty")
 
         self.url = normalize_url(url)
-        self.engine = self._engine(self.url, options or DatabaseConfig())
+        self.options = options or DatabaseConfig()
+        self.engine = self._engine(self.url, self.options)
+        self._locks: Engine | None = None
+        self._locks_guard = threading.Lock()
         self.sessions = sessionmaker(self.engine, expire_on_commit=False)
         self._head: str | None = None
         self._head_read = False
@@ -129,6 +133,26 @@ class Database:
         )
 
         return engine if engine.dialect.name == "postgresql" else unschemed(engine)
+
+    @property
+    def lock_engine(self) -> Engine:
+        """Unpooled connections for locks held across a job, so a held lock never takes a pool slot the work needs; SQLite shares the one engine."""
+        if self.dialect == "sqlite":
+            return self.engine
+
+        with self._locks_guard:
+            if self._locks is None:
+                self._locks = create_engine(
+                    self.url,
+                    poolclass=NullPool,
+                    connect_args=(
+                        {"prepare_threshold": None}
+                        if behind_pgbouncer(self.url, self.options)
+                        else {}
+                    ),
+                )
+
+        return self._locks
 
     @property
     def dialect(self) -> str:
@@ -214,3 +238,6 @@ class Database:
 
     def dispose(self) -> None:
         self.engine.dispose()
+
+        if self._locks is not None:
+            self._locks.dispose()
