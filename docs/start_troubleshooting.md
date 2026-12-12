@@ -109,6 +109,8 @@ What the platform says when it refuses something, what it means and what to do. 
 
 **The web shows stale data** — lists poll every few seconds while a job is live; a page reload re-reads everything. **Sync** reads the app again from its code host. Without host access it only reads the branches and tags, so connect the host for commits and files.
 
+**`index.json not found in <repo> at ref '<ref>'`** from `init`, `templates_list` or `projects_init`: the templates checkout has no index. The message names the repository, the ref and the URL tried. Set `ACTION_PLATFORM_TEMPLATES_REF` to a branch or tag of that repository (default `main`), run again with `--update`, or update the action-platform plugin so it runs a current library. An empty `ACTION_PLATFORM_TEMPLATES`, `ACTION_PLATFORM_TEMPLATES_REF` or `ACTION_PLATFORM_TEMPLATES_REPO` counts as unset.
+
 ## Self-hosting
 
 **`docker compose up` (or a Dokploy deploy) stops with `dependency failed to start: container …postgres… is unhealthy`** — Postgres never became healthy, so `migrate`, `api` and the workers never start. On a first start it refuses an empty password: `POSTGRES_PASSWORD` on Dokploy, `secrets/postgres_password` with the compose file (its log says `superuser password is not specified`). A full disk stops it too. `docker compose logs postgres` names the cause; fix it and run `docker compose up -d` again.

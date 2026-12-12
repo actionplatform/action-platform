@@ -87,12 +87,12 @@ class TemplatesConfig:
 
     @classmethod
     def from_env(cls, env: Env) -> TemplatesConfig:
-        ref = env.get("ACTION_PLATFORM_TEMPLATES_REF", cls.ref)
+        ref = env.get("ACTION_PLATFORM_TEMPLATES_REF") or cls.ref
 
         return cls(
-            repo=env.get("ACTION_PLATFORM_TEMPLATES_REPO", cls.repo),
+            repo=env.get("ACTION_PLATFORM_TEMPLATES_REPO") or cls.repo,
             ref=ref,
-            dir=env.get("ACTION_PLATFORM_TEMPLATES"),
+            dir=env.get("ACTION_PLATFORM_TEMPLATES") or None,
             index_url=env.get(
                 "ACTION_PLATFORM_TEMPLATES_INDEX",
                 f"https://raw.githubusercontent.com/actionplatform/templates/{ref}/index.json",

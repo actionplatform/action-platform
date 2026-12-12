@@ -337,6 +337,34 @@ def load_source(source: TemplateSource, update: bool = False) -> tuple[Path, Mat
     return repo, Matrix.from_json(index)
 
 
+def missing_official_index(store: LocalTemplateStore, index: Path) -> str:
+    """Why the official templates have no index.json, naming where they came from and how to fix it."""
+    config = store.config
+
+    if config.dir is not None:
+        return (
+            f"index.json not found at {index}: ACTION_PLATFORM_TEMPLATES={config.dir} is not a templates "
+            "repository; point it at a checkout of actionplatform/templates or unset it"
+        )
+
+    return (
+        f"index.json not found in {config.repo} at ref {config.ref!r} (tried {config.index_url}, "
+        f"checked out at {index.parent}): set ACTION_PLATFORM_TEMPLATES_REF to a branch or tag that "
+        "exists in that repository (default main), run again with --update, or update the action-platform "
+        "plugin so it runs a current library"
+    )
+
+
+def official_matrix(repo: Path) -> Matrix:
+    """The official templates' matrix; a checkout with no index.json names its repository, ref and URL."""
+    index = repo / "index.json"
+
+    if not index.exists():
+        raise TemplateError(missing_official_index(LocalTemplateStore(), index))
+
+    return Matrix.from_json(index)
+
+
 def ensure_repo(update: bool = False) -> Path:
     return LocalTemplateStore().official(update=update)
 
@@ -363,12 +391,12 @@ def load_matrix(update: bool = False, source: str | None = None) -> tuple[Path, 
         return repo, with_plugin_clouds(matrix)
 
     repo = ensure_repo(update=update)
-    matrix = with_plugin_clouds(Matrix.from_json(repo / "index.json"))
+    matrix = with_plugin_clouds(official_matrix(repo))
 
     if not matrix.leaves and not update and LocalTemplateStore().config.dir is None:
         logger.info("templates cache has no projects, refreshing")
         repo = ensure_repo(update=True)
-        matrix = with_plugin_clouds(Matrix.from_json(repo / "index.json"))
+        matrix = with_plugin_clouds(official_matrix(repo))
 
     if not matrix.leaves:
         raise TemplateError(

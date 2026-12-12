@@ -44,6 +44,17 @@ class SlicesFromEnvTest(unittest.TestCase):
             "https://raw.githubusercontent.com/actionplatform/templates/v2/index.json",
         )
 
+    def test_empty_templates_variables_mean_unset(self):
+        config = TemplatesConfig.from_env(
+            {
+                "ACTION_PLATFORM_TEMPLATES": "",
+                "ACTION_PLATFORM_TEMPLATES_REF": "",
+                "ACTION_PLATFORM_TEMPLATES_REPO": "",
+            }
+        )
+
+        self.assertEqual(config, TemplatesConfig())
+
     def test_git_policy_and_identity(self):
         config = GitConfig.from_env(
             {
