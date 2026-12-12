@@ -217,7 +217,7 @@ class SendTest(unittest.TestCase):
 
     def test_old_reports_do_not_count(self):
         self.no_gh()
-        self.state.write_text(json.dumps([time.time() - 7200] * 9))
+        self.state.write_text(json.dumps([time.time() - 7200] * 9), encoding="utf-8")
 
         self.assertFalse(self.sender().send(report()).filed)
 
