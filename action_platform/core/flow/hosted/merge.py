@@ -18,6 +18,7 @@ CHECKS = {
 }
 CONFLICTS = "#{number} has merge conflicts with {base}"
 BLOCKED = "the code host blocks the merge of #{number} and reports no cause: open it on the host to see the rule"
+LONG_LIVED = "{head} is a long-lived branch: if the code host deletes head branches on merge, the platform restores {head} at {sha} right after the merge"
 NO_CI = "CI is not configured for this app, so no checks were required"
 REVIEWS = {
     "required": "the reviews the base branch requires are missing",
@@ -59,6 +60,9 @@ def plan(
         sha=pr.sha,
         method=rules.merge_method(pr.head, configured),
     )
+
+    if pr.head in rules.current().protected:
+        found.notes.append(LONG_LIVED.format(head=pr.head, sha=pr.sha[:12]))
 
     if pr.state != "open":
         found.problems.append(f"#{pr.number} is {pr.state}")

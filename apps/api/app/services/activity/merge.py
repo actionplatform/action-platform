@@ -2,9 +2,14 @@
 
 from dataclasses import asdict
 
-from action_platform.abc.source_host import MergesPullRequests, ReadsRepository
+from action_platform.abc.source_host import (
+    CreatesBranches,
+    MergesPullRequests,
+    ReadsRepository,
+)
 from action_platform.core.exception import ConfigError
 from action_platform.core.files import CONFIG_FILE
+from action_platform.core.flow import gitflow as rules
 from action_platform.core.flow.hosted.merge import MergePlan, plan
 from action_platform.providers.source import build_source_host
 from app.core.errors import Conflict, Invalid
@@ -110,5 +115,33 @@ class MergeService:
             )
 
         ref = host.merge_pull_request(repo, found.number, found.method, found.sha)
+        notes = result["notes"] + self._keep_head(id, found, host, body.credentials)
 
-        return {**result, "merged": True, "merge_sha": ref.sha}
+        return {**result, "notes": notes, "merged": True, "merge_sha": ref.sha}
+
+    def _keep_head(
+        self,
+        id: str,
+        found: MergePlan,
+        host: MergesPullRequests,
+        credentials: SourceCredentials | None,
+    ) -> list[str]:
+        """A long-lived head the code host deleted on merge is recreated at the commit it pointed to."""
+        if found.head not in rules.current().protected:
+            return []
+
+        entry = self.registry.get(id)
+
+        if found.head in host_refs(entry.url, credentials).branches:
+            return []
+
+        if not isinstance(host, CreatesBranches):
+            return [
+                f"the code host deleted {found.head} on merge and the platform cannot recreate it on {credentials.kind if credentials else 'this host'}: recreate {found.head} at {found.sha[:12]}"
+            ]
+
+        host.create_branch(found.head, found.sha)
+
+        return [
+            f"the code host deleted {found.head} on merge: restored it at {found.sha[:12]}"
+        ]
