@@ -25,6 +25,7 @@ class ReleaseCredentialsTest(unittest.TestCase):
                 branch="main",
                 steps=[],
                 pull_request="",
+                warnings=[],
             )
 
             yield SimpleNamespace(
