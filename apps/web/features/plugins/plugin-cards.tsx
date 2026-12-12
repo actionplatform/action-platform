@@ -112,35 +112,35 @@ export function PluginCards({
               aria-labelledby={`plugin-${p.slug}`}
               className="flex flex-col rounded-[8px] border border-border bg-[#111111] p-4 transition-colors hover:border-border-hover"
             >
-              <div className="flex items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
                 <h3
                   id={`plugin-${p.slug}`}
-                  className="text-[18px] font-semibold leading-6"
+                  className="min-w-0 text-[18px] font-semibold leading-6"
                 >
                   {p.name}
                 </h3>
                 {p.description && <Hint text={p.description} />}
                 <span
                   className={cn(
-                    "ml-auto inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-[12px] font-medium",
+                    "ml-auto inline-flex h-6 min-w-0 max-w-full items-center gap-1 rounded-full border px-2 text-[12px] font-medium",
                     TONES[state.tone],
                   )}
                 >
                   {state.tone === "ok" && (
                     <Check
-                      className="size-3"
+                      className="size-3 shrink-0"
                       strokeWidth={2.5}
                       aria-hidden="true"
                     />
                   )}
                   {state.tone === "bad" && (
                     <AlertCircle
-                      className="size-3"
+                      className="size-3 shrink-0"
                       strokeWidth={2.5}
                       aria-hidden="true"
                     />
                   )}
-                  {state.label}
+                  <span className="truncate">{state.label}</span>
                 </span>
               </div>
               <p className="mt-2 font-mono text-[13px] text-secondary">
