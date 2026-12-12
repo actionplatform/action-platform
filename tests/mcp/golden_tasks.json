@@ -19,5 +19,7 @@
   {"task": "install the pdf skill for claude", "tools": ["hub_install"], "domain": "hub"},
   {"task": "tell the platform makers that this tool failed", "tools": ["feedback_send"], "domain": "orient"},
   {"task": "store the database url as a secret for prod", "tools": ["secrets_set"], "domain": "secrets"},
-  {"task": "which secrets failed to apply on staging", "tools": ["secrets_list"], "domain": "secrets"}
+  {"task": "which secrets failed to apply on staging", "tools": ["secrets_list"], "domain": "secrets"},
+  {"task": "give the prod deployment a token to read its secrets", "tools": ["secrets_issue"], "domain": "secrets"},
+  {"task": "revoke the leaked runtime token of the api", "tools": ["secrets_revoke"], "domain": "secrets"}
 ]

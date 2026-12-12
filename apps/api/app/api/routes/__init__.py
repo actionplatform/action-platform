@@ -72,6 +72,8 @@ from app.modules.hub.api import items_routes as hub_routes
 from app.modules.services.api import app_services_routes
 from app.modules.services.secrets.api import (
     connections_routes as secret_connections_routes,
+    runtime_routes as secrets_runtime_routes,
+    runtime_tokens_routes,
     secrets_routes,
 )
 
@@ -127,7 +129,9 @@ routers = [
     approvals_routes,
     hub_routes,
     app_services_routes,
+    runtime_tokens_routes,
     secrets_routes,
+    secrets_runtime_routes,
     secret_connections_routes,
     security,
     plugins,

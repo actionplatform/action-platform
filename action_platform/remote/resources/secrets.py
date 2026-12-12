@@ -1,9 +1,11 @@
-"""An app's secrets — registered, overwritten, retried and deleted, values sent and never read back — and the organization's secret connections."""
+"""An app's secrets — registered, overwritten, retried and deleted, values sent and never read back —, its runtime tokens and the organization's secret connections."""
 
 from __future__ import annotations
 
 from action_platform.remote.resources.base import Resource, _as, _segment
 from action_platform.remote.schemas import (
+    RuntimeTokenIssued,
+    RuntimeTokens,
     SecretAccessLog,
     SecretConnections,
     SecretRow,
@@ -84,6 +86,33 @@ class SecretsAPI(Resource):
                 None,
                 limit=limit,
             ),
+        )
+
+    def runtime_tokens(self, project_id: str, app_id: str) -> RuntimeTokens:
+        return _as(
+            RuntimeTokens,
+            self._call(
+                "GET",
+                f"projects/{_segment(project_id)}/apps/{_segment(app_id)}/services/secrets/runtime-tokens",
+            ),
+        )
+
+    def issue_runtime_token(
+        self, project_id: str, app_id: str, scope: str, name: str = ""
+    ) -> RuntimeTokenIssued:
+        return _as(
+            RuntimeTokenIssued,
+            self._call(
+                "POST",
+                f"projects/{_segment(project_id)}/apps/{_segment(app_id)}/services/secrets/runtime-tokens",
+                {"scope": scope, "name": name},
+            ),
+        )
+
+    def revoke_runtime_token(self, project_id: str, app_id: str, token_id: str) -> None:
+        self._call(
+            "DELETE",
+            f"projects/{_segment(project_id)}/apps/{_segment(app_id)}/services/secrets/runtime-tokens/{_segment(token_id)}",
         )
 
     def secret_connections(self, organization: str | None = None) -> SecretConnections:

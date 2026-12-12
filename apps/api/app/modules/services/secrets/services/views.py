@@ -1,9 +1,10 @@
-"""The answers the secrets routes give, built from rows; no view has a field for a value."""
+"""The answers the secrets routes give, built from rows; only the runtime read has a field for a value, and only the issued token carries the token."""
 
 from __future__ import annotations
 
 from action_platform.core.secrets import BackendCheck
 from app.modules.services.secrets.models import (
+    RuntimeToken,
     Secret,
     SecretAccessLog,
     SecretConnection,
@@ -14,10 +15,15 @@ from app.modules.services.secrets.schemas import (
     CheckStep,
     ConnectionTest,
     ConnectionView,
+    RuntimeSecret,
+    RuntimeSecrets,
+    RuntimeTokenIssued,
+    RuntimeTokenView,
     SecretScopeView,
     SecretView,
 )
 from app.modules.services.secrets.services.connections import options_of
+from app.modules.services.secrets.services.runtime import RuntimeRead
 
 
 def secret_view(secret: Secret, scopes: list[SecretScope]) -> SecretView:
@@ -81,4 +87,32 @@ def log_view(row: SecretAccessLog) -> AccessLogView:
         actor_id=row.actor_id,
         detail=row.detail,
         created_at=row.created_at,
+    )
+
+
+def token_view(row: RuntimeToken) -> RuntimeTokenView:
+    return RuntimeTokenView(
+        id=row.id,
+        name=row.name,
+        scope=row.scope,
+        prefix=row.prefix,
+        created_by=row.created_by,
+        created_at=row.created_at,
+        last_used_at=row.last_used_at,
+        revoked_at=row.revoked_at,
+    )
+
+
+def token_issued_view(row: RuntimeToken, token: str) -> RuntimeTokenIssued:
+    return RuntimeTokenIssued(**token_view(row).model_dump(), token=token)
+
+
+def runtime_secrets_view(token: RuntimeToken, read: RuntimeRead) -> RuntimeSecrets:
+    return RuntimeSecrets(
+        app_id=token.app_id,
+        scope=token.scope,
+        items=[
+            RuntimeSecret(name=row.name, version=row.version, value=value)
+            for row, value in read.values
+        ],
     )

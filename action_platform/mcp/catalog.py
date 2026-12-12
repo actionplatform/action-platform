@@ -52,7 +52,7 @@ DOMAINS: dict[str, tuple[str, tuple[str, ...]]] = {
         ("hub",),
     ),
     "secrets": (
-        "An app's secrets per scope, their access log and the organization's secret connections.",
+        "An app's secrets per scope, their access log, the runtime tokens an application reads them with and the organization's secret connections.",
         ("secrets",),
     ),
     "observe": (
@@ -102,6 +102,7 @@ FLOWS: dict[str, list[str]] = {
     ],
     "publish and install a skill": ["hub_search", "hub_publish", "hub_install"],
     "keep a secret for an app": ["secrets_connections", "secrets_set", "secrets_list"],
+    "let an application read its secrets": ["secrets_issue", "secrets_tokens"],
     "understand a failing deploy": [
         "deployments_status",
         "deployments_logs",

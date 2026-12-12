@@ -1,4 +1,4 @@
-"""An app's secrets and the organization's secret connections. No model has a field for a value."""
+"""An app's secrets, its runtime tokens and the organization's secret connections. No model has a field for a value; only the issued runtime token carries the token, once."""
 
 from __future__ import annotations
 
@@ -78,3 +78,30 @@ class SecretConnectionRow(Open):
 class SecretConnections(Open):
     items: list[SecretConnectionRow]
     backends: list[SecretBackendRow]
+
+
+class RuntimeTokenRow(Open):
+    """Reads the app's secrets in `scope` only; `prefix` names it, `revoked_at` ends it."""
+
+    id: str
+    name: str
+    scope: str
+    prefix: str
+    created_by: str | None = None
+    created_at: UtcDateTime
+    last_used_at: datetime | None = None
+    revoked_at: datetime | None = None
+
+
+class RuntimeTokenIssued(RuntimeTokenRow):
+    """`token` is answered here only: the platform keeps its digest."""
+
+    token: str
+
+
+class RuntimeTokens(Open):
+    items: list[RuntimeTokenRow]
+
+
+class RuntimeTokenRevoked(Open):
+    revoked: str

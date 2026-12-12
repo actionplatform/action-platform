@@ -14,3 +14,13 @@ class NoDefaultConnection(Conflict):
 
 class ScopesOverlap(Conflict):
     code = "secrets_scopes_overlap"
+
+
+class RuntimeTokenInvalid(ServiceError):
+    status = 401
+    code = "secrets_runtime_token"
+
+
+class RuntimeRateLimited(ServiceError):
+    status = 429
+    code = "secrets_rate_limited"

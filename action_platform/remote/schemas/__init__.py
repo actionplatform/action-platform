@@ -195,6 +195,10 @@ from action_platform.remote.schemas.release_notes import (
     ReleaseNotesDropped,
 )
 from action_platform.remote.schemas.secrets import (
+    RuntimeTokenIssued,
+    RuntimeTokenRevoked,
+    RuntimeTokenRow,
+    RuntimeTokens,
     SecretAccessLog,
     SecretAccessRow,
     SecretBackendRow,
@@ -387,6 +391,10 @@ __all__ = [
     "HubVersion",
     "FreezeRow",
     "Freezes",
+    "RuntimeTokenIssued",
+    "RuntimeTokenRevoked",
+    "RuntimeTokenRow",
+    "RuntimeTokens",
     "SecretAccessLog",
     "SecretAccessRow",
     "SecretBackendRow",

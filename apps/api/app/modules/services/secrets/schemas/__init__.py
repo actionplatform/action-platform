@@ -10,6 +10,14 @@ from app.modules.services.secrets.schemas.connections import (
     ConnectionTest,
     ConnectionView,
 )
+from app.modules.services.secrets.schemas.runtime import (
+    RuntimeSecret,
+    RuntimeSecrets,
+    RuntimeTokenIssued,
+    RuntimeTokenRequest,
+    RuntimeTokens,
+    RuntimeTokenView,
+)
 from app.modules.services.secrets.schemas.secrets import (
     SecretRequest,
     SecretRetry,
@@ -29,6 +37,12 @@ __all__ = [
     "ConnectionTest",
     "ConnectionView",
     "Connections",
+    "RuntimeSecret",
+    "RuntimeSecrets",
+    "RuntimeTokenIssued",
+    "RuntimeTokenRequest",
+    "RuntimeTokenView",
+    "RuntimeTokens",
     "SecretRequest",
     "SecretRetry",
     "SecretScopeView",

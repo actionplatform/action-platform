@@ -60,6 +60,21 @@ class SecretStore:
 
         return sorted(self.db.scalars(query))
 
+    def applied_in(
+        self, app_id: str, scope: str, name: str | None = None
+    ) -> list[SecretScope]:
+        """The app's secrets whose value is applied to `scope`, by name; only `name` when given."""
+        query = select(SecretScope).where(
+            SecretScope.app_id == app_id,
+            SecretScope.scope == scope,
+            SecretScope.state == ScopeState.APPLIED,
+        )
+
+        if name is not None:
+            query = query.where(SecretScope.name == name)
+
+        return list(self.db.scalars(query.order_by(SecretScope.name)))
+
     def app_scopes(self, app_id: str) -> set[str]:
         return set(self.db.scalars(select(Scope.name).where(Scope.app_id == app_id)))
 

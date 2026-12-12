@@ -1,4 +1,4 @@
-"""An app's secrets, one value per name and scope, kept in the organization's default backend: list, set, retry and delete them, read the access log and the organization's connections. No tool ever returns a value."""
+"""An app's secrets, one value per name and scope, kept in the organization's default backend: list, set, retry and delete them, read the access log and the organization's connections, and handle the runtime tokens an application reads them with. No tool ever returns a value."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from action_platform.mcp.tools.remote.common import AppId, OrgId, app_in_project
 from action_platform.remote.client import Remote
 
 SecretId = Annotated[str, Field(description="A secret id from secrets_list")]
+TokenId = Annotated[str, Field(description="A runtime token id from secrets_tokens")]
 
 
 def register(mcp: Any, remote: Remote) -> None:
@@ -102,3 +103,28 @@ def register(mcp: Any, remote: Remote) -> None:
     def secrets_connections(organization: OrgId = None) -> schemas.SecretConnections:
         """The organization's secret connections (the default first, with the state of its last test) and the secret backends the installed plugins provide. Needs org.manage."""
         return remote.secret_connections(organization)
+
+    @tool(mcp, operation("secrets", "tokens"), annotations=READ_ONLY)
+    def secrets_tokens(app: AppId) -> schemas.RuntimeTokens:
+        """The app's runtime tokens, newest first: name, scope, prefix, when last used and when revoked. Never the token itself."""
+        return remote.runtime_tokens(*placed(app))
+
+    @tool(mcp, operation("secrets", "issue"), annotations=DESTRUCTIVE)
+    def secrets_issue(
+        app: AppId,
+        scope: Annotated[
+            str, Field(description="The one scope (scopes_list) the token reads")
+        ],
+        name: Annotated[
+            str, Field(description="A label for the token; the scope when empty")
+        ] = "",
+    ) -> schemas.RuntimeTokenIssued:
+        """Issue a read-only runtime token for one scope of the app: the application sends it as `Authorization: Bearer` to `GET /api/v1/runtime/secrets` and the platform reads the values for it. `token` is answered once and never again: hand it to the user to store in the application's environment, never write it into a file or a commit. Needs secrets.manage and the secrets service on the app. Ask the user first."""
+        return remote.issue_runtime_token(*placed(app), scope, name)
+
+    @tool(mcp, operation("secrets", "revoke"), annotations=DESTRUCTIVE)
+    def secrets_revoke(app: AppId, id: TokenId) -> schemas.RuntimeTokenRevoked:
+        """Revoke a runtime token for good: the application using it can no longer read secrets. Needs secrets.manage. Ask the user first."""
+        remote.revoke_runtime_token(*placed(app), id)
+
+        return schemas.RuntimeTokenRevoked(revoked=id)

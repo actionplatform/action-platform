@@ -2010,6 +2010,9 @@ CONCERNS = {
         "secrets_delete",
         "secrets_log",
         "secrets_connections",
+        "secrets_tokens",
+        "secrets_issue",
+        "secrets_revoke",
     },
 }
 
