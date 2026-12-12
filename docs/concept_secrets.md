@@ -50,7 +50,9 @@ Values are **overwrite only**. A value goes in with `POST` (a new secret) or `PU
 
 An application reads its secrets at runtime through the platform, never from the backend. It presents a **runtime token**: bound to one app and one scope, read-only and revocable.
 
-`POST projects/{project}/apps/{app}/services/secrets/runtime-tokens {scope, name?}` issues one (`201`). The answer carries `token`, which starts with `apsr_`, once: the platform keeps only its SHA-256 digest and its first twelve characters (`prefix`) to name it. `GET .../runtime-tokens` lists the tokens with `last_used_at` and `revoked_at`, never the token itself; `DELETE .../runtime-tokens/{id}` revokes one for good (`204`).
+`POST projects/{project}/apps/{app}/services/secrets/runtime-tokens {scope, name?, expires_in_days?}` issues one (`201`). The answer carries `token`, which starts with `apsr_`, once: the platform keeps only its SHA-256 digest and its first twelve characters (`prefix`) to name it. `GET .../runtime-tokens` lists the tokens with `last_used_at`, `expires_at` and `revoked_at`, never the token itself; `DELETE .../runtime-tokens/{id}` revokes one for good (`204`).
+
+A token issued with `expires_in_days` (1 to 3650) stops working at `expires_at`; an expired token answers the same `401` as a revoked one. Without it a token lives until revoked: the platform imposes no default expiry. An organization can cap the lifetime with `PUT services/secrets/policy {runtime_token_max_days}` (`GET` reads it, null lifts the cap; both need `org.manage`): a token asked for longer is refused with `422`, and one asked without an expiry gets the cap. Tokens already issued keep their expiry.
 
 The application sends the token as `Authorization: Bearer apsr_...`:
 
@@ -83,6 +85,7 @@ Secrets().get("DB_URL")
 | Create, overwrite, retry, delete a secret; read the access log; issue and revoke runtime tokens | `secrets.manage` on the project (maintainer and deployer, the `release` token scope) |
 | List runtime tokens | reach the app |
 | Read values at runtime | a live runtime token for the scope |
+| Read or change the organization's maximum token lifetime | `org.manage` |
 | Enable or disable the service | `app.configure` |
 | Manage connections | `org.manage` |
 
@@ -101,8 +104,10 @@ action-platform secrets delete <id> --yes
 action-platform secrets log
 action-platform secrets connections
 action-platform secrets issue prod --name web               # prints the runtime token once
+action-platform secrets issue prod --expires-in-days 30     # stops working in 30 days
+action-platform secrets cap 90 --yes                        # no runtime token lives longer than 90 days
 action-platform secrets tokens
 action-platform secrets revoke <id> --yes
 ```
 
-The MCP tools are `secrets_list`, `secrets_set`, `secrets_retry`, `secrets_delete`, `secrets_log`, `secrets_connections`, `secrets_tokens`, `secrets_issue` and `secrets_revoke`.
+The MCP tools are `secrets_list`, `secrets_set`, `secrets_retry`, `secrets_delete`, `secrets_log`, `secrets_connections`, `secrets_tokens`, `secrets_issue`, `secrets_revoke`, `secrets_policy` and `secrets_cap`.

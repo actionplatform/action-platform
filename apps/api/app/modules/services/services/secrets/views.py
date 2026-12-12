@@ -8,6 +8,7 @@ from app.modules.services.models.secrets import (
     Secret,
     SecretAccessLog,
     SecretConnection,
+    SecretPolicy,
     SecretScope,
 )
 from app.modules.services.schemas.secrets import (
@@ -19,6 +20,7 @@ from app.modules.services.schemas.secrets import (
     RuntimeSecrets,
     RuntimeTokenIssued,
     RuntimeTokenView,
+    SecretPolicyView,
     SecretScopeView,
     SecretView,
 )
@@ -99,6 +101,7 @@ def token_view(row: RuntimeToken) -> RuntimeTokenView:
         created_by=row.created_by,
         created_at=row.created_at,
         last_used_at=row.last_used_at,
+        expires_at=row.expires_at,
         revoked_at=row.revoked_at,
     )
 
@@ -115,4 +118,17 @@ def runtime_secrets_view(token: RuntimeToken, read: RuntimeRead) -> RuntimeSecre
             RuntimeSecret(name=row.name, version=row.version, value=value)
             for row, value in read.values
         ],
+    )
+
+
+def policy_view(row: SecretPolicy | None) -> SecretPolicyView:
+    if row is None:
+        return SecretPolicyView(
+            runtime_token_max_days=None, updated_by=None, updated_at=None
+        )
+
+    return SecretPolicyView(
+        runtime_token_max_days=row.runtime_token_max_days,
+        updated_by=row.updated_by,
+        updated_at=row.updated_at,
     )

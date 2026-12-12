@@ -73,6 +73,7 @@ from app.modules.services.api import (
     app_services_routes,
     runtime_tokens_routes,
     secret_connections_routes,
+    secret_policy_routes,
     secrets_routes,
     secrets_runtime_routes,
 )
@@ -133,6 +134,7 @@ routers = [
     secrets_routes,
     secrets_runtime_routes,
     secret_connections_routes,
+    secret_policy_routes,
     security,
     plugins,
     plugin_checks,

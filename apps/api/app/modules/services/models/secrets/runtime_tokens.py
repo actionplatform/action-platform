@@ -10,7 +10,7 @@ from app.shared.db import KEY, SHORT, Base, now
 
 
 class RuntimeToken(Base):
-    """Bound to one app and one scope, read-only; `prefix` names it in lists, `revoked_at` ends it for good."""
+    """Bound to one app and one scope, read-only; `prefix` names it in lists, `revoked_at` ends it for good and `expires_at`, when set, ends it then."""
 
     __tablename__ = "runtime_token"
     __table_args__ = (
@@ -35,4 +35,5 @@ class RuntimeToken(Base):
         DateTime, nullable=False, default=now, server_default=func.now()
     )
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime)

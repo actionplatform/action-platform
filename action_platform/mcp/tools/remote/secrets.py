@@ -106,7 +106,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(mcp, operation("secrets", "tokens"), annotations=READ_ONLY)
     def secrets_tokens(app: AppId) -> schemas.RuntimeTokens:
-        """The app's runtime tokens, newest first: name, scope, prefix, when last used and when revoked. Never the token itself."""
+        """The app's runtime tokens, newest first: name, scope, prefix, when last used, when it expires and when revoked. Never the token itself."""
         return remote.runtime_tokens(*placed(app))
 
     @tool(mcp, operation("secrets", "issue"), annotations=DESTRUCTIVE)
@@ -118,9 +118,17 @@ def register(mcp: Any, remote: Remote) -> None:
         name: Annotated[
             str, Field(description="A label for the token; the scope when empty")
         ] = "",
+        expires_in_days: Annotated[
+            int | None,
+            Field(
+                ge=1,
+                le=3650,
+                description="Days until the token stops working; null for never, or the organization's maximum (secrets_policy) when it has one",
+            ),
+        ] = None,
     ) -> schemas.RuntimeTokenIssued:
         """Issue a read-only runtime token for one scope of the app: the application sends it as `Authorization: Bearer` to `GET /api/v1/runtime/secrets` and the platform reads the values for it. `token` is answered once and never again: hand it to the user to store in the application's environment, never write it into a file or a commit. Needs secrets.manage and the secrets service on the app. Ask the user first."""
-        return remote.issue_runtime_token(*placed(app), scope, name)
+        return remote.issue_runtime_token(*placed(app), scope, name, expires_in_days)
 
     @tool(mcp, operation("secrets", "revoke"), annotations=DESTRUCTIVE)
     def secrets_revoke(app: AppId, id: TokenId) -> schemas.RuntimeTokenRevoked:
@@ -128,3 +136,23 @@ def register(mcp: Any, remote: Remote) -> None:
         remote.revoke_runtime_token(*placed(app), id)
 
         return schemas.RuntimeTokenRevoked(revoked=id)
+
+    @tool(mcp, operation("secrets", "policy"), annotations=READ_ONLY)
+    def secrets_policy(organization: OrgId = None) -> schemas.SecretPolicy:
+        """The organization's maximum runtime token lifetime in days; null when tokens live until revoked. Needs org.manage."""
+        return remote.secret_policy(organization)
+
+    @tool(mcp, operation("secrets", "cap"), annotations=DESTRUCTIVE)
+    def secrets_cap(
+        runtime_token_max_days: Annotated[
+            int | None,
+            Field(
+                ge=1,
+                le=3650,
+                description="The longest a runtime token issued from now on may live, in days; null lifts the cap",
+            ),
+        ],
+        organization: OrgId = None,
+    ) -> schemas.SecretPolicy:
+        """Cap the lifetime of the organization's runtime tokens: a token asked for longer is refused, one asked without expiry gets the cap. Tokens already issued keep their expiry. Needs org.manage. Ask the user first."""
+        return remote.set_secret_policy(runtime_token_max_days, organization)

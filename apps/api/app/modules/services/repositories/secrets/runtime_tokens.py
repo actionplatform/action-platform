@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 from sqlalchemy import select
 
 from app.core.shared.clock import now
@@ -38,6 +40,7 @@ class RuntimeTokenStore:
         prefix: str,
         digest: str,
         actor: str | None,
+        expires_at: datetime | None,
     ) -> RuntimeToken:
         row = RuntimeToken(
             id=new_id(),
@@ -49,6 +52,7 @@ class RuntimeTokenStore:
             digest=digest,
             created_by=actor,
             created_at=now(),
+            expires_at=expires_at,
         )
         self.db.add(row)
         self.db.flush()

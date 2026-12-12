@@ -8,6 +8,7 @@ from action_platform.remote.schemas import (
     RuntimeTokens,
     SecretAccessLog,
     SecretConnections,
+    SecretPolicy,
     SecretRow,
     Secrets,
 )
@@ -98,14 +99,19 @@ class SecretsAPI(Resource):
         )
 
     def issue_runtime_token(
-        self, project_id: str, app_id: str, scope: str, name: str = ""
+        self,
+        project_id: str,
+        app_id: str,
+        scope: str,
+        name: str = "",
+        expires_in_days: int | None = None,
     ) -> RuntimeTokenIssued:
         return _as(
             RuntimeTokenIssued,
             self._call(
                 "POST",
                 f"projects/{_segment(project_id)}/apps/{_segment(app_id)}/services/secrets/runtime-tokens",
-                {"scope": scope, "name": name},
+                {"scope": scope, "name": name, "expires_in_days": expires_in_days},
             ),
         )
 
@@ -119,4 +125,23 @@ class SecretsAPI(Resource):
         return _as(
             SecretConnections,
             self._call("GET", "services/secrets/connections", None, organization),
+        )
+
+    def secret_policy(self, organization: str | None = None) -> SecretPolicy:
+        return _as(
+            SecretPolicy,
+            self._call("GET", "services/secrets/policy", None, organization),
+        )
+
+    def set_secret_policy(
+        self, runtime_token_max_days: int | None, organization: str | None = None
+    ) -> SecretPolicy:
+        return _as(
+            SecretPolicy,
+            self._call(
+                "PUT",
+                "services/secrets/policy",
+                {"runtime_token_max_days": runtime_token_max_days},
+                organization,
+            ),
         )

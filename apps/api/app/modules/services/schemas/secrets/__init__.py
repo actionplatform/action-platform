@@ -17,6 +17,8 @@ from app.modules.services.schemas.secrets.runtime import (
     RuntimeTokenRequest,
     RuntimeTokens,
     RuntimeTokenView,
+    SecretPolicyRequest,
+    SecretPolicyView,
 )
 from app.modules.services.schemas.secrets.secrets import (
     SecretRequest,
@@ -43,6 +45,8 @@ __all__ = [
     "RuntimeTokenRequest",
     "RuntimeTokenView",
     "RuntimeTokens",
+    "SecretPolicyRequest",
+    "SecretPolicyView",
     "SecretRequest",
     "SecretRetry",
     "SecretScopeView",

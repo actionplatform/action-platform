@@ -10,6 +10,7 @@ from app.modules.services.services.secrets import (
     BackendFactory,
     ConnectionsService,
     RuntimeTokens,
+    SecretPolicies,
     SecretsCatalog,
 )
 from app.schemas.refs import OrganizationRef
@@ -47,7 +48,12 @@ def get_runtime_tokens(db: DbSession = Depends(get_db)) -> RuntimeTokens:
     return RuntimeTokens(db)
 
 
+def get_policies(db: DbSession = Depends(get_db)) -> SecretPolicies:
+    return SecretPolicies(db)
+
+
 FactoryDep = Annotated[BackendFactory, Depends(get_factory)]
 ConnectionsDep = Annotated[ConnectionsService, Depends(get_connections)]
 CatalogDep = Annotated[SecretsCatalog, Depends(get_catalog)]
 RuntimeTokensDep = Annotated[RuntimeTokens, Depends(get_runtime_tokens)]
+PoliciesDep = Annotated[SecretPolicies, Depends(get_policies)]
