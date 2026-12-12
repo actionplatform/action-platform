@@ -33,17 +33,17 @@ def register(mcp: Any, remote: Remote) -> None:
                 description="Local checkout to audit instead of the platform's clone: its current branch and the commits made on this machine, the same check branches_push applies"
             ),
         ] = None,
-    ) -> schemas.GitflowReport:
+    ) -> schemas.AuditedBranch:
         """Check a branch and its commits against git-flow and Conventional Commits. Without `project` it audits the platform's clone of the app, which holds only what reached the remote: commits made in a local checkout are not in it, so pass `project` to audit them. `checked` says which one was audited. With a develop branch, `behind` lists the commits of `stable` (main/master) develop lacks."""
         if project is None:
-            report = remote.gitflow(id)
-            report.checked = "the platform's clone of the app; commits made in a local checkout are not in it: pass project to audit them"
-
-            return report
+            return schemas.AuditedBranch(
+                **remote.gitflow(id).model_dump(),
+                checked="the platform's clone of the app; commits made in a local checkout are not in it: pass project to audit them",
+            )
 
         local = wired.gitflow(Path(project).resolve()).audit()
 
-        return schemas.GitflowReport(
+        return schemas.AuditedBranch(
             branch=local.branch,
             ok=local.ok,
             checked_commits=local.checked_commits,

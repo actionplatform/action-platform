@@ -5,11 +5,18 @@ from pydantic import BaseModel
 from action_platform.remote.schemas import *  # noqa: F401,F403
 from action_platform.remote.schemas import (
     BranchStarted,
+    GitflowReport,
     HubInstallPlan,
     HubPublished,
     PullRequestOpened,
     __all__ as _all,  # noqa: F401
 )
+
+
+class AuditedBranch(GitflowReport):
+    """A git-flow audit and what it examined: the platform's clone or a local checkout."""
+
+    checked: str
 
 
 class LocalBranchStarted(BranchStarted):
