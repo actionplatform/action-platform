@@ -18,6 +18,7 @@ from action_platform.cli.commands import (
     connection as connection_cmd,
     deploy as deploy_cmd,
     deployments as deployments_cmd,
+    feedback as feedback_cmd,
     gitflow as gitflow_cmd,
     github as github_cmd,
     host as host_cmd,
@@ -175,6 +176,7 @@ app.add_typer(access_cmd.app, name="access", rich_help_panel=ORGANIZATION)
 app.add_typer(hub_cmd.app, name="hub", rich_help_panel=EXTEND)
 app.add_typer(plugin_cmd.app, name="plugin", rich_help_panel=EXTEND)
 app.command("mcp", rich_help_panel=EXTEND)(mcp_cmd.run)
+app.command("feedback", rich_help_panel=EXTEND)(feedback_cmd.run)
 app.command("deploy-record", hidden=True)(
     alias.command("deploy-record", "deployments record", deploy_cmd.record)
 )

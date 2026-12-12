@@ -16,6 +16,7 @@ from action_platform.mcp.profiles import ProfiledRemote, ProfiledServer, Profile
 from action_platform.mcp.tools import (
     admin as admin_tools,
     ci,
+    feedback,
     flow,
     lifecycle,
     matrix,
@@ -164,6 +165,7 @@ def build(
     )
 
     matrix.register(mcp)
+    feedback.register(mcp)
     project.register(mcp)
     flow.register(mcp)
     lifecycle.register(mcp)
