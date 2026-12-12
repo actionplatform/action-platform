@@ -67,11 +67,11 @@ describe("Rail", () => {
   });
 
   it("opens the Connect panel on a deep link and highlights the sub-page", () => {
-    const rail = renderAt("/connect/observability");
+    const rail = renderAt("/connect/cloud");
     expect(rail.getByRole("link", { name: "Connect" })).toHaveAttribute("aria-current", "page");
     const panel = within(screen.getByRole("complementary", { name: "Connect pages" }));
-    expect(panel.getAllByRole("link").map((a) => a.textContent)).toEqual(["Git", "CI", "Cloud", "Observability", "Notifications"]);
-    expect(panel.getByRole("link", { name: "Observability" })).toHaveAttribute("aria-current", "page");
+    expect(panel.getAllByRole("link").map((a) => a.textContent)).toEqual(["Git", "Pipelines", "Cloud"]);
+    expect(panel.getByRole("link", { name: "Cloud" })).toHaveAttribute("aria-current", "page");
     expect(panel.getByRole("link", { name: "Git" })).not.toHaveAttribute("aria-current");
   });
 
