@@ -915,18 +915,6 @@ class JobHandlers:
             ReadinessStore(db).running(release.id, stage)
             release_id, shape = release.id, release.shape
 
-        scopes = self._scopes(app)
-
-        identity = AppIdentity(self.database, self.sealer, settings.api.public_url)
-        credentials = self._host_credentials(ctx)
-        service = ReadinessService(
-            self.registry,
-            identity=identity.minter(ctx.organization, app, stage),
-            **self._deploy_env(ctx.organization, app),
-            credentials=credentials,
-            ci=self._ci_runners(ctx),
-        )
-
         meter = QuotaMeter(
             self.database,
             host_key_of(
@@ -937,6 +925,17 @@ class JobHandlers:
         cache = ResponseStore(self.database, app.id)
 
         try:
+            scopes = self._scopes(app)
+            identity = AppIdentity(self.database, self.sealer, settings.api.public_url)
+            credentials = self._host_credentials(ctx)
+            service = ReadinessService(
+                self.registry,
+                identity=identity.minter(ctx.organization, app, stage),
+                **self._deploy_env(ctx.organization, app),
+                credentials=credentials,
+                ci=self._ci_runners(ctx),
+            )
+
             with (
                 auth.git_auth(credentials),
                 rest.transport(cache=cache, meter=meter),

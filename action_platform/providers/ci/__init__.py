@@ -7,6 +7,7 @@ from action_platform.providers.ci.factory import (
     build_ci_runner,
     ci_kinds,
     embedded_ci_kind,
+    missing_runner,
 )
 
 __all__ = [
@@ -16,4 +17,5 @@ __all__ = [
     "build_ci_runner",
     "ci_kinds",
     "embedded_ci_kind",
+    "missing_runner",
 ]

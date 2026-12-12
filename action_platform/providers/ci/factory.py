@@ -36,6 +36,19 @@ def ci_kinds() -> tuple[str, ...]:
     return tuple(dict.fromkeys((*CI_RUNNERS.kinds(), *module.load_ci_runners())))
 
 
+def missing_runner(kind: str) -> str | None:
+    """Why no runner serves `kind` and how to fix it; None when one is installed."""
+    kinds = ci_kinds()
+
+    if kind in kinds:
+        return None
+
+    return (
+        f"no CI runner {kind!r} is installed (available: {', '.join(kinds)}); "
+        f"a CI server comes from its plugin — install apx-{kind}"
+    )
+
+
 def build_ci_runner(
     kind: str,
     base_url: str | None = None,
@@ -53,10 +66,7 @@ def build_ci_runner(
     plugins = module.load_ci_runners()
 
     if kind not in plugins:
-        raise ConfigError(
-            f"no CI runner {kind!r} is installed (available: {', '.join(ci_kinds())}); "
-            f"a CI server comes from its plugin — install apx-{kind}"
-        )
+        raise ConfigError(missing_runner(kind))
 
     registry: ProviderRegistry[CIRunner] = ProviderRegistry("ci")
     registry.classes[kind] = plugins[kind]
@@ -71,4 +81,5 @@ __all__ = [
     "build_ci_runner",
     "ci_kinds",
     "embedded_ci_kind",
+    "missing_runner",
 ]

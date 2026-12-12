@@ -66,6 +66,23 @@ class CiTest(GateCase):
             self.client.get("/api/v1/ci-hosts", headers=self.h()).json(), []
         )
 
+    def test_a_host_without_its_runner_plugin_says_so(self):
+        self.add_jenkins()
+
+        with mock.patch(
+            "action_platform.providers.ci.factory.module.load_ci_runners",
+            return_value={},
+        ):
+            listed = self.client.get("/api/v1/ci-hosts", headers=self.h()).json()
+
+        self.assertIn("install apx-jenkins", listed[0]["problem"])
+
+    def test_a_host_with_its_runner_plugin_has_no_problem(self):
+        self.add_jenkins()
+        listed = self.client.get("/api/v1/ci-hosts", headers=self.h()).json()
+
+        self.assertIsNone(listed[0]["problem"])
+
     def test_unknown_kind_and_missing_token_are_refused(self):
         for body in (
             {"kind": "teamcity", "base_url": "https://x", "token": "t"},
