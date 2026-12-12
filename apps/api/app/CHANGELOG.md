@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.103.0 — 2026-12-12
+
+### Features
+- **secrets:** runtime token threat model, last-used address and new-address audit (#1983) (#1990)
+- **secrets:** optional allowed networks on runtime tokens (#1982) (#1989)
+- **secrets:** optional expiry on runtime tokens (#1981) (#1987)
+- **api:** share rate limits and lockouts across API workers (#1980) (#1986)
+
+### Refactoring
+- **services:** flatten secrets into feature subpackages inside the services layers (#1984) (#1985)
+
 ## v0.102.1 — 2026-12-12
 
 ### Bug Fixes
