@@ -265,6 +265,7 @@ action-platform plugin list | search <name> | install <name> [--package spec] [-
 action-platform plugin install aws-lambda         # deploy target + overlay for aws/lambda (see use_plugins.md)
 action-platform plugin index list | add <url>              # the indexes search and install read
 action-platform mcp [--http] [--remote]                     # MCP server (local tools, or the hosted platform's)
+action-platform feedback <bug|friction|idea> "<title>" --what-happened "..."  # report about the platform itself, filed from this machine
 ```
 
 ### Hub

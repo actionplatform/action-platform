@@ -23,6 +23,7 @@ class ToolSurfaceTest(McpCase):
             {
                 "capabilities",
                 "mcp_doctor",
+                "feedback_send",
                 "list_matrix",
                 "templates_list",
                 "init_project",
