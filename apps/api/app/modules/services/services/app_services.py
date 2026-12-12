@@ -101,9 +101,15 @@ class AppServicesService:
     def settle(self, grants: list[DeployGrant]) -> None:
         """The deploy the grants went to succeeded: each kind retires what earlier deploys were granted."""
         for grant in grants:
-            KINDS[grant.kind].on_deploy.settle(self.db, grant)
+            hook = KINDS[grant.kind].on_deploy
+
+            if hook is not None:
+                hook.settle(self.db, grant)
 
     def discard(self, grants: list[DeployGrant]) -> None:
         """The deploy the grants went to failed: each kind withdraws what it granted, leaving what earlier deploys hold."""
         for grant in grants:
-            KINDS[grant.kind].on_deploy.discard(self.db, grant)
+            hook = KINDS[grant.kind].on_deploy
+
+            if hook is not None:
+                hook.discard(self.db, grant)
