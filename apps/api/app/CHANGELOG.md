@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.99.0 — 2026-12-12
+
+### Features
+- **feedback:** local feedback tool in the CLI and the local MCP (#1918) (#1921)
+
 ## v0.98.1 — 2026-12-11
 
 ### Bug Fixes
