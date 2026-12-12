@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Grants } from "@/lib/permissions";
 import { ScopeProvider } from "./scope";
 import { Sidebar } from "./sidebar";
 
@@ -10,11 +11,11 @@ vi.mock("@/lib/auth-actions", () => ({ signOut: vi.fn() }));
 
 const org = { id: "o1", name: "Acme", slug: "acme" };
 
-function renderAt(pathname: string, counts: Record<string, number> = {}) {
+function renderAt(pathname: string, counts: Record<string, number> = {}, grants: Partial<Grants> = { "org.manage": true }) {
   nav.pathname = pathname;
   render(
     <ScopeProvider>
-      <Sidebar versions={<span>web 1</span>} user={{ name: "Ana Souza", email: "ana@example.com" }} org={org} orgs={[org]} counts={counts} />
+      <Sidebar versions={<span>web 1</span>} user={{ name: "Ana Souza", email: "ana@example.com" }} org={org} orgs={[org]} counts={counts} grants={grants} />
     </ScopeProvider>,
   );
   return within(screen.getAllByRole("navigation", { name: "Main" })[0]);
@@ -33,10 +34,17 @@ describe("Rail", () => {
       ["Approvals", "/approvals"],
       ["Policies", "/policies"],
       ["Calendar", "/calendar"],
-      ["Connect", "/connect"],
       ["Team", "/organization"],
+      ["Connect", "/connect"],
       ["Settings", "/settings"],
     ]);
+  });
+
+  it("hides Connect from a caller without org.manage", () => {
+    const rail = renderAt("/dashboard", {}, { "org.manage": false });
+    expect(rail.queryByRole("link", { name: "Connect" })).toBeNull();
+    expect(rail.getByRole("link", { name: "Team" })).toBeInTheDocument();
+    expect(rail.getByRole("link", { name: "Settings" })).toBeInTheDocument();
   });
 
   it("shows how many approvals wait for the caller on Approvals", () => {
