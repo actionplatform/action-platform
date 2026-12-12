@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.81.2 — 2026-12-12
+
+### Bug Fixes
+- **api:** refuse organization slugs and app names with stray hyphens (#1662) (#1969)
+- **web:** keep the sync confirm button labelled once the preview loads (#1659) (#1967)
+
 ## v0.81.1 — 2026-12-12
 
 ### Chores
