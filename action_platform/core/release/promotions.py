@@ -38,7 +38,7 @@ def refusal(stable: str, rows: Sequence[PullRequestRow]) -> str:
     return (
         f"{len(rows)} promotion pull request(s) into {stable} still open: {listed}. "
         f"Merged after the tag, they move {stable} past it. "
-        "Merge or close them first, then release"
+        "Merge them first (pull_requests_merge, `action-platform merge <number>`) or close them, then release"
     )
 
 

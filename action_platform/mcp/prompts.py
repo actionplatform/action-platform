@@ -207,7 +207,12 @@ def register_remote(mcp: Any) -> None:
             "4. An empty changelog means the commits are not Conventional Commits; "
             "stop and explain instead of releasing an empty entry.\n"
             "5. On approval call releases_create again with dry_run=false and report the tag; "
-            "releases_list shows it."
+            "releases_list shows it.\n"
+            "6. A stable version of what develop holds is a promotion, not a release from "
+            "develop: branches_checkout(branch='develop'), pull_requests_propose and "
+            "pull_requests_open with base main/master, pull_requests_merge, then "
+            "releases_create(branch='master'). A refusal coded `already_released` names "
+            "its `next_step`: follow it."
         )
 
     @mcp.prompt(

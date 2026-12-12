@@ -155,6 +155,17 @@ def register(mcp: Any, remote: Remote) -> None:
         see its dry run, and the release runs once they approve it
         (deployments_approvals, deployments_decide); a new commit on the branch
         cancels the request.
+
+        Promoting develop to a stable version is a pull request, not a
+        release from develop: branches_checkout(branch='develop'),
+        pull_requests_propose and pull_requests_open with base='master' (or
+        main), pull_requests_merge, then releases_create(branch='master').
+        The merge into main/master and the stable release queue the
+        back-merge into develop; an rc release does not. A commit that
+        already carries a tag of its series is refused with the code
+        `already_released` and a `next_step` naming the call to make
+        instead; a successful result carries `next_step` too when one
+        follows.
         """
         return hide(
             remote.release(id, level, dry_run, branch, component),
@@ -196,7 +207,7 @@ def register(mcp: Any, remote: Remote) -> None:
             str, Field(description="The remote branch to check the app out on")
         ],
     ) -> schemas.CheckedOut:
-        """Check the app out on another branch of its remote. Refuses while there are uncommitted changes."""
+        """Check the app out on another branch of its remote. Refuses while there are uncommitted changes. pull_requests_propose and pull_requests_open act on the branch checked out here: check out develop to promote it into main/master."""
         return remote.checkout(id, branch)
 
     @tool(
@@ -237,7 +248,7 @@ def register(mcp: Any, remote: Remote) -> None:
         ] = None,
         draft: Annotated[bool, Field(description="Open it as a draft")] = False,
     ) -> schemas.PullRequestOpened:
-        """Open the pull request on the code host with the platform's credentials. Confirm with the user first."""
+        """Open the pull request from the clone's current branch on the code host with the platform's credentials. Confirm with the user first. Checked out on develop (branches_checkout), it opens the promotion into main/master; merge it with pull_requests_merge, then cut the stable version with releases_create(branch='master')."""
         return remote.open_pr(id, base, title, body, draft)
 
     @tool(
@@ -289,7 +300,11 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = True,
     ) -> schemas.SyncDevelopPreview | schemas.BackMergeOpened | schemas.Pending:
-        """Bring the stable branch (main/master) back into develop.
+        """Bring the stable branch (main/master) back into develop; only that direction.
+
+        Develop reaches main/master through a promotion pull request instead:
+        branches_checkout(branch='develop'), pull_requests_open(base='master'),
+        pull_requests_merge, then releases_create(branch='master').
 
         The dry run (default) lists the commits the code host's compare shows
         on the stable branch and not on develop (merge commits left out), the

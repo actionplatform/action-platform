@@ -156,6 +156,16 @@ class ReleasePushTest(ApiCase):
         self.assertNotIn("release/1.2.4", git(self.repo, "branch", "--list"))
 
 
+def with_develop(repo, tag: str | None = None) -> None:
+    git(repo, "checkout", "-q", "-b", "develop", "main")
+    git(repo, "commit", "-q", "--allow-empty", "-m", "feat: on develop")
+
+    if tag:
+        git(repo, "tag", "-a", tag, "-m", tag)
+
+    git(repo, "checkout", "-q", "main")
+
+
 class ReleasedCommitTest(ApiCase):
     def test_a_head_already_tagged_is_refused_naming_its_tag(self):
         id = self.add_app()
@@ -163,6 +173,84 @@ class ReleasedCommitTest(ApiCase):
         res = self.client.post(f"/api/apps/{id}/release", json={"level": "patch"})
 
         self.assertEqual(res.status_code, 409, res.text)
-        self.assertEqual(
-            res.json()["detail"], "main is already released at this commit as v1.2.3"
+        detail = res.json()["detail"]
+        self.assertEqual(detail["code"], "already_released")
+        self.assertTrue(
+            detail["detail"].startswith(
+                "main is already released at this commit as v1.2.3: nothing new to release. Next: "
+            )
         )
+        self.assertEqual(
+            detail["next_step"],
+            "merge a pull request into main, then releases_create(branch='main') again",
+        )
+
+    def test_main_with_develop_ahead_points_to_the_promotion(self):
+        with_develop(self.repo)
+        id = self.add_app()
+
+        res = self.client.post(f"/api/apps/{id}/release", json={"level": "patch"})
+
+        self.assertEqual(res.status_code, 409, res.text)
+        step = res.json()["detail"]["next_step"]
+        self.assertIn("what waits on develop gets there by a promotion", step)
+        self.assertIn("pull_requests_open(base='main')", step)
+
+    def test_develop_already_at_its_rc_points_to_the_promotion(self):
+        with_develop(self.repo, "v1.3.0-rc.1")
+        id = self.add_app()
+
+        res = self.client.post(
+            f"/api/apps/{id}/release", json={"level": "minor", "branch": "develop"}
+        )
+
+        self.assertEqual(res.status_code, 409, res.text)
+        detail = res.json()["detail"]
+        self.assertIn(
+            "develop is already released at this commit as v1.3.0-rc.1",
+            detail["detail"],
+        )
+        self.assertTrue(detail["next_step"].startswith("promote develop into main: "))
+        self.assertIn("branches_checkout(branch='develop')", detail["next_step"])
+        self.assertIn("an rc release does not", detail["next_step"])
+
+
+class ReleaseNextStepTest(ApiCase):
+    def test_an_rc_from_develop_names_the_promotion(self):
+        with_develop(self.repo)
+        id = self.add_app()
+
+        res = self.client.post(
+            f"/api/apps/{id}/release", json={"level": "minor", "branch": "develop"}
+        )
+
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertTrue(res.json()["prerelease"])
+        self.assertTrue(
+            res.json()["next_step"].startswith("promote develop into main: ")
+        )
+
+    def test_a_stable_release_names_the_back_merge_when_develop_exists(self):
+        after_the_tag(self.repo)
+        with_develop(self.repo)
+        id = self.add_app()
+
+        res = self.client.post(
+            f"/api/apps/{id}/release", json={"level": "patch", "branch": "main"}
+        )
+
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertIn(
+            "queues the back-merge of main into develop", res.json()["next_step"]
+        )
+
+    def test_a_stable_release_without_develop_has_no_next_step(self):
+        after_the_tag(self.repo)
+        id = self.add_app()
+
+        res = self.client.post(
+            f"/api/apps/{id}/release", json={"level": "patch", "branch": "main"}
+        )
+
+        self.assertEqual(res.status_code, 200, res.text)
+        self.assertIsNone(res.json()["next_step"])

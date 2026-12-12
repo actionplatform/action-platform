@@ -32,6 +32,8 @@ class ReleasePreview(BaseModel):
     dry_run: bool
     steps: list[str] = []
     pull_request: str | None = None
+    warnings: list[str] = []
+    next_step: str | None = None
 
 
 class ReleaseNotesApply(BaseModel):

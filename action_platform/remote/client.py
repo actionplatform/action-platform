@@ -79,13 +79,20 @@ def redact(text: str) -> str:
 
 
 class RemoteError(ActionPlatformError):
-    """An HTTP error from the platform: `detail` is the human message, `code` the machine one when the server sends both (OAuth's `error` + `error_description`)."""
+    """An HTTP error from the platform: `detail` is the human message, `code` the machine one when the server sends both (OAuth's `error` + `error_description`), `next_step` the call the platform names to move past it."""
 
-    def __init__(self, status: int, detail: str, code: str | None = None) -> None:
+    def __init__(
+        self,
+        status: int,
+        detail: str,
+        code: str | None = None,
+        next_step: str | None = None,
+    ) -> None:
         super().__init__(f"{status}: {detail}")
         self.status = status
         self.detail = detail
         self.code = code or detail
+        self.next_step = next_step
 
 
 def _request(
@@ -138,7 +145,11 @@ def _request(
             payload = {"detail": str(payload)}
         coded = payload.get("detail")
         if isinstance(coded, dict):
-            payload = {"detail": coded.get("detail"), "error": coded.get("code")}
+            payload = {
+                "detail": coded.get("detail"),
+                "error": coded.get("code"),
+                "next_step": coded.get("next_step"),
+            }
         detail = redact(
             str(
                 payload.get("detail")
@@ -148,7 +159,10 @@ def _request(
             )
         )
         code = payload.get("error") if isinstance(payload.get("error"), str) else None
-        raise RemoteError(e.code, str(detail), code) from e
+        step = payload.get("next_step")
+        raise RemoteError(
+            e.code, str(detail), code, step if isinstance(step, str) else None
+        ) from e
     except urllib.error.URLError as e:
         raise ActionPlatformError(f"cannot reach {url}: {e.reason}") from e
     except (OSError, http.client.HTTPException) as e:
