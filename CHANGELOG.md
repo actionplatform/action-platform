@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.85.1 — 2026-12-12
+
+### Bug Fixes
+- **scaffold:** treat empty templates variables as unset and name the source in a missing index (#1965) (#1968)
+- **scaffold:** adopt an existing empty GitHub repository on push (#1964) (#1966)
+
 ## v0.85.0 — 2026-12-12
 
 ### Features
