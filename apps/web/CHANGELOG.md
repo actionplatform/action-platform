@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.80.0 — 2026-12-12
+
+### Features
+- **web:** move Connect to the Organization group for org managers (#1932) (#1934)
+
 ## v0.79.1 — 2026-12-10
 
 ### Features
