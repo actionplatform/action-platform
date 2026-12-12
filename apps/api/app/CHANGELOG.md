@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.102.1 — 2026-12-12
+
+### Bug Fixes
+- **api:** refuse organization slugs and app names with stray hyphens (#1662) (#1969)
+
 ## v0.102.0 — 2026-12-12
 
 ### Features
