@@ -1,6 +1,6 @@
 """Invitations into the organization."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
 from app.api.dependencies import (
     CallerDep,
@@ -9,6 +9,7 @@ from app.api.dependencies import (
     OrgDep,
     allowed,
 )
+from app.api.routes.auth.support import limited
 from app.core.errors import Conflict, Forbidden, NotFound
 from app.schemas import organization as schemas
 from app.schemas.common import Page, paged
@@ -37,7 +38,11 @@ def invitations(
     )
 
 
-@router.post("/invitations", status_code=201)
+@router.post(
+    "/invitations",
+    status_code=201,
+    dependencies=[Depends(limited("invitation-send"))],
+)
 def invite(
     body: schemas.InviteRequest,
     org: OrgDep,
@@ -59,7 +64,9 @@ def invite(
     return writes.invitation_row(i, caller.user, sender.enabled)
 
 
-@router.post("/invitations/{id}/resend")
+@router.post(
+    "/invitations/{id}/resend", dependencies=[Depends(limited("invitation-send"))]
+)
 def resend_invitation(
     id: str,
     org: OrgDep,

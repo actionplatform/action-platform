@@ -5,6 +5,7 @@ from unittest import mock
 
 from action_platform.core.context import IssueRef
 from app.api.ratelimit import RateLimiter
+from app.core.db.counters import MemoryCounters
 from app.core.errors import Refused
 from app.schemas.feedback import FeedbackRequest
 from app.services.feedback import FeedbackService, Reported, redact
@@ -43,7 +44,10 @@ class FeedbackServiceTest(unittest.TestCase):
 
     def service(self, env=ENV, limit=10, token=None) -> FeedbackService:
         return FeedbackService(
-            env, RateLimiter(limit, 3600), Reported(), lambda repo: token
+            env,
+            RateLimiter("feedback", limit, 3600, MemoryCounters()),
+            Reported(),
+            lambda repo: token,
         )
 
     def test_a_report_becomes_an_issue_on_the_configured_repository(self):
@@ -110,7 +114,12 @@ class FeedbackServiceTest(unittest.TestCase):
 
             return "held"
 
-        service = FeedbackService({}, RateLimiter(10, 3600), Reported(), token_of)
+        service = FeedbackService(
+            {},
+            RateLimiter("feedback", 10, 3600, MemoryCounters()),
+            Reported(),
+            token_of,
+        )
         service.send("u1", report())
 
         self.assertEqual(seen, [MAIN])

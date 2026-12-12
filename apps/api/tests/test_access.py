@@ -26,7 +26,6 @@ class GateCase(TempCase):
     def setUp(self):
         super().setUp()
         from app.api.app import build
-        from app.api.routes.auth.support import LIMITS
 
         plug_ci_server(self)
         plug_plugins_index(self)
@@ -39,8 +38,6 @@ class GateCase(TempCase):
         self.setenv("AP_WORKSPACE_TTL", "0")
         self.setenv("AP_ALLOW_UNAUTHENTICATED", "0")
         self.setenv("AP_ALLOW_FILE_URLS", "1")
-        for limiter in LIMITS.values():
-            limiter.hits.clear()
         self.app = build(
             token="shared",
             database_url=migrated_url(self.tmp_path / "gate.db"),

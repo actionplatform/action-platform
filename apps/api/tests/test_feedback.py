@@ -30,7 +30,6 @@ class FeedbackRouteTest(GateCase):
         super().setUp()
         from app.api.routes import feedback
 
-        feedback.LIMITER.hits.clear()
         feedback.REPORTED.found.clear()
         self.host = FakeHost()
         env = mock.patch.dict(

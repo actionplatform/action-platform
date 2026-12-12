@@ -61,7 +61,7 @@ def sign_in(
     body: schemas.SignInRequest,
     auth: AuthDep,
 ) -> schemas.Signed:
-    with password_attempt(body.email):
+    with password_attempt(body.email, auth.db):
         user, session = auth.sign_in(
             body.email, body.password, body.ip_address, body.user_agent
         )

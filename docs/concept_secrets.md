@@ -59,7 +59,7 @@ The application sends the token as `Authorization: Bearer apsr_...`:
 | `GET /api/v1/runtime/secrets` | `{app_id, scope, items: [{name, version, value}]}`: every secret applied to the token's scope |
 | `GET /api/v1/runtime/secrets/{name}` | the same shape with that one secret; `404` when it is not applied to the scope |
 
-The platform resolves the app and the scope from the token and reads each value through the backend of the connection that holds it. A missing, unknown or revoked token answers `401` (code `secrets_runtime_token`); the secrets service disabled on the app `409`; a value the backend does not answer `502` (code `secrets_backend`) with the reason, never the value; more than 120 reads a minute with one token `429` (code `secrets_rate_limited`). Answers carry `Cache-Control: no-store`. Every read is logged and marks the token used.
+The platform resolves the app and the scope from the token and reads each value through the backend of the connection that holds it. A missing, unknown or revoked token answers `401` (code `secrets_runtime_token`); the secrets service disabled on the app `409`; a value the backend does not answer `502` (code `secrets_backend`) with the reason, never the value; more than 120 reads a minute with one token, counted across every API worker and replica, `429` (code `secrets_rate_limited`). Answers carry `Cache-Control: no-store`. Every read is logged and marks the token used.
 
 ## SDKs
 

@@ -66,7 +66,7 @@ def change(
 ) -> Response:
     user = auth.identity_of(session).user
 
-    with password_attempt(user.email):
+    with password_attempt(user.email, auth.db):
         auth.change_password(user, body.current_password, body.new_password, session.id)
 
     return Response(status_code=204)

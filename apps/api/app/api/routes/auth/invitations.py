@@ -10,6 +10,7 @@ from app.api.dependencies import (
 )
 from app.api.routes.auth.support import (
     current_session,
+    limited,
     organization_out,
 )
 from app.schemas import auth as schemas
@@ -22,7 +23,7 @@ from app.services.organization.invitations import InvitationProof
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 
-@router.get("/invitations/{id}")
+@router.get("/invitations/{id}", dependencies=[Depends(limited("invitation-open"))])
 def open_invitation(
     id: str,
     directory: OrganizationDirectoryDep,
@@ -47,7 +48,9 @@ def open_invitation(
     )
 
 
-@router.post("/invitations/{id}/accept")
+@router.post(
+    "/invitations/{id}/accept", dependencies=[Depends(limited("invitation-accept"))]
+)
 def accept_invitation(
     id: str,
     auth: AuthDep,
@@ -67,7 +70,9 @@ def proof(request: Request, auth: AuthDep, providers: HostProvidersDep):
     )
 
 
-@router.post("/invitations/{id}/verify")
+@router.post(
+    "/invitations/{id}/verify", dependencies=[Depends(limited("invitation-verify"))]
+)
 def verify_login(
     id: str,
     body: schemas.VerifyLoginStart,
@@ -83,7 +88,10 @@ def verify_login(
     )
 
 
-@router.post("/invitations/{id}/verify/callback")
+@router.post(
+    "/invitations/{id}/verify/callback",
+    dependencies=[Depends(limited("invitation-verify"))],
+)
 def verify_login_callback(
     id: str,
     body: schemas.VerifyLoginCallback,

@@ -17,10 +17,12 @@ from action_platform.runtime.settings import settings
 from app import api_version
 from app.api import openapi
 from app.api.gate import AccessGate
+from app.api.ratelimit import use_counters
 from app.api.routes import router as routes
 from app.core.auth.crypto import Sealer
 from app.core.auth.secrets import Secrets
 from app.core.db import Database
+from app.core.db.counters import DatabaseCounters
 from app.core.errors import ServiceError
 from app.core.shared.mail import Mailer, mailer_from_env
 from app.services.auth.errors import AuthError
@@ -75,6 +77,7 @@ def build(
         log.warning(
             "database behind head: run `action-platform-api db migrate` — /api/version reports ready=false until then"
         )
+    use_counters(DatabaseCounters(app.state.db))
     start_registry(app.state.db)
     watch_deployments(app.state.db)
 

@@ -26,7 +26,7 @@ from app.shared.db import DbSession
 
 router = APIRouter(prefix="/api/v1/runtime", tags=["runtime"])
 
-LIMITER = RateLimiter(120, 60)
+LIMITER = RateLimiter("runtime-read", 120, 60)
 NO_STORE = {"Cache-Control": "no-store"}
 
 

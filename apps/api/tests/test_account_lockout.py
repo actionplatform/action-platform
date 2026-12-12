@@ -4,6 +4,7 @@ import unittest
 from unittest import mock
 
 from app.api.ratelimit import Lockout
+from app.core.db.counters import MemoryCounters
 from tests.test_auth import AuthCase
 
 
@@ -57,22 +58,22 @@ class LockoutTest(AuthCase):
 
 class LockoutWindowTest(unittest.TestCase):
     def test_opens_after_the_cooldown(self):
-        lockout = Lockout(2, 60, 300)
+        lockout = Lockout("test", 2, 60, 300, MemoryCounters())
 
-        with mock.patch("app.api.ratelimit.time.monotonic", return_value=0.0):
+        with mock.patch("app.api.ratelimit.time.time", return_value=0.0):
             lockout.fail("a")
             lockout.fail("a")
             self.assertTrue(lockout.locked("a"))
 
-        with mock.patch("app.api.ratelimit.time.monotonic", return_value=301.0):
+        with mock.patch("app.api.ratelimit.time.time", return_value=301.0):
             self.assertFalse(lockout.locked("a"))
 
     def test_failures_outside_the_window_do_not_add_up(self):
-        lockout = Lockout(2, 60, 300)
+        lockout = Lockout("test", 2, 60, 300, MemoryCounters())
 
-        with mock.patch("app.api.ratelimit.time.monotonic", return_value=0.0):
+        with mock.patch("app.api.ratelimit.time.time", return_value=0.0):
             lockout.fail("a")
 
-        with mock.patch("app.api.ratelimit.time.monotonic", return_value=61.0):
+        with mock.patch("app.api.ratelimit.time.time", return_value=61.0):
             lockout.fail("a")
             self.assertFalse(lockout.locked("a"))
