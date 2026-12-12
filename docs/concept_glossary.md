@@ -14,6 +14,7 @@
 - **project**: A group of apps owned by a team.
 - **readiness**: Whether a release can reach a deploy scope: configuration, manifests, credentials, permissions and the state of the destination. Nothing is built.
 - **release**: A tagged version of an app: `vX.Y.Z`, or `vX.Y.Z-rc.N` off the main branch. A deploy ships a release, never untagged code.
+- **secret**: A named value of an app applied to one or several deploy scopes, kept in the organization's default secret backend. The platform keeps its name, version and per-scope state (`pending`, `applied`, `failed`); no tool returns the value.
 - **stage**: The name of the deploy scope a tool takes as `stage`, such as `prod`.
 - **team**: A group of organization members, each with a team role: `maintainer`, `deployer`, `developer` or `viewer`.
 - **token scope**: What a login token may do: `read`, `write`, `release` or `admin`. `whoami` shows it. Not the same as a deploy scope.

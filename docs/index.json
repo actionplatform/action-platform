@@ -25,6 +25,7 @@
         { "slug": "concept_identity", "title": "Cloud identity", "description": "The platform as an OpenID Connect issuer: short-lived tokens per app that AWS trusts, so deploys need no stored access keys." },
         { "slug": "concept_access_control", "title": "Access control", "description": "Roles, permissions, token scopes and reach in Action Platform, and the commit identity the platform uses." },
         { "slug": "concept_service_access", "title": "Service access", "description": "Keep access on GitHub and other services in line with platform roles and teams: audit, grant, revoke, offboard and sync." },
+        { "slug": "concept_secrets", "title": "Secrets", "description": "The secrets service: an app's secrets per scope in the organization's backend plugin, connections, per-scope state with retry and who may change them." },
         { "slug": "concept_hub", "title": "Hub", "description": "The Registry: the skills, plugins and assets an organization publishes, their versions, the quality gate, the targets they install to and who may publish or install." },
         { "slug": "concept_observability", "title": "Observability", "description": "Instance health, worker heartbeats and Sentry error reporting for the API, web app, CLI and MCP server." },
         { "slug": "use_plugins", "title": "Plugins", "description": "What an Action Platform plugin adds or replaces, its options per organization, the plugin index and how the hosted platform bundles plugins." }

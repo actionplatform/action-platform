@@ -90,6 +90,7 @@ class AwsLambdaPlugin(Plugin):
 | `abc.SourceHost` — tags, releases, pull requests; a host may add `ReadsRepository` (`commits(repo, ref, limit, path)`, `compare(repo, base, head)`, `file(repo, ref, path)`, `tags(repo)`) to answer what a clone would, and `ReadsTree` (`tree(repo, ref)`, `archive(repo, ref, dest)`) to read a release without one | `action_platform.source_host` | `[source_host] kind` |
 | `abc.ReleaseStrategy` — `next(current, level, prerelease, taken)`, `is_prerelease` | `action_platform.release_strategy` | `[release] strategy` |
 | `abc.ChangelogRenderer` — `render(version, commits)` | `action_platform.changelog` | `[release] changelog` |
+| `core.secrets.SecretBackend` — `put(ref, value)`, `get(ref)`, `delete(ref)`, `list(app, scope)`, `metadata(ref)` and an optional `check()` answering `BackendCheck(status, detail, steps)`; built from a connection's `settings` (`account`, `region`, `role` and the plugin's options) and `identity(audience)`, the platform's OIDC token for the organization; a `SecretRef` is `(app, scope, name)`; never log or raise a value ([Secrets](concept_secrets.md)) | `action_platform.secret_backend` | the organization's default secret connection (`plugin`) |
 
 A disabled plugin's providers disappear from every lookup.
 
