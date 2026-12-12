@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
-import re
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -12,6 +10,14 @@ from typing import Protocol
 from action_platform.abc.source_host import CreatesIssues
 from action_platform.core.context import IssueRef
 from action_platform.core.exception import ConfigError
+from action_platform.core.feedback import (
+    LABELS,
+    MAIN_REPO,
+    Report,
+    compose,
+    fingerprint as fingerprint_of,
+    redact,
+)
 from action_platform.providers.source import build_source_host
 from app.core.auth.crypto import Sealer
 from app.core.errors import Refused, Upstream
@@ -20,44 +26,14 @@ from app.schemas.feedback import FeedbackRequest, FeedbackResult
 from app.services.integrations.hosts.app_credentials import HostCredentials
 from app.services.integrations.hosts.credentials import FreshCredentials
 
-MAIN_REPO = "actionplatform/action-platform"
-REDACTED = "[redacted]"
 REMEMBER_SECONDS = 24 * 60 * 60
 REMEMBER_LIMIT = 2000
-SECRETS = (
-    re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{20,}\b"),
-    re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"),
-    re.compile(r"\bglpat-[A-Za-z0-9_-]{15,}\b"),
-    re.compile(r"\bsk-[A-Za-z0-9_-]{20,}\b"),
-    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
-    re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"),
-    re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/=-]{12,}"),
-    re.compile(
-        r"(?i)\b(token|secret|password|passwd|api[_-]?key|authorization)\b(\s*[:=]\s*)\S+"
-    ),
-    re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"),
-)
-LABELS = {"bug": "bug", "friction": "enhancement", "idea": "enhancement"}
-
-
-def redact(text: str) -> str:
-    """`text` with every token, credential and email address replaced."""
-    for pattern in SECRETS:
-        if pattern.groups >= 2:
-            text = pattern.sub(lambda m: f"{m.group(1)}{m.group(2)}{REDACTED}", text)
-        else:
-            text = pattern.sub(REDACTED, text)
-
-    return text
+SIGNATURE = "Sent by an agent through the MCP `feedback_send` tool."
 
 
 def fingerprint(request: FeedbackRequest) -> str:
     """The same for reports that name the same kind, title and happening, whatever their spacing and case."""
-    words = " ".join(
-        f"{request.kind} {request.title} {request.what_happened}".lower().split()
-    )
-
-    return hashlib.sha256(words.encode()).hexdigest()[:16]
+    return fingerprint_of(request.kind, request.title, request.what_happened)
 
 
 class Limiter(Protocol):
@@ -140,7 +116,8 @@ class FeedbackService:
 
         if not token:
             raise Refused(
-                503, f"feedback is not enabled: the platform has no access to {repo}"
+                503,
+                f"feedback is not enabled: the platform has no access to {repo}; use the local `feedback` tool instead",
             )
 
         if not self.limiter.allow(caller_id):
@@ -178,18 +155,14 @@ class FeedbackService:
 
     @staticmethod
     def _body(request: FeedbackRequest) -> str:
-        sections = [
-            ("What happened", request.what_happened),
-            ("Expected", request.expected),
-            ("Tool", request.tool),
-            ("Steps", request.steps),
-        ]
-        parts = [f"**Kind**: {request.kind}"]
-
-        for heading, text in sections:
-            if text.strip():
-                parts.append(f"## {heading}\n{redact(text.strip())}")
-
-        parts.append("Sent by an agent through the MCP `feedback_send` tool.")
-
-        return "\n\n".join(parts)
+        return compose(
+            Report(
+                request.kind,
+                request.title,
+                request.what_happened,
+                request.expected,
+                request.tool,
+                request.steps,
+            ),
+            SIGNATURE,
+        )
