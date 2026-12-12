@@ -190,9 +190,12 @@ def register(mcp: Any) -> None:
     ) -> schemas.Pushed:
         """Create the remote repository through [source_host] and push the first commit.
 
-        Creates a private repository unless `private` is false. Refuses a
-        project whose platform.toml names no owner ([source_host] repo).
-        Confirm the owner and the visibility with the user before calling.
+        Creates a private repository unless `private` is false. On GitHub an
+        existing repository with no commits (made by hand) is adopted: nothing
+        is created and the first commit is pushed into it; one with commits is
+        refused, so generate under another name or use projects_install.
+        Refuses a project whose platform.toml names no owner ([source_host]
+        repo). Confirm the owner and the visibility with the user before calling.
         """
         return {"remote": wired.scaffolder().push(_root(project), private=private)}
 

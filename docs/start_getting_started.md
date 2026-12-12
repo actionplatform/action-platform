@@ -48,7 +48,7 @@ action-platform init web python fastapi --name hello --ci github
 cd hello
 ```
 
-`init` asks for anything you leave out (the licence, the repository owner). It renders the template, creates a private repository on GitHub and pushes `main`. Add `--no-push` to keep it local, `--public` for a public repository.
+`init` asks for anything you leave out (the licence, the repository owner). It renders the template, creates a private repository on GitHub and pushes `main`. Add `--no-push` to keep it local, `--public` for a public repository. A GitHub repository of that name that already exists with no commits (created by hand) is adopted: nothing is created and the first push fills it; one with commits is refused, so pick another name or bring it in with `action-platform install`.
 
 **Result:** a repository with the application, tests, lint config, CI workflows, `platform.toml`, `LAST_VERSION` and `AGENTS.md`.
 
