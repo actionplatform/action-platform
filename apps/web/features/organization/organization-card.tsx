@@ -7,7 +7,7 @@ import { Field, Input } from "@/components/ui/input";
 import { Panel, PanelHeader } from "@/components/ui/panel";
 import { updateOrganization } from "./actions";
 
-const SLUG = /^[a-z0-9][a-z0-9-]*[a-z0-9]$/;
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export function OrganizationCard({ name, slug, role, canManage }: { name: string; slug: string; role: string; canManage: boolean }) {
   const [editing, setEditing] = useState(false);
@@ -47,7 +47,7 @@ export function OrganizationCard({ name, slug, role, canManage }: { name: string
         <form className="p-4" onSubmit={(e) => { e.preventDefault(); if (valid && changed) save(); }}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Name"><Input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={100} autoFocus required /></Field>
-            <Field label="Slug" hint="Lowercase letters, digits and hyphens."><Input value={draftSlug} onChange={(e) => setDraftSlug(e.target.value)} maxLength={63} className="font-mono" required /></Field>
+            <Field label="Slug" hint="Lowercase letters, digits and single hyphens."><Input value={draftSlug} onChange={(e) => setDraftSlug(e.target.value)} maxLength={63} className="font-mono" required /></Field>
           </div>
           {slugChanged && (
             <div className="mt-3 rounded-md border border-border px-3 py-2 text-[13px] text-secondary">

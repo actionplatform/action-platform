@@ -17,6 +17,7 @@ from app.schemas.refs import OrganizationRef
 from app.services.activity import ActivityService
 from app.services.integrations.hosts import HostCredentials
 from app.services.projects.apps import AppService
+from app.services.projects.naming import check_app_url
 from app.services.projects.organization_import.directory import ImportDirectory
 from app.services.projects.removal import ProjectRemoval
 from app.services.workspace.app_context import AppContext
@@ -56,6 +57,8 @@ class ProjectService:
 
         if not url:
             raise Invalid("url is required")
+
+        check_app_url(url)
 
         host_id = self.writes.host_id_for_url(org.id, url)
         kind = GitUrl(url).kind

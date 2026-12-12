@@ -6,6 +6,7 @@ from typing import Any
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from action_platform.core.access import ROLE_LABELS
+from app.core.shared.ids import HYPHEN_RULE, hyphens_ok
 from app.schemas.common import AppRef, Named, UtcDateTime
 
 
@@ -214,6 +215,9 @@ class OrganizationUpdate(BaseModel):
             raise ValueError(
                 "slug may only hold lowercase letters, digits and hyphens, and must start and end with a letter or digit"
             )
+
+        if not hyphens_ok(value):
+            raise ValueError(f"slug {HYPHEN_RULE}")
 
         return value
 

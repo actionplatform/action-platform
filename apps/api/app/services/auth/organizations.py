@@ -14,6 +14,7 @@ from app.core.db.models import (
     Session,
     User,
 )
+from app.core.shared.ids import HYPHEN_RULE, hyphens_ok
 from app.repositories.base import DirectoryError
 from app.repositories.organization import OrganizationRepository
 from app.schemas.refs import SessionRef
@@ -109,6 +110,9 @@ class Organizations(AuthBase):
 
         if not name or not slug:
             raise AuthError("invalid", "name and slug are required")
+
+        if not hyphens_ok(slug):
+            raise AuthError("invalid", f"slug {HYPHEN_RULE}")
 
         if self.store.organization_by_slug(slug) or self.db.get(
             OrganizationSlugAlias, slug
