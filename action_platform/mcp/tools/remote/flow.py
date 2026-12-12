@@ -8,6 +8,7 @@ from typing import Annotated, Any
 from pydantic import Field
 
 from action_platform.core.operations import operation
+from action_platform.core.wiring import wired
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import AppId
@@ -24,9 +25,37 @@ def register(mcp: Any, remote: Remote) -> None:
         aliases=("gitflow_audit",),
         annotations=READ_ONLY,
     )
-    def gitflow_audit(id: AppId) -> schemas.GitflowReport:
-        """Check the app's current branch and commits against git-flow and Conventional Commits. With a develop branch, `behind` lists the commits of `stable` (main/master) develop lacks."""
-        return remote.gitflow(id)
+    def gitflow_audit(
+        id: AppId,
+        project: Annotated[
+            str | None,
+            Field(
+                description="Local checkout to audit instead of the platform's clone: its current branch and the commits made on this machine, the same check branches_push applies"
+            ),
+        ] = None,
+    ) -> schemas.AuditedBranch:
+        """Check a branch and its commits against git-flow and Conventional Commits. Without `project` it audits the platform's clone of the app, which holds only what reached the remote: commits made in a local checkout are not in it, so pass `project` to audit them. `checked` says which one was audited. With a develop branch, `behind` lists the commits of `stable` (main/master) develop lacks."""
+        if project is None:
+            return schemas.AuditedBranch(
+                **remote.gitflow(id).model_dump(),
+                checked="the platform's clone of the app; commits made in a local checkout are not in it: pass project to audit them",
+            )
+
+        local = wired.gitflow(Path(project).resolve()).audit()
+
+        return schemas.AuditedBranch(
+            branch=local.branch,
+            ok=local.ok,
+            checked_commits=local.checked_commits,
+            problems=local.problems,
+            stable=local.stable,
+            behind=[
+                schemas.MissingCommit(sha=m.sha, subject=m.subject)
+                for m in local.behind
+            ],
+            hooks=local.hooks,
+            checked=f"the local checkout at {Path(project).resolve()}",
+        )
 
     @tool(
         mcp,
