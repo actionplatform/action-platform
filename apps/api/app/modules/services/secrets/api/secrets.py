@@ -5,7 +5,12 @@ from typing import Any
 from fastapi import APIRouter, Query, Response
 from fastapi.responses import JSONResponse
 
-from app.api.dependencies import CallerDep, OrgDep, ProjectDirectoryDep
+from app.api.dependencies import (
+    CallerDep,
+    OrgDep,
+    ProjectDirectoryDep,
+    permitted,
+)
 from app.modules.services import AppServicesService
 from app.modules.services.api import BASE, AppServicesDep, app_at
 from app.modules.services.secrets.api.dependencies import CatalogDep
@@ -37,7 +42,8 @@ def _writable(
     project_id: str,
     app_id: str,
 ) -> Any:
-    _, app = app_at(writes, caller, org, project_id, app_id, MANAGE)
+    project, app = app_at(writes, caller, org, project_id, app_id)
+    permitted(caller, project, MANAGE)
     services.require(app.id, KIND)
 
     return app
@@ -88,7 +94,8 @@ def secrets_access_log(
     limit: int = Query(100, ge=1, le=500),
 ) -> AccessLog:
     """Every write to the app's secrets, newest first: who, which secret and scope, what and how it ended."""
-    _, app = app_at(writes, caller, org, project_id, app_id, MANAGE)
+    project, app = app_at(writes, caller, org, project_id, app_id)
+    permitted(caller, project, MANAGE)
 
     return AccessLog(items=[log_view(row) for row in catalog.log(app.id, limit)])
 

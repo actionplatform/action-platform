@@ -11,13 +11,15 @@ from action_platform.remote.schemas import (
 )
 
 
-def _base(project_id: str, app_id: str) -> str:
-    return f"projects/{_segment(project_id)}/apps/{_segment(app_id)}/services/secrets"
-
-
 class SecretsAPI(Resource):
     def secrets(self, project_id: str, app_id: str) -> Secrets:
-        return _as(Secrets, self._call("GET", _base(project_id, app_id)))
+        return _as(
+            Secrets,
+            self._call(
+                "GET",
+                f"projects/{_segment(project_id)}/apps/{_segment(app_id)}/services/secrets",
+            ),
+        )
 
     def create_secret(
         self, project_id: str, app_id: str, name: str, value: str, scopes: list[str]
@@ -26,7 +28,7 @@ class SecretsAPI(Resource):
             SecretRow,
             self._call(
                 "POST",
-                _base(project_id, app_id),
+                f"projects/{_segment(project_id)}/apps/{_segment(app_id)}/services/secrets",
                 {"name": name, "value": value, "scopes": scopes},
             ),
         )
@@ -43,7 +45,7 @@ class SecretsAPI(Resource):
             SecretRow,
             self._call(
                 "PUT",
-                f"{_base(project_id, app_id)}/{_segment(secret_id)}",
+                f"projects/{_segment(project_id)}/apps/{_segment(app_id)}/services/secrets/{_segment(secret_id)}",
                 {"value": value, "scopes": scopes},
             ),
         )
@@ -60,13 +62,16 @@ class SecretsAPI(Resource):
             SecretRow,
             self._call(
                 "POST",
-                f"{_base(project_id, app_id)}/{_segment(secret_id)}/scopes/{_segment(scope)}/retry",
+                f"projects/{_segment(project_id)}/apps/{_segment(app_id)}/services/secrets/{_segment(secret_id)}/scopes/{_segment(scope)}/retry",
                 {"value": value},
             ),
         )
 
     def delete_secret(self, project_id: str, app_id: str, secret_id: str) -> None:
-        self._call("DELETE", f"{_base(project_id, app_id)}/{_segment(secret_id)}")
+        self._call(
+            "DELETE",
+            f"projects/{_segment(project_id)}/apps/{_segment(app_id)}/services/secrets/{_segment(secret_id)}",
+        )
 
     def secrets_access_log(
         self, project_id: str, app_id: str, limit: int = 100
@@ -74,7 +79,10 @@ class SecretsAPI(Resource):
         return _as(
             SecretAccessLog,
             self._call(
-                "GET", f"{_base(project_id, app_id)}/access-log", None, limit=limit
+                "GET",
+                f"projects/{_segment(project_id)}/apps/{_segment(app_id)}/services/secrets/access-log",
+                None,
+                limit=limit,
             ),
         )
 

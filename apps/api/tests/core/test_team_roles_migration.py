@@ -12,7 +12,13 @@ from action_platform.testing.fixtures import TempCase
 from app.services.access.caller import Caller
 
 ALL = set(PROJECT_PERMISSIONS)
-DEPLOYER = {"app.release", "app.configure", "app.flow", "app.sync"}
+DEPLOYER = {
+    "app.release",
+    "app.configure",
+    "app.flow",
+    "app.sync",
+    "secrets.manage",
+}
 DEVELOPER = {"app.configure", "app.flow", "app.sync"}
 NOW = datetime(2026, 11, 1)
 

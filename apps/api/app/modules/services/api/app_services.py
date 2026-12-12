@@ -2,7 +2,12 @@
 
 from fastapi import APIRouter, Response
 
-from app.api.dependencies import CallerDep, OrgDep, ProjectDirectoryDep
+from app.api.dependencies import (
+    CallerDep,
+    OrgDep,
+    ProjectDirectoryDep,
+    permitted,
+)
 from app.modules.services.api.dependencies import BASE, AppServicesDep, app_at
 from app.modules.services.schemas import (
     AppServices,
@@ -69,7 +74,8 @@ def enable_service(
     service: AppServicesDep,
 ) -> AppServiceView:
     """Enable `kind` on the app; enabling it again answers what is there. platform.toml records it as `<kind> = "platform"` under [services] through apps_service."""
-    _, app = app_at(writes, caller, org, project_id, app_id, CONFIGURE)
+    project, app = app_at(writes, caller, org, project_id, app_id)
+    permitted(caller, project, CONFIGURE)
 
     return _view(service.enable(app.id, kind, body.provider, caller.user.id))
 
@@ -85,7 +91,8 @@ def disable_service(
     service: AppServicesDep,
 ) -> Response:
     """Disable `kind` on the app; a kind refuses while it still holds something (secrets: while the app has any)."""
-    _, app = app_at(writes, caller, org, project_id, app_id, CONFIGURE)
+    project, app = app_at(writes, caller, org, project_id, app_id)
+    permitted(caller, project, CONFIGURE)
     service.disable(app.id, kind)
 
     return Response(status_code=204)
