@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.102.0 — 2026-12-12
+
+### Features
+- **secrets:** runtime token and read endpoint (#1945) (#1961)
+- **release:** name the next step after a release and when one is refused (#1958) (#1960)
+
 ## v0.101.0 — 2026-12-12
 
 ### Features
