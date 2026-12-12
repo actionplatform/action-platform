@@ -45,6 +45,10 @@ class DeployTarget(ABC):
         """Provision the target itself (stack, app, registry). Idempotent."""
         raise NotImplementedError(f"{self.name} cannot create")
 
+    def environment(self, ctx: "Context", variables: dict[str, str]) -> None:
+        """Receive `variables` to set in the deployed workload's environment for this deploy, applied with the mechanism the target already uses for it; called before `deploy`. Ignored by default."""
+        return None
+
     @abstractmethod
     def deploy(self, ctx: "Context") -> "DeployResult":
         """Ship the current version."""

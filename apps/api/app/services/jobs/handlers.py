@@ -34,6 +34,7 @@ from app.modules.governance import (
     loads,
 )
 from app.modules.governance.jobs import register_jobs as register_governance_jobs
+from app.modules.services import AppServicesService, DeployGrant
 from app.repositories.base import row_of
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.integrations.host_budget import (
@@ -1017,19 +1018,53 @@ class JobHandlers:
 
             self._record_deploy_start(ctx, payload, recorded, started)
 
+        grants = [] if request.dry_run else self._deploy_grants(ctx, request)
+        workload_env = {k: v for g in grants for k, v in g.environment.items()}
+
         try:
             with auth.git_auth(credentials):
-                results = service.deploy(ctx.registry_id, request)
+                results = service.deploy(ctx.registry_id, request, workload_env)
         except Exception as e:
+            self._close_grants(grants, False)
+
             if not request.dry_run and not isinstance(e, dispatch.Suspended):
                 self._record_deploy_failure(ctx, payload, recorded, started, str(e))
 
             raise
 
+        self._close_grants(grants, all(r["ok"] for r in results))
+
         if not request.dry_run:
             self._record_deploy(ctx, payload, request, started, results)
 
         return results
+
+    def _deploy_grants(
+        self, ctx: JobContext, request: DeployRequest
+    ) -> list[DeployGrant]:
+        """What the services the app enabled hand this deploy's workload, committed before it ships so the target never runs with something the platform does not know."""
+        scope = request.scope or request.stage
+
+        if ctx.app is None or ctx.organization is None or not scope:
+            return []
+
+        with self.database.session() as db:
+            return AppServicesService(db).deploy_grants(
+                ctx.organization.id, ctx.app.id, scope
+            )
+
+    def _close_grants(self, grants: list[DeployGrant], succeeded: bool) -> None:
+        """A deploy that succeeded retires what earlier deploys were granted; one that failed withdraws its own grants and leaves the earlier ones."""
+        if not grants:
+            return
+
+        with self.database.session() as db:
+            services = AppServicesService(db)
+
+            if succeeded:
+                services.settle(grants)
+            else:
+                services.discard(grants)
 
     def _frozen(
         self,

@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from app.modules.services.models import AppService
     from app.modules.services.services import (
         AppServicesService,
+        DeployGrant,
         ServiceDisabled,
         ServiceKind,
         register_kind,
@@ -17,6 +18,7 @@ if TYPE_CHECKING:
 LAZY = {
     "AppService": "app.modules.services.models",
     "AppServicesService": "app.modules.services.services",
+    "DeployGrant": "app.modules.services.services",
     "ServiceDisabled": "app.modules.services.services",
     "ServiceKind": "app.modules.services.services",
     "register_kind": "app.modules.services.services",
@@ -25,6 +27,7 @@ LAZY = {
 __all__ = [
     "AppService",
     "AppServicesService",
+    "DeployGrant",
     "ServiceDisabled",
     "ServiceKind",
     "register_kind",

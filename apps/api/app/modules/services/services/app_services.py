@@ -7,6 +7,7 @@ from app.modules.services.models import AppService
 from app.modules.services.repositories import AppServiceStore
 from app.modules.services.services.registry import (
     KINDS,
+    DeployGrant,
     ServiceKind,
     kind_of,
     kinds,
@@ -78,3 +79,31 @@ class AppServicesService:
             )
 
         return row
+
+    def deploy_grants(
+        self, organization_id: str, app_id: str, scope: str
+    ) -> list[DeployGrant]:
+        """What each kind the app enabled hands a deploy of it to `scope`; a kind without a deploy hook hands nothing."""
+        grants: list[DeployGrant] = []
+
+        for row in self.store.of_app(app_id):
+            found = KINDS.get(row.kind)
+
+            if found is None or found.on_deploy is None:
+                continue
+
+            grants.append(
+                found.on_deploy.grant(self.db, organization_id, app_id, scope)
+            )
+
+        return grants
+
+    def settle(self, grants: list[DeployGrant]) -> None:
+        """The deploy the grants went to succeeded: each kind retires what earlier deploys were granted."""
+        for grant in grants:
+            KINDS[grant.kind].on_deploy.settle(self.db, grant)
+
+    def discard(self, grants: list[DeployGrant]) -> None:
+        """The deploy the grants went to failed: each kind withdraws what it granted, leaving what earlier deploys hold."""
+        for grant in grants:
+            KINDS[grant.kind].on_deploy.discard(self.db, grant)

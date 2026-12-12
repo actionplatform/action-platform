@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Protocol
 
 from app.core.errors import NotFound
 from app.shared.db import DbSession
@@ -16,14 +17,37 @@ def _never(db: DbSession, app_id: str) -> None:
 
 
 @dataclass(frozen=True)
+class DeployGrant:
+    """What a kind hands one deploy of an app to a scope: `environment` for the deployed workload, never shown in a repr, and `reference`, the id of what was issued for it."""
+
+    kind: str
+    organization_id: str
+    app_id: str
+    scope: str
+    reference: str
+    environment: dict[str, str] = field(repr=False)
+
+
+class DeployHook(Protocol):
+    def grant(
+        self, db: DbSession, organization_id: str, app_id: str, scope: str
+    ) -> DeployGrant: ...
+
+    def settle(self, db: DbSession, grant: DeployGrant) -> None: ...
+
+    def discard(self, db: DbSession, grant: DeployGrant) -> None: ...
+
+
+@dataclass(frozen=True)
 class ServiceKind:
-    """`providers` lists who may run it, the first being the default; `guard(db, app_id)` raises when the app cannot turn it off."""
+    """`providers` lists who may run it, the first being the default; `guard(db, app_id)` raises when the app cannot turn it off; `on_deploy`, when set, grants every deploy of an app that enabled it what its workload needs."""
 
     kind: str
     name: str
     description: str
     providers: tuple[str, ...]
     guard: Guard = _never
+    on_deploy: DeployHook | None = None
 
 
 KINDS: dict[str, ServiceKind] = {}

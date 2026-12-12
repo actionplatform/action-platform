@@ -98,6 +98,21 @@ The application sends the token as `Authorization: Bearer apsr_...`:
 
 The platform resolves the app and the scope from the token and reads each value through the backend of the connection that holds it. A missing, unknown or revoked token answers `401` (code `secrets_runtime_token`); the secrets service disabled on the app `409`; a value the backend does not answer `502` (code `secrets_backend`) with the reason, never the value; more than 120 reads a minute with one token, counted across every API worker and replica, `429` (code `secrets_rate_limited`). Answers carry `Cache-Control: no-store`. Every read is logged and marks the token used, with the address it came from (`last_used_at` and `last_address` in the token list).
 
+## Token injected on deploy
+
+An app that enabled the service (`secrets = "platform"` under `[services]` in `platform.toml`) needs no manual token in the workloads the platform deploys. On each deploy the platform runs, it mints a runtime token for the app and the scope being deployed and hands the deploy target two environment variables for the deployed workload:
+
+| Variable | Value |
+|---|---|
+| `AP_RUNTIME_TOKEN` | the fresh `apsr_...` token |
+| `AP_API_URL` | the platform's public URL, for example `https://platform.example.com` |
+
+The target applies them with the mechanism it already uses for environment (compose environment for Dokploy, function environment for Lambda) through the `environment(ctx, variables)` method of `DeployTarget`, called before `deploy`. The method is optional: a target that does not implement it ignores the variables and deploys as before. The token exists in clear only in the deploy job and in the target's environment; the platform keeps only its digest, never logs it, and no list answers it. It is listed among the app's runtime tokens under the name `deploy`, with its expiry from the organization's cap when one is set.
+
+Each deploy rotates it. Once the deploy succeeds, the platform revokes the token the previous deploy of that app and scope was given. When the deploy fails, or the target reports it failed, the new token is revoked and the previous one stays valid. Tokens issued by hand (`POST .../runtime-tokens`) are never touched, so they stay available for local development and runtimes the platform does not deploy. A dry run mints nothing.
+
+The organization's audit trail records `runtime_token.issued_on_deploy` when a token is minted, `runtime_token.rotated` when a later deploy revokes it (`replaced_by` names the new token) and `runtime_token.discarded` when a failed deploy revokes its own; each carries `token_id`, `app_id` and `scope`, never the value.
+
 ## Runtime token threat model
 
 A runtime token sits in the environment of the workload that reads with it. Anyone who can read that environment (a shell on the host, a process dump, a log that prints the environment, a CI job with access to the deploy variables) can read every secret of the token's app and scope, for as long as the token lives. The platform cannot tell that reader from the application.

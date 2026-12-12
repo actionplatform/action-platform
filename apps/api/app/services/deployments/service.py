@@ -105,7 +105,12 @@ class DeploymentsService:
             files=files,
         )
 
-    def deploy(self, id: str, body: DeployRequest) -> list[dict]:
+    def deploy(
+        self,
+        id: str,
+        body: DeployRequest,
+        workload_env: dict[str, str] | None = None,
+    ) -> list[dict]:
         with self._shipping(id, body.version) as tool:
             if body.strategy:
                 found = strategy_check(
@@ -122,6 +127,7 @@ class DeploymentsService:
                 dry_run=body.dry_run,
                 version=body.version,
                 skip_gates=tuple(body.skip_gates or ()),
+                workload_env=workload_env,
             )
 
         return [

@@ -5,6 +5,8 @@ from app.modules.services.services.app_services import (
     ServiceDisabled,
 )
 from app.modules.services.services.registry import (
+    DeployGrant,
+    DeployHook,
     ServiceKind,
     kind_of,
     kinds,
@@ -13,6 +15,8 @@ from app.modules.services.services.registry import (
 
 __all__ = [
     "AppServicesService",
+    "DeployGrant",
+    "DeployHook",
     "ServiceDisabled",
     "ServiceKind",
     "kind_of",

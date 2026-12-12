@@ -184,7 +184,9 @@ class Deployer:
         stage: str | None = None,
         version: str | None = None,
         skip_gates: tuple[str, ...] = (),
+        workload_env: dict[str, str] | None = None,
     ) -> list[DeployResult]:
+        """Ship the release to the targets serving `stage`; `workload_env` reaches each target through `environment` before its deploy and is never kept on the context."""
         ctx = self._context(dry_run=dry_run, stage=stage)
         ctx.criticality = self.config.scope(ctx.stage).criticality
         ctx.skip_gates = tuple(skip_gates)
@@ -222,6 +224,9 @@ class Deployer:
                         DeployResult(ok=True, target=t.name, version=shipped)
                     )
                     continue
+
+                if workload_env:
+                    t.environment(ctx, dict(workload_env))
 
                 result = explained_result(ctx, explaining(ctx, partial(t.deploy, ctx)))
                 results.append(result)
