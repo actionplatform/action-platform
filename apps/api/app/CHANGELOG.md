@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.101.0 — 2026-12-12
+
+### Features
+- **secrets:** service model, backend plugin interface, connections and management API (#1942) (#1955)
+
 ## v0.100.0 — 2026-12-12
 
 ### Bug Fixes
