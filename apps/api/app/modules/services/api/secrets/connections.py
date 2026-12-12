@@ -1,6 +1,7 @@
-"""Secret connections: the organization's accounts in the secret backend plugins, never tied to a scope. One is the default and every secret is written through it. Every route takes `org.manage`."""
+"""Secret connections: the organization's accounts in the secret backend plugins, never tied to a scope. One is the default and every secret is written through it. Every route takes `org.manage` but the connect template, which the connect command fetches unauthenticated."""
 
 from fastapi import APIRouter, Response
+from fastapi.responses import PlainTextResponse
 
 from app.api.dependencies import CallerDep, OrgDep, allowed
 from app.modules.services.api.secrets.dependencies import ConnectionsDep, FactoryDep
@@ -12,7 +13,11 @@ from app.modules.services.schemas.secrets import (
     ConnectionTest,
     ConnectionView,
 )
-from app.modules.services.services.secrets import check_view, connection_view
+from app.modules.services.services.secrets import (
+    BackendFactory,
+    check_view,
+    connection_view,
+)
 
 router = APIRouter(prefix="/api/v1/services/secrets", tags=["services"])
 
@@ -29,9 +34,24 @@ def list_connections(
     return Connections(
         items=[connection_view(row) for row in service.of(org.id)],
         backends=[
-            BackendView(slug=slug, name=name, package=package)
+            BackendView.model_validate(
+                {
+                    "slug": slug,
+                    "name": name,
+                    "package": package,
+                    "options": factory.options(slug),
+                }
+            )
             for slug, name, package in factory.installed()
         ],
+    )
+
+
+@router.get("/backends/{plugin}/connect.yaml", response_class=PlainTextResponse)
+def connect_template(plugin: str) -> PlainTextResponse:
+    """The connect stack the backend ships, open to anyone: the command the connect button copies fetches it from CloudShell. It holds no secret."""
+    return PlainTextResponse(
+        BackendFactory.template(plugin), media_type="application/x-yaml"
     )
 
 

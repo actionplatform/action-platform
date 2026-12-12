@@ -7,8 +7,10 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Literal
+from pathlib import Path
+from typing import ClassVar, Literal
 
+from action_platform.abc.plugin import Option
 from action_platform.core.exception import ActionPlatformError
 
 CheckStatus = Literal["connected", "unauthorized", "error"]
@@ -51,10 +53,12 @@ class BackendCheck:
 
 
 class SecretBackend(ABC):
-    """Built from the organization's connection settings (account, region, role and the plugin's own options) and, where the platform signs one, `identity(audience)`: its OIDC token about the organization."""
+    """Built from the organization's connection settings (account, region, role and the plugin's own options) and, where the platform signs one, `identity(audience)`: its OIDC token about the organization. `options` is the connect form the platform draws, `connect_template` the stack its connect command deploys."""
 
     slug: str
     name: str = ""
+    options: ClassVar[tuple[Option, ...]] = ()
+    connect_template: ClassVar[Path | None] = None
 
     def __init__(
         self, settings: Mapping[str, str], identity: Identity | None = None
