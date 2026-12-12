@@ -51,6 +51,10 @@ DOMAINS: dict[str, tuple[str, tuple[str, ...]]] = {
         "Skills, plugins and assets the organization publishes: search, publish and install them.",
         ("hub",),
     ),
+    "secrets": (
+        "An app's secrets per scope, their access log and the organization's secret connections.",
+        ("secrets",),
+    ),
     "observe": (
         "Logs, metrics, traces and alerts of a deployed app.",
         ("logs", "metrics", "traces", "alerts"),
@@ -97,6 +101,7 @@ FLOWS: dict[str, list[str]] = {
         "apps_adopt",
     ],
     "publish and install a skill": ["hub_search", "hub_publish", "hub_install"],
+    "keep a secret for an app": ["secrets_connections", "secrets_set", "secrets_list"],
     "understand a failing deploy": [
         "deployments_status",
         "deployments_logs",

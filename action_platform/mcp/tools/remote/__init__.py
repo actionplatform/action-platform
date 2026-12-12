@@ -29,6 +29,7 @@ from action_platform.mcp.tools.remote import (
     observe,
     protection,
     release_notes,
+    secrets,
     security,
 )
 from action_platform.remote.client import Remote
@@ -56,6 +57,7 @@ MODULES = (
     access,
     github,
     hub,
+    secrets,
     feedback,
 )
 
