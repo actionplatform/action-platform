@@ -2,7 +2,7 @@
 
 [[package]]
 name = "action-platform"
-version = "0.81.2"
+version = "0.83.0"
 description = "Your platform team, as a CLI."
 optional = false
 python-versions = ">=3.10.0"
@@ -311,9 +311,10 @@ trio = ["trio (>=0.32.0)"]
 name = "apx-aws-amplify"
 version = "1.4.0"
 description = "AWS Amplify Hosting for Action Platform: the aws/amplify deploy target, built on the platform and published as a manual deployment per scope."
-optional = false
+optional = true
 python-versions = ">=3.11"
 groups = ["main"]
+markers = "extra == \"plugins\""
 files = [
     {file = "apx_aws_amplify-1.4.0-py3-none-any.whl", hash = "sha256:7c3da72ee90179320eac854c3385ee4143a66874b91354e841a04b13b742ba2f"},
     {file = "apx_aws_amplify-1.4.0.tar.gz", hash = "sha256:4a9706edbd09c5361b7ac4de11f555a59fbc62d3a717d6976057da0d45135e1f"},
@@ -351,9 +352,10 @@ dev = ["action-platform[mcp]", "pytest (>=8)", "ruff (>=0.6)"]
 name = "apx-dokploy"
 version = "0.8.0"
 description = "Dokploy for Action Platform: the dokploy deploy target (a Docker image the CI publishes, pulled by Dokploy), its overlay, readiness checks, and tools to read projects, applications and deployments."
-optional = false
+optional = true
 python-versions = ">=3.11"
 groups = ["main"]
+markers = "extra == \"plugins\""
 files = [
     {file = "apx_dokploy-0.8.0-py3-none-any.whl", hash = "sha256:c60c12300511fbfa973bdf2b3ac9489b2c7ebb275a531a0ccf2c791a11404862"},
     {file = "apx_dokploy-0.8.0.tar.gz", hash = "sha256:f793b3746959e2fc048145bfb67a91904799c94d51bdcc1db65ffa703228b3ac"},
@@ -369,9 +371,10 @@ dev = ["action-platform[mcp]", "pytest (>=8)", "ruff (>=0.6)"]
 name = "apx-jenkins"
 version = "0.2.3"
 description = "Jenkins for Action Platform: the CI runner deploys and Run CI go through, access management through Role-based Authorization Strategy, and read-only tools for jobs."
-optional = false
+optional = true
 python-versions = ">=3.11"
 groups = ["main"]
+markers = "extra == \"plugins\""
 files = [
     {file = "apx_jenkins-0.2.3-py3-none-any.whl", hash = "sha256:f3726f627b55221a83067566cfa7fda5eeb769e2af2eeb2bfc60dad71c8fe41a"},
     {file = "apx_jenkins-0.2.3.tar.gz", hash = "sha256:8f9771bc4666c0370e65f5e7c9b1ac4d9d3ebf754e81ab6c8dfbd3936025eb31"},
@@ -387,9 +390,10 @@ dev = ["action-platform[mcp]", "pytest (>=8)", "ruff (>=0.6)"]
 name = "apx-sentry"
 version = "0.2.1"
 description = "Sentry for Action Platform: organization and team access, and read-only tools for a release's new issues and the errors after a deploy."
-optional = false
+optional = true
 python-versions = ">=3.11"
 groups = ["main"]
+markers = "extra == \"plugins\""
 files = [
     {file = "apx_sentry-0.2.1-py3-none-any.whl", hash = "sha256:f6504505711ced8d1a67c79051709fdc0c51e772f451f3c1ea28a903c6a2c811"},
     {file = "apx_sentry-0.2.1.tar.gz", hash = "sha256:7787824495f1791d6ab24799e71189d8c13577a84443da44d210cb924e63de8c"},
@@ -4919,7 +4923,10 @@ idna = ">=2.0"
 multidict = ">=4.0"
 propcache = ">=0.2.1"
 
+[extras]
+plugins = ["apx-aws-amplify", "apx-aws-lambda", "apx-dokploy", "apx-jenkins", "apx-sentry"]
+
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "2863d1b2ab125a096534561b0b1aab37870709b5d0cbcf628271ff35705bc07e"
+content-hash = "43fd404baa76f7f25f6ee7271c18e3e6cbf127a8ca74db5ce6f9bf2a9fc306f3"
