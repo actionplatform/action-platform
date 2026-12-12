@@ -18,7 +18,7 @@ from action_platform.core.context import (
 from action_platform.core.exception import ProviderError, ReleaseError
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.flow.sync import BehindError
-from action_platform.core.release import release as releasing
+from action_platform.core.release import landing, release as releasing
 from tests.support import TempCase, git as run, repo_with_origin
 
 REFUSE_MAIN = """#!/bin/sh
@@ -193,9 +193,14 @@ class SingleProjectTest(ReleaseCase):
             raise ProviderError("403 Repository rule violations found")
 
         self.host.delete_branch = refuse
-        ctx = self.release("patch")
+
+        with mock.patch.object(landing, "DROP_WAIT", 0):
+            ctx = self.release("patch")
 
         self.assertEqual(ctx.next_version, "0.3.2")
+        self.assertEqual(len(ctx.warnings), 1)
+        self.assertIn("release/0.3.2", ctx.warnings[0])
+        self.assertIn("403 Repository rule violations found", ctx.warnings[0])
         self.assertEqual(
             run(self.origin, "rev-parse", "v0.3.2^{commit}"),
             run(self.origin, "rev-parse", "main"),
@@ -341,12 +346,34 @@ class SingleProjectTest(ReleaseCase):
         )
         self.assertEqual(self.host.releases, ["v0.3.2"])
 
+    def test_a_deletion_the_host_refuses_once_is_asked_again(self):
+        answers = [ProviderError("502 bad gateway"), None]
+        deleted = []
+
+        def flaky(branch):
+            outcome = answers.pop(0)
+
+            if outcome:
+                raise outcome
+
+            deleted.append(branch)
+
+        self.host.delete_branch = flaky
+
+        with mock.patch.object(landing, "DROP_WAIT", 0):
+            ctx = self.release("patch")
+
+        self.assertEqual(deleted, ["release/0.3.2"])
+        self.assertEqual(ctx.warnings, [])
+
     def test_a_refused_deletion_outside_the_platform_still_publishes(self):
         def refuse(branch):
             raise subprocess.CalledProcessError(1, ["gh"], stderr="rule violation")
 
         self.host.delete_branch = refuse
-        ctx = self.release("patch")
+
+        with mock.patch.object(landing, "DROP_WAIT", 0):
+            ctx = self.release("patch")
 
         self.assertEqual(ctx.next_version, "0.3.2")
         self.assertIn("v0.3.2", run(self.origin, "tag"))

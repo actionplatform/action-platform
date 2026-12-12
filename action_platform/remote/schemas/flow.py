@@ -131,6 +131,7 @@ class ReleasePlan(BaseModel):
     dry_run: bool
     steps: list[str] = []
     pull_request: str | None = None
+    warnings: list[str] = []
 
 
 class Commit(Open):
@@ -168,3 +169,4 @@ class ReleasePreview(Open):
     dry_run: bool
     steps: list[str] = []
     pull_request: str | None = None
+    warnings: list[str] = []

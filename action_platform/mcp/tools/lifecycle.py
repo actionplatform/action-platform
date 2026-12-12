@@ -114,6 +114,7 @@ def register(mcp: Any) -> None:
             "dry_run": dry_run,
             "steps": ctx.steps,
             "pull_request": ctx.pull_request or None,
+            "warnings": ctx.warnings,
         }
 
     @tool(mcp, operation("scopes", "list"), annotations=READ_ONLY)

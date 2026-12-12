@@ -316,6 +316,7 @@ class Context:
     files: RepoView | None = None
     steps: list[str] = field(default_factory=list)
     pull_request: str = ""
+    warnings: list[str] = field(default_factory=list)
     skip_gates: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:

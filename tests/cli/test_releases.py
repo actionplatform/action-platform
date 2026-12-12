@@ -107,7 +107,9 @@ def link(monkeypatch):
 def here(monkeypatch):
     ran: list[dict] = []
     monkeypatch.setattr(release_cmd, "linked", lambda cwd: None)
-    context = SimpleNamespace(steps=["bump"], pull_request=None, next_version="1.4.0")
+    context = SimpleNamespace(
+        steps=["bump"], pull_request=None, warnings=[], next_version="1.4.0"
+    )
 
     def release(**kwargs):
         ran.append(kwargs)

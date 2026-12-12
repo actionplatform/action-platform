@@ -41,6 +41,7 @@ class GovernedToolsTest(PlatformCase):
             changelog="",
             steps=[],
             pull_request=None,
+            warnings=[],
         )
 
     def call(self, name: str, **kwargs):
