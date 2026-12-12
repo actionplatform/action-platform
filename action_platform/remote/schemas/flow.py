@@ -25,6 +25,7 @@ class BranchStarted(BaseModel):
     branch: str
     base: str
     pushed: bool
+    warning: str | None = None
 
 
 class MissingCommit(BaseModel):
