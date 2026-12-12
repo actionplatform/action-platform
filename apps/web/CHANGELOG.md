@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.81.1 — 2026-12-12
+
+### Chores
+- **web:** remove orphaned Sentry connect UI and stale Connect docs (#1950) (#1951)
+
 ## v0.81.0 — 2026-12-12
 
 ### Refactoring
