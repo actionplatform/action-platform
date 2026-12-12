@@ -792,7 +792,7 @@ class ShippingDeployTest(GateCase):
         from app.services.deployments import DeploymentsService
         from app.services.jobs.worker import Worker
 
-        def deploy(service, id, request):
+        def deploy(service, id, request, workload_env=None):
             seen.extend(self.deployments())
 
             return [
@@ -948,7 +948,7 @@ class ShippingDeployTest(GateCase):
         )
         self.assertEqual(res.status_code, 202, res.text)
 
-        def deploy(service, id, request):
+        def deploy(service, id, request, workload_env=None):
             raise RuntimeError("connection reset")
 
         with mock.patch.object(DeploymentsService, "deploy", deploy):
@@ -972,7 +972,7 @@ class ShippingDeployTest(GateCase):
         )
         seen: list = []
 
-        def deploy(service, id, request):
+        def deploy(service, id, request, workload_env=None):
             seen.extend(self.deployments())
             raise RuntimeError("connection reset")
 
