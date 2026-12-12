@@ -48,6 +48,11 @@ class Recording(DeployTarget):
         pass
 
 
+class Covering(Recording):
+    def covers(self, ctx: Context) -> list[str]:
+        return ["dev", "worker"] if ctx.stage == "prod" else []
+
+
 class DeployShipsAReleaseTest(TempCase):
     def setUp(self):
         super().setUp()
@@ -379,3 +384,32 @@ class AwsRefusalTest(TempCase):
             self.assertIn("org:acme:… is not trusted by", text)
             self.assertIn("add acme to the connect stack's Organizations", text)
             self.assertNotIn("AccessDenied", text)
+
+
+class DeployCoversScopesTest(TempCase):
+    def setUp(self):
+        super().setUp()
+        self.repo = platform_repo(Path(self.tmp_path))
+        config = Config.from_dict(
+            {
+                "scopes": [
+                    {"name": "prod", "criticality": "high"},
+                    {"name": "worker", "criticality": "high"},
+                ]
+            }
+        )
+        config._deploy = [Covering()]
+        self.deployer = Deployer(config, self.repo)
+
+    def test_one_deploy_records_the_outcome_on_each_covered_scope(self):
+        results = self.deployer.deploy(version="1.2.3", stage="prod")
+
+        self.assertEqual(
+            [(r.stage, r.version, r.ok) for r in results],
+            [(None, "1.2.3", True), ("dev", "1.2.3", True), ("worker", "1.2.3", True)],
+        )
+
+    def test_a_target_covering_nothing_adds_no_record(self):
+        results = self.deployer.deploy(version="1.2.3", stage="worker")
+
+        self.assertEqual(len(results), 1)

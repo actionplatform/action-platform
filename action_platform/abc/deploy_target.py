@@ -49,6 +49,10 @@ class DeployTarget(ABC):
     def deploy(self, ctx: "Context") -> "DeployResult":
         """Ship the current version."""
 
+    def covers(self, ctx: "Context") -> list[str]:
+        """The other scopes one deploy to `ctx.stage` also ships to, when they share its stack or app: each gets the same outcome as its own deployment record. None by default."""
+        return []
+
     def switch_traffic(self, ctx: "Context", weight: int) -> None:
         """Move `weight` percent of traffic to the newest version (blue-green)."""
         raise NotImplementedError(f"{self.name} cannot switch traffic")
