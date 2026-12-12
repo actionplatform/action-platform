@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.86.0 — 2026-12-12
+
+### Features
+- **secrets:** built-in AWS SSM Parameter Store backend (#1948) (#1988)
+- **secrets:** optional allowed networks on runtime tokens (#1982) (#1989)
+- **secrets:** optional expiry on runtime tokens (#1981) (#1987)
+- **api:** share rate limits and lockouts across API workers (#1980) (#1986)
+
+### Refactoring
+- **services:** flatten secrets into feature subpackages inside the services layers (#1984) (#1985)
+
+### Docs
+- **secrets:** link the Python SDK from the Secrets page (#1975) (#1976)
+
 ## v0.85.1 — 2026-12-12
 
 ### Bug Fixes
