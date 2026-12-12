@@ -184,3 +184,95 @@ class MergeTest(CloneFreeCase):
 
         self.assertEqual(res.status_code, 400, res.text)
         self.assertIn("does not merge pull requests on github", res.json()["detail"])
+
+
+class DeletingHost(MergingHost):
+    def __init__(self, recreates: bool = True) -> None:
+        super().__init__()
+        self.state.head = "develop"
+        self.state.sha = "d1abcdef0000"
+        self.refs.branches["develop"] = "d1abcdef0000"
+        self.created: list[tuple[str, str]] = []
+
+        if recreates:
+            self.create_branch = self._create_branch
+
+    def compare(self, repo, base, head):
+        return [CommitRow(sha="d1", subject="feat: login", author=None, date=None)]
+
+    def merge_pull_request(self, repo, number, method, sha):
+        self.refs.branches.pop(self.state.head, None)
+
+        return super().merge_pull_request(repo, number, method, sha)
+
+    def _create_branch(self, branch, sha):
+        self.created.append((branch, sha))
+        self.refs.branches[branch] = sha
+
+        return True
+
+
+@unittest.skipUnless(TestClient, "fastapi is not installed")
+class LongLivedHeadTest(CloneFreeCase):
+    def setUp(self):
+        super().setUp()
+        self.host = DeletingHost()
+
+    def patches(self) -> list:
+        return super().patches() + [
+            mock.patch(
+                "app.services.activity.merge.build_source_host",
+                side_effect=lambda *a, **k: self.host,
+            ),
+        ]
+
+    def merge(self, body: dict):
+        return self.client.post(
+            "/api/v1/projects/-/apps/a1/merge", json=body, headers=self.h()
+        )
+
+    def run_merge(self) -> dict:
+        from app.services.jobs.worker import Worker
+
+        job = self.merge({"number": 7, "dry_run": False}).json()["job"]
+        Worker(self.app.state.db, self.app.state.secrets, "test").run(
+            once=True, kinds=[Kind.MERGE]
+        )
+
+        return self.client.get(f"/api/v1/jobs/{job}", headers=self.h()).json()
+
+    def test_the_dry_run_warns_that_the_head_is_long_lived(self):
+        body = self.merge({"number": 7}).json()
+
+        self.assertTrue(body["ok"], body)
+        self.assertTrue(
+            any("develop is a long-lived branch" in n for n in body["notes"]), body
+        )
+
+    def test_a_head_deleted_on_merge_is_restored(self):
+        done = self.run_merge()
+
+        self.assertEqual(done["status"], "done", done)
+        self.assertEqual(self.host.created, [("develop", "d1abcdef0000")])
+        self.assertIn("develop", self.host.refs.branches)
+        self.assertTrue(
+            any("restored it at d1abcdef0000" in n for n in done["result"]["notes"])
+        )
+
+    def test_a_head_kept_by_the_host_is_left_alone(self):
+        self.host.merge_pull_request = lambda repo, number, method, sha: MergeRef(
+            number=number, sha="merge1"
+        )
+        done = self.run_merge()
+
+        self.assertEqual(done["status"], "done", done)
+        self.assertEqual(self.host.created, [])
+
+    def test_a_host_that_cannot_create_branches_says_so(self):
+        self.host = DeletingHost(recreates=False)
+        done = self.run_merge()
+
+        self.assertEqual(done["status"], "done", done)
+        self.assertTrue(
+            any("cannot recreate it" in n for n in done["result"]["notes"]), done
+        )
