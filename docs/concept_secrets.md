@@ -61,6 +61,20 @@ The application sends the token as `Authorization: Bearer apsr_...`:
 
 The platform resolves the app and the scope from the token and reads each value through the backend of the connection that holds it. A missing, unknown or revoked token answers `401` (code `secrets_runtime_token`); the secrets service disabled on the app `409`; a value the backend does not answer `502` (code `secrets_backend`) with the reason, never the value; more than 120 reads a minute with one token `429` (code `secrets_rate_limited`). Answers carry `Cache-Control: no-store`. Every read is logged and marks the token used.
 
+## SDKs
+
+An application reads its secrets with an SDK: it takes the token from `AP_RUNTIME_TOKEN` and the platform URL from `AP_API_URL`, and talks only to the runtime read above.
+
+| Language | Package | Repository |
+|----------|---------|------------|
+| Python | [`action-platform-secrets`](https://pypi.org/project/action-platform-secrets/) | [actionplatform/action-platform-secrets-python](https://github.com/actionplatform/action-platform-secrets-python) |
+
+```python
+from action_platform_secrets import Secrets
+
+Secrets().get("DB_URL")
+```
+
 ## Who may do what
 
 | Action | Permission |
