@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.87.0 — 2026-12-12
+
+### Features
+- **web:** app Services tab with secrets, runtime tokens and access log (#1998) (#1999)
+- **web:** Connect > Secrets page for the secrets backend connection (#1947) (#1997)
+- **secrets:** inject the runtime token and API URL on deploy (#1959) (#1994)
+
+### Bug Fixes
+- **ci:** let the changes job read repository contents (#1995) (#1996)
+
 ## v0.86.0 — 2026-12-12
 
 ### Features
