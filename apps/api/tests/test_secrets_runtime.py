@@ -176,7 +176,8 @@ class RuntimeReadTest(SecretsCase):
         from app.api.ratelimit import RateLimiter
 
         with mock.patch(
-            "app.modules.services.api.secrets.runtime.LIMITER", RateLimiter(1, 60)
+            "app.modules.services.api.secrets.runtime.LIMITER",
+            RateLimiter("runtime-read", 1, 60),
         ):
             first = self.read()
             second = self.read()

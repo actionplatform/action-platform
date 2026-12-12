@@ -54,6 +54,7 @@ from app.core.db.models.protection import (
     ProtectionDefault,
     ProtectionEvent,
 )
+from app.core.db.models.ratelimit import RateLimitCounter
 from app.core.db.models.scopes import Scope
 from app.core.db.models.security import (
     AcceptedRisk,
@@ -107,6 +108,7 @@ __all__ = [
     "ProtectionDefault",
     "ProtectionEvent",
     "PullRequest",
+    "RateLimitCounter",
     "RegistryEntry",
     "Release",
     "ReleaseReadiness",

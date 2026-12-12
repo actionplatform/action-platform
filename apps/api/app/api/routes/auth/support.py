@@ -12,6 +12,8 @@ from app.api.dependencies import get_auth
 from app.api.ratelimit import Lockout, RateLimiter
 from app.core.auth.cookies import SessionCookie
 from app.core.auth.jwt import looks_like_jwt
+from app.core.db import DbSession
+from app.core.db.database import after_commit
 from app.schemas import auth as schemas, common
 from app.schemas.refs import ApiTokenRef, DeviceCodeRef, OrganizationRef, SessionRef
 from app.services.auth.errors import AuthError, Unauthenticated
@@ -21,18 +23,24 @@ from app.services.auth.service import (
 )
 
 LIMITS = {
-    "sign-in": RateLimiter(10, 60),
-    "sign-up": RateLimiter(10, 60),
-    "password-forgot": RateLimiter(5, 60),
-    "password-reset": RateLimiter(10, 60),
-    "password-change": RateLimiter(5, 60),
-    "google": RateLimiter(20, 60),
-    "device-code": RateLimiter(20, 60),
-    "device-token": RateLimiter(40, 60),
+    "sign-in": RateLimiter("auth:sign-in", 10, 60),
+    "sign-up": RateLimiter("auth:sign-up", 10, 60),
+    "password-forgot": RateLimiter("auth:password-forgot", 5, 60),
+    "password-reset": RateLimiter("auth:password-reset", 10, 60),
+    "password-change": RateLimiter("auth:password-change", 5, 60),
+    "google": RateLimiter("auth:google", 20, 60),
+    "device-code": RateLimiter("auth:device-code", 20, 60),
+    "device-token": RateLimiter("auth:device-token", 40, 60),
+    "invitation-open": RateLimiter("auth:invitation-open", 30, 60),
+    "invitation-accept": RateLimiter("auth:invitation-accept", 10, 60),
+    "invitation-verify": RateLimiter("auth:invitation-verify", 10, 60),
+    "invitation-send": RateLimiter("auth:invitation-send", 20, 60),
 }
 
 LOCKOUT_MINUTES = 15
-ACCOUNT_LOCKOUT = Lockout(5, LOCKOUT_MINUTES * 60, LOCKOUT_MINUTES * 60)
+ACCOUNT_LOCKOUT = Lockout(
+    "auth:account-lockout", 5, LOCKOUT_MINUTES * 60, LOCKOUT_MINUTES * 60
+)
 WRONG_PASSWORD = {"invalid_credentials", "wrong_password"}
 
 
@@ -77,8 +85,8 @@ def limited(name: str):
 
 
 @contextmanager
-def password_attempt(email: str) -> Iterator[None]:
-    """Refuse while the account is locked out; a wrong password counts towards the lockout, a right one clears the count."""
+def password_attempt(email: str, db: DbSession) -> Iterator[None]:
+    """Refuse while the account is locked out; a wrong password counts towards the lockout, a right one clears the count once the request commits."""
     key = email.strip().lower()
 
     if ACCOUNT_LOCKOUT.locked(key):
@@ -96,7 +104,7 @@ def password_attempt(email: str) -> Iterator[None]:
 
         raise
 
-    ACCOUNT_LOCKOUT.succeed(key)
+    after_commit(db, lambda: ACCOUNT_LOCKOUT.succeed(key))
 
 
 def signed_in_session(

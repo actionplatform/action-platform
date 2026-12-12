@@ -21,13 +21,9 @@ class AuthCase(TempCase):
     def setUp(self):
         super().setUp()
         from app.api.app import build
-        from app.api.routes.auth.support import ACCOUNT_LOCKOUT, LIMITS
 
         self.setenv("AP_HOME", str(self.tmp_path / "home"))
         self.setenv("AP_ALLOW_UNAUTHENTICATED", "1")
-        for limiter in LIMITS.values():
-            limiter.hits.clear()
-        ACCOUNT_LOCKOUT.reset()
         self.app = build(
             database_url=migrated_url(self.tmp_path / "auth.db"),
             auth_secret="s3cret",

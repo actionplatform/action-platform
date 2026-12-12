@@ -25,7 +25,7 @@ The web app is a client of the API. Every permission decision is made by the API
 | Google sign-in | optional (`AP_GOOGLE_CLIENT_ID`, `AP_GOOGLE_CLIENT_SECRET`); signs in an existing account or one with a pending invitation |
 | Sessions | random token, 7-day lifetime refreshed after one day; the cookie is HMAC-SHA256 signed, `httpOnly`, `SameSite=Lax`, `Secure` behind HTTPS. A disabled user's sessions are deleted on use |
 | Password reset | a link valid 30 minutes, sent only when SMTP is configured. Setting the new password signs out every session and revokes every API token of the account |
-| Rate limits | per client IP and per API process: sign-in, sign-up, password change, forgot, reset, Google, device code and device token |
+| Rate limits | per client IP, counted in the database (`rate_limit_counter`, fixed one-minute windows) so every API worker and replica shares one limit and a restart keeps the count: sign-in, sign-up, password change, forgot, reset, Google, device code, device token, opening, accepting, sending and verifying an invitation. Five wrong passwords lock the account for 15 minutes, on every worker. Runtime secret reads: 120 a minute per runtime token, shared the same way |
 
 ## Programs
 

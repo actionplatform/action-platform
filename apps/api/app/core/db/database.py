@@ -39,6 +39,11 @@ log = logging.getLogger("action_platform.db")
 Sessions = Callable[[], AbstractContextManager[Session]]
 
 
+def after_commit(session: Session, action: Callable[[], None]) -> None:
+    """Run `action` once `session` commits; nothing when it rolls back."""
+    event.listen(session, "after_commit", lambda _: action(), once=True)
+
+
 def within(session: Session) -> Sessions:
     """Every step on the one session a request already holds."""
     return lambda: nullcontext(session)
