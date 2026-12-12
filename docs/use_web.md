@@ -138,7 +138,7 @@ An item opens to its versions, each with its score, size and whether it was yank
 
 ## The app page
 
-The header carries the name, the branch, **Last synced** and **Sync** (or **Push to remote** while there is none). Tabs: Overview, Releases, Scopes, Deployments, Pipelines, Activity, Settings — the path of a change, from its branch to where it runs. The old CI address redirects to Pipelines.
+The header carries the name, the branch, **Last synced** and **Sync** (or **Push to remote** while there is none). Tabs: Overview, Releases, Scopes, Deployments, Pipelines, Services, Activity, Settings — the path of a change, from its branch to where it runs. The old CI address redirects to Pipelines.
 
 ### Overview
 
@@ -217,6 +217,18 @@ One page with four tabs at the top — **Git** (`?tab=git`), **Deploy** (`?tab=d
 ### Scopes
 
 A deploy always lands on a **scope**: a named destination of the app with a kind (`web`, `job`, `worker`, `static`, `library`) and a criticality (`test`, `low`, `medium`, `high`, `critical`). No scope, no deploy — an app starts with none. The page lists the app's scopes — name, kind, criticality, what each accepts; **New scope** opens its own page: Name, Kind, Criticality (a switch with the definition of each level). A scope's menu edits or deletes it (refused while a deploy to it is running). Criticality decides which releases a scope takes: `test` and `low` take candidates, stable and hotfix releases; `medium` and above take stable and hotfix. Where the release goes — target, region, credentials — stays in Settings › Deploy. The model: [scopes](concept_scopes.md).
+
+### Services
+
+What the platform runs for the app. Each service the platform offers has a switch (`app.configure`); enabling one records it under `[services]` in platform.toml. Disabling **Secrets** is refused while the app still has a secret.
+
+With Secrets on, three tabs:
+
+- **Secrets**: the name of each secret, its version and its state in every scope (`applied`, `pending`, `failed`; a failure shows the backend's reason). The value is never shown. **New secret** takes a name, a write-only value and one or several of the app's scopes; the value goes straight to the organization's default connection (Connect > Secrets). **Update value** writes a new version and sets the scopes again (a scope left out loses its value); **Retry** writes a failed scope again; **Delete** removes the value from every scope, and a scope the backend refuses keeps the secret until it is deleted again.
+- **Runtime tokens**: each reads the app's secrets in one scope, read-only. **New token** takes the scope, an optional name, an optional expiry in days and optional allowed networks (CIDRs); the token is shown once, with `AP_RUNTIME_TOKEN` and `AP_API_URL` ready to copy. The list shows the state, when and from which address each was last used, and the expiry; **Revoke** ends one for good.
+- **Access log**: every write, newest first (`secrets.manage` only).
+
+Reading takes reaching the app; writing, retrying, deleting and the token actions take `secrets.manage`.
 
 ### Moving an app
 

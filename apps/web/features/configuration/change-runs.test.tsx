@@ -12,7 +12,7 @@ import { ChangeFlowCard } from "./change-flow-card";
 import { ChangeRunCard } from "./change-run-card";
 import { mergeBlocker, needsAttention, startBlocker, timelineOf } from "./change-runs";
 
-const ALL: Grants = { "org.manage": true, "project.manage": true, "team.manage": true, "app.release": true, "app.configure": true, "app.flow": true, "app.sync": true };
+const ALL: Grants = { "org.manage": true, "project.manage": true, "team.manage": true, "app.release": true, "app.configure": true, "app.flow": true, "app.sync": true, "secrets.manage": true };
 const DEVELOPER: Grants = { ...ALL, "org.manage": false, "project.manage": false, "team.manage": false, "app.release": false };
 
 const ev = (step: string, detail = "") => ({ at: "2026-11-29T10:00:00", step, detail });

@@ -82,6 +82,12 @@ export type ApprovalPreviewTeam = Schemas["PreviewTeam"];
 export type SecretConnectionRow = Schemas["ConnectionView"];
 export type SecretBackendRow = Schemas["BackendView"];
 export type SecretConnectionTest = Schemas["ConnectionTest"];
+export type AppServicesRow = Schemas["AppServices"];
+export type SecretRow = Schemas["SecretView"];
+export type SecretScopeRow = Schemas["SecretScopeView"];
+export type RuntimeTokenRow = Schemas["RuntimeTokenView"];
+export type RuntimeTokenIssuedRow = Schemas["RuntimeTokenIssued"];
+export type SecretAccessRow = Schemas["AccessLogView"];
 
 export type AccessAudit = Schemas["Audit"];
 export type ServiceAuditRow = Schemas["ServiceAudit"];
