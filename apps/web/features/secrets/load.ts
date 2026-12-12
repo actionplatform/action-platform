@@ -1,6 +1,6 @@
 import type { PluginCardData } from "@/features/plugins";
 import { requireOrg } from "@/lib/session";
-import { v1 } from "@/lib/v1";
+import { type AppServicesRow, type RuntimeTokenRow, type SecretAccessRow, type SecretRow, v1 } from "@/lib/v1";
 import { secretCards } from "./connections";
 
 export async function secretConnectionCards(): Promise<{ plugins: PluginCardData[]; canManage: boolean }> {
@@ -12,4 +12,29 @@ export async function secretConnectionCards(): Promise<{ plugins: PluginCardData
   const { items, backends } = await v1.secretConnections();
 
   return { plugins: secretCards(backends, items), canManage };
+}
+
+export type AppSecrets = {
+  services: AppServicesRow;
+  secrets: SecretRow[];
+  tokens: RuntimeTokenRow[];
+  log: SecretAccessRow[];
+  scopes: string[];
+};
+
+const NO_SERVICES: AppServicesRow = { items: [], available: [] };
+
+export async function appSecrets(projectId: string, appId: string, canManage: boolean): Promise<AppSecrets> {
+  const services = await v1.appServices(projectId, appId).catch(() => NO_SERVICES);
+  const scopes = (await v1.scopes(projectId, appId).catch(() => ({ items: [] }))).items.map((s) => s.name);
+
+  if (!services.items.some((s) => s.kind === "secrets")) return { services, secrets: [], tokens: [], log: [], scopes };
+
+  const [secrets, tokens, log] = await Promise.all([
+    v1.appSecrets(projectId, appId).then((r) => r.items).catch(() => []),
+    v1.runtimeTokens(projectId, appId).then((r) => r.items).catch(() => []),
+    canManage ? v1.secretsAccessLog(projectId, appId).then((r) => r.items).catch(() => []) : Promise.resolve([]),
+  ]);
+
+  return { services, secrets, tokens, log, scopes };
 }

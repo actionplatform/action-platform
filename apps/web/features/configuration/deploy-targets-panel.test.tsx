@@ -34,7 +34,7 @@ function data(targets: DeployTargetRow[], overlaps: Record<string, string[]> = {
 const PYPI = row({ name: "pypi", kind: "pypi", run_by: "github_actions", workflow: "publish.yml", stages: ["prod"], options: {}, legacy: false, overlay: "not_needed", overlay_name: null });
 
 function mount(list: DeployTargetList, can = true, release = can) {
-  return render(<DeployTargetsPanel projectId="p1" appId="a1" data={list} can={can} grants={{ "app.configure": can, "app.flow": can, "app.release": release, "app.sync": can, "org.manage": false, "project.manage": false, "team.manage": false }} flow={{ defaultMode: "manual", scopes: ["dev", "prod"] }} />);
+  return render(<DeployTargetsPanel projectId="p1" appId="a1" data={list} can={can} grants={{ "app.configure": can, "app.flow": can, "app.release": release, "app.sync": can, "org.manage": false, "project.manage": false, "team.manage": false, "secrets.manage": false }} flow={{ defaultMode: "manual", scopes: ["dev", "prod"] }} />);
 }
 
 async function choose(label: string, option: string) {

@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }
 import { changeBlocker, optionLabel, problemsOf } from "./runtime";
 import { RuntimeCard } from "./runtime-card";
 
-const ALL: Grants = { "org.manage": true, "project.manage": true, "team.manage": true, "app.release": true, "app.configure": true, "app.flow": true, "app.sync": true };
+const ALL: Grants = { "org.manage": true, "project.manage": true, "team.manage": true, "app.release": true, "app.configure": true, "app.flow": true, "app.sync": true, "secrets.manage": true };
 const VIEWER: Grants = { ...ALL, "app.configure": false, "app.flow": false, "app.release": false };
 
 const declared = { id: "runtime.declared", ok: false, detail: "the repository declares Python 3.13, but platform.toml runs python3.12", level: "static", severity: "error", fix: "raise [project] runtime, or lower .python-version and requires-python", target: "aws/lambda" };
