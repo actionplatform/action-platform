@@ -85,10 +85,10 @@ If those last three fail with a decryption error, the secret is not the one the 
 | Browser sessions | signed out | sign in again; passwords are hashed without the secret and keep working |
 | CLI and MCP tokens (`action-platform login`) | `401` | `action-platform login <url>` again; the old tokens can be revoked under **Sessions** (the key icon next to your name) |
 | Source host tokens, refresh tokens and webhook secrets | sync, push, release and import fail | Connect → **Git**: *Remove host*, then **Connect with …** again; generate the *Webhook…* secret again and paste it on the host |
-| Service connections (Connect → **Observability**, e.g. Sentry) | the plugins that read them fail | *Connect* the service again under Connect → **Observability** |
+| Service connections (OAuth, e.g. Sentry) | the plugins that read them fail | connect the service again through the platform's OAuth route; the web app has no page for it |
 | CI server tokens (Jenkins) | *Test* and dispatched deploys fail | Connect → **Pipelines** → Servers: remove the server and add it again with its API token |
-| OAuth apps stored in the database (*Set up OAuth app*, the GitHub App manifest) | *Connect with …* fails | enter the client id and secret again with *Set up OAuth app* in Connect → **Git** or **Observability** (for the GitHub App the manifest made, generate a new client secret in its settings on GitHub), or set `GITHUB_*` / `GITLAB_*` / `BITBUCKET_*` in `.env` |
-| Plugin options marked secret | the plugin's **Configure** and its jobs fail | type those options again in the plugin's **Configure**, under Connect |
+| OAuth apps stored in the database (*Set up OAuth app*, the GitHub App manifest) | *Connect with …* fails | enter the client id and secret again with *Set up OAuth app* in Connect → **Git** (for the GitHub App the manifest made, generate a new client secret in its settings on GitHub), or set `GITHUB_*` / `GITLAB_*` / `BITBUCKET_*` in `.env` |
+| Plugin options marked secret | the plugin's **Configure** and its jobs fail | type those options again in the plugin's **Configure**, under Connect; a plugin with no page there (observability, notifications) is set with `PUT /api/v1/plugins/{slug}/options` |
 | The OIDC signing key (deploys into a connected cloud account) | deploys that exchange the platform's token fail | delete the sealed key so the API makes a new one on the next deploy: `docker compose exec -T postgres psql -U action_platform action_platform -c 'DELETE FROM signing_key'`; the clouds read the new key from `<PUBLIC_URL>/.well-known/jwks.json` |
 | Google sign-in and OAuth round trips in flight | expire | start them again |
 

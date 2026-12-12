@@ -348,7 +348,7 @@ Build servers of their own, per organization: name, base URL, username and API t
 
 ### Cloud
 
-One card per plugin the platform runs, with its version, on its kind's page under Connect (Cloud, Pipelines); one that fits none of them shows under **Other plugins** on Connect → Git. **Configure** opens the settings the plugin declares, kept per organization; a plugin that failed to load shows the error. There is no marketplace: a plugin ships inside the platform's image ([plugins](use_plugins.md)).
+One card per plugin the platform runs, with its version, on its kind's page under Connect (Cloud, Pipelines); one that fits none of them shows under **Other plugins** on Connect → Git. **Configure** opens the settings the plugin declares, kept per organization; a plugin that failed to load shows the error. A plugin of the observability or notifications kind has no page in the web app: set its options with `GET/PUT /api/v1/plugins/{slug}/options` ([API](use_api.md)). There is no marketplace: a plugin ships inside the platform's image ([plugins](use_plugins.md)).
 
 **AWS Lambda** asks for the account ID of the connected AWS account's IAM-only stack (the deploy role's ARN works too); every deploy of the organization assumes it. Connecting the account: the [apx-aws-lambda](https://github.com/actionplatform/apx-aws-lambda) README; how it works: [identity](concept_identity.md).
 
