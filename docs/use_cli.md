@@ -126,6 +126,9 @@ action-platform secrets retry <id> <scope> [--value]                     # write
 action-platform secrets delete <id> [--yes]                              # dry run unless --yes
 action-platform secrets log [--limit n]                                  # the access log
 action-platform secrets connections                                      # the organization's connections (org.manage)
+action-platform secrets tokens [--app a]                                 # runtime tokens, never the token itself
+action-platform secrets issue <scope> [--name n]                         # a read-only runtime token, printed once (secrets.manage)
+action-platform secrets revoke <id> [--yes]                              # revoke a runtime token; dry run unless --yes
 ```
 
 ## Git-flow

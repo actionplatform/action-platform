@@ -44,20 +44,37 @@ Two secrets of an app may share a name when their scopes do not overlap, such as
 
 Deleting a secret removes its value scope by scope; a scope the backend refuses stays `failed` and keeps the secret, and deleting again retries it. When the default connection changed, the next write of a scope removes the copy the previous connection held.
 
-Values are **overwrite only**. A value goes in with `POST` (a new secret) or `PUT` (a new version, optionally on a new set of scopes; a scope left out loses its value). No answer, log, job or table ever carries a value: not the management API, not the database, not `platform.toml`.
+Values are **overwrite only**. A value goes in with `POST` (a new secret) or `PUT` (a new version, optionally on a new set of scopes; a scope left out loses its value). No answer, log, job or table ever carries a value: not the management API, not the database, not `platform.toml`. The only answer with a value is the runtime read below.
+
+## Runtime tokens and the runtime read
+
+An application reads its secrets at runtime through the platform, never from the backend. It presents a **runtime token**: bound to one app and one scope, read-only and revocable.
+
+`POST projects/{project}/apps/{app}/services/secrets/runtime-tokens {scope, name?}` issues one (`201`). The answer carries `token`, which starts with `apsr_`, once: the platform keeps only its SHA-256 digest and its first twelve characters (`prefix`) to name it. `GET .../runtime-tokens` lists the tokens with `last_used_at` and `revoked_at`, never the token itself; `DELETE .../runtime-tokens/{id}` revokes one for good (`204`).
+
+The application sends the token as `Authorization: Bearer apsr_...`:
+
+| Call | Answer |
+|---|---|
+| `GET /api/v1/runtime/secrets` | `{app_id, scope, items: [{name, version, value}]}`: every secret applied to the token's scope |
+| `GET /api/v1/runtime/secrets/{name}` | the same shape with that one secret; `404` when it is not applied to the scope |
+
+The platform resolves the app and the scope from the token and reads each value through the backend of the connection that holds it. A missing, unknown or revoked token answers `401` (code `secrets_runtime_token`); the secrets service disabled on the app `409`; a value the backend does not answer `502` (code `secrets_backend`) with the reason, never the value; more than 120 reads a minute with one token `429` (code `secrets_rate_limited`). Answers carry `Cache-Control: no-store`. Every read is logged and marks the token used.
 
 ## Who may do what
 
 | Action | Permission |
 |---|---|
 | Read the catalog | reach the app |
-| Create, overwrite, retry, delete a secret; read the access log | `secrets.manage` on the project (maintainer and deployer, the `release` token scope) |
+| Create, overwrite, retry, delete a secret; read the access log; issue and revoke runtime tokens | `secrets.manage` on the project (maintainer and deployer, the `release` token scope) |
+| List runtime tokens | reach the app |
+| Read values at runtime | a live runtime token for the scope |
 | Enable or disable the service | `app.configure` |
 | Manage connections | `org.manage` |
 
 ## Access log
 
-Every write lands in the app's access log (`GET .../secrets/access-log`): who, which secret and scope, the action (`created`, `updated`, `retried`, `deleted`), the version and how it ended. Reads at runtime join it in a later release.
+Every write and every runtime read lands in the app's access log (`GET .../secrets/access-log`): who, which secret and scope, the action (`created`, `updated`, `retried`, `deleted`, `read`), the version and how it ended. A read names the runtime token by its prefix in `detail`.
 
 ## From the CLI and the MCP
 
@@ -69,6 +86,9 @@ action-platform secrets retry <id> prod
 action-platform secrets delete <id> --yes
 action-platform secrets log
 action-platform secrets connections
+action-platform secrets issue prod --name web               # prints the runtime token once
+action-platform secrets tokens
+action-platform secrets revoke <id> --yes
 ```
 
-The MCP tools are `secrets_list`, `secrets_set`, `secrets_retry`, `secrets_delete`, `secrets_log` and `secrets_connections`.
+The MCP tools are `secrets_list`, `secrets_set`, `secrets_retry`, `secrets_delete`, `secrets_log`, `secrets_connections`, `secrets_tokens`, `secrets_issue` and `secrets_revoke`.
