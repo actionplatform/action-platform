@@ -28,18 +28,23 @@ class FlowService:
         self.configs = configs or ConfigStore(registry.store.database)
 
     @contextmanager
-    def _repo(self, id: str) -> Iterator[Repository]:
-        with Workspaces(self.registry).scratch(id) as (_, root):
+    def _repo(
+        self, id: str, ensure: bool = True, drafts: bool = True
+    ) -> Iterator[Repository]:
+        with Workspaces(self.registry).scratch(id, ensure, drafts) as (_, root):
             yield Repository(root)
 
     def start_branch(self, id: str, body: StartBranchRequest) -> dict:
-        with auth.git_auth(body.credentials), self._repo(id) as repo:
+        """A git-flow branch started from the latest base; pending edits stay pending and are written on top of the new branch."""
+        with (
+            auth.git_auth(body.credentials),
+            self._repo(id, ensure=False, drafts=False) as repo,
+        ):
             branch = wired.gitflow(repo).start(
                 body.kind, body.code, body.slug, push=True
             )
-
-        self.registry.set_branch(id, branch.name)
-        self._snapshot(id)
+            self.registry.set_branch(id, branch.name)
+            SnapshotService(self.registry, self.configs).take(id, repo.path)
 
         return {"branch": branch.name, "base": branch.base, "pushed": True}
 

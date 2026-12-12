@@ -79,7 +79,7 @@ class FlowTest(ApiCase):
                 bad,
             )
 
-    def test_dirty_tree_blocks_checkout_and_branching(self):
+    def test_pending_edits_block_checkout_and_move_to_a_new_branch(self):
         id = self.add_app()
         content = self.client.get(f"/api/apps/{id}/manifest").json()["content"]
         self.client.put(
@@ -99,7 +99,10 @@ class FlowTest(ApiCase):
                 f"/api/apps/{id}/branches",
                 json={"kind": "chore", "code": "9", "push": False},
             ).status_code,
-            400,
+            201,
+        )
+        self.assertIn(
+            "platform.toml", self.client.get(f"/api/apps/{id}/changes").json()["files"]
         )
 
 
@@ -117,3 +120,73 @@ class ProposeWithoutRemoteAccessTest(ApiCase):
 
         self.assertEqual(res.status_code, 502, res.text)
         self.assertIn("clone of demo failed", res.json()["detail"])
+
+
+class PendingEditsTest(ApiCase):
+    def setUp(self):
+        super().setUp()
+        git(self.repo, "checkout", "-q", "main")
+        (self.repo / "notes.txt").write_text(
+            "one\ntwo\nthree\nfour\nfive\n", encoding="utf-8"
+        )
+        git(self.repo, "add", "notes.txt")
+        git(self.repo, "commit", "-q", "-m", "docs: add notes")
+        self.id = self.add_app()
+
+    def registry(self):
+        from app.repositories.workspace.source import get_registry
+
+        return get_registry()
+
+    def edit(self, old: str, new: str) -> None:
+        from app.services.workspace import Workspaces
+
+        with Workspaces(self.registry()).scratch(self.id) as (_, root):
+            file = root / "notes.txt"
+            file.write_text(
+                file.read_text(encoding="utf-8").replace(old, new), encoding="utf-8"
+            )
+            self.registry().drafts.capture(self.id, root)
+
+    def upstream(self, old: str, new: str) -> None:
+        file = self.repo / "notes.txt"
+        file.write_text(
+            file.read_text(encoding="utf-8").replace(old, new), encoding="utf-8"
+        )
+        git(self.repo, "commit", "-q", "-am", "docs: change notes")
+
+    def checked_out(self) -> str:
+        from app.services.workspace import Workspaces
+
+        with Workspaces(self.registry()).scratch(self.id) as (_, root):
+            return (root / "notes.txt").read_text(encoding="utf-8")
+
+    def test_start_branch_keeps_pending_edits_on_the_new_branch(self):
+        self.edit("two", "TWO")
+
+        res = self.client.post(
+            f"/api/apps/{self.id}/branches", json={"kind": "feature", "code": "8"}
+        )
+
+        self.assertEqual(res.status_code, 201, res.text)
+        self.assertEqual(self.registry().drafts.paths(self.id), ["notes.txt"])
+        self.assertEqual(self.checked_out(), "one\nTWO\nthree\nfour\nfive\n")
+
+    def test_pending_edits_merge_onto_commits_made_since(self):
+        self.edit("two", "TWO")
+        self.upstream("five", "FIVE")
+
+        self.assertEqual(self.checked_out(), "one\nTWO\nthree\nfour\nFIVE\n")
+
+    def test_pending_edits_never_revert_commits_made_since(self):
+        self.edit("two", "TWO")
+        self.upstream("two", "deux")
+
+        res = self.client.post(
+            f"/api/apps/{self.id}/commit",
+            json={"message": "docs: notes", "direct": True},
+        )
+
+        self.assertEqual(res.status_code, 409, res.text)
+        self.assertIn("notes.txt", res.text)
+        self.assertIn("deux", (self.repo / "notes.txt").read_text(encoding="utf-8"))
