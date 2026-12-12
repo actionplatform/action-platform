@@ -12,6 +12,7 @@ class CiHostRow(Open):
     base_url: str
     username: str | None = None
     created_at: UtcDateTime
+    problem: str | None = None
 
 
 class CiHostTest(Open):

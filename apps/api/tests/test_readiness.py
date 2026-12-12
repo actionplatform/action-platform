@@ -258,6 +258,28 @@ class ReadinessTest(GateCase):
             self.verdict_after(ActionPlatformError("no targets"), 1), "blocked"
         )
 
+    def test_a_missing_ci_runner_blocks_with_its_fix(self):
+        from action_platform.core.exception import ConfigError
+        from action_platform.providers.ci import missing_runner
+        from app.repositories.workspace.source import get_registry
+        from app.services.jobs.handlers import JobHandlers
+
+        handlers = JobHandlers(self.app.state.db, self.app.state.sealer, get_registry())
+        error = ConfigError(missing_runner("nocirunner") or "")
+
+        with (
+            mock.patch.object(JobHandlers, "_ci_runners", side_effect=error),
+            self.assertRaises(ConfigError),
+        ):
+            handlers.readiness(self.readiness_payload(1))
+
+        rows = self.client.get(
+            f"{self.base}/releases/v1.2.3/readiness", headers=self.h()
+        ).json()
+
+        self.assertEqual(rows[0]["verdict"], "blocked")
+        self.assertIn("install apx-nocirunner", rows[0]["checks"][0]["detail"])
+
     def test_a_release_cut_here_queues_its_readiness(self):
         self.scopes("dev", "prod")
         from sqlalchemy import select

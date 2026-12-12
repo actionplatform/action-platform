@@ -94,6 +94,30 @@ class CapabilitiesTest(McpCase):
         self.assertEqual(checks["version"]["status"], "ok")
         self.assertIn("platform", checks)
 
+    def test_the_doctor_flags_a_ci_host_without_its_runner(self):
+        from action_platform.mcp import catalog
+        from action_platform.mcp.server import MCPServer
+        from action_platform.remote.schemas.ci import CiHostRow
+
+        fake = FakeRemote()
+        fake.ci_hosts = lambda: [
+            CiHostRow(
+                id="c1",
+                kind="jenkins",
+                name="Jenkins",
+                base_url="https://ci.acme.io",
+                created_at="2026-12-01T00:00:00Z",
+                problem="no CI runner 'jenkins' is installed; install apx-jenkins",
+            )
+        ]
+        server = MCPServer("action-platform")
+        catalog.register(server, fake)
+        result = asyncio.run(server.call_tool("mcp_doctor", {}))
+        checks = {c["check"]: c for c in result.structured_content["result"]}
+
+        self.assertEqual(checks["ci runners"]["status"], "warn")
+        self.assertIn("install apx-jenkins", checks["ci runners"]["detail"])
+
     def test_whats_new_lists_the_newest_version_first(self):
         versions = list(self.catalog.whats_new())
 

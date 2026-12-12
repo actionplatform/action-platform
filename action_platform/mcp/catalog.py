@@ -238,6 +238,24 @@ def whats_new() -> dict[str, list[str]]:
     }
 
 
+def _runners(client: Any) -> dict[str, str]:
+    try:
+        hosts = client.ci_hosts()
+    except (ActionPlatformError, OSError) as e:
+        return {"check": "ci runners", "status": "warn", "detail": str(e)}
+
+    missing = [f"{h.name or h.base_url}: {h.problem}" for h in hosts if h.problem]
+
+    if not missing:
+        return {
+            "check": "ci runners",
+            "status": "ok",
+            "detail": f"{len(hosts)} CI host(s), every runner installed",
+        }
+
+    return {"check": "ci runners", "status": "warn", "detail": "; ".join(missing)}
+
+
 def register(mcp: Any, client: Any = None, through: Any = None) -> None:
     """Registers `capabilities`, `mcp_doctor` and the `mcp://` resources on a server; `through` registers the tools on a wrapper that adds arguments, such as `profile`."""
     remote = client is not None
@@ -301,6 +319,7 @@ def register(mcp: Any, client: Any = None, through: Any = None) -> None:
                 "detail": f"{client.server}, role {who.role or 'none'}, token scope {scope}",
             }
         )
+        checks.append(_runners(client))
         notice = outdated(who.min_client_version)
         checks.append(
             {

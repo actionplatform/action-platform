@@ -3,7 +3,7 @@
 from fastapi import APIRouter
 
 from action_platform.core.exception import ActionPlatformError
-from action_platform.providers.ci import build_ci_runner
+from action_platform.providers.ci import build_ci_runner, missing_runner
 from app.api.dependencies import (
     CallerDep,
     CiActivityDep,
@@ -25,6 +25,7 @@ def ci_host_row(host) -> schemas.CiHostRow:
         base_url=host.base_url,
         username=host.username,
         created_at=host.created_at,
+        problem=missing_runner(host.kind),
     )
 
 
