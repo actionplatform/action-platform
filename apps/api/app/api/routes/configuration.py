@@ -1,12 +1,14 @@
 from fastapi import APIRouter, Depends
 
 from app.api.dependencies import (
+    CallerDep,
     CommitsDep,
     ConfigGuardDep,
     ConfigurationDep,
     SnapshotDep,
     legacy_surface,
 )
+from app.modules.services.api import AppServicesDep
 from app.schemas.configuration import (
     AppConfigBody,
     Changes,
@@ -79,9 +81,13 @@ def add_service(
     config: ConfigurationDep,
     snapshot: SnapshotDep,
     guard: ConfigGuardDep,
+    services: AppServicesDep,
+    caller: CallerDep,
 ) -> dict:
+    """Apply a service's template, or record a service the platform runs (secrets) and enable it on the app."""
     result = config.add_service(id, body.name, body.provider, body.source, guard)
     snapshot.take(id)
+    services.adopt(id, body.name, result["provider"], caller.user.id)
 
     return result
 
