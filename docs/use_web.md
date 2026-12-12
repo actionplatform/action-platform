@@ -302,7 +302,7 @@ People, organization roles (`owner`, `admin`, `member`), each person's teams wit
 
 The **Access** page of Team (`org.manage` only; a member without it lands on Members) manages what members may do on the organization's GitHub (through the GitHub connection under Connect → Git) and on the services the plugins own, through [service access](concept_service_access.md). Read from each service on every load:
 
-- **Per service** — readable or not (a failure shows the plugin's error as it came; when it asks to connect something, a link opens Connect, where Git and Observability are connected), whether it is imported, the grants it holds against the grants the mapping wants, the drift a sync would close, members without an account, accounts that belong to no member, and the levels of each resource kind.
+- **Per service** — readable or not (a failure shows the plugin's error as it came; when it asks to connect something, a link opens Connect, where Git is connected), whether it is imported, the grants it holds against the grants the mapping wants, the drift a sync would close, members without an account, accounts that belong to no member, and the levels of each resource kind.
 - **Who has access** — by person (email: accounts, teams, live grants, drift) or by service (every account and the member it belongs to).
 - **Change access** — sync, grant, revoke and offboard (optionally removing the person from the organization too). Each first runs as a dry run and shows the plan, a change per row with its status, refused ones highlighted with the reason; **Apply** asks for a confirmation and runs it for real, then shows what was applied or failed. A sync of a service not yet imported only imports it and changes nothing there. Linking members to accounts that are not their email (`links`) is not on the page.
 
@@ -314,7 +314,7 @@ The **Password** card changes your own password: the current one and a new one o
 
 ## Connect
 
-What the organization works with outside the platform, one page per kind: Git, CI, Cloud, Observability, Notifications. Each page also shows the cards of the plugins of that kind.
+What the organization works with outside the platform, one page per kind: Git, CI, Cloud. Each page also shows the cards of the plugins of that kind.
 
 Connect sits in the **Organization** group of the sidebar, between Team and Settings, and shows only to callers with `org.manage` (owner and admin by default). A member without it does not see the item; the pages keep gating each action on `org.manage`.
 
@@ -348,17 +348,9 @@ Build servers of their own, per organization: name, base URL, username and API t
 
 ### Cloud
 
-One card per plugin the platform runs, with its version, on its kind's page under Connect (Cloud, CI, Observability, Notifications); one that fits none of them shows under **Other plugins** on Connect → Git. **Configure** opens the settings the plugin declares, kept per organization; a plugin that failed to load shows the error. There is no marketplace: a plugin ships inside the platform's image ([plugins](use_plugins.md)).
+One card per plugin the platform runs, with its version, on its kind's page under Connect (Cloud, CI); one that fits none of them shows under **Other plugins** on Connect → Git. **Configure** opens the settings the plugin declares, kept per organization; a plugin that failed to load shows the error. There is no marketplace: a plugin ships inside the platform's image ([plugins](use_plugins.md)).
 
 **AWS Lambda** asks for the account ID of the connected AWS account's IAM-only stack (the deploy role's ARN works too); every deploy of the organization assumes it. Connecting the account: the [apx-aws-lambda](https://github.com/actionplatform/apx-aws-lambda) README; how it works: [identity](concept_identity.md).
-
-### Observability
-
-Under **Connect → Observability**, **Accounts** holds the services other than code hosts that plugins read through a connection instead of a pasted token. **Sentry**: *Set up OAuth app* shows the callback URL; create the application once in Sentry (User settings → API → Applications → *Create New Application*, Confidential, that callback as the redirect URI) and paste its client id and secret. Then *Connect Sentry* signs the organization in with your Sentry account, asking for the scopes the installed plugins declare. The token is sealed and refreshed before it expires; the card names any scope a plugin needs that was not granted (*Reconnect* asks again). *Disconnect* deletes it.
-
-### Notifications
-
-One card per notification plugin; where it sends is set in its options (**Configure**).
 
 ## Settings
 
