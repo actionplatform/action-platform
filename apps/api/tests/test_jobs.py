@@ -1494,7 +1494,13 @@ class TargetedDeployTest(GateCase):
         asked: list = []
 
         def deploy(
-            tool, target=None, dry_run=False, stage=None, version=None, skip_gates=()
+            tool,
+            target=None,
+            dry_run=False,
+            stage=None,
+            version=None,
+            skip_gates=(),
+            workload_env=None,
         ):
             asked.append((target, stage, dry_run, version))
 
