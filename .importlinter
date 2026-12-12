@@ -174,6 +174,7 @@ modules =
 ignore_imports =
     app.modules.** -> app.modules.*
     app.modules.*.api.** -> app.api.**
+    app.modules.*.*.api.** -> app.api.**
 unmatched_ignore_imports_alerting = none
 
 [importlinter:contract:modules-internals]
@@ -256,3 +257,58 @@ source_modules =
     app.shared
 forbidden_modules =
     app.modules
+
+[importlinter:contract:services-kinds-one-way]
+name = api: the services module knows no kind; a kind joins its registry and depends on it, never the reverse
+type = forbidden
+source_modules =
+    app.modules.services.api
+    app.modules.services.models
+    app.modules.services.repositories
+    app.modules.services.schemas
+    app.modules.services.services
+forbidden_modules =
+    app.modules.services.secrets
+
+[importlinter:contract:services-kinds-internals]
+name = api: only a kind imports its own internals; the rest of the app mounts its api package
+type = protected
+protected_modules =
+    app.modules.services.secrets.models
+    app.modules.services.secrets.repositories
+    app.modules.services.secrets.schemas
+    app.modules.services.secrets.services
+allowed_importers =
+    app.modules.services.secrets
+
+[importlinter:contract:services-kinds-http]
+name = api: a kind's routes are mounted only by app.api, through its api package
+type = protected
+protected_modules =
+    app.modules.services.secrets.api
+allowed_importers =
+    app.modules.services.secrets
+    app.api
+
+[importlinter:contract:services-kinds-layers]
+name = api: inside a kind, routes → services → repositories → schemas → models
+type = layers
+containers =
+    app.modules.services.secrets
+layers =
+    api
+    services
+    repositories
+    schemas
+    models
+
+[importlinter:contract:services-kinds-rules]
+name = api: a kind's services build no SQL and raise no HTTP errors; its routes reach data only through its services
+type = forbidden
+source_modules =
+    app.modules.services.secrets.services
+forbidden_modules =
+    sqlalchemy
+    fastapi
+    app.api
+allow_indirect_imports = True

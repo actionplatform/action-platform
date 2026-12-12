@@ -1,0 +1,180 @@
+"""An app's secrets: register one on one or several scopes, overwrite it, retry a scope that failed, delete it. Values go to the default connection's backend and never come back."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable
+
+from app.core.errors import NotFound, Unprocessable
+from app.modules.services.secrets.models import (
+    ScopeState,
+    Secret,
+    SecretAccessLog,
+    SecretConnection,
+    SecretScope,
+)
+from app.modules.services.secrets.repositories import SecretStore
+from app.modules.services.secrets.schemas import SecretRequest, SecretWrite
+from app.modules.services.secrets.services.catalog.audit import Action, SecretAudit
+from app.modules.services.secrets.services.catalog.writer import ScopeWriter
+from app.modules.services.secrets.services.connections import (
+    BackendFactory,
+    ConnectionsService,
+)
+from app.modules.services.secrets.services.errors import ScopesOverlap
+from app.shared.db import DbSession
+
+
+class SecretsCatalog:
+    def __init__(self, db: DbSession, factory: BackendFactory) -> None:
+        self.store = SecretStore(db)
+        self.audit = SecretAudit(db)
+        self.connections = ConnectionsService(db, factory)
+        self.writer = ScopeWriter(self.store, self.audit, factory)
+
+    def of_app(self, app_id: str) -> list[tuple[Secret, list[SecretScope]]]:
+        rows = self.store.of_app(app_id)
+        scopes = self.store.scopes_of(row.id for row in rows)
+
+        return [(row, scopes[row.id]) for row in rows]
+
+    def get(self, app_id: str, secret_id: str) -> tuple[Secret, list[SecretScope]]:
+        row = self.store.get(app_id, secret_id)
+
+        if row is None:
+            raise NotFound("secret not found")
+
+        return row, self.store.scopes_of([row.id])[row.id]
+
+    def count(self, app_id: str) -> int:
+        return self.store.count_of_app(app_id)
+
+    def create(
+        self, organization_id: str, app_id: str, body: SecretRequest, actor: str | None
+    ) -> tuple[Secret, list[SecretScope]]:
+        connection = self.connections.default(organization_id)
+        scopes = self._checked(app_id, body.name, body.scopes, None)
+        secret = self.store.add(organization_id, app_id, body.name, actor)
+        rows = [self.store.add_scope(secret, scope) for scope in scopes]
+        self.writer.write(
+            secret,
+            rows,
+            body.value.get_secret_value(),
+            connection,
+            actor,
+            Action.CREATED,
+        )
+
+        return self.get(app_id, secret.id)
+
+    def overwrite(
+        self, app_id: str, secret_id: str, body: SecretWrite, actor: str | None
+    ) -> tuple[Secret, list[SecretScope]]:
+        """A new version everywhere the secret is applied; `scopes`, when sent, replaces where: a scope left out loses its value."""
+        secret, rows = self.get(app_id, secret_id)
+        connection = self.connections.default(secret.organization_id)
+        wanted = (
+            self._checked(app_id, secret.name, body.scopes, secret.id)
+            if body.scopes is not None
+            else [row.scope for row in rows]
+        )
+
+        for row in rows:
+            if row.scope not in wanted:
+                self.writer.erase(row, self._where(secret, row))
+                self.store.delete_scope(row)
+
+        kept = {row.scope: row for row in rows if row.scope in wanted}
+        targets = [kept.get(s) or self.store.add_scope(secret, s) for s in wanted]
+        self.store.bump(secret, actor)
+        self.writer.write(
+            secret,
+            targets,
+            body.value.get_secret_value(),
+            connection,
+            actor,
+            Action.UPDATED,
+        )
+
+        return self.get(app_id, secret.id)
+
+    def retry(
+        self,
+        app_id: str,
+        secret_id: str,
+        scope: str,
+        value: str | None,
+        actor: str | None,
+    ) -> tuple[Secret, list[SecretScope]]:
+        """Write the scope again: with `value`, that value; without, the one a scope where it was applied holds at the current version."""
+        secret, rows = self.get(app_id, secret_id)
+        target = next((row for row in rows if row.scope == scope), None)
+
+        if target is None:
+            raise NotFound(f"secret {secret.name} is not applied to scope {scope}")
+
+        if target.state == ScopeState.APPLIED and target.version == secret.version:
+            return secret, rows
+
+        connection = self.connections.default(secret.organization_id)
+        copied = value if value is not None else self._copy(secret, rows)
+        self.writer.write(secret, [target], copied, connection, actor, Action.RETRIED)
+
+        return self.get(app_id, secret.id)
+
+    def delete(self, app_id: str, secret_id: str, actor: str | None) -> None:
+        """Remove the value from every scope, then the secret; nothing is removed when the backend refuses one."""
+        secret, rows = self.get(app_id, secret_id)
+
+        for row in rows:
+            self.writer.erase(row, self._where(secret, row))
+
+        self.audit.record(secret, Action.DELETED, ScopeState.APPLIED, actor)
+        self.store.delete(secret)
+
+    def log(self, app_id: str, limit: int) -> list[SecretAccessLog]:
+        return self.audit.of_app(app_id, limit)
+
+    def _checked(
+        self, app_id: str, name: str, scopes: Iterable[str], other_than: str | None
+    ) -> list[str]:
+        wanted = sorted(set(scopes))
+        known = self.store.app_scopes(app_id)
+        unknown = [s for s in wanted if s not in known]
+
+        if unknown:
+            raise Unprocessable(
+                f"no scope {', '.join(unknown)} on this app (scopes: {', '.join(sorted(known)) or 'none'})"
+            )
+
+        taken = self.store.taken(app_id, name, wanted, other_than)
+
+        if taken:
+            raise ScopesOverlap(
+                f"another secret named {name} is already applied to {', '.join(taken)}"
+            )
+
+        return wanted
+
+    def _where(self, secret: Secret, row: SecretScope) -> SecretConnection | None:
+        if row.connection_id is None:
+            return None
+
+        return self.connections.find(secret.organization_id, row.connection_id)
+
+    def _copy(self, secret: Secret, rows: list[SecretScope]) -> str:
+        source = next(
+            (
+                row
+                for row in rows
+                if row.state == ScopeState.APPLIED and row.version == secret.version
+            ),
+            None,
+        )
+        connection = self._where(secret, source) if source is not None else None
+
+        if source is None or connection is None:
+            raise Unprocessable(
+                f"no scope holds version {secret.version} of {secret.name}: send the value to retry"
+            )
+
+        return self.writer.read(source, connection)
