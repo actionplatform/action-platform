@@ -4,12 +4,15 @@ from pydantic import BaseModel, Field
 
 from app.schemas.common import UtcDateTime
 
+MAX_DAYS = 3650
+
 
 class RuntimeTokenRequest(BaseModel):
-    """A token that reads the app's secrets in `scope`, and only there."""
+    """A token that reads the app's secrets in `scope`, and only there; with `expires_in_days` it stops working that many days from now."""
 
     scope: str = Field(min_length=1, max_length=255)
     name: str = Field(default="", max_length=255)
+    expires_in_days: int | None = Field(default=None, ge=1, le=MAX_DAYS)
 
 
 class RuntimeTokenView(BaseModel):
@@ -20,6 +23,7 @@ class RuntimeTokenView(BaseModel):
     created_by: str | None
     created_at: UtcDateTime
     last_used_at: UtcDateTime | None
+    expires_at: UtcDateTime | None
     revoked_at: UtcDateTime | None
 
 
@@ -45,3 +49,15 @@ class RuntimeSecrets(BaseModel):
     app_id: str
     scope: str
     items: list[RuntimeSecret]
+
+
+class SecretPolicyRequest(BaseModel):
+    """`runtime_token_max_days` caps every runtime token issued from now on; null lifts the cap."""
+
+    runtime_token_max_days: int | None = Field(default=None, ge=1, le=MAX_DAYS)
+
+
+class SecretPolicyView(BaseModel):
+    runtime_token_max_days: int | None
+    updated_by: str | None
+    updated_at: UtcDateTime | None

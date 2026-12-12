@@ -245,6 +245,8 @@ SPEC: dict[str, dict[str, str]] = {
         "tokens": READS,
         "issue": WRITES,
         "revoke": WRITES,
+        "policy": READS,
+        "cap": WRITES,
     },
     "logs": {"query": READS, "tail": READS},
     "metrics": {"query": READS, "delivery": READS},

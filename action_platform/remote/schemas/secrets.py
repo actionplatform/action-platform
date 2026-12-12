@@ -81,7 +81,7 @@ class SecretConnections(Open):
 
 
 class RuntimeTokenRow(Open):
-    """Reads the app's secrets in `scope` only; `prefix` names it, `revoked_at` ends it."""
+    """Reads the app's secrets in `scope` only; `prefix` names it, `revoked_at` ends it, and so does `expires_at` when set."""
 
     id: str
     name: str
@@ -90,6 +90,7 @@ class RuntimeTokenRow(Open):
     created_by: str | None = None
     created_at: UtcDateTime
     last_used_at: datetime | None = None
+    expires_at: datetime | None = None
     revoked_at: datetime | None = None
 
 
@@ -105,3 +106,11 @@ class RuntimeTokens(Open):
 
 class RuntimeTokenRevoked(Open):
     revoked: str
+
+
+class SecretPolicy(Open):
+    """The longest a runtime token issued in the organization may live; None when tokens live until revoked."""
+
+    runtime_token_max_days: int | None = None
+    updated_by: str | None = None
+    updated_at: datetime | None = None

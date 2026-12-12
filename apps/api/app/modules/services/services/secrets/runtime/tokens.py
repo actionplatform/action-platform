@@ -6,10 +6,12 @@ import hashlib
 import secrets
 
 from app.core.errors import NotFound, Unprocessable
+from app.core.shared.clock import now
 from app.modules.services.models.secrets import RuntimeToken
 from app.modules.services.repositories.secrets import RuntimeTokenStore, SecretStore
 from app.modules.services.schemas.secrets import RuntimeTokenRequest
 from app.modules.services.services.secrets.errors import RuntimeTokenInvalid
+from app.modules.services.services.secrets.runtime.policy import SecretPolicies
 from app.shared.db import DbSession
 
 TOKEN_PREFIX = "apsr_"
@@ -24,10 +26,15 @@ def new_token() -> str:
     return TOKEN_PREFIX + secrets.token_urlsafe(32)
 
 
+def _expired(row: RuntimeToken) -> bool:
+    return row.expires_at is not None and row.expires_at <= now()
+
+
 class RuntimeTokens:
     def __init__(self, db: DbSession) -> None:
         self.store = RuntimeTokenStore(db)
         self.secrets = SecretStore(db)
+        self.policies = SecretPolicies(db)
 
     def of_app(self, app_id: str) -> list[RuntimeToken]:
         return self.store.of_app(app_id)
@@ -39,7 +46,7 @@ class RuntimeTokens:
         body: RuntimeTokenRequest,
         actor: str | None,
     ) -> tuple[RuntimeToken, str]:
-        """A new token for `body.scope` and the token itself, which is never answered again."""
+        """A new token for `body.scope` and the token itself, which is never answered again; it expires when `body.expires_in_days` or the organization's maximum says."""
         known = self.secrets.app_scopes(app_id)
 
         if body.scope not in known:
@@ -47,6 +54,7 @@ class RuntimeTokens:
                 f"no scope {body.scope} on this app (scopes: {', '.join(sorted(known)) or 'none'})"
             )
 
+        expires_at = self.policies.expiry(organization_id, body.expires_in_days)
         token = new_token()
         row = self.store.add(
             organization_id,
@@ -56,6 +64,7 @@ class RuntimeTokens:
             token[:SHOWN],
             digest_of(token),
             actor,
+            expires_at,
         )
 
         return row, token
@@ -69,10 +78,10 @@ class RuntimeTokens:
         return self.store.revoke(row)
 
     def live(self, token: str) -> RuntimeToken:
-        """The unrevoked token `token` is, marked as used now."""
+        """The unrevoked, unexpired token `token` is, marked as used now."""
         row = self.store.by_digest(digest_of(token)) if token else None
 
-        if row is None or row.revoked_at is not None:
+        if row is None or row.revoked_at is not None or _expired(row):
             raise RuntimeTokenInvalid("missing, unknown or revoked runtime token")
 
         return self.store.touch(row)

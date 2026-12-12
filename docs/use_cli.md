@@ -129,8 +129,10 @@ action-platform secrets delete <id> [--yes]                              # dry r
 action-platform secrets log [--limit n]                                  # the access log
 action-platform secrets connections                                      # the organization's connections (org.manage)
 action-platform secrets tokens [--app a]                                 # runtime tokens, never the token itself
-action-platform secrets issue <scope> [--name n]                         # a read-only runtime token, printed once (secrets.manage)
+action-platform secrets issue <scope> [--name n] [--expires-in-days d]   # a read-only runtime token, printed once (secrets.manage)
 action-platform secrets revoke <id> [--yes]                              # revoke a runtime token; dry run unless --yes
+action-platform secrets policy                                           # the organization's maximum runtime token lifetime (org.manage)
+action-platform secrets cap <days>|--unlimited [--yes]                   # cap runtime token lifetime, or lift the cap; dry run unless --yes
 ```
 
 ## Git-flow

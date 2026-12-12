@@ -164,22 +164,39 @@ def tokens(app_: str | None = deploy_cmd.APP) -> None:
             if row.last_used_at
             else "never used"
         )
+        expiry = (
+            f"  expires {row.expires_at:%Y-%m-%d %H:%M}"
+            if row.expires_at and not row.revoked_at
+            else ""
+        )
         console.print(
             f"[bold]{escape(row.name)}[/bold] [dim]{escape(row.id)}[/dim] "
-            f"{escape(row.scope)} {escape(row.prefix)}...  {state}"
+            f"{escape(row.scope)} {escape(row.prefix)}...  {state}{expiry}"
         )
 
 
 def issue(
     scope: str = typer.Argument(..., help="The one scope the token reads"),
     name: str = typer.Option("", "--name", help="A label; the scope when empty"),
+    expires_in_days: int | None = typer.Option(
+        None,
+        "--expires-in-days",
+        min=1,
+        max=3650,
+        help="Stop working after this many days; never, or the organization's maximum, when left out",
+    ),
     app_: str | None = deploy_cmd.APP,
 ) -> None:
     """Issue a read-only runtime token for one scope (needs secrets.manage). The token is printed once: store it in the application's environment."""
     remote, project_id, app_id = _app(app_)
-    issued = remote.issue_runtime_token(project_id, app_id, scope, name)
+    issued = remote.issue_runtime_token(
+        project_id, app_id, scope, name, expires_in_days
+    )
+    expiry = (
+        f", expires {issued.expires_at:%Y-%m-%d %H:%M} UTC" if issued.expires_at else ""
+    )
     console.print(
-        f"runtime token {escape(issued.name)} [dim]{escape(issued.id)}[/dim] for scope {escape(issued.scope)}"
+        f"runtime token {escape(issued.name)} [dim]{escape(issued.id)}[/dim] for scope {escape(issued.scope)}{expiry}"
     )
     console.print("shown once, store it now:", style="yellow")
     typer.echo(issued.token)
@@ -205,6 +222,46 @@ def revoke(
     console.print(f"revoked {escape(token)}")
 
 
+def policy() -> None:
+    """The organization's maximum runtime token lifetime (needs org.manage)."""
+    _print_policy(Remote.from_credentials().secret_policy().runtime_token_max_days)
+
+
+def cap(
+    days: int | None = typer.Argument(
+        None,
+        min=1,
+        max=3650,
+        help="The longest a runtime token issued from now on may live, in days",
+    ),
+    unlimited: bool = typer.Option(
+        False, "--unlimited", help="Lift the cap: tokens live until revoked"
+    ),
+    yes: bool = YES,
+    dry_run: bool = DRY_RUN,
+) -> None:
+    """Cap the lifetime of the organization's runtime tokens, or lift it with --unlimited (needs org.manage). A dry run unless --yes."""
+    if (days is None) == (not unlimited):
+        raise typer.BadParameter("give a number of days or --unlimited")
+
+    if not confirmed(yes, dry_run):
+        console.print(f"would set the runtime token maximum to {_lifetime(days)}")
+        console.print("dry run: run again with --yes to change it")
+
+        return
+
+    remote = Remote.from_credentials()
+    _print_policy(remote.set_secret_policy(days).runtime_token_max_days)
+
+
+def _lifetime(days: int | None) -> str:
+    return f"{days} days" if days is not None else "unlimited"
+
+
+def _print_policy(days: int | None) -> None:
+    console.print(f"runtime token maximum lifetime: {_lifetime(days)}")
+
+
 app.command("list")(listing)
 app.command("set")(set_)
 app.command("retry")(retry)
@@ -214,3 +271,5 @@ app.command("connections")(connections)
 app.command("tokens")(tokens)
 app.command("issue")(issue)
 app.command("revoke")(revoke)
+app.command("policy")(policy)
+app.command("cap")(cap)
