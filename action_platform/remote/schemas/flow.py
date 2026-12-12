@@ -40,6 +40,7 @@ class GitflowReport(BaseModel):
     stable: str | None = None
     behind: list[MissingCommit] = []
     hooks: list[str] = []
+    checked: str | None = None
 
 
 class BackMergeView(Open):

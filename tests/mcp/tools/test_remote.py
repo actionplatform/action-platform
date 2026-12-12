@@ -1506,6 +1506,27 @@ class RemoteToolsTest(TempCase):
 
         self.assertNotIn("push_branch", [c[0] for c in self.fake.calls])
 
+    def test_branches_audit_says_it_checked_the_platform_clone(self):
+        answer = self.call("branches_audit", {"id": "a1"})
+
+        self.assertIn("platform's clone", answer["checked"])
+        self.assertIn("project", answer["checked"])
+
+    def test_branches_audit_checks_the_commits_of_a_local_checkout(self):
+        repo = repo_with_origin(self.tmp_path, files={}, message="chore: bootstrap")
+        git(repo, "checkout", "-qb", "bugfix/9-lockfile")
+        git(repo, "commit", "-q", "--allow-empty", "-m", "fix(deps): relock")
+        git(repo, "commit", "-q", "--allow-empty", "-m", "wip")
+        calls = len(self.fake.calls)
+
+        answer = self.call("branches_audit", {"id": "a1", "project": str(repo)})
+
+        self.assertEqual(answer["branch"], "bugfix/9-lockfile")
+        self.assertEqual(answer["checked_commits"], 2)
+        self.assertFalse(answer["ok"])
+        self.assertIn("local checkout", answer["checked"])
+        self.assertEqual(len(self.fake.calls), calls)
+
     def test_current_context_matches_the_checkout_to_an_app(self):
         repo = repo_with_origin(self.tmp_path)
         git(repo, "remote", "set-url", "origin", "git@github.com:Acme/Orders.git")
