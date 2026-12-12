@@ -74,6 +74,9 @@ def cut(level: str, dry_run: bool, rc: bool | None, component: str | None) -> No
     if ctx.pull_request:
         logger.info("pull request: %s", ctx.pull_request)
 
+    for warning in ctx.warnings:
+        logger.warning("%s", warning)
+
     logger.info("release done: %s", ctx.next_version)
 
 
@@ -97,5 +100,8 @@ def _remote(
 
     if answer.pull_request:
         console.print(f"pull request: {escape(answer.pull_request)}")
+
+    for warning in answer.warnings:
+        console.print(f"warning: {escape(warning)}")
 
     console.print(f"release {'planned' if dry_run else 'done'}: {answer.next}")

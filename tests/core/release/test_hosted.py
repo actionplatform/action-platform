@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from unittest import mock
+
 from action_platform.core.config import Config
 from action_platform.core.context import (
     CommitRow,
@@ -15,6 +17,7 @@ from action_platform.core.exception import BranchProtected, ProviderError, Relea
 from action_platform.core.flow.gitflow import Missing
 from action_platform.core.flow.hosted.remote import RemoteRefs
 from action_platform.core.flow.sync import BehindError
+from action_platform.core.release import landing
 from action_platform.core.release.hosted import Head, HostReleaser
 from action_platform.core.repo_view import LocalView
 from action_platform.testing.fixtures import TempCase
@@ -250,11 +253,16 @@ class HostReleaserTest(TempCase):
             raise ProviderError("403 Repository rule violations found")
 
         host.delete_branch = refuse
-        ctx = self.releaser(host).release("patch", dry_run=False)
+
+        with mock.patch.object(landing, "DROP_WAIT", 0):
+            ctx = self.releaser(host).release("patch", dry_run=False)
 
         self.assertEqual(host.tags, [("v1.2.4", "merge-sha")])
         self.assertEqual(host.releases[0]["tag"], "v1.2.4")
         self.assertEqual(ctx.next_version, "1.2.4")
+        self.assertEqual(len(ctx.warnings), 1)
+        self.assertIn("release/1.2.4", ctx.warnings[0])
+        self.assertIn("403 Repository rule violations found", ctx.warnings[0])
 
     def test_an_app_without_ci_lands_the_release_with_no_check_reported(self):
         host = Host(checks=None)

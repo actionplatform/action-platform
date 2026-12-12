@@ -227,7 +227,10 @@ class HostReleaser(Releaser):
         self._publish(ctx, plan)
 
         if landing is not None and plan.through:
-            landing.drop(plan.through)
+            left_behind = landing.drop(plan.through)
+
+            if left_behind:
+                ctx.warnings.append(left_behind)
 
         return ctx
 

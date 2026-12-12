@@ -21,6 +21,8 @@ from action_platform.runtime.logging import logger
 WAIT = 3600.0
 EVERY = 15.0
 SETTLE = 8
+DROP_ATTEMPTS = 3
+DROP_WAIT = 2.0
 
 
 def protected(branch: str) -> bool:
@@ -117,12 +119,27 @@ class Landing:
                 f"the rules of {base} require {', '.join(missing)}: the platform cannot merge the release pull request alone, and it never bypasses them"
             )
 
-    def drop(self, branch: str) -> None:
-        """Delete `branch` once the release is merged and tagged; a host that refuses leaves it there with a warning instead of failing a release that is done."""
-        try:
-            self.host.delete_branch(branch)
-        except (ActionPlatformError, subprocess.CalledProcessError, OSError) as e:
-            logger.warning("%s is merged and tagged but was not deleted: %s", branch, e)
+    def drop(self, branch: str) -> str | None:
+        """Delete `branch` once the release is merged and tagged, asking again when the host refuses; None when it is gone, otherwise why it stays, for the release to report: a release that is merged, tagged and published is not failed for it."""
+        reason = ""
+
+        for attempt in range(DROP_ATTEMPTS):
+            try:
+                self.host.delete_branch(branch)
+            except (ActionPlatformError, subprocess.CalledProcessError, OSError) as e:
+                reason = str(e)
+
+                if attempt + 1 < DROP_ATTEMPTS:
+                    self.sleep(DROP_WAIT)
+
+                continue
+
+            return None
+
+        message = f"{branch} is merged and tagged but was not deleted: {reason}"
+        logger.warning("%s", message)
+
+        return message
 
     def land(self, number: int) -> str:
         """The merge commit of pull request `number`, merged once its gates pass; CI still running, or not reported yet, is waited for."""

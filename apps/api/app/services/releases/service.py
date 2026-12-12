@@ -215,6 +215,7 @@ class ReleasesService:
             "dry_run": dry_run,
             "steps": ctx.steps,
             **({"pull_request": ctx.pull_request} if ctx.pull_request else {}),
+            **({"warnings": ctx.warnings} if ctx.warnings else {}),
         }
 
     def next_version(

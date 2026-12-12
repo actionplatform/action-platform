@@ -453,7 +453,10 @@ class Releaser:
         self.repo.attempt(["checkout", "-q", plan.base])
         self.repo.attempt(["merge", "--ff-only", "--quiet", f"origin/{plan.base}"])
         self.repo.attempt(["branch", "-D", branch])
-        landing.drop(branch)
+        left_behind = landing.drop(branch)
+
+        if left_behind:
+            ctx.warnings.append(left_behind)
 
         return ctx
 
