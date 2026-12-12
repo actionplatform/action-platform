@@ -5165,6 +5165,7 @@ export interface components {
             slug: string;
             name: string;
             package: string;
+            options?: components["schemas"]["PluginOption"][];
         };
         Branch: {
             name: string;
@@ -5575,7 +5576,7 @@ export interface components {
         };
         ConnectionRequest: {
             plugin: string;
-            name: string;
+            name?: string;
             account: string;
             region: string;
             role: string;
