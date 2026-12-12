@@ -225,6 +225,11 @@ class Deployer:
 
                 result = explained_result(ctx, explaining(ctx, partial(t.deploy, ctx)))
                 results.append(result)
+                results.extend(
+                    replace(result, stage=scope)
+                    for scope in t.covers(ctx)
+                    if scope != ctx.stage
+                )
 
                 for spec in self.config.runs_with(t.name):
                     covered.add(spec.name)
