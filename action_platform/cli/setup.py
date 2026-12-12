@@ -42,6 +42,7 @@ from action_platform.cli.commands import (
     release as release_cmd,
     releases as releases_cmd,
     scopes as scopes_cmd,
+    secrets as secrets_cmd,
     service as service_cmd,
     traces as traces_cmd,
 )
@@ -56,6 +57,7 @@ ORDER = [
     "install",
     "cloud",
     "service",
+    "secrets",
     "app",
     "context",
     "issue",
@@ -128,6 +130,7 @@ app.command("init", rich_help_panel=PROJECT)(init_cmd.run)
 app.command("install", rich_help_panel=PROJECT)(install_cmd.run)
 app.add_typer(cloud_cmd.app, name="cloud", rich_help_panel=PROJECT)
 app.add_typer(service_cmd.app, name="service", rich_help_panel=PROJECT)
+app.add_typer(secrets_cmd.app, name="secrets", rich_help_panel=PROJECT)
 app.add_typer(app_cmd.app, name="app", rich_help_panel=PROJECT)
 app.add_typer(notes_cmd.app, name="context", rich_help_panel=PROJECT)
 

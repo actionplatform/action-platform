@@ -1,0 +1,85 @@
+"""An app's secrets — registered, overwritten, retried and deleted, values sent and never read back — and the organization's secret connections."""
+
+from __future__ import annotations
+
+from action_platform.remote.resources.base import Resource, _as, _segment
+from action_platform.remote.schemas import (
+    SecretAccessLog,
+    SecretConnections,
+    SecretRow,
+    Secrets,
+)
+
+
+def _base(project_id: str, app_id: str) -> str:
+    return f"projects/{_segment(project_id)}/apps/{_segment(app_id)}/services/secrets"
+
+
+class SecretsAPI(Resource):
+    def secrets(self, project_id: str, app_id: str) -> Secrets:
+        return _as(Secrets, self._call("GET", _base(project_id, app_id)))
+
+    def create_secret(
+        self, project_id: str, app_id: str, name: str, value: str, scopes: list[str]
+    ) -> SecretRow:
+        return _as(
+            SecretRow,
+            self._call(
+                "POST",
+                _base(project_id, app_id),
+                {"name": name, "value": value, "scopes": scopes},
+            ),
+        )
+
+    def overwrite_secret(
+        self,
+        project_id: str,
+        app_id: str,
+        secret_id: str,
+        value: str,
+        scopes: list[str] | None = None,
+    ) -> SecretRow:
+        return _as(
+            SecretRow,
+            self._call(
+                "PUT",
+                f"{_base(project_id, app_id)}/{_segment(secret_id)}",
+                {"value": value, "scopes": scopes},
+            ),
+        )
+
+    def retry_secret(
+        self,
+        project_id: str,
+        app_id: str,
+        secret_id: str,
+        scope: str,
+        value: str | None = None,
+    ) -> SecretRow:
+        return _as(
+            SecretRow,
+            self._call(
+                "POST",
+                f"{_base(project_id, app_id)}/{_segment(secret_id)}/scopes/{_segment(scope)}/retry",
+                {"value": value},
+            ),
+        )
+
+    def delete_secret(self, project_id: str, app_id: str, secret_id: str) -> None:
+        self._call("DELETE", f"{_base(project_id, app_id)}/{_segment(secret_id)}")
+
+    def secrets_access_log(
+        self, project_id: str, app_id: str, limit: int = 100
+    ) -> SecretAccessLog:
+        return _as(
+            SecretAccessLog,
+            self._call(
+                "GET", f"{_base(project_id, app_id)}/access-log", None, limit=limit
+            ),
+        )
+
+    def secret_connections(self, organization: str | None = None) -> SecretConnections:
+        return _as(
+            SecretConnections,
+            self._call("GET", "services/secrets/connections", None, organization),
+        )

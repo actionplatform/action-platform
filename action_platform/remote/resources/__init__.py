@@ -25,6 +25,7 @@ from action_platform.remote.resources.notes import ContextAPI
 from action_platform.remote.resources.observe import ObserveAPI
 from action_platform.remote.resources.protection import ProtectionAPI
 from action_platform.remote.resources.release_notes import ReleaseNotesAPI
+from action_platform.remote.resources.secrets import SecretsAPI
 from action_platform.remote.resources.security import SecurityAPI
 
 __all__ = [
@@ -53,5 +54,6 @@ __all__ = [
     "ProtectionAPI",
     "ReleaseNotesAPI",
     "Resource",
+    "SecretsAPI",
     "SecurityAPI",
 ]
