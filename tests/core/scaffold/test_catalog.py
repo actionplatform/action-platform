@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+from unittest import mock
 
 from action_platform.core.exception import TemplateError
+from action_platform.core.scaffold import catalog
 from action_platform.core.scaffold.catalog import Matrix, plain_matrix
 from action_platform.core.scaffold.language import detect_language
-from action_platform.core.scaffold.sources import TemplateSource
+from action_platform.core.scaffold.sources import LocalTemplateStore, TemplateSource
+from action_platform.runtime.options import TemplatesConfig
 from tests.support import TempCase
 
 INDEX = json.dumps(
@@ -399,3 +402,49 @@ class PlainRepositoryTest(TempCase):
         )
         self.assertEqual(matrix.resolve("web", None, "starter").type, "web")
         self.assertEqual(matrix.resolve("library", "python", "starter").type, "library")
+
+
+class OfficialIndexTest(TempCase):
+    def test_a_checkout_without_index_names_the_source_ref_and_url(self):
+        config = TemplatesConfig.from_env({"ACTION_PLATFORM_TEMPLATES_REF": "v1"})
+
+        with (
+            mock.patch.object(
+                catalog, "LocalTemplateStore", return_value=LocalTemplateStore(config)
+            ),
+            self.assertRaises(TemplateError) as caught,
+        ):
+            catalog.official_matrix(self.tmp_path)
+
+        message = str(caught.exception)
+
+        self.assertIn("https://github.com/actionplatform/templates.git", message)
+        self.assertIn("ref 'v1'", message)
+        self.assertIn(
+            "https://raw.githubusercontent.com/actionplatform/templates/v1/index.json",
+            message,
+        )
+        self.assertIn("ACTION_PLATFORM_TEMPLATES_REF", message)
+        self.assertIn("update the action-platform plugin", message)
+
+    def test_a_templates_directory_without_index_names_the_variable(self):
+        config = TemplatesConfig.from_env(
+            {"ACTION_PLATFORM_TEMPLATES": str(self.tmp_path)}
+        )
+
+        with (
+            mock.patch.object(
+                catalog, "LocalTemplateStore", return_value=LocalTemplateStore(config)
+            ),
+            self.assertRaises(TemplateError) as caught,
+        ):
+            catalog.official_matrix(self.tmp_path)
+
+        self.assertIn(
+            f"ACTION_PLATFORM_TEMPLATES={self.tmp_path}", str(caught.exception)
+        )
+
+    def test_a_checkout_with_an_index_reads_it(self):
+        (self.tmp_path / "index.json").write_text(INDEX, encoding="utf-8")
+
+        self.assertTrue(catalog.official_matrix(self.tmp_path).leaves)
