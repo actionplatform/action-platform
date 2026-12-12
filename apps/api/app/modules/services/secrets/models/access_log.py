@@ -1,4 +1,4 @@
-"""Every write to a secret: who, which secret and scope, what they did and how it ended. Reads join it with the runtime."""
+"""Every write to a secret and every runtime read: who, which secret and scope, what they did and how it ended."""
 
 from datetime import datetime
 
@@ -10,7 +10,7 @@ from app.shared.db import KEY, SHORT, Base, now
 
 
 class SecretAccessLog(Base):
-    """`action` is `created`, `updated`, `retried` or `deleted`; `outcome` is `applied` or `failed`; `scope` is empty for an action on the whole secret."""
+    """`action` is `created`, `updated`, `retried`, `deleted` or `read`; `outcome` is `applied` or `failed`; `scope` is empty for an action on the whole secret."""
 
     __tablename__ = "secret_access_log"
     __table_args__ = (
