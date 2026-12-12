@@ -61,7 +61,7 @@ def run(
     push: bool = typer.Option(
         True,
         "--push/--no-push",
-        help="Create the remote repo via [source_host] and push (default: on)",
+        help="Create the remote repo via [source_host] and push; an existing empty GitHub repo is adopted (default: on)",
     ),
     public: bool = typer.Option(
         False,

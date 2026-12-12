@@ -70,6 +70,8 @@ action-platform init                              # interactive: type → stack 
 action-platform init web go gin --ci gitlab       # direct
 action-platform init web python --cloud docker    # project + deploy overlay
 action-platform init ... --no-push                # keep it local
+action-platform init library python poetry -n x --owner acme --host github --push
+                                                  # acme/x already on GitHub with no commits: adopted and filled by the first push; with commits: refused (use install)
 action-platform init ... --owner acme --author "Acme Inc" --license mit --host gitlab --public
 action-platform init --list                       # the templates matrix
 action-platform init --source URL[@ref] ...       # templates from another repository (also cloud set, service add)

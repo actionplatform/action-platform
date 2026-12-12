@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import io
+import subprocess
 import unittest
 import urllib.error
 from unittest import mock
@@ -378,12 +379,6 @@ class CreateRepositoryTest(unittest.TestCase):
     def test_a_repository_that_already_exists_is_refused(self):
         cases = (
             (
-                SourceGithub(repo="acme/x", token="ghp"),
-                [{"login": "acme"}],
-                "→ 422: name already exists on this account",
-                "GitHub",
-            ),
-            (
                 SourceGitlab(repo="acme/x", token="glp"),
                 [{"username": "acme"}],
                 "→ 400: has already been taken",
@@ -414,3 +409,63 @@ class CreateRepositoryTest(unittest.TestCase):
                     host.create_repository("acme/x")
 
                 self.assertIn(f"acme/x already exists on {name}", str(caught.exception))
+
+
+class AdoptEmptyGithubRepositoryTest(unittest.TestCase):
+    def answers(self, branches):
+        replies = iter(
+            [
+                {"login": "acme"},
+                ProviderError("→ 422: name already exists on this account"),
+                branches,
+            ]
+        )
+
+        def answer(*args, **kwargs):
+            reply = next(replies)
+
+            if isinstance(reply, Exception):
+                raise reply
+
+            return reply
+
+        return answer
+
+    def test_an_existing_empty_repository_is_adopted(self):
+        host = SourceGithub(repo="acme/x", token="ghp")
+
+        with mock.patch.object(rest, "call", side_effect=self.answers([])) as call:
+            url = host.create_repository("acme/x")
+
+        self.assertEqual(url, "https://github.com/acme/x.git")
+        self.assertIn("/repos/acme/x/branches", call.call_args[0][1])
+
+    def test_an_existing_repository_with_commits_is_refused(self):
+        host = SourceGithub(repo="acme/x", token="ghp")
+
+        with (
+            mock.patch.object(
+                rest, "call", side_effect=self.answers([{"name": "main"}])
+            ),
+            self.assertRaises(ProviderError) as caught,
+        ):
+            host.create_repository("acme/x")
+
+        self.assertIn(
+            "acme/x already exists on GitHub and has commits", str(caught.exception)
+        )
+        self.assertIn("projects_install", str(caught.exception))
+
+    def test_gh_adopts_an_existing_empty_repository(self):
+        host = SourceGithub(repo="acme/x")
+        refused = subprocess.CompletedProcess(
+            [], 1, "", "GraphQL: Name already exists on this account (createRepository)"
+        )
+
+        with (
+            mock.patch.object(subprocess, "run", return_value=refused),
+            mock.patch.object(host, "is_empty", return_value=True),
+        ):
+            url = host.create_repository("acme/x")
+
+        self.assertEqual(url, "https://github.com/acme/x.git")

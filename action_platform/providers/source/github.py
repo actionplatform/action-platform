@@ -243,9 +243,7 @@ class SourceGithub(SourceHost):
                 if "already exists" not in str(e):
                     raise
 
-                raise ProviderError(
-                    f"{repo} already exists on GitHub: generate the app under another name or owner, or add the existing repository instead"
-                ) from e
+                return self._adopt_empty(repo, e)
 
             return f"{self.web}/{repo}.git"
 
@@ -268,9 +266,29 @@ class SourceGithub(SourceHost):
         )
 
         if result.returncode != 0:
-            raise ProviderError(f"gh repo create failed: {result.stderr.strip()}")
+            failure = ProviderError(f"gh repo create failed: {result.stderr.strip()}")
+
+            if "already exists" not in result.stderr:
+                raise failure
+
+            return self._adopt_empty(repo, failure)
 
         return f"https://github.com/{repo}.git"
+
+    def is_empty(self, repo: str) -> bool:
+        """True when `repo` has no branch, that is no commit yet."""
+        return not self._rest("GET", f"/repos/{repo}/branches?per_page=1")
+
+    def _adopt_empty(self, repo: str, cause: ProviderError) -> str:
+        """The clone URL of an existing repository with no commits, which the first push fills; a repository with commits is refused."""
+        if not self.is_empty(repo):
+            raise ProviderError(
+                f"{repo} already exists on GitHub and has commits: generate the app under another name "
+                "or owner, or bring the existing repository in with `action-platform install` "
+                "(MCP projects_install) instead"
+            ) from cause
+
+        return f"{self.web}/{repo}.git"
 
     def delete_repository(self, repo: str) -> None:
         try:
