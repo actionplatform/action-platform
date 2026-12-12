@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.81.0 — 2026-12-12
+
+### Refactoring
+- **web:** remove Notifications and Observability from Connect, rename CI to Pipelines (#1943) (#1944)
+
 ## v0.80.0 — 2026-12-12
 
 ### Features
