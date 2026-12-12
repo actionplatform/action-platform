@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.84.0 — 2026-12-12
+
+### Features
+- **secrets:** service model, backend plugin interface, connections and management API (#1942) (#1955)
+
+### Refactoring
+- **web:** remove Notifications and Observability from Connect, rename CI to Pipelines (#1943) (#1944)
+
+### Chores
+- **web:** remove orphaned Sentry connect UI and stale Connect docs (#1950) (#1951)
+
 ## v0.83.1 — 2026-12-12
 
 ### Features
