@@ -1,4 +1,4 @@
-"""The organization's audit trail: invitations, imports, members added, given another role, leaving or removed, team changes, the default branch protection, approved requests run and hub versions published, yanked or installed, each with who did it."""
+"""The organization's audit trail: invitations, imports, members added, given another role, leaving or removed, team changes, the default branch protection, approved requests run and hub versions published, yanked or installed, and runtime tokens read from a new address, each with who did it."""
 
 from __future__ import annotations
 
@@ -30,6 +30,7 @@ class AuditKind(StrEnum):
     HUB_PUBLISHED = "hub.published"
     HUB_YANKED = "hub.yanked"
     HUB_INSTALLED = "hub.installed"
+    RUNTIME_TOKEN_NEW_ADDRESS = "runtime_token.new_address"
 
 
 class AuditTrail:

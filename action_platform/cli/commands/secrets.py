@@ -160,7 +160,7 @@ def tokens(app_: str | None = deploy_cmd.APP) -> None:
         state = (
             f"revoked {row.revoked_at:%Y-%m-%d %H:%M}"
             if row.revoked_at
-            else f"last used {row.last_used_at:%Y-%m-%d %H:%M}"
+            else f"last used {row.last_used_at:%Y-%m-%d %H:%M} from {escape(row.last_address or 'unknown')}"
             if row.last_used_at
             else "never used"
         )

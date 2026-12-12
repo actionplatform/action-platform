@@ -35,6 +35,7 @@ class RuntimeToken(Base):
         DateTime, nullable=False, default=now, server_default=func.now()
     )
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    last_address: Mapped[str | None] = mapped_column(String(64))
     expires_at: Mapped[datetime | None] = mapped_column(DateTime)
     allowed_cidrs: Mapped[str] = mapped_column(
         Text, nullable=False, default="", server_default=""

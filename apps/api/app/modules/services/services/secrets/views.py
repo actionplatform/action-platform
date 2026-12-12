@@ -102,6 +102,7 @@ def token_view(row: RuntimeToken) -> RuntimeTokenView:
         created_by=row.created_by,
         created_at=row.created_at,
         last_used_at=row.last_used_at,
+        last_address=row.last_address,
         expires_at=row.expires_at,
         allowed_cidrs=listed(row.allowed_cidrs),
         revoked_at=row.revoked_at,

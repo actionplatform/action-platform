@@ -5,6 +5,7 @@ from app.modules.services.repositories.secrets.catalog import SecretStore
 from app.modules.services.repositories.secrets.connections import ConnectionStore
 from app.modules.services.repositories.secrets.policy import PolicyStore
 from app.modules.services.repositories.secrets.runtime_tokens import RuntimeTokenStore
+from app.modules.services.repositories.secrets.token_addresses import TokenAddressStore
 
 __all__ = [
     "AccessLogStore",
@@ -12,4 +13,5 @@ __all__ = [
     "PolicyStore",
     "RuntimeTokenStore",
     "SecretStore",
+    "TokenAddressStore",
 ]

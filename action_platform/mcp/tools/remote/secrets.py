@@ -106,7 +106,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(mcp, operation("secrets", "tokens"), annotations=READ_ONLY)
     def secrets_tokens(app: AppId) -> schemas.RuntimeTokens:
-        """The app's runtime tokens, newest first: name, scope, prefix, when last used, when it expires, the networks it is read from and when revoked. Never the token itself."""
+        """The app's runtime tokens, newest first: name, scope, prefix, when and from which address last used (a token read from an unexpected address may have leaked: revoke it), when it expires, the networks it is read from and when revoked. Never the token itself."""
         return remote.runtime_tokens(*placed(app))
 
     @tool(mcp, operation("secrets", "issue"), annotations=DESTRUCTIVE)

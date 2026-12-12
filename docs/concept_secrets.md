@@ -63,7 +63,17 @@ The application sends the token as `Authorization: Bearer apsr_...`:
 | `GET /api/v1/runtime/secrets` | `{app_id, scope, items: [{name, version, value}]}`: every secret applied to the token's scope |
 | `GET /api/v1/runtime/secrets/{name}` | the same shape with that one secret; `404` when it is not applied to the scope |
 
-The platform resolves the app and the scope from the token and reads each value through the backend of the connection that holds it. A missing, unknown or revoked token answers `401` (code `secrets_runtime_token`); the secrets service disabled on the app `409`; a value the backend does not answer `502` (code `secrets_backend`) with the reason, never the value; more than 120 reads a minute with one token, counted across every API worker and replica, `429` (code `secrets_rate_limited`). Answers carry `Cache-Control: no-store`. Every read is logged and marks the token used.
+The platform resolves the app and the scope from the token and reads each value through the backend of the connection that holds it. A missing, unknown or revoked token answers `401` (code `secrets_runtime_token`); the secrets service disabled on the app `409`; a value the backend does not answer `502` (code `secrets_backend`) with the reason, never the value; more than 120 reads a minute with one token, counted across every API worker and replica, `429` (code `secrets_rate_limited`). Answers carry `Cache-Control: no-store`. Every read is logged and marks the token used, with the address it came from (`last_used_at` and `last_address` in the token list).
+
+## Runtime token threat model
+
+A runtime token sits in the environment of the workload that reads with it. Anyone who can read that environment (a shell on the host, a process dump, a log that prints the environment, a CI job with access to the deploy variables) can read every secret of the token's app and scope, for as long as the token lives. The platform cannot tell that reader from the application.
+
+- **Contain it.** Issue one token per app and scope, and one per workload when several run there, so a leak exposes one scope and revoking it stops one workload. Give it an expiry (`expires_in_days`, or the organization's cap) and limit it to the workload's networks (`allowed_cidrs`).
+- **Notice it.** The token list shows `last_used_at` and `last_address`. Every address a token is read from for the first time lands in the organization's audit trail as `runtime_token.new_address` (`GET /api/v1/audit-events`), with the token's prefix in the subject and `token_id`, `app_id`, `scope`, `address` and `first_use` in the payload: an alert on that kind with `first_use` false flags a token read from somewhere new. A read refused by `allowed_cidrs` lands in the app's access log as `refused`.
+- **Respond.** Revoke the token (`DELETE .../runtime-tokens/{id}`, `action-platform secrets revoke`, `secrets_revoke`): the next read answers `401`. Issue a new one and put it in the workload's environment; rotating the secrets the token could read is the safe assumption after a leak.
+
+The platform never caches a value it read: every runtime answer carries `Cache-Control: no-store`, and each read asks the backend again. No access log line, audit event or error answer holds a value; they name the secret, the scope, the token's prefix and the address.
 
 ## SDKs
 
@@ -109,7 +119,7 @@ action-platform secrets issue prod --name web               # prints the runtime
 action-platform secrets issue prod --expires-in-days 30     # stops working in 30 days
 action-platform secrets issue prod --allow 10.0.0.0/8       # read only from that network
 action-platform secrets cap 90 --yes                        # no runtime token lives longer than 90 days
-action-platform secrets tokens
+action-platform secrets tokens                              # last use and the address it came from
 action-platform secrets revoke <id> --yes
 ```
 
