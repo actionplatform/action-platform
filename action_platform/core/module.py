@@ -18,6 +18,17 @@ def load_providers(group: str) -> dict[str, type]:
     }
 
 
+def provider_packages(group: str) -> dict[str, str]:
+    """The distribution that ships each entry point of `group`, minus those the user disabled."""
+    off = extensions.current().disabled_packages()
+    found = {
+        ep.name: getattr(getattr(ep, "dist", None), "name", "") or ""
+        for ep in entry_points(group=group)
+    }
+
+    return {name: package for name, package in found.items() if package not in off}
+
+
 def load_source_hosts() -> dict[str, type]:
     return load_providers("action_platform.source_host")
 
@@ -40,3 +51,7 @@ def load_changelog_renderers() -> dict[str, type]:
 
 def load_ai_providers() -> dict[str, type]:
     return load_providers("action_platform.ai_provider")
+
+
+def load_secret_backends() -> dict[str, type]:
+    return load_providers("action_platform.secret_backend")
