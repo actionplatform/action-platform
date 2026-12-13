@@ -87,7 +87,7 @@ class PluginsApiTest(GateCase):
         )
 
     def test_catalog_lists_the_bundled_plugins_and_the_ones_that_failed_to_load(self):
-        loaded = registry.Loaded(Lambda(), "apx-aws-lambda", "0.1.0")
+        loaded = registry.Loaded(Lambda(), "apx-aws", "0.1.0")
 
         with mock.patch.object(
             registry.Plugins, "find", staticmethod(lambda known=None: [loaded])
@@ -149,7 +149,7 @@ class PluginsApiTest(GateCase):
             },
         )
         found = [
-            registry.Loaded(Lambda(), "apx-aws-lambda", "1.3.1"),
+            registry.Loaded(Lambda(), "apx-aws", "1.3.1"),
             registry.Loaded(Vault(), "apx-vault", "0.1.0"),
         ]
 
@@ -169,7 +169,7 @@ class PluginsApiTest(GateCase):
         self.assertFalse(rows["vault"]["update_available"])
 
     def test_catalog_works_without_the_index(self):
-        found = [registry.Loaded(Lambda(), "apx-aws-lambda", "1.3.1")]
+        found = [registry.Loaded(Lambda(), "apx-aws", "1.3.1")]
 
         with mock.patch.object(
             registry.Plugins, "find", staticmethod(lambda known=None: found)

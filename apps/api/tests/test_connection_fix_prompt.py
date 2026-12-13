@@ -96,7 +96,7 @@ class ConnectionFixPromptTest(GateCase, ToolsExist):
         registry.reset()
         self.addCleanup(registry.reset)
         found = [
-            registry.Loaded(Lambda(), "apx-aws-lambda", "1.6.0"),
+            registry.Loaded(Lambda(), "apx-aws", "1.6.0"),
             registry.Loaded(Dokploy(), "apx-dokploy", "1.0.0"),
             registry.Loaded(Plain(), "apx-plain", "0.1.0"),
         ]

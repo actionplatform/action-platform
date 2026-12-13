@@ -20,6 +20,21 @@ def behind(locked, published):
     ]
 
 
+def newest(plugins):
+    found = {}
+
+    for plugin in plugins:
+        name, latest = plugin.get("pypi"), plugin.get("latest") or ""
+
+        if not name:
+            continue
+
+        if name not in found or parts(latest) > parts(found[name]):
+            found[name] = latest
+
+    return found
+
+
 def main(lock="apps/api/poetry.lock"):
     with open(lock, "rb") as f:
         packages = tomllib.load(f)["package"]
@@ -29,8 +44,7 @@ def main(lock="apps/api/poetry.lock"):
     with urllib.request.urlopen(INDEX, timeout=20) as r:
         plugins = json.load(r)["plugins"]
 
-    published = {p["pypi"]: p["latest"] for p in plugins if p.get("pypi")}
-    late = behind(locked, published)
+    late = behind(locked, newest(plugins))
 
     for line in late:
         print(f"::error::{line}")

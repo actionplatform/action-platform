@@ -13,7 +13,7 @@ SPEC.loader.exec_module(script)
 EXPORT = (
     "alembic==1.18.0 ; python_version >= '3.12' \\\n"
     "    --hash=sha256:aaa\n"
-    "apx-aws-amplify==1.4.0 ; python_version >= '3.12' \\\n"
+    "apx-aws==1.0.0 ; python_version >= '3.12' \\\n"
     "    --hash=sha256:bbb \\\n"
     "    --hash=sha256:ccc\n"
     "apx-dokploy==0.8.0 ; python_version >= '3.12' \\\n"
@@ -29,7 +29,7 @@ class PluginRequirementsTest(unittest.TestCase):
 
         self.assertIn("apx-dokploy==0.8.0", kept)
         self.assertIn("--hash=sha256:ddd", kept)
-        self.assertNotIn("apx-aws-amplify", kept)
+        self.assertNotIn("apx-aws", kept)
         self.assertNotIn("--hash=sha256:bbb", kept)
         self.assertNotIn("--hash=sha256:ccc", kept)
         self.assertIn("alembic==1.18.0", kept)
