@@ -129,9 +129,9 @@ Scopes in use: `api`, `web`, `cli`, `mcp`, `core`, `templates`, `deploy`, `ci`. 
 
 Same as the commit format: `fix(api): …`, `feat(web): …`. The description lists what changed and how it was tested.
 
-### AI usage disclosure
+### No AI references
 
-If AI tools were used at any stage, say so in the pull request description. AI is allowed; you must understand every change, verify it, and make sure it follows the project's patterns. Pull requests that look generated without understanding will be closed.
+Never mention AI or AI tools in commit messages, pull request or issue text, code, comments, documentation, templates or skills: no Claude, Claude Code, Codex, Gemini, ChatGPT, Copilot, no `Co-Authored-By` trailer for an AI, no "Generated with", no "AI-assisted" badge. `action-platform gitflow audit`, the git hooks, the `gitflow` check and merging a pull request fail on a commit message that breaks this rule, and opening a pull request refuses a title or body that does.
 
 ### Test before submitting
 

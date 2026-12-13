@@ -87,12 +87,15 @@ def pre_commit(repo: Repository) -> list[str]:
 def commit_msg(repo: Repository, message_file: str | Path) -> list[str]:
     source = Path(message_file)
     subject = ""
+    text = ""
 
     if source.is_file():
         lines = source.read_text(encoding="utf-8", errors="replace").splitlines()
+        lines = [line for line in lines if not line.startswith("#")]
+        text = "\n".join(lines)
         subject = lines[0] if lines else ""
 
-    problems = [gitflow.check_commit(subject)]
+    problems = [gitflow.check_commit(text or subject)]
 
     if repo.ref_exists("HEAD"):
         problems.append(gitflow.check_protected(repo.branch, subject))

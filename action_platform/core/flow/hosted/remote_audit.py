@@ -40,7 +40,7 @@ def audit(
     report.checked_commits = len(commits)
 
     for commit in commits:
-        problem = rules.check_commit(commit.subject)
+        problem = rules.check_commit(commit.message or commit.subject)
 
         if problem:
             report.problems.append(problem)

@@ -138,6 +138,10 @@ bugfix = "rebase"
 
 The merge is pinned to the head commit its gates checked: a push in between makes the code host refuse it. GitHub and GitLab merge (GitLab takes `merge` or `squash`; it rebases with the project's own merge method); on Bitbucket the platform refuses and the pull request is merged on the code host.
 
+## No AI references
+
+Commit messages and pull request text never mention AI or AI tools: no Claude, Claude Code, Codex, Gemini, ChatGPT, Copilot, no `Co-Authored-By` trailer for an AI, no "Generated with", no "AI-assisted" badge. The commit-msg hook, `action-platform gitflow audit` (on every commit body between the branch and its base), the hosted `gitflow` check and the merge gate fail with `commit message mentions AI or an AI tool`; opening a pull request refuses a title or body that does. `branches_rules` lists the rule.
+
 ## Kinds
 
 `feature bugfix hotfix release support chore docs refactor test ci perf` — branch names are `<kind>/<code>[-slug]`; `<code>` is the issue or ticket (`42`, `PROJ-7`, `0.3.2` for a release). On the hosted platform, `create_issue` (remote MCP) and `action-platform issue "title"` open the issue on the app's GitHub or GitLab repository and answer its number; the platform records it, with who asked, among the app's jobs.
