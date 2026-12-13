@@ -1,5 +1,33 @@
 # Changelog
 
+## v0.88.0 — 2026-12-13
+
+### Breaking Changes
+- **secrets:** remove the built-in AWS SSM backend (#2052) (#2053)
+
+### Features
+- **secrets:** connect AWS SSM Parameter Store with one click, like AWS Lambda (#2017) (#2019)
+- **ci:** select the tests a pull request can affect (#2024) (#2035)
+
+### Bug Fixes
+- **protection:** never let the code host delete main, master or develop on merge (#2050) (#2051)
+- **api:** join the live job when enqueue loses the dedupe race (#2042) (#2043)
+- **api:** free a Database once its app is gone (#2027) (#2029)
+
+### Performance
+- **api:** reuse a prebuilt app registration in tests (#2026) (#2034)
+- **api:** hash test passwords with a cheap scrypt cost (#2025) (#2032)
+
+### Docs
+- reword the README so it does not read like an internal developer platform (#2040) (#2041)
+- simplify the README (#2036) (#2037)
+
+### Tests
+- **api:** build FastAPI route state once per test process (#2023) (#2033)
+
+### CI
+- balance test shards by recorded duration (#2028) (#2030)
+
 ## v0.87.1 — 2026-12-12
 
 ### Bug Fixes
