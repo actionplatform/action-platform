@@ -35,7 +35,7 @@ class OrganizationImport:
 
     @property
     def added(self) -> list[tuple[str, str]]:
-        """`(app_id, registry_id)` of every app the import created."""
+        """`(app_id, registry_id)` of every app the import created and left active."""
         return self.ctx.added
 
     def preview(self, creds: Credentials, login: str) -> dict[str, Any]:
