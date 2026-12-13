@@ -7,8 +7,8 @@ import { publicOrigin } from "@/lib/origin";
 
 export const dynamic = "force-dynamic";
 
-export default async function ServicesPage({ params, searchParams }: { params: Promise<{ project: string; app: string }>; searchParams: Promise<{ tab?: string | string[] }> }) {
-  const [{ project, app }, { tab }] = await Promise.all([params, searchParams]);
+export default async function ServicesPage({ params, searchParams }: { params: Promise<{ project: string; app: string }>; searchParams: Promise<{ tab?: string | string[]; saved?: string; v?: string }> }) {
+  const [{ project, app }, { tab, saved, v }] = await Promise.all([params, searchParams]);
   const loaded = await loadApp(project, app);
 
   if (!loaded.ok) return null;
@@ -23,7 +23,8 @@ export default async function ServicesPage({ params, searchParams }: { params: P
     ...(canManage ? [{ id: "log", label: "Access log" }] : []),
   ];
   const active = pickTab(tabs, tab);
-  const shared = { projectId: view.projectId, appId: view.appId, scopes: data.scopes, canManage };
+  const shared = { projectId: view.projectId, appId: view.appId, canManage };
+  const notice = saved ? `${saved} saved${v ? ` as v${v}` : ""}.` : null;
 
   return (
     <>
@@ -31,8 +32,8 @@ export default async function ServicesPage({ params, searchParams }: { params: P
       {secretsOn && (
         <>
           <PageTabs label="Secrets" tabs={tabs} active={active} />
-          {active === "secrets" && <SecretsTable {...shared} secrets={data.secrets} />}
-          {active === "tokens" && <TokensTable {...shared} tokens={data.tokens} apiUrl={publicOrigin(await headers())} />}
+          {active === "secrets" && <SecretsTable {...shared} secrets={data.secrets} saved={notice} />}
+          {active === "tokens" && <TokensTable {...shared} scopes={data.scopes} tokens={data.tokens} apiUrl={publicOrigin(await headers())} />}
           {active === "log" && <AccessLogTable rows={data.log} />}
         </>
       )}

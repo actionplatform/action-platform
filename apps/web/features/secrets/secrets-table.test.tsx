@@ -1,17 +1,16 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SecretRow } from "@/lib/v1";
 import { SecretsTable } from "./secrets-table";
 
-const writeSecret = vi.fn();
 const retrySecret = vi.fn();
 const removeSecret = vi.fn();
 vi.mock("./actions", () => ({
-  writeSecret: (...args: unknown[]) => writeSecret(...args),
   retrySecret: (...args: unknown[]) => retrySecret(...args),
   removeSecret: (...args: unknown[]) => removeSecret(...args),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+const nav = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => nav, usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 
 const row: SecretRow = {
   id: "s1",
@@ -34,29 +33,36 @@ describe("SecretsTable", () => {
   });
 
   it("lists names and per-scope state, never a value", () => {
-    render(<SecretsTable projectId="p1" appId="a1" secrets={[row]} scopes={["dev", "prod"]} canManage />);
+    render(<SecretsTable projectId="p1" appId="a1" secrets={[row]} canManage />);
 
     expect(screen.getAllByText("DATABASE_URL").length).toBeGreaterThan(0);
     expect(screen.getAllByText("prod · failed").length).toBeGreaterThan(0);
     expect(screen.queryByRole("columnheader", { name: /value/i })).toBeNull();
   });
 
-  it("creates a secret with its value and scopes through the action", async () => {
-    writeSecret.mockResolvedValue({ ok: true, data: { ...row, id: "s2", name: "API_KEY", version: 1, scopes: [row.scopes[0]] } });
-    render(<SecretsTable projectId="p1" appId="a1" secrets={[]} scopes={["dev", "prod"]} canManage />);
+  it("links New secret to its own page", () => {
+    render(<SecretsTable projectId="p1" appId="a1" secrets={[]} canManage />);
 
-    fireEvent.click(screen.getByRole("button", { name: /new secret/i }));
-    fireEvent.change(screen.getByLabelText(/^Name/), { target: { value: "API_KEY" } });
-    fireEvent.change(screen.getByLabelText(/^Value/), { target: { value: "s3cr3t" } });
-    fireEvent.click(screen.getByLabelText("dev"));
-    fireEvent.click(screen.getByRole("button", { name: "Create secret" }));
+    expect(screen.getByRole("link", { name: /new secret/i })).toHaveAttribute("href", "/projects/p1/apps/a1/services/secrets/new");
+  });
 
-    await waitFor(() => expect(writeSecret).toHaveBeenCalledWith("p1", "a1", { id: null, name: "API_KEY", value: "s3cr3t", scopes: ["dev"] }));
-    expect(await screen.findByText("API_KEY saved as v1.")).toBeInTheDocument();
+  it("goes to the update page from the row menu", () => {
+    render(<SecretsTable projectId="p1" appId="a1" secrets={[row]} canManage />);
+
+    fireEvent.click(screen.getAllByRole("button", { name: /actions for DATABASE_URL/i })[0]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Update value" }));
+
+    expect(nav.push).toHaveBeenCalledWith("/projects/p1/apps/a1/services/secrets/s1");
+  });
+
+  it("shows the saved notice it is given", () => {
+    render(<SecretsTable projectId="p1" appId="a1" secrets={[row]} canManage saved="API_KEY saved as v1." />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("API_KEY saved as v1.");
   });
 
   it("a reader without secrets.manage gets no buttons", () => {
-    render(<SecretsTable projectId="p1" appId="a1" secrets={[row]} scopes={["dev"]} canManage={false} />);
+    render(<SecretsTable projectId="p1" appId="a1" secrets={[row]} canManage={false} />);
 
     expect(screen.queryByRole("button", { name: /new secret/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /actions for/i })).toBeNull();
