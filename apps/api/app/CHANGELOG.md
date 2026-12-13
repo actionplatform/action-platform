@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.106.0 — 2026-12-13
+
+### Features
+- **api:** file plugins under Connect by entry-point slug (#2055) (#2059)
+
+### Bug Fixes
+- **protection:** never let the code host delete main, master or develop on merge (#2050) (#2051)
+
 ## v0.105.1 — 2026-12-13
 
 ### Bug Fixes
