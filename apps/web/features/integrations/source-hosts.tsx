@@ -18,6 +18,7 @@ import type { HostAccess, Owner } from "@/lib/host-access";
 import { HOST_KINDS, type HostKind, type SourceHost } from "@/lib/source-host-kinds";
 import { cn } from "@/lib/utils";
 import { changeHostOwner, createHost, deleteHost, rotateHostToken } from "./actions";
+import { Account, ConfigureLink, StatusBadge } from "./installation";
 import { WebhookDialog } from "./webhook-dialog";
 
 const BRANDS = { github: siGithub, gitlab: siGitlab, bitbucket: siBitbucket } as const;
@@ -245,23 +246,26 @@ function HostDetails({ host, access, canManage, mobile = false }: { host: Source
                 </div>
               )}
               {access.installations.length > 0 && !mobile && (
-                <Table className="text-[13px]" columns={[{ width: 24 }, { width: 38 }, { width: 14, hideBelow: "lg" }, { width: 12, hideBelow: "lg" }, { width: 12 }]}>
-                  <thead><tr><Th>Account</Th><Th>Repositories</Th><Th hideBelow="lg">Administration</Th><Th hideBelow="lg">Contents</Th><Th align="center">Can create</Th></tr></thead>
+                <Table className="text-[13px]" columns={[{ width: 22 }, { width: 30 }, { width: 14 }, { width: 11, hideBelow: "lg" }, { width: 11, hideBelow: "lg" }, { width: 12 }]}>
+                  <thead><tr><Th>Account</Th><Th>Repositories</Th><Th>Status</Th><Th hideBelow="lg">Administration</Th><Th hideBelow="lg">Contents</Th><Th align="center">Can create</Th></tr></thead>
                   <TBody>
                     {access.installations.map((i) => (
                       <tr key={i.account}>
-                        <Td><Cell mono>{i.account}</Cell></Td>
+                        <Td><Cell><Account installation={i} /></Cell></Td>
                         <Td>
-                          {i.repositories === "all" ? "all" : (
-                            <Cell title={`${i.selected?.length ?? 0} selected${i.selected?.length ? `: ${i.selected.map((r) => r.split("/")[1] ?? r).join(", ")}` : ""}`}>
+                          {i.repositories === "all" ? (
+                            <span className="inline-flex items-center gap-2 align-middle"><span>all</span><ConfigureLink href={i.configureUrl} /></span>
+                          ) : (
+                            <Cell title={`${selectedCount(i)} selected${i.selected?.length ? `: ${i.selected.map((r) => r.split("/")[1] ?? r).join(", ")}` : ""}`}>
                               <span className="inline-flex items-center gap-2 align-middle">
-                                <span>{i.selected?.length ?? 0} selected</span>
-                                {i.configureUrl && <a href={i.configureUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-secondary hover:text-foreground">Configure <ExternalLink className="size-3" strokeWidth={1.75} /></a>}
+                                <span>{selectedCount(i)} selected</span>
+                                <ConfigureLink href={i.configureUrl} />
                                 {(i.selected ?? []).map((r) => <span key={r} className="inline-flex h-5 items-center rounded-[5px] border border-border bg-surface px-1.5 font-mono text-[11px]">{r.split("/")[1] ?? r}</span>)}
                               </span>
                             </Cell>
                           )}
                         </Td>
+                        <Td><StatusBadge status={i.status} /></Td>
                         <Td hideBelow="lg"><Cell>{i.administration}</Cell></Td>
                         <Td hideBelow="lg"><Cell>{i.contents}</Cell></Td>
                         <Td align="center">{i.canCreateRepos && i.repositories === "all" ? <Check aria-label="can create" className="mx-auto size-4" strokeWidth={2.5} /> : <span aria-label="cannot create" className="text-muted-foreground">—</span>}</Td>
@@ -291,18 +295,27 @@ function HostDetails({ host, access, canManage, mobile = false }: { host: Source
   );
 }
 
+function selectedCount(i: Owner): string {
+  const shown = i.selected?.length ?? 0;
+
+  return i.selectedTotal && i.selectedTotal > shown ? `${shown} of ${i.selectedTotal}` : String(shown);
+}
+
 function InstallationCard({ installation: i }: { installation: Owner }) {
   const canCreate = i.canCreateRepos && i.repositories === "all";
   return (
     <li className="min-w-0 rounded-[8px] border border-border bg-background p-3">
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate font-mono text-[13px]">{i.account}</span>
-        <Badge className="h-5 shrink-0 px-2 text-[11px]">{i.repositories === "all" ? "all repositories" : `${i.selected?.length ?? 0} selected`}</Badge>
+        <span className="min-w-0 text-[13px]"><Account installation={i} /></span>
+        <StatusBadge status={i.status} />
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-2 text-[12px] text-secondary">
+        <span>{i.repositories === "all" ? "all repositories" : `${selectedCount(i)} selected`}</span>
+        <ConfigureLink href={i.configureUrl} className="inline-flex items-center gap-1 text-[11px] text-secondary hover:text-foreground" />
       </div>
       {i.repositories !== "all" && (
         <div className="mt-2 flex flex-wrap gap-1">
           {(i.selected ?? []).map((r) => <span key={r} className="inline-flex max-w-full items-center rounded-[5px] border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] [overflow-wrap:anywhere]">{r.split("/")[1] ?? r}</span>)}
-          {i.configureUrl && <a href={i.configureUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 px-1 text-[11px] text-secondary hover:text-foreground">Configure <ExternalLink className="size-3" strokeWidth={1.75} /></a>}
         </div>
       )}
       <dl className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-3">
