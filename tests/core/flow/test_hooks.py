@@ -70,6 +70,15 @@ class ChecksTest(TempCase):
         )
         self.assertTrue(hooks.commit_msg(self.repo, self.write("update stuff\n")))
 
+    def test_commit_msg_refuses_an_ai_trailer_and_ignores_comment_lines(self):
+        trailer = "feat: x\n\nCo-Authored-By: Helper <noreply@anthropic.com>\n"
+
+        self.assertTrue(hooks.commit_msg(self.repo, self.write(trailer)))
+        self.assertEqual(
+            hooks.commit_msg(self.repo, self.write("feat: x\n# On branch claude\n")),
+            [],
+        )
+
     def test_the_first_commit_on_a_protected_branch_is_allowed(self):
         self.assertEqual(hooks.commit_msg(self.repo, self.write("feat: start\n")), [])
 

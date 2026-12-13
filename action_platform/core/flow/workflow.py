@@ -133,6 +133,8 @@ class GitFlow:
         if problem:
             report.problems.append(problem)
 
+        base = None
+
         if since is None and branch in rules.current().protected:
             commits = self._commits_on_protected()
         else:
@@ -146,6 +148,13 @@ class GitFlow:
 
             if problem:
                 report.problems.append(problem)
+
+        if base:
+            for message in self.repo.messages_since(base):
+                problem = rules.check_ai(message)
+
+                if problem and problem not in report.problems:
+                    report.problems.append(problem)
 
         report.stable, report.behind = self._behind()
         report.hooks = [str(fault) for fault in self.hook_faults()]
@@ -312,6 +321,13 @@ class GitFlow:
             )
 
         proposal = self.propose(base=base, title=title)
+
+        for text, what in ((proposal.title, "pull request title"), (body, "pull request body")):
+            problem = rules.check_ai(text or "", what)
+
+            if problem:
+                raise PullRequestError(problem)
+
         host = config.source_host
         self._refuse_merged(host, proposal)
         pushed = self._published(proposal.head)

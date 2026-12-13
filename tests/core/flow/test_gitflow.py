@@ -22,6 +22,26 @@ class RulesTest(unittest.TestCase):
         self.assertIsNotNone(gitflow.check_commit("update stuff"))
         self.assertIsNotNone(gitflow.check_commit("Feat: caps"))
 
+    def test_commit_messages_with_ai_references_are_refused(self):
+        for message in (
+            "feat: add login with Claude",
+            "feat: x\n\nGenerated with a tool",
+            "feat: x\n\nCo-Authored-By: Helper <noreply@anthropic.com>",
+            "feat: x\n\nCo-authored-by: Some AI <ai@example.com>",
+            "feat: x\n\nAI-assisted",
+            "Merge branch 'copilot/fix'",
+        ):
+            problem = gitflow.check_commit(message)
+
+            self.assertIsNotNone(problem, message)
+            self.assertIn("mentions AI", problem)
+
+        self.assertIsNone(
+            gitflow.check_commit("feat: x\n\nCo-Authored-By: Maria <maria@example.com>")
+        )
+        self.assertIsNone(gitflow.check_ai("a plain pull request body", "body"))
+        self.assertIn("pull request body", gitflow.check_ai("uses ChatGPT", "pull request body"))
+
     def test_protected_branches(self):
         self.assertIsNone(gitflow.check_protected("feature/1", "feat: x"))
         self.assertIsNone(gitflow.check_protected("main", "chore(release): 1.0.0"))
@@ -140,6 +160,21 @@ class AuditBehindTest(TempCase):
         self.assertEqual(report.stable, "main")
         self.assertEqual([m.subject for m in report.behind], ["fix(auth): expiry"])
         self.assertTrue(report.ok)
+
+    def test_the_audit_fails_an_ai_reference_in_a_commit_body(self):
+        (self.repo / "a.txt").write_text("changed\n", encoding="utf-8")
+        git(
+            self.repo,
+            "commit",
+            "-qam",
+            "feat: x",
+            "-m",
+            "Co-Authored-By: Helper <noreply@anthropic.com>",
+        )
+        report = GitFlow(self.repo).audit()
+
+        self.assertFalse(report.ok)
+        self.assertTrue(any("mentions AI" in p for p in report.problems))
 
     def test_a_synced_develop_is_not_behind(self):
         git(self.repo, "checkout", "-q", "-b", "chore/sync-main-1", "origin/develop")

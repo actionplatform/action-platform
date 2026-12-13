@@ -31,6 +31,11 @@ class History(GitCommands):
 
         return [line for line in self.run(args).split("\n") if line]
 
+    def messages_since(self, ref: str | None) -> list[str]:
+        args = ["log", f"{ref}..HEAD" if ref else "HEAD", "--pretty=format:%B%x00"]
+
+        return [m.strip() for m in self.run(args).split("\0") if m.strip()]
+
     def subjects(self, *revisions: str, ancestry_path: str | None = None) -> list[str]:
         args = ["log", *revisions, "--pretty=format:%s"]
 

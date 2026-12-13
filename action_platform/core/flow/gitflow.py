@@ -41,6 +41,15 @@ PROMOTION_MERGE = "merge"
 
 BRANCH_RE = re.compile(r"^(?P<kind>[a-z]+)/[A-Za-z0-9][A-Za-z0-9._-]*$")
 COMMIT_RE = re.compile(r"^(?P<type>[a-z]+)(\([a-z0-9._/-]+\))?!?: .+")
+AI_RE = re.compile(
+    r"claude|codex|gemini|chatgpt|copilot|openai|anthropic|generated (?:with|by)"
+    r"|ai[- ]assisted|^co-authored-by:.*\bai\b",
+    re.IGNORECASE | re.MULTILINE,
+)
+AI_RULE = (
+    "never mention AI or AI tools in commit messages, pull request or issue text, "
+    "code, comments, documentation, templates or skills"
+)
 RELEASE_RE = re.compile(r"^(chore\(release\): |chore\(platform\): |chore: bootstrap)")
 SYNC_KIND = "chore"
 SYNC_PREFIX = "sync-"
@@ -86,6 +95,7 @@ class Rules:
     branch_re: re.Pattern = BRANCH_RE
     commit_re: re.Pattern = COMMIT_RE
     release_re: re.Pattern = RELEASE_RE
+    ai_re: re.Pattern = AI_RE
 
     def kind_of(self, branch: str) -> str | None:
         match = self.branch_re.match(branch)
@@ -117,8 +127,20 @@ class Rules:
             f"kind in {', '.join(sorted(self.kinds))}"
         )
 
+    def check_ai(self, text: str, what: str = "commit message") -> str | None:
+        match = self.ai_re.search(text or "")
+
+        if not match:
+            return None
+
+        return f"{what} mentions AI or an AI tool ('{match.group(0)}'): remove it — {AI_RULE}"
+
     def check_commit(self, message: str) -> str | None:
         subject = message.splitlines()[0] if message else ""
+        ai = self.check_ai(message)
+
+        if ai:
+            return ai
 
         if subject.startswith(("Merge ", "Revert ")):
             return None
@@ -214,6 +236,9 @@ def summary() -> dict[str, Any]:
         "branch_name": "<kind>/<code>[-slug], e.g. feature/42-login, hotfix/PROJ-7",
         "commit": "Conventional Commits 1.0.0: type(scope)!: description, types "
         + ", ".join(sorted(current().types)),
+        "ai_references": "forbidden in commit messages and pull request text: "
+        + AI_RULE
+        + "; no Claude, Codex, Gemini, ChatGPT, Copilot, no AI Co-Authored-By, no 'Generated with'",
         "exceptions_on_protected": [
             "chore(release): X.Y.Z",
             "chore: bootstrap ...",
@@ -239,6 +264,10 @@ def sync_branch(stable: str, ref: str) -> str:
 
 def check_commit(message: str) -> str | None:
     return current().check_commit(message)
+
+
+def check_ai(text: str, what: str = "commit message") -> str | None:
+    return current().check_ai(text, what)
 
 
 def check_protected(branch: str, message: str = "") -> str | None:

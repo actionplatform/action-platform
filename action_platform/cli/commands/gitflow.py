@@ -141,7 +141,7 @@ def check(
 
         if source.is_file():
             lines = source.read_text(encoding="utf-8", errors="replace").splitlines()
-            message = lines[0] if lines else ""
+            message = "\n".join(line for line in lines if not line.startswith("#"))
 
         problem = rules.check_commit(message)
     elif what == "protect":
