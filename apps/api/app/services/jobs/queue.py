@@ -6,6 +6,8 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
+from sqlalchemy.exc import IntegrityError
+
 from action_platform.core.exception import ActionPlatformError
 from app.core.db import DbSession
 from app.core.db.database import Database
@@ -117,7 +119,41 @@ class JobQueue:
         run_after: datetime | None = None,
         priority: int = USER,
     ) -> Job:
-        """`priority`: USER first, SCHEDULED next, LOWEST last; a request that joins a live job under `dedupe_key` raises that job's priority to its own."""
+        """`priority`: USER first, SCHEDULED next, LOWEST last; a request that joins a live job under `dedupe_key` raises that job's priority to its own, and so does one that loses the race to queue it."""
+        try:
+            return self._enqueue(
+                kind,
+                payload,
+                organization_id,
+                app_id,
+                dedupe_key,
+                run_after,
+                priority,
+            )
+        except IntegrityError:
+            if not dedupe_key:
+                raise
+
+            return self._enqueue(
+                kind,
+                payload,
+                organization_id,
+                app_id,
+                dedupe_key,
+                run_after,
+                priority,
+            )
+
+    def _enqueue(
+        self,
+        kind: str,
+        payload: dict[str, Any],
+        organization_id: str | None,
+        app_id: str | None,
+        dedupe_key: str | None,
+        run_after: datetime | None,
+        priority: int,
+    ) -> Job:
         with self.database.session() as s:
             if dedupe_key:
                 live = next(
