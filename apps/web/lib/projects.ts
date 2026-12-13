@@ -1,21 +1,22 @@
 import { cache } from "react";
 import { ApiError } from "./api";
 import type { Grants } from "./permissions";
+import type { ArchivedFilter } from "./api/projects";
 import { type ProjectRow, v1 } from "./v1";
 
-export type Project = { id: string; organizationId: string; name: string; slug: string; description: string | null; teamId: string | null; teamName: string | null; apps: number; appList: { id: string; name: string }[]; updatedAt: string; tearingDown: boolean; role: string | null; permissions: Partial<Grants> };
-export type App = { id: string; projectId: string; registryId: string; name: string; sourceHostId: string | null; lastSyncedAt: Date | null };
+export type Project = { id: string; organizationId: string; name: string; slug: string; description: string | null; teamId: string | null; teamName: string | null; apps: number; appList: { id: string; name: string }[]; updatedAt: string; tearingDown: boolean; archived: boolean; role: string | null; permissions: Partial<Grants> };
+export type App = { id: string; projectId: string; registryId: string; name: string; sourceHostId: string | null; lastSyncedAt: Date | null; archived: boolean };
 
 function project(row: ProjectRow, orgId: string): Project {
-  return { id: row.id, organizationId: row.organization?.id ?? orgId, name: row.name, slug: row.slug, description: row.description ?? null, teamId: row.team?.id ?? null, teamName: row.team?.name ?? null, apps: row.apps.length, appList: row.apps.map((a) => ({ id: a.id, name: a.name })), updatedAt: row.updated_at ?? row.created_at ?? "", tearingDown: row.tearing_down ?? false, role: row.role ?? null, permissions: row.permissions ?? {} };
+  return { id: row.id, organizationId: row.organization?.id ?? orgId, name: row.name, slug: row.slug, description: row.description ?? null, teamId: row.team?.id ?? null, teamName: row.team?.name ?? null, apps: row.apps.length, appList: row.apps.map((a) => ({ id: a.id, name: a.name })), updatedAt: row.updated_at ?? row.created_at ?? "", tearingDown: row.tearing_down ?? false, archived: !!row.archived_at, role: row.role ?? null, permissions: row.permissions ?? {} };
 }
 
 function app(row: ProjectRow["apps"][number], projectId: string): App {
-  return { id: row.id, projectId, registryId: row.registry_id, name: row.name, sourceHostId: row.source_host_id ?? null, lastSyncedAt: row.last_synced_at ? new Date(row.last_synced_at) : null };
+  return { id: row.id, projectId, registryId: row.registry_id, name: row.name, sourceHostId: row.source_host_id ?? null, lastSyncedAt: row.last_synced_at ? new Date(row.last_synced_at) : null, archived: !!row.archived_at };
 }
 
-export async function projectsOf(orgId: string): Promise<Project[]> {
-  return (await v1.projects(orgId)).map((r) => project(r, orgId));
+export async function projectsOf(orgId: string, archived: ArchivedFilter = "exclude"): Promise<Project[]> {
+  return (await v1.projects(orgId, archived)).map((r) => project(r, orgId));
 }
 
 const projectRow = cache(async (id: string): Promise<ProjectRow | null> => {

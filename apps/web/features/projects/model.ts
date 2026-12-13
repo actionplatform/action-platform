@@ -33,6 +33,7 @@ export type AppView = {
   onProtectedBranch: boolean;
   branchKinds: string[];
   lastSyncedAt: string | null;
+  archived: boolean;
   manifest: string;
   manifestMirrored: boolean;
   changes: string[];
@@ -59,7 +60,7 @@ export function ciLabel(ci: string | null): string | null {
   return ci ? (CIS[ci] ?? ci) : null;
 }
 
-export function toView(input: { projectId: string; projectName: string; projectSlug: string; orgSlug: string; appId: string; appName: string; detail: AppDetail; health: GitflowReport; branches: Branch[]; tags: string[]; lastSyncedAt: Date | null; manifest: string; manifestMirrored: boolean; changes: string[]; grants: Grants; rules: { kinds: string[]; protected: string[] }; team?: { id: string; name: string } | null }): AppView {
+export function toView(input: { projectId: string; projectName: string; projectSlug: string; orgSlug: string; appId: string; appName: string; detail: AppDetail; health: GitflowReport; branches: Branch[]; tags: string[]; lastSyncedAt: Date | null; archived?: boolean; manifest: string; manifestMirrored: boolean; changes: string[]; grants: Grants; rules: { kinds: string[]; protected: string[] }; team?: { id: string; name: string } | null }): AppView {
   const { detail } = input;
   const meta = detail.project;
   const repo = detail.source_host.repo || null;
@@ -97,6 +98,7 @@ export function toView(input: { projectId: string; projectName: string; projectS
     onProtectedBranch: input.rules.protected.includes(detail.branch),
     branchKinds: input.rules.kinds,
     lastSyncedAt: input.lastSyncedAt ? input.lastSyncedAt.toISOString() : null,
+    archived: input.archived ?? false,
     manifest: input.manifest,
     manifestMirrored: input.manifestMirrored,
     changes: input.changes,

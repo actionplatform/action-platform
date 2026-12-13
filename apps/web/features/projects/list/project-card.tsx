@@ -7,13 +7,13 @@ import { relativeTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { ProjectActionsMenu } from "./project-actions-menu";
 
-export type ProjectItem = { id: string; name: string; slug: string; description: string | null; apps: number; appList: { id: string; name: string }[]; teamId: string | null; teamName: string | null; updatedAt: string; tearingDown?: boolean; canManage: boolean };
+export type ProjectItem = { id: string; name: string; slug: string; description: string | null; apps: number; appList: { id: string; name: string }[]; teamId: string | null; teamName: string | null; updatedAt: string; tearingDown?: boolean; archived?: boolean; canManage: boolean };
 export type TeamOption = { id: string; name: string };
 
 export function ProjectCard({ project, teams, anyTeam, targets = [] }: { project: ProjectItem; teams: TeamOption[]; anyTeam: boolean; targets?: ProjectItem[] }) {
   const router = useRouter();
   const href = `/projects/${project.id}`;
-  const status = project.tearingDown ? "Tearing down" : project.apps > 0 ? "Active" : "Empty";
+  const status = project.tearingDown ? "Tearing down" : project.archived ? "Archived" : project.apps > 0 ? "Active" : "Empty";
 
   return (
     <article

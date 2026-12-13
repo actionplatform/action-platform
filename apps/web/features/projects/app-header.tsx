@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Check, ExternalLink, FolderInput, MoreHorizontal, RefreshCw } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowUpRight, Check, ExternalLink, FolderInput, MoreHorizontal, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
@@ -11,7 +11,7 @@ import { Menu } from "@/components/ui/menu";
 import { relativeTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { call } from "@/lib/call";
-import { syncApp } from "@/features/projects/actions";
+import { archiveApp, syncApp } from "@/features/projects/actions";
 import { MoveAppDialog } from "./dialogs";
 import type { MoveTarget } from "./move-app-dialog";
 import type { AppView } from "./model";
@@ -49,6 +49,12 @@ export function AppHeader({ view, moveTargets = [] }: { view: AppView; moveTarge
       if (r.ok) { setSyncedAt(Date.now()); setStatus("success"); setSyncError(null); router.refresh(); } else { setStatus("error"); setSyncError(r.error); }
     });
 
+  const toggleArchived = () =>
+    start(async () => {
+      const r = await archiveApp(view.projectId, view.appId, !view.archived);
+      if (r.ok) router.refresh(); else setSyncError(r.error);
+    });
+
   const syncLabel = status === "syncing" ? "Syncing..." : status === "success" ? "Synced" : status === "error" ? "Sync failed" : "Sync";
   const syncHint = status === "error" ? (syncError ?? "Try again") : status === "success" ? "Just now" : syncedAt ? (now ? `Last synced ${relativeTime(new Date(syncedAt), now)}` : "Last synced") : view.repositoryUrl ? "Never synced" : "No remote";
 
@@ -64,7 +70,7 @@ export function AppHeader({ view, moveTargets = [] }: { view: AppView; moveTarge
 
       <div className="mt-3 flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-semibold leading-[34px] tracking-[-0.02em]">{view.name}</h1>
+          <h1 className="flex items-center gap-2.5 text-[28px] font-semibold leading-[34px] tracking-[-0.02em]">{view.name}{view.archived && <Badge className="h-6 px-2.5 text-xs font-normal tracking-normal">Archived</Badge>}</h1>
           {view.repository && (
             view.repositoryUrl ? (
               <a href={view.repositoryUrl} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-flex items-center gap-2 font-mono text-[13px] text-secondary hover:text-foreground focus-visible:outline-none focus-visible:text-foreground">
@@ -104,6 +110,7 @@ export function AppHeader({ view, moveTargets = [] }: { view: AppView; moveTarge
             label="Project actions"
             items={[
               ...(view.can["project.manage"] && moveTargets.length > 0 ? [{ label: "Move to project…", icon: <FolderInput className="size-4" strokeWidth={1.75} />, onSelect: () => setMoving(true) }] : []),
+              ...(view.can["project.manage"] ? [{ label: view.archived ? "Reactivate app" : "Archive app", icon: view.archived ? <ArchiveRestore className="size-4" strokeWidth={1.75} /> : <Archive className="size-4" strokeWidth={1.75} />, onSelect: toggleArchived }] : []),
               ...(view.repositoryUrl ? [{ label: "Open repository", icon: <ArrowUpRight className="size-4" strokeWidth={1.75} />, onSelect: () => window.open(view.repositoryUrl!, "_blank", "noopener,noreferrer") }] : []),
             ]}
             trigger={({ open, toggle, id }) => (

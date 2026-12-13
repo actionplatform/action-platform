@@ -1,12 +1,16 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { NewProjectDialog } from "./new-project-form";
 import { ProjectCard, type ProjectItem, type TeamOption } from "./project-card";
 import { ProjectsEmptyState, ProjectsNoResults } from "./projects-empty-state";
-import { ProjectsToolbar, type SortId } from "./projects-toolbar";
+import { ProjectsToolbar, type ShownId, type SortId } from "./projects-toolbar";
 
-export function ProjectsView({ projects, teams, anyTeam, canCreate, inNoTeam }: { projects: ProjectItem[]; teams: TeamOption[]; anyTeam: boolean; canCreate: boolean; inNoTeam: boolean }) {
+export function ProjectsView({ projects, teams, anyTeam, canCreate, inNoTeam, shown = "exclude" }: { projects: ProjectItem[]; teams: TeamOption[]; anyTeam: boolean; canCreate: boolean; inNoTeam: boolean; shown?: ShownId }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const onShown = (next: ShownId) => router.push(next === "exclude" ? pathname : `${pathname}?archived=${next}`);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortId>("updated-desc");
   const [creating, setCreating] = useState(false);
@@ -23,7 +27,7 @@ export function ProjectsView({ projects, teams, anyTeam, canCreate, inNoTeam }: 
     return [...list].sort(by[sort]);
   }, [projects, query, sort]);
 
-  if (projects.length === 0) {
+  if (projects.length === 0 && shown === "exclude") {
     return (
       <>
         <ProjectsEmptyState inNoTeam={inNoTeam} onCreate={canCreate ? () => setCreating(true) : undefined} />
@@ -34,12 +38,12 @@ export function ProjectsView({ projects, teams, anyTeam, canCreate, inNoTeam }: 
 
   return (
     <>
-      <ProjectsToolbar query={query} onQuery={setQuery} sort={sort} onSort={setSort} />
+      <ProjectsToolbar query={query} onQuery={setQuery} sort={sort} onSort={setSort} shown={shown} onShown={onShown} />
       {visible.length === 0 ? (
         <ProjectsNoResults query={query.trim()} onClear={() => setQuery("")} />
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
-          {visible.map((p) => <ProjectCard key={p.id} project={p} teams={teams} anyTeam={anyTeam} targets={projects.filter((t) => t.id !== p.id && t.canManage && !t.tearingDown)} />)}
+          {visible.map((p) => <ProjectCard key={p.id} project={p} teams={teams} anyTeam={anyTeam} targets={projects.filter((t) => t.id !== p.id && t.canManage && !t.tearingDown && !t.archived)} />)}
         </div>
       )}
     </>

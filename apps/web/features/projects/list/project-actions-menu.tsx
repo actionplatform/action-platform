@@ -1,8 +1,9 @@
 "use client";
 
-import { ArrowUpRight, FolderInput, MoreHorizontal, Trash2, Users } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowUpRight, FolderInput, MoreHorizontal, Trash2, Users } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { archiveProject } from "@/features/projects/actions";
 import { Menu } from "@/components/ui/menu";
 import { AssignTeamDialog, DeleteProjectDialog } from "./project-dialogs";
 import { MoveAppsDialog } from "./move-apps-dialog";
@@ -13,6 +14,12 @@ export function ProjectActionsMenu({ project, teams, anyTeam, targets }: { proje
   const [confirm, setConfirm] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [, start] = useTransition();
+  const toggleArchived = () =>
+    start(async () => {
+      const r = await archiveProject(project.id, !project.archived);
+      if (r.ok) router.refresh();
+    });
 
   return (
     <>
@@ -22,6 +29,7 @@ export function ProjectActionsMenu({ project, teams, anyTeam, targets }: { proje
           { label: "Open project", icon: <ArrowUpRight className="size-4" strokeWidth={1.75} />, onSelect: () => router.push(`/projects/${project.id}`) },
           { label: "Assign to team", icon: <Users className="size-4" strokeWidth={1.75} />, onSelect: () => setAssigning(true) },
           ...(project.apps > 0 && targets.length > 0 ? [{ label: "Move apps…", icon: <FolderInput className="size-4" strokeWidth={1.75} />, onSelect: () => setMoving(true) }] : []),
+          { label: project.archived ? "Reactivate project" : "Archive project", icon: project.archived ? <ArchiveRestore className="size-4" strokeWidth={1.75} /> : <Archive className="size-4" strokeWidth={1.75} />, onSelect: toggleArchived },
           "separator",
           { label: "Delete project", icon: <Trash2 className="size-4" strokeWidth={1.75} />, danger: true, onSelect: () => setConfirm(true) },
         ]}
