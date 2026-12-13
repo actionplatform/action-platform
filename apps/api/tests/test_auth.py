@@ -84,7 +84,10 @@ class AccountsTest(AuthCase):
         )
 
     def test_sign_in_with_better_auth_hash(self):
+        from app.core.auth import passwords
         from app.core.db.models import Account, User
+
+        self.patch(passwords, "N", 16384)
 
         with self.app.state.db.session() as s:
             s.add(User(id="u1", name="Old", email="old@example.com"))
