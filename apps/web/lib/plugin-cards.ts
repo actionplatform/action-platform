@@ -22,6 +22,14 @@ function filled(text: string, issuer: string, organization: string, encode: (v: 
   return text.replaceAll("{issuer}", encode(issuer)).replaceAll("{organization}", encode(organization));
 }
 
+export function filledOptions<T extends { action_url?: string; action_copy?: string }>(options: T[], issuer: string, organization: string): T[] {
+  return options.map((o) => ({
+    ...o,
+    action_url: o.action_url ? filled(o.action_url, issuer, organization) : "",
+    action_copy: o.action_copy ? filled(o.action_copy, issuer, organization, (v) => v) : "",
+  }));
+}
+
 export async function pluginCards(groups?: PluginGroup[]): Promise<{ plugins: PluginCardData[]; canManage: boolean; organization: string; issuerHost: string }> {
   const { session, org } = await requireOrg();
   const canManage = !!session.grants["org.manage"];
@@ -31,11 +39,7 @@ export async function pluginCards(groups?: PluginGroup[]): Promise<{ plugins: Pl
   const wanted = catalog.plugins.filter((p) => !groups || groups.includes(groupOf(p.slug)));
   const plugins = await Promise.all(
     wanted.map(async (p) => {
-      const options = (p.options ?? []).map((o) => ({
-        ...o,
-        action_url: o.action_url ? filled(o.action_url, issuer, org.slug) : "",
-        action_copy: o.action_copy ? filled(o.action_copy, issuer, org.slug, (v) => v) : "",
-      }));
+      const options = filledOptions(p.options ?? [], issuer, org.slug);
       const stored = canManage && options.length > 0 ? await v1.pluginOptions(p.slug).catch(() => ({ options: {}, secrets: [] })) : { options: {}, secrets: [] };
       return { slug: p.slug, name: p.name || p.slug, version: p.version, description: p.description, error: p.error ?? null, options, values: stored.options as Record<string, unknown>, secrets: stored.secrets ?? [], checks: p.checks ?? false, check: checks.get(p.slug) ?? null, latest: p.latest ?? "", update_available: p.update_available ?? false };
     }),

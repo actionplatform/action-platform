@@ -10,14 +10,6 @@ export type SecretCheck = ConnectionCheck;
 const NAME: PluginOption = { key: "name", label: "Connection name", kind: "text", help: "How the organization calls this account.", required: true };
 const DEFAULT: PluginOption = { key: "default", label: "Default", kind: "bool", help: "Every secret is written through the default connection.", required: false };
 
-const SSM: PluginOption[] = [
-  NAME,
-  { key: "role", label: "Role ARN", kind: "text", help: "The ActionPlatformSecrets role of the connect stack; the platform assumes it.", required: true, default: "arn:aws:iam::123456789012:role/action-platform/ActionPlatformSecrets" },
-  { key: "region", label: "Region", kind: "text", help: "Where the parameters live.", required: false, default: "us-east-1" },
-  { key: "advanced", label: "Advanced tier", kind: "bool", help: "Parameters up to 8 KB instead of 4 KB; AWS charges for the Advanced tier.", required: false },
-  DEFAULT,
-];
-
 const GENERIC: PluginOption[] = [
   NAME,
   { key: "account", label: "Account", kind: "text", help: "", required: false },
@@ -26,8 +18,14 @@ const GENERIC: PluginOption[] = [
   DEFAULT,
 ];
 
-export function optionsOf(slug: string): PluginOption[] {
-  return slug === "aws-ssm" ? SSM : GENERIC;
+const FIELDS = ["name", "account", "region", "role"] as const;
+
+type Field = (typeof FIELDS)[number];
+
+export function optionsOf(backend: Backend): PluginOption[] {
+  const declared = (backend.options ?? []) as PluginOption[];
+
+  return declared.length > 0 ? declared : GENERIC;
 }
 
 export function connectionOf(connections: Connection[], slug: string): Connection | undefined {
@@ -46,11 +44,11 @@ export function valuesOf(connection: Connection | undefined): Record<string, unk
   if (!connection) return {};
 
   return {
+    ...connection.options,
     name: connection.name,
     account: connection.account,
     region: connection.region,
     role: connection.role,
-    advanced: connection.options.tier === "advanced",
     default: connection.is_default,
   };
 }
@@ -65,7 +63,7 @@ export function secretCards(backends: Backend[], connections: Connection[]): Plu
       version: "",
       description: backend.package ? `Provided by ${backend.package}.` : "",
       error: null,
-      options: optionsOf(backend.slug),
+      options: optionsOf(backend),
       values: valuesOf(connection),
       checks: true,
       check: connection ? stateOf(connection) : null,
@@ -79,8 +77,18 @@ function text(values: Record<string, unknown>, key: string): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
-export function requestOf(slug: string, values: Record<string, unknown>): Schemas["ConnectionRequest"] {
-  const options: Record<string, string> = slug === "aws-ssm" ? { tier: values.advanced ? "advanced" : "standard" } : {};
+function isField(key: string): key is Field {
+  return (FIELDS as readonly string[]).includes(key);
+}
+
+export function requestOf(options: PluginOption[], slug: string, values: Record<string, unknown>): Schemas["ConnectionRequest"] {
+  const own: Record<string, string> = {};
+
+  for (const o of options) {
+    if (isField(o.key) || o.key === "default") continue;
+
+    own[o.key] = o.kind === "bool" ? String(!!values[o.key]) : text(values, o.key);
+  }
 
   return {
     plugin: slug,
@@ -88,9 +96,24 @@ export function requestOf(slug: string, values: Record<string, unknown>): Schema
     account: text(values, "account"),
     region: text(values, "region"),
     role: text(values, "role"),
-    options,
+    options: own,
     default: !!values.default,
   };
+}
+
+export function changeOf(options: PluginOption[], request: Schemas["ConnectionRequest"]): Schemas["ConnectionChange"] {
+  const keys = new Set(options.map((o) => o.key));
+  const change: Schemas["ConnectionChange"] = {};
+
+  for (const field of FIELDS) {
+    if (keys.has(field)) change[field] = request[field] ?? "";
+  }
+
+  if (keys.has("account") && !keys.has("role")) change.role = "";
+
+  if (Object.keys(request.options).length > 0) change.options = request.options;
+
+  return change;
 }
 
 export function checkOf(test: Test): SecretCheck {
