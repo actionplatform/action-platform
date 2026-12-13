@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import atexit
 import functools
+import json
 import shutil
 import tempfile
 import unittest
@@ -11,6 +12,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
+from urllib.parse import unquote, urlparse
 
 from sqlalchemy import Engine, event
 
@@ -110,13 +112,134 @@ def plug_plugins_index(case: unittest.TestCase, found: dict | None = None) -> No
     case.addCleanup(setattr, manager, "unreadable_until", 0.0)
 
 
+_registrations: dict[tuple[str, str], tuple[str, str, str, str]] = {}
+
+
+def _fingerprint(url: str) -> str | None:
+    """The HEAD and every ref of the local repository a `file://` url names, the same for every copy of one repository."""
+    if not url.startswith("file://"):
+        return None
+
+    git_dir = Path(unquote(urlparse(url).path)) / ".git"
+
+    if not git_dir.is_dir():
+        return None
+
+    parts = [(git_dir / "HEAD").read_text()]
+    packed = git_dir / "packed-refs"
+
+    if packed.exists():
+        parts.append(packed.read_text())
+
+    for ref in sorted((git_dir / "refs").rglob("*")):
+        if ref.is_file():
+            parts.append(f"{ref.relative_to(git_dir)} {ref.read_text()}")
+
+    return "\n".join(parts)
+
+
+def _registration_key(url: str) -> tuple[str, str] | None:
+    from action_platform.core.flow import gitflow
+
+    found = _fingerprint(url)
+
+    if found is None:
+        return None
+
+    rules = gitflow.current()
+    names = [n for n in dir(rules) if not n.startswith("_")]
+    values = [getattr(rules, n) for n in names]
+    settings = [
+        (n, sorted(v) if isinstance(v, set) else v)
+        for n, v in zip(names, values, strict=True)
+        if not callable(v)
+    ]
+
+    return found, repr(settings)
+
+
+@contextmanager
+def _quick_registration() -> Iterator[None]:
+    """Adding an app whose repository was already added once in this process reuses that clone's branch and snapshot instead of cloning it twice again."""
+    from action_platform.core.flow.local.git import UnsafeUrl, check_remote_url
+    from app.repositories.workspace.registry import Entry, name_from_url
+    from app.repositories.workspace.snapshots import SnapshotStore
+    from app.services.projects.apps.inventory import AppInventory
+    from app.services.workspace.checkout import Workspaces
+
+    adopt = Workspaces.adopt
+    snapshot = AppInventory._snapshot
+    fresh: dict[str, tuple[tuple[str, str], str]] = {}
+    reused: dict[str, tuple[str, str]] = {}
+
+    def quick_adopt(self, url, name=None, require_manifest=True):
+        url = url.strip()
+        key = _registration_key(url) if require_manifest else None
+
+        if key is None or self.registry.by_url(url) is not None:
+            return adopt(self, url, name, require_manifest)
+
+        if key not in _registrations:
+            entry = adopt(self, url, name, require_manifest)
+            fresh[entry.id] = (key, entry.default_branch)
+
+            return entry
+
+        try:
+            check_remote_url(url)
+        except UnsafeUrl:
+            return adopt(self, url, name, require_manifest)
+
+        entry = self.registry.register(
+            Entry(
+                id=self.registry.new_id(),
+                name=name or name_from_url(url),
+                url=url,
+                default_branch=_registrations[key][0],
+            )
+        )
+        reused[entry.id] = key
+
+        return entry
+
+    def quick_snapshot(self, id):
+        store = SnapshotStore(self.registry.store.database)
+
+        if id in reused:
+            _, template_id, template_url, data = _registrations[reused.pop(id)]
+            url = self.registry.get(id).url
+            store.set(
+                id, json.loads(data.replace(template_id, id).replace(template_url, url))
+            )
+
+            return
+
+        snapshot(self, id)
+        adopted = fresh.pop(id, None)
+        found = store.get(id) if adopted is not None else None
+
+        if found is not None:
+            key, branch = adopted
+            url = self.registry.get(id).url
+            _registrations[key] = (branch, id, url, json.dumps(found[0]))
+
+    with (
+        mock.patch.object(Workspaces, "adopt", quick_adopt),
+        mock.patch.object(AppInventory, "_snapshot", quick_snapshot),
+    ):
+        yield
+
+
 def register_app(app, url: str) -> str:
     """Registers `url` on `app`'s registry as the platform does when an app is added, and returns its registry id."""
     from app.services.wiring import Wiring
 
     state = app.state
 
-    return Wiring(state.db, state.sealer, state.public_url).apps().add(url, None)["id"]
+    with _quick_registration():
+        return (
+            Wiring(state.db, state.sealer, state.public_url).apps().add(url, None)["id"]
+        )
 
 
 def registered_apps(app) -> list[dict]:
@@ -154,7 +277,9 @@ class ApiCase(TempCase):
         if on_main:
             git(self.repo, "checkout", "-q", "main")
 
-        res = self.client.post("/api/apps", json={"url": self.url})
+        with _quick_registration():
+            res = self.client.post("/api/apps", json={"url": self.url})
+
         assert res.status_code == 201, res.text
 
         return res.json()["id"]
