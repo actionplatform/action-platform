@@ -20,6 +20,10 @@ from app.services.activity.back_merge import BackMergeWatch
 from app.services.ai_fix.watch import CI_EVENTS, AiFixWatch
 from app.services.configuration.change_runs import ChangeRunWatch
 from app.services.integrations.hosts.directory import IntegrationsDirectory
+from app.services.integrations.hosts.installation_events import (
+    INSTALLATION_EVENTS,
+    InstallationEvents,
+)
 from app.services.jobs import JobQueue
 from app.services.jobs.kinds import Kind
 from app.services.jobs.queue import SCHEDULED
@@ -94,6 +98,14 @@ class Webhooks:
 
         if not signed:
             raise Forbidden("webhook signature does not match")
+
+        event = headers.get("x-github-event", "")
+
+        if event in INSTALLATION_EVENTS:
+            if InstallationEvents(self.directory).received(signed, event, body):
+                self.db.commit()
+
+            return {"event": event, "repo": None, "queued": []}
 
         return self._queue(self._parse("github", headers, body), signed)
 
