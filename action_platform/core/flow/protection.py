@@ -172,6 +172,7 @@ class ProtectionState:
     bypass: str | None = None
     unavailable: str | None = None
     signature: str | None = None
+    changes: list[str] = field(default_factory=list)
 
     @property
     def active(self) -> bool:
@@ -206,6 +207,7 @@ class ProtectionState:
             "bypass": self.bypass,
             "unavailable": self.unavailable,
             "signature": self.signature,
+            "changes": list(self.changes),
         }
 
     @classmethod
@@ -225,6 +227,7 @@ class ProtectionState:
             bypass=data.get("bypass"),
             unavailable=data.get("unavailable"),
             signature=data.get("signature"),
+            changes=list(data.get("changes") or []),
         )
 
 

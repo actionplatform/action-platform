@@ -276,3 +276,38 @@ class LongLivedHeadTest(CloneFreeCase):
         self.assertTrue(
             any("cannot recreate it" in n for n in done["result"]["notes"]), done
         )
+
+    def test_a_host_that_would_delete_an_unprotected_head_is_told_not_to(self):
+        kept: list[bool] = []
+        self.host.deletes_merged_heads = lambda: not kept
+        self.host.keep_merged_heads = lambda: kept.append(True)
+        self.host.blocks_deletion = lambda branch: False
+
+        def merged_after_keeping(repo, number, method, sha):
+            self.assertEqual(kept, [True])
+
+            return MergeRef(number=number, sha="merge1")
+
+        self.host.merge_pull_request = merged_after_keeping
+        dry = self.merge({"number": 7}).json()
+
+        self.assertEqual(kept, [])
+        self.assertTrue(
+            any("turns `delete_branch_on_merge` off" in n for n in dry["notes"]), dry
+        )
+
+        done = self.run_merge()
+
+        self.assertEqual(done["status"], "done", done)
+        self.assertEqual(kept, [True])
+        self.assertEqual(self.host.created, [])
+
+    def test_a_protected_head_leaves_the_setting_alone(self):
+        kept: list[bool] = []
+        self.host.deletes_merged_heads = lambda: True
+        self.host.keep_merged_heads = lambda: kept.append(True)
+        self.host.blocks_deletion = lambda branch: True
+        done = self.run_merge()
+
+        self.assertEqual(done["status"], "done", done)
+        self.assertEqual(kept, [])

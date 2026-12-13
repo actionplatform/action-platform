@@ -5,7 +5,11 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from action_platform.abc.source_host import CreatesBranches, LandsPullRequests
+from action_platform.abc.source_host import (
+    CreatesBranches,
+    DeletesMergedHeads,
+    LandsPullRequests,
+)
 from action_platform.core.exception import ProviderError
 from action_platform.providers.source import rest
 from action_platform.providers.source.bitbucket import SourceBitbucket
@@ -123,6 +127,44 @@ class GithubBranchTest(GithubLandingTest):
 
         with mock.patch.object(rest, "call", self.call):
             self.assertFalse(self.host.create_branch("chore/sync-main-1.0.0", "m1"))
+
+
+class GithubMergedHeadsTest(GithubLandingTest):
+    def test_it_deletes_merged_heads_and_can_stop(self):
+        self.answers[""] = {"delete_branch_on_merge": True}
+
+        with mock.patch.object(rest, "call", self.call):
+            self.assertIsInstance(self.host, DeletesMergedHeads)
+            self.assertTrue(self.host.deletes_merged_heads())
+            self.host.keep_merged_heads()
+
+        self.assertIn(("PATCH", "", {"delete_branch_on_merge": False}), self.calls)
+
+    def test_a_ruleset_deletion_rule_blocks_deletion(self):
+        self.answers["/rules/branches/main"] = [{"type": "deletion"}]
+
+        with mock.patch.object(rest, "call", self.call):
+            self.assertTrue(self.host.blocks_deletion("main"))
+
+    def test_an_unprotected_branch_can_be_deleted(self):
+        self.answers["/rules/branches/develop"] = []
+        self.answers["/branches/develop/protection"] = rest.Missing("404")
+
+        with mock.patch.object(rest, "call", self.call):
+            self.assertFalse(self.host.blocks_deletion("develop"))
+
+    def test_classic_protection_blocks_deletion_unless_it_allows_it(self):
+        self.answers["/rules/branches/main"] = []
+        self.answers["/branches/main/protection"] = {
+            "allow_deletions": {"enabled": False}
+        }
+
+        with mock.patch.object(rest, "call", self.call):
+            self.assertTrue(self.host.blocks_deletion("main"))
+            self.answers["/branches/main/protection"] = {
+                "allow_deletions": {"enabled": True}
+            }
+            self.assertFalse(self.host.blocks_deletion("main"))
 
 
 class GitlabLandingTest(unittest.TestCase):

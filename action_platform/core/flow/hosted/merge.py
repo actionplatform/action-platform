@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from action_platform.abc.source_host import ReadsRepository
+from action_platform.abc.source_host import DeletesMergedHeads, ReadsRepository
 from action_platform.core.context import CheckState, PullRequestState
 from action_platform.core.flow import gitflow as rules
 from action_platform.core.flow.hosted.remote import RemoteRefs
@@ -19,6 +19,7 @@ CHECKS = {
 CONFLICTS = "#{number} has merge conflicts with {base}"
 BLOCKED = "the code host blocks the merge of #{number} and reports no cause: open it on the host to see the rule"
 LONG_LIVED = "{head} is a long-lived branch: if the code host deletes head branches on merge, the platform restores {head} at {sha} right after the merge"
+KEEP_HEAD = "the code host deletes head branches on merge and nothing protects {head} from deletion: the platform turns `delete_branch_on_merge` off before merging, so {head} stays"
 NO_CI = "CI is not configured for this app, so no checks were required"
 REVIEWS = {
     "required": "the reviews the base branch requires are missing",
@@ -35,6 +36,7 @@ class MergePlan:
     sha: str
     method: str
     checked_commits: int = 0
+    keep_head: bool = False
     problems: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
@@ -63,6 +65,10 @@ def plan(
 
     if pr.head in rules.current().protected:
         found.notes.append(LONG_LIVED.format(head=pr.head, sha=pr.sha[:12]))
+        found.keep_head = exposed(reader, pr.head)
+
+    if found.keep_head:
+        found.notes.append(KEEP_HEAD.format(head=pr.head))
 
     if pr.state != "open":
         found.problems.append(f"#{pr.number} is {pr.state}")
@@ -87,6 +93,14 @@ def plan(
         found.problems.append(BLOCKED.format(number=pr.number))
 
     return found
+
+
+def exposed(host: object, head: str) -> bool:
+    """Whether merging a pull request from `head` would let the code host delete it: the host deletes merged heads and no rule of its own blocks deleting `head`."""
+    if not isinstance(host, DeletesMergedHeads):
+        return False
+
+    return host.deletes_merged_heads() and not host.blocks_deletion(head)
 
 
 def _checks(pr: PullRequestState, now: datetime | None) -> str:

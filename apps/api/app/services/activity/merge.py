@@ -4,6 +4,7 @@ from dataclasses import asdict
 
 from action_platform.abc.source_host import (
     CreatesBranches,
+    DeletesMergedHeads,
     MergesPullRequests,
     ReadsRepository,
 )
@@ -113,6 +114,9 @@ class MergeService:
             raise PullRequestMoved(
                 f"#{found.number} targets {found.base} now, not {base}"
             )
+
+        if found.keep_head and isinstance(host, DeletesMergedHeads):
+            host.keep_merged_heads()
 
         ref = host.merge_pull_request(repo, found.number, found.method, found.sha)
         notes = result["notes"] + self._keep_head(id, found, host, body.credentials)
