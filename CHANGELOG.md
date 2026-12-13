@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.89.0 — 2026-12-13
+
+### Features
+- **gitflow:** fail commits and PR text that reference AI (#2088) (#2089)
+- **api:** handle installation webhooks and expose an installations version (#2079) (#2090)
+- **cli:** archive and reactivate projects and apps from the CLI and MCP (#2083)
+- **api:** import repositories archived on the code host as archived apps (#2087)
+- **api:** list the GitHub App installations with the app token (#2078) (#2085)
+- **api:** leave archived projects and apps out of metrics, scans and scheduled jobs (#2084)
+- **api:** send the GitHub App setup back to the install step after creation (#2074) (#2075)
+- **api:** keep the GitHub App owner avatar and page from the manifest conversion (#2067) (#2073)
+- **api:** installation avatar, status and links in the GitHub access report (#2066)
+- **api:** archive and reactivate projects and apps (#2076)
+- **api:** file plugins under Connect by entry-point slug (#2055) (#2059)
+
+### Bug Fixes
+- **api:** renumber the archived migration and seed the legacy prefix test without current models (#2080)
+
+### Docs
+- point plugin references at apx-aws (#2057) (#2058)
+
+### Build
+- **api:** bundle apx-aws 1.0.0 in place of apx-aws-lambda and apx-aws-amplify (#2056) (#2060)
+
 ## v0.88.0 — 2026-12-13
 
 ### Breaking Changes
