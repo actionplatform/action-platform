@@ -46,6 +46,9 @@ class OAuthAppRow(BaseModel):
     has_app_key: bool = False
     scopes: str
     callback_hint: str
+    owner_avatar: str | None = None
+    html_url: str | None = None
+    install_new_url: str | None = None
 
 
 class ConnectionRow(BaseModel):

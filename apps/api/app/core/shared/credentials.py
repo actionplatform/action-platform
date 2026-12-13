@@ -64,6 +64,8 @@ class OAuthApp:
     client_secret: str
     base_url: str | None
     slug: str | None = None
+    owner_avatar_url: str | None = None
+    html_url: str | None = None
 
     @classmethod
     def from_env(cls, kind: str) -> Optional["OAuthApp"]:

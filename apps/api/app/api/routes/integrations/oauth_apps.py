@@ -11,6 +11,7 @@ from app.api.dependencies import (
     allowed,
 )
 from app.schemas import integrations as schemas
+from app.services.integrations.hosts.github_app import install_new_url
 from app.services.integrations.hosts.scopes import scopes_for
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
@@ -43,6 +44,11 @@ def oauth_apps(
                 has_app_key=writes.app_key(org.id, provider) is not None,
                 scopes=scopes_for(provider, host.scopes),
                 callback_hint=host.callback_hint,
+                owner_avatar=app.owner_avatar_url if app else None,
+                html_url=app.html_url if app else None,
+                install_new_url=install_new_url(app.slug)
+                if app and app.slug and provider == "github"
+                else None,
             )
         )
 

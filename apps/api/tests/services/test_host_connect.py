@@ -90,6 +90,8 @@ class CreateGithubAppTest(unittest.TestCase):
                 "slug": "ap",
                 "pem": "-----BEGIN RSA PRIVATE KEY-----",
                 "webhook_secret": "wh",
+                "owner": {"login": "acme", "avatar_url": "https://avatars/acme"},
+                "html_url": "https://github.com/apps/ap",
             },
         ):
             self.assertEqual(
@@ -110,6 +112,8 @@ class CreateGithubAppTest(unittest.TestCase):
                     "4242",
                     "-----BEGIN RSA PRIVATE KEY-----",
                     "wh",
+                    "https://avatars/acme",
+                    "https://github.com/apps/ap",
                 )
             ],
         )

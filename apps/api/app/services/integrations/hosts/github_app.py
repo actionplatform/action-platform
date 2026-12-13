@@ -20,6 +20,10 @@ VERSION = "2022-11-28"
 SETTINGS = "/settings"
 
 
+def install_new_url(slug: str) -> str:
+    return f"https://github.com/apps/{quote(slug, safe='')}/installations/new"
+
+
 def _b64(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).rstrip(b"=").decode()
 
@@ -76,7 +80,7 @@ class GithubApp:
         if not self.slug:
             return SETTINGS
 
-        return f"https://github.com/apps/{self.slug}/installations/new"
+        return install_new_url(self.slug)
 
     def jwt(self, moment: float | None = None) -> str:
         issued = int(moment if moment is not None else time.time()) - 60
