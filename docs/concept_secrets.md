@@ -26,7 +26,7 @@ The core knows no provider. It defines the `SecretBackend` interface (`put`, `ge
 vault = "my_vault_backend:VaultBackend"
 ```
 
-The entry-point name is the backend's slug, the value a connection's `plugin` names; a plugin cannot take the slug of a built-in backend. A backend is built from the connection's settings (`account`, `region`, `role` and the backend's own options) and, where the platform can sign one, a function that answers its OIDC token for an audience. Each value is addressed by app, scope and name. `GET services/secrets/connections` lists the available backends next to the connections.
+The entry-point name is the backend's slug, the value a connection's `plugin` names; a plugin cannot take the slug of a built-in backend. A backend declares its connect form in `options` (the `Option` a plugin declares, with its action button) and may ship a `connect_template`, the stack its connect command deploys; `GET services/secrets/backends/{plugin}/connect.yaml` serves it without a session. A backend is built from the connection's settings (`account`, `region`, `role` and the backend's own options) and, where the platform can sign one, a function that answers its OIDC token for an audience. Each value is addressed by app, scope and name. `GET services/secrets/connections` lists the available backends next to the connections.
 
 ## AWS SSM Parameter Store (`aws-ssm`)
 
@@ -34,28 +34,23 @@ The entry-point name is the backend's slug, the value a connection's `plugin` na
 
 The Secrets connection is its own: it does not reuse the AWS account connected for a deploy target under Connect › Cloud. The platform does the connecting. It is the OIDC issuer, and it assumes the role the connection names with its token for the organization (subject `org:<slug>:...`, audience `sts.amazonaws.com`), so no AWS key is ever stored.
 
-Connect the account once with the connect stack the package ships, `action_platform/providers/secrets/aws_ssm/connect.yaml`, from AWS CloudShell:
+Connecting works like the AWS Lambda connection. On **Connect → Secrets → AWS SSM Parameter Store → Configure**, press **Connect AWS**. The button copies a command and opens AWS CloudShell in `us-east-1`; paste the command and press Enter. It fetches the connect stack from the platform (`GET services/secrets/backends/aws-ssm/connect.yaml`, the `connect.yaml` the package ships), deploys it as `action-platform-secrets` with the platform's URL and the organization's slug, and prints the account ID. Put that ID in **AWS account ID**. Nothing else is asked: the connection takes the backend's name, the parameters live in `us-east-1` on the standard tier, and the organization's first connection becomes the default.
 
-```bash
-aws cloudformation deploy --region us-east-1 --stack-name action-platform-secrets \
-  --template-file connect.yaml --capabilities CAPABILITY_NAMED_IAM \
-  --parameter-overrides IssuerUrl=https://platform.example.com Organization=<slug>
-aws cloudformation describe-stacks --region us-east-1 --stack-name action-platform-secrets \
-  --query "Stacks[0].Outputs[?OutputKey=='SecretsRoleArn'].OutputValue" --output text
-```
+The stack is its own: its own role and its own connection record, even when the organization connected the same account for AWS Lambda. The stack creates:
 
-The stack creates:
-
-- the IAM OIDC provider for the issuer. AWS allows one provider per URL in an account: when another stack already created it (the AWS Lambda connect stack, for one), pass its ARN as `OidcProviderArn` and the stack creates only the role;
-- the role `ActionPlatformSecrets` (path `/action-platform/`), trusting tokens of `Organization` and any slug in `Organizations`;
+- the IAM OIDC provider for the issuer. AWS allows one provider per URL in an account: the command passes the one another stack already created (the AWS Lambda connect stack, for one) as `OidcProviderArn`, and the stack then creates only the role. Running the command again keeps the provider the stack already uses;
+- the role `ActionPlatformSecrets` (path `/action-platform/`), trusting tokens of `Organization` and any slug in `Organizations`. Running the command for another organization keeps the slugs the stack already trusts;
 - its policy: `ssm:PutParameter`, `GetParameter`, `GetParameters`, `GetParametersByPath` and `DeleteParameter` on `/action-platform/*` only, `ssm:DescribeParameters` (AWS grants it on every parameter or none), and the `aws/ssm` key through SSM.
 
-Then add the connection with these settings:
+After an upgrade that changes the template (its `TemplateVersion` output), press **Connect AWS** again: CloudFormation updates the stack in place and the account ID stays the same.
+
+Through the API, a connection takes these settings:
 
 | Setting | Value |
 |---|---|
 | `plugin` | `aws-ssm` |
-| `role` | the `SecretsRoleArn` the stack prints |
+| `account` | the account ID the command prints; the role is `arn:aws:iam::<account>:role/action-platform/ActionPlatformSecrets` |
+| `role` (optional) | another role ARN, which wins over `account` |
 | `region` | where the parameters live; default `us-east-1` |
 | `tier` (option) | `standard` (default) or `advanced` |
 

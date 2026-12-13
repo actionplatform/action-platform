@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from typing import Any
 
 from action_platform.core.secrets import (
     Identity,
@@ -13,7 +14,7 @@ from action_platform.core.secrets import (
     backends,
     packages,
 )
-from app.core.errors import Unprocessable
+from app.core.errors import NotFound, Unprocessable
 from app.modules.services.models.secrets import SecretConnection
 from app.modules.services.services.secrets.errors import BackendUnavailable
 
@@ -55,11 +56,26 @@ class BackendFactory:
         ]
 
     @staticmethod
-    def require(plugin: str) -> None:
+    def options(plugin: str) -> list[dict[str, Any]]:
+        return [o.as_dict() for o in backends()[plugin].options]
+
+    @staticmethod
+    def require(plugin: str) -> type[SecretBackend]:
         try:
-            backend_class(plugin)
+            return backend_class(plugin)
         except SecretBackendError as e:
             raise Unprocessable(str(e)) from e
+
+    @staticmethod
+    def template(plugin: str) -> str:
+        """The connect stack `plugin` ships, the text its connect command fetches."""
+        found = backends().get(plugin)
+        path = found.connect_template if found else None
+
+        if path is None:
+            raise NotFound(f"{plugin} has no connect template")
+
+        return path.read_text(encoding="utf-8")
 
     def open(self, row: SecretConnection) -> SecretBackend:
         identity = self.identity_for(row.organization_id) if self.identity_for else None
