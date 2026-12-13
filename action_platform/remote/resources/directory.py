@@ -12,7 +12,9 @@ from action_platform.remote.resources.base import (
     _segment,
 )
 from action_platform.remote.schemas import (
+    AppRef,
     ApprovalHeld,
+    ArchivedFilter,
     Created,
     InvitationRow,
     MemberRow,
@@ -29,13 +31,51 @@ class DirectoryAPI(Resource):
         return _as(list[OrganizationRow], self._call("GET", "organizations"))
 
     def projects(
-        self, organization: str | None = None, ci: bool = False
+        self,
+        organization: str | None = None,
+        ci: bool = False,
+        archived: ArchivedFilter = "exclude",
     ) -> list[ProjectRow]:
-        """The projects with their apps; with `ci`, each app carries the kind of CI it has."""
+        """The projects with their apps; with `ci`, each app carries the kind of CI it has. `archived`: `exclude` leaves archived ones out, `include` lists them marked, `only` lists just them."""
         return _as(
             list[ProjectRow],
             self._call(
-                "GET", "projects", None, organization, ci="true" if ci else None
+                "GET",
+                "projects",
+                None,
+                organization,
+                ci="true" if ci else None,
+                archived=None if archived == "exclude" else archived,
+            ),
+        )
+
+    def archive_project(
+        self, project_id: str, archived: bool, organization: str | None = None
+    ) -> ProjectRow:
+        return _as(
+            ProjectRow,
+            self._call(
+                "PUT",
+                f"projects/{_segment(project_id)}/archived",
+                {"archived": archived},
+                organization,
+            ),
+        )
+
+    def archive_app(
+        self,
+        project_id: str,
+        app_id: str,
+        archived: bool,
+        organization: str | None = None,
+    ) -> AppRef:
+        return _as(
+            AppRef,
+            self._call(
+                "PUT",
+                f"projects/{_segment(project_id)}/apps/{_segment(app_id)}/archived",
+                {"archived": archived},
+                organization,
             ),
         )
 

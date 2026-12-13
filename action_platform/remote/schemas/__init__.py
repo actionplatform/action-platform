@@ -106,6 +106,7 @@ from action_platform.remote.schemas.deploy import (
 )
 from action_platform.remote.schemas.directory import (
     AppRef,
+    ArchivedFilter,
     Invitation,
     InvitationRow,
     Me,
@@ -348,6 +349,7 @@ __all__ = [
     "OrganizationRow",
     "Named",
     "AppRef",
+    "ArchivedFilter",
     "ProjectRow",
     "TeamRole",
     "TeamSeat",

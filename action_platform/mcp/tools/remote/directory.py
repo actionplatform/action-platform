@@ -17,6 +17,7 @@ from action_platform.mcp.tools.remote.common import (
     project_of,
 )
 from action_platform.mcp.tools.remote.since import outdated
+from action_platform.remote.catalog import archived_query
 from action_platform.remote.client import Remote
 
 OrgRole = Literal["owner", "admin", "member"]
@@ -72,9 +73,17 @@ def register(mcp: Any, remote: Remote) -> None:
         aliases=("list_projects",),
         annotations=READ_ONLY,
     )
-    def list_projects(organization: OrgId = None) -> list[schemas.ProjectRow]:
-        """Projects with their team and apps; only the projects the account reaches (an admin sees every one, a member those of their teams); limited to the token's project or app when it has one. A token that spans every organization lists them all (each with its organization) unless `organization` narrows it."""
-        return remote.projects(organization=organization)
+    def list_projects(
+        organization: OrgId = None,
+        archived: Annotated[
+            schemas.ArchivedFilter,
+            Field(
+                description="exclude leaves archived projects and apps out, include lists them with archived_at, only lists just them"
+            ),
+        ] = "exclude",
+    ) -> list[schemas.ProjectRow]:
+        """Projects with their team and apps; only the projects the account reaches (an admin sees every one, a member those of their teams); limited to the token's project or app when it has one. A token that spans every organization lists them all (each with its organization) unless `organization` narrows it. Archived projects and apps carry `archived_at` and are left out unless `archived` asks for them."""
+        return remote.projects(organization=organization, **archived_query(archived))
 
     @tool(
         mcp,
@@ -192,6 +201,18 @@ def register(mcp: Any, remote: Remote) -> None:
         return remote.assign_project_team(
             project_id, team_id, organization=organization
         )
+
+    @tool(mcp, operation("projects", "archive"), annotations=REACHES_OUT)
+    def archive_project(
+        project: ProjectId,
+        archived: Annotated[
+            bool, Field(description="true archives the project, false reactivates it")
+        ] = True,
+    ) -> schemas.ProjectRow:
+        """Archive a project with every app inside it, or reactivate it (needs project.manage). Archived, it leaves insights, delivery, risk and readiness totals, security counts and scans, scheduled jobs and CI-driven actions; its history stays and projects_list shows it with archived=include or only."""
+        row = project_of(remote, project, archived="include")
+
+        return remote.archive_project(row.id, archived, org_of(row))
 
     @tool(
         mcp,

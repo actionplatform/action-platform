@@ -135,6 +135,7 @@ SPEC: dict[str, dict[str, str]] = {
         "prompt": READS,
         "create": WRITES,
         "assign": WRITES,
+        "archive": WRITES,
     },
     "teams": {
         "list": READS,
@@ -172,6 +173,7 @@ SPEC: dict[str, dict[str, str]] = {
         "context": READS,
         "commits": READS,
         "tags": READS,
+        "archive": WRITES,
     },
     "branches": {
         "rules": READS,

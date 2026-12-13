@@ -270,7 +270,7 @@ The remote server decides every call as the account's role, narrowed by the toke
 | `hub.publish` | `hub_publish` |
 | `hub.read` | `hub_install`, `hub_search` |
 | `org.manage` | `access_audit`, `access_who`, `add_ci_host`, `members_cancel`, `members_invitations`, `members_invite`, `members_remove`, `members_role`, `organizations_candidates`, `organizations_import`, `organizations_preview`, `secrets_cap`, `secrets_connections`, `secrets_policy`, `security_branches`, `security_configure`, `security_defaults`, `security_settings`, `security_standardize`, `teams_create`, `test_connection` |
-| `project.manage` | `apps_adopt`, `apps_move`, `apps_suggest`, `projects_assign`, `projects_create`, `projects_plan`, `projects_preview`, `scopes_create`, `scopes_delete`, `scopes_update`, `set_app_host` |
+| `project.manage` | `apps_adopt`, `apps_archive`, `apps_move`, `apps_suggest`, `projects_archive`, `projects_assign`, `projects_create`, `projects_plan`, `projects_preview`, `scopes_create`, `scopes_delete`, `scopes_update`, `set_app_host` |
 | `secrets.manage` | `secrets_delete`, `secrets_issue`, `secrets_log`, `secrets_retry`, `secrets_revoke`, `secrets_set` |
 | `team.manage` | `teams_add`, `teams_remove`, `teams_role` |
 <!-- permissions:end -->

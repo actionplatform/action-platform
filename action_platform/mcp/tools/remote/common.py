@@ -8,7 +8,7 @@ from pydantic import Field
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.mcp import schemas
-from action_platform.remote.catalog import find_app
+from action_platform.remote.catalog import archived_query, find_app
 from action_platform.remote.client import Remote
 
 AppId = Annotated[str, Field(description="App id from apps_list")]
@@ -40,10 +40,13 @@ def organization_for(remote: Remote, organization: str | None = None) -> str | N
 
 
 def project_of(
-    remote: Remote, project: str, organization: str | None = None
+    remote: Remote,
+    project: str,
+    organization: str | None = None,
+    archived: schemas.ArchivedFilter = "exclude",
 ) -> schemas.ProjectRow:
     """The project row for an id or slug; a name the platform does not know is an error the agent can read."""
-    for row in remote.projects(organization=organization):
+    for row in remote.projects(organization=organization, **archived_query(archived)):
         if project in (row.id, row.slug):
             return row
 
@@ -51,7 +54,11 @@ def project_of(
 
 
 def app_in_project(
-    remote: Remote, app_id: str, names: bool = False, shows: str = "apps_list"
+    remote: Remote,
+    app_id: str,
+    names: bool = False,
+    shows: str = "apps_list",
+    archived: schemas.ArchivedFilter = "exclude",
 ) -> tuple[schemas.ProjectRow, schemas.AppRef]:
     """(project, app) for an app id from apps_list, which is the registry id the workspace tools use; with `names`, the app's name too."""
-    return find_app(remote, app_id, names, shows)
+    return find_app(remote, app_id, names, shows, archived)

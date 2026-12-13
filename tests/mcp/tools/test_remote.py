@@ -41,6 +41,8 @@ CREATED = {"id": "n1", "name": "New", "slug": "new"}
 FLOW = {"branch": "feature/1", "base": "develop", "pushed": True}
 PR = {"head": "feature/1", "base": "develop", "title": "t", "body": "b", "commits": []}
 SHAPES: dict[str, Any] = {
+    "archive_project": {"id": "p1", "name": "Shop", "slug": "shop", "apps": []},
+    "archive_app": {"id": "d1", "registry_id": "a1", "name": "orders"},
     "add_app": {"id": "d1", "registry_id": "a1", "name": "orders"},
     "init": {"id": "d1", "registry_id": "a1", "name": "orders", "pushed": True},
     "remove_app": {"removed": ["d1"], "repositories": []},
@@ -347,6 +349,35 @@ class FakeRemote:
 
 CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
     ("list_apps", {}, "apps", (), {"organization": None}),
+    (
+        "projects_archive",
+        {"project": "shop"},
+        "archive_project",
+        ("p1", True, None),
+        {},
+    ),
+    (
+        "projects_archive",
+        {"project": "p1", "archived": False},
+        "archive_project",
+        ("p1", False, None),
+        {},
+    ),
+    ("apps_archive", {"id": "a1"}, "archive_app", ("p1", "d1", True, None), {}),
+    (
+        "apps_archive",
+        {"id": "a1", "archived": False},
+        "archive_app",
+        ("p1", "d1", False, None),
+        {},
+    ),
+    (
+        "projects_list",
+        {"archived": "only"},
+        "projects",
+        (),
+        {"organization": None, "archived": "only"},
+    ),
     (
         "migrate_name",
         {"id": "a1", "target": "api", "scope": "prod"},
@@ -1818,6 +1849,7 @@ CONCERNS = {
         "teams_role",
         "assign_project_team",
         "projects_assign",
+        "projects_archive",
         "set_member_role",
         "members_role",
         "remove_member",
@@ -1843,6 +1875,7 @@ CONCERNS = {
         "apps_remove",
         "move_app",
         "apps_move",
+        "apps_archive",
         "delete_project",
         "projects_delete",
         "sync_app",

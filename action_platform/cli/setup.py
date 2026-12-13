@@ -37,6 +37,7 @@ from action_platform.cli.commands import (
     pipelines as pipelines_cmd,
     plugin as plugin_cmd,
     pr as pr_cmd,
+    projects as projects_cmd,
     protection as protection_cmd,
     push as push_cmd,
     release as release_cmd,
@@ -59,6 +60,7 @@ ORDER = [
     "service",
     "secrets",
     "app",
+    "projects",
     "context",
     "issue",
     "branch",
@@ -132,6 +134,7 @@ app.add_typer(cloud_cmd.app, name="cloud", rich_help_panel=PROJECT)
 app.add_typer(service_cmd.app, name="service", rich_help_panel=PROJECT)
 app.add_typer(secrets_cmd.app, name="secrets", rich_help_panel=PROJECT)
 app.add_typer(app_cmd.app, name="app", rich_help_panel=PROJECT)
+app.add_typer(projects_cmd.app, name="projects", rich_help_panel=PROJECT)
 app.add_typer(notes_cmd.app, name="context", rich_help_panel=PROJECT)
 
 app.command("issue", rich_help_panel=GITFLOW)(issue_cmd.run)
