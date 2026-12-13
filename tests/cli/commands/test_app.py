@@ -62,11 +62,18 @@ class Platform:
             project("ops", [("a2", "d2", "api")], kinds),
         ]
 
-    def projects(self, organization=None, ci=False):
+    def projects(self, organization=None, ci=False, archived="exclude"):
         self.organizations.append(organization)
         self.asked_ci.append(ci)
+        self.archived = archived
 
         return self.rows
+
+    def archive_app(self, project, app, archived, organization=None):
+        self.calls.append(("archive_app", project, app, archived))
+
+    def archive_project(self, project, archived, organization=None):
+        self.calls.append(("archive_project", project, archived))
 
     def app(self, id):
         self.calls.append(("app", id))
@@ -115,6 +122,49 @@ class AppMoveCommandTest(TempCase):
             self.runner.invoke(self.app, ["app", "move", "a1"]).exit_code, 0
         )
         self.assertEqual(self.platform.calls, [])
+
+
+class ArchiveCommandTest(TempCase):
+    def setUp(self):
+        super().setUp()
+        from action_platform.cli.commands import projects as projects_cmd
+
+        self.platform = Platform()
+        self.patch(
+            client.Remote, "from_credentials", classmethod(lambda cls: self.platform)
+        )
+        self.runner = CliRunner()
+        self.app = typer.Typer()
+        self.app.add_typer(app_cmd.app, name="app")
+        self.app.add_typer(projects_cmd.app, name="projects")
+
+    def test_an_app_is_archived_among_archived_ones_too(self):
+        result = self.runner.invoke(self.app, ["app", "archive", "orders"])
+
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn("orders archived", result.output)
+        self.assertEqual(self.platform.calls, [("archive_app", "p-shop", "d1", True)])
+        self.assertEqual(self.platform.archived, "include")
+
+    def test_an_app_is_reactivated(self):
+        result = self.runner.invoke(self.app, ["app", "archive", "a1", "--reactivate"])
+
+        self.assertIn("orders reactivated", result.output)
+        self.assertEqual(self.platform.calls, [("archive_app", "p-shop", "d1", False)])
+
+    def test_a_project_is_archived_and_reactivated(self):
+        self.runner.invoke(self.app, ["projects", "archive", "shop"])
+        self.runner.invoke(self.app, ["projects", "archive", "ops", "--reactivate"])
+
+        self.assertEqual(
+            self.platform.calls,
+            [("archive_project", "p-shop", True), ("archive_project", "p-ops", False)],
+        )
+
+    def test_the_listing_filter_is_checked(self):
+        result = self.runner.invoke(self.app, ["app", "list", "--archived", "nope"])
+
+        self.assertNotEqual(result.exit_code, 0)
 
 
 class AppListCommandTest(TempCase):

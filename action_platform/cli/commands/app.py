@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import cast
 
 import typer
 from rich.console import Console
@@ -17,6 +18,7 @@ from action_platform.mcp.tools.remote.common import app_in_project, org_of
 from action_platform.remote.catalog import listing
 from action_platform.remote.client import Remote
 from action_platform.remote.link import repo_key
+from action_platform.remote.schemas import ArchivedFilter
 
 app = typer.Typer(
     help="An app on the platform: its details, moving it between projects, removing it.",
@@ -25,6 +27,10 @@ app = typer.Typer(
 console = Console()
 SHOWS = "`action-platform app list`"
 APP_HELP = "App id or name, as `action-platform app list` shows"
+FILTERS = ("exclude", "include", "only")
+REACTIVATE = typer.Option(
+    False, "--reactivate", help="Reactivate an archived app instead"
+)
 
 
 def _current(remote: Remote) -> str:
@@ -40,6 +46,13 @@ def _current(remote: Remote) -> str:
     )
 
 
+def _filter(archived: str) -> ArchivedFilter:
+    if archived not in FILTERS:
+        raise ActionPlatformError("--archived is exclude, include or only")
+
+    return cast(ArchivedFilter, archived)
+
+
 @app.command("list")
 def list_apps(
     organization: str | None = typer.Option(
@@ -53,9 +66,14 @@ def list_apps(
         "--ci",
         help="Add the CI column: the kind of CI each app has, read in the same request",
     ),
+    archived: str = typer.Option(
+        "exclude",
+        "--archived",
+        help="exclude (default) leaves archived apps out, include lists them marked, only lists just them",
+    ),
 ) -> None:
     """The apps the token reaches: id, name and project, in one request."""
-    rows = listing(Remote.from_credentials(), organization, with_ci)
+    rows = listing(Remote.from_credentials(), organization, with_ci, _filter(archived))
 
     if as_json:
         typer.echo(
@@ -67,7 +85,8 @@ def list_apps(
     table = Table("ID", "NAME", "PROJECT", *(["CI"] if with_ci else []))
 
     for row in rows:
-        values = [row.id, row.name, row.project, *([row.ci or "-"] if with_ci else [])]
+        name = f"{row.name} (archived)" if row.archived else row.name
+        values = [row.id, name, row.project, *([row.ci or "-"] if with_ci else [])]
         table.add_row(*(escape(v) for v in values))
 
     console.print(table)
@@ -143,3 +162,19 @@ def move(
         console.print(
             f"{escape(row.name)} {verb}: {escape(row.from_project.name)} → {escape(row.to_project.name)}"
         )
+
+
+def _archive(id: str, archived: bool) -> None:
+    remote = Remote.from_credentials()
+    project, row = app_in_project(remote, id, True, SHOWS, "include")
+    remote.archive_app(project.id, row.id, archived, org_of(project))
+    console.print(f"{escape(row.name)} {'archived' if archived else 'reactivated'}")
+
+
+@app.command("archive")
+def archive(
+    id: str = typer.Argument(..., help=APP_HELP),
+    reactivate: bool = REACTIVATE,
+) -> None:
+    """Archive the app: it leaves insights, delivery, risk and readiness totals, security counts and scans, scheduled jobs and CI-driven actions; its history stays. --reactivate brings it back."""
+    _archive(id, not reactivate)

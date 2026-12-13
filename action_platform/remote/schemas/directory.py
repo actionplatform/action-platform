@@ -55,6 +55,10 @@ class AppRef(Open):
     name: str
     registry_id: str
     ci: str | None = None
+    archived_at: UtcDateTime | None = None
+
+
+ArchivedFilter = Literal["exclude", "include", "only"]
 
 
 class ProjectRow(Open):
@@ -62,6 +66,7 @@ class ProjectRow(Open):
     name: str
     slug: str
     description: str | None = None
+    archived_at: UtcDateTime | None = None
     team: Named | None = None
     apps: list[AppRef] = Field(default_factory=list)
     organization: Named | None = None

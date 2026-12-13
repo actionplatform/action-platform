@@ -107,6 +107,18 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.remove_app(project.id, app.id, repository, org_of(project))
 
+    @tool(mcp, operation("apps", "archive"), annotations=REACHES_OUT)
+    def archive_app(
+        id: AppId,
+        archived: Annotated[
+            bool, Field(description="true archives the app, false reactivates it")
+        ] = True,
+    ) -> schemas.AppRef:
+        """Archive one app, or reactivate it (needs project.manage). Archived, it leaves insights, delivery, risk and readiness totals, security counts and scans, scheduled jobs and CI-driven actions; its history stays and projects_list shows it with archived=include or only."""
+        project, app = app_in_project(remote, id, archived="include")
+
+        return remote.archive_app(project.id, app.id, archived, org_of(project))
+
     @tool(
         mcp, operation("apps", "move"), aliases=("move_app",), annotations=REACHES_OUT
     )
