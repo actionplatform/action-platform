@@ -1,6 +1,6 @@
 [project]
 name = "action-platform"
-version = "0.87.0"
+version = "0.87.1"
 authors = [
   { name="Fernando Celmer", email="email@fernandocelmer.com" },
 ]
@@ -76,7 +76,7 @@ aws = ["boto3>=1.34"]
 
 [tool.poetry]
 name = "action-platform"
-version = "0.87.0"
+version = "0.87.1"
 description = "Your platform team, as a CLI."
 authors = ["Fernando Celmer <email@fernandocelmer.com>"]
 readme = "README.md"
