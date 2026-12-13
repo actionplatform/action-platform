@@ -133,5 +133,5 @@ def github_manifest_callback(
         )
 
     return schemas.OAuthFinished(
-        return_to=state["returnTo"], query={"github_app": slug}
+        return_to=state["returnTo"], query={"github_app": slug, "step": "install"}
     )
