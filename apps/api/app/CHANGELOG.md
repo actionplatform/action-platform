@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.107.0 — 2026-12-13
+
+### Features
+- **api:** import repositories archived on the code host as archived apps (#2087)
+- **api:** list the GitHub App installations with the app token (#2078) (#2085)
+- **api:** leave archived projects and apps out of metrics, scans and scheduled jobs (#2084)
+- **api:** send the GitHub App setup back to the install step after creation (#2074) (#2075)
+- **api:** keep the GitHub App owner avatar and page from the manifest conversion (#2067) (#2073)
+- **api:** installation avatar, status and links in the GitHub access report (#2066)
+- **api:** archive and reactivate projects and apps (#2076)
+
+### Bug Fixes
+- **api:** renumber the archived migration and seed the legacy prefix test without current models (#2080)
+
 ## v0.106.0 — 2026-12-13
 
 ### Features
