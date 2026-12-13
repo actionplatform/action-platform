@@ -1,16 +1,18 @@
 "use client";
 
-import { AlertCircle, AlertTriangle, Check, Settings2, X, Zap } from "lucide-react";
+import { AlertCircle, AlertTriangle, Check, Plug, Settings2, X, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { savePluginOptions, testPluginConnection } from "./actions";
 import { ConnectionFixPromptButton } from "./fix-prompt";
 import { checkState, filled, insecureUrl, trustCondition, type ConnectionCheck, type Tone } from "./connection-status";
+import { BrandIcon } from "@/components/ui/brand-icon";
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Hint } from "@/components/ui/hint";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
+import { pluginIcon } from "@/lib/plugin-icons";
 import type { Result } from "@/lib/result";
 import { cn } from "@/lib/utils";
 
@@ -116,6 +118,7 @@ export function PluginCards({
                 ? { label: "Installed", tone: "ok" as Tone }
                 : live ?? (filledIn ? { label: "Configured", tone: "ok" as Tone } : { label: "Not configured", tone: "neutral" as Tone });
           const warning = verified && check?.status === "connected" ? check.facts.warning : undefined;
+          const brand = pluginIcon(p.slug);
           const facts = verified && check?.status === "connected" ? [check.facts.version, check.facts.projects ? `${check.facts.projects} projects` : ""].filter(Boolean).join(" · ") : "";
           return (
             <section
@@ -124,6 +127,7 @@ export function PluginCards({
               className="flex flex-col rounded-[8px] border border-border bg-[#111111] p-4 transition-colors hover:border-border-hover"
             >
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+                {brand ? <BrandIcon icon={brand} className="size-5" /> : <Plug className="size-5 shrink-0 text-secondary" strokeWidth={1.75} aria-hidden="true" />}
                 <h3
                   id={`plugin-${p.slug}`}
                   className="min-w-0 text-[18px] font-semibold leading-6"
