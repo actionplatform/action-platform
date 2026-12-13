@@ -1,28 +1,30 @@
 # Writing a plugin
 
-Start from the template repository [actionplatform/apx-example](https://github.com/actionplatform/apx-example); [actionplatform/apx-aws-lambda](https://github.com/actionplatform/apx-aws-lambda) is a complete one (deploy target, overlay, CLI, tools).
+Start from the template repository [actionplatform/apx-example](https://github.com/actionplatform/apx-example); [actionplatform/apx-aws](https://github.com/actionplatform/apx-aws) is a complete one (deploy targets, overlays, a secret backend, CLI, tools).
+
+One repository per plugin is the rule. `apx-aws` is the exception: one package ships every AWS service (`aws-lambda`, `aws-amplify`, `aws-ssm`), each under its own entry points, so they share one session and one connect stack.
 
 ## Names
 
 | | Format | Example |
 |---|---|---|
-| repository | `actionplatform/apx-example-<slug>` or `<you>/apx-<slug>` | `apx-aws-lambda` |
-| PyPI | `apx-<slug>` | `apx-aws-lambda` |
-| module | `apx_<slug>` | `apx_aws_lambda` |
+| repository | `actionplatform/apx-example-<slug>` or `<you>/apx-<slug>` | `apx-aws` |
+| PyPI | `apx-<slug>` | `apx-aws` |
+| module | `apx_<slug>` | `apx_aws` |
 | slug | `[a-z][a-z0-9-]*`, 2–32 chars (the official index's rule); not `access`, `ci` or `github`, which the core refuses, nor `core platform official admin system test internal`, which the official index refuses | `aws-lambda` |
 
 ## The package
 
 ```toml
 [project]
-name = "apx-aws-lambda"
+name = "apx-aws"
 dependencies = ["action-platform>=0.16"]
 
 [project.entry-points."action_platform.plugins"]
-aws-lambda = "apx_aws_lambda:AwsLambdaPlugin"
+aws-lambda = "apx_aws.lambda_:AwsLambdaPlugin"
 
 [project.entry-points."action_platform.deploy_target"]
-"aws/lambda" = "apx_aws_lambda.lambda_:LambdaTarget"
+"aws/lambda" = "apx_aws.lambda_.target:LambdaTarget"
 
 [project.entry-points."action_platform.release_strategy"]
 calver = "apx_calver:Calver"
@@ -184,7 +186,7 @@ Log through `self.logger` (the plugin's own logger, wired at load to the platfor
 
 `runtimes(language)` (a classmethod) lists the `[project] runtime` values the target runs, each a `RuntimeVersion(id, language, label, deprecates)` from `action_platform.core.language_runtime`; the default None means any, as for a container. Readiness then checks the setting against that list, against the version the repository declares (`.python-version`, `requires-python`, `.nvmrc`, `engines.node`, …) and warns 180 days before `deprecates`. `pin_runtime(root, runtime)` rewrites the target's own files (a SAM template's `Runtime:`) so a change of the setting reaches them; it answers the paths it changed.
 
-`readiness` is optional — the default answers nothing and the release is checked statically only. Keep it read-only and cheap: it runs on the worker right after every release, for every scope, and again whenever someone asks. Name checks `<area>.<what>` (`aws.permissions`, `stack.state`, `destination.version`), put the way out in `fix`, and never let it build — that is what `deploy` is for. `apx-aws-lambda`'s `LambdaTarget.readiness` is the reference: tooling, template present, stack name, credentials, stack state, `iam:SimulatePrincipalPolicy` for the actions the template needs, `sam validate --lint`.
+`readiness` is optional — the default answers nothing and the release is checked statically only. Keep it read-only and cheap: it runs on the worker right after every release, for every scope, and again whenever someone asks. Name checks `<area>.<what>` (`aws.permissions`, `stack.state`, `destination.version`), put the way out in `fix`, and never let it build — that is what `deploy` is for. `apx-aws`'s `LambdaTarget.readiness` is the reference: tooling, template present, stack name, credentials, stack state, `iam:SimulatePrincipalPolicy` for the actions the template needs, `sam validate --lint`.
 
 ## Connection check
 

@@ -111,4 +111,4 @@ The connected account is used by deploys the platform runs. On your machine, the
 
 ## Related
 
-[Cloud identity](concept_identity.md) · [Deployments](concept_deployments.md) · [Scopes](concept_scopes.md) · [apx-aws-lambda README](https://github.com/actionplatform/apx-aws-lambda)
+[Cloud identity](concept_identity.md) · [Deployments](concept_deployments.md) · [Scopes](concept_scopes.md) · [apx-aws README](https://github.com/actionplatform/apx-aws)

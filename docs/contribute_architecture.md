@@ -222,7 +222,7 @@ sequenceDiagram
     participant A as API (gate)
     participant W as worker
     participant L as core Deployer
-    participant T as target (apx-aws-lambda)
+    participant T as target (apx-aws)
     participant X as AWS STS
     U->>A: POST apps/{id}/deploy {stage, version, dry_run: false}
     A->>A: role ∩ scope ∩ reach · no live deploy for the stage

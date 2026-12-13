@@ -164,7 +164,7 @@ flowchart TB
 
 **Responsibility.** It can add deploy targets, cloud overlays, readiness checks, MCP tools, CLI commands and access providers. Its settings (**options**) are filled per organization.
 
-**Example.** `apx-aws-lambda` adds the `aws/lambda` target, its overlay and the connect stack. `apx-dokploy` adds the `dokploy` target.
+**Example.** `apx-aws` adds the `aws/lambda` and `aws/amplify` targets, their overlays, the connect stack and the `aws-ssm` secret backend. `apx-dokploy` adds the `dokploy` target.
 
 [Plugins](use_plugins.md)
 
