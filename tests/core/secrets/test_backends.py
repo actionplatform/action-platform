@@ -14,7 +14,6 @@ from action_platform.core.secrets import (
     backends,
     packages,
 )
-from action_platform.providers.secrets import SsmBackend
 from action_platform.testing.secrets import (
     SLUG,
     MemorySecretBackend,
@@ -37,17 +36,28 @@ class DiscoveryTest(unittest.TestCase):
             "action_platform.core.module.load_secret_backends",
             return_value={SLUG: MemorySecretBackend, "bad": NotABackend},
         ):
-            self.assertEqual(
-                backends(), {SLUG: MemorySecretBackend, "aws-ssm": SsmBackend}
-            )
+            self.assertEqual(backends(), {SLUG: MemorySecretBackend})
 
-    def test_aws_ssm_is_built_in_and_a_plugin_cannot_take_its_slug(self):
+    def test_no_backend_is_built_in(self):
         with mock.patch(
-            "action_platform.core.module.load_secret_backends",
-            return_value={"aws-ssm": MemorySecretBackend},
+            "action_platform.core.module.load_secret_backends", return_value={}
         ):
-            self.assertIs(backend_class("aws-ssm"), SsmBackend)
-            self.assertEqual(packages()["aws-ssm"], "action-platform")
+            self.assertEqual(backends(), {})
+            self.assertEqual(packages().get("aws-ssm"), None)
+
+    def test_a_plugin_backend_reports_its_own_package(self):
+        with (
+            mock.patch(
+                "action_platform.core.module.load_secret_backends",
+                return_value={"aws-ssm": MemorySecretBackend},
+            ),
+            mock.patch(
+                "action_platform.core.module.provider_packages",
+                return_value={"aws-ssm": "apx-aws"},
+            ),
+        ):
+            self.assertIs(backend_class("aws-ssm"), MemorySecretBackend)
+            self.assertEqual(packages()["aws-ssm"], "apx-aws")
 
     def test_an_uninstalled_backend_names_the_installed_ones(self):
         with plug_memory_backend():

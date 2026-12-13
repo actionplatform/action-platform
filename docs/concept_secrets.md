@@ -19,7 +19,7 @@ A **connection** belongs to the organization. It names a secret backend plugin, 
 
 ## Backends
 
-The core knows no provider. It defines the `SecretBackend` interface (`put`, `get`, `delete`, `list`, `metadata` and an optional `check`) in `action_platform.core.secrets`. The package's providers ship the built-in backends, and a plugin package ships another under the `action_platform.secret_backend` entry-point group, the same way a deploy target ships under `action_platform.deploy_target`:
+The core knows no provider. It defines the `SecretBackend` interface (`put`, `get`, `delete`, `list`, `metadata` and an optional `check`) in `action_platform.core.secrets`. The package ships no backend; a plugin package ships one under the `action_platform.secret_backend` entry-point group, the same way a deploy target ships under `action_platform.deploy_target`:
 
 ```toml
 [tool.poetry.plugins."action_platform.secret_backend"]
@@ -30,11 +30,13 @@ The entry-point name is the backend's slug, the value a connection's `plugin` na
 
 ## AWS SSM Parameter Store (`aws-ssm`)
 
-`aws-ssm` is built in. It keeps each value as a `SecureString` parameter, encrypted with the account's default `aws/ssm` key, at `/action-platform/<app>/<scope>/<NAME>`. The API image ships boto3; elsewhere install it with `pip install 'action-platform[aws]'`.
+The `aws-ssm` backend ships in the `apx-aws` plugin, not in the package. Install it with `pip install apx-aws`; the hosted API image already includes it. It keeps each value as a `SecureString` parameter, encrypted with the account's default `aws/ssm` key, at `/action-platform/<app>/<scope>/<NAME>`.
+
+**Breaking change.** Earlier versions built `aws-ssm` in, and `action-platform[aws]` installed boto3 for it. The package no longer ships any secret backend, and the `aws` extra is gone. Without a plugin that registers `aws-ssm`, connections that name it fail with "no secret backend 'aws-ssm' is installed" until `apx-aws` is installed.
 
 The Secrets connection is its own: it does not reuse the AWS account connected for a deploy target under Connect › Cloud. The platform does the connecting. It is the OIDC issuer, and it assumes the role the connection names with its token for the organization (subject `org:<slug>:...`, audience `sts.amazonaws.com`), so no AWS key is ever stored.
 
-Connecting works like the AWS Lambda connection. On **Connect → Secrets → AWS SSM Parameter Store → Configure**, press **Connect AWS**. The button copies a command and opens AWS CloudShell in `us-east-1`; paste the command and press Enter. It fetches the connect stack from the platform (`GET services/secrets/backends/aws-ssm/connect.yaml`, the `connect.yaml` the package ships), deploys it as `action-platform-secrets` with the platform's URL and the organization's slug, and prints the account ID. Put that ID in **AWS account ID**. Nothing else is asked: the connection takes the backend's name, the parameters live in `us-east-1` on the standard tier, and the organization's first connection becomes the default.
+Connecting works like the AWS Lambda connection. On **Connect → Secrets → AWS SSM Parameter Store → Configure**, press **Connect AWS**. The button copies a command and opens AWS CloudShell in `us-east-1`; paste the command and press Enter. It fetches the connect stack from the platform (`GET services/secrets/backends/aws-ssm/connect.yaml`, the `connect.yaml` the plugin ships), deploys it as `action-platform-secrets` with the platform's URL and the organization's slug, and prints the account ID. Put that ID in **AWS account ID**. Nothing else is asked: the connection takes the backend's name, the parameters live in `us-east-1` on the standard tier, and the organization's first connection becomes the default.
 
 The stack is its own: its own role and its own connection record, even when the organization connected the same account for AWS Lambda. The stack creates:
 
