@@ -1263,6 +1263,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/archived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["archive_project_api_v1_projects__project_id__archived_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/team": {
         parameters: {
             query?: never;
@@ -1338,6 +1354,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["delete_app_api_v1_projects__project_id__apps__app_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/archived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["archive_app_api_v1_projects__project_id__apps__app_id__archived_put"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4941,6 +4973,7 @@ export interface components {
             last_synced_at?: string | null;
             tearing_down: boolean;
             ci?: string | null;
+            archived_at?: string | null;
         };
         AppInitialized: {
             id: string;
@@ -5122,6 +5155,9 @@ export interface components {
             dry_run: boolean;
             project: components["schemas"]["ProjectRef"];
             apps: components["schemas"]["AppMove"][];
+        };
+        Archived: {
+            archived: boolean;
         };
         Audit: {
             organization_members: number;
@@ -7132,6 +7168,7 @@ export interface components {
             name: string;
             slug: string;
             description?: string | null;
+            archived_at?: string | null;
             team?: components["schemas"]["Named"] | null;
             apps: components["schemas"]["AppInProject"][];
             organization?: components["schemas"]["Named"] | null;
@@ -10988,6 +11025,7 @@ export interface operations {
                 page?: number | null;
                 per?: number;
                 ci?: boolean;
+                archived?: "exclude" | "include" | "only";
             };
             header?: {
                 "X-Organization"?: string | null;
@@ -11141,6 +11179,41 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BriefView"];
                     "text/markdown": unknown;
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_project_api_v1_projects__project_id__archived_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Archived"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRow"];
                 };
             };
             422: {
@@ -11377,6 +11450,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Removed"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_app_api_v1_projects__project_id__apps__app_id__archived_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Archived"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppInProject"];
                 };
             };
             422: {

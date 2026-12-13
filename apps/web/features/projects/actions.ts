@@ -154,3 +154,25 @@ export async function tearingDown(projectId: string | null): Promise<Result<stri
     return failed(e);
   }
 }
+
+export async function archiveProject(projectId: string, archived: boolean): Promise<Result<null>> {
+  await requireOrg();
+  try {
+    await v1.archiveProject(projectId, archived);
+  } catch (e) {
+    return failed(e);
+  }
+  revalidatePath("/projects", "layout");
+  return { ok: true, data: null };
+}
+
+export async function archiveApp(projectId: string, appId: string, archived: boolean): Promise<Result<null>> {
+  await requireOrg();
+  try {
+    await v1.archiveApp(projectId, appId, archived);
+  } catch (e) {
+    return failed(e);
+  }
+  refreshProject(projectId);
+  return { ok: true, data: null };
+}

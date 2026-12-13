@@ -2,6 +2,7 @@ import { client, type Schemas, unwrap } from "@/lib/api";
 
 export type MovedApp = { id: string; registry_id: string; name: string; from_project: { id: string; name: string; slug: string }; to_project: { id: string; name: string; slug: string }; moved: boolean };
 export type MoveOut = { dry_run: boolean; project: { id: string; name: string; slug: string }; apps: MovedApp[] };
+export type ArchivedFilter = "exclude" | "include" | "only";
 export type RemovalOut = { id: string; registry_id: string; name: string; lost: string[]; warnings: string[] };
 
 const post = (path: string, body: unknown) => (client as unknown as { POST: (p: string, o: unknown) => Promise<{ data?: unknown; error?: unknown; response: Response }> }).POST(path, { body });
@@ -12,7 +13,9 @@ export const projects = {
   moveApp: async (app: string, project: string) => unwrap(await post("/api/v1/apps/{app}/move".replace("{app}", encodeURIComponent(app)), { project, dry_run: false })) as MoveOut,
   moveApps: async (apps: string[], project: string) => unwrap(await post("/api/v1/apps/move", { apps, project, dry_run: false })) as MoveOut,
   appRemoval: async (projectId: string, appId: string) => unwrap(await get("/api/v1/projects/{project_id}/apps/{app_id}/removal", { project_id: projectId, app_id: appId })) as RemovalOut,
-  projects: async (organizationId: string | null = null) => unwrap(await client.GET("/api/v1/projects", { headers: organizationId ? { "X-Organization": organizationId } : {} })) as Schemas["ProjectRow"][],
+  projects: async (organizationId: string | null = null, archived: ArchivedFilter = "exclude") => unwrap(await client.GET("/api/v1/projects", { params: { query: { archived } }, headers: organizationId ? { "X-Organization": organizationId } : {} })) as Schemas["ProjectRow"][],
+  archiveProject: async (projectId: string, archived: boolean) => unwrap(await client.PUT("/api/v1/projects/{project_id}/archived", { params: { path: { project_id: projectId } }, body: { archived } })),
+  archiveApp: async (projectId: string, appId: string, archived: boolean) => unwrap(await client.PUT("/api/v1/projects/{project_id}/apps/{app_id}/archived", { params: { path: { project_id: projectId, app_id: appId } }, body: { archived } })),
   project: async (projectId: string) => unwrap(await client.GET("/api/v1/projects/{project_id}", { params: { path: { project_id: projectId } } })),
   createProject: async (name: string, description = "", teamId: string | null = null) => unwrap(await client.POST("/api/v1/projects", { body: { name, description, team_id: teamId } })),
   deleteProject: async (id: string, repositories = false, cloud = false) =>
