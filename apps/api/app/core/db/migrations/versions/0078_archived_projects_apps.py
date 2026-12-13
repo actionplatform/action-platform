@@ -1,14 +1,14 @@
 """project.archived_at and app.archived_at: archived projects and apps leave metrics, scans and scheduled jobs
 
-Revision ID: 0077
-Revises: 0076
+Revision ID: 0078
+Revises: 0077
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0077"
-down_revision = "0076"
+revision = "0078"
+down_revision = "0077"
 branch_labels = None
 depends_on = None
 
