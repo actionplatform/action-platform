@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <strong>Your platform team: a web app, a CLI and an MCP server on one core.</strong>
+  <strong>One command to release and deploy an app.</strong>
 </p>
 
 <p align="center">
@@ -14,7 +14,7 @@
 
 ---
 
-Every new service costs the same week: scaffold, lint config, CI, versioning, deploy pipeline, IAM. Then the next one drifts from the last. **Action Platform** turns that week into one command, or one click, and keeps every app on the same rails, in your git host and your cloud account.
+Every new service costs the same week: lint config, CI, versioning, deploy pipeline, IAM. **Action Platform** is a tool that does it for you: it generates the project, then versions, releases and deploys it, in your git host and your cloud account. Run it from the CLI, or from a web app or an MCP server you host yourself.
 
 ## Self-host
 
