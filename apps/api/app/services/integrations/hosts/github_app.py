@@ -6,6 +6,7 @@ import base64
 import json
 import time
 from dataclasses import dataclass, field
+from typing import Any
 from urllib.parse import quote
 
 from cryptography.hazmat.primitives import hashes, serialization
@@ -112,6 +113,22 @@ class GithubApp:
             "accept": "application/vnd.github+json",
             "x-github-api-version": VERSION,
         }
+
+    def installations(self) -> list[dict[str, Any]]:
+        """Every installation of the app, page by page."""
+        found: list[dict[str, Any]] = []
+        page = 1
+
+        while True:
+            batch = http.get_json(
+                f"{API}/app/installations?per_page=100&page={page}", self._headers()
+            )
+            found.extend(batch or [])
+
+            if len(batch or []) < 100:
+                return found
+
+            page += 1
 
     def installation(self, repo: str) -> Installation | None:
         """The app's installation that reaches `repo`; None when it is not installed there."""

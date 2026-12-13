@@ -9,7 +9,7 @@ from urllib.parse import quote, urlencode
 
 from action_platform.core.exception import ProviderError
 from app.core.abc import HostProvider
-from app.core.shared.credentials import Credentials, OAuthApp
+from app.core.shared.credentials import AppKey, Credentials, OAuthApp
 from app.core.shared.http import http
 from app.services.integrations.hosts.access import (
     AccessReport,
@@ -17,6 +17,7 @@ from app.services.integrations.hosts.access import (
     Owner,
     Probe,
 )
+from app.services.integrations.hosts.github_app import GithubApp
 from app.services.integrations.hosts.github_permissions import (
     ORGANIZATION_ONLY,
     missing,
@@ -253,10 +254,6 @@ class GithubProvider(HostProvider):
         return report
 
     def _installation(self, api: str, probe: Probe, i: dict[str, Any]) -> Owner:
-        account = i.get("account") or {}
-        target_type = i.get("target_type") or account.get("type")
-        org = target_type == "Organization"
-        login = account["login"]
         selected = None
         selected_total = None
 
@@ -267,35 +264,11 @@ class GithubProvider(HostProvider):
             selected = [r["full_name"] for r in (repos or {}).get("repositories", [])]
             selected_total = (repos or {}).get("total_count", len(selected))
 
-        permissions = dict(i.get("permissions") or {})
-        owner = Owner(
-            account=login,
-            kind="org" if org else "user",
-            repositories="all"
-            if i.get("repository_selection") == "all"
-            else "selected",
-            administration=permissions.get("administration", "none"),
-            contents=permissions.get("contents", "none"),
-            actions=permissions.get("actions", "none"),
-            selected=selected,
-            configure_url=(
-                f"https://github.com/organizations/{login}/settings/installations/{i['id']}"
-                if org
-                else f"https://github.com/settings/installations/{i['id']}"
-            ),
-            permissions=permissions,
-            installation_id=str(i["id"]) if i.get("id") is not None else None,
-            avatar_url=account.get("avatar_url"),
-            html_url=account.get("html_url"),
-            target_type=target_type
-            if target_type in ("Organization", "User")
-            else None,
-            suspended_at=_timestamp(i.get("suspended_at")),
-            selected_total=selected_total,
-        )
-        owner.status = installation_status(owner)
+        return installation_owner(i, selected, selected_total)
 
-        return owner
+    def app_installations(self, key: AppKey) -> list[Owner]:
+        """Every installation of the organization's GitHub App, read with the app's own token."""
+        return [installation_owner(i) for i in GithubApp.of(key).installations()]
 
     @staticmethod
     def _check(
@@ -349,6 +322,42 @@ class GithubProvider(HostProvider):
                 report.problems.append(
                     f"{i.account}: installed on selected repositories only; new repositories created by the platform will not be reachable. Switch the installation to all repositories."
                 )
+
+
+def installation_owner(
+    i: dict[str, Any],
+    selected: list[str] | None = None,
+    selected_total: int | None = None,
+) -> Owner:
+    account = i.get("account") or {}
+    target_type = i.get("target_type") or account.get("type")
+    org = target_type == "Organization"
+    login = account["login"]
+    permissions = dict(i.get("permissions") or {})
+    owner = Owner(
+        account=login,
+        kind="org" if org else "user",
+        repositories="all" if i.get("repository_selection") == "all" else "selected",
+        administration=permissions.get("administration", "none"),
+        contents=permissions.get("contents", "none"),
+        actions=permissions.get("actions", "none"),
+        selected=selected,
+        configure_url=(
+            f"https://github.com/organizations/{login}/settings/installations/{i['id']}"
+            if org
+            else f"https://github.com/settings/installations/{i['id']}"
+        ),
+        permissions=permissions,
+        installation_id=str(i["id"]) if i.get("id") is not None else None,
+        avatar_url=account.get("avatar_url"),
+        html_url=account.get("html_url"),
+        target_type=target_type if target_type in ("Organization", "User") else None,
+        suspended_at=_timestamp(i.get("suspended_at")),
+        selected_total=selected_total,
+    )
+    owner.status = installation_status(owner)
+
+    return owner
 
 
 def _timestamp(value: str | None) -> datetime | None:

@@ -4,6 +4,7 @@ import re
 
 from fastapi import APIRouter, HTTPException, Request
 
+from action_platform.core.exception import ActionPlatformError
 from app.api.dependencies import (
     CallerDep,
     HostProvidersDep,
@@ -52,6 +53,28 @@ def github_install(
     return schemas.OAuthStarted(
         url=f"https://github.com/apps/{app.slug}/installations/select_target?state={state}"
     )
+
+
+@router.get("/integrations/github/installations")
+def github_installations(
+    org: OrgDep,
+    caller: CallerDep,
+    writes: IntegrationsDep,
+    providers: HostProvidersDep,
+) -> list[schemas.InstallationRow]:
+    """Every installation of the organization's GitHub App, read with the app's own token (`org.manage`)."""
+    allowed(caller, org, "org.manage")
+    key = writes.app_key(org.id, "github")
+
+    if key is None:
+        raise HTTPException(400, "GitHub App is not configured")
+
+    try:
+        owners = providers.github.app_installations(key)
+    except ActionPlatformError as e:
+        raise HTTPException(502, str(e)) from e
+
+    return [schemas.InstallationRow(**o.as_dict()) for o in owners]
 
 
 @router.post("/oauth/github/manifest")
