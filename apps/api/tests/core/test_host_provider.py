@@ -47,6 +47,13 @@ class AccessReportTest(unittest.TestCase):
                         "canCreateRepos": True,
                         "selected": None,
                         "configureUrl": None,
+                        "installationId": None,
+                        "avatar": None,
+                        "htmlUrl": None,
+                        "targetType": None,
+                        "suspendedAt": None,
+                        "selectedTotal": None,
+                        "status": "installed_all",
                     }
                 ],
                 "installUrl": None,
