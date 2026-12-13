@@ -1,4 +1,4 @@
-"""What each bundled plugin provides, read from the entry-point groups its package ships, so Connect files a plugin under Cloud or Secrets by what it is, not by its name."""
+"""What each bundled plugin provides, read from the entry points it ships, so Connect files a plugin under Cloud or Secrets by what it is, not by its name or its package."""
 
 from __future__ import annotations
 
@@ -11,11 +11,14 @@ GROUPS = {
 }
 
 
-def kinds_by_package() -> dict[str, list[str]]:
+def kinds_by_slug() -> dict[str, list[str]]:
     found: dict[str, list[str]] = {}
 
     for kind, group in GROUPS.items():
-        for package in set(module.provider_packages(group).values()) - {""}:
-            found.setdefault(package, []).append(kind)
+        for name, package in module.provider_packages(group).items():
+            if not package:
+                continue
+
+            found.setdefault(name.replace("/", "-"), []).append(kind)
 
     return found
