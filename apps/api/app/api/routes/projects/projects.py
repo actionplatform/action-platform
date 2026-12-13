@@ -40,15 +40,16 @@ def projects(
     page: int | None = None,
     per: int = 10,
     with_ci: bool = Query(False, alias="ci"),
+    archived: schemas.ArchivedFilter = "exclude",
 ) -> list[schemas.ProjectRow] | Page[schemas.ProjectRow]:
-    """The projects the caller sees with their apps; `ci=true` adds each app's CI kind (`none` when it has none)."""
+    """The projects the caller sees with their apps; `ci=true` adds each app's CI kind (`none` when it has none). `archived`: `exclude` (default) leaves archived projects and apps out, `include` lists them marked, `only` lists just them."""
     org = requested_org(caller, x_organization, organization)
     kinds = ci.kinds if with_ci else None
 
     found = (
-        view.across(caller, page, per, kinds)
+        view.across(caller, page, per, kinds, archived)
         if org is None
-        else view.rows(caller, org, page, per, kinds)
+        else view.rows(caller, org, page, per, kinds, archived)
     )
 
     return answered(found, page)
@@ -84,6 +85,25 @@ def project_context_prompt(
     markdown = context.build(project, apps)
 
     return brief_answer(request, markdown, BriefView)
+
+
+@router.put("/projects/{project_id}/archived")
+def archive_project(
+    project_id: str,
+    body: schemas.Archived,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    projects: ProjectsDep,
+    view: ProjectViewDep,
+) -> schemas.ProjectRow:
+    """Archive the project with every app inside it, or reactivate it. Archived, it leaves insights, delivery, risk and readiness totals, security counts and scans, scheduled jobs and CI-driven actions; its history stays."""
+    project = project_of(
+        writes, caller, org, project_id, "project.manage", narrowed=False
+    )
+    projects.archive_project(project, body.archived)
+
+    return view.row(caller, org, project)
 
 
 @router.post("/projects", status_code=201)

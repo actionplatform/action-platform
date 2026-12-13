@@ -37,6 +37,7 @@ class Project(Base):
     slug: Mapped[str] = mapped_column(SHORT, nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
     team_id: Mapped[str | None] = mapped_column(KEY)
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )
@@ -65,6 +66,7 @@ class App(Base):
     reviews_since: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )

@@ -374,6 +374,14 @@ class ProjectsWrites(ProjectsReads):
         app.source_host_id = source_host_id
         self.db.flush()
 
+    def archive_project(self, project: Project, archived: bool) -> None:
+        project.archived_at = (project.archived_at or now()) if archived else None
+        self.db.flush()
+
+    def archive_app(self, app: App, archived: bool) -> None:
+        app.archived_at = (app.archived_at or now()) if archived else None
+        self.db.flush()
+
     def set_app_ci(self, app: App, ci_host_id: str | None, job: str) -> None:
         app.ci_host_id = ci_host_id
         app.ci_job = job.strip()
