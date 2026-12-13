@@ -29,6 +29,7 @@ from app.core.db.models import (
     Team,
     VulnerabilityFinding,
 )
+from app.repositories.projects.archived import active_apps
 
 ACTIVE_FIX = ("queued", "running", "waiting_ci")
 SECURITY_FIX = "security_fix_ai"
@@ -52,7 +53,7 @@ class ManagementReads:
             for a, p in self.db.execute(
                 select(App, Project)
                 .join(Project, Project.id == App.project_id)
-                .where(Project.id.in_(list(project_ids)))
+                .where(Project.id.in_(list(project_ids)), active_apps())
                 .order_by(Project.name, App.name)
             )
         ]

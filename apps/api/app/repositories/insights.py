@@ -23,6 +23,7 @@ from app.core.db.models import (
     SourceHost,
 )
 from app.core.shared.clock import day_start, now
+from app.repositories.projects.archived import active_apps
 
 EMBEDDED_CI_HOSTS = ("github", "gitlab", "bitbucket")
 ACTIVE_DEPLOYMENT = (
@@ -57,7 +58,7 @@ class Insights:
                 App.ci_host_id,
             )
             .join(Project, Project.id == App.project_id)
-            .where(Project.organization_id == organization_id)
+            .where(Project.organization_id == organization_id, active_apps())
         )
 
         if project_id:

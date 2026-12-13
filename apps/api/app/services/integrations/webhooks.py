@@ -14,7 +14,7 @@ from app.core.db.models import App, SourceHost
 from app.core.errors import Forbidden, NotFound
 from app.core.shared.clock import now
 from app.core.shared.urls import GitUrl
-from app.repositories.projects import ProjectsRepository
+from app.repositories.projects import ProjectsRepository, archived_app
 from app.repositories.workspace.registry import Registry
 from app.services.activity.back_merge import BackMergeWatch
 from app.services.ai_fix.watch import CI_EVENTS, AiFixWatch
@@ -224,6 +224,9 @@ class Webhooks:
                 continue
 
             app, project = pair
+
+            if archived_app(app, project):
+                continue
 
             if isinstance(organizations, str):
                 if project.organization_id == organizations:

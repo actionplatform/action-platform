@@ -31,7 +31,9 @@ def _scope(
     permission: str | None = None,
 ):
     project = project_of(writes, caller, org, project_id, permission)
-    apps = [a for a in writes.apps_of(project.id) if caller.reaches(project, a.id)]
+    apps = [
+        a for a in writes.active_apps_of(project.id) if caller.reaches(project, a.id)
+    ]
 
     return project, apps
 
