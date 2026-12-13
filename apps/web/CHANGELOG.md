@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.84.0 — 2026-12-13
+
+### Features
+- **web:** create and update secrets on their own pages (#2045) (#2046)
+
 ## v0.83.0 — 2026-12-13
 
 ### Features
