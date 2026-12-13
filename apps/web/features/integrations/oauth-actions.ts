@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { type Provider, PROVIDERS } from "@/lib/oauth";
 import { requireSession } from "@/lib/session";
+import { installationsVersion } from "@/lib/github-installations";
 import { v1 } from "@/lib/v1";
 
 type Outcome = { ok: true } | { ok: false; error: string };
@@ -40,4 +41,10 @@ export async function disconnectHost(provider: Provider, login: string): Promise
   }
   revalidatePath("/", "layout");
   return { ok: true };
+}
+
+export async function githubInstallationsVersion(): Promise<number | null> {
+  await requireSession();
+
+  return installationsVersion();
 }
