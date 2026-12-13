@@ -95,7 +95,7 @@ The tag is deployable only once its release has the `docker-compose.dokploy.yml`
 
 ## Images without the bundled plugins
 
-The `api` and `worker` images bundle `apx-aws-amplify`, `apx-aws-lambda`, `apx-dokploy`, `apx-jenkins` and `apx-sentry`; they are the `plugins` extra of `apps/api`, found at start through the `action_platform.plugins` entry points. An image without them starts and serves the same API: its Plugins page lists none of them, and a CI server, Dokploy or Sentry connection has no plugin to answer it.
+The `api` and `worker` images bundle `apx-aws`, `apx-dokploy`, `apx-jenkins` and `apx-sentry`; they are the `plugins` extra of `apps/api`, found at start through the `action_platform.plugins` entry points. An image without them starts and serves the same API: its Plugins page lists none of them, and a CI server, Dokploy or Sentry connection has no plugin to answer it.
 
 Each stable and release-candidate tag also publishes `action-platform-api:X.Y.Z-core` and `action-platform-worker:X.Y.Z-core`, built without any plugin; `latest` never points at them. Pin them with `AP_IMAGE_API` and `AP_IMAGE_WORKER` (`python3 deploy/dokploy/deploy.py ... --api X.Y.Z-core` does both and keeps the compose of the `api/vX.Y.Z` release).
 
@@ -195,7 +195,7 @@ AP_IMAGE_API=action-platform-api:local AP_IMAGE_WORKER=action-platform-worker:lo
 
 ## Limits today
 
-- The worker image carries git, `sam`, the AWS CLI and the toolchains of every web language (Go, Node, JDK + Maven, Ruby); the api image has the same Python packages (`sam` and the AWS CLI come with `apx-aws-lambda`) without the toolchains. The host needs room for both and for the build artifacts of deploys.
+- The worker image carries git, `sam`, the AWS CLI and the toolchains of every web language (Go, Node, JDK + Maven, Ruby); the api image has the same Python packages (`sam` and the AWS CLI come with `apx-aws`) without the toolchains. The host needs room for both and for the build artifacts of deploys.
 - Domains are set in `.env` (or in Dokploy), not from the app's Settings.
 - Sync, push, release, readiness, deploy, destroy and import always run as jobs on the worker; release and deploy dry runs and the rest of the calls run inline. Queued work is in [database](concept_database.md#jobs).
 

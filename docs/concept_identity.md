@@ -39,7 +39,7 @@ A token for `sts.amazonaws.com` about one app carries the session tag AWS reads 
 }
 ```
 
-The account trusts the platform through the IAM-only connect stack of [apx-aws-lambda](https://github.com/actionplatform/apx-aws-lambda) (`apx_aws_lambda/connect/template.yaml`), created once: an IAM OIDC provider for the platform, the `ActionPlatformAppBoundary` managed policy and one `ActionPlatformDeploy` role. Nothing of the platform runs in the account.
+The account trusts the platform through the IAM-only connect stack of [apx-aws](https://github.com/actionplatform/apx-aws) (`apx_aws/shared/connect/deploy.yaml`), created once: an IAM OIDC provider for the platform, the `ActionPlatformAppBoundary` managed policy and one `ActionPlatformDeploy` role. Nothing of the platform runs in the account.
 
 ```mermaid
 sequenceDiagram
