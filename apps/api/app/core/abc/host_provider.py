@@ -3,10 +3,21 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import TYPE_CHECKING, Any
+from enum import StrEnum
+from typing import TYPE_CHECKING, Any, Literal
 
 if TYPE_CHECKING:
     from app.core.shared.credentials import Credentials, OAuthApp
+
+
+class InstallationStatus(StrEnum):
+    """Where an installation of the platform's app stands on one account."""
+
+    CREATED = "created"
+    INSTALLED_ALL = "installed_all"
+    INSTALLED_SELECTED = "installed_selected"
+    PERMISSIONS_PENDING = "permissions_pending"
+    SUSPENDED = "suspended"
 
 
 @dataclass
@@ -22,6 +33,13 @@ class Owner:
     selected: list[str] | None = None
     configure_url: str | None = None
     permissions: dict[str, str] = field(default_factory=dict)
+    installation_id: str | None = None
+    avatar_url: str | None = None
+    html_url: str | None = None
+    target_type: Literal["Organization", "User"] | None = None
+    suspended_at: datetime | None = None
+    selected_total: int | None = None
+    status: InstallationStatus = InstallationStatus.INSTALLED_ALL
 
     @property
     def can_create_repos(self) -> bool:
@@ -38,6 +56,13 @@ class Owner:
             "canCreateRepos": self.can_create_repos,
             "selected": self.selected,
             "configureUrl": self.configure_url,
+            "installationId": self.installation_id,
+            "avatar": self.avatar_url,
+            "htmlUrl": self.html_url,
+            "targetType": self.target_type,
+            "suspendedAt": self.suspended_at.isoformat() if self.suspended_at else None,
+            "selectedTotal": self.selected_total,
+            "status": self.status.value,
         }
 
 

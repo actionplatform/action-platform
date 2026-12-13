@@ -11,7 +11,12 @@ from action_platform.core.exception import ProviderError
 from app.core.abc import HostProvider
 from app.core.shared.credentials import Credentials, OAuthApp
 from app.core.shared.http import http
-from app.services.integrations.hosts.access import AccessReport, Owner, Probe
+from app.services.integrations.hosts.access import (
+    AccessReport,
+    InstallationStatus,
+    Owner,
+    Probe,
+)
 from app.services.integrations.hosts.github_permissions import (
     ORGANIZATION_ONLY,
     missing,
@@ -248,33 +253,49 @@ class GithubProvider(HostProvider):
         return report
 
     def _installation(self, api: str, probe: Probe, i: dict[str, Any]) -> Owner:
-        org = i["account"].get("type") == "Organization"
-        login = i["account"]["login"]
+        account = i.get("account") or {}
+        target_type = i.get("target_type") or account.get("type")
+        org = target_type == "Organization"
+        login = account["login"]
         selected = None
+        selected_total = None
 
         if i.get("repository_selection") != "all":
             _, repos = probe.get(
                 f"{api}/user/installations/{i['id']}/repositories?per_page=100"
             )
             selected = [r["full_name"] for r in (repos or {}).get("repositories", [])]
+            selected_total = (repos or {}).get("total_count", len(selected))
 
-        return Owner(
+        permissions = dict(i.get("permissions") or {})
+        owner = Owner(
             account=login,
             kind="org" if org else "user",
             repositories="all"
             if i.get("repository_selection") == "all"
             else "selected",
-            administration=(i.get("permissions") or {}).get("administration", "none"),
-            contents=(i.get("permissions") or {}).get("contents", "none"),
-            actions=(i.get("permissions") or {}).get("actions", "none"),
+            administration=permissions.get("administration", "none"),
+            contents=permissions.get("contents", "none"),
+            actions=permissions.get("actions", "none"),
             selected=selected,
             configure_url=(
                 f"https://github.com/organizations/{login}/settings/installations/{i['id']}"
                 if org
                 else f"https://github.com/settings/installations/{i['id']}"
             ),
-            permissions=dict(i.get("permissions") or {}),
+            permissions=permissions,
+            installation_id=str(i["id"]) if i.get("id") is not None else None,
+            avatar_url=account.get("avatar_url"),
+            html_url=account.get("html_url"),
+            target_type=target_type
+            if target_type in ("Organization", "User")
+            else None,
+            suspended_at=_timestamp(i.get("suspended_at")),
+            selected_total=selected_total,
         )
+        owner.status = installation_status(owner)
+
+        return owner
 
     @staticmethod
     def _check(
@@ -328,3 +349,32 @@ class GithubProvider(HostProvider):
                 report.problems.append(
                     f"{i.account}: installed on selected repositories only; new repositories created by the platform will not be reachable. Switch the installation to all repositories."
                 )
+
+
+def _timestamp(value: str | None) -> datetime | None:
+    if not value:
+        return None
+
+    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+
+
+def installation_status(owner: Owner | None) -> InstallationStatus:
+    """The one status an installation shows: suspended, then pending permissions, then how many repositories it reaches."""
+    if owner is None:
+        return InstallationStatus.CREATED
+
+    if owner.suspended_at is not None:
+        return InstallationStatus.SUSPENDED
+
+    needs = dict.fromkeys(HANDLED, "write")
+
+    if owner.kind != "org":
+        needs.pop("members")
+
+    if missing(owner.permissions, needs):
+        return InstallationStatus.PERMISSIONS_PENDING
+
+    if owner.repositories == "all":
+        return InstallationStatus.INSTALLED_ALL
+
+    return InstallationStatus.INSTALLED_SELECTED

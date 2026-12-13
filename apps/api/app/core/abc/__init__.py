@@ -2,13 +2,19 @@
 
 from app.core.abc.connection_provider import ConnectionProvider, TokenGrant
 from app.core.abc.host_directory import HostDirectory
-from app.core.abc.host_provider import AccessReport, HostProvider, Owner
+from app.core.abc.host_provider import (
+    AccessReport,
+    HostProvider,
+    InstallationStatus,
+    Owner,
+)
 
 __all__ = [
     "AccessReport",
     "ConnectionProvider",
     "HostDirectory",
     "HostProvider",
+    "InstallationStatus",
     "Owner",
     "TokenGrant",
 ]

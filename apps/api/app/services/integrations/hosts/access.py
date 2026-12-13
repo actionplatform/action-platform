@@ -6,10 +6,10 @@ import re
 from typing import Any
 
 from action_platform.core.exception import ProviderError
-from app.core.abc import AccessReport, Owner
+from app.core.abc import AccessReport, InstallationStatus, Owner
 from app.core.shared.http import http
 
-__all__ = ["AccessReport", "Owner", "Probe"]
+__all__ = ["AccessReport", "InstallationStatus", "Owner", "Probe"]
 
 
 class Probe:
