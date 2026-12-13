@@ -51,6 +51,25 @@ class OAuthAppRow(BaseModel):
     install_new_url: str | None = None
 
 
+class InstallationRow(BaseModel):
+    account: str
+    kind: str
+    repositories: str
+    administration: str
+    contents: str
+    actions: str
+    canCreateRepos: bool
+    selected: list[str] | None = None
+    configureUrl: str | None = None
+    installationId: str | None = None
+    avatar: str | None = None
+    htmlUrl: str | None = None
+    targetType: str | None = None
+    suspendedAt: str | None = None
+    selectedTotal: int | None = None
+    status: str
+
+
 class ConnectionRow(BaseModel):
     kind: str
     label: str
