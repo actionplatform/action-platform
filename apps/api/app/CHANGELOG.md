@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.104.1 — 2026-12-12
+
+### Bug Fixes
+- **api:** hold job locks on unpooled connections (#2008) (#2009)
+- **api:** end readiness blocked when the CI runner plugin is missing (#1973) (#2007)
+- **api:** keep a long-lived head branch the code host deletes on merge (#1971) (#2006)
+
 ## v0.104.0 — 2026-12-12
 
 ### Features
