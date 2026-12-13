@@ -64,6 +64,17 @@ describe("DeployTargetsPanel", () => {
     expect(screen.getByText(/prod is served by aws\/lambda and pypi/)).toBeInTheDocument();
   });
 
+  it("shows the target and runner brand icons", () => {
+    const amplify = row({ name: "amplify-dev", kind: "aws/amplify", run_by: "jenkins", job: "stackin-frontend/deploy", overlay: "not_needed" });
+    mount(data([amplify, PYPI]));
+
+    const [first, second] = screen.getAllByRole("listitem");
+    expect(within(first).getByRole("img", { name: "AWS Amplify" })).toBeInTheDocument();
+    expect(within(first).getByRole("img", { name: "Jenkins" })).toBeInTheDocument();
+    expect(within(second).getByRole("img", { name: "GitHub" })).toBeInTheDocument();
+    expect(within(second).queryByRole("img", { name: "Jenkins" })).toBeNull();
+  });
+
   it("keeps an app with one legacy target simple", () => {
     mount(data([row()]));
 
