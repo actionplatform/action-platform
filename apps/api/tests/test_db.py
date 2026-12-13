@@ -446,12 +446,7 @@ class DatabaseTest(TempCase):
         from sqlalchemy.orm import Session
 
         from app.core.db import Database
-        from app.core.db.models import (
-            App,
-            AwsLegacyPrefix,
-            Organization,
-            Project,
-        )
+        from app.core.db.models import AwsLegacyPrefix, Organization
 
         db = Database(self.url())
         command.upgrade(db.config(), "0054")
@@ -489,9 +484,21 @@ class DatabaseTest(TempCase):
 
         with Session(db.engine) as s:
             s.add(Organization(id="o1", name="Acme", slug="acme"))
-            s.add(Project(id="p1", organization_id="o1", name="Web", slug="web"))
-            s.add(App(id="a1", project_id="p1", registry_id="r1", name="demo"))
             s.flush()
+            s.execute(
+                table(
+                    "project",
+                    *(column(n) for n in ("id", "organization_id", "name", "slug")),
+                ).insert(),
+                [{"id": "p1", "organization_id": "o1", "name": "Web", "slug": "web"}],
+            )
+            s.execute(
+                table(
+                    "app",
+                    *(column(n) for n in ("id", "project_id", "registry_id", "name")),
+                ).insert(),
+                [{"id": "a1", "project_id": "p1", "registry_id": "r1", "name": "demo"}],
+            )
             s.execute(
                 deployment.insert(),
                 [
