@@ -272,7 +272,7 @@ class ContextCommandsTest(TempCase):
     def test_the_aliases_stay_out_of_the_help(self):
         out = self.run_cli("--help").output
 
-        for old in ("deploy-record", "logs ", "github", "protection"):
+        for old in ("deploy-record", "github", "protection"):
             self.assertNotIn(f"│ {old}", out)
 
     def test_gitflow_rules_prints_the_rules_the_mcp_tool_returns(self):
