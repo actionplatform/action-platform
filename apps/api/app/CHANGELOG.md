@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.107.1 — 2026-12-13
+
+### Bug Fixes
+- **api:** adopt a platform.toml first seen on a work branch once the default branch syncs
+
 ## v0.107.0 — 2026-12-13
 
 ### Features
