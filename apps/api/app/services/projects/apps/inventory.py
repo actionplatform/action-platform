@@ -123,6 +123,7 @@ class AppInventory(AppsBase):
         """Metadata only: the host's API when it reads the repository, else `git ls-remote` updating the branches and tags of the snapshot. An app seen for the first time without host access is read once from a temporary clone, with `clone` held around it."""
         if reset:
             self.registry.drafts.clear(id)
+            self.configs.forget_file(id)
 
         remote = self._remote(id, credentials)
 

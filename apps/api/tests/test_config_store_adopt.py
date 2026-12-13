@@ -91,6 +91,35 @@ class ConfigStoreAdoptTest(GateCase):
             kept["gitflow"], {"strategy": "trunk", "protection": {"enforce": True}}
         )
 
+    def test_a_file_seen_on_a_work_branch_is_adopted_on_the_default_branch(self):
+        self.write('[project]\nname = "x"\n')
+        self.store.adopt("r13", self.root)
+        self.write(
+            '[project]\nname = "x"\n\n[[deploy.targets]]\nname = "pypi"\nkind = "pypi"\n'
+        )
+        self.store.adopt("r13", self.root, keep=True)
+
+        self.assertNotIn("deploy", self.store.get("r13"))
+        self.assertTrue(self.store.adopt("r13", self.root))
+        self.assertEqual(
+            self.store.get("r13")["deploy"],
+            {"targets": [{"name": "pypi", "kind": "pypi"}]},
+        )
+
+    def test_forgetting_the_file_adopts_it_again(self):
+        self.write(
+            '[project]\nname = "x"\n\n[[deploy.targets]]\nname = "pypi"\nkind = "pypi"\n'
+        )
+        self.store.adopt("r14", self.root)
+        self.store.set("r14", {"project": {"name": "x"}})
+
+        self.assertFalse(self.store.adopt("r14", self.root))
+
+        self.store.forget_file("r14")
+
+        self.assertTrue(self.store.adopt("r14", self.root))
+        self.assertIn("deploy", self.store.get("r14"))
+
     def test_the_default_branch_still_takes_the_targets(self):
         self.write('[project]\nname = "x"\n')
         self.store.adopt("r5", self.root)

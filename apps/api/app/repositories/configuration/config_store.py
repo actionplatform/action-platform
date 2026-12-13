@@ -127,11 +127,19 @@ class ConfigStore:
                 }
                 data = _keeping(data, stored)
 
-        mark = seen if held and held is not UNCHANGED else digest
+        mark = seen if keep or (held and held is not UNCHANGED) else digest
         adopted = stored is None or _tables(data) != _tables(stored)
         self._write(registry_id, data if adopted else stored or {}, mark, held)
 
         return adopted
+
+    def forget_file(self, registry_id: str) -> None:
+        with self.database.session() as s:
+            row = s.get(AppConfig, registry_id)
+
+            if row is not None:
+                row.file_hash = None
+                s.commit()
 
     def held(self, registry_id: str) -> dict | None:
         """The deploy targets and branch protection a sync kept back while a freeze holds the scopes it names; None when nothing waits."""
