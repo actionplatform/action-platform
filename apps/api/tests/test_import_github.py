@@ -17,6 +17,7 @@ class FakeGithub(HostDirectory):
 
     def __init__(self, url: str) -> None:
         self.url = url
+        self.archived: set[str] = set()
 
     def organizations(self):
         return [
@@ -31,7 +32,7 @@ class FakeGithub(HostDirectory):
                 "name": "web",
                 "description": "The web app",
                 "private": True,
-                "archived": False,
+                "archived": "acme/web" in self.archived,
                 "fork": False,
                 "language": "Python",
                 "default_branch": "main",
@@ -121,6 +122,7 @@ class ImportCase(GateCase):
             )
 
         fake = FakeGithub(self.url)
+        self.fake = fake
         self.patch(client, "GithubDirectory", lambda creds: fake)
         url = self.url
 
@@ -209,6 +211,22 @@ class GithubImportTest(ImportCase):
         projects = self.client.get("/api/v1/projects", headers=self.h()).json()
         app_id = projects[0]["apps"][0]["id"]
         self.assertEqual(self.protection_jobs(), [(app_id, "apply")])
+
+    def test_a_repository_archived_on_the_host_is_imported_archived(self):
+        from app.services.jobs.worker import Worker
+
+        self.fake.archived.add("acme/web")
+        self.import_web()
+        Worker(self.app.state.db, self.app.state.secrets, "test").run(once=True)
+
+        listed = self.client.get(
+            "/api/v1/projects?archived=only", headers=self.h()
+        ).json()
+        app = listed[0]["apps"][0]
+
+        self.assertEqual(app["name"], "web")
+        self.assertIsNotNone(app["archived_at"])
+        self.assertEqual(self.protection_jobs(), [])
 
     def test_an_organization_that_turned_protection_off_imports_without_it(self):
         from app.services.jobs.worker import Worker
