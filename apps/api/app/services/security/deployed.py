@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import weakref
 from datetime import timedelta
 
 from app.core.db.database import Database
@@ -47,9 +48,16 @@ def queue_after_deploy(database: Database, app_ids: set[str]) -> list[str]:
 
 
 def watch_deployments(database: Database) -> None:
+    reference = weakref.ref(database)
+
     def scan(found: set[str]) -> None:
+        live = reference()
+
+        if live is None:
+            return
+
         try:
-            queue_after_deploy(database, found)
+            queue_after_deploy(live, found)
         except Exception:
             log.warning("no scan queued after the deploy of %s", found, exc_info=True)
 
