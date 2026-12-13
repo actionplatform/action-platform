@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.105.0 — 2026-12-13
+
+### Features
+- **secrets:** connect AWS SSM Parameter Store with one click, like AWS Lambda (#2017) (#2019)
+
+### Bug Fixes
+- **api:** free a Database once its app is gone (#2027) (#2029)
+
 ## v0.104.1 — 2026-12-12
 
 ### Bug Fixes
