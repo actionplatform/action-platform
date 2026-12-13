@@ -1,8 +1,8 @@
 import Image from "next/image";
-import type { SimpleIcon } from "simple-icons";
+import type { Mark } from "@/components/ui/brand-marks";
 import { cn } from "@/lib/utils";
 
-type Props = { icon?: SimpleIcon; src?: string; className?: string; title?: string; mono?: boolean };
+type Props = { icon?: Mark; src?: string; className?: string; title?: string; mono?: boolean };
 
 export function BrandIcon({ icon, src, className, title, mono }: Props) {
   if (src) return <Image src={src} alt={title ?? ""} width={20} height={20} unoptimized className={cn("size-5 shrink-0 object-contain", className)} />;
@@ -12,7 +12,7 @@ export function BrandIcon({ icon, src, className, title, mono }: Props) {
 
   return (
     <svg viewBox="0 0 24 24" role="img" aria-label={title ?? icon.title} className={cn("size-5 shrink-0", className)} style={{ fill }}>
-      <path d={icon.path} />
+      <path d={icon.path} fillRule="evenodd" />
     </svg>
   );
 }
