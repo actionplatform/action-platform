@@ -169,6 +169,24 @@ class SourceGithub(SourceHost):
 
         return missing
 
+    def deletes_merged_heads(self) -> bool:
+        repo = self._rest("GET", f"/repos/{self.repo}") or {}
+
+        return bool(repo.get("delete_branch_on_merge"))
+
+    def keep_merged_heads(self) -> None:
+        self._rest("PATCH", f"/repos/{self.repo}", {"delete_branch_on_merge": False})
+
+    def blocks_deletion(self, branch: str) -> bool:
+        rules, classic = self._rules(branch)
+
+        if any(r.get("type") == "deletion" for r in rules):
+            return True
+
+        return bool(classic) and not (classic.get("allow_deletions") or {}).get(
+            "enabled"
+        )
+
     def create_branch(self, branch: str, sha: str) -> bool:
         try:
             self._rest(

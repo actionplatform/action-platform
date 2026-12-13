@@ -13,6 +13,8 @@ from action_platform.core.flow.protection import (
     Policy,
 )
 from action_platform.providers.protection.github import (
+    HEAD_DELETION_EXPOSED,
+    HEAD_DELETION_OFF,
     NAMES_RULESET,
     PLAN_UNAVAILABLE,
     RELEASES_RULESET,
@@ -367,6 +369,87 @@ class DriftTest(unittest.TestCase):
         self.assertIsNone(state.error)
         self.assertFalse(state.active)
         self.assertEqual(state.drift, [f"ruleset `{RULESET}` missing"])
+
+
+class HeadDeletionTest(unittest.TestCase):
+    def setUp(self):
+        self.sim = GithubSimulator()
+        self.settings = {
+            "owner": {"login": "acme", "type": "Organization"},
+            "delete_branch_on_merge": True,
+        }
+        self.sim.host.routes[("GET", BASE)] = lambda _: dict(self.settings)
+        self.sim.host.routes[("PATCH", BASE)] = self.settings.update
+        self.provider = GithubProtection(REPO, "t", app=APP, send=self.sim.host)
+
+    def refuse_rulesets(self):
+        self.sim.host.routes[("GET", f"{BASE}/rulesets?includes_parents=false")] = (
+            refused(
+                403,
+                "Upgrade to GitHub Pro or make this repository public to enable this feature.",
+            )
+        )
+
+    def test_a_plan_without_rulesets_turns_auto_delete_off(self):
+        self.refuse_rulesets()
+        state = self.provider.apply(policy())
+
+        self.assertEqual(state.unavailable, "plan")
+        self.assertFalse(self.settings["delete_branch_on_merge"])
+        self.assertEqual(
+            state.changes, [HEAD_DELETION_OFF.format(branches="main, develop")]
+        )
+        self.assertEqual(state.as_dict()["changes"], state.changes)
+
+    def test_an_active_deletion_rule_leaves_auto_delete_on(self):
+        state = self.provider.apply(policy())
+
+        self.assertTrue(state.active)
+        self.assertEqual(self.sim.host.sent("PATCH"), [])
+        self.assertTrue(self.settings["delete_branch_on_merge"])
+        self.assertEqual(state.changes, [])
+
+    def test_status_flags_auto_delete_with_an_unprotected_branch(self):
+        self.provider.apply(policy())
+        self.sim.rulesets[1]["conditions"]["ref_name"]["include"] = ["refs/heads/main"]
+
+        state = self.provider.status(policy())
+
+        self.assertIn(
+            HEAD_DELETION_EXPOSED.format(branches="main, develop"), state.drift
+        )
+        self.assertEqual(self.sim.host.sent("PATCH"), [])
+
+        state = self.provider.apply(policy())
+
+        self.assertEqual(state.rule("deletion").mode, NATIVE)
+        self.assertNotIn(
+            HEAD_DELETION_EXPOSED.format(branches="main, develop"), state.drift
+        )
+        self.assertTrue(self.settings["delete_branch_on_merge"])
+
+    def test_status_on_a_plan_without_rulesets_names_the_fix(self):
+        self.refuse_rulesets()
+        state = self.provider.status(policy())
+
+        self.assertTrue(any("delete_branch_on_merge" in d for d in state.drift))
+        self.assertEqual(self.sim.host.sent("PATCH"), [])
+
+    def test_auto_delete_off_raises_no_finding(self):
+        self.settings["delete_branch_on_merge"] = False
+        self.refuse_rulesets()
+
+        self.assertEqual(self.provider.status(policy()).drift, [])
+        self.assertEqual(self.provider.apply(policy()).changes, [])
+
+    def test_a_refused_change_is_drift_with_the_reason(self):
+        self.refuse_rulesets()
+        self.sim.host.routes[("PATCH", BASE)] = refused(403, "Must have admin rights")
+        state = self.provider.apply(policy())
+
+        self.assertTrue(self.settings["delete_branch_on_merge"])
+        self.assertEqual(state.changes, [])
+        self.assertTrue(any("Must have admin rights" in d for d in state.drift))
 
 
 class ContextsTest(unittest.TestCase):

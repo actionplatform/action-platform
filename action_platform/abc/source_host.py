@@ -278,6 +278,20 @@ class CreatesBranches(Protocol):
 
 
 @runtime_checkable
+class DeletesMergedHeads(Protocol):
+    """A host that can delete a pull request's head branch once it is merged, and be told not to."""
+
+    def deletes_merged_heads(self) -> bool:
+        """Whether the host deletes the head branch of a merged pull request."""
+
+    def keep_merged_heads(self) -> None:
+        """Stop the host deleting the head branch of a merged pull request."""
+
+    def blocks_deletion(self, branch: str) -> bool:
+        """Whether a rule of the host stops `branch` being deleted."""
+
+
+@runtime_checkable
 class LandsPullRequests(Protocol):
     """A host that says what its branch rules ask of a merge and deletes the branch a merged pull request leaves; with `MergesPullRequests` it lands a release."""
 

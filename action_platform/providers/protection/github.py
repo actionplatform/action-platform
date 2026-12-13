@@ -37,6 +37,19 @@ PLAN_REFUSAL = re.compile(r"upgrade to github pro|make this repository public", 
 PLAN_UNAVAILABLE = (
     "Not available: private repositories on GitHub Free can't have rulesets."
 )
+HEAD_DELETION_EXPOSED = (
+    "GitHub deletes head branches on merge while {branches} can be deleted: merging a "
+    "pull request from one of them deletes it; turn `delete_branch_on_merge` off "
+    "(applying protection does)"
+)
+HEAD_DELETION_OFF = (
+    "turned `delete_branch_on_merge` off: {branches} can be deleted on this repository "
+    "and GitHub would delete one merged as a pull request's head"
+)
+HEAD_DELETION_KEPT = (
+    "could not turn `delete_branch_on_merge` off ({reason}): turn it off in the "
+    "repository settings"
+)
 PULL_REQUEST_PARAMETERS = {
     "required_approving_review_count": 0,
     "dismiss_stale_reviews_on_push": False,
@@ -239,6 +252,9 @@ class GithubProtection(BranchProtection):
         return ((org.get("plan") or {}).get("name") or "").lower() == "enterprise"
 
     def status(self, policy: Policy) -> ProtectionState:
+        return self._keep_long_lived(self._status(policy), policy, fix=False)
+
+    def _status(self, policy: Policy) -> ProtectionState:
         state = self._state(policy)
 
         if not policy.branches:
@@ -442,6 +458,9 @@ class GithubProtection(BranchProtection):
         return f"{actor.get('type', 'actor')} {actor.get('id')}".strip()
 
     def apply(self, policy: Policy) -> ProtectionState:
+        return self._keep_long_lived(self._apply(policy), policy, fix=True)
+
+    def _apply(self, policy: Policy) -> ProtectionState:
         state = self._state(policy)
 
         if policy.identity is None:
@@ -464,7 +483,46 @@ class GithubProtection(BranchProtection):
             with contextlib.suppress(HostRefused):
                 self._put(NAMES_RULESET, self.names_ruleset(policy))
 
-        return self.status(policy)
+        return self._status(policy)
+
+    def _keep_long_lived(
+        self, state: ProtectionState, policy: Policy, fix: bool
+    ) -> ProtectionState:
+        """Where the deletion rule does not hold main, master and develop, GitHub's automatic head-branch deletion is the one way left to lose them on a merge: flagged as drift, or turned off when `fix`."""
+        deletion = state.rule(DELETION)
+
+        if policy.identity is None or not policy.branches:
+            return state
+
+        if deletion is not None and deletion.mode == NATIVE:
+            return state
+
+        try:
+            repo = self.send("GET", f"/repos/{self.repo}", None) or {}
+        except HostRefused:
+            return state
+
+        if not repo.get("delete_branch_on_merge"):
+            return state
+
+        branches = ", ".join(policy.branches)
+
+        if not fix:
+            state.drift.append(HEAD_DELETION_EXPOSED.format(branches=branches))
+
+            return state
+
+        try:
+            self.send("PATCH", f"/repos/{self.repo}", {"delete_branch_on_merge": False})
+        except HostRefused as e:
+            state.drift.append(HEAD_DELETION_EXPOSED.format(branches=branches))
+            state.drift.append(HEAD_DELETION_KEPT.format(reason=e.detail or str(e)))
+
+            return state
+
+        state.changes.append(HEAD_DELETION_OFF.format(branches=branches))
+
+        return state
 
     def _put(self, name: str, body: dict[str, Any]) -> None:
         current = self._find(name)
@@ -521,6 +579,9 @@ def refusal(e: HostRefused) -> str:
 
 __all__ = [
     "GithubProtection",
+    "HEAD_DELETION_EXPOSED",
+    "HEAD_DELETION_KEPT",
+    "HEAD_DELETION_OFF",
     "NAMES_RULESET",
     "PLAN_UNAVAILABLE",
     "RELEASES_RULESET",

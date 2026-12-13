@@ -32,6 +32,22 @@ class Reader:
         return self.commits_
 
 
+class DeletingReader(Reader):
+    def __init__(self, deletes=True, blocked=()):
+        super().__init__()
+        self.deletes = deletes
+        self.blocked = set(blocked)
+
+    def deletes_merged_heads(self):
+        return self.deletes
+
+    def keep_merged_heads(self):
+        self.deletes = False
+
+    def blocks_deletion(self, branch):
+        return branch in self.blocked
+
+
 def pr(**changes) -> PullRequestState:
     values = {
         "number": 7,
@@ -201,6 +217,28 @@ class MergePlanTest(unittest.TestCase):
 
                 self.assertEqual(found.method, "merge")
                 self.assertTrue(found.ok, found.problems)
+
+    def test_an_unprotected_long_lived_head_the_host_would_delete_is_kept(self):
+        found = plan(DeletingReader(), "acme/x", pr(head="develop", base="main"), REFS)
+
+        self.assertTrue(found.keep_head)
+        self.assertTrue(found.ok, found.problems)
+        self.assertTrue(
+            any("turns `delete_branch_on_merge` off" in n for n in found.notes)
+        )
+
+    def test_a_long_lived_head_is_left_to_the_host_when_it_is_safe(self):
+        for reader, head in (
+            (DeletingReader(blocked=("develop",)), "develop"),
+            (DeletingReader(deletes=False), "develop"),
+            (DeletingReader(), "feature/7-x"),
+            (Reader(), "develop"),
+        ):
+            with self.subTest(head):
+                base = "main" if head == "develop" else "develop"
+                found = plan(reader, "acme/x", pr(head=head, base=base), REFS)
+
+                self.assertFalse(found.keep_head)
 
     def test_a_sync_branch_is_checked_for_what_it_adds_to_the_stable_branch(self):
         reader = Reader()
