@@ -16,6 +16,7 @@ from app.core.db.models import (
 )
 from app.core.shared.clock import now
 from app.core.shared.ids import new_id
+from app.repositories.projects.archived import active_apps
 
 
 class ProtectionStore:
@@ -100,8 +101,8 @@ class ProtectionStore:
         return [
             (organization_id, app)
             for app, organization_id in self.db.execute(
-                select(App, Project.organization_id).join(
-                    Project, Project.id == App.project_id
-                )
+                select(App, Project.organization_id)
+                .join(Project, Project.id == App.project_id)
+                .where(active_apps())
             )
         ]

@@ -19,6 +19,7 @@ from app.repositories.base import (
     DirectoryError,
 )
 from app.repositories.organization.teams import TeamsReads
+from app.repositories.projects.archived import active_apps
 
 
 @dataclass(frozen=True)
@@ -72,20 +73,23 @@ class ProjectsReads(TeamsReads):
             for app, organization_id in self.db.execute(
                 select(App, Project.organization_id)
                 .join(Project, Project.id == App.project_id)
-                .where(or_(App.next_sync_at.is_(None), App.next_sync_at <= at))
+                .where(
+                    or_(App.next_sync_at.is_(None), App.next_sync_at <= at),
+                    active_apps(),
+                )
                 .order_by(App.next_sync_at.is_not(None), App.next_sync_at)
                 .limit(limit)
             )
         ]
 
     def apps_with_organization(self) -> list[tuple[App, str]]:
-        """Every app with the id of the organization its project belongs to."""
+        """Every active app with the id of the organization its project belongs to."""
         return [
             (app, organization_id)
             for app, organization_id in self.db.execute(
-                select(App, Project.organization_id).join(
-                    Project, Project.id == App.project_id
-                )
+                select(App, Project.organization_id)
+                .join(Project, Project.id == App.project_id)
+                .where(active_apps())
             )
         ]
 
@@ -216,6 +220,17 @@ class ProjectsReads(TeamsReads):
             query = query.where(App.id == app_id)
 
         return list(self.db.scalars(query))
+
+    def active_apps_of(self, project_id: str) -> list[App]:
+        """The apps of the project that are not archived, none when the project is."""
+        return list(
+            self.db.scalars(
+                select(App)
+                .join(Project, Project.id == App.project_id)
+                .where(App.project_id == project_id, active_apps())
+                .order_by(App.created_at.desc())
+            )
+        )
 
     def app(self, project_id: str, app_id: str) -> App | None:
         return self.db.scalar(
