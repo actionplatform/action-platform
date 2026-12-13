@@ -1,6 +1,6 @@
 "use client";
 
-import { LockKeyhole, MoreHorizontal, Plus } from "lucide-react";
+import { LockKeyhole, MoreHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -13,14 +13,13 @@ import { usePaged } from "@/lib/use-paged";
 import type { SecretRow } from "@/lib/v1";
 import { removeSecret, retrySecret } from "./actions";
 import { scopeTone } from "./catalog";
-import { SecretDialog } from "./secret-dialog";
 
-export function SecretsTable({ projectId, appId, secrets, scopes, canManage }: { projectId: string; appId: string; secrets: SecretRow[]; scopes: string[]; canManage: boolean }) {
+export function SecretsTable({ projectId, appId, secrets, canManage, saved = null }: { projectId: string; appId: string; secrets: SecretRow[]; canManage: boolean; saved?: string | null }) {
   const router = useRouter();
   const page = usePaged(secrets);
-  const [editing, setEditing] = useState<SecretRow | "new" | null>(null);
+  const base = `/projects/${projectId}/apps/${appId}/services/secrets`;
   const [removing, setRemoving] = useState<SecretRow | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(saved);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -34,7 +33,7 @@ export function SecretsTable({ projectId, appId, secrets, scopes, canManage }: {
   };
 
   const actions = (s: SecretRow) => [
-    { label: "Update value", onSelect: () => setEditing(s) },
+    { label: "Update value", onSelect: () => router.push(`${base}/${encodeURIComponent(s.id)}`) },
     ...s.scopes.filter((x) => x.state !== "applied").map((x) => ({ label: `Retry ${x.scope}`, onSelect: () => retry(s, x.scope) })),
     { label: "Delete", onSelect: () => { setError(null); setRemoving(s); } },
   ];
@@ -49,7 +48,8 @@ export function SecretsTable({ projectId, appId, secrets, scopes, canManage }: {
         paging={page}
         rowKey={(s) => s.id}
         noun={["secret", "secrets"]}
-        action={canManage ? <Button size="sm" onClick={() => setEditing("new")}><Plus className="size-4" strokeWidth={1.75} aria-hidden="true" /> New secret</Button> : undefined}
+        newHref={canManage ? `${base}/new` : null}
+        newLabel="New secret"
         empty={{ icon: LockKeyhole, title: "No secrets yet", text: canManage ? "Create one with New secret; its value goes straight to the backend." : "Someone with secrets.manage creates them." }}
         columns={[
           { key: "name", label: "Name", width: 28, render: (s) => <Cell mono className="font-medium">{s.name}</Cell> },
@@ -74,21 +74,6 @@ export function SecretsTable({ projectId, appId, secrets, scopes, canManage }: {
           },
         ]}
       />
-      {editing && (
-        <SecretDialog
-          projectId={projectId}
-          appId={appId}
-          scopes={scopes}
-          secret={editing === "new" ? null : editing}
-          onClose={() => setEditing(null)}
-          onSaved={(row) => {
-            setEditing(null);
-            const failed = row.scopes.filter((x) => x.state === "failed").map((x) => x.scope);
-            setNotice(failed.length ? `${row.name} saved; the backend refused ${failed.join(", ")}: retry from its menu.` : `${row.name} saved as v${row.version}.`);
-            router.refresh();
-          }}
-        />
-      )}
       <ConfirmDialog
         open={removing !== null}
         onClose={() => { if (!pending) setRemoving(null); }}
