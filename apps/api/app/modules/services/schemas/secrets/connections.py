@@ -5,21 +5,25 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 
 from app.schemas.common import UtcDateTime
+from app.schemas.integrations import PluginOption
 
 Text = Field(default="", max_length=512)
 
 
 class BackendView(BaseModel):
+    """`options` is the connect form the backend declares; `{issuer}` and `{organization}` in an action are left for the client to fill."""
+
     slug: str
     name: str
     package: str
+    options: list[PluginOption] = []
 
 
 class ConnectionRequest(BaseModel):
-    """`plugin` is a backend from `backends`; `options` the plugin's other settings, none of them secret. The first connection, or one sent with `default`, becomes the default."""
+    """`plugin` is a backend from `backends`; `options` the plugin's other settings, none of them secret. Without `name` the connection takes the backend's. The first connection, or one sent with `default`, becomes the default."""
 
     plugin: str = Field(min_length=1, max_length=120)
-    name: str = Field(min_length=1, max_length=120)
+    name: str = Field(default="", max_length=120)
     account: str = Text
     region: str = Text
     role: str = Text

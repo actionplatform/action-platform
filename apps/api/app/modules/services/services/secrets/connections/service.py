@@ -49,7 +49,7 @@ class ConnectionsService:
     def create(
         self, organization_id: str, body: ConnectionRequest, actor: str | None
     ) -> SecretConnection:
-        self.factory.require(body.plugin)
+        backend = self.factory.require(body.plugin)
         first = self.store.default_of(organization_id) is None
         row = self.store.add(organization_id, actor)
         row.plugin = body.plugin
@@ -60,6 +60,8 @@ class ConnectionsService:
 
         for field in FIELDS:
             setattr(row, field, getattr(body, field))
+
+        row.name = body.name.strip() or backend.name or body.plugin
 
         if first or body.default:
             return self.store.make_default(row)

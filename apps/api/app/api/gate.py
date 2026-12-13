@@ -16,6 +16,9 @@ from app.services.workspace.git_auth import git_auth
 
 WEBHOOK = re.compile(r"^webhooks/[A-Za-z0-9_-]{1,64}$")
 RUNTIME = re.compile(r"^runtime/secrets(/[^/]+)?$")
+CONNECT_TEMPLATE = re.compile(
+    r"^services/secrets/backends/[a-z0-9_-]{1,64}/connect\.yaml$"
+)
 PREFIX = "/api/v1/"
 DEPRECATION = [(b"deprecation", b"true")]
 MAX_BODY = 2 * 1024 * 1024
@@ -60,7 +63,7 @@ class AccessGate:
         headers = {k.decode().lower(): v.decode() for k, v in scope["headers"]}
 
         if (method == "POST" and WEBHOOK.match(path)) or (
-            method == "GET" and RUNTIME.match(path)
+            method == "GET" and (RUNTIME.match(path) or CONNECT_TEMPLATE.match(path))
         ):
             await self.app(scope, self._replay(body, receive), send)
 

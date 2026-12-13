@@ -366,13 +366,9 @@ One card per plugin the platform runs, with its version, on its kind's page unde
 
 ### Secrets
 
-Where the apps' secret values live. One card per secret backend: the built-in **AWS SSM Parameter Store** (`aws-ssm`) and any backend a plugin adds. **Configure** opens the connection options; a connection never asks for a scope:
+Where the apps' secret values live. One card per secret backend: the built-in **AWS SSM Parameter Store** (`aws-ssm`) and any backend a plugin adds. **Configure** opens the form the backend declares; a connection never asks for a scope, and takes the backend's name.
 
-- **Connection name**, required.
-- **Role ARN**: the `ActionPlatformSecrets` role of the secrets connect stack; the platform assumes it with its OIDC identity. It is not the AWS cloud connection of Lambda or Amplify.
-- **Region**: `us-east-1` until set.
-- **Advanced tier**: parameters up to 8 KB instead of 4 KB.
-- **Default**: every secret is written through the default connection; the organization's first connection becomes it.
+**AWS SSM Parameter Store** works like the AWS Lambda card: press **Connect AWS**, paste the copied command in AWS CloudShell, and put the account ID it prints in **AWS account ID**. The command deploys the stack `action-platform-secrets`, its own role `ActionPlatformSecrets`, separate from the AWS Lambda connection even in the same account. Parameters live in `us-east-1` on the standard tier, and the organization's first connection is the default ([secrets](concept_secrets.md)).
 
 Saving checks the connection; **Test** checks it again. The card shows each step of the check (assume role, write, read back, delete) with its result, and the backend's reason when one fails. The platform keeps only the names of the secrets; the values stay in the backend.
 
