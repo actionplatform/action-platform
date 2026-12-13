@@ -82,10 +82,10 @@ class OwnerColumnsMigrationTest(TempCase):
         return {c["name"] for c in inspect(self.db.engine).get_columns("oauth_app")}
 
     def test_upgrade_adds_and_downgrade_drops_the_two_columns(self):
-        command.upgrade(self.config, "0077")
+        command.upgrade(self.config, "0078")
 
         self.assertLessEqual({"owner_avatar_url", "html_url"}, self.columns())
 
-        command.downgrade(self.config, "0076")
+        command.downgrade(self.config, "0077")
 
         self.assertFalse({"owner_avatar_url", "html_url"} & self.columns())

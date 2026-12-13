@@ -1,14 +1,14 @@
 """oauth_app.owner_avatar_url, oauth_app.html_url: the GitHub App owner's avatar and the app's page from the manifest conversion
 
-Revision ID: 0077
-Revises: 0076
+Revision ID: 0078
+Revises: 0077
 """
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0077"
-down_revision = "0076"
+revision = "0078"
+down_revision = "0077"
 branch_labels = None
 depends_on = None
 
