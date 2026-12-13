@@ -12,7 +12,7 @@ from app.core.db.database import Database
 from app.core.db.models import Job
 from app.core.shared.clock import now
 from app.repositories.deployments import RolloutStore
-from app.repositories.jobs import JobApps, JobLogStore, JobStore
+from app.repositories.jobs import DuplicateJob, JobApps, JobLogStore, JobStore
 from app.services.jobs.kinds import Kind
 from app.services.jobs.locks import keys_of
 from app.services.jobs.registry import locks_of
@@ -117,7 +117,41 @@ class JobQueue:
         run_after: datetime | None = None,
         priority: int = USER,
     ) -> Job:
-        """`priority`: USER first, SCHEDULED next, LOWEST last; a request that joins a live job under `dedupe_key` raises that job's priority to its own."""
+        """`priority`: USER first, SCHEDULED next, LOWEST last; a request that joins a live job under `dedupe_key` raises that job's priority to its own, and so does one that loses the race to queue it."""
+        try:
+            return self._enqueue(
+                kind,
+                payload,
+                organization_id,
+                app_id,
+                dedupe_key,
+                run_after,
+                priority,
+            )
+        except DuplicateJob:
+            if not dedupe_key:
+                raise
+
+            return self._enqueue(
+                kind,
+                payload,
+                organization_id,
+                app_id,
+                dedupe_key,
+                run_after,
+                priority,
+            )
+
+    def _enqueue(
+        self,
+        kind: str,
+        payload: dict[str, Any],
+        organization_id: str | None,
+        app_id: str | None,
+        dedupe_key: str | None,
+        run_after: datetime | None,
+        priority: int,
+    ) -> Job:
         with self.database.session() as s:
             if dedupe_key:
                 live = next(
@@ -145,8 +179,7 @@ class JobQueue:
                 run_after=run_after or now(),
                 priority=priority,
             )
-            s.add(job)
-            s.flush()
+            JobStore(s).insert(job)
             self._notify(s)
 
             return job

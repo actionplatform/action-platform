@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.db.models import Deployment, Job, Worker
@@ -14,6 +15,10 @@ from app.repositories.base import affected
 
 FOLLOWING = '"dispatched"'
 LIVE = ("queued", "running")
+
+
+class DuplicateJob(Exception):
+    """A job whose dedupe key another caller queued first."""
 
 
 def busy() -> Any:
@@ -26,6 +31,14 @@ def busy() -> Any:
 class JobStore:
     def __init__(self, db: DbSession) -> None:
         self.db = db
+
+    def insert(self, job: Job) -> None:
+        """Add `job` and flush it; raises DuplicateJob when its dedupe key is already taken."""
+        try:
+            self.db.add(job)
+            self.db.flush()
+        except IntegrityError as error:
+            raise DuplicateJob from error
 
     def queued_of_kind(self, kind: str) -> str | None:
         return self.db.scalar(
