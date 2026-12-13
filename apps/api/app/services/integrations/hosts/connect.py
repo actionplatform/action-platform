@@ -72,6 +72,8 @@ class HostConnector:
             app_id=str(app["id"]) if app.get("id") else None,
             private_key=app.get("pem") or None,
             webhook_secret=app.get("webhook_secret") or None,
+            owner_avatar_url=(app.get("owner") or {}).get("avatar_url") or None,
+            html_url=app.get("html_url") or None,
         )
 
         return app.get("slug") or "created"

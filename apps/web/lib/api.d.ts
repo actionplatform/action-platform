@@ -6796,6 +6796,9 @@ export interface components {
             has_app_key: boolean;
             scopes: string;
             callback_hint: string;
+            owner_avatar?: string | null;
+            html_url?: string | null;
+            install_new_url?: string | null;
         };
         OAuthAppState: {
             provider: string;

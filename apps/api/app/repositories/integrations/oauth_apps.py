@@ -30,6 +30,8 @@ class OAuthAppsReads(DirectoryBase):
                 self.sealer.open(row.client_secret_encrypted),
                 row.base_url,
                 row.slug,
+                row.owner_avatar_url,
+                row.html_url,
             )
 
         return OAuthApp.from_env(provider)
@@ -111,6 +113,8 @@ class OAuthAppsWrites(OAuthAppsReads):
         app_id: str | None = None,
         private_key: str | None = None,
         webhook_secret: str | None = None,
+        owner_avatar_url: str | None = None,
+        html_url: str | None = None,
     ) -> OAuthApp:
         if provider not in PROVIDERS:
             raise DirectoryError("unknown provider")
@@ -143,11 +147,22 @@ class OAuthAppsWrites(OAuthAppsReads):
             if webhook_secret
             else (row.webhook_secret_encrypted if same_app else None)
         )
+        row.owner_avatar_url = owner_avatar_url or (
+            row.owner_avatar_url if same_app else None
+        )
+        row.html_url = html_url or (row.html_url if same_app else None)
         row.updated_at = now()
         self.db.add(row)
         self.db.flush()
 
-        return OAuthApp(client_id, client_secret, row.base_url, row.slug)
+        return OAuthApp(
+            client_id,
+            client_secret,
+            row.base_url,
+            row.slug,
+            row.owner_avatar_url,
+            row.html_url,
+        )
 
     def rotate_app_webhook_secret(self, organization_id: str, provider: str) -> str:
         if self.sealer is None:
