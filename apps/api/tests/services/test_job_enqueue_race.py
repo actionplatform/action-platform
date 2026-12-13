@@ -38,14 +38,13 @@ class EnqueueRaceTest(TempCase):
         self.assertEqual(second.id, first.id)
 
     def test_an_error_without_a_dedupe_key_is_not_swallowed(self) -> None:
-        from sqlalchemy.exc import IntegrityError
-
+        from app.repositories.jobs import DuplicateJob
         from app.services.jobs.kinds import Kind
 
-        failure = IntegrityError("insert", {}, Exception("boom"))
+        failure = DuplicateJob()
 
         with (
             mock.patch.object(self.queue, "_enqueue", side_effect=failure),
-            self.assertRaises(IntegrityError),
+            self.assertRaises(DuplicateJob),
         ):
             self.queue.enqueue(Kind.SYNC, {})

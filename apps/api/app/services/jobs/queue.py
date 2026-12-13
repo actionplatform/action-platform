@@ -6,15 +6,13 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any, Optional
 
-from sqlalchemy.exc import IntegrityError
-
 from action_platform.core.exception import ActionPlatformError
 from app.core.db import DbSession
 from app.core.db.database import Database
 from app.core.db.models import Job
 from app.core.shared.clock import now
 from app.repositories.deployments import RolloutStore
-from app.repositories.jobs import JobApps, JobLogStore, JobStore
+from app.repositories.jobs import DuplicateJob, JobApps, JobLogStore, JobStore
 from app.services.jobs.kinds import Kind
 from app.services.jobs.locks import keys_of
 from app.services.jobs.registry import locks_of
@@ -130,7 +128,7 @@ class JobQueue:
                 run_after,
                 priority,
             )
-        except IntegrityError:
+        except DuplicateJob:
             if not dedupe_key:
                 raise
 
@@ -181,8 +179,7 @@ class JobQueue:
                 run_after=run_after or now(),
                 priority=priority,
             )
-            s.add(job)
-            s.flush()
+            JobStore(s).insert(job)
             self._notify(s)
 
             return job

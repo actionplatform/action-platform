@@ -4,10 +4,11 @@ from app.repositories.jobs.apps import JobApps
 from app.repositories.jobs.history import JobHistory
 from app.repositories.jobs.logs import JobLogStore
 from app.repositories.jobs.retention import JobRetention
-from app.repositories.jobs.store import JobStore
+from app.repositories.jobs.store import DuplicateJob, JobStore
 from app.repositories.jobs.workers import WorkerStore
 
 __all__ = [
+    "DuplicateJob",
     "JobApps",
     "JobHistory",
     "JobLogStore",
