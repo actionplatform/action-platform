@@ -70,6 +70,10 @@ class InstallationRow(BaseModel):
     status: str
 
 
+class InstallationsVersion(BaseModel):
+    version: int
+
+
 class ConnectionRow(BaseModel):
     kind: str
     label: str

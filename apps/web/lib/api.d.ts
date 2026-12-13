@@ -1151,6 +1151,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integrations/github/installations/version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["github_installations_version_api_v1_integrations_github_installations_version_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/oauth/github/manifest": {
         parameters: {
             query?: never;
@@ -6503,6 +6519,9 @@ export interface components {
             selectedTotal?: number | null;
             status: string;
         };
+        InstallationsVersion: {
+            version: number;
+        };
         Installed: {
             installed: string[];
             report?: components["schemas"]["InstallReport"] | null;
@@ -10848,6 +10867,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InstallationRow"][];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    github_installations_version_api_v1_integrations_github_installations_version_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallationsVersion"];
                 };
             };
             422: {

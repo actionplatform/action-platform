@@ -49,6 +49,11 @@ class OAuthAppsReads(DirectoryBase):
 
         return AppKey(row.app_id, self.sealer.open(row.private_key_encrypted), row.slug)
 
+    def installations_version(self, organization_id: str, provider: str) -> int:
+        row = self._oauth_row(organization_id, provider)
+
+        return row.installations_version if row is not None else 0
+
     def app_webhook_secret(self, organization_id: str, provider: str) -> str | None:
         row = self._oauth_row(organization_id, provider)
 
@@ -163,6 +168,21 @@ class OAuthAppsWrites(OAuthAppsReads):
             row.owner_avatar_url,
             row.html_url,
         )
+
+    def bump_installations_version(
+        self, organization_ids: frozenset[str], provider: str
+    ) -> None:
+        rows = self.db.scalars(
+            select(OAuthAppRow).where(
+                OAuthAppRow.provider == provider,
+                OAuthAppRow.organization_id.in_(organization_ids),
+            )
+        )
+
+        for row in rows:
+            row.installations_version = (row.installations_version or 0) + 1
+
+        self.db.flush()
 
     def rotate_app_webhook_secret(self, organization_id: str, provider: str) -> str:
         if self.sealer is None:

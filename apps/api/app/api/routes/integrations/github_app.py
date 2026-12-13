@@ -77,6 +77,20 @@ def github_installations(
     return [schemas.InstallationRow(**o.as_dict()) for o in owners]
 
 
+@router.get("/integrations/github/installations/version")
+def github_installations_version(
+    org: OrgDep,
+    caller: CallerDep,
+    writes: IntegrationsDep,
+) -> schemas.InstallationsVersion:
+    """Moves on with every installation delivery from the GitHub App; the page polls it instead of GitHub (`org.manage`)."""
+    allowed(caller, org, "org.manage")
+
+    return schemas.InstallationsVersion(
+        version=writes.installations_version(org.id, "github")
+    )
+
+
 @router.post("/oauth/github/manifest")
 def github_manifest(
     body: schemas.GitHubAppManifestRequest,

@@ -75,6 +75,9 @@ class OAuthApp(Base):
     webhook_secret_encrypted: Mapped[str | None] = mapped_column(Text)
     owner_avatar_url: Mapped[str | None] = mapped_column(Text)
     html_url: Mapped[str | None] = mapped_column(Text)
+    installations_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )
