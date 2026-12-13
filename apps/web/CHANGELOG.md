@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.85.0 — 2026-12-13
+
+### Features
+- **api:** handle installation webhooks and expose an installations version (#2079) (#2090)
+- **web:** archive and reactivate projects and apps (#2086)
+- **api:** list the GitHub App installations with the app token (#2078) (#2085)
+- **web:** show installation avatars in the installation list (#2063) (#2077)
+- **api:** keep the GitHub App owner avatar and page from the manifest conversion (#2067) (#2073)
+- **web:** brand icons on the Deploy targets list (#2048) (#2049)
+
 ## v0.84.0 — 2026-12-13
 
 ### Features
