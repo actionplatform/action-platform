@@ -3631,6 +3631,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/services/secrets/backends/{plugin}/connect.yaml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["connect_template_api_v1_services_secrets_backends__plugin__connect_yaml_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/services/secrets/connections/{connection_id}": {
         parameters: {
             query?: never;
@@ -5233,7 +5249,7 @@ export interface components {
             slug: string;
             name: string;
             package: string;
-            options?: components["schemas"]["PluginOption"][];
+            options: components["schemas"]["PluginOption"][];
         };
         Branch: {
             name: string;
@@ -5461,6 +5477,7 @@ export interface components {
             base_url: string;
             username?: string | null;
             created_at: string;
+            problem?: string | null;
         };
         CiJob: {
             name: string;
@@ -5644,7 +5661,7 @@ export interface components {
         };
         ConnectionRequest: {
             plugin: string;
-            name?: string;
+            name: string;
             account: string;
             region: string;
             role: string;
@@ -17417,6 +17434,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectionView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    connect_template_api_v1_services_secrets_backends__plugin__connect_yaml_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                plugin: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
             422: {

@@ -188,7 +188,7 @@ export function ConnectHosts({ configured, connected, origin, orgId, returnTo, g
   );
 }
 
-function CreateGitHubAppDialog({ orgId, returnTo, onClose }: { orgId?: string; returnTo: string; onClose: () => void }) {
+export function CreateGitHubAppDialog({ orgId, returnTo, onClose }: { orgId?: string; returnTo: string; onClose: () => void }) {
   const [org, setOrg] = useState("");
   const q = new URLSearchParams({ return: returnTo });
   if (orgId) q.set("orgId", orgId);

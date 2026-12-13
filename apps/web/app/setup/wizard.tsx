@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Logo } from "@/components/logo";
 import { cn } from "@/lib/utils";
-import { ConnectHosts } from "@/features/integrations";
+import { ConnectHosts, type GitHubAppInfo, GitHubAppSetup } from "@/features/integrations";
+import type { Installations } from "@/lib/github-installations";
 import { HOST_KINDS, type HostKind } from "@/lib/source-host-kinds";
 import { slugify } from "@/lib/utils";
 import { addSetupHost, checkApi, createAdmin, createFirstOrganization, type HostInput } from "./actions";
@@ -21,7 +22,8 @@ const steps = [
 
 type Step = 1 | 2 | 3 | 4;
 
-type OAuthInfo = { configured: Record<"github" | "gitlab" | "bitbucket", boolean>; origin: string; connected: string | null; error: string | null; githubApp: string | null };
+type GitHubSetup = { app: GitHubAppInfo; installations: Installations; setupAction: string | null };
+type OAuthInfo = { configured: Record<"github" | "gitlab" | "bitbucket", boolean>; origin: string; connected: string | null; error: string | null; githubApp: string | null; githubSetup?: GitHubSetup | null };
 
 export function SetupWizard({ initialStep, dbError, initialOrgId, oauth }: { initialStep: Step; dbError?: string; initialOrgId: string | null; oauth: OAuthInfo }) {
   const [step, setStep] = useState<Step>(initialStep);
@@ -155,6 +157,9 @@ function HostsStep({ orgId, oauth }: { orgId: string | null; oauth: OAuthInfo })
       <p className="text-sm text-muted-foreground">Where new apps are pushed and releases published. Connect an account, or paste a token. Optional — also under Settings later.</p>
 
       {oauth.error && <div className="text-sm text-foreground border border-foreground rounded-md px-3 py-2">{oauth.error}</div>}
+      {orgId && oauth.githubSetup && (
+        <GitHubAppSetup app={oauth.githubSetup.app} installations={oauth.githubSetup.installations} setupAction={oauth.githubSetup.setupAction} orgId={orgId} returnTo={`/setup?org=${orgId}`} />
+      )}
       {orgId && (
         <ConnectHosts
           configured={oauth.configured}

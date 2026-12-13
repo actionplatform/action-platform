@@ -32,7 +32,7 @@ const account = {
 };
 
 const ssm = { slug: "aws-ssm", name: "AWS SSM Parameter Store", package: "action-platform", options: [account] };
-const vault = { slug: "vault", name: "Vault", package: "apx-vault" };
+const vault = { slug: "vault", name: "Vault", package: "apx-vault", options: [] };
 
 describe("secret connections", () => {
   it("picks the default connection of a backend first", () => {
