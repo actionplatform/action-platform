@@ -10,6 +10,7 @@ import { ConfirmDialog } from "@/components/ui/dialog";
 import { HeldNotice } from "@/components/ui/held-notice";
 import { Menu } from "@/components/ui/menu";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
+import { PluginIcon } from "@/components/ui/plugin-icon";
 import type { Grants } from "@/lib/permissions";
 import type { Held } from "@/lib/types";
 import type { DeployTargetList, DeployTargetRow } from "@/lib/v1";
@@ -65,14 +66,14 @@ export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }
               return (
                 <li key={t.name} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 text-sm">
                   <div className="flex min-w-0 flex-1 basis-56 items-center gap-2.5">
-                    {kind?.icon ? <BrandIcon src={kind.icon} title={kind.label} /> : kind?.source === "plugin" ? <Cloud className="size-5 shrink-0 text-secondary" strokeWidth={1.5} /> : <Package className="size-5 shrink-0 text-secondary" strokeWidth={1.5} />}
+                    {kind?.icon ? <BrandIcon src={kind.icon} title={kind.label} /> : <PluginIcon slug={t.kind} fallback={kind?.source === "plugin" ? <Cloud className="size-5 shrink-0 text-secondary" strokeWidth={1.5} /> : <Package className="size-5 shrink-0 text-secondary" strokeWidth={1.5} />} />}
                     <div className="min-w-0">
                       <div className="truncate font-mono">{t.name}</div>
                       <div className="truncate text-xs text-secondary">{kind?.label ?? t.kind}{kind && kind.label !== t.kind ? ` · ${t.kind}` : ""}</div>
                     </div>
                   </div>
                   <div className="basis-40 text-[13px]"><span className="block text-xs text-secondary">Scopes</span>{scopesLabel(t.stages)}</div>
-                  <div className="basis-48 text-[13px]"><span className="block text-xs text-secondary">Runs on</span>{runnerLabel(t)}</div>
+                  <div className="basis-48 text-[13px]"><span className="block text-xs text-secondary">Runs on</span><span className="flex items-center gap-1.5"><PluginIcon slug={t.run_by} className="size-4" fallback={null} />{runnerLabel(t)}</span></div>
                   <div className="flex basis-36 flex-wrap gap-1.5">
                     <Badge tone={overlay.tone}>{overlay.label}</Badge>
                     {legacy.length > 0 && <Badge tone="warning">{`Old name in ${legacy.join(", ")}`}</Badge>}
