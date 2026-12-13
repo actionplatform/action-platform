@@ -2,7 +2,7 @@
 
 [[package]]
 name = "action-platform"
-version = "0.85.1"
+version = "0.88.0"
 description = "Your platform team, as a CLI."
 optional = false
 python-versions = ">=3.10.0"
@@ -23,7 +23,6 @@ typing-extensions = "*"
 
 [package.extras]
 ai = ["xai-sdk (>=1.21.0)"]
-aws = ["boto3 (>=1.34)"]
 github = ["PyGithub"]
 gitlab = ["python-gitlab"]
 mcp = []
@@ -309,46 +308,27 @@ typing_extensions = {version = ">=4.16.0", markers = "python_version < \"3.15\""
 trio = ["trio (>=0.32.0)"]
 
 [[package]]
-name = "apx-aws-amplify"
-version = "1.4.0"
-description = "AWS Amplify Hosting for Action Platform: the aws/amplify deploy target, built on the platform and published as a manual deployment per scope."
+name = "apx-aws"
+version = "1.0.0"
+description = "AWS for Action Platform: the aws/lambda and aws/amplify deploy targets and the aws-ssm secrets backend."
 optional = true
 python-versions = ">=3.11"
 groups = ["main"]
 markers = "extra == \"plugins\""
 files = [
-    {file = "apx_aws_amplify-1.4.0-py3-none-any.whl", hash = "sha256:7c3da72ee90179320eac854c3385ee4143a66874b91354e841a04b13b742ba2f"},
-    {file = "apx_aws_amplify-1.4.0.tar.gz", hash = "sha256:4a9706edbd09c5361b7ac4de11f555a59fbc62d3a717d6976057da0d45135e1f"},
+    {file = "apx_aws-1.0.0-py3-none-any.whl", hash = "sha256:81e9138937c01f22b1b6daf5a3f8d534bdf527f3fa4345f1a7adff287b7e962f"},
+    {file = "apx_aws-1.0.0.tar.gz", hash = "sha256:e86506fac18043a534e1314920f5c9141f510b972c902b91c2ac14ebb04860c8"},
 ]
 
 [package.dependencies]
-action-platform = ">=0.62.0"
-apx-aws-lambda = ">=3.0.0"
+action-platform = ">=0.88.0"
+aws-sam-cli = ">=1.120"
+awscli = ">=1.34"
+boto3 = ">=1.34"
 pyyaml = ">=6"
 
 [package.extras]
-dev = ["pytest (>=8)", "ruff (>=0.6)"]
-
-[[package]]
-name = "apx-aws-lambda"
-version = "3.1.0"
-description = "AWS Lambda for Action Platform: the aws/lambda deploy target (SAM) with its overlay, and tools to read stacks and functions."
-optional = true
-python-versions = ">=3.11"
-groups = ["main"]
-markers = "extra == \"plugins\""
-files = [
-    {file = "apx_aws_lambda-3.1.0-py3-none-any.whl", hash = "sha256:46d8d21a024998f50214e0091bd231cd29153eaf07fc7379ade98153a5e5372f"},
-    {file = "apx_aws_lambda-3.1.0.tar.gz", hash = "sha256:c2788febbed1e918fbb9b674197549a18693e1b0d0876933e28384e58ef7a875"},
-]
-
-[package.dependencies]
-action-platform = ">=0.74.0"
-aws-sam-cli = ">=1.120"
-awscli = ">=1.34"
-
-[package.extras]
-dev = ["action-platform[mcp]", "pytest (>=8)", "ruff (>=0.6)"]
+dev = ["action-platform[mcp]", "import-linter (>=2)", "pytest (>=8)", "ruff (>=0.6)"]
 
 [[package]]
 name = "apx-dokploy"
@@ -641,9 +621,10 @@ files = [
 name = "boto3"
 version = "1.43.83"
 description = "The AWS SDK for Python"
-optional = false
+optional = true
 python-versions = ">=3.10"
 groups = ["main"]
+markers = "extra == \"plugins\""
 files = [
     {file = "boto3-1.43.83-py3-none-any.whl", hash = "sha256:73a3564f737d4516625964eee709a498fa98ccee6aca929febad2b0b5fbeae1e"},
     {file = "boto3-1.43.83.tar.gz", hash = "sha256:6413d6e99f716af5d333a732db140e4b3359cac005a1271b11777b6d9ca82194"},
@@ -1131,9 +1112,10 @@ xray = ["mypy-boto3-xray (>=1.43.0,<1.44.0)"]
 name = "botocore"
 version = "1.43.95"
 description = "Low-level, data-driven core of boto 3."
-optional = false
+optional = true
 python-versions = ">=3.10"
 groups = ["main"]
+markers = "extra == \"plugins\""
 files = [
     {file = "botocore-1.43.95-py3-none-any.whl", hash = "sha256:0fda26d16c7c7bf7082c421390a817b696f98a43d3da7c43dbbb093f76662876"},
     {file = "botocore-1.43.95.tar.gz", hash = "sha256:779588da32bd48a7bb0c097da4bcb747260e86d2bfc507369dca56f1450e0722"},
@@ -2327,9 +2309,10 @@ i18n = ["Babel (>=2.7)"]
 name = "jmespath"
 version = "1.1.0"
 description = "JSON Matching Expressions"
-optional = false
+optional = true
 python-versions = ">=3.9"
 groups = ["main"]
+markers = "extra == \"plugins\""
 files = [
     {file = "jmespath-1.1.0-py3-none-any.whl", hash = "sha256:a5663118de4908c91729bea0acadca56526eb2698e83de10cd116ae0f4e97c64"},
     {file = "jmespath-1.1.0.tar.gz", hash = "sha256:472c87d80f36026ae83c6ddd0f1d05d4e510134ed462851fd5f754c8c3cbb88d"},
@@ -4250,9 +4233,10 @@ files = [
 name = "s3transfer"
 version = "0.19.2"
 description = "An Amazon S3 Transfer Manager"
-optional = false
+optional = true
 python-versions = ">=3.10"
 groups = ["main"]
+markers = "extra == \"plugins\""
 files = [
     {file = "s3transfer-0.19.2-py3-none-any.whl", hash = "sha256:d8168eccca828cbb2cd573675333f3bddd254313a9c42494b84c76b539e8ba25"},
     {file = "s3transfer-0.19.2.tar.gz", hash = "sha256:ba0309fd86be3c27dbf78cdd813c13c5e1df16e5874b99d2535ebbdfb9892993"},
@@ -4974,9 +4958,9 @@ multidict = ">=4.0"
 propcache = ">=0.2.1"
 
 [extras]
-plugins = ["apx-aws-amplify", "apx-aws-lambda", "apx-dokploy", "apx-jenkins", "apx-sentry"]
+plugins = ["apx-aws", "apx-dokploy", "apx-jenkins", "apx-sentry"]
 
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "feee777645a0c7bd5d0a1293b4075987ff374688f357ffc1bbb205c18520e133"
+content-hash = "e7f19e217b331f8a478ff699a17cfc54c083800e1c1607cb8a8f4e14f5472c20"

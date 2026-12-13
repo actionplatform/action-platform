@@ -5,8 +5,7 @@ import tomllib
 
 API = Path(__file__).resolve().parents[2] / "apps" / "api"
 PLUGINS = {
-    "apx-aws-amplify",
-    "apx-aws-lambda",
+    "apx-aws",
     "apx-dokploy",
     "apx-jenkins",
     "apx-sentry",
