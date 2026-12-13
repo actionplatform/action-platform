@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.105.1 — 2026-12-13
+
+### Bug Fixes
+- **api:** join the live job when enqueue loses the dedupe race (#2042) (#2043)
+
 ## v0.105.0 — 2026-12-13
 
 ### Features
