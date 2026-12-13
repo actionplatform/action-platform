@@ -129,6 +129,37 @@ def delete_app(
     return common.Removed(removed=removed, repositories=repositories)
 
 
+@router.put("/projects/{project_id}/apps/{app_id}/archived")
+def archive_app(
+    project_id: str,
+    app_id: str,
+    body: schemas.Archived,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    projects: ProjectsDep,
+) -> schemas.AppInProject:
+    """Archive one app, or reactivate it. Archived, it leaves insights, delivery, risk and readiness totals, security counts and scans, scheduled jobs and CI-driven actions; its history stays."""
+    project = project_of(
+        writes, caller, org, project_id, "project.manage", narrowed=False
+    )
+    app = writes.app(project.id, app_id)
+
+    if app is None:
+        raise HTTPException(404, "app not found")
+
+    projects.archive_app(app, body.archived)
+
+    return schemas.AppInProject(
+        id=app.id,
+        name=app.name,
+        registry_id=app.registry_id,
+        source_host_id=app.source_host_id,
+        last_synced_at=app.last_synced_at,
+        archived_at=app.archived_at,
+    )
+
+
 @router.get("/projects/{project_id}/apps/{app_id}/removal")
 def app_removal(
     project_id: str,

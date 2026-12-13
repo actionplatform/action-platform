@@ -4,7 +4,12 @@ from collections.abc import Callable
 
 from app.core.db.models import App, Project, Team
 from app.repositories.pagination import paginate
-from app.repositories.projects import ProjectsRepository
+from app.repositories.projects import (
+    ArchivedFilter,
+    ProjectsRepository,
+    filter_projects,
+    listed_apps,
+)
 from app.schemas import common, projects as schemas
 from app.schemas.common import Page
 from app.schemas.refs import OrganizationRef
@@ -26,9 +31,10 @@ class ProjectView:
         page: int | None = None,
         per: int = 10,
         kinds: CiKinds | None = None,
+        archived: ArchivedFilter = "exclude",
     ) -> Page[schemas.ProjectRow]:
         """The organization's projects within the caller's reach; with `kinds`, each app carries its CI kind."""
-        return self._listed(caller, [org], False, page, per, kinds)
+        return self._listed(caller, [org], False, page, per, kinds, archived)
 
     def row(
         self, caller: Caller, org: OrganizationRef, project: Project
@@ -53,10 +59,17 @@ class ProjectView:
         page: int | None = None,
         per: int = 10,
         kinds: CiKinds | None = None,
+        archived: ArchivedFilter = "exclude",
     ) -> Page[schemas.ProjectRow]:
         """Every project of every organization the caller belongs to, each row tagged with its organization."""
         return self._listed(
-            caller, [o for o, _ in caller.organizations], True, page, per, kinds
+            caller,
+            [o for o, _ in caller.organizations],
+            True,
+            page,
+            per,
+            kinds,
+            archived,
         )
 
     def _listed(
@@ -67,11 +80,14 @@ class ProjectView:
         page: int | None,
         per: int,
         kinds: CiKinds | None = None,
+        archived: ArchivedFilter = "exclude",
     ) -> Page[schemas.ProjectRow]:
         ids = [o.id for o in orgs]
         found: Page[Project] = paginate(
             self.directory.db,
-            self.directory.reachable(caller.project_reach(ids)),
+            filter_projects(
+                self.directory.reachable(caller.project_reach(ids)), archived
+            ),
             page,
             per,
         )
@@ -90,7 +106,7 @@ class ProjectView:
                 by_org[p.organization_id] if tag else None,
                 p,
                 teams.get(p.team_id) if p.team_id else None,
-                apps.get(p.id, []),
+                listed_apps(p, apps.get(p.id, []), archived),
                 p.id in tearing,
                 tearing_apps,
                 ci,
@@ -140,6 +156,7 @@ class ProjectView:
             name=project.name,
             slug=project.slug,
             description=project.description,
+            archived_at=project.archived_at,
             team=common.Named(id=team.id, name=team.name) if team else None,
             apps=[
                 schemas.AppInProject(
@@ -149,6 +166,7 @@ class ProjectView:
                     source_host_id=a.source_host_id,
                     last_synced_at=a.last_synced_at,
                     tearing_down=a.id in tearing_apps,
+                    archived_at=a.archived_at,
                     ci=(ci or {}).get(a.id),
                 )
                 for a in apps

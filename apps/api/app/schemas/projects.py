@@ -1,6 +1,6 @@
 """Projects and the apps registered in them, with what was imported for each."""
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -73,6 +73,7 @@ class AppInProject(BaseModel):
     last_synced_at: UtcDateTime | None = None
     tearing_down: bool = False
     ci: str | None = None
+    archived_at: UtcDateTime | None = None
 
 
 class ProjectRow(BaseModel):
@@ -80,6 +81,7 @@ class ProjectRow(BaseModel):
     name: str
     slug: str
     description: str | None = None
+    archived_at: UtcDateTime | None = None
     team: Named | None = None
     apps: list[AppInProject]
     organization: Named | None = None
@@ -386,3 +388,10 @@ class AppRemoval(BaseModel):
     manifest: bool | None
     lost: list[str]
     warnings: list[str]
+
+
+ArchivedFilter = Literal["exclude", "include", "only"]
+
+
+class Archived(BaseModel):
+    archived: bool

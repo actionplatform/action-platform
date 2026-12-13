@@ -149,6 +149,14 @@ class ProjectService:
     ) -> tuple[list[str], list[str]]:
         return self._removal().app(org, project, app, repository)
 
+    def archive_project(self, project: Project, archived: bool) -> None:
+        """Archive the project, and every app inside it with it, or reactivate it; nothing it holds is removed."""
+        self.writes.archive_project(project, archived)
+
+    def archive_app(self, app: App, archived: bool) -> None:
+        """Archive one app or reactivate it; nothing it holds is removed."""
+        self.writes.archive_app(app, archived)
+
     def _removal(self) -> ProjectRemoval:
         return ProjectRemoval(within(self.writes.db), self.writes.sealer, self.apps)
 
