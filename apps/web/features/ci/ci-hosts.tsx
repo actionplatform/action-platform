@@ -4,12 +4,14 @@ import { Check, MoreHorizontal, Server, Trash2, Wifi, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
+import { BrandIcon } from "@/components/ui/brand-icon";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { Menu } from "@/components/ui/menu";
 import { RegistryCard } from "@/components/ui/registry-card";
 import { CI_HOST_KINDS, CI_LABELS, type CiHost, type CiHostKind } from "@/lib/ci-kinds";
+import { pluginIcon } from "@/lib/plugin-icons";
 import { cn } from "@/lib/utils";
 import { createCiHost, deleteCiHost, testCiHost } from "./actions";
 
@@ -84,9 +86,11 @@ function HostRow({ host, canManage }: { host: CiHost; canManage: boolean }) {
       router.refresh();
     });
 
+  const brand = pluginIcon(host.kind);
+
   return (
     <li className="flex items-center gap-3 px-4 py-3">
-      <div className="flex size-9 shrink-0 items-center justify-center rounded-[8px] border border-border"><Server className="size-4 text-secondary" strokeWidth={1.75} /></div>
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-[8px] border border-border">{brand ? <BrandIcon icon={brand} className="size-4" /> : <Server className="size-4 text-secondary" strokeWidth={1.75} />}</div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-sm font-medium">{host.name}</span>
