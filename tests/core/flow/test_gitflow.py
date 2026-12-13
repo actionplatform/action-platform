@@ -40,7 +40,9 @@ class RulesTest(unittest.TestCase):
             gitflow.check_commit("feat: x\n\nCo-Authored-By: Maria <maria@example.com>")
         )
         self.assertIsNone(gitflow.check_ai("a plain pull request body", "body"))
-        self.assertIn("pull request body", gitflow.check_ai("uses ChatGPT", "pull request body"))
+        self.assertIn(
+            "pull request body", gitflow.check_ai("uses ChatGPT", "pull request body")
+        )
 
     def test_protected_branches(self):
         self.assertIsNone(gitflow.check_protected("feature/1", "feat: x"))

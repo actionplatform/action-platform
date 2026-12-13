@@ -322,7 +322,10 @@ class GitFlow:
 
         proposal = self.propose(base=base, title=title)
 
-        for text, what in ((proposal.title, "pull request title"), (body, "pull request body")):
+        for text, what in (
+            (proposal.title, "pull request title"),
+            (body, "pull request body"),
+        ):
             problem = rules.check_ai(text or "", what)
 
             if problem:

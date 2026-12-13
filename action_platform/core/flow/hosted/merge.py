@@ -151,4 +151,6 @@ def _gitflow(
     commits = reader.compare(repo, since, pr.sha)
     found.checked_commits = len(commits)
 
-    return problems + [p for p in (rules.check_commit(c.message or c.subject) for c in commits) if p]
+    return problems + [
+        p for p in (rules.check_commit(c.message or c.subject) for c in commits) if p
+    ]
