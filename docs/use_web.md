@@ -366,7 +366,7 @@ One card per plugin the platform runs, with its version, on its kind's page unde
 
 ### Secrets
 
-Where the apps' secret values live. One card per secret backend: the built-in **AWS SSM Parameter Store** (`aws-ssm`) and any backend a plugin adds. **Configure** opens the form the backend declares; a connection never asks for a scope, and takes the backend's name.
+Where the apps' secret values live. One card per secret backend: every backend a plugin adds, such as **AWS SSM Parameter Store** (`aws-ssm`) from `apx-aws`. **Configure** opens the form the backend declares; a connection never asks for a scope, and takes the backend's name.
 
 **AWS SSM Parameter Store** works like the AWS Lambda card: press **Connect AWS**, paste the copied command in AWS CloudShell, and put the account ID it prints in **AWS account ID**. The command deploys the stack `action-platform-secrets`, its own role `ActionPlatformSecrets`, separate from the AWS Lambda connection even in the same account. Parameters live in `us-east-1` on the standard tier, and the organization's first connection is the default ([secrets](concept_secrets.md)).
 
