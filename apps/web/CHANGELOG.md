@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.83.0 — 2026-12-13
+
+### Features
+- **web:** draw the secret backend's own connect form, one-click AWS SSM (#2018) (#2020)
+- **web:** brand icons on every Connect card (#2021) (#2022)
+
 ## v0.82.0 — 2026-12-12
 
 ### Features
