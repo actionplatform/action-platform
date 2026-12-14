@@ -125,6 +125,7 @@ from action_platform.remote.schemas.directory import (
     TeamSeat,
     WhoAmI,
 )
+from action_platform.remote.schemas.events import PlatformEvent, PlatformEvents
 from action_platform.remote.schemas.feedback import FeedbackSent
 from action_platform.remote.schemas.flow import (
     BackMergeOpened,
@@ -397,6 +398,8 @@ __all__ = [
     "AgentSessionEvent",
     "AgentSessionEvents",
     "AgentSessions",
+    "PlatformEvent",
+    "PlatformEvents",
     "ContextEntries",
     "ContextEntry",
     "ContextProposals",

@@ -244,6 +244,10 @@ SPEC: dict[str, dict[str, str]] = {
         "events": READS,
         "record": WRITES,
     },
+    "events": {
+        "follow": READS,
+        "poll": READS,
+    },
     "templates": {
         "list": READS,
         "prompt": READS,

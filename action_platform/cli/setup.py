@@ -19,6 +19,7 @@ from action_platform.cli.commands import (
     connection as connection_cmd,
     deploy as deploy_cmd,
     deployments as deployments_cmd,
+    events as events_cmd,
     feedback as feedback_cmd,
     gitflow as gitflow_cmd,
     github as github_cmd,
@@ -65,6 +66,7 @@ ORDER = [
     "projects",
     "context",
     "agent-sessions",
+    "events",
     "issue",
     "branch",
     "push",
@@ -141,6 +143,7 @@ app.add_typer(app_cmd.app, name="app", rich_help_panel=PROJECT)
 app.add_typer(projects_cmd.app, name="projects", rich_help_panel=PROJECT)
 app.add_typer(notes_cmd.app, name="context", rich_help_panel=PROJECT)
 app.add_typer(agents_cmd.app, name="agent-sessions", rich_help_panel=PROJECT)
+app.add_typer(events_cmd.app, name="events", rich_help_panel=PROJECT)
 
 app.command("issue", rich_help_panel=GITFLOW)(issue_cmd.run)
 app.command("branch", rich_help_panel=GITFLOW)(branch_cmd.run)
