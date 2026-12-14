@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.87.0 — 2026-12-14
+
+### Features
+- organization event stream (SSE) (#2133)
+- **web:** agent sessions page with timelines and proposal review (#2134)
+- proposed context entries from agent session summaries (#2131)
+- agent session events and session_id on git-flow calls (#2130)
+- agent sessions resource (#2129)
+- **api:** list each app's clone url and default branch in projects (#2128)
+
 ## v0.86.0 — 2026-12-14
 
 ### Features
