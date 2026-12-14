@@ -89,6 +89,39 @@ class SessionView(BaseModel):
     closed_at: UtcDateTime | None
 
 
+class EventRequest(BaseModel):
+    """What a client records on its own: a CI run it follows, a test result, a decision note; `status` such as `passed` or `failed`."""
+
+    kind: Literal["ci_run", "test_result", "note"]
+    title: Title
+    status: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=32)
+        ]
+        | None
+    ) = None
+    detail: Summary | None = None
+    url: Short | None = None
+
+
+class EventView(BaseModel):
+    id: str
+    session_id: str
+    actor_id: str | None
+    kind: str
+    title: str
+    status: str | None
+    detail: str | None
+    url: str | None
+    created_at: UtcDateTime
+
+
+class Events(BaseModel):
+    """A session's timeline, oldest first."""
+
+    items: list[EventView]
+
+
 class Sessions(BaseModel):
     """The sessions found, newest first, and whether the caller may open one."""
 
@@ -97,6 +130,9 @@ class Sessions(BaseModel):
 
 
 __all__ = [
+    "EventRequest",
+    "EventView",
+    "Events",
     "Closed",
     "Open",
     "SessionChange",

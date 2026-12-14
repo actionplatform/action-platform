@@ -215,3 +215,26 @@ class PushBranchTest(GateCase):
         )
 
         self.assertEqual(res.status_code, 403, res.text)
+
+    def test_a_queued_push_is_the_sessions_event_with_its_job(self):
+        sessions = "/api/v1/projects/p1/apps/a1/agent-sessions"
+        opened = self.client.post(
+            sessions, json={"provider": "codex", "title": "Relock"}, headers=self.h()
+        ).json()
+
+        res = self.push(
+            {
+                "branch": "bugfix/9-lockfile",
+                "bundle": self.bundle(),
+                "session_id": opened["id"],
+            }
+        )
+
+        self.assertEqual(res.status_code, 202, res.text)
+        (event,) = self.client.get(
+            f"{sessions}/{opened['id']}/events", headers=self.h()
+        ).json()["items"]
+        self.assertEqual(event["kind"], "push")
+        self.assertEqual(event["status"], "queued")
+        self.assertEqual(event["title"], "pushed bugfix/9-lockfile")
+        self.assertEqual(event["detail"], f"job {res.json()['job']}")

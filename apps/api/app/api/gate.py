@@ -76,6 +76,15 @@ class AccessGate:
                 self.planner.decide, headers, method, path, body
             )
         except Queued as e:
+            if e.attached is not None:
+                await run_in_threadpool(
+                    self.planner.record_session,
+                    e.attached,
+                    None,
+                    "waiting_approval" if e.approval else "queued",
+                    f"job {e.job_id}",
+                )
+
             await self._json(
                 send,
                 202,
@@ -118,12 +127,19 @@ class AccessGate:
         scope["state"]["config_guard"] = plan.guard
         creds = SourceCredentials(**plan.credentials) if plan.credentials else None
 
-        answer: list[bytes] | None = [] if plan.target.rule.audit else None
+        answer: list[bytes] | None = (
+            [] if plan.target.rule.audit or plan.attached else None
+        )
 
         with git_auth(creds):
             status = await self._pass(scope, plan.body, receive, send, answer)
 
-        if answer is not None and 200 <= status < 300:
+        if plan.attached is not None and answer is not None and 200 <= status < 300:
+            await run_in_threadpool(
+                self.planner.record_session, plan.attached, b"".join(answer)
+            )
+
+        if plan.target.rule.audit and answer is not None and 200 <= status < 300:
             await run_in_threadpool(
                 self.planner.audit, plan, caller, method, b"".join(answer)
             )

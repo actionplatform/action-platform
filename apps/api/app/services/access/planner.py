@@ -36,6 +36,7 @@ from app.services.access.caller import Caller, resolve_caller
 from app.services.access.directory import AccessDirectory
 from app.services.access.enrich import credentials_for, enrich
 from app.services.access.job_dispatcher import JobDispatcher, dry_run
+from app.services.access.sessions import Attached, attach, record
 from app.services.access.target import Authorizer, Target
 from app.services.auth.service import AuthService
 from app.services.configuration import ConfigGuard
@@ -86,12 +87,19 @@ class Plan:
     path: str = ""
     nested: bool = False
     guard: ConfigGuard | None = None
+    attached: Attached | None = None
 
 
 class Queued(Exception):
-    def __init__(self, job_id: str, approval: str | None = None) -> None:
+    def __init__(
+        self,
+        job_id: str,
+        approval: str | None = None,
+        attached: Attached | None = None,
+    ) -> None:
         self.job_id = job_id
         self.approval = approval
+        self.attached = attached
 
 
 class Planner:
@@ -132,6 +140,7 @@ class Planner:
             authorizer = Authorizer(directory)
             target = authorizer.target(caller, method, path, headers)
             parsed = self._parse(method, body)
+            attached = attach(db, caller, target, method, path, parsed)
             new_method = method
 
             if method == "GET" and path == "matrix" and target.organization is not None:
@@ -221,7 +230,9 @@ class Planner:
                 and parsed is not None
                 and not dry_run(parsed)
             ):
-                self._hold_release(caller, target, path, method, parsed)
+                self._held(
+                    attached, self._hold_release, caller, target, path, method, parsed
+                )
 
             if (
                 method == "POST"
@@ -229,7 +240,9 @@ class Planner:
                 and parsed is not None
                 and not dry_run(parsed)
             ):
-                self._hold_merge(caller, target, path, method, parsed)
+                self._held(
+                    attached, self._hold_merge, caller, target, path, method, parsed
+                )
 
             job_id = JobDispatcher(JobQueue(self.state.db)).job_for(
                 target.organization, target.app, caller, path, method, parsed
@@ -241,6 +254,7 @@ class Planner:
                     self._request(caller, target, parsed or {}, need, job_id)
                     if need is not None
                     else None,
+                    attached,
                 )
 
             if parsed is not None:
@@ -292,6 +306,7 @@ class Planner:
                 path,
                 nested is not None or listed is not None,
                 guard,
+                attached,
             )
 
     @staticmethod
@@ -789,6 +804,39 @@ class Planner:
             body if isinstance(body, dict) else {},
             result,
         )
+
+    @staticmethod
+    def _held(attached: Attached | None, hold: Any, *args: Any) -> None:
+        try:
+            hold(*args)
+        except Queued as e:
+            e.attached = attached
+
+            raise
+
+    def record_session(
+        self,
+        attached: Attached,
+        answer: bytes | dict | None,
+        status: str = "done",
+        detail: str | None = None,
+    ) -> None:
+        """Attach a git-flow call that succeeded or queued its job to the session it named."""
+        try:
+            found = (
+                json.loads(answer) if isinstance(answer, bytes) and answer else answer
+            )
+        except ValueError:
+            found = None
+
+        with self.state.db.session() as db:
+            record(
+                db,
+                attached,
+                found if isinstance(found, dict) else None,
+                status,
+                detail,
+            )
 
     def import_later(self, plan: Plan, caller: Caller, path: str, method: str) -> None:
         if plan.target.app is None or plan.target.organization is None:

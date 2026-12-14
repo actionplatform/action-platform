@@ -2,10 +2,22 @@
 
 from app.modules.agents.services.sessions import (
     CLOSED,
+    FLOW,
+    KINDS,
     OPEN,
+    RECORDED,
     STATUSES,
     SessionsService,
     Target,
 )
 
-__all__ = ["CLOSED", "OPEN", "STATUSES", "SessionsService", "Target"]
+__all__ = [
+    "CLOSED",
+    "FLOW",
+    "KINDS",
+    "OPEN",
+    "RECORDED",
+    "STATUSES",
+    "SessionsService",
+    "Target",
+]

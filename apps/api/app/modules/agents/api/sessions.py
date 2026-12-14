@@ -15,6 +15,9 @@ from app.api.dependencies import (
 from app.core.shared.people import label
 from app.modules.agents.api.dependencies import SessionsDep
 from app.modules.agents.schemas import (
+    EventRequest,
+    Events,
+    EventView,
     SessionChange,
     SessionClose,
     SessionRequest,
@@ -153,3 +156,54 @@ def close_agent_session(
     row = service.close(row, body.status, body.summary)
 
     return SessionView(**SessionsService.view(row))
+
+
+@router.get(BASE + "/{session_id}/events")
+def list_agent_session_events(
+    project_id: str,
+    app_id: str,
+    session_id: str,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    service: SessionsDep,
+) -> Events:
+    """The session's timeline, oldest first: branches, commits, pushes, pull requests, CI runs, test results and notes."""
+    project = project_of(writes, caller, org, project_id)
+    app = app_of(writes, caller, project, app_id)
+    row = service.get(app.id, session_id)
+
+    return Events(
+        items=[
+            EventView(**SessionsService.event_view(e)) for e in service.timeline(row)
+        ]
+    )
+
+
+@router.post(BASE + "/{session_id}/events", status_code=201)
+def record_agent_session_event(
+    project_id: str,
+    app_id: str,
+    session_id: str,
+    body: EventRequest,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    service: SessionsDep,
+) -> EventView:
+    """Record a CI run, a test result or a decision note on an open session; 409 once closed."""
+    project = project_of(writes, caller, org, project_id)
+    app = app_of(writes, caller, project, app_id)
+    row = service.get(app.id, session_id)
+    _require(_may_change(caller, project, row.actor_id))
+    event = service.record(
+        row,
+        body.kind,
+        body.title,
+        caller.user.id,
+        body.status,
+        body.detail,
+        body.url,
+    )
+
+    return EventView(**SessionsService.event_view(event))
