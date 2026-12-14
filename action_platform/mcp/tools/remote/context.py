@@ -19,7 +19,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("apps", "context"),
-        aliases=("current_context",),
         annotations=READ_ONLY,
     )
     def current_context(

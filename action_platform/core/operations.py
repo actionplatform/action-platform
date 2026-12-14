@@ -287,11 +287,27 @@ NESTED: dict[str, dict[str, dict[str, str]]] = {
 }
 
 LEGACY_CLI: dict[str, tuple[str, ...]] = {
+    "releases_create": ("release",),
+    "releases_readiness": ("readiness",),
+    "deployments_create": ("deploy",),
+    "deployments_rollback": ("rollback",),
+    "deployments_destroy": ("destroy",),
+    "deployments_record": ("deploy-record",),
+    "deployments_migrate": ("deployments migrate-name",),
+    "metrics_delivery": ("insights",),
     "services_secrets_list": ("secrets list",),
     "services_secrets_create": ("secrets set",),
     "services_secrets_delete": ("secrets delete",),
     "services_secrets_retry": ("secrets retry",),
     "services_secrets_log": ("secrets log",),
+}
+
+LEGACY_CLI_GROUPS: dict[str, str] = {
+    "ci": "pipelines",
+    "jobs": "admin jobs",
+    "connection": "admin connection",
+    "github": "host settings",
+    "protection": "host protection",
 }
 
 LEGACY_MCP: dict[str, tuple[str, ...]] = {

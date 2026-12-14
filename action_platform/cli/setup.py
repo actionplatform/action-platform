@@ -50,6 +50,7 @@ from action_platform.cli.commands import (
     traces as traces_cmd,
 )
 from action_platform.core import home
+from action_platform.core.operations import LEGACY_CLI_GROUPS, OPERATIONS
 from action_platform.plugins import registry
 
 ORDER = [
@@ -86,6 +87,25 @@ ORDER = [
     "plugin",
     "mcp",
 ]
+
+
+COMMAND_ALIASES = {
+    "releases_create": release_cmd.run,
+    "releases_readiness": deploy_cmd.readiness,
+    "deployments_create": deploy_cmd.run,
+    "deployments_rollback": deploy_cmd.rollback,
+    "deployments_destroy": deploy_cmd.destroy,
+    "deployments_record": deploy_cmd.record,
+    "metrics_delivery": insights_cmd.insights,
+}
+
+GROUP_ALIASES = {
+    "jobs": jobs_cmd.app,
+    "connection": connection_cmd.app,
+    "ci": ci_cmd.app,
+    "github": github_cmd.app,
+    "protection": protection_cmd.app,
+}
 
 
 class FlowGroup(TyperGroup):
@@ -152,22 +172,6 @@ app.command("gitflow-check", hidden=True)(gitflow_cmd.check)
 app.command("hook", hidden=True)(gitflow_cmd.hook)
 
 app.add_typer(releases_cmd.app, name="releases", rich_help_panel=RELEASE)
-app.command("release", hidden=True)(
-    alias.command("release", "releases create", release_cmd.run)
-)
-app.command("readiness", hidden=True)(
-    alias.command("readiness", "releases readiness", deploy_cmd.readiness)
-)
-app.command("deploy", hidden=True)(
-    alias.command("deploy", "deployments create", deploy_cmd.run)
-)
-app.command("rollback", hidden=True)(
-    alias.command("rollback", "deployments rollback", deploy_cmd.rollback)
-)
-app.command("destroy", hidden=True)(
-    alias.command("destroy", "deployments destroy", deploy_cmd.destroy)
-)
-
 app.add_typer(deployments_cmd.app, name="deployments", rich_help_panel=OBSERVE)
 app.command("diagnose", rich_help_panel=OBSERVE)(deploy_cmd.diagnose)
 app.add_typer(scopes_cmd.app, name="scopes", rich_help_panel=OBSERVE)
@@ -175,9 +179,6 @@ app.add_typer(metrics_cmd.app, name="metrics", rich_help_panel=OBSERVE)
 app.add_typer(logs_cmd.app, name="logs", rich_help_panel=OBSERVE)
 app.add_typer(traces_cmd.app, name="traces", rich_help_panel=OBSERVE)
 app.add_typer(alerts_cmd.app, name="alerts", rich_help_panel=OBSERVE)
-app.command("insights", hidden=True)(
-    alias.command("insights", "metrics delivery", insights_cmd.insights)
-)
 
 app.add_typer(pipelines_cmd.app, name="pipelines", rich_help_panel=HOST)
 app.add_typer(host_cmd.app, name="host", rich_help_panel=HOST)
@@ -188,23 +189,18 @@ app.add_typer(hub_cmd.app, name="hub", rich_help_panel=EXTEND)
 app.add_typer(plugin_cmd.app, name="plugin", rich_help_panel=EXTEND)
 app.command("mcp", rich_help_panel=EXTEND)(mcp_cmd.run)
 app.command("feedback", rich_help_panel=EXTEND)(feedback_cmd.run)
-app.command("deploy-record", hidden=True)(
-    alias.command("deploy-record", "deployments record", deploy_cmd.record)
-)
 app.add_typer(admin_cmd.app, name="admin", hidden=True)
-app.add_typer(alias.group("jobs", "admin jobs", jobs_cmd.app), name="jobs", hidden=True)
-app.add_typer(
-    alias.group("connection", "admin connection", connection_cmd.app),
-    name="connection",
-    hidden=True,
-)
-app.add_typer(alias.group("ci", "pipelines", ci_cmd.app), name="ci", hidden=True)
-app.add_typer(
-    alias.group("github", "host settings", github_cmd.app), name="github", hidden=True
-)
-app.add_typer(
-    alias.group("protection", "host protection", protection_cmd.app),
-    name="protection",
-    hidden=True,
-)
+
+for tool, target in COMMAND_ALIASES.items():
+    for old in OPERATIONS[tool].legacy_cli:
+        if " " not in old:
+            app.command(old, hidden=True)(
+                alias.command(old, OPERATIONS[tool].command, target)
+            )
+
+for old, target_group in GROUP_ALIASES.items():
+    app.add_typer(
+        alias.group(old, LEGACY_CLI_GROUPS[old], target_group), name=old, hidden=True
+    )
+
 registry.installed().register(None, app)

@@ -17,7 +17,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("apps", "manifest"),
-        aliases=("read_manifest",),
         annotations=READ_ONLY,
     )
     def read_manifest(id: AppId) -> schemas.ManifestText:
@@ -27,7 +26,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("apps", "configure"),
-        aliases=("write_manifest",),
         annotations=REACHES_OUT,
     )
     def write_manifest(
@@ -80,7 +78,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("branches", "commit"),
-        aliases=("commit_changes",),
         annotations=REACHES_OUT,
     )
     def commit_changes(

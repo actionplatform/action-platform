@@ -20,7 +20,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("pull_requests", "fix"),
-        aliases=("fix_with_ai",),
         annotations=REACHES_OUT,
     )
     def fix_with_ai(
@@ -81,7 +80,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("pull_requests", "status"),
-        aliases=("ai_fix_run",),
         annotations=READ_ONLY,
     )
     def ai_fix_run(
