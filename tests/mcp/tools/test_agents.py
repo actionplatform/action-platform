@@ -64,6 +64,21 @@ class FakeRemote:
 
         return {**SESSION, "status": body["status"]}
 
+    def agent_session_events(self, project, app, session, organization):
+        self.calls.append(("events", project, app, session))
+
+        return {"items": []}
+
+    def record_agent_session_event(self, project, app, session, body, organization):
+        self.calls.append(("record", project, app, session, body))
+
+        return {
+            "id": "e1",
+            "session_id": session,
+            "created_at": "2026-12-01T10:00:00Z",
+            **body,
+        }
+
 
 class AgentSessionsToolsTest(unittest.TestCase):
     def setUp(self):
@@ -95,6 +110,8 @@ class AgentSessionsToolsTest(unittest.TestCase):
                 "agent_sessions_create",
                 "agent_sessions_update",
                 "agent_sessions_close",
+                "agent_sessions_events",
+                "agent_sessions_record",
             },
         )
 
@@ -137,3 +154,17 @@ class AgentSessionsToolsTest(unittest.TestCase):
     def test_an_update_with_nothing_to_change_is_refused(self):
         with self.assertRaises(ToolError):
             self.call("agent_sessions_update", id="s1", app="r1")
+
+    def test_the_timeline_is_read_and_a_note_recorded(self):
+        self.call("agent_sessions_events", id="s1", app="r1")
+        self.call(
+            "agent_sessions_record", id="s1", app="r1", kind="note", title="Kept v1"
+        )
+
+        self.assertEqual(
+            self.remote.calls,
+            [
+                ("events", "p1", "a1", "s1"),
+                ("record", "p1", "a1", "s1", {"kind": "note", "title": "Kept v1"}),
+            ],
+        )

@@ -18,6 +18,7 @@ def push_through(
     title: str | None = None,
     body: str | None = None,
     draft: bool = False,
+    session_id: str | None = None,
 ) -> BranchPushed | JobQueued:
     with tempfile.TemporaryDirectory(prefix="ap-push-") as tmp:
         path = Path(tmp) / "push.bundle"
@@ -31,4 +32,5 @@ def push_through(
             title=title,
             body=body,
             draft=draft,
+            **({"session_id": session_id} if session_id else {}),
         )

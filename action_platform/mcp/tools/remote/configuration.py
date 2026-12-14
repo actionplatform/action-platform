@@ -9,7 +9,7 @@ from pydantic import Field
 from action_platform.core.operations import operation
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
-from action_platform.mcp.tools.remote.common import AppId
+from action_platform.mcp.tools.remote.common import AppId, SessionId, in_session
 from action_platform.remote.client import Remote
 
 
@@ -104,6 +104,7 @@ def register(mcp: Any, remote: Remote) -> None:
         pull_request: Annotated[
             bool, Field(description="Push and open a pull request for the branch")
         ] = False,
+        session_id: SessionId = None,
     ) -> schemas.Committed:
         """Commit what apps_configure, apps_cloud or apps_service changed in the clone.
 
@@ -117,4 +118,6 @@ def register(mcp: Any, remote: Remote) -> None:
             else None
         )
 
-        return remote.commit(id, message, True, branch, pull_request)
+        return remote.commit(
+            id, message, True, branch, pull_request, **in_session(session_id)
+        )

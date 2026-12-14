@@ -137,3 +137,45 @@ def register(mcp: Any, remote: Remote) -> None:
         body = {"status": status, **({"summary": summary} if summary else {})}
 
         return remote.close_agent_session(project_id, app_id, id, body, org)
+
+    @tool(mcp, operation("agent_sessions", "events"), annotations=READ_ONLY)
+    def agent_sessions_events(id: SessionId, app: AppId) -> schemas.AgentSessionEvents:
+        """A session's timeline, oldest first: the branches, commits, pushes, pull requests and issues made with its `session_id`, and the CI runs, test results and notes recorded on it."""
+        project_id, app_id, org = target(remote, app)
+
+        return remote.agent_session_events(project_id, app_id, id, org)
+
+    @tool(mcp, operation("agent_sessions", "record"), annotations=REACHES_OUT)
+    def agent_sessions_record(
+        id: SessionId,
+        app: AppId,
+        kind: Annotated[
+            Literal["ci_run", "test_result", "note"],
+            Field(description="A CI run it follows, a test result or a decision note"),
+        ],
+        title: Annotated[str, Field(description="One line, at most 200 characters")],
+        status: Annotated[
+            str | None, Field(description="Such as passed, failed or running")
+        ] = None,
+        detail: Annotated[
+            str | None, Field(description="Markdown, at most 8 KB")
+        ] = None,
+        url: Annotated[
+            str | None, Field(description="A link to the run or the result")
+        ] = None,
+    ) -> schemas.AgentSessionEvent:
+        """Record a CI run, a test result or a decision note on an open session. Needs app.flow; only the person who opened it, or a maintainer, records on it."""
+        project_id, app_id, org = target(remote, app)
+        body = {
+            k: v
+            for k, v in (
+                ("kind", kind),
+                ("title", title),
+                ("status", status),
+                ("detail", detail),
+                ("url", url),
+            )
+            if v is not None
+        }
+
+        return remote.record_agent_session_event(project_id, app_id, id, body, org)

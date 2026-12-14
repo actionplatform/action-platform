@@ -40,6 +40,14 @@ class AgentSessionsCommandsTest(unittest.TestCase):
             if method == "GET" and path == BASE:
                 return {"items": [SESSION], "can_write": True}
 
+            if path.endswith("/events"):
+                return {
+                    "id": "e1",
+                    "session_id": "s1",
+                    "created_at": SESSION["created_at"],
+                    **(body or {}),
+                }
+
             return {**SESSION, **(body or {})}
 
         patches = (
@@ -106,3 +114,44 @@ class AgentSessionsCommandsTest(unittest.TestCase):
         self.run_cli("update", "s1", code=1)
 
         self.assertEqual(self.sent, [])
+
+    def test_record_and_events(self):
+        self.run_cli(
+            "record",
+            "s1",
+            "--kind",
+            "test_result",
+            "--title",
+            "pytest",
+            "--status",
+            "passed",
+        )
+
+        self.assertEqual(
+            self.sent,
+            [
+                (
+                    "POST",
+                    f"{BASE}/s1/events",
+                    {"kind": "test_result", "title": "pytest", "status": "passed"},
+                    {},
+                )
+            ],
+        )
+
+
+class SessionOptionTest(unittest.TestCase):
+    def test_issue_carries_the_session_from_the_environment(self):
+        remote = mock.Mock()
+        remote.create_issue.return_value = mock.Mock(number=7, url="u")
+
+        with mock.patch(
+            "action_platform.cli.commands.issue._remote_app",
+            return_value=(remote, PROJECT, APP),
+        ):
+            result = CliRunner().invoke(
+                app, ["issue", "T"], env={"AP_SESSION_ID": "s1"}
+            )
+
+        self.assertEqual(result.exit_code, 0, result.output)
+        remote.create_issue.assert_called_once_with("r1", "T", "", [], session_id="s1")

@@ -1812,6 +1812,8 @@ CONCERNS = {
         "agent_sessions_create",
         "agent_sessions_update",
         "agent_sessions_close",
+        "agent_sessions_events",
+        "agent_sessions_record",
     },
     "notes": {
         "context_list",

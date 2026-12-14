@@ -238,6 +238,8 @@ SPEC: dict[str, dict[str, str]] = {
         "create": WRITES,
         "update": WRITES,
         "close": WRITES,
+        "events": READS,
+        "record": WRITES,
     },
     "templates": {
         "list": READS,

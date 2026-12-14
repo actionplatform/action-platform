@@ -25,6 +25,24 @@ class AgentSession(Open):
     closed_at: UtcDateTime | None = None
 
 
+class AgentSessionEvent(Open):
+    """`kind` is branch_created, commit, push, pull_request_opened, pull_request_merged, issue_created, ci_run, test_result or note."""
+
+    id: str
+    session_id: str
+    actor_id: str | None = None
+    kind: str
+    title: str
+    status: str | None = None
+    detail: str | None = None
+    url: str | None = None
+    created_at: UtcDateTime
+
+
+class AgentSessionEvents(Open):
+    items: list[AgentSessionEvent]
+
+
 class AgentSessions(Open):
     items: list[AgentSession]
     can_write: bool

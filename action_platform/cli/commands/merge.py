@@ -6,6 +6,7 @@ import typer
 from rich.console import Console
 from rich.markup import escape
 
+from action_platform.cli.commands.agents import SESSION_ID, in_session
 from action_platform.cli.commands.deploy import _remote_app
 from action_platform.core.exception import ActionPlatformError
 from action_platform.remote.schemas import ApprovalHeld, JobQueued, MergePreview
@@ -31,13 +32,16 @@ def run(
         "-y",
         help="Check the gates and merge in the same call when all of them pass; a blocked pull request is not merged",
     ),
+    session: str | None = SESSION_ID,
 ) -> None:
     """Merge a pull request once CI is green, the reviews are in, it is not a draft and git-flow passes; the method comes from the git-flow rules."""
     remote, _, row = _remote_app(app)
-    answer = remote.merge_pr(row.registry_id, number, dry_run or yes)
+    answer = remote.merge_pr(
+        row.registry_id, number, dry_run or yes, **in_session(session)
+    )
 
     if yes and isinstance(answer, MergePreview) and answer.ok:
-        answer = remote.merge_pr(row.registry_id, number, False)
+        answer = remote.merge_pr(row.registry_id, number, False, **in_session(session))
 
     _report(number, answer)
 

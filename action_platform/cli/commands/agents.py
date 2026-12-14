@@ -29,6 +29,19 @@ SESSION = typer.Argument(..., help="Session id from `agent-sessions list`")
 ISSUE = typer.Option(None, "--issue", help="The issue number or key")
 BRANCH = typer.Option(None, "--branch", help="The git-flow branch")
 JSON = typer.Option(False, "--json", help="Print the answer as JSON")
+SESSION_ID = typer.Option(
+    None,
+    "--session",
+    envvar="AP_SESSION_ID",
+    help="The agent session this action belongs to, from `agent-sessions create`; it joins the session's timeline",
+)
+
+
+def in_session(session_id: object) -> dict[str, str]:
+    """The keyword a client call takes for the session; a command called as a function leaves its option unset."""
+    return (
+        {"session_id": session_id} if isinstance(session_id, str) and session_id else {}
+    )
 
 
 def _target(app_: str | None) -> tuple[Remote, str, str, str | None]:
@@ -180,8 +193,60 @@ def close(
     _show(remote.close_agent_session(project_id, app_id, session, body, org), as_json)
 
 
+def events(
+    session: str = SESSION, app_: str | None = APP, as_json: bool = JSON
+) -> None:
+    """A session's timeline, oldest first."""
+    remote, project_id, app_id, org = _target(app_)
+    found = remote.agent_session_events(project_id, app_id, session, org)
+
+    if as_json:
+        typer.echo(found.model_dump_json(indent=2))
+
+        return
+
+    if not found.items:
+        console.print("no events")
+
+    for event in found.items:
+        console.print(
+            f"{escape(str(event.created_at))} [bold]{escape(event.kind)}[/bold] {escape(event.title)} "
+            f"[dim]{escape(event.status or '')} {escape(event.url or '')}[/dim]"
+        )
+
+
+def record(
+    session: str = SESSION,
+    kind: str = typer.Option(..., "--kind", help="ci_run, test_result or note"),
+    title: str = typer.Option(..., "--title", help="One line"),
+    status: str | None = typer.Option(
+        None, "--status", help="Such as passed or failed"
+    ),
+    detail: str | None = typer.Option(None, "--detail", help="Markdown, at most 8 KB"),
+    url: str | None = typer.Option(None, "--url", help="A link to the run or result"),
+    app_: str | None = APP,
+) -> None:
+    """Record a CI run, a test result or a decision note on an open session."""
+    remote, project_id, app_id, org = _target(app_)
+    body = {
+        k: v
+        for k, v in (
+            ("kind", kind),
+            ("title", title),
+            ("status", status),
+            ("detail", detail),
+            ("url", url),
+        )
+        if v is not None
+    }
+    made = remote.record_agent_session_event(project_id, app_id, session, body, org)
+    console.print(f"recorded {escape(made.kind)}: {escape(made.title)}")
+
+
 app.command("list")(listing)
 app.command("get")(get)
 app.command("create")(create)
 app.command("update")(update)
 app.command("close")(close)
+app.command("events")(events)
+app.command("record")(record)

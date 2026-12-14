@@ -16,12 +16,23 @@ ProjectId = Annotated[
     str,
     Field(description="Project id or slug from projects_list; apps live in projects"),
 ]
+SessionId = Annotated[
+    str | None,
+    Field(
+        description="The agent session this action belongs to, from agent_sessions_create: the platform adds it to the session's timeline"
+    ),
+]
 OrgId = Annotated[
     str | None,
     Field(
         description="Organization id or slug; needed only when the token spans every organization (see organizations_whoami)"
     ),
 ]
+
+
+def in_session(session_id: str | None) -> dict[str, str]:
+    """The keyword a client call takes for the agent session, only when there is one."""
+    return {"session_id": session_id} if session_id else {}
 
 
 def org_of(row: schemas.ProjectRow) -> str | None:

@@ -25,6 +25,11 @@ def _flag(value: bool) -> str:
     return "true" if value else "false"
 
 
+def in_session(body: dict[str, Any], session_id: str | None) -> dict[str, Any]:
+    """The body with the agent session it belongs to, when there is one."""
+    return {**body, "session_id": session_id} if session_id else body
+
+
 @cache
 def _adapter(kind: Any) -> TypeAdapter:
     return TypeAdapter(kind)
