@@ -230,6 +230,51 @@ class ImportWithInstallTest(LegacyImportCase):
         self.assertIn("apCheck(language: 'python')", report["ci_snippet"])
         self.assertFalse(any(".github" in f for f in res.json()["installed"]))
 
+    def test_a_clone_that_runs_too_long_answers_a_retryable_code(self):
+        import subprocess
+        from unittest.mock import patch
+
+        from action_platform.core.flow.local.repository import Repository
+        from app.services.workspace import checkout
+
+        timeout = subprocess.TimeoutExpired(["git", "clone"], 120)
+        reported = []
+
+        with (
+            patch.object(Repository, "clone", side_effect=timeout),
+            patch.object(checkout, "report", side_effect=reported.append),
+        ):
+            res = self.client.post("/api/apps", json={"url": self.bare.as_uri()})
+
+        self.assertEqual(res.status_code, 504, res.text)
+        detail = res.json()["detail"]
+        self.assertEqual(detail["code"], "clone_timeout")
+        self.assertTrue(detail["retryable"])
+        self.assertIn("too large", detail["hint"])
+        self.assertIn("120s", detail["reason"])
+        self.assertEqual(reported, [timeout])
+        self.assertEqual(self.client.get("/api/apps").json(), [])
+
+    def test_an_unexpected_clone_failure_is_reported(self):
+        from unittest.mock import patch
+
+        from action_platform.core.flow.local.repository import Repository
+        from app.services.workspace import checkout
+
+        broken = OSError("no space left on device")
+        reported = []
+
+        with (
+            patch.object(Repository, "clone", side_effect=broken),
+            patch.object(checkout, "report", side_effect=reported.append),
+        ):
+            res = self.client.post("/api/apps", json={"url": self.bare.as_uri()})
+
+        self.assertEqual(res.status_code, 502, res.text)
+        self.assertEqual(res.json()["detail"]["code"], "clone_failed")
+        self.assertTrue(res.json()["detail"]["retryable"])
+        self.assertEqual(reported, [broken])
+
     def test_refused_without_install_then_installed(self):
         refused = self.client.post("/api/apps", json={"url": self.bare.as_uri()})
         self.assertEqual(refused.status_code, 422)

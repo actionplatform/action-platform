@@ -19,7 +19,7 @@ class GitRunner(Protocol):
 
 
 def subprocess_git(
-    args: list[str], cwd: Path | None = None
+    args: list[str], cwd: Path | None = None, timeout: float | None = None
 ) -> subprocess.CompletedProcess:
     return subprocess.run(
         resolve(["git", *args]),
@@ -28,6 +28,7 @@ def subprocess_git(
         encoding="utf-8",
         errors="replace",
         env={**git_env(), "LC_ALL": "C"},
+        timeout=timeout,
     )
 
 

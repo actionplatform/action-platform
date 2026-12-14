@@ -32,3 +32,11 @@ def observe(
     sentry_sdk.set_tag("component", component)
 
     return True
+
+
+def report(error: BaseException) -> None:
+    """Send `error` to Sentry when reporting is on; a no-op otherwise."""
+    if sentry_sdk is None:
+        return
+
+    sentry_sdk.capture_exception(error)

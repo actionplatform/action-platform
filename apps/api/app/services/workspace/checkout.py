@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 
 from action_platform.core.exception import ActionPlatformError
@@ -18,9 +19,11 @@ from action_platform.core.flow.local.git import (
     check_remote_url,
     credential_scope_problem,
 )
+from action_platform.core.flow.local.repo.runner import subprocess_git
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.scaffold.installer import InstallError, install
-from app.core.errors import Conflict, Gone, Upstream
+from action_platform.runtime.observability import report
+from app.core.errors import CloneFailed, CloneTimeout, Conflict, Gone, Upstream
 from app.core.shared.urls import GitUrl
 from app.repositories.workspace.drafts import StaleDraft
 from app.repositories.workspace.registry import (
@@ -95,7 +98,7 @@ class Workspaces:
         if known is not None:
             return known
 
-        with _cloned(url) as repo:
+        with _probed(url) as repo:
             check_workspace(repo.path)
 
             if require_manifest and not (repo.path / CONFIG_FILE).exists():
@@ -203,6 +206,38 @@ class Workspaces:
                 )
 
         return plan.created
+
+
+ADOPT_CLONE_TIMEOUT = 120.0
+
+
+@contextmanager
+def _probed(url: str) -> Iterator[Repository]:
+    """The tip of `url`'s default branch, shallow and without blobs, in a temporary folder deleted when the block ends; a clone that runs past `ADOPT_CLONE_TIMEOUT` or fails unexpectedly is reported and refused with a code."""
+    folder = Path(tempfile.mkdtemp(prefix="ap-workspace-"))
+    runner = partial(subprocess_git, timeout=ADOPT_CLONE_TIMEOUT)
+
+    try:
+        try:
+            repo = Repository.clone(
+                url, folder / "repo", depth=1, blobless=True, runner=runner
+            )
+        except subprocess.CalledProcessError as e:
+            raise ActionPlatformError(clone_problem(url, e.stderr or "")) from e
+        except subprocess.TimeoutExpired as e:
+            report(e)
+
+            raise CloneTimeout(
+                f"cloning {url} took longer than {int(ADOPT_CLONE_TIMEOUT)}s"
+            ) from e
+        except OSError as e:
+            report(e)
+
+            raise CloneFailed(f"cloning {url} failed: {e}") from e
+
+        yield repo
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 @contextmanager
