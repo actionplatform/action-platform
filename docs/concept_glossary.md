@@ -7,6 +7,7 @@
 - **criticality**: How much a deploy scope is protected: `test`, `low`, `medium`, `high` or `critical`. `test` and `low` take release candidates; `medium` and above take stable and hotfix releases only.
 - **deploy scope**: A named destination of an app (`staging`, `prod`) with a kind and a criticality. A deploy always ships a release to a deploy scope.
 - **dry run**: A call that checks and reports without changing anything. `releases_create`, `deployments_create`, `pull_requests_merge` and other writes default to one.
+- **event stream**: `GET /api/v1/events/stream`: Server-Sent Events for sessions, pull requests, CI runs, deployments and approvals on what the token reaches. Resume with `Last-Event-ID`.
 - **freeze**: A window in which changes to a destination are refused. A tool answers `frozen` and names it.
 - **hotfix**: A release cut from a `hotfix/*` branch; it may go to any deploy scope.
 - **hub**: The skills, plugins and assets an organization publishes, as versioned items with a quality score and the targets they declare. The dashboard labels it Registry. `hub_publish` and `hub_install` default to a dry run.

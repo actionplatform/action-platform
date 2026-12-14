@@ -68,6 +68,7 @@ from app.api.routes.projects import (
 )
 from app.modules.agents.api import sessions_routes as agent_sessions_routes
 from app.modules.context.api import entries_routes as context_routes
+from app.modules.events.api import stream_routes as event_stream_routes
 from app.modules.governance.api import approvals_routes, freezes_routes
 from app.modules.hub.api import items_routes as hub_routes
 from app.modules.services.api import (
@@ -119,6 +120,7 @@ routers = [
     project_back_merge,
     context_routes,
     agent_sessions_routes,
+    event_stream_routes,
     organization_import,
     apps,
     releases,

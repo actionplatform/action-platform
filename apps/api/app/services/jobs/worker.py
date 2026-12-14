@@ -22,6 +22,7 @@ from app.core.auth.secrets import Secrets
 from app.core.db.database import Database
 from app.core.db.models import Job
 from app.core.shared.clock import now
+from app.modules.events import watch_changes
 from app.modules.governance import ApprovalJob, ApprovalSweep
 from app.repositories.configuration.config_store import use_freezes
 from app.repositories.workspace.registry import Registry
@@ -85,6 +86,7 @@ class Worker:
         name: str | None = None,
         registry: Registry | None = None,
     ) -> None:
+        watch_changes()
         self.database = database
         self.secrets = secrets
         self.sealer = Sealer(secrets) if secrets else None

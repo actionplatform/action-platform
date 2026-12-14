@@ -48,10 +48,15 @@ The app's activity feed (`GET …/activity`) carries the sessions (`kind: sessio
 
 Close a session with its final status and, optionally, a short Markdown `summary` (at most 8 KB): the decisions and pitfalls worth keeping. The summary becomes a proposed context entry of the app (`proposal_id` in the answer), not a saved one: it is not in the context list, search or prompts. A person with `app.configure` saves it, with edits, or discards it (`context proposals|save|discard`, `context_proposals`, `context_save`, `context_discard`, or the app's Context page). Nothing reaches the app's context without that step, and the saved context stays what a new session reads before it starts.
 
+## Event stream
+
+`GET /api/v1/events/stream` sends the organization's changes as Server-Sent Events, so an editor or the web follows them without polling: sessions created, updated and closed, and pull requests, CI runs, deployments and approvals created or changed. A subscriber receives only the events on the projects and apps its token reaches, nothing for an app it cannot see. Every event has an id: reconnect with `Last-Event-ID` and the stream replays what came after it.
+
 ## Surfaces
 
 | | |
 |---|---|
 | API | `GET\|POST /api/v1/projects/{id}/apps/{id}/agent-sessions`, `GET\|PATCH …/agent-sessions/{id}`, `POST …/agent-sessions/{id}/close`, `GET\|POST …/agent-sessions/{id}/events` ([API](use_api.md)) |
+| Event stream | `GET /api/v1/events/stream` with `Last-Event-ID` ([API](use_api.md)) |
 | CLI | `action-platform agent-sessions list\|get\|create\|update\|close\|events\|record` ([CLI](use_cli.md)) |
 | MCP | `agent_sessions_list`, `agent_sessions_get`, `agent_sessions_create`, `agent_sessions_update`, `agent_sessions_close`, `agent_sessions_events`, `agent_sessions_record` ([MCP](use_mcp.md)) |
