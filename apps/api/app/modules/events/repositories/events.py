@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 from collections.abc import Collection
+from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session as DbSession
 
 from app.core.db.models import Project
 from app.modules.events.models import PlatformEvent
+from app.repositories.base import affected
+
+FORGET_BATCH = 1000
 
 
 class EventStore:
@@ -45,3 +49,21 @@ class EventStore:
         )
 
         return [(event, project) for event, project in rows]
+
+    def forget_before(self, before: datetime) -> int:
+        """Events deleted: every one created before `before`, in batches."""
+        deleted = 0
+
+        while ids := list(
+            self.db.scalars(
+                select(PlatformEvent.id)
+                .where(PlatformEvent.created_at < before)
+                .order_by(PlatformEvent.id)
+                .limit(FORGET_BATCH)
+            )
+        ):
+            deleted += affected(
+                self.db, delete(PlatformEvent).where(PlatformEvent.id.in_(ids))
+            )
+
+        return deleted

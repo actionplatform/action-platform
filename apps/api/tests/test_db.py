@@ -405,6 +405,49 @@ class DatabaseTest(TempCase):
         self.assertEqual(state(), (True, {"ix_audit_event_org_at"}))
         self.assertEqual(db.current_revision(), db.head_revision())
 
+    def test_the_event_retention_index_downgrades_and_upgrades_keeping_the_rows(self):
+        from alembic import command
+        from sqlalchemy import text
+
+        from app.core.db import Database
+
+        db = Database(self.url())
+        db.migrate()
+
+        def indexes() -> set[str]:
+            return {i["name"] for i in inspect(db.engine).get_indexes("platform_event")}
+
+        with db.engine.begin() as conn:
+            conn.execute(
+                text(
+                    "INSERT INTO organization (id, name, slug, created_at) "
+                    "VALUES ('o1', 'Acme', 'acme', CURRENT_TIMESTAMP)"
+                )
+            )
+            conn.execute(
+                text(
+                    "INSERT INTO platform_event "
+                    "(organization_id, kind, subject_id, created_at) "
+                    "VALUES ('o1', 'session.created', 's1', CURRENT_TIMESTAMP)"
+                )
+            )
+
+        self.assertIn("ix_platform_event_created_at", indexes())
+        command.downgrade(db.config(), "0083")
+        self.assertNotIn("ix_platform_event_created_at", indexes())
+        command.upgrade(db.config(), "head")
+        self.assertIn("ix_platform_event_created_at", indexes())
+
+        with db.engine.connect() as conn:
+            self.assertEqual(
+                conn.execute(text("SELECT subject_id FROM platform_event"))
+                .scalars()
+                .all(),
+                ["s1"],
+            )
+
+        self.assertEqual(db.current_revision(), db.head_revision())
+
     def test_the_held_config_migration_downgrades_and_upgrades_again(self):
         from alembic import command
         from sqlalchemy import text

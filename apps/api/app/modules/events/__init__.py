@@ -6,13 +6,14 @@ from importlib import import_module
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from app.modules.events.services import watch_changes
+    from app.modules.events.services import EventsService, watch_changes
 
 LAZY = {
+    "EventsService": "app.modules.events.services",
     "watch_changes": "app.modules.events.services",
 }
 
-__all__ = ["watch_changes"]
+__all__ = ["EventsService", "watch_changes"]
 
 
 def __getattr__(name: str) -> Any:
