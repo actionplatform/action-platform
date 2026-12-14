@@ -359,6 +359,10 @@ class DeploymentRecords:
             and (target is None or spec.name == target)
         ]
 
+    def discard_start(self, app: App, job_id: str) -> None:
+        """The worker's deploy was refused before it shipped anything: the rows `record_start` opened go, so no failure stays behind."""
+        DeploymentRows(self.db).drop_running(app.id, "platform", job_id)
+
     def record_failure(
         self,
         app: App,

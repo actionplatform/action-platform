@@ -14,7 +14,7 @@ from action_platform.abc.deploy_target import DeployTarget
 from action_platform.core.assume_role import explained_result, explaining
 from action_platform.core.config import Config
 from action_platform.core.context import Context, Deferred, DeployResult, Diagnosis
-from action_platform.core.exception import DeployError
+from action_platform.core.exception import DeployError, NotRunHere
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.observe import (
     NoObserveSource,
@@ -78,7 +78,7 @@ class Deployer:
         observed = self.observed(name, stage)
 
         if observed:
-            raise DeployError(
+            raise NotRunHere(
                 "; ".join(self._not_run(t) for t in observed)
                 + "; once its pipeline ran, sync the deployments: `deployments list --sync`, or deployments_list(sync=true)"
             )

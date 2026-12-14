@@ -80,6 +80,10 @@ class DeployError(ActionPlatformError):
     """Deploy pipeline failed."""
 
 
+class NotRunHere(DeployError):
+    """Every target the deploy matched is deployed by someone else: refused before anything ran."""
+
+
 class TemplateError(ActionPlatformError):
     """Template lookup or generation failed."""
 

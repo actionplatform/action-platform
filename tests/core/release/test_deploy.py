@@ -5,7 +5,7 @@ from pathlib import Path
 from action_platform.abc import DeployTarget
 from action_platform.core.config import Config
 from action_platform.core.context import Context, DeployResult, Diagnosis
-from action_platform.core.exception import ConfigError, DeployError
+from action_platform.core.exception import ConfigError, DeployError, NotRunHere
 from action_platform.core.release.deploy import Deployer
 from action_platform.testing.fixtures import TempCase, git, platform_repo
 
@@ -173,7 +173,7 @@ class ObservedTargetsAreNeverRunTest(TempCase):
             ]
         )
 
-        with self.assertRaises(DeployError) as caught:
+        with self.assertRaises(NotRunHere) as caught:
             deployer.targets(stage="prod")
 
         self.assertEqual(

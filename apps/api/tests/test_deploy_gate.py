@@ -340,3 +340,38 @@ class GuardedScopeTest(DeployGateCase):
 
         self.assertEqual(res.status_code, 409, res.text)
         self.assertEqual(self.readiness_jobs(), ["readiness:v1.2.3:prod"])
+
+
+class RefusedDeployTest(DeployGateCase):
+    def test_a_deploy_refused_before_it_ran_leaves_no_row(self):
+        from app.core.db.models import App
+        from app.repositories.configuration.config_store import ConfigStore
+        from app.services.deployments.records import DeploymentRecords
+
+        configs = ConfigStore(self.app.state.db)
+        configs.set(
+            self.registry_id,
+            {
+                "project": {"name": "demo"},
+                "deploy": {"targets": [{"name": "lambda", "kind": "aws/lambda"}]},
+            },
+        )
+
+        with self.app.state.db.session() as s:
+            records = DeploymentRecords(s, self.app.state.sealer)
+            records.record_start(
+                s.get(App, "a1"),
+                configs.config_of(self.registry_id),
+                "prod",
+                "1.2.3",
+                "job-1",
+                "Ana",
+                datetime.now(timezone.utc),
+            )
+            records.discard_start(s.get(App, "a1"), "job-1")
+
+        rows = self.client.get(
+            "/api/v1/projects/p1/apps/a1/deployments", headers=self.h()
+        ).json()["deployments"]
+
+        self.assertEqual(rows, [])

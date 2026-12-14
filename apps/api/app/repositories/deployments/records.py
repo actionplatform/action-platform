@@ -56,6 +56,17 @@ class DeploymentRows:
             )
         )
 
+    def drop_running(self, app_id: str, executor: str, external_ref: str) -> None:
+        """The rows a run opened as `running`, for a run that turned out to ship nothing."""
+        self.db.execute(
+            delete(Deployment).where(
+                Deployment.app_id == app_id,
+                Deployment.executor == executor,
+                Deployment.external_ref == external_ref,
+                Deployment.status == "running",
+            )
+        )
+
     def drop_outside(
         self, app_id: str, target: str, executor: str, stages: Collection[str]
     ) -> None:
