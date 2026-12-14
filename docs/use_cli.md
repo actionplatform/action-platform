@@ -118,18 +118,25 @@ action-platform service add secrets                        # only records secret
 
 ### Secrets
 
-On the platform the CLI is logged in to; `--app` names the app (default: this repository's project name). Values are prompted for, hidden, or read with `--stdin`, and never shown back. See [Secrets](concept_secrets.md).
+An app's secrets are a service of the app: `services secrets`. On the platform the CLI is logged in to; `--app` names the app (default: this repository's project name). A secret is named by its name or its id. Values are prompted for, hidden, or read with `--stdin` or `--file`, and never shown back: only an application reads them, with a runtime token. See [Secrets](concept_secrets.md).
 
 ```bash
-action-platform secrets list [--app a]                                   # secrets and the state of each scope
-action-platform secrets set <NAME> --scope dev --scope prod [--stdin]    # a new secret (secrets.manage)
-action-platform secrets set <NAME> --id <id> [--scope s]... [--stdin]    # overwrite as a new version
-action-platform secrets retry <id> <scope> [--value]                     # write a failed scope again
-action-platform secrets delete <id> [--yes]                              # dry run unless --yes
-action-platform secrets log [--limit n]                                  # the access log
+action-platform services secrets list [--app a]                                     # secrets and the state of each scope
+action-platform services secrets get <name|id>                                      # one secret: version, who, each scope; never the value
+action-platform services secrets create <NAME> --scope dev --scope prod [--stdin|--file f]  # a new secret; refused when the name exists (secrets.write)
+action-platform services secrets update <name|id> [--stdin|--file f]                # a new version on the same scopes
+action-platform services secrets update <name|id> --scope prod [--yes]             # replace the scopes; one left out loses its value, dry run unless --yes
+action-platform services secrets retry <name|id> <scope> [--value]                  # write a failed scope again
+action-platform services secrets delete <name|id> [--yes]                           # dry run unless --yes
+action-platform services secrets log [--limit n]                                    # the access log
+```
+
+`secrets list`, `secrets set` (create when the name is new, update when it exists), `secrets retry`, `secrets delete` and `secrets log` still run, print their new name and go away in a later minor release. The organization's connections and the runtime tokens stay under `secrets`:
+
+```bash
 action-platform secrets connections                                      # the organization's connections (org.manage)
 action-platform secrets tokens [--app a]                                 # runtime tokens, never the token itself
-action-platform secrets issue <scope> [--name n] [--expires-in-days d] [--allow cidr]... # a read-only runtime token, printed once (secrets.manage)
+action-platform secrets issue <scope> [--name n] [--expires-in-days d] [--allow cidr]... # a read-only runtime token, printed once (secrets.token)
 action-platform secrets revoke <id> [--yes]                              # revoke a runtime token; dry run unless --yes
 action-platform secrets policy                                           # the organization's maximum runtime token lifetime (org.manage)
 action-platform secrets cap <days>|--unlimited [--yes]                   # cap runtime token lifetime, or lift the cap; dry run unless --yes

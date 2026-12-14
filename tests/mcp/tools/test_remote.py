@@ -2038,6 +2038,13 @@ CONCERNS = {
     },
     "release_notes": {"releases_notes", "release_notes"},
     "secrets": {
+        "services_secrets_list",
+        "services_secrets_get",
+        "services_secrets_create",
+        "services_secrets_update",
+        "services_secrets_retry",
+        "services_secrets_delete",
+        "services_secrets_log",
         "secrets_list",
         "secrets_set",
         "secrets_retry",
