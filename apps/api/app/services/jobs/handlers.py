@@ -10,7 +10,7 @@ from typing import Any
 from action_platform.abc.ci_runner import CIRunner
 from action_platform.core import rest
 from action_platform.core.context import DeployResult
-from action_platform.core.exception import ActionPlatformError
+from action_platform.core.exception import ActionPlatformError, NotRunHere
 from action_platform.core.flow.gitflow import STABLE as STABLE_BRANCHES
 from action_platform.core.release.tags import join_tag
 from action_platform.core.rollout import strategy as strategy_of, validate_safety
@@ -1026,7 +1026,9 @@ class JobHandlers:
         except Exception as e:
             self._close_grants(grants, False)
 
-            if not request.dry_run and not isinstance(e, dispatch.Suspended):
+            if isinstance(e, NotRunHere):
+                self._discard_deploy_start(ctx, payload)
+            elif not request.dry_run and not isinstance(e, dispatch.Suspended):
                 self._record_deploy_failure(ctx, payload, recorded, started, str(e))
 
             raise
@@ -1396,6 +1398,15 @@ class JobHandlers:
                 records.actor_name(payload.get("user_id")),
                 started,
                 request.target,
+            )
+
+    def _discard_deploy_start(self, ctx: JobContext, payload: dict[str, Any]) -> None:
+        if ctx.app is None or not payload.get("job_id"):
+            return
+
+        with self.database.session() as db:
+            DeploymentRecords(db, self.sealer).discard_start(
+                row_of(db, App, ctx.app.id), payload["job_id"]
             )
 
     def _record_deploy_failure(

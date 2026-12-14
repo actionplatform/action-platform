@@ -355,11 +355,22 @@ class DispatchedTarget(DeployTarget):
             logger.warning("%s: could not verify %s: %s", self.name, version, e)
             return None
 
+    def _job_answers(self) -> None:
+        """The job itself is read the way a deployments sync reads it, so a job the server does not know fails here and not only there."""
+        if not self.job:
+            return
+
+        try:
+            self.runner.runs(self.job, 1)
+        except NotImplementedError:
+            return
+
     def readiness(self, ctx: Context) -> list[Check]:
         checks = []
 
         try:
             self.runner.test()
+            self._job_answers()
             checks.append(
                 Check(
                     "ci.reachable",
@@ -368,7 +379,7 @@ class DispatchedTarget(DeployTarget):
                     target=self.name,
                 )
             )
-        except ProviderError as e:
+        except ActionPlatformError as e:
             checks.append(
                 Check(
                     "ci.reachable",
