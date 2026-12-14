@@ -9,7 +9,7 @@ from action_platform.cli.setup import app
 
 PANELS = {
     "Session": ["login", "logout", "whoami"],
-    "Project": ["init", "install", "cloud", "service", "apps"],
+    "Project": ["init", "install", "cloud", "services", "apps"],
     "Git-flow": ["branches", "pull-requests", "gitflow"],
     "Release & deploy": ["releases"],
     "Observe": [
@@ -77,6 +77,7 @@ def test_the_deprecated_commands_are_hidden_not_removed():
         "admin",
         "insights",
         "app",
+        "service",
         "issue",
         "branch",
         "push",

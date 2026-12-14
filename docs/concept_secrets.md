@@ -11,7 +11,7 @@ The service is declared in [`platform.toml`](concept_manifest.md):
 secrets = "platform"
 ```
 
-`action-platform service add secrets` writes that line, and so does `apps_service` on the hosted platform, which also enables the service on the app. The app's **Services** list it (`GET projects/{project}/apps/{app}/services`), and `PUT` or `DELETE projects/{project}/apps/{app}/services/secrets` enables or disables it (`app.configure`). The service cannot be disabled while the app keeps a secret.
+`action-platform services add secrets` writes that line, and so does `services_add` on the hosted platform, which also enables the service on the app. The app's **Services** list it (`GET projects/{project}/apps/{app}/services`), and `PUT` or `DELETE projects/{project}/apps/{app}/services/secrets` enables or disables it (`app.configure`). The service cannot be disabled while the app keeps a secret.
 
 ## Connections
 
@@ -155,7 +155,7 @@ Every write and every runtime read lands in the app's access log (`GET .../secre
 ## From the CLI and the MCP
 
 ```bash
-action-platform service add secrets
+action-platform services add secrets
 action-platform services secrets create DB_URL --scope dev --scope prod   # prompts for the value, hidden
 action-platform services secrets list
 action-platform services secrets get DB_URL

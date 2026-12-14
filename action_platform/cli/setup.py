@@ -63,7 +63,7 @@ ORDER = [
     "init",
     "install",
     "cloud",
-    "service",
+    "services",
     "secrets",
     "apps",
     "projects",
@@ -106,6 +106,7 @@ COMMAND_ALIASES = {
 }
 
 GROUP_ALIASES = {
+    "service": service_cmd.app,
     "app": app_cmd.legacy,
     "jobs": jobs_cmd.app,
     "connection": connection_cmd.app,
@@ -161,7 +162,6 @@ app.command("whoami", rich_help_panel=SESSION)(login_cmd.whoami)
 app.command("init", rich_help_panel=PROJECT)(init_cmd.run)
 app.command("install", rich_help_panel=PROJECT)(install_cmd.run)
 app.add_typer(cloud_cmd.app, name="cloud", rich_help_panel=PROJECT)
-app.add_typer(service_cmd.app, name="service", rich_help_panel=PROJECT)
 app.add_typer(services_cmd.app, name="services", rich_help_panel=PROJECT)
 app.add_typer(secrets_cmd.app, name="secrets", rich_help_panel=PROJECT)
 app.add_typer(app_cmd.app, name="apps", rich_help_panel=PROJECT)
