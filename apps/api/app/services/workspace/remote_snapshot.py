@@ -48,7 +48,7 @@ class RemoteSnapshot:
         self.configs = configs or ConfigStore(registry.store.database)
         self.store = SnapshotStore(registry.store.database)
 
-    def take(self, id: str, refs: RemoteRefs) -> dict:
+    def take(self, id: str, refs: RemoteRefs, reset: bool = False) -> dict:
         entry = self.registry.get(id)
         branch = entry.checked_out or refs.default_branch or entry.default_branch
         drafts = self.registry.drafts.files(id)
@@ -63,8 +63,11 @@ class RemoteSnapshot:
         self.configs.adopt_text(
             id,
             toml,
-            entry.branch not in ("", refs.default_branch, entry.default_branch)
-            or CONFIG_FILE in drafts,
+            not reset
+            and (
+                entry.branch not in ("", refs.default_branch, entry.default_branch)
+                or CONFIG_FILE in drafts
+            ),
         )
         config = self.configs.resolve_text(id, toml)
         tags = self.reader.tags(self.repo)

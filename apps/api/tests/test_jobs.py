@@ -269,6 +269,22 @@ class QueueTest(TempCase):
         self.assertNotEqual(other.id, first.id)
         self.assertIsNone(dedupe_key(Kind.DEPLOY, {"branch": "master"}))
 
+    def test_a_reset_sync_does_not_join_a_live_plain_sync(self):
+        from app.services.access.job_dispatcher import dedupe_key
+
+        queue = self.queue()
+        plain = queue.enqueue(
+            Kind.SYNC, {}, app_id="a1", dedupe_key=dedupe_key(Kind.SYNC, {})
+        )
+        reset = queue.enqueue(
+            Kind.SYNC,
+            {"reset": True},
+            app_id="a1",
+            dedupe_key=dedupe_key(Kind.SYNC, {"reset": True}),
+        )
+
+        self.assertNotEqual(reset.id, plain.id)
+
     def test_a_real_release_does_not_join_a_live_dry_run(self):
         from app.services.access.job_dispatcher import dedupe_key
 
