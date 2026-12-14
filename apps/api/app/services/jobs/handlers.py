@@ -262,6 +262,7 @@ class JobHandlers:
             self.database,
             JobQueue(self.database),
             settings.database.job_retention_days,
+            settings.database.event_retention_days,
         ).run()
 
     def sync_sweep(self, payload: dict[str, Any]) -> Any:

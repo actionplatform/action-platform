@@ -80,7 +80,6 @@ def register(mcp: Any) -> None:
     @tool(
         mcp,
         operation("projects", "init"),
-        aliases=("init_project",),
         annotations=WRITES_LOCAL,
     )
     def init_project(
@@ -176,7 +175,6 @@ def register(mcp: Any) -> None:
     @tool(
         mcp,
         operation("projects", "push"),
-        aliases=("push_project",),
         annotations=REACHES_OUT,
     )
     def push(
@@ -262,7 +260,6 @@ def register(mcp: Any) -> None:
     @tool(
         mcp,
         operation("projects", "install"),
-        aliases=("install_platform",),
         annotations=WRITES_LOCAL,
     )
     def install_platform(
@@ -328,7 +325,6 @@ def register(mcp: Any) -> None:
     @tool(
         mcp,
         operation("projects", "get"),
-        aliases=("project_info",),
         annotations=READ_ONLY,
     )
     def project_info(project: ProjectDir = None) -> schemas.ProjectInfo:

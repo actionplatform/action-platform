@@ -35,7 +35,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("apps", "apply"),
-        aliases=("apply_overlay",),
         annotations=REACHES_OUT,
     )
     def apply_overlay(
@@ -102,9 +101,7 @@ def register(mcp: Any, remote: Remote) -> None:
             row.id, _app(row, app), mode, overlay, release, scope, org_of(row)
         )
 
-    @tool(
-        mcp, operation("apps", "change"), aliases=("change_run",), annotations=READ_ONLY
-    )
+    @tool(mcp, operation("apps", "change"), annotations=READ_ONLY)
     def change_run(
         project: ProjectId,
         app: AppName,

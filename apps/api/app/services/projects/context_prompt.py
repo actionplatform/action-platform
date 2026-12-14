@@ -255,7 +255,7 @@ class ProjectContext:
         if lines:
             lines += [
                 "",
-                f"Details and the fix brief: {brief.tool('security_list')} and {brief.tool('security_fix')}.",
+                f"Details: {brief.tool('security_list')}.",
             ]
 
         return lines
@@ -283,7 +283,6 @@ class ProjectContext:
                 ("scopes_list", "the scopes of an app"),
                 ("deployments_list", "what was deployed, where and when"),
                 ("security_list", "the project's open vulnerabilities, fix first"),
-                ("security_fix", "the brief that fixes them"),
                 ("branches_start", "begin a git-flow branch for a change"),
                 ("branches_audit", "check a branch before opening its pull request"),
                 ("releases_readiness", "whether a release can reach a scope"),

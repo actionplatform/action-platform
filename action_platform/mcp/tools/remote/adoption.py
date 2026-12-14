@@ -100,7 +100,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("apps", "adopt"),
-        aliases=("adoption_prompt",),
         annotations=READ_ONLY,
     )
     def adoption_prompt(
@@ -120,8 +119,7 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("projects", "preview"),
-        aliases=("preview_install",),
-        annotations=REACHES_OUT,
+        annotations=READ_ONLY,
     )
     def preview_install(
         project: ProjectId,
@@ -176,7 +174,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("projects", "plan"),
-        aliases=("install_plan",),
         annotations=READ_ONLY,
     )
     def install_plan(
@@ -197,7 +194,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("apps", "suggest"),
-        aliases=("suggest_adoption",),
         annotations=REACHES_OUT,
     )
     def suggest_adoption(
@@ -220,7 +216,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("organizations", "candidates"),
-        aliases=("list_import_organizations",),
         annotations=READ_ONLY,
     )
     def list_import_organizations(
@@ -232,7 +227,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("organizations", "preview"),
-        aliases=("preview_organization_import",),
         annotations=READ_ONLY,
     )
     def preview_organization_import(
@@ -244,7 +238,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("organizations", "import"),
-        aliases=("import_organization",),
         annotations=REACHES_OUT,
     )
     def import_organization(

@@ -16,7 +16,6 @@ def register(mcp: Any) -> None:
     @tool(
         mcp,
         operation("templates", "list"),
-        aliases=("list_matrix",),
         annotations=READ_ONLY,
     )
     def list_matrix(

@@ -152,7 +152,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("pipelines", "link"),
-        aliases=("get_app_ci",),
         annotations=READ_ONLY,
     )
     def get_app_ci(
@@ -174,7 +173,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("pipelines", "checks"),
-        aliases=("get_ci_checks",),
         annotations=READ_ONLY,
     )
     def pipelines_checks(
@@ -276,8 +274,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(
         mcp,
-        operation("pipelines", "fix"),
-        aliases=("ci_fix_prompt",),
+        operation("pipelines", "prompt"),
         annotations=READ_ONLY,
     )
     def ci_fix_prompt(

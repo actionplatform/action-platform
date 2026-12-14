@@ -30,8 +30,8 @@ DOMAINS: dict[str, tuple[str, tuple[str, ...]]] = {
         ("apps",),
     ),
     "git_flow": (
-        "Issues, branches, commits, pull requests, merge, branch protection and the agent sessions that do the work.",
-        ("branches", "pull_requests", "agent_sessions"),
+        "Issues, branches, commits, pull requests, merge, branch protection, the agent sessions that do the work and the organization's events.",
+        ("branches", "pull_requests", "agent_sessions", "events"),
     ),
     "release": (
         "Versions, release notes, readiness and scopes.",
@@ -53,7 +53,7 @@ DOMAINS: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "secrets": (
         "An app's secrets per scope, their access log, the runtime tokens an application reads them with and the organization's secret connections.",
-        ("secrets", "services_secrets"),
+        ("secrets", "secrets_policy", "services_secrets", "services_secrets_tokens"),
     ),
     "observe": (
         "Logs, metrics, traces and alerts of a deployed app.",
@@ -115,11 +115,14 @@ FLOWS: dict[str, list[str]] = {
         "services_secrets_tokens_list",
         "services_secrets_tokens_delete",
     ],
-    "limit how long runtime tokens live": ["secrets_policy_get", "secrets_policy_update"],
+    "limit how long runtime tokens live": [
+        "secrets_policy_get",
+        "secrets_policy_update",
+    ],
     "understand a failing deploy": [
         "deployments_status",
         "deployments_logs",
-        "deployments_fix",
+        "deployments_prompt",
     ],
 }
 

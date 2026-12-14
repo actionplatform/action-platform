@@ -57,7 +57,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("security", "configure"),
-        aliases=("set_repo_settings",),
         annotations=REACHES_OUT,
     )
     def set_repo_settings(
@@ -88,7 +87,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("security", "defaults"),
-        aliases=("repo_settings_default",),
         annotations=READ_ONLY,
     )
     def repo_settings_default(organization: OrgId = None) -> RepoSettingsChange:
@@ -98,7 +96,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("security", "standardize"),
-        aliases=("set_repo_settings_default",),
         annotations=REACHES_OUT,
     )
     def set_repo_settings_default(

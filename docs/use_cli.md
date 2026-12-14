@@ -80,10 +80,10 @@ action-platform install [--type web] [--language python|none] [--ci github|gitla
                                                   # AGENTS.md, .code_quality/, CI files (none with --ci none), hooks — never overwrites; --dry-run plans only
 action-platform cloud set aws/lambda              # add or switch the deploy target
 action-platform service add postgres --provider aws-rds
-action-platform app list [--organization id|slug] [--ci] [--json]   # on the hosted platform: the apps you reach, id, name and project; --ci adds each app's CI kind from the same request (`-` when it has none)
-action-platform app info [id]                     # on the hosted platform: platform.toml, branch, latest tag and whether the clone is clean; the id defaults to this checkout's app
-action-platform app move <app> <project> [--dry-run]   # on the hosted platform: move the app into another project of its organization, keeping its id, scopes, deployments, releases, readiness, jobs, scans, CI link, code host and protection; needs project.manage on both
-action-platform app remove <id> [--yes]           # on the hosted platform: remove the app and drop the platform's clone; a dry run without --yes, the repository on the code host stays
+action-platform apps list [--organization id|slug] [--ci] [--json]   # on the hosted platform: the apps you reach, id, name and project; --ci adds each app's CI kind from the same request (`-` when it has none)
+action-platform apps get [id]                     # on the hosted platform: platform.toml, branch, latest tag and whether the clone is clean; the id defaults to this checkout's app
+action-platform apps move <app> <project> [--dry-run]   # on the hosted platform: move the app into another project of its organization, keeping its id, scopes, deployments, releases, readiness, jobs, scans, CI link, code host and protection; needs project.manage on both
+action-platform apps remove <id> [--yes]           # on the hosted platform: remove the app and drop the platform's clone; a dry run without --yes, the repository on the code host stays
 action-platform context list [--app id|name | --project id|slug] [--tag t] [--json]   # on the hosted platform: the Markdown notes kept on the app (default: this checkout's) or the project, last changed first
 action-platform context search <text> [--app | --project] [--tag t] [--json]          # the notes whose title or body contains the text, any case
 action-platform context get <entry> [--app | --project] [--json]                      # one note with its Markdown body
@@ -100,6 +100,8 @@ action-platform agent-sessions update <session> [--status running|waiting] [--ti
 action-platform agent-sessions close <session> [--status done|cancelled|failed] [--summary md | --file s.md] [--app]   # only its person or a maintainer
 action-platform agent-sessions events <session> [--app] [--json]                            # the session's timeline, oldest first
 action-platform agent-sessions record <session> --kind ci_run|test_result|note --title T [--status s] [--detail md] [--url u] [--app]
+action-platform events follow [--after id] [--kind session|pull_request|ci_run|deployment|approval] [--organization o] [--json]   # the organization's event stream as it arrives, reconnecting from the last id
+action-platform events poll [--after id] [--wait s] [--kind k] [--organization o] [--json]   # one bounded read; prints the next --after
 ```
 
 `init` renders a cookiecutter from the matrix, applies the cloud overlay, then by default creates the remote repository through `[source_host]` and pushes the first commit.

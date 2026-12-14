@@ -19,6 +19,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
+from collections.abc import Iterator
 from typing import Any
 
 from action_platform import __version__
@@ -40,6 +41,7 @@ from action_platform.remote.resources import (
     ContextAPI,
     DeployAPI,
     DirectoryAPI,
+    EventsAPI,
     FeedbackAPI,
     FlowAPI,
     FreezesAPI,
@@ -96,6 +98,63 @@ class RemoteError(ActionPlatformError):
         self.next_step = next_step
 
 
+def _headers(
+    token: str | None,
+    client: str | None,
+    organization: str | None,
+    accept: str = "application/json",
+) -> dict[str, str]:
+    headers = {"accept": accept, "user-agent": f"action-platform/{__version__}"}
+
+    if client:
+        headers["x-action-platform-client"] = client[:80]
+
+    if token:
+        headers["authorization"] = f"Bearer {token}"
+
+    if organization:
+        headers["x-organization"] = organization
+
+    return headers
+
+
+def _failure(e: urllib.error.HTTPError) -> RemoteError:
+    """The platform's HTTP error as a `RemoteError`, with any echoed token redacted."""
+    raw = e.read()
+
+    try:
+        payload = json.loads(raw)
+    except ValueError:
+        payload = {"detail": raw.decode(errors="replace") or e.reason}
+
+    if not isinstance(payload, dict):
+        payload = {"detail": str(payload)}
+
+    coded = payload.get("detail")
+
+    if isinstance(coded, dict):
+        payload = {
+            "detail": coded.get("detail"),
+            "error": coded.get("code"),
+            "next_step": coded.get("next_step"),
+        }
+
+    detail = redact(
+        str(
+            payload.get("detail")
+            or payload.get("error_description")
+            or payload.get("error")
+            or payload
+        )
+    )
+    code = payload.get("error") if isinstance(payload.get("error"), str) else None
+    step = payload.get("next_step")
+
+    return RemoteError(
+        e.code, str(detail), code, step if isinstance(step, str) else None
+    )
+
+
 def _request(
     method: str,
     url: str,
@@ -106,22 +165,10 @@ def _request(
     organization: str | None = None,
 ) -> Any:
     data = json.dumps(body).encode() if body is not None else None
-    headers = {
-        "accept": "application/json",
-        "user-agent": f"action-platform/{__version__}",
-    }
-
-    if client:
-        headers["x-action-platform-client"] = client[:80]
+    headers = _headers(token, client, organization)
 
     if data is not None:
         headers["content-type"] = "application/json"
-
-    if token:
-        headers["authorization"] = f"Bearer {token}"
-
-    if organization:
-        headers["x-organization"] = organization
 
     req = urllib.request.Request(url, data=data, method=method, headers=headers)
 
@@ -137,33 +184,34 @@ def _request(
 
             return json.loads(raw) if raw else None
     except urllib.error.HTTPError as e:
-        raw = e.read()
-        try:
-            payload = json.loads(raw)
-        except ValueError:
-            payload = {"detail": raw.decode(errors="replace") or e.reason}
-        if not isinstance(payload, dict):
-            payload = {"detail": str(payload)}
-        coded = payload.get("detail")
-        if isinstance(coded, dict):
-            payload = {
-                "detail": coded.get("detail"),
-                "error": coded.get("code"),
-                "next_step": coded.get("next_step"),
-            }
-        detail = redact(
-            str(
-                payload.get("detail")
-                or payload.get("error_description")
-                or payload.get("error")
-                or payload
-            )
-        )
-        code = payload.get("error") if isinstance(payload.get("error"), str) else None
-        step = payload.get("next_step")
-        raise RemoteError(
-            e.code, str(detail), code, step if isinstance(step, str) else None
+        raise _failure(e) from e
+    except urllib.error.URLError as e:
+        raise ActionPlatformError(f"cannot reach {url}: {e.reason}") from e
+    except (OSError, http.client.HTTPException) as e:
+        raise ActionPlatformError(
+            f"no answer from {url}: {str(e) or type(e).__name__}"
         ) from e
+
+
+def _lines(
+    url: str,
+    token: str,
+    timeout: float,
+    client: str | None = None,
+    organization: str | None = None,
+) -> Iterator[str]:
+    """The lines of a Server-Sent Events answer as they arrive; a stream quiet for `timeout` seconds ends."""
+    headers = _headers(token, client, organization, accept="text/event-stream")
+    req = urllib.request.Request(url, method="GET", headers=headers)
+
+    try:
+        with destination.urlopen(req, timeout=timeout) as res:
+            for raw in res:
+                yield raw.decode("utf-8", errors="replace").rstrip("\r\n")
+    except urllib.error.HTTPError as e:
+        raise _failure(e) from e
+    except TimeoutError:
+        return
     except urllib.error.URLError as e:
         raise ActionPlatformError(f"cannot reach {url}: {e.reason}") from e
     except (OSError, http.client.HTTPException) as e:
@@ -198,6 +246,7 @@ class Remote(
     FreezesAPI,
     ContextAPI,
     AgentSessionsAPI,
+    EventsAPI,
     HubAPI,
     SecretsAPI,
 ):
@@ -245,6 +294,21 @@ class Remote(
             client=self.client,
             organization=organization,
         )
+
+    def _stream(
+        self,
+        path: str,
+        organization: str | None = None,
+        timeout: float = REQUEST_SECONDS,
+        **query: Any,
+    ) -> Iterator[str]:
+        q = {k: v for k, v in query.items() if v is not None}
+        url = f"{self.server}/api/v1/{path.lstrip('/')}"
+
+        if q:
+            url += "?" + urllib.parse.urlencode(q)
+
+        return _lines(url, self.token, timeout, self.client, organization)
 
     def whoami(self) -> Me:
         return _as(

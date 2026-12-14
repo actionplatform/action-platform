@@ -82,7 +82,7 @@ SPEC: dict[str, dict[str, str]] = {
         "get": READS,
         "notes": WRITES,
         "readiness": READS,
-        "fix": READS,
+        "prompt": READS,
         "recheck": WRITES,
     },
     "deployments": {
@@ -99,7 +99,7 @@ SPEC: dict[str, dict[str, str]] = {
         "approvals": READS,
         "decide": WRITES,
         "migrate": WRITES,
-        "fix": READS,
+        "prompt": READS,
         "brief": READS,
         "freezes": READS,
     },
@@ -114,7 +114,7 @@ SPEC: dict[str, dict[str, str]] = {
         "queue": READS,
         "checks": READS,
         "link": READS,
-        "fix": READS,
+        "prompt": READS,
     },
     "scopes": {
         "list": READS,
@@ -137,7 +137,7 @@ SPEC: dict[str, dict[str, str]] = {
         "push": WRITES,
         "install": WRITES,
         "get": READS,
-        "preview": WRITES,
+        "preview": READS,
         "plan": READS,
         "delete": WRITES,
         "list": READS,
@@ -190,7 +190,7 @@ SPEC: dict[str, dict[str, str]] = {
         "audit": READS,
         "push": WRITES,
         "commit": WRITES,
-        "fix": READS,
+        "prompt": READS,
         "list": READS,
         "checkout": WRITES,
         "sync": WRITES,
@@ -221,7 +221,7 @@ SPEC: dict[str, dict[str, str]] = {
         "standardize": WRITES,
         "list": READS,
         "scan": WRITES,
-        "fix": READS,
+        "prompt": READS,
         "open": WRITES,
     },
     "context": {
@@ -243,6 +243,10 @@ SPEC: dict[str, dict[str, str]] = {
         "close": WRITES,
         "events": READS,
         "record": WRITES,
+    },
+    "events": {
+        "follow": READS,
+        "poll": READS,
     },
     "templates": {
         "list": READS,
@@ -284,6 +288,15 @@ NESTED: dict[str, dict[str, dict[str, str]]] = {
 }
 
 LEGACY_CLI: dict[str, tuple[str, ...]] = {
+    "releases_create": ("release",),
+    "releases_readiness": ("readiness",),
+    "deployments_create": ("deploy",),
+    "deployments_rollback": ("rollback",),
+    "deployments_destroy": ("destroy",),
+    "deployments_record": ("deploy-record",),
+    "deployments_migrate": ("deployments migrate-name",),
+    "metrics_delivery": ("insights",),
+    "apps_get": ("app info",),
     "services_secrets_list": ("secrets list",),
     "services_secrets_create": ("secrets set",),
     "services_secrets_delete": ("secrets delete",),
@@ -293,6 +306,15 @@ LEGACY_CLI: dict[str, tuple[str, ...]] = {
     "services_secrets_tokens_create": ("secrets issue",),
     "services_secrets_tokens_delete": ("secrets revoke",),
     "secrets_policy_update": ("secrets cap",),
+}
+
+LEGACY_CLI_GROUPS: dict[str, str] = {
+    "app": "apps",
+    "ci": "pipelines",
+    "jobs": "admin jobs",
+    "connection": "admin connection",
+    "github": "host settings",
+    "protection": "host protection",
 }
 
 LEGACY_MCP: dict[str, tuple[str, ...]] = {
@@ -374,7 +396,7 @@ LEGACY_MCP: dict[str, tuple[str, ...]] = {
     "branches_issue": ("create_issue",),
     "branches_audit": ("gitflow_audit",),
     "branches_rules": ("gitflow_rules",),
-    "branches_fix": ("gitflow_fix_prompt",),
+    "branches_prompt": ("gitflow_fix_prompt", "branches_fix"),
     "branches_protection": ("protection_status",),
     "branches_protect": ("apply_protection",),
     "pull_requests_propose": ("propose_pull_request",),
@@ -386,15 +408,15 @@ LEGACY_MCP: dict[str, tuple[str, ...]] = {
     "deployments_freezes": ("list_freezes",),
     "deployments_approvals": ("list_approvals",),
     "deployments_decide": ("decide_approval",),
-    "deployments_fix": ("deploy_fix_prompt",),
+    "deployments_prompt": ("deploy_fix_prompt", "deployments_fix"),
     "deployments_brief": ("rollback_prompt",),
-    "releases_fix": ("readiness_fix_prompt",),
+    "releases_prompt": ("readiness_fix_prompt", "releases_fix"),
     "releases_recheck": ("recheck_readiness",),
-    "pipelines_fix": ("ci_fix_prompt",),
+    "pipelines_prompt": ("ci_fix_prompt", "pipelines_fix"),
     "pipelines_link": ("get_app_ci",),
     "security_list": ("project_security",),
     "security_scan": ("scan_project_security",),
-    "security_fix": ("security_fix_prompt",),
+    "security_prompt": ("security_fix_prompt", "security_fix"),
     "security_open": ("open_security_fix_pr",),
     "security_branches": ("branch_protection", "github_branch_protection"),
     "security_settings": ("repo_settings", "github_repo_settings"),

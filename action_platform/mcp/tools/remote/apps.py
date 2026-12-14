@@ -24,12 +24,12 @@ from action_platform.remote.client import Remote
 
 
 def register(mcp: Any, remote: Remote) -> None:
-    @tool(mcp, operation("apps", "list"), aliases=("list_apps",), annotations=READ_ONLY)
+    @tool(mcp, operation("apps", "list"), annotations=READ_ONLY)
     def list_apps(organization: OrgId = None) -> list[schemas.AppRow]:
         """Apps the platform manages — one git repository each: id, name, url, branch, version. A token that spans every organization lists them all unless `organization` narrows it."""
         return remote.apps(organization=organization)
 
-    @tool(mcp, operation("apps", "add"), aliases=("add_app",), annotations=REACHES_OUT)
+    @tool(mcp, operation("apps", "add"), annotations=REACHES_OUT)
     def add_app(
         project: ProjectId,
         url: Annotated[str, Field(description="Git url; the platform clones it")],
@@ -73,7 +73,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("apps", "remove"),
-        aliases=("remove_app",),
         annotations=DESTRUCTIVE,
     )
     def remove_app(
@@ -119,9 +118,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.archive_app(project.id, app.id, archived, org_of(project))
 
-    @tool(
-        mcp, operation("apps", "move"), aliases=("move_app",), annotations=REACHES_OUT
-    )
+    @tool(mcp, operation("apps", "move"), annotations=REACHES_OUT)
     def move_app(
         project: Annotated[
             str,
@@ -162,7 +159,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("projects", "delete"),
-        aliases=("delete_project",),
         annotations=DESTRUCTIVE,
     )
     def delete_project(
@@ -179,9 +175,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.delete_project(row.id, repositories, org_of(row))
 
-    @tool(
-        mcp, operation("apps", "sync"), aliases=("sync_app",), annotations=REACHES_OUT
-    )
+    @tool(mcp, operation("apps", "sync"), annotations=REACHES_OUT)
     def sync_app(
         id: AppId,
         reset: Annotated[
@@ -197,7 +191,7 @@ def register(mcp: Any, remote: Remote) -> None:
             "apps_get shows the clone once it is current",
         )
 
-    @tool(mcp, operation("apps", "get"), aliases=("app_info",), annotations=READ_ONLY)
+    @tool(mcp, operation("apps", "get"), annotations=READ_ONLY)
     def app_info(id: AppId) -> schemas.AppDetail:
         """platform.toml, current branch, latest tag and whether the clone is clean."""
         return remote.app(id)
@@ -205,7 +199,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("apps", "prompt"),
-        aliases=("app_context_prompt",),
         annotations=READ_ONLY,
     )
     def app_context_prompt(id: AppId) -> str:
@@ -214,9 +207,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.app_context_prompt(project.id, app.id, org_of(project))
 
-    @tool(
-        mcp, operation("apps", "init"), aliases=("init_app",), annotations=REACHES_OUT
-    )
+    @tool(mcp, operation("apps", "init"), annotations=REACHES_OUT)
     def init_app(
         project: ProjectId,
         type: Annotated[

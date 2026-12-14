@@ -202,7 +202,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("tokens", "list", SERVICES_SECRETS),
-        aliases=("secrets_tokens",),
         annotations=READ_ONLY,
     )
     def secrets_tokens(app: AppId) -> schemas.RuntimeTokens:
@@ -212,7 +211,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("tokens", "delete", SERVICES_SECRETS),
-        aliases=("secrets_revoke",),
         annotations=DESTRUCTIVE,
     )
     def secrets_revoke(app: AppId, id: TokenId) -> schemas.RuntimeTokenRevoked:
@@ -224,7 +222,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("policy", "get", "secrets"),
-        aliases=("secrets_policy",),
         annotations=READ_ONLY,
     )
     def secrets_policy(organization: OrgId = None) -> schemas.SecretPolicy:
@@ -234,7 +231,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("policy", "update", "secrets"),
-        aliases=("secrets_cap",),
         annotations=DESTRUCTIVE,
     )
     def secrets_cap(

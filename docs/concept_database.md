@@ -12,6 +12,7 @@ One Postgres (or MySQL, or SQLite) holds every organization, project, app, token
 | `AP_DATABASE_POOL_RECYCLE` | seconds after which a pooled connection is replaced (default 1800) |
 | `AP_DATABASE_PGBOUNCER` | `1` when the URL points at pgbouncer in transaction mode: psycopg stops preparing statements. Unset, it is on for port 6432 or a host whose name contains `pgbouncer` or `pooler`; `0` forces it off |
 | `AP_JOB_RETENTION_DAYS` | days a finished (`done`) job, its log lines and a cached code-host answer are kept (default 30); the daily `retention_sweep` deletes older ones, except a job a deployment, a release check, a change run or a Fix with AI run points at |
+| `AP_EVENT_RETENTION_DAYS` | days a platform event (`platform_event`, what the event stream replays) is kept (default 30); the daily `retention_sweep` deletes older ones in batches |
 
 Postgres and MySQL drivers ship with the API; SQLite needs nothing.
 

@@ -108,8 +108,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(
         mcp,
-        operation("releases", "fix"),
-        aliases=("readiness_fix_prompt",),
+        operation("releases", "prompt"),
         annotations=READ_ONLY,
     )
     def readiness_fix_prompt(
@@ -132,7 +131,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("releases", "recheck"),
-        aliases=("recheck_readiness",),
         annotations=REACHES_OUT,
     )
     def recheck_readiness(
@@ -284,7 +282,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("deployments", "migrate"),
-        aliases=("migrate_name",),
         annotations=DESTRUCTIVE,
     )
     def migrate_name(
@@ -310,9 +307,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.migrate_name(project.id, app.id, target, scope, dry_run)
 
-    @tool(
-        mcp, operation("apps", "diagnose"), aliases=("diagnose",), annotations=READ_ONLY
-    )
+    @tool(mcp, operation("apps", "diagnose"), annotations=READ_ONLY)
     def diagnose(
         id: AppId,
         stage: Annotated[
@@ -413,8 +408,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(
         mcp,
-        operation("deployments", "fix"),
-        aliases=("deploy_fix_prompt",),
+        operation("deployments", "prompt"),
         annotations=READ_ONLY,
     )
     def deploy_fix_prompt(
@@ -431,7 +425,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("deployments", "brief"),
-        aliases=("rollback_prompt",),
         annotations=READ_ONLY,
     )
     def rollback_prompt(

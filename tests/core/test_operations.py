@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from action_platform.core.operations import (
     NESTED,
     OPERATIONS,
@@ -102,11 +104,12 @@ def test_an_old_name_never_shadows_a_canonical_one():
     assert not canonical & old
 
 
-def test_an_old_name_belongs_to_one_operation():
+@pytest.mark.parametrize("field", ["legacy_mcp", "legacy_cli"])
+def test_an_old_name_belongs_to_one_operation(field):
     seen: dict[str, str] = {}
 
     for op in OPERATIONS.values():
-        for name in (*op.legacy_mcp, *op.legacy_cli):
+        for name in getattr(op, field):
             assert name not in seen, f"{name} claimed by {seen[name]} and {op.tool}"
             seen[name] = op.tool
 
@@ -283,3 +286,32 @@ def test_the_runtime_token_and_policy_names_stay_as_aliases():
     assert operation("tokens", "delete", tokens).legacy_mcp == ("secrets_revoke",)
     assert operation("policy", "get", "secrets").legacy_mcp == ("secrets_policy",)
     assert operation("policy", "update", "secrets").legacy_mcp == ("secrets_cap",)
+
+
+def test_the_prompt_operations_read_and_keep_their_fix_names():
+    for resource, old in (
+        ("releases", "readiness_fix_prompt"),
+        ("deployments", "deploy_fix_prompt"),
+        ("pipelines", "ci_fix_prompt"),
+        ("branches", "gitflow_fix_prompt"),
+        ("security", "security_fix_prompt"),
+    ):
+        op = operation(resource, "prompt")
+
+        assert not op.mutating
+        assert op.legacy_mcp == (old, f"{resource}_fix")
+        assert f"{resource}_fix" not in OPERATIONS
+
+
+def test_fix_is_only_the_operation_that_changes_code():
+    assert operation("pull_requests", "fix").mutating
+    assert operation("pull_requests", "fix").legacy_mcp == ("fix_with_ai",)
+    assert [op.tool for op in OPERATIONS.values() if op.verb == "fix"] == [
+        "pull_requests_fix"
+    ]
+
+
+def test_a_preview_that_only_reads_is_a_read():
+    assert not operation("projects", "preview").mutating
+    assert not operation("organizations", "preview").mutating
+    assert not operation("pull_requests", "propose").mutating

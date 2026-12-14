@@ -141,6 +141,15 @@ class SlicesFromEnvTest(unittest.TestCase):
             7,
         )
 
+    def test_the_event_retention_comes_from_the_environment(self):
+        self.assertEqual(DatabaseConfig.from_env({}).event_retention_days, 30)
+        self.assertEqual(
+            DatabaseConfig.from_env(
+                {"AP_EVENT_RETENTION_DAYS": "3"}
+            ).event_retention_days,
+            3,
+        )
+
     def test_platform_connections_are_a_list_of_slugs(self):
         self.assertEqual(
             ApiConfig.from_env(

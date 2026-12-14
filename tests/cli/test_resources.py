@@ -6,11 +6,19 @@ import pytest
 from typer.testing import CliRunner
 
 from action_platform.cli.setup import app
-from action_platform.core.operations import LEGACY_CLI, NESTED, RESOURCES, SPEC
+from action_platform.core.operations import (
+    LEGACY_CLI,
+    LEGACY_CLI_GROUPS,
+    NESTED,
+    RESOURCES,
+    SPEC,
+)
 
-PENDING = {"deployments": {"migrate-name"}}
+OLD = {tuple(old.split()): new for new, olds in LEGACY_CLI.items() for old in olds}
 
-LEGACY = {tuple(old.split()): new for new, olds in LEGACY_CLI.items() for old in olds}
+LEGACY = {path: new for path, new in OLD.items() if len(path) == 2}
+
+BARE = {path[0] for path in OLD if len(path) == 1}
 
 
 def verbs_of(typer_app) -> set[str]:
@@ -30,9 +38,7 @@ def test_a_resource_group_offers_only_declared_verbs(resource):
 
     kept = {verb for (group, verb) in LEGACY if group == resource}
 
-    assert verbs(groups[resource]) <= (
-        set(SPEC[resource]) | PENDING.get(resource, set()) | kept
-    )
+    assert verbs(groups[resource]) <= set(SPEC[resource]) | kept
 
 
 @pytest.mark.parametrize(
@@ -58,6 +64,17 @@ def test_every_old_command_still_runs():
 
     for group, verb in LEGACY:
         assert verb in verbs(groups[group]), f"{group} {verb}"
+
+
+def test_every_old_bare_command_and_group_is_registered_hidden():
+    commands = {c.name: c for c in app.registered_commands}
+    groups = {g.name: g for g in app.registered_groups}
+
+    for name in BARE:
+        assert commands[name].hidden, name
+
+    for name in LEGACY_CLI_GROUPS:
+        assert groups[name].hidden, name
 
 
 def test_scopes_list_runs_from_the_group_and_from_the_bare_name(tmp_path, monkeypatch):
