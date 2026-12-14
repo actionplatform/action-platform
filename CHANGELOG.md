@@ -1,5 +1,24 @@
 # Changelog
 
+## v0.91.0 — 2026-12-14
+
+### Features
+- **secrets:** read values only through the runtime token and drop token issuing from the MCP (#2122)
+- move an app's secrets under services secrets in the CLI and the MCP (#2120)
+- **core:** declare nested resources in the operation registry (#2115)
+- **access:** split secrets.manage into view, write, delete, token and audit
+
+### Bug Fixes
+- no failed row for a deploy refused on an observed scope; readiness checks the CI job (#2121)
+- **api:** answer a structured error when apps_add cannot clone (#2117)
+- **auth:** keep the device page code input empty (#2116)
+
+### Docs
+- describe the split secrets permissions
+
+### Tests
+- **access:** a read token carries secrets.view
+
 ## v0.90.0 — 2026-12-14
 
 ### Features
