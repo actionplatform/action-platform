@@ -36,6 +36,7 @@ class ToolSurfaceTest(McpCase):
                 "apps_cloud",
                 "service_add",
                 "apps_service",
+                "services_add",
                 "project_info",
                 "projects_get",
                 "releases_create",

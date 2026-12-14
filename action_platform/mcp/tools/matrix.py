@@ -33,7 +33,7 @@ def register(mcp: Any) -> None:
         none is given; a cloud lists the `types` and `languages` it accepts.
         Pass `source` to read a custom templates repository instead of the
         official one; the same value then goes to projects_init, apps_cloud
-        and apps_service.
+        and services_add.
         """
         _, matrix = load_matrix(source=source)
 

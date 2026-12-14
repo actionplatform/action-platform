@@ -52,8 +52,8 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(
         mcp,
-        operation("apps", "service"),
-        aliases=("add_service",),
+        operation("services", "add"),
+        aliases=("apps_service", "add_service"),
         annotations=REACHES_OUT,
     )
     def add_service(
@@ -103,7 +103,7 @@ def register(mcp: Any, remote: Remote) -> None:
         ] = False,
         session_id: SessionId = None,
     ) -> schemas.Committed:
-        """Commit what apps_configure, apps_cloud or apps_service changed in the clone.
+        """Commit what apps_configure, apps_cloud or services_add changed in the clone.
 
         Protected branches (main, master, develop) refuse direct commits —
         pass branch_kind and branch_code to move the changes onto a new

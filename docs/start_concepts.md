@@ -172,7 +172,7 @@ flowchart TB
 
 Two different things share the word.
 
-- A **service** in a template is infrastructure an app depends on, added as an overlay: `action-platform service add postgres --provider aws-rds`. [Templates](concept_templates.md)
+- A **service** in a template is infrastructure an app depends on, added as an overlay: `action-platform services add postgres --provider aws-rds`. [Templates](concept_templates.md)
 - **Service access** is what members may do on the tools the team uses (the GitHub organization, the CI server), kept in line with their platform roles. [Service access](concept_service_access.md)
 
 ## Token, role, scope of a token

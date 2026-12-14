@@ -24,7 +24,7 @@ def register(mcp: Any, remote: Remote) -> None:
         Merges the official repository with every template repository the
         organization added; each entry carries its `source`, and `sources`
         lists them with their status. Pass a custom source's name to
-        apps_init, apps_cloud and apps_service.
+        apps_init, apps_cloud and services_add.
         """
         return remote.matrix()
 

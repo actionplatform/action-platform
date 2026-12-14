@@ -79,7 +79,7 @@ action-platform install [--type web] [--language python|none] [--ci github|gitla
                                                   # existing repo: platform.toml, LAST_VERSION (newest release tag, else the manifest version, else the newest CHANGELOG entry, else 0.0.0),
                                                   # AGENTS.md, .code_quality/, CI files (none with --ci none), hooks — never overwrites; --dry-run plans only
 action-platform cloud set aws/lambda              # add or switch the deploy target
-action-platform service add postgres --provider aws-rds
+action-platform services add postgres --provider aws-rds
 action-platform apps list [--organization id|slug] [--ci] [--json]   # on the hosted platform: the apps you reach, id, name and project; --ci adds each app's CI kind from the same request (`-` when it has none)
 action-platform apps get [id]                     # on the hosted platform: platform.toml, branch, latest tag and whether the clone is clean; the id defaults to this checkout's app
 action-platform apps move <app> <project> [--dry-run]   # on the hosted platform: move the app into another project of its organization, keeping its id, scopes, deployments, releases, readiness, jobs, scans, CI link, code host and protection; needs project.manage on both
@@ -123,9 +123,9 @@ The owner names `[source_host] repo` and, in the templates, the repository URLs,
 ```bash
 action-platform cloud list [-p path]                       # cloud overlays, or only those that fit the project
 action-platform cloud set <name> [-p path] [--update] [--source url@ref]   # apply an overlay and set [deploy] target
-action-platform service list                               # services and their providers
-action-platform service add <name> [--provider p] [-p path] [--update] [--source url@ref]
-action-platform service add secrets                        # only records secrets = "platform" under [services]
+action-platform services list                               # services and their providers
+action-platform services add <name> [--provider p] [-p path] [--update] [--source url@ref]
+action-platform services add secrets                        # only records secrets = "platform" under [services]
 ```
 
 ### Secrets

@@ -89,7 +89,7 @@ apps_sync before auditing, editing or releasing so the clone is current.
 
 Work follows git-flow: branches_issue when the work has no issue yet (its
 number is the code), branches_start, then apps_configure / apps_cloud /
-apps_service, then branches_commit (which can create the branch and open the
+services_add, then branches_commit (which can create the branch and open the
 pull request in one call), or pull_requests_propose + pull_requests_open.
 Commits made in the local checkout (a regenerated lockfile) reach the code
 host with branches_push: the platform checks git-flow on them and pushes
