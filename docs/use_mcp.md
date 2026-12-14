@@ -279,7 +279,7 @@ The remote server decides every call as the account's role, narrowed by the toke
 | `app.sync` | `security_scan` |
 | `hub.publish` | `hub_publish` |
 | `hub.read` | `hub_install`, `hub_search` |
-| `org.manage` | `access_audit`, `access_who`, `add_ci_host`, `members_invitations_delete`, `members_invitations_list`, `members_invitations_create`, `members_remove`, `members_role`, `organizations_candidates`, `organizations_import`, `organizations_preview`, `secrets_cap`, `secrets_connections`, `secrets_policy`, `security_branches`, `security_configure`, `security_defaults`, `security_settings`, `security_standardize`, `teams_create`, `test_connection` |
+| `org.manage` | `access_audit`, `access_who`, `add_ci_host`, `members_invitations_create`, `members_invitations_delete`, `members_invitations_list`, `members_remove`, `members_role`, `organizations_candidates`, `organizations_import`, `organizations_preview`, `secrets_cap`, `secrets_connections`, `secrets_policy`, `security_branches`, `security_configure`, `security_defaults`, `security_settings`, `security_standardize`, `teams_create`, `test_connection` |
 | `project.manage` | `apps_adopt`, `apps_archive`, `apps_move`, `apps_suggest`, `projects_archive`, `projects_assign`, `projects_create`, `projects_plan`, `projects_preview`, `scopes_create`, `scopes_delete`, `scopes_update`, `set_app_host` |
 | `secrets.audit` | `services_secrets_log` |
 | `secrets.delete` | `services_secrets_delete` |
