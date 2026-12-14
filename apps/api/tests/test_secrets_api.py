@@ -271,11 +271,11 @@ class NeverReturnedTest(SecretsCase):
 
 @unittest.skipUnless(TestClient, "fastapi is not installed")
 class PermissionsTest(SecretsCase):
-    def test_writing_takes_secrets_manage(self):
+    def test_writing_takes_secrets_write(self):
         self.ready()
 
         for role, status in (
-            ("developer", 403),
+            ("developer", 201),
             ("viewer", 403),
             ("teamless", 404),
             ("deployer", 201),

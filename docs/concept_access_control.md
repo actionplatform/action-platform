@@ -16,10 +16,10 @@ A person has an **organization role** (`owner`, `admin` or `member`) and, in eac
 
 | Role | Permissions on the team's projects |
 |---|---|
-| `maintainer` | `project.manage`, `app.release`, `app.configure`, `app.flow`, `app.sync`, `secrets.manage`, and `team.manage` on their team |
-| `deployer` | `app.release`, `app.configure`, `app.flow`, `app.sync`, `secrets.manage` |
-| `developer` | `app.configure`, `app.flow`, `app.sync` |
-| `viewer` | read only |
+| `maintainer` | `project.manage`, `app.release`, `app.configure`, `app.flow`, `app.sync`, `secrets.view`, `secrets.write`, `secrets.delete`, `secrets.token`, `secrets.audit`, and `team.manage` on their team |
+| `deployer` | `app.release`, `app.configure`, `app.flow`, `app.sync`, `secrets.view`, `secrets.write` |
+| `developer` | `app.configure`, `app.flow`, `app.sync`, `secrets.view`, `secrets.write` (scopes of criticality `low` only: see below) |
+| `viewer` | read only, no secrets |
 
 ## Permissions
 
@@ -32,7 +32,13 @@ A person has an **organization role** (`owner`, `admin` or `member`) and, in eac
 | `app.configure` | edit `platform.toml`, deploy target and services, commit the changes; a deploy target serving a scope of criticality `medium` or above, and the runtime of an app with one, need `app.release`, through the deploy-target and runtime routes as through `PUT …/manifest` (which compares the new `[deploy]` and `[project] runtime` with the platform's), `PUT …/cloud` (whose target serves every scope), `POST …/services` (which saves the clone's `[deploy]`) and `POST …/install` (whose new `platform.toml` is compared with the platform's); `[[scopes]]` in `platform.toml` changes no scope | the role on the project: the above, plus `developer` |
 | `app.flow` | start branches, check out, push, open pull requests | the role on the project: the above, plus `developer` |
 | `app.sync` | sync the workspace with the source host | the role on the project: the above, plus `developer` |
-| `secrets.manage` | create, overwrite, retry and delete an app's [secrets](concept_secrets.md), read their access log | the role on the project: `owner`, `admin`, `maintainer`, `deployer` |
+| `secrets.view` | list and read an app's [secrets](concept_secrets.md) (names, versions, per-scope state; never a value) and its runtime tokens (never the token) | the role on the project: `owner`, `admin`, `maintainer`, `deployer`, `developer` |
+| `secrets.write` | create, update and retry an app's secrets; a write reaching a scope of criticality `medium` or above (create: the requested scopes; update: the requested scopes and the ones the secret is on; retry: the scope) also needs `app.release`, so a `developer` writes only to scopes of criticality `low` | the role on the project: `owner`, `admin`, `maintainer`, `deployer`, `developer` |
+| `secrets.delete` | delete an app's secrets | the role on the project: `owner`, `admin`, `maintainer` |
+| `secrets.token` | issue and revoke the app's runtime tokens | the role on the project: `owner`, `admin`, `maintainer` |
+| `secrets.audit` | read the secrets access log | the role on the project: `owner`, `admin`, `maintainer` |
+
+`secrets.manage`, the permission these replace, is still accepted for one release: a check naming it holds only when all five are held. No API token reads a secret value; only a runtime token does, through the runtime endpoint.
 
 Reading (lists, detail, logs, jobs, briefs) needs no permission, only a role on the project: `viewer` and above in the owning team, or `owner` / `admin`.
 
@@ -125,10 +131,10 @@ A token's scope is unrelated to a deploy [scope](concept_scopes.md). It is chose
 
 | Scope | Unlocks |
 |---|---|
-| `read` | always present: list projects, apps, releases, branches, activity |
-| `write` | `app.configure`, `app.flow`, `app.sync` |
-| `release` | `app.release`, `secrets.manage` |
-| `admin` | `project.manage`, `team.manage`, `org.manage` |
+| `read` | always present: list projects, apps, releases, branches, activity; `secrets.view` |
+| `write` | `app.configure`, `app.flow`, `app.sync`, `secrets.write` (scopes of criticality `low` only, unless the token also carries `release`) |
+| `release` | `app.release`, `secrets.write`, `secrets.delete`, `secrets.token`, `secrets.audit` |
+| `admin` | `project.manage`, `team.manage`, `org.manage`, every `secrets.*` |
 
 A scope never widens a role: a `developer` with a `release` token still cannot release, an `owner` with a `read` token can only look. On a project the effective permissions are the role on the project ∩ the token's scope ∩ the token's project or app. The scopes a token may carry are the union over the organization role and every team role the person holds, in the chosen organization (a `maintainer` of any team can grant `admin`); the approval page offers only those, and `POST /api/v1/tokens` clamps the request the same way. With every organization chosen, a scope is offered only when each organization's roles can grant it.
 

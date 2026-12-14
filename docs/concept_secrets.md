@@ -138,9 +138,11 @@ Secrets().get("DB_URL")
 
 | Action | Permission |
 |---|---|
-| Read the catalog | reach the app |
-| Create, overwrite, retry, delete a secret; read the access log; issue and revoke runtime tokens | `secrets.manage` on the project (maintainer and deployer, the `release` token scope) |
-| List runtime tokens | reach the app |
+| Read the catalog, list runtime tokens | `secrets.view` on the project (developer and above; the `read` token scope) |
+| Create, overwrite, retry a secret | `secrets.write` on the project (developer and above; the `write` token scope), plus `app.release` when the write reaches a scope of criticality `medium` or above (deployer and above; the `release` token scope) |
+| Delete a secret | `secrets.delete` (maintainer and above; the `release` token scope) |
+| Issue and revoke runtime tokens | `secrets.token` (maintainer and above; the `release` token scope) |
+| Read the access log | `secrets.audit` (maintainer and above; the `release` token scope) |
 | Read values at runtime | a live runtime token for the scope |
 | Read or change the organization's maximum token lifetime | `org.manage` |
 | Enable or disable the service | `app.configure` |

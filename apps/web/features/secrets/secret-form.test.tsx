@@ -31,7 +31,7 @@ afterEach(() => {
 describe("SecretForm", () => {
   it("creates a secret with its value and scopes, then returns to services", async () => {
     actions.writeSecret.mockResolvedValue({ ok: true, data: { ...row, id: "s2", name: "API_KEY", version: 1 } });
-    render(<SecretForm projectId="p1" appId="a1" base="/b" scopes={["dev", "prod"]} canManage />);
+    render(<SecretForm projectId="p1" appId="a1" base="/b" scopes={["dev", "prod"]} canWrite />);
 
     fireEvent.change(screen.getByLabelText("Name"), { target: { value: "API_KEY" } });
     fireEvent.change(screen.getByLabelText("Value"), { target: { value: "s3cr3t" } });
@@ -44,14 +44,14 @@ describe("SecretForm", () => {
   });
 
   it("preselects the only scope", () => {
-    render(<SecretForm projectId="p1" appId="a1" base="/b" scopes={["dev"]} canManage />);
+    render(<SecretForm projectId="p1" appId="a1" base="/b" scopes={["dev"]} canWrite />);
 
     expect(screen.getByLabelText("dev")).toBeChecked();
   });
 
   it("updates an existing secret keeping its scopes and no name field", async () => {
     actions.writeSecret.mockResolvedValue({ ok: true, data: row });
-    render(<SecretForm projectId="p1" appId="a1" base="/b" scopes={["dev", "prod"]} secret={row} canManage />);
+    render(<SecretForm projectId="p1" appId="a1" base="/b" scopes={["dev", "prod"]} secret={row} canWrite />);
 
     expect(screen.queryByLabelText("Name")).toBeNull();
     expect(screen.getByLabelText("dev")).toBeChecked();
@@ -67,7 +67,7 @@ describe("SecretForm", () => {
   it("stays and names the scopes the backend refused", async () => {
     const failed = { ...row, scopes: [{ ...row.scopes[0], scope: "prod", state: "failed" as const }] };
     actions.writeSecret.mockResolvedValue({ ok: true, data: failed });
-    render(<SecretForm projectId="p1" appId="a1" base="/b" scopes={["prod"]} secret={row} canManage />);
+    render(<SecretForm projectId="p1" appId="a1" base="/b" scopes={["prod"]} secret={row} canWrite />);
 
     fireEvent.change(screen.getByLabelText("Value"), { target: { value: "n3w" } });
     fireEvent.click(screen.getByRole("button", { name: "Save new version" }));
@@ -79,7 +79,7 @@ describe("SecretForm", () => {
 
   it("shows the error and stays when the write fails", async () => {
     actions.writeSecret.mockResolvedValue({ ok: false, error: "backend down" });
-    render(<SecretForm projectId="p1" appId="a1" base="/b" scopes={["dev"]} secret={row} canManage />);
+    render(<SecretForm projectId="p1" appId="a1" base="/b" scopes={["dev"]} secret={row} canWrite />);
 
     fireEvent.change(screen.getByLabelText("Value"), { target: { value: "x" } });
     fireEvent.click(screen.getByRole("button", { name: "Save new version" }));
@@ -89,15 +89,15 @@ describe("SecretForm", () => {
   });
 
   it("blocks create until name, value and a scope are set", () => {
-    render(<SecretForm projectId="p1" appId="a1" base="/b" scopes={["dev", "prod"]} canManage />);
+    render(<SecretForm projectId="p1" appId="a1" base="/b" scopes={["dev", "prod"]} canWrite />);
 
     expect(screen.getByRole("button", { name: "Create secret" })).toBeDisabled();
   });
 
-  it("shows a message and no form without secrets.manage", () => {
-    render(<SecretForm projectId="p1" appId="a1" base="/b" scopes={["dev"]} canManage={false} />);
+  it("shows a message and no form without secrets.write", () => {
+    render(<SecretForm projectId="p1" appId="a1" base="/b" scopes={["dev"]} canWrite={false} />);
 
-    expect(screen.getByText(/secrets\.manage/)).toBeInTheDocument();
+    expect(screen.getByText(/secrets\.write/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Create secret" })).toBeNull();
   });
 });

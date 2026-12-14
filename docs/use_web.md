@@ -226,9 +226,9 @@ With Secrets on, three tabs:
 
 - **Secrets**: the name of each secret, its version and its state in every scope (`applied`, `pending`, `failed`; a failure shows the backend's reason). The value is never shown. **New secret** takes a name, a write-only value and one or several of the app's scopes; the value goes straight to the organization's default connection (Connect > Secrets). **Update value** writes a new version and sets the scopes again (a scope left out loses its value); **Retry** writes a failed scope again; **Delete** removes the value from every scope, and a scope the backend refuses keeps the secret until it is deleted again.
 - **Runtime tokens**: each reads the app's secrets in one scope, read-only. **New token** takes the scope, an optional name, an optional expiry in days and optional allowed networks (CIDRs); the token is shown once, with `AP_RUNTIME_TOKEN` and `AP_API_URL` ready to copy. The list shows the state, when and from which address each was last used, and the expiry; **Revoke** ends one for good.
-- **Access log**: every write, newest first (`secrets.manage` only).
+- **Access log**: every write, newest first (`secrets.audit` only).
 
-Reading takes reaching the app; writing, retrying, deleting and the token actions take `secrets.manage`.
+The tabs take `secrets.view` (a viewer does not see them); **New secret**, **Update value** and **Retry** take `secrets.write`, plus `app.release` for a scope of criticality `medium` or above; **Delete** takes `secrets.delete`; **New token** and **Revoke** take `secrets.token`.
 
 ### Moving an app
 

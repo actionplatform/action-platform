@@ -17,9 +17,10 @@ DEPLOYER = {
     "app.configure",
     "app.flow",
     "app.sync",
-    "secrets.manage",
+    "secrets.view",
+    "secrets.write",
 }
-DEVELOPER = {"app.configure", "app.flow", "app.sync"}
+DEVELOPER = {"app.configure", "app.flow", "app.sync", "secrets.view", "secrets.write"}
 NOW = datetime(2026, 11, 1)
 
 

@@ -42,7 +42,11 @@ EVERYTHING = [
     "app.release",
     "app.sync",
     "project.manage",
-    "secrets.manage",
+    "secrets.audit",
+    "secrets.delete",
+    "secrets.token",
+    "secrets.view",
+    "secrets.write",
 ]
 
 
@@ -65,9 +69,16 @@ class EffectivePermissionsTest(unittest.TestCase):
                 "app.flow",
                 "app.release",
                 "app.sync",
-                "secrets.manage",
+                "secrets.view",
+                "secrets.write",
             ],
-            "developer": ["app.configure", "app.flow", "app.sync"],
+            "developer": [
+                "app.configure",
+                "app.flow",
+                "app.sync",
+                "secrets.view",
+                "secrets.write",
+            ],
             "viewer": [],
         }
 
@@ -111,7 +122,10 @@ class EffectivePermissionsTest(unittest.TestCase):
         member = caller("member", [("o1", "t1", "maintainer")], scope=["read", "write"])
         found = member.project_permissions(project("p1", "t1"))
 
-        self.assertEqual(granted(found), ["app.configure", "app.flow", "app.sync"])
+        self.assertEqual(
+            granted(found),
+            ["app.configure", "app.flow", "app.sync", "secrets.view", "secrets.write"],
+        )
         self.assertFalse(member.may(project("p1", "t1"), "app.release")[0])
         self.assertIn("scope", member.may(project("p1", "t1"), "app.release")[1])
 

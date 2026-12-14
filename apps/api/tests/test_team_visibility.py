@@ -155,7 +155,8 @@ class TeamVisibilityTest(GateCase):
         read = self.token("read")
 
         rows = self.call("GET", "/api/v1/projects", read).json()
-        self.assertFalse(any(rows[0]["permissions"].values()))
+        granted = [p for p, ok in rows[0]["permissions"].items() if ok]
+        self.assertEqual(granted, ["secrets.view"])
         self.assertEqual(
             self.call("POST", "/api/v1/projects/p1/apps/a1/imports", read).status_code,
             403,

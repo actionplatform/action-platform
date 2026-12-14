@@ -1,4 +1,4 @@
-"""An app's runtime tokens: each reads the app's secrets in one scope, read-only, through the platform. Listing takes reaching the app; issuing and revoking take `secrets.manage` on its project and the secrets service enabled on the app. The token is answered once, when issued."""
+"""An app's runtime tokens: each reads the app's secrets in one scope, read-only, through the platform. Listing takes `secrets.view` on the app's project; issuing and revoking take `secrets.token` on its project and the secrets service enabled on the app. The token is answered once, when issued."""
 
 from fastapi import APIRouter, Response
 
@@ -19,7 +19,8 @@ from app.modules.services.services.secrets import (
 router = APIRouter(prefix="/api/v1", tags=["services"])
 
 TOKENS = BASE + "/secrets/runtime-tokens"
-MANAGE = "secrets.manage"
+VIEW = "secrets.view"
+TOKEN = "secrets.token"
 
 
 @router.get(TOKENS)
@@ -32,7 +33,8 @@ def list_runtime_tokens(
     tokens: RuntimeTokensDep,
 ) -> RuntimeTokens:
     """The app's runtime tokens, newest first, revoked ones included; never the token itself."""
-    _, app = app_at(writes, caller, org, project_id, app_id)
+    project, app = app_at(writes, caller, org, project_id, app_id)
+    permitted(caller, project, VIEW)
 
     return RuntimeTokens(items=[token_view(row) for row in tokens.of_app(app.id)])
 
@@ -50,7 +52,7 @@ def issue_runtime_token(
 ) -> RuntimeTokenIssued:
     """A token that reads the app's secrets in `scope`. `token` is in this answer only: the platform keeps its digest."""
     project, app = app_at(writes, caller, org, project_id, app_id)
-    permitted(caller, project, MANAGE)
+    permitted(caller, project, TOKEN)
     services.require(app.id, KIND)
 
     return token_issued_view(*tokens.issue(org.id, app.id, body, caller.user.id))
@@ -68,7 +70,7 @@ def revoke_runtime_token(
 ) -> Response:
     """Revoke the token for good: the next runtime call with it answers 401. Revoking it again changes nothing."""
     project, app = app_at(writes, caller, org, project_id, app_id)
-    permitted(caller, project, MANAGE)
+    permitted(caller, project, TOKEN)
     tokens.revoke(app.id, token_id)
 
     return Response(status_code=204)
