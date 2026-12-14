@@ -150,7 +150,7 @@ class SessionOptionTest(unittest.TestCase):
             return_value=(remote, PROJECT, APP),
         ):
             result = CliRunner().invoke(
-                app, ["issue", "T"], env={"AP_SESSION_ID": "s1"}
+                app, ["branches", "issue", "T"], env={"AP_SESSION_ID": "s1"}
             )
 
         self.assertEqual(result.exit_code, 0, result.output)

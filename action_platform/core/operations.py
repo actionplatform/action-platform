@@ -291,6 +291,13 @@ NESTED: dict[str, dict[str, dict[str, str]]] = {
 }
 
 LEGACY_CLI: dict[str, tuple[str, ...]] = {
+    "branches_issue": ("issue",),
+    "branches_start": ("branch",),
+    "branches_push": ("push",),
+    "branches_audit": ("gitflow audit",),
+    "branches_rules": ("gitflow rules",),
+    "pull_requests_open": ("pr",),
+    "pull_requests_merge": ("merge",),
     "releases_create": ("release",),
     "releases_readiness": ("readiness",),
     "deployments_create": ("deploy",),

@@ -1,4 +1,4 @@
-"""`action-platform merge` command: merge a pull request through the hosted platform, with the role, scope and job a release has."""
+"""`action-platform pull-requests merge` command: merge a pull request through the hosted platform, with the role, scope and job a release has."""
 
 from __future__ import annotations
 

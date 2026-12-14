@@ -1,4 +1,4 @@
-"""`action-platform branch` command."""
+"""`action-platform branches start` command."""
 
 from __future__ import annotations
 

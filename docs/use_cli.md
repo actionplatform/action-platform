@@ -157,18 +157,18 @@ action-platform secrets cap <days>|--unlimited [--yes]                   # cap r
 ## Git-flow
 
 ```bash
-action-platform issue "title" [--body] [--label]  # on the hosted platform: open an issue on the app's GitHub or GitLab repository; prints its number
-action-platform branch feature 42 login           # develop (or main) → pull → feature/42-login → push
-action-platform branch hotfix PROJ-7              # from main/master
-action-platform branch release 1.4.0             # the platform creates release/1.4.0 on the code host as its GitHub App, then this checkout tracks it; not logged in: refused, or --no-push for a local-only branch
-action-platform branch feature 42 login --from origin/develop   # create it from <base> or origin/<base>, without checking the base out
-action-platform branch feature 42 login --worktree ../wt-42     # create it in a new git worktree; the current checkout stays as it is
+action-platform branches issue "title" [--body] [--label]  # on the hosted platform: open an issue on the app's GitHub or GitLab repository; prints its number
+action-platform branches start feature 42 login           # develop (or main) → pull → feature/42-login → push
+action-platform branches start hotfix PROJ-7              # from main/master
+action-platform branches start release 1.4.0             # the platform creates release/1.4.0 on the code host as its GitHub App, then this checkout tracks it; not logged in: refused, or --no-push for a local-only branch
+action-platform branches start feature 42 login --from origin/develop   # create it from <base> or origin/<base>, without checking the base out
+action-platform branches start feature 42 login --worktree ../wt-42     # create it in a new git worktree; the current checkout stays as it is
 action-platform gitflow [audit] [--install-hooks] [--fix]  # audit current branch + commits; with a develop branch, also what develop lacks of main/master; lists installed git hooks that would fail, --fix reinstalls them
 action-platform gitflow rules                     # the rules every project follows: branch kinds, bases, merge targets, protected branches, commit format (JSON)
-action-platform pr [--draft] [--dry-run]          # pull request: target from the rules, body from the commits
-action-platform pr [--body text]                  # again on a branch with an open pull request: pushes the new commits (never forced), reports it; --body replaces its description
-action-platform push [files…] -m "fix(deps): relock" [--pr] [--body text]  # commit the named files, audit, push; through the platform when logged in (a `push` job), --local with this machine's git credentials
-action-platform merge 42 [--app id|name] [--merge|--yes] # on the hosted platform: the gates and the method; --merge merges; --yes checks and merges in one call when every gate passes
+action-platform pull-requests open [--draft] [--dry-run]          # pull request: target from the rules, body from the commits
+action-platform pull-requests open [--body text]                  # again on a branch with an open pull request: pushes the new commits (never forced), reports it; --body replaces its description
+action-platform branches push [files…] -m "fix(deps): relock" [--pr] [--body text]  # commit the named files, audit, push; through the platform when logged in (a `push` job), --local with this machine's git credentials
+action-platform pull-requests merge 42 [--app id|name] [--merge|--yes] # on the hosted platform: the gates and the method; --merge merges; --yes checks and merges in one call when every gate passes
 ```
 
 `push`, `issue` and `merge` take `--session <id>` (or `AP_SESSION_ID`): the call joins that [agent session](concept_agent_sessions.md)'s timeline.
