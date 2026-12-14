@@ -8,6 +8,7 @@ from app.core.db.models import Base
 MODELS = (
     "governance.models",
     "context.models",
+    "agents.models",
     "hub.models",
     "services.models",
     "services.models.secrets",

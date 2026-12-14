@@ -34,7 +34,7 @@ LOCK_KEY = 7_788_001
 WEB_MANAGED_TABLE = "user"
 POOLER_PORT = 6432
 POOLER_HOSTS = ("pgbouncer", "pooler")
-MODULE_SCHEMAS = ("governance", "context", "hub", "services")
+MODULE_SCHEMAS = ("governance", "context", "hub", "services", "agents")
 log = logging.getLogger("action_platform.db")
 
 Sessions = Callable[[], AbstractContextManager[Session]]
