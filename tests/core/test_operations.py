@@ -303,3 +303,32 @@ def test_invitations_and_team_members_keep_their_old_names():
         "teams_remove",
         "remove_team_member",
     )
+
+
+def test_the_prompt_operations_read_and_keep_their_fix_names():
+    for resource, old in (
+        ("releases", "readiness_fix_prompt"),
+        ("deployments", "deploy_fix_prompt"),
+        ("pipelines", "ci_fix_prompt"),
+        ("branches", "gitflow_fix_prompt"),
+        ("security", "security_fix_prompt"),
+    ):
+        op = operation(resource, "prompt")
+
+        assert not op.mutating
+        assert op.legacy_mcp == (old, f"{resource}_fix")
+        assert f"{resource}_fix" not in OPERATIONS
+
+
+def test_fix_is_only_the_operation_that_changes_code():
+    assert operation("pull_requests", "fix").mutating
+    assert operation("pull_requests", "fix").legacy_mcp == ("fix_with_ai",)
+    assert [op.tool for op in OPERATIONS.values() if op.verb == "fix"] == [
+        "pull_requests_fix"
+    ]
+
+
+def test_a_preview_that_only_reads_is_a_read():
+    assert not operation("projects", "preview").mutating
+    assert not operation("organizations", "preview").mutating
+    assert not operation("pull_requests", "propose").mutating
