@@ -1,4 +1,4 @@
-"""`action-platform pr` command."""
+"""`action-platform pull-requests open` command."""
 
 from __future__ import annotations
 

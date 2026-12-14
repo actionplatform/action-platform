@@ -1,4 +1,4 @@
-"""`action-platform issue` command: open an issue on the app's code host through the hosted platform."""
+"""`action-platform branches issue` command: open an issue on the app's code host through the hosted platform."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def run(
     ),
     session: str | None = SESSION_ID,
 ) -> None:
-    """Open an issue on the app's GitHub or GitLab repository; its number is the code `action-platform branch` takes."""
+    """Open an issue on the app's GitHub or GitLab repository; its number is the code `action-platform branches start` takes."""
     remote, _, row = _remote_app(app)
     issue = remote.create_issue(
         row.registry_id, title, body, label, **in_session(session)

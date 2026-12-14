@@ -30,13 +30,14 @@ def verbs(group) -> set[str]:
 @pytest.mark.parametrize("resource", RESOURCES)
 def test_a_resource_group_offers_only_declared_verbs(resource):
     groups = {g.name: g for g in app.registered_groups}
+    name = resource.replace("_", "-")
 
-    if resource not in groups:
+    if name not in groups:
         pytest.skip(f"{resource} is not migrated yet")
 
-    kept = {verb for (group, verb) in LEGACY if group == resource}
+    kept = {verb for (group, verb) in LEGACY if group == name}
 
-    assert verbs(groups[resource]) <= set(SPEC[resource]) | kept
+    assert verbs(groups[name]) <= set(SPEC[resource]) | kept
 
 
 @pytest.mark.parametrize(
