@@ -9,6 +9,8 @@ class ServiceError(ActionPlatformError):
     status = 400
     code: str | None = None
     next_step: str | None = None
+    hint: str | None = None
+    retryable: bool | None = None
 
 
 class Invalid(ServiceError):
@@ -88,3 +90,21 @@ class Refused(ServiceError):
         super().__init__(detail)
         self.status = status
         self.detail = detail
+
+
+class CloneTimeout(ServiceError):
+    """A repository the platform could not clone in time."""
+
+    status = 504
+    code = "clone_timeout"
+    retryable = True
+    hint = "the repository is too large or the code host is slow; retry later, or register a smaller repository"
+
+
+class CloneFailed(ServiceError):
+    """A clone that failed for a reason the platform did not expect."""
+
+    status = 502
+    code = "clone_failed"
+    retryable = True
+    hint = "retry; if it keeps failing, report it with the repository url"

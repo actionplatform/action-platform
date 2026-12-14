@@ -181,6 +181,8 @@ def build(
                 "code": exc.code,
                 "detail": str(exc),
                 **({"next_step": exc.next_step} if exc.next_step else {}),
+                **({"reason": str(exc), "hint": exc.hint} if exc.hint else {}),
+                **({"retryable": exc.retryable} if exc.retryable is not None else {}),
             }
             if exc.code
             else str(exc)
