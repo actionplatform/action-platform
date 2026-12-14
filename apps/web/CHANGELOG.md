@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.87.1 — 2026-12-14
+
+### Features
+- **web:** live-update the Sessions tab from the event stream (#2140) (#2146)
+
 ## v0.87.0 — 2026-12-14
 
 ### Features
