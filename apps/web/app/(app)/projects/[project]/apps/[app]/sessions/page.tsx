@@ -1,6 +1,6 @@
 import { ApiOffline } from "@/components/api-offline";
 import { v1 } from "@/lib/v1";
-import { SessionDetail, SessionsPanel } from "@/features/agents";
+import { LiveSessions, SessionDetail, SessionsPanel } from "@/features/agents";
 import { loadApp } from "@/features/projects/load";
 
 function one(raw: string | string[] | undefined): string {
@@ -27,6 +27,7 @@ export default async function AppSessionsPage({ params, searchParams }: { params
 
     return (
       <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <LiveSessions appId={view.appId} />
         <SessionsPanel sessions={sessions.items} base={base} selected={session?.id ?? null} />
         {session && events && proposals && <SessionDetail projectId={view.projectId} session={session} events={events.items} proposals={proposals} />}
       </div>
