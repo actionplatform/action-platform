@@ -1806,6 +1806,13 @@ CONCERNS = {
     "freezes": {"list_freezes", "deployments_freezes"},
     "hub": {"hub_search", "hub_publish", "hub_install"},
     "feedback": {"feedback_send"},
+    "agents": {
+        "agent_sessions_list",
+        "agent_sessions_get",
+        "agent_sessions_create",
+        "agent_sessions_update",
+        "agent_sessions_close",
+    },
     "notes": {
         "context_list",
         "context_search",

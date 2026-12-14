@@ -10,6 +10,7 @@ from action_platform.cli import alias
 from action_platform.cli.commands import (
     access as access_cmd,
     admin as admin_cmd,
+    agents as agents_cmd,
     alerts as alerts_cmd,
     app as app_cmd,
     branch as branch_cmd,
@@ -63,6 +64,7 @@ ORDER = [
     "app",
     "projects",
     "context",
+    "agent-sessions",
     "issue",
     "branch",
     "push",
@@ -138,6 +140,7 @@ app.add_typer(secrets_cmd.app, name="secrets", rich_help_panel=PROJECT)
 app.add_typer(app_cmd.app, name="app", rich_help_panel=PROJECT)
 app.add_typer(projects_cmd.app, name="projects", rich_help_panel=PROJECT)
 app.add_typer(notes_cmd.app, name="context", rich_help_panel=PROJECT)
+app.add_typer(agents_cmd.app, name="agent-sessions", rich_help_panel=PROJECT)
 
 app.command("issue", rich_help_panel=GITFLOW)(issue_cmd.run)
 app.command("branch", rich_help_panel=GITFLOW)(branch_cmd.run)
