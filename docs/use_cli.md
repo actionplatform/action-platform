@@ -89,6 +89,9 @@ action-platform context search <text> [--app | --project] [--tag t] [--json]    
 action-platform context get <entry> [--app | --project] [--json]                      # one note with its Markdown body
 action-platform context add --title T [--body md | --file note.md] [--tag t ...] [--app | --project]   # needs app.configure (developer or higher); a body is at most 8 KB
 action-platform context edit <entry> [--title T] [--body md | --file note.md] [--tag t ...]           # what is not given stays; --tag replaces every tag
+action-platform context proposals [--app] [--json]                               # entries agent sessions proposed; none is in the context until saved
+action-platform context save <entry> [--title T] [--body md | --file note.md] [--tag t ...] [--app]   # save a proposal into the context, with edits; needs app.configure
+action-platform context discard <entry> [--app]                                  # drop a proposal
 action-platform context remove <entry> [--yes] [--app | --project]                    # a dry run without --yes; needs the maintainer role or higher
 action-platform agent-sessions list [--app id|name] [--status open|closed|running|waiting|done|cancelled|failed] [--actor me|id] [--json]   # the app's agent sessions, newest first
 action-platform agent-sessions get <session> [--app] [--json]                                # one session, with its summary once closed

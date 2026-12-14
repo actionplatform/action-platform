@@ -13,6 +13,7 @@
 - **organization role**: `owner`, `admin` or `member`. A member reaches only the projects of their teams.
 - **profile**: One platform and token a server can act on; with several, every tool takes `profile`.
 - **project**: A group of apps owned by a team.
+- **proposed context entry**: A context entry an agent session left with its closing summary. It is not in the app's context until a person saves it with `context_save`, edited or not, or drops it with `context_discard`.
 - **readiness**: Whether a release can reach a deploy scope: configuration, manifests, credentials, permissions and the state of the destination. Nothing is built.
 - **release**: A tagged version of an app: `vX.Y.Z`, or `vX.Y.Z-rc.N` off the main branch. A deploy ships a release, never untagged code.
 - **secret**: A named value of an app applied to one or several deploy scopes, kept in the organization's default secret backend. The platform keeps its name, version and per-scope state (`pending`, `applied`, `failed`); no tool returns the value.
