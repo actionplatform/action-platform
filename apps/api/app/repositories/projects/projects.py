@@ -154,6 +154,18 @@ class ProjectsReads(TeamsReads):
 
         return query
 
+    def sources_of(self, registry_ids: list[str]) -> dict[str, tuple[str, str]]:
+        """registry id → (clone URL, default branch) as stored for each app."""
+        if not registry_ids:
+            return {}
+
+        return {
+            r.id: (r.url, r.default_branch)
+            for r in self.db.scalars(
+                select(RegistryEntry).where(RegistryEntry.id.in_(registry_ids))
+            )
+        }
+
     def apps_by_project(
         self, project_ids: list[str], app_id: str | None = None
     ) -> dict[str, list[App]]:

@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 
+from action_platform.core.security.redact import without_credentials
 from app.core.db.models import App, Project, Team
 from app.repositories.pagination import paginate
 from app.repositories.projects import (
@@ -43,14 +44,17 @@ class ProjectView:
         team = self.directory.team(org.id, project.team_id) if project.team_id else None
         apps = self.directory.apps_by_project([project.id], caller.app_id)
 
+        listed = apps.get(project.id, [])
+
         return self._row(
             caller,
             None,
             project,
             team,
-            apps.get(project.id, []),
+            listed,
             project.id in self.queue.projects_being_destroyed([org.id]),
             self.queue.apps_being_destroyed([org.id]),
+            sources=self.directory.sources_of([a.registry_id for a in listed]),
         )
 
     def across(
@@ -99,6 +103,9 @@ class ProjectView:
         tearing = self.queue.projects_being_destroyed(ids)
         tearing_apps = self.queue.apps_being_destroyed(ids)
         ci = self._kinds(kinds, found.items, apps)
+        sources = self.directory.sources_of(
+            [a.registry_id for listed in apps.values() for a in listed]
+        )
 
         return found.map(
             lambda p: self._row(
@@ -110,6 +117,7 @@ class ProjectView:
                 p.id in tearing,
                 tearing_apps,
                 ci,
+                sources,
             )
         )
 
@@ -146,6 +154,7 @@ class ProjectView:
         tearing_down: bool,
         tearing_apps: set[str],
         ci: dict[str, str] | None = None,
+        sources: dict[str, tuple[str, str]] | None = None,
     ) -> schemas.ProjectRow:
         moments = [project.created_at] + [
             m for a in apps for m in (a.created_at, a.last_synced_at) if m
@@ -168,6 +177,8 @@ class ProjectView:
                     tearing_down=a.id in tearing_apps,
                     archived_at=a.archived_at,
                     ci=(ci or {}).get(a.id),
+                    url=ProjectView._url(sources, a),
+                    default_branch=ProjectView._branch(sources, a),
                 )
                 for a in apps
             ],
@@ -178,3 +189,13 @@ class ProjectView:
             role=caller.project_role(project),
             permissions=caller.project_permissions(project) or {},
         )
+
+    @staticmethod
+    def _url(sources: dict[str, tuple[str, str]] | None, app: App) -> str | None:
+        url = (sources or {}).get(app.registry_id, ("", ""))[0]
+
+        return without_credentials(url) if url else None
+
+    @staticmethod
+    def _branch(sources: dict[str, tuple[str, str]] | None, app: App) -> str | None:
+        return (sources or {}).get(app.registry_id, ("", ""))[1] or None
