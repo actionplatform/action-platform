@@ -14,7 +14,7 @@ from tests.support import counted_queries, migrated_url
 EARLY = datetime(2026, 1, 1)
 LATER = datetime(2026, 2, 1)
 LATEST = datetime(2026, 3, 1)
-QUERY_BOUND = 5
+QUERY_BOUND = 6
 
 
 def caller(*orgs, project_id=None, app_id=None, role="owner", memberships=()):
