@@ -88,6 +88,26 @@ class LoginTest(LoginCase):
         self.assertEqual(self.calls[-1], ("POST", "https://p.example/api/auth/tokens"))
         self.assertEqual(len(self.calls), 6)
 
+    def test_opens_the_plain_device_page_without_the_code(self):
+        complete = {
+            **DEVICE_CODE,
+            "verification_uri_complete": "/device?user_code=ABCD-EFGH",
+        }
+        replies = iter(
+            [
+                complete,
+                {"access_token": "session-token", "token_type": "Bearer"},
+                {"token": "jwt-token", "scope": ["read"]},
+            ]
+        )
+        self.patch(client, "_request", lambda *a, **k: next(replies))
+        shown: list[str] = []
+
+        client.login("https://p.example", echo=shown.append, scope="read")
+
+        self.assertEqual(self.opened, ["https://p.example/device"])
+        self.assertFalse(any("user_code=" in line for line in shown))
+
     def test_scope_is_validated_before_anything_is_sent(self):
         self.answers()
 

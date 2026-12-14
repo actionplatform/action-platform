@@ -293,11 +293,7 @@ def login(
     device_code = start["device_code"]
     interval = int(start.get("interval", 5))
     expires = time.monotonic() + int(start.get("expires_in", 600))
-    verify = (
-        start.get("verification_uri_complete")
-        or start.get("verification_uri")
-        or f"{server}/device"
-    )
+    verify = start.get("verification_uri") or f"{server}/device"
 
     if not verify.startswith("http"):
         verify = f"{server}{verify}"
