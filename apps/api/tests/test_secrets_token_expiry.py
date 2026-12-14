@@ -42,10 +42,11 @@ class TokenExpiryTest(SecretsCase):
         with self.app.state.db.session() as s:
             s.get(RuntimeToken, token_id).expires_at = datetime(2020, 1, 1)
 
-    def test_a_token_without_expiry_never_expires(self):
+    def test_a_token_without_expiry_lives_ninety_days(self):
         issued = self.issue().json()
+        left = _at(issued["expires_at"]) - _now()
 
-        self.assertIsNone(issued["expires_at"])
+        self.assertTrue(timedelta(days=89, hours=23) < left <= timedelta(days=90))
         self.assertEqual(self.read(issued["token"]).status_code, 200)
 
     def test_expires_in_days_sets_the_expiry_shown_in_the_list(self):
@@ -106,13 +107,22 @@ class SecretPolicyTest(SecretsCase):
         self.assertTrue(timedelta(days=29, hours=23) < left <= timedelta(days=30))
         self.assertEqual(shorter.status_code, 201, shorter.text)
 
-    def test_lifting_the_cap_lets_tokens_live_until_revoked(self):
+    def test_lifting_the_cap_brings_back_the_ninety_day_default(self):
         self.put(30)
         self.put(None)
 
         issued = self.client.post(TOKENS, json={"scope": "dev"}, headers=self.h())
+        left = _at(issued.json()["expires_at"]) - _now()
 
-        self.assertIsNone(issued.json()["expires_at"])
+        self.assertTrue(timedelta(days=89, hours=23) < left <= timedelta(days=90))
+
+    def test_a_cap_past_ninety_days_applies_to_a_token_without_expiry(self):
+        self.put(365)
+
+        issued = self.client.post(TOKENS, json={"scope": "dev"}, headers=self.h())
+        left = _at(issued.json()["expires_at"]) - _now()
+
+        self.assertTrue(timedelta(days=364, hours=23) < left <= timedelta(days=365))
 
     def test_only_organization_managers_read_or_change_it(self):
         self.as_role("developer")

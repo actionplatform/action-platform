@@ -2052,7 +2052,6 @@ CONCERNS = {
         "secrets_log",
         "secrets_connections",
         "secrets_tokens",
-        "secrets_issue",
         "secrets_revoke",
         "secrets_policy",
         "secrets_cap",

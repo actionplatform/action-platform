@@ -51,7 +51,7 @@ class DeployTokens:
             token[:SHOWN],
             digest_of(token),
             None,
-            SecretPolicies(db).expiry(organization_id, None),
+            SecretPolicies(db).expiry(organization_id, None, default=None),
             "",
             issued_on_deploy=True,
         )

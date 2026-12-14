@@ -8,7 +8,7 @@ MAX_DAYS = 3650
 
 
 class RuntimeTokenRequest(BaseModel):
-    """A token that reads the app's secrets in `scope`, and only there; with `expires_in_days` it stops working that many days from now; with `allowed_cidrs` it is read only from those networks."""
+    """A token that reads the app's secrets in `scope`, and only there; it stops working `expires_in_days` from now, or at the organization's maximum, or after 90 days when neither is set; with `allowed_cidrs` it is read only from those networks."""
 
     scope: str = Field(min_length=1, max_length=255)
     name: str = Field(default="", max_length=255)

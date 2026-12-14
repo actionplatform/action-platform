@@ -71,16 +71,16 @@ def issue(
         "--expires-in-days",
         min=1,
         max=3650,
-        help="Stop working after this many days; never, or the organization's maximum, when left out",
+        help="Stop working after this many days; the organization's maximum, or 90 days, when left out",
     ),
     allow: list[str] | None = typer.Option(
         None,
         "--allow",
-        help="A network (CIDR or address) the token may be read from; repeat for several, anywhere when left out",
+        help="A network (CIDR or address) the token may be read from; repeat for several. Recommended: without it the token is read from anywhere",
     ),
     app_: str | None = deploy_cmd.APP,
 ) -> None:
-    """Issue a read-only runtime token for one scope (needs secrets.token). The token is printed once: store it in the application's environment."""
+    """Issue a read-only runtime token for one scope (needs secrets.token); it always expires, and limiting it with --allow is recommended. The token is printed once: store it in the application's environment, never in a file, a commit or a chat."""
     remote, project_id, app_id = _app(app_)
     issued = remote.issue_runtime_token(
         project_id, app_id, scope, name, expires_in_days, allow or []
