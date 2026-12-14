@@ -25,6 +25,7 @@ from app.core.db import Database
 from app.core.db.counters import DatabaseCounters
 from app.core.errors import ServiceError
 from app.core.shared.mail import Mailer, mailer_from_env
+from app.modules.events import watch_changes
 from app.services.auth.errors import AuthError
 from app.services.auth.google import GoogleConfig
 from app.services.auth.service import AuthService
@@ -70,6 +71,7 @@ def build(
         )
 
     app.state.db = Database(url, settings.database)
+    watch_changes()
 
     if settings.database.auto_migrate:
         app.state.db.migrate()

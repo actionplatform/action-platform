@@ -246,14 +246,19 @@ class JobStore:
         ]
 
     def close_deployments(self, job_id: str, error: str, moment: datetime) -> None:
-        self.db.execute(
-            update(Deployment)
-            .where(
+        rows = self.db.scalars(
+            select(Deployment).where(
                 Deployment.job_id == job_id,
                 Deployment.status.in_(("queued", "running")),
             )
-            .values(status="failure", error=error[:4000], finished_at=moment)
         )
+
+        for row in rows:
+            row.status = "failure"
+            row.error = error[:4000]
+            row.finished_at = moment
+
+        self.db.flush()
 
     def link_run(self, job_id: str, target: str, url: str) -> None:
         """The job's running deployment of `target` links to the run it dispatched."""
