@@ -1,0 +1,30 @@
+"""Agent sessions: the coding agents people run on their own machines, registered on an app."""
+
+from __future__ import annotations
+
+from action_platform.remote.schemas.base import Open, UtcDateTime
+
+
+class AgentSession(Open):
+    """`status` is `running` or `waiting` while open, `done`, `cancelled` or `failed` once closed."""
+
+    id: str
+    project_id: str
+    app_id: str
+    actor_id: str | None = None
+    actor_name: str | None = None
+    provider: str
+    model: str | None = None
+    issue: str | None = None
+    branch: str | None = None
+    title: str
+    status: str
+    summary: str | None = None
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
+    closed_at: UtcDateTime | None = None
+
+
+class AgentSessions(Open):
+    items: list[AgentSession]
+    can_write: bool

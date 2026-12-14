@@ -232,6 +232,13 @@ SPEC: dict[str, dict[str, str]] = {
         "edit": WRITES,
         "remove": WRITES,
     },
+    "agent_sessions": {
+        "list": READS,
+        "get": READS,
+        "create": WRITES,
+        "update": WRITES,
+        "close": WRITES,
+    },
     "templates": {
         "list": READS,
         "prompt": READS,

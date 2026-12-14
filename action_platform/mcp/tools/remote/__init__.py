@@ -7,6 +7,7 @@ from typing import Any
 from action_platform.mcp.tools.remote import (
     access,
     adoption,
+    agents,
     ai_fix,
     approvals,
     apps,
@@ -38,6 +39,7 @@ MODULES = (
     directory,
     context,
     notes,
+    agents,
     apps,
     flow,
     configuration,

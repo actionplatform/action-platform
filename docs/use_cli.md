@@ -90,6 +90,11 @@ action-platform context get <entry> [--app | --project] [--json]                
 action-platform context add --title T [--body md | --file note.md] [--tag t ...] [--app | --project]   # needs app.configure (developer or higher); a body is at most 8 KB
 action-platform context edit <entry> [--title T] [--body md | --file note.md] [--tag t ...]           # what is not given stays; --tag replaces every tag
 action-platform context remove <entry> [--yes] [--app | --project]                    # a dry run without --yes; needs the maintainer role or higher
+action-platform agent-sessions list [--app id|name] [--status open|closed|running|waiting|done|cancelled|failed] [--actor me|id] [--json]   # the app's agent sessions, newest first
+action-platform agent-sessions get <session> [--app] [--json]                                # one session, with its summary once closed
+action-platform agent-sessions create --provider claude-code --title T [--model m] [--issue n] [--branch b] [--app]   # opens a running session as you; needs app.flow
+action-platform agent-sessions update <session> [--status running|waiting] [--title T] [--issue n] [--branch b] [--app]
+action-platform agent-sessions close <session> [--status done|cancelled|failed] [--summary md | --file s.md] [--app]   # only its person or a maintainer
 ```
 
 `init` renders a cookiecutter from the matrix, applies the cloud overlay, then by default creates the remote repository through `[source_host]` and pushes the first commit.

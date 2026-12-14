@@ -1,5 +1,6 @@
 # Glossary
 
+- **agent session**: One coding agent's run on one app, opened by the person driving it with `agent_sessions_create` and closed with `agent_sessions_close` (`done`, `cancelled` or `failed`). It is `running` or `waiting` while open. Pass its id as `session_id` so the team sees what the agent did.
 - **app**: One git repository the platform manages.
 - **approval**: A request the policy holds until the people it resolves to decide it. A tool answers `waiting for approval: <id>`.
 - **candidate**: A release `-rc.N` cut from a branch other than `main` or `master`. It stops at `low` criticality.

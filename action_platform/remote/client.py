@@ -28,6 +28,7 @@ from action_platform.remote.credentials import Credentials, load, save
 from action_platform.remote.resources import (
     AccessAPI,
     AdoptionAPI,
+    AgentSessionsAPI,
     AiAPI,
     AiFixAPI,
     ApprovalsAPI,
@@ -196,6 +197,7 @@ class Remote(
     ApprovalsAPI,
     FreezesAPI,
     ContextAPI,
+    AgentSessionsAPI,
     HubAPI,
     SecretsAPI,
 ):

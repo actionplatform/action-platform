@@ -13,6 +13,7 @@ from action_platform.remote.schemas.adoption import (
     ProjectInstallPlan,
     ProjectInstallPlanApp,
 )
+from action_platform.remote.schemas.agents import AgentSession, AgentSessions
 from action_platform.remote.schemas.ai import (
     AiDropped,
     AiTaskJob,
@@ -383,6 +384,8 @@ __all__ = [
     "LogLine",
     "JobLogs",
     "Version",
+    "AgentSession",
+    "AgentSessions",
     "ContextEntries",
     "ContextEntry",
     "HubDownload",

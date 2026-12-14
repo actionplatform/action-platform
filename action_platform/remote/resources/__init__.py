@@ -2,6 +2,7 @@
 
 from action_platform.remote.resources.access import AccessAPI
 from action_platform.remote.resources.adoption import AdoptionAPI
+from action_platform.remote.resources.agents import AgentSessionsAPI
 from action_platform.remote.resources.ai import AiAPI
 from action_platform.remote.resources.ai_fix import AiFixAPI
 from action_platform.remote.resources.approvals import ApprovalsAPI
@@ -31,6 +32,7 @@ from action_platform.remote.resources.security import SecurityAPI
 __all__ = [
     "AccessAPI",
     "AdoptionAPI",
+    "AgentSessionsAPI",
     "AiAPI",
     "AiFixAPI",
     "ApprovalsAPI",

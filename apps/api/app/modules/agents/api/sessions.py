@@ -1,0 +1,155 @@
+"""Agent sessions: a coding agent's run on one app, registered by the person who drives it.
+
+Whoever reads the app reads its sessions; opening, changing and closing one takes `app.flow` (developer or higher, a write token). Only the person who opened a session, or a maintainer or higher, changes or closes it."""
+
+from fastapi import APIRouter, HTTPException, Query
+
+from action_platform.core.access import can
+from app.api.dependencies import (
+    CallerDep,
+    OrgDep,
+    ProjectDirectoryDep,
+    app_of,
+    project_of,
+)
+from app.core.shared.people import label
+from app.modules.agents.api.dependencies import SessionsDep
+from app.modules.agents.schemas import (
+    SessionChange,
+    SessionClose,
+    SessionRequest,
+    Sessions,
+    SessionView,
+)
+from app.modules.agents.services import SessionsService, Target
+from app.services.access.caller import Caller
+
+router = APIRouter(prefix="/api/v1", tags=["management"])
+
+BASE = "/projects/{project_id}/apps/{app_id}/agent-sessions"
+WRITE = "app.flow"
+MANAGE = "project.manage"
+
+
+def _require(check: tuple[bool, str]) -> None:
+    ok, why = check
+
+    if not ok:
+        raise HTTPException(403, why)
+
+
+def _may_change(caller: Caller, project, actor_id: str | None) -> tuple[bool, str]:
+    ok, why = caller.may(project, WRITE)
+
+    if not ok or actor_id == caller.user.id:
+        return ok, why
+
+    if can(caller.project_role(project), MANAGE):
+        return True, ""
+
+    return False, "only the person who opened the session, or a maintainer, changes it"
+
+
+@router.get(BASE)
+def list_agent_sessions(
+    project_id: str,
+    app_id: str,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    service: SessionsDep,
+    status: str | None = Query(default=None, max_length=16),
+    actor: str | None = Query(default=None, max_length=36),
+    limit: int = 50,
+) -> Sessions:
+    """The app's agent sessions, newest first: `status` is one status, `open` or `closed`; `actor` a person's id, or `me`."""
+    project = project_of(writes, caller, org, project_id)
+    app = app_of(writes, caller, project, app_id)
+    actor_id = caller.user.id if actor == "me" else actor
+    rows = service.find(app.id, status, actor_id, limit)
+
+    return Sessions(
+        items=[SessionView(**SessionsService.view(r)) for r in rows],
+        can_write=caller.may(project, WRITE)[0],
+    )
+
+
+@router.post(BASE, status_code=201)
+def create_agent_session(
+    project_id: str,
+    app_id: str,
+    body: SessionRequest,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    service: SessionsDep,
+) -> SessionView:
+    """Open a session for the token's person; it starts `running`."""
+    project = project_of(writes, caller, org, project_id, WRITE)
+    app = app_of(writes, caller, project, app_id)
+    row = service.create(
+        Target(org.id, project.id, app.id),
+        body.model_dump(),
+        caller.user.id,
+        label(caller.user),
+    )
+
+    return SessionView(**SessionsService.view(row))
+
+
+@router.get(BASE + "/{session_id}")
+def get_agent_session(
+    project_id: str,
+    app_id: str,
+    session_id: str,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    service: SessionsDep,
+) -> SessionView:
+    project = project_of(writes, caller, org, project_id)
+    app = app_of(writes, caller, project, app_id)
+
+    return SessionView(**SessionsService.view(service.get(app.id, session_id)))
+
+
+@router.patch(BASE + "/{session_id}")
+def update_agent_session(
+    project_id: str,
+    app_id: str,
+    session_id: str,
+    body: SessionChange,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    service: SessionsDep,
+) -> SessionView:
+    """Change an open session: `running` or `waiting`, its title, branch or issue; 409 once closed."""
+    project = project_of(writes, caller, org, project_id)
+    app = app_of(writes, caller, project, app_id)
+    row = service.get(app.id, session_id)
+    _require(_may_change(caller, project, row.actor_id))
+    row = service.update(row, body.model_dump(exclude_unset=True, exclude_none=True))
+
+    return SessionView(**SessionsService.view(row))
+
+
+@router.post(BASE + "/{session_id}/close")
+def close_agent_session(
+    project_id: str,
+    app_id: str,
+    session_id: str,
+    body: SessionClose,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    service: SessionsDep,
+) -> SessionView:
+    """Close a session as `done`, `cancelled` or `failed`, with an optional Markdown `summary`; 409 when it is already closed."""
+    project = project_of(writes, caller, org, project_id)
+    app = app_of(writes, caller, project, app_id)
+    row = service.get(app.id, session_id)
+    _require(_may_change(caller, project, row.actor_id))
+    row = service.close(row, body.status, body.summary)
+
+    return SessionView(**SessionsService.view(row))
