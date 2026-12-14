@@ -228,9 +228,9 @@ SPEC: dict[str, dict[str, str]] = {
         "list": READS,
         "get": READS,
         "search": READS,
-        "add": WRITES,
-        "edit": WRITES,
-        "remove": WRITES,
+        "create": WRITES,
+        "update": WRITES,
+        "delete": WRITES,
         "proposals": READS,
         "save": WRITES,
         "discard": WRITES,
@@ -291,6 +291,9 @@ NESTED: dict[str, dict[str, dict[str, str]]] = {
 }
 
 LEGACY_CLI: dict[str, tuple[str, ...]] = {
+    "context_create": ("context add",),
+    "context_update": ("context edit",),
+    "context_delete": ("context remove",),
     "branches_issue": ("issue",),
     "branches_start": ("branch",),
     "branches_push": ("push",),
@@ -324,6 +327,9 @@ LEGACY_CLI_GROUPS: dict[str, str] = {
 }
 
 LEGACY_MCP: dict[str, tuple[str, ...]] = {
+    "context_create": ("context_add",),
+    "context_update": ("context_edit",),
+    "context_delete": ("context_remove",),
     "metrics_delivery": ("insights",),
     "scopes_list": ("list_scopes",),
     "scopes_create": ("create_scope",),

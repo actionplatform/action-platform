@@ -8,9 +8,11 @@ import typer
 from rich.console import Console
 from rich.markup import escape
 
+from action_platform.cli import alias
 from action_platform.cli.apply import DRY_RUN, confirmed
 from action_platform.cli.commands import deploy as deploy_cmd
 from action_platform.core.exception import ActionPlatformError
+from action_platform.core.operations import OPERATIONS
 from action_platform.remote.client import Remote
 from action_platform.remote.schemas import ContextEntries, ContextEntry
 
@@ -152,7 +154,7 @@ def get(
     typer.echo(found.body)
 
 
-def add(
+def create(
     title: str = typer.Option(..., "--title", help="Up to 200 characters"),
     body: str | None = BODY,
     file: Path | None = FILE,
@@ -172,7 +174,7 @@ def add(
     _line(made)
 
 
-def edit(
+def update(
     entry: str = ENTRY,
     title: str | None = typer.Option(None, "--title", help="New title"),
     body: str | None = BODY,
@@ -199,7 +201,7 @@ def edit(
     _line(remote.update_context_entry(project_id, entry, payload, app_id, org))
 
 
-def remove(
+def delete(
     entry: str = ENTRY,
     yes: bool = deploy_cmd.YES,
     app_: str | None = APP,
@@ -275,9 +277,20 @@ def discard(
 app.command("list")(listing)
 app.command("get")(get)
 app.command("search")(search)
-app.command("add")(add)
-app.command("edit")(edit)
-app.command("remove")(remove)
+app.command("create")(create)
+app.command("update")(update)
+app.command("delete")(delete)
 app.command("proposals")(proposals)
 app.command("save")(save)
 app.command("discard")(discard)
+
+for tool, target in (
+    ("context_create", create),
+    ("context_update", update),
+    ("context_delete", delete),
+):
+    for old in OPERATIONS[tool].legacy_cli:
+        name = old.split()[-1]
+        app.command(name, hidden=True)(
+            alias.command(old, OPERATIONS[tool].command, target)
+        )
