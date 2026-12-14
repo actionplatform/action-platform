@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.110.0 — 2026-12-14
+
+### Features
+- organization event stream (SSE) (#2133)
+
 ## v0.109.0 — 2026-12-14
 
 ### Features
