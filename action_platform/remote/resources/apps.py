@@ -131,10 +131,14 @@ class AppsAPI(JobsAPI):
             or {},
         )
 
-    def sync_app(self, id: str, wait: float = JOB_WAIT_SECONDS) -> AppEntry | JobQueued:
-        """The sync runs as a job on the platform's worker, followed until it ends or `wait` seconds pass."""
+    def sync_app(
+        self, id: str, wait: float = JOB_WAIT_SECONDS, reset: bool = False
+    ) -> AppEntry | JobQueued:
+        """The sync runs as a job on the platform's worker, followed until it ends or `wait` seconds pass; `reset` drops the pending edits and reads platform.toml again from the repository."""
+        body = {"reset": True} if reset else {}
+
         return self._followed(
-            self._queue(f"projects/-/apps/{id}/sync", {}), AppEntry, wait
+            self._queue(f"projects/-/apps/{id}/sync", body), AppEntry, wait
         )
 
     def app(self, id: str) -> AppDetail:

@@ -655,6 +655,27 @@ class RemoteClientTest(TempCase):
             calls, [("POST", "projects/-/apps/a1/sync"), ("GET", "jobs/j1")]
         )
 
+    def test_a_reset_sync_sends_reset_in_the_body(self):
+        self.followed(
+            {
+                "status": "done",
+                "result": {"id": "a1", "name": "demo", "url": "u", "path": "/w/a1"},
+            }
+        )
+        sent: list = []
+        original = client._request
+
+        def spy(method, url, body=None, *args, **kwargs):
+            sent.append(body)
+
+            return original(method, url, body, *args, **kwargs)
+
+        self.patch(client, "_request", spy)
+
+        client.Remote("https://p.example", "tok").sync_app("a1", reset=True)
+
+        self.assertEqual(sent[0], {"reset": True})
+
     def test_calls_v1_with_bearer(self):
         remote = client.Remote("https://p.example", "tok")
 

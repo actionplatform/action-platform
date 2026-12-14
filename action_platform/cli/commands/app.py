@@ -107,6 +107,26 @@ def info(
     typer.echo(found.model_dump_json(indent=2, exclude_none=True))
 
 
+@app.command("sync")
+def sync(
+    id: str | None = typer.Argument(None, help=f"{APP_HELP}; default: this checkout"),
+    reset: bool = typer.Option(
+        False,
+        "--reset",
+        help="Drop the pending edits and read platform.toml again from the repository, deploy targets included",
+    ),
+) -> None:
+    """Bring the platform's clone up to date with the repository."""
+    remote = Remote.from_credentials()
+    target = (
+        app_in_project(remote, id, True, SHOWS)[1].registry_id
+        if id
+        else _current(remote)
+    )
+    answer = remote.sync_app(target, reset=reset)
+    typer.echo(answer.model_dump_json(indent=2, exclude_none=True))
+
+
 @app.command("remove")
 def remove(
     id: str = typer.Argument(..., help=APP_HELP),
