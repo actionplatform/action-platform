@@ -149,17 +149,11 @@ SPEC: dict[str, dict[str, str]] = {
     "teams": {
         "list": READS,
         "create": WRITES,
-        "add": WRITES,
-        "role": WRITES,
-        "remove": WRITES,
     },
     "members": {
         "list": READS,
         "role": WRITES,
         "remove": WRITES,
-        "invitations": READS,
-        "invite": WRITES,
-        "cancel": WRITES,
     },
     "apps": {
         "diagnose": READS,
@@ -273,6 +267,20 @@ SPEC: dict[str, dict[str, str]] = {
 }
 
 NESTED: dict[str, dict[str, dict[str, str]]] = {
+    "members": {
+        "invitations": {
+            "list": READS,
+            "create": WRITES,
+            "delete": WRITES,
+        },
+    },
+    "teams": {
+        "members": {
+            "add": WRITES,
+            "update": WRITES,
+            "remove": WRITES,
+        },
+    },
     "services": {
         "secrets": {
             "list": READS,
@@ -335,15 +343,15 @@ LEGACY_MCP: dict[str, tuple[str, ...]] = {
     "projects_hooks": ("install_hooks",),
     "teams_list": ("list_teams",),
     "teams_create": ("create_team",),
-    "teams_add": ("add_team_member",),
-    "teams_remove": ("remove_team_member",),
-    "teams_role": ("set_team_member_role",),
+    "teams_members_add": ("teams_add", "add_team_member"),
+    "teams_members_remove": ("teams_remove", "remove_team_member"),
+    "teams_members_update": ("teams_role", "set_team_member_role"),
     "members_list": ("list_members",),
     "members_role": ("set_member_role",),
     "members_remove": ("remove_member",),
-    "members_invitations": ("list_invitations",),
-    "members_invite": ("invite_member",),
-    "members_cancel": ("cancel_invitation",),
+    "members_invitations_list": ("members_invitations", "list_invitations"),
+    "members_invitations_create": ("members_invite", "invite_member"),
+    "members_invitations_delete": ("members_cancel", "cancel_invitation"),
     "apps_list": ("list_apps",),
     "apps_add": ("add_app",),
     "apps_remove": ("remove_app",),

@@ -252,3 +252,51 @@ def test_the_secrets_of_an_app_keep_their_old_names():
         "policy",
         "cap",
     }
+
+
+def test_invitations_are_a_nested_resource_of_members():
+    ops = {op.verb: op for op in of_resource("members_invitations")}
+
+    assert set(ops) == {"list", "create", "delete"}
+    assert ops["create"].command == "members invitations create"
+    assert ops["create"].tool == "members_invitations_create"
+    assert not ops["list"].mutating
+    assert ops["delete"].mutating
+    assert resource_of("members_invitations_list") == "members_invitations"
+    assert resource_of("members_role") == "members"
+
+
+def test_team_members_are_a_nested_resource_of_teams():
+    ops = {op.verb: op for op in of_resource("teams_members")}
+
+    assert set(ops) == {"add", "update", "remove"}
+    assert ops["update"].command == "teams members update"
+    assert all(op.mutating for op in ops.values())
+    assert {op.verb for op in of_resource("teams")} == {"list", "create"}
+
+
+def test_invitations_and_team_members_keep_their_old_names():
+    assert operation("invitations", "list", "members").legacy_mcp == (
+        "members_invitations",
+        "list_invitations",
+    )
+    assert operation("invitations", "create", "members").legacy_mcp == (
+        "members_invite",
+        "invite_member",
+    )
+    assert operation("invitations", "delete", "members").legacy_mcp == (
+        "members_cancel",
+        "cancel_invitation",
+    )
+    assert operation("members", "add", "teams").legacy_mcp == (
+        "teams_add",
+        "add_team_member",
+    )
+    assert operation("members", "update", "teams").legacy_mcp == (
+        "teams_role",
+        "set_team_member_role",
+    )
+    assert operation("members", "remove", "teams").legacy_mcp == (
+        "teams_remove",
+        "remove_team_member",
+    )
