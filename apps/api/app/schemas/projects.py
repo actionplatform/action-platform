@@ -74,6 +74,8 @@ class AppInProject(BaseModel):
     tearing_down: bool = False
     ci: str | None = None
     archived_at: UtcDateTime | None = None
+    url: str | None = None
+    default_branch: str | None = None
 
 
 class ProjectRow(BaseModel):
