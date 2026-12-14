@@ -1815,6 +1815,7 @@ CONCERNS = {
         "agent_sessions_events",
         "agent_sessions_record",
     },
+    "events": {"events_poll"},
     "notes": {
         "context_list",
         "context_search",
