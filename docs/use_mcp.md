@@ -272,7 +272,7 @@ The remote server decides every call as the account's role, narrowed by the toke
 <!-- permissions:start -->
 | Permission | Tools |
 |---|---|
-| `app.configure` | `apps_apply`, `apps_configure`, `apps_service`, `branches_protect`, `context_create`, `context_discard`, `context_update`, `context_delete`, `context_save` |
+| `app.configure` | `apps_apply`, `apps_configure`, `apps_service`, `branches_protect`, `context_create`, `context_delete`, `context_discard`, `context_save`, `context_update` |
 | `app.flow` | `agent_sessions_close`, `agent_sessions_create`, `agent_sessions_record`, `agent_sessions_update`, `branches_issue`, `pipelines_cancel`, `pipelines_retry`, `pipelines_run`, `pull_requests_fix`, `security_open` |
 | `app.release` | `apps_apply`, `apps_cloud`, `apps_configure`, `apps_service`, `branches_sync`, `deployments_migrate`, `pull_requests_merge`, `releases_notes`, `releases_recheck`, `set_app_ci` |
 | `app.sync` | `security_scan` |
