@@ -59,8 +59,8 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(
         mcp,
-        operation("branches", "fix"),
-        aliases=("gitflow_fix_prompt",),
+        operation("branches", "prompt"),
+        aliases=("gitflow_fix_prompt", "branches_fix"),
         annotations=READ_ONLY,
     )
     def gitflow_fix_prompt(id: AppId) -> str:

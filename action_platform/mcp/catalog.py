@@ -116,7 +116,7 @@ FLOWS: dict[str, list[str]] = {
     "understand a failing deploy": [
         "deployments_status",
         "deployments_logs",
-        "deployments_fix",
+        "deployments_prompt",
     ],
 }
 

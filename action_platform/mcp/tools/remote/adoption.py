@@ -121,7 +121,7 @@ def register(mcp: Any, remote: Remote) -> None:
         mcp,
         operation("projects", "preview"),
         aliases=("preview_install",),
-        annotations=REACHES_OUT,
+        annotations=READ_ONLY,
     )
     def preview_install(
         project: ProjectId,

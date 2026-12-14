@@ -108,8 +108,8 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(
         mcp,
-        operation("releases", "fix"),
-        aliases=("readiness_fix_prompt",),
+        operation("releases", "prompt"),
+        aliases=("readiness_fix_prompt", "releases_fix"),
         annotations=READ_ONLY,
     )
     def readiness_fix_prompt(
@@ -413,8 +413,8 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(
         mcp,
-        operation("deployments", "fix"),
-        aliases=("deploy_fix_prompt",),
+        operation("deployments", "prompt"),
+        aliases=("deploy_fix_prompt", "deployments_fix"),
         annotations=READ_ONLY,
     )
     def deploy_fix_prompt(
