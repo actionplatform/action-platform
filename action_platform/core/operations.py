@@ -1,8 +1,8 @@
-"""The public operations of the platform: each is `<resource> <verb>` in the CLI and `<resource>_<verb>` in the MCP, declared once here."""
+"""The public operations of the platform: each is `<resource> <verb>` in the CLI and `<resource>_<verb>` in the MCP, declared once here; a nested resource, such as a service of an app, is `<parent> <resource> <verb>` and `<parent>_<resource>_<verb>`."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 
 
@@ -53,14 +53,23 @@ class Operation:
     mutating: bool
     legacy_cli: tuple[str, ...] = ()
     legacy_mcp: tuple[str, ...] = ()
+    parent: str = ""
+
+    @property
+    def path(self) -> tuple[str, ...]:
+        return (self.parent, self.resource) if self.parent else (self.resource,)
+
+    @property
+    def key(self) -> str:
+        return "_".join(self.path)
 
     @property
     def tool(self) -> str:
-        return f"{self.resource}_{self.verb}"
+        return f"{self.key}_{self.verb}"
 
     @property
     def command(self) -> str:
-        return f"{self.resource} {self.verb}"
+        return " ".join((*self.path, self.verb))
 
 
 READS = "read"
@@ -256,6 +265,8 @@ SPEC: dict[str, dict[str, str]] = {
     "alerts": {"list": READS, "get": READS},
 }
 
+NESTED: dict[str, dict[str, dict[str, str]]] = {}
+
 LEGACY_CLI: dict[str, tuple[str, ...]] = {}
 
 LEGACY_MCP: dict[str, tuple[str, ...]] = {
@@ -368,29 +379,57 @@ LEGACY_MCP: dict[str, tuple[str, ...]] = {
     "templates_prompt": ("template_prompt",),
 }
 
-OPERATIONS: dict[str, Operation] = {
-    f"{resource}_{verb}": Operation(
-        resource=resource,
-        verb=verb,
-        mutating=kind == WRITES,
-        legacy_cli=LEGACY_CLI.get(f"{resource}_{verb}", ()),
-        legacy_mcp=LEGACY_MCP.get(f"{resource}_{verb}", ()),
-    )
-    for resource, verbs in SPEC.items()
-    for verb, kind in verbs.items()
-}
+
+def declare(
+    spec: dict[str, dict[str, str]],
+    nested: dict[str, dict[str, dict[str, str]]],
+    legacy_cli: dict[str, tuple[str, ...]],
+    legacy_mcp: dict[str, tuple[str, ...]],
+) -> dict[str, Operation]:
+    """Every operation of a spec and of its nested resources, keyed by tool name, with the old names each keeps."""
+    found = [
+        Operation(resource=resource, verb=verb, mutating=kind == WRITES)
+        for resource, verbs in spec.items()
+        for verb, kind in verbs.items()
+    ]
+    found += [
+        Operation(resource=resource, verb=verb, mutating=kind == WRITES, parent=parent)
+        for parent, resources in nested.items()
+        for resource, verbs in resources.items()
+        for verb, kind in verbs.items()
+    ]
+
+    return {
+        op.tool: replace(
+            op,
+            legacy_cli=legacy_cli.get(op.tool, ()),
+            legacy_mcp=legacy_mcp.get(op.tool, ()),
+        )
+        for op in found
+    }
+
+
+OPERATIONS: dict[str, Operation] = declare(SPEC, NESTED, LEGACY_CLI, LEGACY_MCP)
 
 RESOURCES = tuple(SPEC)
 
+NESTED_RESOURCES = tuple(
+    f"{parent}_{resource}"
+    for parent, resources in NESTED.items()
+    for resource in resources
+)
 
-def operation(resource: str, verb: str) -> Operation:
-    """The declared operation; an undeclared one is a bug in the caller, not a user error."""
-    return OPERATIONS[f"{resource}_{verb}"]
+
+def operation(resource: str, verb: str, parent: str = "") -> Operation:
+    """The declared operation, `parent` naming the resource a nested one lives under; an undeclared one is a bug in the caller, not a user error."""
+    key = f"{parent}_{resource}" if parent else resource
+
+    return OPERATIONS[f"{key}_{verb}"]
 
 
 def resource_of(tool: str) -> str | None:
-    """The resource a `<resource>_<verb>` name starts with, whatever that resource's own underscores; None when no declared resource does."""
-    for resource in sorted(RESOURCES, key=len, reverse=True):
+    """The resource a `<resource>_<verb>` name starts with, whatever that resource's own underscores, a nested one as `<parent>_<resource>`; None when no declared resource does."""
+    for resource in sorted((*RESOURCES, *NESTED_RESOURCES), key=len, reverse=True):
         if tool.startswith(f"{resource}_"):
             return resource
 
@@ -398,4 +437,4 @@ def resource_of(tool: str) -> str | None:
 
 
 def of_resource(resource: str) -> tuple[Operation, ...]:
-    return tuple(op for op in OPERATIONS.values() if op.resource == resource)
+    return tuple(op for op in OPERATIONS.values() if op.key == resource)

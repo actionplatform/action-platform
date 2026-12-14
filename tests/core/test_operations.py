@@ -5,10 +5,14 @@ from __future__ import annotations
 import re
 
 from action_platform.core.operations import (
+    NESTED,
     OPERATIONS,
+    READS,
     RESOURCES,
     SPEC,
+    WRITES,
     Status,
+    declare,
     of_resource,
     operation,
     resource_of,
@@ -20,18 +24,63 @@ NAME = re.compile(r"^[a-z]+$")
 RESOURCE = re.compile(r"^[a-z]+(_[a-z]+)*$")
 
 
-def test_every_operation_is_resource_and_verb():
+SAMPLE = {"services": {"secrets": {"create": WRITES, "list": READS}}}
+
+
+def test_every_operation_is_its_path_and_verb():
     for tool, op in OPERATIONS.items():
-        assert tool == f"{op.resource}_{op.verb}" == op.tool
-        assert op.command == f"{op.resource} {op.verb}"
+        assert tool == "_".join((*op.path, op.verb)) == op.tool
+        assert op.command == " ".join((*op.path, op.verb))
         assert RESOURCE.match(op.resource)
         assert NAME.match(op.verb)
 
 
 def test_every_declared_verb_is_an_operation():
-    declared = {(r, v) for r, verbs in SPEC.items() for v in verbs}
+    declared = {("", r, v) for r, verbs in SPEC.items() for v in verbs}
+    declared |= {
+        (p, r, v)
+        for p, resources in NESTED.items()
+        for r, verbs in resources.items()
+        for v in verbs
+    }
 
-    assert declared == {(op.resource, op.verb) for op in OPERATIONS.values()}
+    assert declared == {(op.parent, op.resource, op.verb) for op in OPERATIONS.values()}
+
+
+def test_a_nested_resource_joins_its_path():
+    ops = declare({}, SAMPLE, {}, {})
+    create = ops["services_secrets_create"]
+
+    assert create.command == "services secrets create"
+    assert create.tool == "services_secrets_create"
+    assert create.key == "services_secrets"
+    assert create.mutating
+    assert not ops["services_secrets_list"].mutating
+
+
+def test_a_nested_resource_keeps_its_old_names():
+    ops = declare(
+        {},
+        SAMPLE,
+        {"services_secrets_list": ("secrets list",)},
+        {"services_secrets_list": ("secrets_list",)},
+    )
+
+    assert ops["services_secrets_list"].legacy_cli == ("secrets list",)
+    assert ops["services_secrets_list"].legacy_mcp == ("secrets_list",)
+    assert ops["services_secrets_create"].legacy_mcp == ()
+
+
+def test_a_flat_and_a_nested_spec_declare_together():
+    ops = declare({"scopes": {"list": READS}}, SAMPLE, {}, {})
+
+    assert set(ops) == {
+        "scopes_list",
+        "services_secrets_create",
+        "services_secrets_list",
+    }
+    assert ops["scopes_list"].command == "scopes list"
+    assert ops["scopes_list"].path == ("scopes",)
 
 
 def test_resources_come_in_the_order_they_are_declared():
