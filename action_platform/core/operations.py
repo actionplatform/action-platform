@@ -158,7 +158,6 @@ SPEC: dict[str, dict[str, str]] = {
     "apps": {
         "diagnose": READS,
         "cloud": WRITES,
-        "service": WRITES,
         "adopt": READS,
         "suggest": WRITES,
         "list": READS,
@@ -246,6 +245,7 @@ SPEC: dict[str, dict[str, str]] = {
         "list": READS,
         "prompt": READS,
     },
+    "services": {"add": WRITES, "list": READS},
     "feedback": {"send": WRITES},
     "hub": {
         "search": READS,
@@ -299,6 +299,8 @@ NESTED: dict[str, dict[str, dict[str, str]]] = {
 }
 
 LEGACY_CLI: dict[str, tuple[str, ...]] = {
+    "services_add": ("service add",),
+    "services_list": ("service list",),
     "context_create": ("context add",),
     "context_update": ("context edit",),
     "context_delete": ("context remove",),
@@ -326,6 +328,7 @@ LEGACY_CLI: dict[str, tuple[str, ...]] = {
 }
 
 LEGACY_CLI_GROUPS: dict[str, str] = {
+    "service": "services",
     "app": "apps",
     "ci": "pipelines",
     "jobs": "admin jobs",
@@ -401,7 +404,7 @@ LEGACY_MCP: dict[str, tuple[str, ...]] = {
     "apps_manifest": ("read_manifest",),
     "apps_configure": ("write_manifest",),
     "apps_cloud": ("set_cloud", "cloud_set"),
-    "apps_service": ("add_service", "service_add"),
+    "services_add": ("apps_service", "add_service", "service_add"),
     "apps_diagnose": ("diagnose",),
     "apps_apply": ("apply_overlay",),
     "apps_change": ("change_run",),

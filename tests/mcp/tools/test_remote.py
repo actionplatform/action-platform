@@ -1954,6 +1954,7 @@ CONCERNS = {
         "apps_cloud",
         "add_service",
         "apps_service",
+        "services_add",
         "commit_changes",
         "branches_commit",
     },

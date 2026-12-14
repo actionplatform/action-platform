@@ -479,7 +479,7 @@ class CiFixPrompt:
                 ),
                 (
                     "branches_commit",
-                    "commits what `apps_configure`, `apps_cloud` or `apps_service` changed; `pull_request=true` opens the PR in the same call.",
+                    "commits what `apps_configure` or `apps_cloud` changed; `pull_request=true` opens the PR in the same call.",
                 ),
                 (
                     "apps_sync",

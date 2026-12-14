@@ -10,7 +10,7 @@ from rich.console import Console
 from rich.markup import escape
 
 from action_platform.cli.apply import DRY_RUN, YES, confirmed
-from action_platform.cli.commands import deploy as deploy_cmd
+from action_platform.cli.commands import deploy as deploy_cmd, service as service_cmd
 from action_platform.remote.client import Remote
 from action_platform.remote.schemas import SecretRow
 
@@ -235,3 +235,6 @@ secrets.command("delete")(delete)
 secrets.command("log")(log)
 
 app.add_typer(secrets, name="secrets")
+
+app.command("add")(service_cmd.add)
+app.command("list")(service_cmd.list_)

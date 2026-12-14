@@ -221,8 +221,8 @@ def register(mcp: Any) -> None:
 
     @tool(
         mcp,
-        operation("apps", "service"),
-        aliases=("service_add",),
+        operation("services", "add"),
+        aliases=("apps_service", "service_add"),
         annotations=WRITES_LOCAL,
     )
     def service_add(

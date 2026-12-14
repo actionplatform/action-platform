@@ -27,7 +27,7 @@ DOMAINS: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "apps": (
         "Apps: add, configure, clouds, services, health and code hosts.",
-        ("apps",),
+        ("apps", "services"),
     ),
     "git_flow": (
         "Issues, branches, commits, pull requests, merge, branch protection, the agent sessions that do the work and the organization's events.",

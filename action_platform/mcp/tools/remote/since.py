@@ -274,6 +274,7 @@ SINCE: dict[str, str] = {
     "teams_members_remove": "0.93.0",
     "members_invitations_create": "0.93.0",
     "members_invitations_delete": "0.93.0",
+    "services_add": "0.93.0",
     "services_secrets_create": "0.91.0",
     "services_secrets_delete": "0.91.0",
     "services_secrets_get": "0.91.0",
