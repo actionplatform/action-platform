@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.92.0 — 2026-12-14
+
+### Features
+- proposed context entries from agent session summaries (#2131)
+- agent session events and session_id on git-flow calls (#2130)
+- agent sessions resource (#2129)
+- **api:** list each app's clone url and default branch in projects (#2128)
+
 ## v0.91.0 — 2026-12-14
 
 ### Features
