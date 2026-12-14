@@ -217,3 +217,38 @@ def test_the_old_names_of_the_resource_map():
 def test_the_internal_tools_have_no_resource_name():
     for old in ("job_status", "job_logs", "test_connection", "connection_fix_prompt"):
         assert old not in {n for op in OPERATIONS.values() for n in op.legacy_mcp}
+
+
+def test_the_secrets_of_an_app_are_a_service():
+    create = operation("secrets", "create", "services")
+
+    assert create.command == "services secrets create"
+    assert create.tool == "services_secrets_create"
+    assert create.mutating
+    assert not operation("secrets", "get", "services").mutating
+    assert resource_of("services_secrets_create") == "services_secrets"
+    assert resource_of("secrets_tokens") == "secrets"
+    assert {op.verb for op in of_resource("services_secrets")} == {
+        "list",
+        "get",
+        "create",
+        "update",
+        "delete",
+        "retry",
+        "log",
+    }
+
+
+def test_the_secrets_of_an_app_keep_their_old_names():
+    assert operation("secrets", "create", "services").legacy_mcp == ("secrets_set",)
+    assert operation("secrets", "create", "services").legacy_cli == ("secrets set",)
+    assert operation("secrets", "list", "services").legacy_mcp == ("secrets_list",)
+    assert operation("secrets", "update", "services").legacy_mcp == ()
+    assert set(SPEC["secrets"]) == {
+        "connections",
+        "tokens",
+        "issue",
+        "revoke",
+        "policy",
+        "cap",
+    }

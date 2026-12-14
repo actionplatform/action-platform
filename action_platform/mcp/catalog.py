@@ -53,7 +53,7 @@ DOMAINS: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "secrets": (
         "An app's secrets per scope, their access log, the runtime tokens an application reads them with and the organization's secret connections.",
-        ("secrets",),
+        ("secrets", "services_secrets"),
     ),
     "observe": (
         "Logs, metrics, traces and alerts of a deployed app.",
@@ -101,7 +101,16 @@ FLOWS: dict[str, list[str]] = {
         "apps_adopt",
     ],
     "publish and install a skill": ["hub_search", "hub_publish", "hub_install"],
-    "keep a secret for an app": ["secrets_connections", "secrets_set", "secrets_list"],
+    "keep a secret for an app": [
+        "secrets_connections",
+        "services_secrets_create",
+        "services_secrets_list",
+    ],
+    "change or remove a secret": [
+        "services_secrets_get",
+        "services_secrets_update",
+        "services_secrets_delete",
+    ],
     "let an application read its secrets": ["secrets_issue", "secrets_tokens"],
     "limit how long runtime tokens live": ["secrets_policy", "secrets_cap"],
     "understand a failing deploy": [

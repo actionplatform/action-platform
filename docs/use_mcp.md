@@ -222,7 +222,7 @@ Resource tools by server. `tests/mcp/test_catalog.py` checks that every `<resour
 | `templates` | `templates_list` |  | `templates_prompt` |
 | `feedback` |  |  | `feedback_send` |
 | `hub` |  |  | `hub_search`, `hub_publish`, `hub_install` |
-| `secrets` |  |  | `secrets_list`, `secrets_set`, `secrets_retry`, `secrets_delete`, `secrets_log`, `secrets_connections`, `secrets_tokens`, `secrets_issue`, `secrets_revoke`, `secrets_policy`, `secrets_cap` |
+| `secrets` |  |  | `services_secrets_list`, `services_secrets_get`, `services_secrets_create`, `services_secrets_update`, `services_secrets_retry`, `services_secrets_delete`, `services_secrets_log`, `secrets_connections`, `secrets_tokens`, `secrets_issue`, `secrets_revoke`, `secrets_policy`, `secrets_cap` |
 | `logs` |  |  | `logs_query`, `logs_tail` |
 | `metrics` |  |  | `metrics_delivery`, `metrics_query` |
 | `traces` |  |  | `traces_list` |
@@ -242,7 +242,7 @@ The local server (`action-platform mcp`) has its own `feedback_send`, with the s
 
 ### Secrets
 
-`secrets_list` (`app`) reads an app's secrets: name, version, who changed it and, per scope, `pending`, `applied` or `failed` with the error. `secrets_set` (`app`, `name`, `value`, `scopes`, `id`) registers a secret on one or several scopes, or overwrites one (`id`) as a new version, through the organization's default connection; `secrets_retry` (`app`, `id`, `scope`, `value`) writes a failed scope again, copying the current version from an applied scope when no value is given; `secrets_delete` removes it from every scope. `secrets_log` reads the access log and `secrets_connections` the organization's connections and installed backends. `secrets_tokens` lists the app's runtime tokens, `secrets_issue` (`app`, `scope`, `name`, `expires_in_days`, `allowed_cidrs`) issues a read-only one for a scope and answers `token` once, and `secrets_revoke` (`app`, `id`) revokes one; `secrets_policy` reads the organization's maximum token lifetime and `secrets_cap` (`runtime_token_max_days`, null lifts it) changes it; the application sends the token to `GET /api/v1/runtime/secrets` and the platform reads the values for it. The value goes to the backend only: no tool, answer or log carries it back. Writes and tokens need secrets.manage and the secrets service on the app (`apps_service` with `secrets`); connections need org.manage. See [Secrets](concept_secrets.md).
+`services_secrets_list` (`app`) reads an app's secrets: name, version, who changed it and, per scope, `pending`, `applied` or `failed` with the error; `services_secrets_get` (`app`, `secret`, a name or an id) reads one. `services_secrets_create` (`app`, `name`, `value`, `scopes`) registers a new secret on one or several scopes through the organization's default connection and refuses a name the app already has; `services_secrets_update` (`app`, `secret`, `value`, `scopes`) writes a new version, on the same scopes when `scopes` is left out, a scope left out of `scopes` losing its value; `services_secrets_retry` (`app`, `secret`, `scope`, `value`) writes a failed scope again, copying the current version from an applied scope when no value is given; `services_secrets_delete` (`app`, `secret`) removes it from every scope. The old `secrets_list`, `secrets_set` (create or update by name), `secrets_retry`, `secrets_delete` and `secrets_log` still answer, marked deprecated. `services_secrets_log` reads the access log and `secrets_connections` the organization's connections and installed backends. `secrets_tokens` lists the app's runtime tokens, `secrets_issue` (`app`, `scope`, `name`, `expires_in_days`, `allowed_cidrs`) issues a read-only one for a scope and answers `token` once, and `secrets_revoke` (`app`, `id`) revokes one; `secrets_policy` reads the organization's maximum token lifetime and `secrets_cap` (`runtime_token_max_days`, null lifts it) changes it; the application sends the token to `GET /api/v1/runtime/secrets` and the platform reads the values for it. The value goes to the backend only: no tool, answer or log carries it back. Reading needs secrets.view; create, update and retry need secrets.write (and app.release for a scope of criticality medium or above), delete secrets.delete, the access log secrets.audit, issuing and revoking tokens secrets.token; writes and tokens also need the secrets service on the app (`apps_service` with `secrets`); connections need org.manage. See [Secrets](concept_secrets.md).
 
 ### Hub
 
@@ -271,7 +271,11 @@ The remote server decides every call as the account's role, narrowed by the toke
 | `hub.read` | `hub_install`, `hub_search` |
 | `org.manage` | `access_audit`, `access_who`, `add_ci_host`, `members_cancel`, `members_invitations`, `members_invite`, `members_remove`, `members_role`, `organizations_candidates`, `organizations_import`, `organizations_preview`, `secrets_cap`, `secrets_connections`, `secrets_policy`, `security_branches`, `security_configure`, `security_defaults`, `security_settings`, `security_standardize`, `teams_create`, `test_connection` |
 | `project.manage` | `apps_adopt`, `apps_archive`, `apps_move`, `apps_suggest`, `projects_archive`, `projects_assign`, `projects_create`, `projects_plan`, `projects_preview`, `scopes_create`, `scopes_delete`, `scopes_update`, `set_app_host` |
-| `secrets.manage` | `secrets_delete`, `secrets_issue`, `secrets_log`, `secrets_retry`, `secrets_revoke`, `secrets_set` |
+| `secrets.audit` | `services_secrets_log` |
+| `secrets.delete` | `services_secrets_delete` |
+| `secrets.token` | `secrets_issue`, `secrets_revoke` |
+| `secrets.view` | `secrets_tokens`, `services_secrets_get`, `services_secrets_list` |
+| `secrets.write` | `services_secrets_create`, `services_secrets_retry`, `services_secrets_update` |
 | `team.manage` | `teams_add`, `teams_remove`, `teams_role` |
 <!-- permissions:end -->
 

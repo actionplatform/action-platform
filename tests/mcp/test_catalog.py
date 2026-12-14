@@ -29,6 +29,9 @@ KEEPING_PARAMETERS = {
     "ci_queue",
     "github_branch_protection",
     "github_repo_settings",
+    "secrets_set",
+    "secrets_retry",
+    "secrets_delete",
 }
 
 OLD = {old for olds in LEGACY_MCP.values() for old in olds}

@@ -45,6 +45,7 @@ from action_platform.cli.commands import (
     scopes as scopes_cmd,
     secrets as secrets_cmd,
     service as service_cmd,
+    services as services_cmd,
     traces as traces_cmd,
 )
 from action_platform.core import home
@@ -132,6 +133,7 @@ app.command("init", rich_help_panel=PROJECT)(init_cmd.run)
 app.command("install", rich_help_panel=PROJECT)(install_cmd.run)
 app.add_typer(cloud_cmd.app, name="cloud", rich_help_panel=PROJECT)
 app.add_typer(service_cmd.app, name="service", rich_help_panel=PROJECT)
+app.add_typer(services_cmd.app, name="services", rich_help_panel=PROJECT)
 app.add_typer(secrets_cmd.app, name="secrets", rich_help_panel=PROJECT)
 app.add_typer(app_cmd.app, name="app", rich_help_panel=PROJECT)
 app.add_typer(projects_cmd.app, name="projects", rich_help_panel=PROJECT)

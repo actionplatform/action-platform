@@ -6,9 +6,11 @@ import pytest
 from typer.testing import CliRunner
 
 from action_platform.cli.setup import app
-from action_platform.core.operations import RESOURCES, SPEC
+from action_platform.core.operations import LEGACY_CLI, NESTED, RESOURCES, SPEC
 
 PENDING = {"deployments": {"migrate-name"}}
+
+LEGACY = {tuple(old.split()): new for new, olds in LEGACY_CLI.items() for old in olds}
 
 
 def verbs(group) -> set[str]:
@@ -24,7 +26,29 @@ def test_a_resource_group_offers_only_declared_verbs(resource):
     if resource not in groups:
         pytest.skip(f"{resource} is not migrated yet")
 
-    assert verbs(groups[resource]) <= set(SPEC[resource]) | PENDING.get(resource, set())
+    kept = {verb for (group, verb) in LEGACY if group == resource}
+
+    assert verbs(groups[resource]) <= (
+        set(SPEC[resource]) | PENDING.get(resource, set()) | kept
+    )
+
+
+@pytest.mark.parametrize(
+    ("parent", "resource"),
+    [(p, r) for p, resources in NESTED.items() for r in resources],
+)
+def test_a_nested_resource_group_offers_its_declared_verbs(parent, resource):
+    groups = {g.name: g for g in app.registered_groups}
+    nested = {g.name: g for g in groups[parent].typer_instance.registered_groups}
+
+    assert verbs(nested[resource]) == set(NESTED[parent][resource])
+
+
+def test_every_old_command_still_runs():
+    groups = {g.name: g for g in app.registered_groups}
+
+    for group, verb in LEGACY:
+        assert verb in verbs(groups[group]), f"{group} {verb}"
 
 
 def test_scopes_list_runs_from_the_group_and_from_the_bare_name(tmp_path, monkeypatch):

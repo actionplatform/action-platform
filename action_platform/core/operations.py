@@ -247,11 +247,6 @@ SPEC: dict[str, dict[str, str]] = {
         "yank": WRITES,
     },
     "secrets": {
-        "list": READS,
-        "set": WRITES,
-        "retry": WRITES,
-        "delete": WRITES,
-        "log": READS,
         "connections": READS,
         "tokens": READS,
         "issue": WRITES,
@@ -265,9 +260,27 @@ SPEC: dict[str, dict[str, str]] = {
     "alerts": {"list": READS, "get": READS},
 }
 
-NESTED: dict[str, dict[str, dict[str, str]]] = {}
+NESTED: dict[str, dict[str, dict[str, str]]] = {
+    "services": {
+        "secrets": {
+            "list": READS,
+            "get": READS,
+            "create": WRITES,
+            "update": WRITES,
+            "delete": WRITES,
+            "retry": WRITES,
+            "log": READS,
+        },
+    },
+}
 
-LEGACY_CLI: dict[str, tuple[str, ...]] = {}
+LEGACY_CLI: dict[str, tuple[str, ...]] = {
+    "services_secrets_list": ("secrets list",),
+    "services_secrets_create": ("secrets set",),
+    "services_secrets_delete": ("secrets delete",),
+    "services_secrets_retry": ("secrets retry",),
+    "services_secrets_log": ("secrets log",),
+}
 
 LEGACY_MCP: dict[str, tuple[str, ...]] = {
     "metrics_delivery": ("insights",),
@@ -377,6 +390,11 @@ LEGACY_MCP: dict[str, tuple[str, ...]] = {
     "security_standardize": ("set_repo_settings_default",),
     "templates_list": ("list_matrix",),
     "templates_prompt": ("template_prompt",),
+    "services_secrets_list": ("secrets_list",),
+    "services_secrets_create": ("secrets_set",),
+    "services_secrets_delete": ("secrets_delete",),
+    "services_secrets_retry": ("secrets_retry",),
+    "services_secrets_log": ("secrets_log",),
 }
 
 
