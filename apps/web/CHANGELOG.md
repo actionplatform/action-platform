@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.86.0 — 2026-12-14
+
+### Features
+- **secrets:** read values only through the runtime token and drop token issuing from the MCP (#2122)
+- **web:** gate the secrets screens on the split secrets permissions
+
+### Bug Fixes
+- **auth:** keep the device page code input empty (#2116)
+
 ## v0.85.0 — 2026-12-13
 
 ### Features
