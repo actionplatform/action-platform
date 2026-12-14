@@ -62,7 +62,7 @@ ORDER = [
     "cloud",
     "service",
     "secrets",
-    "app",
+    "apps",
     "projects",
     "context",
     "agent-sessions",
@@ -100,6 +100,7 @@ COMMAND_ALIASES = {
 }
 
 GROUP_ALIASES = {
+    "app": app_cmd.legacy,
     "jobs": jobs_cmd.app,
     "connection": connection_cmd.app,
     "ci": ci_cmd.app,
@@ -157,7 +158,7 @@ app.add_typer(cloud_cmd.app, name="cloud", rich_help_panel=PROJECT)
 app.add_typer(service_cmd.app, name="service", rich_help_panel=PROJECT)
 app.add_typer(services_cmd.app, name="services", rich_help_panel=PROJECT)
 app.add_typer(secrets_cmd.app, name="secrets", rich_help_panel=PROJECT)
-app.add_typer(app_cmd.app, name="app", rich_help_panel=PROJECT)
+app.add_typer(app_cmd.app, name="apps", rich_help_panel=PROJECT)
 app.add_typer(projects_cmd.app, name="projects", rich_help_panel=PROJECT)
 app.add_typer(notes_cmd.app, name="context", rich_help_panel=PROJECT)
 app.add_typer(agents_cmd.app, name="agent-sessions", rich_help_panel=PROJECT)

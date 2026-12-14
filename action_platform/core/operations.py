@@ -295,6 +295,7 @@ LEGACY_CLI: dict[str, tuple[str, ...]] = {
     "deployments_record": ("deploy-record",),
     "deployments_migrate": ("deployments migrate-name",),
     "metrics_delivery": ("insights",),
+    "apps_get": ("app info",),
     "services_secrets_list": ("secrets list",),
     "services_secrets_create": ("secrets set",),
     "services_secrets_delete": ("secrets delete",),
@@ -303,6 +304,7 @@ LEGACY_CLI: dict[str, tuple[str, ...]] = {
 }
 
 LEGACY_CLI_GROUPS: dict[str, str] = {
+    "app": "apps",
     "ci": "pipelines",
     "jobs": "admin jobs",
     "connection": "admin connection",
