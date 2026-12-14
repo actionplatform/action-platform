@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.111.0 — 2026-12-14
+
+### Refactoring
+- **services:** add services add and list, keep service and apps_service as legacy names (#2107) (#2153)
+- **registry:** name the prompt operations prompt and keep fix for the one that changes code (#2109) (#2143)
+
+### Chores
+- **api:** bounded retention for platform events (#2138) (#2142)
+
 ## v0.110.0 — 2026-12-14
 
 ### Features
