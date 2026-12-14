@@ -290,7 +290,9 @@ def register(mcp: Any, remote: Remote) -> None:
         annotations=DESTRUCTIVE,
     )
     def cancel_invitation(
-        id: Annotated[str, Field(description="Invitation id from members_invitations_list")],
+        id: Annotated[
+            str, Field(description="Invitation id from members_invitations_list")
+        ],
         organization: OrgId = None,
     ) -> schemas.Ok:
         """Cancel a pending invitation; its link stops working (needs org.manage)."""
