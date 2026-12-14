@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from action_platform.core.operations import (
     NESTED,
     OPERATIONS,
@@ -102,11 +104,12 @@ def test_an_old_name_never_shadows_a_canonical_one():
     assert not canonical & old
 
 
-def test_an_old_name_belongs_to_one_operation():
+@pytest.mark.parametrize("field", ["legacy_mcp", "legacy_cli"])
+def test_an_old_name_belongs_to_one_operation(field):
     seen: dict[str, str] = {}
 
     for op in OPERATIONS.values():
-        for name in (*op.legacy_mcp, *op.legacy_cli):
+        for name in getattr(op, field):
             assert name not in seen, f"{name} claimed by {seen[name]} and {op.tool}"
             seen[name] = op.tool
 

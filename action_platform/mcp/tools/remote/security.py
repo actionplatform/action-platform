@@ -19,7 +19,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("security", "list"),
-        aliases=("project_security",),
         annotations=READ_ONLY,
     )
     def project_security(
@@ -48,7 +47,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("security", "scan"),
-        aliases=("scan_project_security",),
         annotations=REACHES_OUT,
     )
     def scan_project_security(
@@ -67,7 +65,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("security", "prompt"),
-        aliases=("security_fix_prompt", "security_fix"),
         annotations=READ_ONLY,
     )
     def security_fix_prompt(
@@ -95,7 +92,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("security", "open"),
-        aliases=("open_security_fix_pr",),
         annotations=REACHES_OUT,
     )
     def open_security_fix_pr(

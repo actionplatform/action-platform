@@ -22,7 +22,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("deployments", "freezes"),
-        aliases=("list_freezes",),
         annotations=READ_ONLY,
     )
     def list_freezes(

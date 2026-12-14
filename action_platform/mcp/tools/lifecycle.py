@@ -317,9 +317,7 @@ def register(mcp: Any) -> None:
 
         return {"rolled_back_to": to_version or "previous"}
 
-    @tool(
-        mcp, operation("apps", "diagnose"), aliases=("diagnose",), annotations=READ_ONLY
-    )
+    @tool(mcp, operation("apps", "diagnose"), annotations=READ_ONLY)
     def diagnose(
         project: ProjectDir = None, stage: Stage = None
     ) -> list[schemas.Diagnosis]:

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Collection
 from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
+from datetime import datetime
 from time import monotonic
 
 from app.core.db.models import Project
@@ -75,6 +76,11 @@ class EventsService:
         cursor.advance([event.id for event, _ in rows], monotonic())
 
         return rows
+
+    def forget_before(self, before: datetime) -> int:
+        """Events created before `before`, deleted; the count."""
+        with self.sessions() as db:
+            return EventStore(db).forget_before(before)
 
 
 def watch_changes() -> None:

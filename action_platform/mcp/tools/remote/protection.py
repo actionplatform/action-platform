@@ -17,7 +17,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("branches", "protection"),
-        aliases=("protection_status",),
         annotations=READ_ONLY,
     )
     def protection_status(
@@ -35,7 +34,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("branches", "protect"),
-        aliases=("apply_protection",),
         annotations=REACHES_OUT,
     )
     def apply_protection(

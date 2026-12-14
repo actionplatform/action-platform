@@ -185,9 +185,9 @@ class ContextCommandsTest(TempCase):
             self.platform.calls, [("record", "p1", "d1", "web", "1.3.0", True)]
         )
 
-    def test_deployments_migrate_name_is_a_dry_run_by_default(self):
+    def test_deployments_migrate_is_a_dry_run_by_default(self):
         result = self.run_cli(
-            "deployments", "migrate-name", "api", "--scope", "prod", "--app", "r1"
+            "deployments", "migrate", "api", "--scope", "prod", "--app", "r1"
         )
 
         self.assertEqual(result.exit_code, 0, result.output)
@@ -198,10 +198,10 @@ class ContextCommandsTest(TempCase):
             [("migrate-name", "p1", "d1", "api", "prod", True)],
         )
 
-    def test_deployments_migrate_name_migrates_when_asked(self):
+    def test_deployments_migrate_migrates_when_asked(self):
         result = self.run_cli(
             "deployments",
-            "migrate-name",
+            "migrate",
             "api",
             "--scope",
             "prod",
@@ -213,6 +213,16 @@ class ContextCommandsTest(TempCase):
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertIn("migrated", result.output)
         self.assertEqual(self.platform.calls[-1][-1], False)
+
+    def test_deployments_migrate_name_is_a_hidden_alias_with_a_notice(self):
+        result = self.run_cli(
+            "deployments", "migrate-name", "api", "--scope", "prod", "--app", "r1"
+        )
+
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertIn(
+            "`deployments migrate-name` is now `deployments migrate`", result.stderr
+        )
 
     def test_deploy_record_is_a_hidden_alias_with_a_notice(self):
         result = self.run_cli("deploy-record", "web", "1.3.0", "--app", "r1")
@@ -281,22 +291,29 @@ class ContextCommandsTest(TempCase):
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertEqual(json.loads(result.stdout), gitflow.summary())
 
-    def test_app_info_takes_an_id(self):
-        result = self.run_cli("app", "info", "r1")
+    def test_apps_get_takes_an_id(self):
+        result = self.run_cli("apps", "get", "r1")
 
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertEqual(json.loads(result.stdout)["id"], "r1")
         self.assertEqual(self.platform.calls, [("app", "r1")])
 
-    def test_app_info_without_an_id_needs_a_registered_checkout(self):
-        result = self.run_cli("app", "info")
+    def test_app_info_is_a_hidden_alias_with_a_notice(self):
+        result = self.run_cli("app", "info", "r1")
+
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertEqual(json.loads(result.stdout)["id"], "r1")
+        self.assertIn("`app` is now `apps`", result.stderr)
+
+    def test_apps_get_without_an_id_needs_a_registered_checkout(self):
+        result = self.run_cli("apps", "get")
 
         self.assertNotEqual(result.exit_code, 0)
         self.assertIn("not an app on the platform", str(result.exception))
         self.assertEqual(self.platform.calls, [])
 
-    def test_app_remove_is_a_dry_run_by_default(self):
-        result = self.run_cli("app", "remove", "r1")
+    def test_apps_remove_is_a_dry_run_by_default(self):
+        result = self.run_cli("apps", "remove", "r1")
 
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertIn("dry run", result.output)
@@ -305,7 +322,7 @@ class ContextCommandsTest(TempCase):
         self.assertEqual(self.platform.calls, [("removal", "p1", "d1")])
 
     def test_app_remove_with_yes_removes_the_clone_only(self):
-        result = self.run_cli("app", "remove", "r1", "--yes")
+        result = self.run_cli("apps", "remove", "r1", "--yes")
 
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertIn("removed orders", result.output)
