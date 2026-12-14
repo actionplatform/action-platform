@@ -22,7 +22,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("branches", "audit"),
-        aliases=("gitflow_audit",),
         annotations=READ_ONLY,
     )
     def gitflow_audit(
@@ -60,7 +59,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("branches", "fix"),
-        aliases=("gitflow_fix_prompt",),
         annotations=READ_ONLY,
     )
     def gitflow_fix_prompt(id: AppId) -> str:
@@ -70,7 +68,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("apps", "commits"),
-        aliases=("app_commits",),
         annotations=READ_ONLY,
     )
     def app_commits(
@@ -85,14 +82,13 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("branches", "list"),
-        aliases=("app_branches",),
         annotations=READ_ONLY,
     )
     def app_branches(id: AppId) -> list[schemas.BranchRow]:
         """Remote branches with their git-flow kind and any naming problem."""
         return remote.branches(id)
 
-    @tool(mcp, operation("apps", "tags"), aliases=("app_tags",), annotations=READ_ONLY)
+    @tool(mcp, operation("apps", "tags"), annotations=READ_ONLY)
     def app_tags(id: AppId) -> list[str]:
         """The app's git tags, newest first; releases_list shows which are releases."""
         return remote.tags(id)
@@ -175,7 +171,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("branches", "start"),
-        aliases=("start_branch",),
         annotations=REACHES_OUT,
     )
     def start_branch(
@@ -199,7 +194,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("branches", "checkout"),
-        aliases=("checkout_branch",),
         annotations=REACHES_OUT,
     )
     def checkout_branch(
@@ -214,7 +208,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("pull_requests", "propose"),
-        aliases=("propose_pull_request",),
         annotations=READ_ONLY,
     )
     def propose_pull_request(
@@ -234,7 +227,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("pull_requests", "open"),
-        aliases=("open_pull_request",),
         annotations=REACHES_OUT,
     )
     def open_pull_request(
@@ -256,7 +248,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("pull_requests", "merge"),
-        aliases=("merge_pull_request",),
         annotations=REACHES_OUT,
     )
     def merge_pull_request(
@@ -291,7 +282,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("branches", "sync"),
-        aliases=("sync_develop",),
         annotations=REACHES_OUT,
     )
     def sync_develop(
@@ -328,7 +318,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("branches", "issue"),
-        aliases=("create_issue",),
         annotations=REACHES_OUT,
     )
     def create_issue(
@@ -346,7 +335,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("branches", "push"),
-        aliases=("push_branch",),
         annotations=REACHES_OUT,
     )
     def push_branch(

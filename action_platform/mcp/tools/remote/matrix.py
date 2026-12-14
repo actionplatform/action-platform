@@ -16,7 +16,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("templates", "list"),
-        aliases=("list_matrix",),
         annotations=READ_ONLY,
     )
     def list_matrix() -> schemas.Matrix:
@@ -32,7 +31,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("templates", "prompt"),
-        aliases=("template_prompt",),
         annotations=READ_ONLY,
     )
     def template_prompt(

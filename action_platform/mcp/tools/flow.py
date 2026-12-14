@@ -26,7 +26,6 @@ def register_rules(mcp: Any) -> None:
     @tool(
         mcp,
         operation("branches", "rules"),
-        aliases=("gitflow_rules",),
         annotations=READ_ONLY,
     )
     def gitflow_rules() -> schemas.GitflowRules:
@@ -40,7 +39,6 @@ def register(mcp: Any) -> None:
     @tool(
         mcp,
         operation("branches", "start"),
-        aliases=("start_branch",),
         annotations=REACHES_OUT,
     )
     def start_branch(
@@ -97,7 +95,6 @@ def register(mcp: Any) -> None:
     @tool(
         mcp,
         operation("branches", "audit"),
-        aliases=("gitflow_audit",),
         annotations=READ_ONLY,
     )
     def gitflow_audit(
@@ -133,7 +130,6 @@ def register(mcp: Any) -> None:
     @tool(
         mcp,
         operation("pull_requests", "propose"),
-        aliases=("propose_pull_request",),
         annotations=READ_ONLY,
     )
     def propose_pull_request(
@@ -163,7 +159,6 @@ def register(mcp: Any) -> None:
     @tool(
         mcp,
         operation("pull_requests", "open"),
-        aliases=("open_pull_request",),
         annotations=REACHES_OUT,
     )
     def open_pull_request(
@@ -206,7 +201,6 @@ def register(mcp: Any) -> None:
     @tool(
         mcp,
         operation("branches", "push"),
-        aliases=("push_branch",),
         annotations=REACHES_OUT,
     )
     def push_branch(project: ProjectDir = None) -> schemas.LocalBranchPushed:
@@ -222,7 +216,6 @@ def register(mcp: Any) -> None:
     @tool(
         mcp,
         operation("projects", "hooks"),
-        aliases=("install_hooks",),
         annotations=WRITES_LOCAL,
     )
     def install_hooks(project: ProjectDir = None) -> schemas.HooksInstalled:
