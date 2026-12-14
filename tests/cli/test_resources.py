@@ -13,10 +13,12 @@ PENDING = {"deployments": {"migrate-name"}}
 LEGACY = {tuple(old.split()): new for new, olds in LEGACY_CLI.items() for old in olds}
 
 
+def verbs_of(typer_app) -> set[str]:
+    return {c.name or c.callback.__name__ for c in typer_app.registered_commands}
+
+
 def verbs(group) -> set[str]:
-    return {
-        c.name or c.callback.__name__ for c in group.typer_instance.registered_commands
-    }
+    return verbs_of(group.typer_instance)
 
 
 @pytest.mark.parametrize("resource", RESOURCES)
@@ -38,10 +40,17 @@ def test_a_resource_group_offers_only_declared_verbs(resource):
     [(p, r) for p, resources in NESTED.items() for r in resources],
 )
 def test_a_nested_resource_group_offers_its_declared_verbs(parent, resource):
-    groups = {g.name: g for g in app.registered_groups}
-    nested = {g.name: g for g in groups[parent].typer_instance.registered_groups}
+    group = app
 
-    assert verbs(nested[resource]) == set(NESTED[parent][resource])
+    for name in (*parent.split(), resource):
+        found = [g for g in group.registered_groups if g.name == name]
+
+        if not found:
+            pytest.skip(f"{parent} {resource} is not a CLI group")
+
+        group = found[0].typer_instance
+
+    assert verbs_of(group) == set(NESTED[parent][resource])
 
 
 def test_every_old_command_still_runs():

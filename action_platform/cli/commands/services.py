@@ -26,6 +26,11 @@ secrets = typer.Typer(
     no_args_is_help=True,
 )
 
+tokens = typer.Typer(
+    help="An app's runtime tokens: read-only, one scope each, never shown again after they are issued.",
+    no_args_is_help=True,
+)
+
 SECRET = typer.Argument(
     ..., help="A secret name, or its id from `services secrets list`"
 )
@@ -226,6 +231,91 @@ def set_(
     show(remote.overwrite_secret(project_id, app_id, row.id, value(stdin), scopes))
 
 
+def _networks(cidrs: list[str]) -> str:
+    return f"  from {escape(', '.join(cidrs))}" if cidrs else ""
+
+
+def tokens_list(app_: str | None = deploy_cmd.APP) -> None:
+    """The app's runtime tokens, newest first; never the token itself."""
+    remote, project_id, app_id = _app(app_)
+
+    for row in remote.runtime_tokens(project_id, app_id).items:
+        state = (
+            f"revoked {row.revoked_at:%Y-%m-%d %H:%M}"
+            if row.revoked_at
+            else f"last used {row.last_used_at:%Y-%m-%d %H:%M} from {escape(row.last_address or 'unknown')}"
+            if row.last_used_at
+            else "never used"
+        )
+        expiry = (
+            f"  expires {row.expires_at:%Y-%m-%d %H:%M}"
+            if row.expires_at and not row.revoked_at
+            else ""
+        )
+        console.print(
+            f"[bold]{escape(row.name)}[/bold] [dim]{escape(row.id)}[/dim] "
+            f"{escape(row.scope)} {escape(row.prefix)}...  {state}{expiry}{_networks(row.allowed_cidrs)}"
+        )
+
+
+def tokens_create(
+    scope: str = typer.Argument(..., help="The one scope the token reads"),
+    name: str = typer.Option("", "--name", help="A label; the scope when empty"),
+    expires_in_days: int | None = typer.Option(
+        None,
+        "--expires-in-days",
+        min=1,
+        max=3650,
+        help="Stop working after this many days; the organization's maximum, or 90 days, when left out",
+    ),
+    allow: list[str] | None = typer.Option(
+        None,
+        "--allow",
+        help="A network (CIDR or address) the token may be read from; repeat for several. Recommended: without it the token is read from anywhere",
+    ),
+    app_: str | None = deploy_cmd.APP,
+) -> None:
+    """Issue a read-only runtime token for one scope (needs secrets.token); it always expires, and limiting it with --allow is recommended. The token is printed once: store it in the application's environment, never in a file, a commit or a chat."""
+    remote, project_id, app_id = _app(app_)
+    issued = remote.issue_runtime_token(
+        project_id, app_id, scope, name, expires_in_days, allow or []
+    )
+    expiry = (
+        f", expires {issued.expires_at:%Y-%m-%d %H:%M} UTC" if issued.expires_at else ""
+    )
+    console.print(
+        f"runtime token {escape(issued.name)} [dim]{escape(issued.id)}[/dim] for scope {escape(issued.scope)}{expiry}"
+    )
+
+    if issued.allowed_cidrs:
+        console.print("read only from " + ", ".join(issued.allowed_cidrs))
+
+    console.print("shown once, store it now:", style="yellow")
+    typer.echo(issued.token)
+
+
+def tokens_delete(
+    token: str = typer.Argument(
+        ..., help="A runtime token id from `services secrets tokens list`"
+    ),
+    yes: bool = YES,
+    dry_run: bool = DRY_RUN,
+    app_: str | None = deploy_cmd.APP,
+) -> None:
+    """Revoke a runtime token for good (needs secrets.token). A dry run unless --yes."""
+    yes = confirmed(yes, dry_run)
+    remote, project_id, app_id = _app(app_)
+
+    if not yes:
+        console.print(f"would revoke runtime token {escape(token)}")
+        console.print("dry run: run again with --yes to revoke it")
+
+        return
+
+    remote.revoke_runtime_token(project_id, app_id, token)
+    console.print(f"revoked {escape(token)}")
+
+
 secrets.command("list")(listing)
 secrets.command("get")(get)
 secrets.command("create")(create)
@@ -234,4 +324,9 @@ secrets.command("retry")(retry)
 secrets.command("delete")(delete)
 secrets.command("log")(log)
 
+tokens.command("list")(tokens_list)
+tokens.command("create")(tokens_create)
+tokens.command("delete")(tokens_delete)
+
+secrets.add_typer(tokens, name="tokens")
 app.add_typer(secrets, name="secrets")

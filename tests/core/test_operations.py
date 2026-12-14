@@ -228,6 +228,7 @@ def test_the_secrets_of_an_app_are_a_service():
     assert not operation("secrets", "get", "services").mutating
     assert resource_of("services_secrets_create") == "services_secrets"
     assert resource_of("secrets_tokens") == "secrets"
+    assert resource_of("services_secrets_tokens_list") == "services_secrets_tokens"
     assert {op.verb for op in of_resource("services_secrets")} == {
         "list",
         "get",
@@ -244,11 +245,41 @@ def test_the_secrets_of_an_app_keep_their_old_names():
     assert operation("secrets", "create", "services").legacy_cli == ("secrets set",)
     assert operation("secrets", "list", "services").legacy_mcp == ("secrets_list",)
     assert operation("secrets", "update", "services").legacy_mcp == ()
-    assert set(SPEC["secrets"]) == {
-        "connections",
-        "tokens",
-        "issue",
-        "revoke",
-        "policy",
-        "cap",
-    }
+    assert set(SPEC["secrets"]) == {"connections"}
+
+
+def test_runtime_tokens_are_a_resource_of_the_secrets_service():
+    ops = {op.verb: op for op in of_resource("services_secrets_tokens")}
+
+    assert set(ops) == {"list", "create", "delete"}
+    assert ops["create"].command == "services secrets tokens create"
+    assert ops["create"].tool == "services_secrets_tokens_create"
+    assert ops["create"].path == ("services", "secrets", "tokens")
+    assert operation("tokens", "list", "services secrets") is ops["list"]
+    assert not ops["list"].mutating
+    assert ops["delete"].mutating
+
+
+def test_the_organization_policy_is_a_nested_resource_of_secrets():
+    get = operation("policy", "get", "secrets")
+    update = operation("policy", "update", "secrets")
+
+    assert get.command == "secrets policy get"
+    assert update.tool == "secrets_policy_update"
+    assert not get.mutating
+    assert update.mutating
+    assert set(SPEC["secrets"]) == {"connections"}
+
+
+def test_the_runtime_token_and_policy_names_stay_as_aliases():
+    tokens = "services secrets"
+
+    assert operation("tokens", "list", tokens).legacy_cli == ("secrets tokens",)
+    assert operation("tokens", "create", tokens).legacy_cli == ("secrets issue",)
+    assert operation("tokens", "delete", tokens).legacy_cli == ("secrets revoke",)
+    assert operation("policy", "update", "secrets").legacy_cli == ("secrets cap",)
+    assert operation("tokens", "list", tokens).legacy_mcp == ("secrets_tokens",)
+    assert operation("tokens", "create", tokens).legacy_mcp == ()
+    assert operation("tokens", "delete", tokens).legacy_mcp == ("secrets_revoke",)
+    assert operation("policy", "get", "secrets").legacy_mcp == ("secrets_policy",)
+    assert operation("policy", "update", "secrets").legacy_mcp == ("secrets_cap",)

@@ -1,4 +1,4 @@
-"""The public operations of the platform: each is `<resource> <verb>` in the CLI and `<resource>_<verb>` in the MCP, declared once here; a nested resource, such as a service of an app, is `<parent> <resource> <verb>` and `<parent>_<resource>_<verb>`."""
+"""The public operations of the platform: each is `<resource> <verb>` in the CLI and `<resource>_<verb>` in the MCP, declared once here; a nested resource, such as a service of an app, is `<parent> <resource> <verb>` and `<parent>_<resource>_<verb>`, a parent being one resource or several words, such as `services secrets`."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ class Operation:
 
     @property
     def path(self) -> tuple[str, ...]:
-        return (self.parent, self.resource) if self.parent else (self.resource,)
+        return (*self.parent.split(), self.resource)
 
     @property
     def key(self) -> str:
@@ -258,14 +258,7 @@ SPEC: dict[str, dict[str, str]] = {
         "export": READS,
         "yank": WRITES,
     },
-    "secrets": {
-        "connections": READS,
-        "tokens": READS,
-        "issue": WRITES,
-        "revoke": WRITES,
-        "policy": READS,
-        "cap": WRITES,
-    },
+    "secrets": {"connections": READS},
     "logs": {"query": READS, "tail": READS},
     "metrics": {"query": READS, "delivery": READS},
     "traces": {"list": READS, "get": READS},
@@ -273,6 +266,10 @@ SPEC: dict[str, dict[str, str]] = {
 }
 
 NESTED: dict[str, dict[str, dict[str, str]]] = {
+    "secrets": {"policy": {"get": READS, "update": WRITES}},
+    "services secrets": {
+        "tokens": {"list": READS, "create": WRITES, "delete": WRITES}
+    },
     "services": {
         "secrets": {
             "list": READS,
@@ -292,6 +289,10 @@ LEGACY_CLI: dict[str, tuple[str, ...]] = {
     "services_secrets_delete": ("secrets delete",),
     "services_secrets_retry": ("secrets retry",),
     "services_secrets_log": ("secrets log",),
+    "services_secrets_tokens_list": ("secrets tokens",),
+    "services_secrets_tokens_create": ("secrets issue",),
+    "services_secrets_tokens_delete": ("secrets revoke",),
+    "secrets_policy_update": ("secrets cap",),
 }
 
 LEGACY_MCP: dict[str, tuple[str, ...]] = {
@@ -407,6 +408,10 @@ LEGACY_MCP: dict[str, tuple[str, ...]] = {
     "services_secrets_delete": ("secrets_delete",),
     "services_secrets_retry": ("secrets_retry",),
     "services_secrets_log": ("secrets_log",),
+    "services_secrets_tokens_list": ("secrets_tokens",),
+    "services_secrets_tokens_delete": ("secrets_revoke",),
+    "secrets_policy_get": ("secrets_policy",),
+    "secrets_policy_update": ("secrets_cap",),
 }
 
 
@@ -444,7 +449,7 @@ OPERATIONS: dict[str, Operation] = declare(SPEC, NESTED, LEGACY_CLI, LEGACY_MCP)
 RESOURCES = tuple(SPEC)
 
 NESTED_RESOURCES = tuple(
-    f"{parent}_{resource}"
+    f"{parent}_{resource}".replace(" ", "_")
     for parent, resources in NESTED.items()
     for resource in resources
 )
@@ -452,7 +457,7 @@ NESTED_RESOURCES = tuple(
 
 def operation(resource: str, verb: str, parent: str = "") -> Operation:
     """The declared operation, `parent` naming the resource a nested one lives under; an undeclared one is a bug in the caller, not a user error."""
-    key = f"{parent}_{resource}" if parent else resource
+    key = f"{parent}_{resource}".replace(" ", "_") if parent else resource
 
     return OPERATIONS[f"{key}_{verb}"]
 

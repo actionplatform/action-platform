@@ -97,6 +97,7 @@ class SecretToolsTest(unittest.TestCase):
 
     def test_no_tool_issues_a_runtime_token(self):
         self.assertNotIn("secrets_issue", self.tools)
+        self.assertNotIn("services_secrets_tokens_create", self.tools)
 
         for name, tool in self.tools.items():
             with self.subTest(tool=name):

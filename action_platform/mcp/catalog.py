@@ -111,8 +111,11 @@ FLOWS: dict[str, list[str]] = {
         "services_secrets_update",
         "services_secrets_delete",
     ],
-    "let an application read its secrets": ["secrets_tokens", "secrets_revoke"],
-    "limit how long runtime tokens live": ["secrets_policy", "secrets_cap"],
+    "let an application read its secrets": [
+        "services_secrets_tokens_list",
+        "services_secrets_tokens_delete",
+    ],
+    "limit how long runtime tokens live": ["secrets_policy_get", "secrets_policy_update"],
     "understand a failing deploy": [
         "deployments_status",
         "deployments_logs",

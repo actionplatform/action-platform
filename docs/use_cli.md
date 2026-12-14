@@ -141,15 +141,15 @@ action-platform services secrets delete <name|id> [--yes]                       
 action-platform services secrets log [--limit n]                                    # the access log
 ```
 
-`secrets list`, `secrets set` (create when the name is new, update when it exists), `secrets retry`, `secrets delete` and `secrets log` still run, print their new name and go away in a later minor release. The organization's connections and the runtime tokens stay under `secrets`:
+`secrets list`, `secrets set` (create when the name is new, update when it exists), `secrets retry`, `secrets delete` and `secrets log` still run, print their new name and go away in a later minor release, as do `secrets tokens`, `secrets issue`, `secrets revoke` and `secrets cap`. The organization's connections and runtime token policy stay under `secrets`; an app's runtime tokens are under `services secrets tokens`:
 
 ```bash
 action-platform secrets connections                                      # the organization's connections (org.manage)
-action-platform secrets tokens [--app a]                                 # runtime tokens, never the token itself
-action-platform secrets issue <scope> [--name n] [--expires-in-days d] [--allow cidr]... # a read-only runtime token, printed once (secrets.token)
-action-platform secrets revoke <id> [--yes]                              # revoke a runtime token; dry run unless --yes
-action-platform secrets policy                                           # the organization's maximum runtime token lifetime (org.manage)
-action-platform secrets cap <days>|--unlimited [--yes]                   # cap runtime token lifetime, or lift the cap; dry run unless --yes
+action-platform secrets policy get                                       # the organization's maximum runtime token lifetime (org.manage)
+action-platform secrets policy update <days>|--unlimited [--yes]         # cap runtime token lifetime, or lift the cap; dry run unless --yes
+action-platform services secrets tokens list [--app a]                   # runtime tokens, never the token itself
+action-platform services secrets tokens create <scope> [--name n] [--expires-in-days d] [--allow cidr]... # a read-only runtime token, printed once (secrets.token)
+action-platform services secrets tokens delete <id> [--yes]              # revoke a runtime token; dry run unless --yes
 ```
 
 ## Git-flow
