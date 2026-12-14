@@ -182,9 +182,20 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp, operation("apps", "sync"), aliases=("sync_app",), annotations=REACHES_OUT
     )
-    def sync_app(id: AppId) -> schemas.AppEntry | schemas.Pending:
+    def sync_app(
+        id: AppId,
+        reset: Annotated[
+            bool,
+            Field(
+                description="Drop the app's pending edits and read platform.toml again from the repository, deploy targets included, even when nothing changed on the host"
+            ),
+        ] = False,
+    ) -> schemas.AppEntry | schemas.Pending:
         """git fetch + fast-forward the platform's clone. Run before auditing or releasing. It runs on the platform's worker and is followed until it ends; one still running after 15 minutes answers its `status`, and apps_get shows the clone once it is current."""
-        return hide(remote.sync_app(id), "apps_get shows the clone once it is current")
+        return hide(
+            remote.sync_app(id, reset=reset),
+            "apps_get shows the clone once it is current",
+        )
 
     @tool(mcp, operation("apps", "get"), aliases=("app_info",), annotations=READ_ONLY)
     def app_info(id: AppId) -> schemas.AppDetail:
