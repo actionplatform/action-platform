@@ -17,6 +17,7 @@ class PlatformEvent(Base):
     __tablename__ = "platform_event"
     __table_args__ = (
         Index("ix_platform_event_organization", "organization_id", "id"),
+        Index("ix_platform_event_created_at", "created_at"),
         {"schema": SCHEMA},
     )
 

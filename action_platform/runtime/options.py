@@ -217,6 +217,7 @@ class DatabaseConfig:
     pgbouncer: bool | None = None
     auto_migrate: bool = True
     job_retention_days: int = 30
+    event_retention_days: int = 30
 
     @classmethod
     def from_env(cls, env: Env) -> DatabaseConfig:
@@ -229,6 +230,7 @@ class DatabaseConfig:
             pgbouncer=switch(env.get("AP_DATABASE_PGBOUNCER", "")),
             auto_migrate=switch(env.get("AP_DATABASE_AUTO_MIGRATE", "")) is not False,
             job_retention_days=int(env.get("AP_JOB_RETENTION_DAYS", "30")),
+            event_retention_days=int(env.get("AP_EVENT_RETENTION_DAYS", "30")),
         )
 
 

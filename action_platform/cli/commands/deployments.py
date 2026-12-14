@@ -8,6 +8,7 @@ import typer
 from rich.console import Console
 from rich.markup import escape
 
+from action_platform.cli import alias
 from action_platform.cli.commands import deploy as deploy_cmd
 from action_platform.core.operations import Status, shown, status_of
 from action_platform.remote import deployments as found
@@ -134,4 +135,9 @@ app.command("rollback")(deploy_cmd.rollback_to)
 app.command("destroy")(deploy_cmd.destroy)
 app.command("record")(deploy_cmd.record)
 app.command("readiness")(deploy_cmd.readiness)
-app.command("migrate-name")(deploy_cmd.migrate_name)
+app.command("migrate")(deploy_cmd.migrate_name)
+app.command("migrate-name", hidden=True)(
+    alias.command(
+        "deployments migrate-name", "deployments migrate", deploy_cmd.migrate_name
+    )
+)

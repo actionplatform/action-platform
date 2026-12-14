@@ -1,8 +1,9 @@
-"""What every resource of the client shares: the timeouts, the path and answer helpers, and `Resource`, whose `_call` the composed `Remote` provides."""
+"""What every resource of the client shares: the timeouts, the path and answer helpers, and `Resource`, whose `_call` and `_stream` the composed `Remote` provides."""
 
 from __future__ import annotations
 
 import urllib.parse
+from collections.abc import Iterator
 from functools import cache
 from typing import Any
 
@@ -54,7 +55,7 @@ def _or_held(kind: Any, payload: Any) -> Any:
 
 
 class Resource:
-    """One resource of the hosted platform's API; every call goes through `_call`."""
+    """One resource of the hosted platform's API; every call goes through `_call`, every event stream through `_stream`."""
 
     server: str
     token: str
@@ -69,4 +70,13 @@ class Resource:
         timeout: float = REQUEST_SECONDS,
         **query: Any,
     ) -> Any:
+        raise NotImplementedError
+
+    def _stream(
+        self,
+        path: str,
+        organization: str | None = None,
+        timeout: float = REQUEST_SECONDS,
+        **query: Any,
+    ) -> Iterator[str]:
         raise NotImplementedError

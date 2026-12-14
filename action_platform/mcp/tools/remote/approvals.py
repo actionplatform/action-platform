@@ -22,7 +22,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("deployments", "approvals"),
-        aliases=("list_approvals",),
         annotations=READ_ONLY,
     )
     def list_approvals(
@@ -55,7 +54,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("deployments", "decide"),
-        aliases=("decide_approval",),
         annotations=DESTRUCTIVE,
     )
     def decide_approval(

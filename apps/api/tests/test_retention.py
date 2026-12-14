@@ -15,6 +15,7 @@ class RetentionSweepTest(GateCase):
     def seed(self) -> None:
         from app.core.db.models import Deployment, HostResponse, Job, JobLog
         from app.core.shared.clock import now
+        from app.modules.events.models import PlatformEvent
 
         old = now() - timedelta(days=DAYS + 1)
         recent = now() - timedelta(days=DAYS - 1)
@@ -54,16 +55,27 @@ class RetentionSweepTest(GateCase):
             s.add(HostResponse(app_id="a1", key="old", body="{}", stored_at=old))
             s.add(HostResponse(app_id="a1", key="recent", body="{}", stored_at=recent))
 
+            for subject, created in (("old", old), ("recent", recent)):
+                s.add(
+                    PlatformEvent(
+                        organization_id=self.org["id"],
+                        kind="session.created",
+                        subject_id=subject,
+                        created_at=created,
+                    )
+                )
+
     def sweep(self) -> dict[str, int]:
         from app.services.jobs import JobQueue
         from app.services.jobs.retention import RetentionSweep
 
         db = self.app.state.db
 
-        return RetentionSweep(db, JobQueue(db), DAYS).run()
+        return RetentionSweep(db, JobQueue(db), DAYS, DAYS).run()
 
     def test_old_done_jobs_and_their_logs_go(self):
         from app.core.db.models import HostResponse, Job, JobLog
+        from app.modules.events.models import PlatformEvent
 
         self.seed()
 
@@ -73,11 +85,22 @@ class RetentionSweepTest(GateCase):
             jobs = set(s.scalars(select(Job.id).where(Job.kind == "deploy")))
             logs = set(s.scalars(select(JobLog.job_id)))
             answers = set(s.scalars(select(HostResponse.key)))
+            events = set(
+                s.scalars(
+                    select(PlatformEvent.subject_id).where(
+                        PlatformEvent.kind == "session.created"
+                    )
+                )
+            )
 
-        self.assertEqual(done, {"jobs": 1, "job_log": 1, "host_responses": 1})
+        self.assertEqual(
+            done,
+            {"jobs": 1, "job_log": 1, "host_responses": 1, "platform_events": 1},
+        )
         self.assertEqual(jobs, {"old-deployed", "old-failed", "recent-done"})
         self.assertEqual(logs, jobs)
         self.assertEqual(answers, {"recent"})
+        self.assertEqual(events, {"recent"})
 
     def test_the_sweep_queues_its_next_round_once(self):
         from app.core.db.models import Job

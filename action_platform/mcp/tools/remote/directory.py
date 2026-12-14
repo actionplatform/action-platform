@@ -34,7 +34,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("organizations", "whoami"),
-        aliases=("whoami",),
         annotations=READ_ONLY,
     )
     def whoami() -> schemas.WhoAmI:
@@ -60,7 +59,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("organizations", "list"),
-        aliases=("list_organizations",),
         annotations=READ_ONLY,
     )
     def list_organizations() -> list[schemas.OrganizationRow]:
@@ -70,7 +68,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("projects", "list"),
-        aliases=("list_projects",),
         annotations=READ_ONLY,
     )
     def list_projects(
@@ -88,7 +85,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("projects", "prompt"),
-        aliases=("project_context_prompt",),
         annotations=READ_ONLY,
     )
     def project_context_prompt(project: ProjectId, organization: OrgId = None) -> str:
@@ -97,9 +93,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.project_context_prompt(row.id, org_of(row))
 
-    @tool(
-        mcp, operation("teams", "list"), aliases=("list_teams",), annotations=READ_ONLY
-    )
+    @tool(mcp, operation("teams", "list"), annotations=READ_ONLY)
     def list_teams(organization: OrgId = None) -> list[schemas.TeamRow]:
         """Teams in the organization: each member with their team role, and the projects each team owns that the account reaches."""
         return remote.teams(organization=organization)
@@ -107,7 +101,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("members", "list"),
-        aliases=("list_members",),
         annotations=READ_ONLY,
     )
     def list_members(organization: OrgId = None) -> list[schemas.MemberRow]:
@@ -117,7 +110,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("projects", "create"),
-        aliases=("create_project",),
         annotations=REACHES_OUT,
     )
     def create_project(
@@ -139,7 +131,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("teams", "create"),
-        aliases=("create_team",),
         annotations=REACHES_OUT,
     )
     def create_team(
@@ -153,7 +144,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("members", "add", "teams"),
-        aliases=("teams_add", "add_team_member"),
         annotations=REACHES_OUT,
     )
     def add_team_member(
@@ -170,7 +160,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("members", "update", "teams"),
-        aliases=("teams_role", "set_team_member_role"),
         annotations=REACHES_OUT,
     )
     def set_team_member_role(
@@ -187,7 +176,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("projects", "assign"),
-        aliases=("assign_project_team",),
         annotations=REACHES_OUT,
     )
     def assign_project_team(
@@ -217,7 +205,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("members", "role"),
-        aliases=("set_member_role",),
         annotations=REACHES_OUT,
     )
     def set_member_role(
@@ -231,7 +218,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("members", "remove"),
-        aliases=("remove_member",),
         annotations=DESTRUCTIVE,
     )
     def remove_member(user_id: UserId, organization: OrgId = None) -> schemas.Ok:
@@ -243,7 +229,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("organizations", "leave"),
-        aliases=("leave_organization",),
         annotations=DESTRUCTIVE,
     )
     def leave_organization(organization: OrgId = None) -> schemas.Ok:
@@ -255,7 +240,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("members", "remove", "teams"),
-        aliases=("teams_remove", "remove_team_member"),
         annotations=DESTRUCTIVE,
     )
     def remove_team_member(
@@ -271,7 +255,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("invitations", "list", "members"),
-        aliases=("members_invitations", "list_invitations"),
         annotations=READ_ONLY,
     )
     def list_invitations(organization: OrgId = None) -> list[schemas.Invitation]:
@@ -281,7 +264,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("invitations", "create", "members"),
-        aliases=("members_invite", "invite_member"),
         annotations=REACHES_OUT,
     )
     def invite_member(
@@ -305,7 +287,6 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("invitations", "delete", "members"),
-        aliases=("members_cancel", "cancel_invitation"),
         annotations=DESTRUCTIVE,
     )
     def cancel_invitation(
