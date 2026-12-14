@@ -17,7 +17,11 @@ PERMISSIONS = (
     "app.configure",
     "app.flow",
     "app.sync",
-    "secrets.manage",
+    "secrets.view",
+    "secrets.write",
+    "secrets.delete",
+    "secrets.token",
+    "secrets.audit",
     "hub.read",
     "hub.publish",
     "hub.admin",
@@ -29,8 +33,20 @@ PROJECT_PERMISSIONS = (
     "app.configure",
     "app.flow",
     "app.sync",
-    "secrets.manage",
+    "secrets.view",
+    "secrets.write",
+    "secrets.delete",
+    "secrets.token",
+    "secrets.audit",
 )
+SECRETS = (
+    "secrets.view",
+    "secrets.write",
+    "secrets.delete",
+    "secrets.token",
+    "secrets.audit",
+)
+LEGACY_PERMISSIONS: dict[str, tuple[str, ...]] = {"secrets.manage": SECRETS}
 SCOPES = ("read", "write", "release", "admin")
 
 GRANTS: dict[str, tuple[str, ...]] = {
@@ -44,7 +60,7 @@ GRANTS: dict[str, tuple[str, ...]] = {
         "app.configure",
         "app.flow",
         "app.sync",
-        "secrets.manage",
+        *SECRETS,
         "hub.read",
         "hub.publish",
         "hub.admin",
@@ -54,19 +70,40 @@ GRANTS: dict[str, tuple[str, ...]] = {
         "app.configure",
         "app.flow",
         "app.sync",
-        "secrets.manage",
+        "secrets.view",
+        "secrets.write",
         "hub.read",
         "hub.publish",
     ),
-    "developer": ("app.configure", "app.flow", "app.sync", "hub.read", "hub.publish"),
+    "developer": (
+        "app.configure",
+        "app.flow",
+        "app.sync",
+        "secrets.view",
+        "secrets.write",
+        "hub.read",
+        "hub.publish",
+    ),
     "viewer": ("hub.read",),
 }
 
 SCOPE_PERMISSIONS: dict[str, tuple[str, ...]] = {
-    "read": ("hub.read",),
-    "write": ("app.configure", "app.flow", "app.sync", "hub.publish"),
-    "release": ("app.release", "secrets.manage"),
-    "admin": ("project.manage", "team.manage", "org.manage", "hub.admin"),
+    "read": ("hub.read", "secrets.view"),
+    "write": ("app.configure", "app.flow", "app.sync", "hub.publish", "secrets.write"),
+    "release": (
+        "app.release",
+        "secrets.write",
+        "secrets.delete",
+        "secrets.token",
+        "secrets.audit",
+    ),
+    "admin": (
+        "project.manage",
+        "team.manage",
+        "org.manage",
+        "hub.admin",
+        *SECRETS,
+    ),
 }
 
 DEFAULT_SCOPES = ("read", "write", "release", "admin")
@@ -85,10 +122,10 @@ ROLE_DESCRIPTIONS = {
     "owner": "Everything, including deleting the organization. At least one per organization.",
     "admin": "Members, teams, code hosts, settings, and every project and app action.",
     "member": "No organization management; what they do on a project comes from their role in the team that owns it.",
-    "maintainer": "Everything a deployer can do, plus the team's projects and apps and the team's membership.",
-    "deployer": "Cuts releases, deploys, merges and edits configuration, plus everything a developer can do.",
-    "developer": "Branches, pull requests, commits, configuration and sync. No releases.",
-    "viewer": "Read-only access to the team's projects, apps, releases and activity.",
+    "maintainer": "Everything a deployer can do, plus the team's projects and apps, the team's membership, deleting secrets, runtime tokens and the secrets access log.",
+    "deployer": "Cuts releases, deploys, merges, edits configuration and writes secrets on any scope, plus everything a developer can do.",
+    "developer": "Branches, pull requests, commits, configuration and sync; sees secrets and writes them on scopes of low criticality. No releases.",
+    "viewer": "Read-only access to the team's projects, apps, releases and activity. No secrets.",
 }
 
 PERMISSION_DESCRIPTIONS = {
@@ -99,7 +136,11 @@ PERMISSION_DESCRIPTIONS = {
     "app.configure": "Edit configuration, deploy target, services and commit",
     "app.flow": "Start branches, check out, push and open pull requests",
     "app.sync": "Sync workspaces with the code host",
-    "secrets.manage": "Write, retry and delete the secrets of the project's apps",
+    "secrets.view": "List the secrets of the project's apps and their runtime tokens; never a value",
+    "secrets.write": "Create, update and retry secrets; a scope of criticality medium or above also needs app.release",
+    "secrets.delete": "Delete secrets",
+    "secrets.token": "Issue and revoke runtime tokens",
+    "secrets.audit": "Read the secrets access log",
     "hub.read": "Find, download and install hub items",
     "hub.publish": "Create hub items and publish their versions",
     "hub.admin": "Yank hub versions",
@@ -108,7 +149,7 @@ PERMISSION_DESCRIPTIONS = {
 SCOPE_INFO = {
     "read": ("Read", "List projects, apps, releases, branches and activity"),
     "write": ("Write", "Configuration, branches, pull requests, commits and sync"),
-    "release": ("Release", "Create releases"),
+    "release": ("Release", "Create releases, and write, delete and audit secrets"),
     "admin": ("Admin", "Projects, apps, teams, members, code hosts and settings"),
 }
 
@@ -140,7 +181,22 @@ def can(role: str | None, permission: str) -> bool:
     if role not in GRANTS:
         return False
 
+    if permission in LEGACY_PERMISSIONS:
+        return all(p in GRANTS[role] for p in LEGACY_PERMISSIONS[permission])
+
     return permission in GRANTS[role]
+
+
+def expand_permissions(permissions: Iterable[str]) -> list[str]:
+    """`permissions` with every legacy name replaced by the permissions it stands for."""
+    expanded: list[str] = []
+
+    for permission in permissions:
+        for p in LEGACY_PERMISSIONS.get(permission, (permission,)):
+            if p not in expanded:
+                expanded.append(p)
+
+    return expanded
 
 
 def grants_of(role: str | None) -> dict[str, bool]:
@@ -160,16 +216,29 @@ def scope_allows(scopes: list[str], permission: str | None) -> bool:
     if permission is None:
         return True
 
+    if permission in LEGACY_PERMISSIONS:
+        return all(scope_allows(scopes, p) for p in LEGACY_PERMISSIONS[permission])
+
     return any(permission in SCOPE_PERMISSIONS[s] for s in scopes)
 
 
 def grantable_scopes(*roles: str | None) -> list[str]:
-    """The scopes a token may carry for someone holding `roles` (their organization role and every team role): read always, any other when one of its permissions is granted."""
+    """The scopes a token may carry for someone holding `roles` (their organization role and every team role): read always, any other when one of the permissions it adds over the scopes before it is granted."""
     return [
         s
         for s in SCOPES
-        if s == "read" or any(can(r, p) for r in roles for p in SCOPE_PERMISSIONS[s])
+        if s == "read" or any(can(r, p) for r in roles for p in _added_by(s))
     ]
+
+
+def _added_by(scope: str) -> tuple[str, ...]:
+    before = SCOPES[: SCOPES.index(scope)]
+
+    return tuple(
+        p
+        for p in SCOPE_PERMISSIONS[scope]
+        if not any(p in SCOPE_PERMISSIONS[b] for b in before)
+    )
 
 
 @dataclass(frozen=True)
