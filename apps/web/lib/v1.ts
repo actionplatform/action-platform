@@ -1,5 +1,6 @@
 import type { Schemas } from "./api";
 import { serviceAccess } from "./api/access";
+import { agents } from "./api/agents";
 import { ai } from "./api/ai";
 import { approvalPolicies } from "./api/approval-policies";
 import { approvals } from "./api/approvals";
@@ -95,4 +96,4 @@ export type AccessWho = Schemas["Who"];
 export type AccessPlan = Schemas["Plan"];
 export type AccessChange = Schemas["Change"];
 
-export const v1 = { ...ai, ...aiFix, ...approvals, ...approvalPolicies, ...changeRuns, ...context, ...freezes, ...hub, ...organization, ...projects, ...integrations, ...instance, ...jobs, ...serviceAccess, ...rollout, ...runtime, ...secrets };
+export const v1 = { ...agents, ...ai, ...aiFix, ...approvals, ...approvalPolicies, ...changeRuns, ...context, ...freezes, ...hub, ...organization, ...projects, ...integrations, ...instance, ...jobs, ...serviceAccess, ...rollout, ...runtime, ...secrets };

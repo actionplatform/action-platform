@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Blocks, Cloud, LayoutDashboard, Menu, NotebookPen, PanelLeftClose, PanelLeftOpen, Rocket, Settings, Target, Workflow, X } from "lucide-react";
+import { ArrowLeft, Blocks, Bot, Cloud, LayoutDashboard, Menu, NotebookPen, PanelLeftClose, PanelLeftOpen, Rocket, Settings, Target, Workflow, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
@@ -23,6 +23,7 @@ export const appItems: { tab: string; label: string; icon: typeof Rocket }[] = [
   { tab: "deployments", label: "Deployments", icon: Cloud },
   { tab: "pipelines", label: "Pipelines", icon: Workflow },
   { tab: "services", label: "Services", icon: Blocks },
+  { tab: "sessions", label: "Sessions", icon: Bot },
   { tab: "context", label: "Context", icon: NotebookPen },
   { tab: "settings", label: "Settings", icon: Settings },
 ];

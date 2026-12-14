@@ -34,6 +34,7 @@ describe("Sidebar inside an app", () => {
       ["Deployments", "/projects/p1/apps/a1/deployments"],
       ["Pipelines", "/projects/p1/apps/a1/pipelines"],
       ["Services", "/projects/p1/apps/a1/services"],
+      ["Sessions", "/projects/p1/apps/a1/sessions"],
       ["Context", "/projects/p1/apps/a1/context"],
       ["Settings", "/projects/p1/apps/a1/settings"],
     ]);
@@ -51,6 +52,6 @@ describe("Sidebar inside an app", () => {
   it("has no sub-navigation under Settings", () => {
     const menu = renderApp("/projects/p1/apps/a1/settings");
     expect(menu.getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
-    expect(menu.getAllByRole("link")).toHaveLength(9);
+    expect(menu.getAllByRole("link")).toHaveLength(10);
   });
 });
