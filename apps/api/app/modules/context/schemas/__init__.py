@@ -60,10 +60,19 @@ class EntryView(BaseModel):
     title: str
     body: str
     tags: list[str]
+    state: str = "saved"
+    session_id: str | None = None
     created_by: str | None
     updated_by: str | None
     created_at: UtcDateTime
     updated_at: UtcDateTime
+
+
+class Proposals(BaseModel):
+    """Entries agent sessions proposed for the app, newest first; none reaches the app's context until a person saves it."""
+
+    items: list[EntryView]
+    can_write: bool
 
 
 class Entries(BaseModel):
@@ -74,4 +83,11 @@ class Entries(BaseModel):
     can_delete: bool
 
 
-__all__ = ["MAX_TAGS", "Entries", "EntryChange", "EntryRequest", "EntryView"]
+__all__ = [
+    "MAX_TAGS",
+    "Entries",
+    "Proposals",
+    "EntryChange",
+    "EntryRequest",
+    "EntryView",
+]

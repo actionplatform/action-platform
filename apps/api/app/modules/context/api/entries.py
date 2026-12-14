@@ -18,6 +18,7 @@ from app.modules.context.schemas import (
     EntryChange,
     EntryRequest,
     EntryView,
+    Proposals,
 )
 from app.modules.context.services import ContextService, Owner
 from app.schemas.refs import OrganizationRef
@@ -241,6 +242,65 @@ def create_app_context(
     project, owner = _owner(writes, caller, org, project_id, app_id)
 
     return _create(service, caller, project, owner, body)
+
+
+@router.get(APP + "/proposals")
+def list_app_context_proposals(
+    project_id: str,
+    app_id: str,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    service: ContextDep,
+) -> Proposals:
+    """The entries agent sessions proposed for the app, newest first; none is in the app's context until a person saves it."""
+    project, owner = _owner(writes, caller, org, project_id, app_id)
+
+    return Proposals(
+        items=[EntryView(**service.view(r)) for r in service.proposals(owner)],
+        can_write=_may_write(caller, project, owner)[0],
+    )
+
+
+@router.post(APP + "/proposals/{entry_id}/save")
+def save_app_context_proposal(
+    project_id: str,
+    app_id: str,
+    entry_id: str,
+    body: EntryChange,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    service: ContextDep,
+) -> EntryView:
+    """Save a proposed entry into the app's context, with the title, body or tags given here in place of the proposed ones."""
+    project, owner = _owner(writes, caller, org, project_id, app_id)
+    _require(_may_write(caller, project, owner))
+    row = service.save(
+        service.proposal(owner, entry_id),
+        body.model_dump(exclude_unset=True),
+        caller.user.id,
+    )
+
+    return EntryView(**service.view(row))
+
+
+@router.delete(APP + "/proposals/{entry_id}", status_code=204)
+def discard_app_context_proposal(
+    project_id: str,
+    app_id: str,
+    entry_id: str,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    service: ContextDep,
+) -> Response:
+    """Discard a proposed entry; it never reaches the app's context."""
+    project, owner = _owner(writes, caller, org, project_id, app_id)
+    _require(_may_write(caller, project, owner))
+    service.delete(service.proposal(owner, entry_id))
+
+    return Response(status_code=204)
 
 
 @router.get(APP + "/{entry_id}")
