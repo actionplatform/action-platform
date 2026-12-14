@@ -44,3 +44,29 @@ export async function deleteEntry(projectId: string, appId: string | null, entry
     return failed(e);
   }
 }
+
+export async function saveProposal(projectId: string, appId: string, entryId: string, body: ContextEntryChange): Promise<Result<ContextEntry>> {
+  await requireOrg();
+
+  try {
+    const data = await v1.saveContextProposal(projectId, appId, entryId, body);
+    refreshProject(projectId);
+
+    return { ok: true, data };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+export async function discardProposal(projectId: string, appId: string, entryId: string): Promise<Result> {
+  await requireOrg();
+
+  try {
+    await v1.discardContextProposal(projectId, appId, entryId);
+    refreshProject(projectId);
+
+    return { ok: true, data: null };
+  } catch (e) {
+    return failed(e);
+  }
+}

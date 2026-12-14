@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => nav, usePathname: () => "/p
 
 import { ContextPanel } from "./context-panel";
 
-const item = (id: string, title: string, body: string, tags: string[]) => ({ id, project_id: null, app_id: "a1", title, body, tags, created_by: "u1", updated_by: "u1", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-02T00:00:00Z" });
+const item = (id: string, title: string, body: string, tags: string[]) => ({ id, project_id: null, app_id: "a1", title, body, tags, state: "saved", created_by: "u1", updated_by: "u1", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-02T00:00:00Z" });
 
 const base: ContextEntries = {
   items: [item("e1", "Runbook", "Restart with **care**", ["ops", "db"]), item("e2", "Glossary", "- term", [])],
