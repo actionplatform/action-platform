@@ -332,7 +332,7 @@ class JobDispatcher:
 def dedupe_key(kind: Kind, body: dict[str, Any]) -> str | None:
     """The key a live job of the same call is joined under: one sync per app, one release per app, component, branch, level and dry run."""
     if kind == Kind.SYNC:
-        return kind
+        return f"{kind}:reset" if body.get("reset") else kind
 
     if kind == Kind.RELEASE:
         parts = [

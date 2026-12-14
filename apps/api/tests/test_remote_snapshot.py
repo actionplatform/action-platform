@@ -15,6 +15,10 @@ except ImportError:
     TestClient = None
 
 TOML = '[project]\nname = "demo"\ntype = "web"\nlanguage = "python"\n'
+DEPLOYED = (
+    TOML
+    + '\n[[deploy.targets]]\nname = "pypi"\nkind = "pypi"\nrun_by = "github_actions"\nstages = ["pypi", "testpypi"]\n'
+)
 
 
 @unittest.skipUnless(TestClient, "fastapi is not installed")
@@ -43,11 +47,11 @@ class RemoteSnapshotTest(GateCase):
             default_branch="main",
         )
 
-    def host(self):
+    def host(self, toml=TOML):
         from action_platform.core.context import CommitRow, TagRow
         from action_platform.providers.source.github import SourceGithub
 
-        files = {"platform.toml": TOML, "LAST_VERSION": "1.0.0\n"}
+        files = {"platform.toml": toml, "LAST_VERSION": "1.0.0\n"}
         stamp = datetime(2026, 11, 27, 10)
 
         return mock.patch.multiple(
@@ -73,7 +77,7 @@ class RemoteSnapshotTest(GateCase):
             compare=mock.Mock(return_value=[]),
         )
 
-    def sync(self, refs):
+    def sync(self, refs, reset=False):
         from app.schemas import SourceCredentials
         from app.services.projects.apps.service import AppService
 
@@ -81,7 +85,9 @@ class RemoteSnapshotTest(GateCase):
             "app.services.projects.apps.inventory.remote_refs", return_value=refs
         ):
             return AppService(self.registry).sync(
-                self.registry_id, SourceCredentials(kind="github", token="ghp")
+                self.registry_id,
+                SourceCredentials(kind="github", token="ghp"),
+                reset=reset,
             )
 
     def test_sync_builds_the_snapshot_from_the_host_without_cloning(self):
@@ -172,6 +178,36 @@ class RemoteSnapshotTest(GateCase):
             configs.get(self.registry_id)["deploy"],
             {"targets": [{"name": "live", "kind": "mock"}]},
         )
+
+    def test_a_reset_sync_reads_the_deploy_targets_a_stale_record_lacks(self):
+        from app.core.db.models import RegistryEntry
+        from app.repositories.configuration.config_store import ConfigStore, _digest
+
+        configs = ConfigStore(self.app.state.db)
+
+        with self.app.state.db.session() as s:
+            s.get(RegistryEntry, self.registry_id).branch = "feature/7-x"
+
+        with self.host(DEPLOYED):
+            self.sync(self.refs())
+            configs.set(
+                self.registry_id, {"project": {"name": "demo"}}, _digest(DEPLOYED)
+            )
+            self.sync(self.refs())
+
+            self.assertNotIn("deploy", configs.get(self.registry_id))
+
+            with self.assertLogs("app.services.projects.apps.inventory") as logs:
+                self.sync(self.refs(), reset=True)
+
+        data, _ = SnapshotStore(self.app.state.db).get(self.registry_id)
+
+        self.assertEqual(
+            configs.get(self.registry_id)["deploy"]["targets"][0]["stages"],
+            ["pypi", "testpypi"],
+        )
+        self.assertIn("testpypi", data["manifest"]["content"])
+        self.assertTrue(any("reset applied" in line for line in logs.output))
 
     def test_a_draft_platform_toml_keeps_the_stored_targets(self):
         from app.repositories.configuration.config_store import ConfigStore

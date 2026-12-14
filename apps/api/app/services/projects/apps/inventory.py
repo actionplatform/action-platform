@@ -124,8 +124,14 @@ class AppInventory(AppsBase):
         if reset:
             self.registry.drafts.clear(id)
             self.configs.forget_file(id)
+            log.info(
+                "reset applied to %s: pending edits dropped, platform.toml read again from the repository",
+                id,
+            )
+        else:
+            log.info("sync of %s without reset", id)
 
-        remote = self._remote(id, credentials)
+        remote = self._remote(id, credentials, reset)
 
         if remote is not None:
             return remote
@@ -147,7 +153,7 @@ class AppInventory(AppsBase):
         snapshots = SnapshotStore(self.registry.store.database)
         found = snapshots.get(id)
 
-        if found is not None and not self.configs.held(id):
+        if found is not None and not reset and not self.configs.held(id):
             data = found[0]
 
             if data.get("refs_digest") != refs.digest:
@@ -172,8 +178,11 @@ class AppInventory(AppsBase):
             if self.configs.adopt(
                 id,
                 root,
-                work.branch not in ("", work.default_branch)
-                or CONFIG_FILE in self.registry.drafts.paths(id),
+                not reset
+                and (
+                    work.branch not in ("", work.default_branch)
+                    or CONFIG_FILE in self.registry.drafts.paths(id)
+                ),
             ):
                 log.info("configuration of %s taken from platform.toml", id)
 
@@ -183,7 +192,9 @@ class AppInventory(AppsBase):
 
         return asdict(self.registry.get(id))
 
-    def _remote(self, id: str, credentials: SourceCredentials | None) -> dict | None:
+    def _remote(
+        self, id: str, credentials: SourceCredentials | None, reset: bool = False
+    ) -> dict | None:
         """Sync without a clone when the host answers what one would; None leaves it to the clone."""
         entry = self.registry.get(id)
         repo = GitUrl(entry.url).repo if entry.url else None
@@ -200,8 +211,8 @@ class AppInventory(AppsBase):
                 self.registry, reader, repo, self.configs, credentials
             )
 
-            if not snapshot.unchanged(id, refs):
-                snapshot.take(id, refs)
+            if reset or not snapshot.unchanged(id, refs):
+                snapshot.take(id, refs, reset)
         except rest.RateLimited:
             raise
         except ProviderError:
