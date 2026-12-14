@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.90.0 — 2026-12-14
+
+### Features
+- **lib:** expose reset on apps_sync and add app sync to the CLI
+
+### Bug Fixes
+- **api:** make a reset sync re-read platform.toml and its deploy targets
+- **api:** adopt a platform.toml first seen on a work branch once the default branch syncs
+
 ## v0.89.0 — 2026-12-13
 
 ### Features
