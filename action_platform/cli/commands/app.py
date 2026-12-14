@@ -1,4 +1,4 @@
-"""`action-platform app …` — an app registered on the hosted platform: what it is, and removing it."""
+"""`action-platform apps …` — an app registered on the hosted platform: what it is, and removing it."""
 
 from __future__ import annotations
 
@@ -25,8 +25,8 @@ app = typer.Typer(
     no_args_is_help=True,
 )
 console = Console()
-SHOWS = "`action-platform app list`"
-APP_HELP = "App id or name, as `action-platform app list` shows"
+SHOWS = "`action-platform apps list`"
+APP_HELP = "App id or name, as `action-platform apps list` shows"
 FILTERS = ("exclude", "include", "only")
 REACTIVATE = typer.Option(
     False, "--reactivate", help="Reactivate an archived app instead"
@@ -92,8 +92,8 @@ def list_apps(
     console.print(table)
 
 
-@app.command("info")
-def info(
+@app.command("get")
+def get(
     id: str | None = typer.Argument(None, help=f"{APP_HELP}; default: this checkout"),
 ) -> None:
     """platform.toml, current branch, latest tag and whether the clone is clean."""
@@ -198,3 +198,8 @@ def archive(
 ) -> None:
     """Archive the app: it leaves insights, delivery, risk and readiness totals, security counts and scans, scheduled jobs and CI-driven actions; its history stays. --reactivate brings it back."""
     _archive(id, not reactivate)
+
+
+legacy = typer.Typer(help=app.info.help, no_args_is_help=True)
+legacy.registered_commands.extend(app.registered_commands)
+legacy.command("info")(get)

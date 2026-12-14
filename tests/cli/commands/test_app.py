@@ -95,17 +95,19 @@ class AppMoveCommandTest(TempCase):
         )
         self.runner = CliRunner()
         self.app = typer.Typer()
-        self.app.add_typer(app_cmd.app, name="app")
+        self.app.add_typer(app_cmd.app, name="apps")
 
     def test_it_moves_the_app(self):
-        result = self.runner.invoke(self.app, ["app", "move", "a1", "ops"])
+        result = self.runner.invoke(self.app, ["apps", "move", "a1", "ops"])
 
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertIn("orders moved: Shop → Ops", result.output)
         self.assertEqual(self.platform.calls, [(["a1"], "ops", False)])
 
     def test_a_dry_run_moves_nothing(self):
-        result = self.runner.invoke(self.app, ["app", "move", "a1", "ops", "--dry-run"])
+        result = self.runner.invoke(
+            self.app, ["apps", "move", "a1", "ops", "--dry-run"]
+        )
 
         self.assertIn("orders would move: Shop → Ops", result.output)
         self.assertEqual(self.platform.calls, [(["a1"], "ops", True)])
@@ -113,13 +115,13 @@ class AppMoveCommandTest(TempCase):
     def test_an_app_already_there_says_so(self):
         self.platform.moved = False
 
-        result = self.runner.invoke(self.app, ["app", "move", "a1", "ops"])
+        result = self.runner.invoke(self.app, ["apps", "move", "a1", "ops"])
 
         self.assertIn("orders is already in Ops", result.output)
 
     def test_the_project_is_required(self):
         self.assertNotEqual(
-            self.runner.invoke(self.app, ["app", "move", "a1"]).exit_code, 0
+            self.runner.invoke(self.app, ["apps", "move", "a1"]).exit_code, 0
         )
         self.assertEqual(self.platform.calls, [])
 
@@ -135,11 +137,11 @@ class ArchiveCommandTest(TempCase):
         )
         self.runner = CliRunner()
         self.app = typer.Typer()
-        self.app.add_typer(app_cmd.app, name="app")
+        self.app.add_typer(app_cmd.app, name="apps")
         self.app.add_typer(projects_cmd.app, name="projects")
 
     def test_an_app_is_archived_among_archived_ones_too(self):
-        result = self.runner.invoke(self.app, ["app", "archive", "orders"])
+        result = self.runner.invoke(self.app, ["apps", "archive", "orders"])
 
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertIn("orders archived", result.output)
@@ -147,7 +149,7 @@ class ArchiveCommandTest(TempCase):
         self.assertEqual(self.platform.archived, "include")
 
     def test_an_app_is_reactivated(self):
-        result = self.runner.invoke(self.app, ["app", "archive", "a1", "--reactivate"])
+        result = self.runner.invoke(self.app, ["apps", "archive", "a1", "--reactivate"])
 
         self.assertIn("orders reactivated", result.output)
         self.assertEqual(self.platform.calls, [("archive_app", "p-shop", "d1", False)])
@@ -162,7 +164,7 @@ class ArchiveCommandTest(TempCase):
         )
 
     def test_the_listing_filter_is_checked(self):
-        result = self.runner.invoke(self.app, ["app", "list", "--archived", "nope"])
+        result = self.runner.invoke(self.app, ["apps", "list", "--archived", "nope"])
 
         self.assertNotEqual(result.exit_code, 0)
 
@@ -176,10 +178,10 @@ class AppListCommandTest(TempCase):
         )
         self.runner = CliRunner()
         self.app = typer.Typer()
-        self.app.add_typer(app_cmd.app, name="app")
+        self.app.add_typer(app_cmd.app, name="apps")
 
     def test_it_lists_id_name_and_project_without_asking_per_app(self):
-        result = self.runner.invoke(self.app, ["app", "list", "--json"])
+        result = self.runner.invoke(self.app, ["apps", "list", "--json"])
 
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertEqual(
@@ -193,7 +195,7 @@ class AppListCommandTest(TempCase):
         self.assertEqual(self.platform.calls, [])
 
     def test_the_text_table_has_no_ci_column_by_default(self):
-        result = self.runner.invoke(self.app, ["app", "list"])
+        result = self.runner.invoke(self.app, ["apps", "list"])
 
         self.assertEqual(result.exit_code, 0, result.output)
 
@@ -203,7 +205,7 @@ class AppListCommandTest(TempCase):
         self.assertNotIn("CI", result.output)
 
     def test_ci_adds_the_column_from_the_one_listing(self):
-        result = self.runner.invoke(self.app, ["app", "list", "--ci", "--json"])
+        result = self.runner.invoke(self.app, ["apps", "list", "--ci", "--json"])
 
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertEqual(
@@ -213,19 +215,19 @@ class AppListCommandTest(TempCase):
         self.assertEqual(self.platform.calls, [])
 
     def test_the_ci_column_shows_in_the_table(self):
-        result = self.runner.invoke(self.app, ["app", "list", "--ci"])
+        result = self.runner.invoke(self.app, ["apps", "list", "--ci"])
 
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertIn("CI", result.output)
         self.assertIn("github_actions", result.output)
 
     def test_without_ci_the_listing_does_not_ask_for_it(self):
-        self.runner.invoke(self.app, ["app", "list"])
+        self.runner.invoke(self.app, ["apps", "list"])
 
         self.assertEqual(self.platform.asked_ci, [False])
 
     def test_the_organization_narrows_the_listing(self):
-        self.runner.invoke(self.app, ["app", "list", "--organization", "acme"])
+        self.runner.invoke(self.app, ["apps", "list", "--organization", "acme"])
 
         self.assertEqual(self.platform.organizations, ["acme"])
 
@@ -239,21 +241,21 @@ class AppByNameTest(TempCase):
         )
         self.runner = CliRunner()
         self.app = typer.Typer()
-        self.app.add_typer(app_cmd.app, name="app")
+        self.app.add_typer(app_cmd.app, name="apps")
 
     def test_move_takes_a_name(self):
-        result = self.runner.invoke(self.app, ["app", "move", "orders", "ops"])
+        result = self.runner.invoke(self.app, ["apps", "move", "orders", "ops"])
 
         self.assertEqual(result.exit_code, 0, result.output)
         self.assertEqual(self.platform.calls[-1], (["a1"], "ops", False))
 
-    def test_info_takes_a_name(self):
-        self.runner.invoke(self.app, ["app", "info", "orders"])
+    def test_get_takes_a_name(self):
+        self.runner.invoke(self.app, ["apps", "get", "orders"])
 
         self.assertEqual(self.platform.calls[-1], ("app", "a1"))
 
     def test_an_ambiguous_name_lists_the_candidates(self):
-        result = self.runner.invoke(self.app, ["app", "move", "api", "ops"])
+        result = self.runner.invoke(self.app, ["apps", "move", "api", "ops"])
 
         self.assertNotEqual(result.exit_code, 0)
         self.assertIn("a3 (Shop)", str(result.exception))
@@ -261,7 +263,7 @@ class AppByNameTest(TempCase):
         self.assertNotIn("move", [c[0] for c in self.platform.calls if len(c) == 3])
 
     def test_an_unknown_name_is_refused(self):
-        result = self.runner.invoke(self.app, ["app", "remove", "nope"])
+        result = self.runner.invoke(self.app, ["apps", "remove", "nope"])
 
         self.assertNotEqual(result.exit_code, 0)
-        self.assertIn("app list", str(result.exception))
+        self.assertIn("apps list", str(result.exception))
