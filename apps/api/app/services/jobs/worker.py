@@ -228,7 +228,10 @@ class Worker:
     def _schedule_retention_sweep(self) -> None:
         try:
             RetentionSweep(
-                self.database, self.queue, settings.database.job_retention_days
+                self.database,
+                self.queue,
+                settings.database.job_retention_days,
+                settings.database.event_retention_days,
             ).schedule(FIRST_RETENTION_SWEEP)
         except Exception:
             log.warning("retention sweep not scheduled", exc_info=True)
