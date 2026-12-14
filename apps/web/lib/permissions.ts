@@ -4,7 +4,7 @@ export type Role = (typeof ROLES)[number];
 export const TEAM_ROLES = ["maintainer", "deployer", "developer", "viewer"] as const;
 export type TeamRole = (typeof TEAM_ROLES)[number];
 
-export const PERMISSIONS = ["org.manage", "team.manage", "project.manage", "app.release", "app.configure", "app.flow", "app.sync", "secrets.manage"] as const;
+export const PERMISSIONS = ["org.manage", "team.manage", "project.manage", "app.release", "app.configure", "app.flow", "app.sync", "secrets.view", "secrets.write", "secrets.delete", "secrets.token", "secrets.audit"] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 export const SCOPES = ["read", "write", "release", "admin"] as const;

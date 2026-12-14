@@ -14,7 +14,7 @@ import type { SecretRow } from "@/lib/v1";
 import { removeSecret, retrySecret } from "./actions";
 import { scopeTone } from "./catalog";
 
-export function SecretsTable({ projectId, appId, secrets, canManage, saved = null }: { projectId: string; appId: string; secrets: SecretRow[]; canManage: boolean; saved?: string | null }) {
+export function SecretsTable({ projectId, appId, secrets, canWrite, canDelete = false, saved = null }: { projectId: string; appId: string; secrets: SecretRow[]; canWrite: boolean; canDelete?: boolean; saved?: string | null }) {
   const router = useRouter();
   const page = usePaged(secrets);
   const base = `/projects/${projectId}/apps/${appId}/services/secrets`;
@@ -33,9 +33,9 @@ export function SecretsTable({ projectId, appId, secrets, canManage, saved = nul
   };
 
   const actions = (s: SecretRow) => [
-    { label: "Update value", onSelect: () => router.push(`${base}/${encodeURIComponent(s.id)}`) },
-    ...s.scopes.filter((x) => x.state !== "applied").map((x) => ({ label: `Retry ${x.scope}`, onSelect: () => retry(s, x.scope) })),
-    { label: "Delete", onSelect: () => { setError(null); setRemoving(s); } },
+    ...(canWrite ? [{ label: "Update value", onSelect: () => router.push(`${base}/${encodeURIComponent(s.id)}`) }] : []),
+    ...(canWrite ? s.scopes.filter((x) => x.state !== "applied").map((x) => ({ label: `Retry ${x.scope}`, onSelect: () => retry(s, x.scope) })) : []),
+    ...(canDelete ? [{ label: "Delete", onSelect: () => { setError(null); setRemoving(s); } }] : []),
   ];
 
   return (
@@ -48,9 +48,9 @@ export function SecretsTable({ projectId, appId, secrets, canManage, saved = nul
         paging={page}
         rowKey={(s) => s.id}
         noun={["secret", "secrets"]}
-        newHref={canManage ? `${base}/new` : null}
+        newHref={canWrite ? `${base}/new` : null}
         newLabel="New secret"
-        empty={{ icon: LockKeyhole, title: "No secrets yet", text: canManage ? "Create one with New secret; its value goes straight to the backend." : "Someone with secrets.manage creates them." }}
+        empty={{ icon: LockKeyhole, title: "No secrets yet", text: canWrite ? "Create one with New secret; its value goes straight to the backend." : "Someone with secrets.write creates them." }}
         columns={[
           { key: "name", label: "Name", width: 28, render: (s) => <Cell mono className="font-medium">{s.name}</Cell> },
           {
@@ -70,7 +70,7 @@ export function SecretsTable({ projectId, appId, secrets, canManage, saved = nul
             label: "Actions",
             width: 8,
             actions: true,
-            render: (s) => canManage ? <Menu label={`Actions for ${s.name}`} items={actions(s)} trigger={({ toggle, open, id }) => <Button size="icon" variant="ghost" aria-label={`Actions for ${s.name}`} aria-haspopup="menu" aria-expanded={open} aria-controls={id} disabled={pending} onClick={toggle}><MoreHorizontal className="size-4" strokeWidth={1.75} /></Button>} /> : null,
+            render: (s) => canWrite || canDelete ? <Menu label={`Actions for ${s.name}`} items={actions(s)} trigger={({ toggle, open, id }) => <Button size="icon" variant="ghost" aria-label={`Actions for ${s.name}`} aria-haspopup="menu" aria-expanded={open} aria-controls={id} disabled={pending} onClick={toggle}><MoreHorizontal className="size-4" strokeWidth={1.75} /></Button>} /> : null,
           },
         ]}
       />

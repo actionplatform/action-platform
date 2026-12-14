@@ -15,8 +15,8 @@ export default async function EditSecretPage({ params }: { params: Promise<{ pro
 
   const { view } = loaded;
   const base = `/projects/${view.projectId}/apps/${view.appId}`;
-  const canManage = !!view.can["secrets.manage"];
-  const data = await appSecrets(view.projectId, view.appId, canManage);
+  const canWrite = !!view.can["secrets.write"];
+  const data = await appSecrets(view.projectId, view.appId, false);
   const row = data.secrets.find((s) => s.id === decodeURIComponent(secret));
 
   if (!row) notFound();
@@ -24,7 +24,7 @@ export default async function EditSecretPage({ params }: { params: Promise<{ pro
   return (
     <div className="space-y-4">
       <Link href={`${base}/services`} className="inline-flex items-center gap-1.5 text-[13px] text-secondary hover:text-foreground"><ArrowLeft className="size-3.5" strokeWidth={1.75} /> Services</Link>
-      <SecretForm projectId={view.projectId} appId={view.appId} base={base} scopes={data.scopes} secret={row} canManage={canManage} />
+      <SecretForm projectId={view.projectId} appId={view.appId} base={base} scopes={data.scopes} secret={row} canWrite={canWrite} />
     </div>
   );
 }

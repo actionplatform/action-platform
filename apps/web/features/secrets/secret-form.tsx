@@ -11,13 +11,13 @@ import { RunAlert, summarize } from "@/features/deployments";
 import { writeSecret } from "./actions";
 import { SECRET_NAME } from "./catalog";
 
-export function SecretForm({ projectId, appId, base, scopes, secret = null, canManage }: {
+export function SecretForm({ projectId, appId, base, scopes, secret = null, canWrite }: {
   projectId: string;
   appId: string;
   base: string;
   scopes: string[];
   secret?: SecretRow | null;
-  canManage: boolean;
+  canWrite: boolean;
 }) {
   const router = useRouter();
   const editing = secret !== null;
@@ -29,7 +29,7 @@ export function SecretForm({ projectId, appId, base, scopes, secret = null, canM
   const [refused, setRefused] = useState<string[]>([]);
   const [pending, start] = useTransition();
 
-  if (!canManage) return <p className="text-sm text-secondary">Only someone with secrets.manage can {editing ? "update" : "create"} secrets.</p>;
+  if (!canWrite) return <p className="text-sm text-secondary">Only someone with secrets.write can {editing ? "update" : "create"} secrets.</p>;
 
   const validName = editing || SECRET_NAME.test(name.trim());
   const blocker = !validName ? "Name: letters, digits, _ . -; starts with a letter or _." : value.length === 0 ? "Value: enter the secret value." : picked.length === 0 ? "Scopes: pick at least one." : null;

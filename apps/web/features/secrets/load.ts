@@ -29,7 +29,7 @@ export type AppSecrets = {
 
 const NO_SERVICES: AppServicesRow = { items: [], available: [] };
 
-export async function appSecrets(projectId: string, appId: string, canManage: boolean): Promise<AppSecrets> {
+export async function appSecrets(projectId: string, appId: string, canAudit: boolean): Promise<AppSecrets> {
   const services = await v1.appServices(projectId, appId).catch(() => NO_SERVICES);
   const scopes = (await v1.scopes(projectId, appId).catch(() => ({ items: [] }))).items.map((s) => s.name);
 
@@ -38,7 +38,7 @@ export async function appSecrets(projectId: string, appId: string, canManage: bo
   const [secrets, tokens, log] = await Promise.all([
     v1.appSecrets(projectId, appId).then((r) => r.items).catch(() => []),
     v1.runtimeTokens(projectId, appId).then((r) => r.items).catch(() => []),
-    canManage ? v1.secretsAccessLog(projectId, appId).then((r) => r.items).catch(() => []) : Promise.resolve([]),
+    canAudit ? v1.secretsAccessLog(projectId, appId).then((r) => r.items).catch(() => []) : Promise.resolve([]),
   ]);
 
   return { services, secrets, tokens, log, scopes };
