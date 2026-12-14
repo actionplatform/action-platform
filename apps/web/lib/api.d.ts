@@ -2479,6 +2479,54 @@ export interface paths {
         patch: operations["change_app_context_api_v1_projects__project_id__apps__app_id__context__entry_id__patch"];
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/agent-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_agent_sessions_api_v1_projects__project_id__apps__app_id__agent_sessions_get"];
+        put?: never;
+        post: operations["create_agent_session_api_v1_projects__project_id__apps__app_id__agent_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/agent-sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_agent_session_api_v1_projects__project_id__apps__app_id__agent_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["update_agent_session_api_v1_projects__project_id__apps__app_id__agent_sessions__session_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/agent-sessions/{session_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["close_agent_session_api_v1_projects__project_id__apps__app_id__agent_sessions__session_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/import/github/organizations": {
         parameters: {
             query?: never;
@@ -7787,6 +7835,16 @@ export interface components {
             provider?: string | null;
             source?: components["schemas"]["SourceSpec"] | string | null;
         };
+        SessionChange: {
+            status?: ("running" | "waiting") | null;
+            title?: string | null;
+            branch?: string | null;
+            issue?: string | null;
+        };
+        SessionClose: {
+            status: "done" | "cancelled" | "failed";
+            summary?: string | null;
+        };
         SessionOut: {
             id: string;
             token: string;
@@ -7797,6 +7855,34 @@ export interface components {
             ip_address?: string | null;
             user_agent?: string | null;
             active_organization_id?: string | null;
+        };
+        SessionRequest: {
+            provider: string;
+            title: string;
+            model?: string | null;
+            issue?: string | null;
+            branch?: string | null;
+        };
+        SessionView: {
+            id: string;
+            project_id: string;
+            app_id: string;
+            actor_id: string | null;
+            actor_name: string | null;
+            provider: string;
+            model: string | null;
+            issue: string | null;
+            branch: string | null;
+            title: string;
+            status: string;
+            summary: string | null;
+            created_at: string;
+            updated_at: string;
+            closed_at: string | null;
+        };
+        Sessions: {
+            items: components["schemas"]["SessionView"][];
+            can_write: boolean;
         };
         SignInRequest: {
             email: string;
@@ -14523,6 +14609,185 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EntryView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_agent_sessions_api_v1_projects__project_id__apps__app_id__agent_sessions_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                actor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Sessions"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_agent_session_api_v1_projects__project_id__apps__app_id__agent_sessions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_agent_session_api_v1_projects__project_id__apps__app_id__agent_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_agent_session_api_v1_projects__project_id__apps__app_id__agent_sessions__session_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_agent_session_api_v1_projects__project_id__apps__app_id__agent_sessions__session_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionClose"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionView"];
                 };
             };
             422: {
