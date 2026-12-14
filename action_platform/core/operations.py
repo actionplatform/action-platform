@@ -149,17 +149,11 @@ SPEC: dict[str, dict[str, str]] = {
     "teams": {
         "list": READS,
         "create": WRITES,
-        "add": WRITES,
-        "role": WRITES,
-        "remove": WRITES,
     },
     "members": {
         "list": READS,
         "role": WRITES,
         "remove": WRITES,
-        "invitations": READS,
-        "invite": WRITES,
-        "cancel": WRITES,
     },
     "apps": {
         "diagnose": READS,
@@ -228,9 +222,9 @@ SPEC: dict[str, dict[str, str]] = {
         "list": READS,
         "get": READS,
         "search": READS,
-        "add": WRITES,
-        "edit": WRITES,
-        "remove": WRITES,
+        "create": WRITES,
+        "update": WRITES,
+        "delete": WRITES,
         "proposals": READS,
         "save": WRITES,
         "discard": WRITES,
@@ -272,6 +266,20 @@ SPEC: dict[str, dict[str, str]] = {
 NESTED: dict[str, dict[str, dict[str, str]]] = {
     "secrets": {"policy": {"get": READS, "update": WRITES}},
     "services secrets": {"tokens": {"list": READS, "create": WRITES, "delete": WRITES}},
+    "members": {
+        "invitations": {
+            "list": READS,
+            "create": WRITES,
+            "delete": WRITES,
+        },
+    },
+    "teams": {
+        "members": {
+            "add": WRITES,
+            "update": WRITES,
+            "remove": WRITES,
+        },
+    },
     "services": {
         "secrets": {
             "list": READS,
@@ -286,6 +294,16 @@ NESTED: dict[str, dict[str, dict[str, str]]] = {
 }
 
 LEGACY_CLI: dict[str, tuple[str, ...]] = {
+    "context_create": ("context add",),
+    "context_update": ("context edit",),
+    "context_delete": ("context remove",),
+    "branches_issue": ("issue",),
+    "branches_start": ("branch",),
+    "branches_push": ("push",),
+    "branches_audit": ("gitflow audit",),
+    "branches_rules": ("gitflow rules",),
+    "pull_requests_open": ("pr",),
+    "pull_requests_merge": ("merge",),
     "releases_create": ("release",),
     "releases_readiness": ("readiness",),
     "deployments_create": ("deploy",),
@@ -316,6 +334,9 @@ LEGACY_CLI_GROUPS: dict[str, str] = {
 }
 
 LEGACY_MCP: dict[str, tuple[str, ...]] = {
+    "context_create": ("context_add",),
+    "context_update": ("context_edit",),
+    "context_delete": ("context_remove",),
     "metrics_delivery": ("insights",),
     "scopes_list": ("list_scopes",),
     "scopes_create": ("create_scope",),
@@ -356,15 +377,15 @@ LEGACY_MCP: dict[str, tuple[str, ...]] = {
     "projects_hooks": ("install_hooks",),
     "teams_list": ("list_teams",),
     "teams_create": ("create_team",),
-    "teams_add": ("add_team_member",),
-    "teams_remove": ("remove_team_member",),
-    "teams_role": ("set_team_member_role",),
+    "teams_members_add": ("teams_add", "add_team_member"),
+    "teams_members_remove": ("teams_remove", "remove_team_member"),
+    "teams_members_update": ("teams_role", "set_team_member_role"),
     "members_list": ("list_members",),
     "members_role": ("set_member_role",),
     "members_remove": ("remove_member",),
-    "members_invitations": ("list_invitations",),
-    "members_invite": ("invite_member",),
-    "members_cancel": ("cancel_invitation",),
+    "members_invitations_list": ("members_invitations", "list_invitations"),
+    "members_invitations_create": ("members_invite", "invite_member"),
+    "members_invitations_delete": ("members_cancel", "cancel_invitation"),
     "apps_list": ("list_apps",),
     "apps_add": ("add_app",),
     "apps_remove": ("remove_app",),

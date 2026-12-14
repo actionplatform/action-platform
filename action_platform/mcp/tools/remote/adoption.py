@@ -253,7 +253,7 @@ def register(mcp: Any, remote: Remote) -> None:
         people: Annotated[
             list[str] | None,
             Field(
-                description="Logins to invite; emailed when the platform has SMTP, members_invitations has the links"
+                description="Logins to invite; emailed when the platform has SMTP, members_invitations_list has the links"
             ),
         ] = None,
         role: Annotated[

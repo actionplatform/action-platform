@@ -1,4 +1,4 @@
-"""`action-platform push` command: commit the named files and push the current branch after the git-flow audit — through the hosted platform, with its credentials and a job that records who pushed, when the CLI is logged in to one."""
+"""`action-platform branches push` command: commit the named files and push the current branch after the git-flow audit — through the hosted platform, with its credentials and a job that records who pushed, when the CLI is logged in to one."""
 
 from __future__ import annotations
 

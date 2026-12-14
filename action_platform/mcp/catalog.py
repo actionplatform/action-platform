@@ -23,7 +23,7 @@ DOMAINS: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "organization": (
         "Projects, teams, members and invitations.",
-        ("projects", "teams", "members"),
+        ("projects", "teams", "teams_members", "members", "members_invitations"),
     ),
     "apps": (
         "Apps: add, configure, clouds, services, health and code hosts.",

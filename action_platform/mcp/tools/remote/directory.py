@@ -143,7 +143,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(
         mcp,
-        operation("teams", "add"),
+        operation("members", "add", "teams"),
         annotations=REACHES_OUT,
     )
     def add_team_member(
@@ -159,7 +159,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(
         mcp,
-        operation("teams", "role"),
+        operation("members", "update", "teams"),
         annotations=REACHES_OUT,
     )
     def set_team_member_role(
@@ -212,7 +212,7 @@ def register(mcp: Any, remote: Remote) -> None:
         role: Annotated[OrgRole, Field(description="owner, admin or member")],
         organization: OrgId = None,
     ) -> schemas.Ok:
-        """Change a member's organization role: owner, admin or member (needs org.manage; only an owner gives or takes owner; the last owner cannot be demoted). A team role is set with teams_role."""
+        """Change a member's organization role: owner, admin or member (needs org.manage; only an owner gives or takes owner; the last owner cannot be demoted). A team role is set with teams_members_update."""
         return remote.set_member_role(user_id, role, organization=organization)
 
     @tool(
@@ -239,7 +239,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(
         mcp,
-        operation("teams", "remove"),
+        operation("members", "remove", "teams"),
         annotations=DESTRUCTIVE,
     )
     def remove_team_member(
@@ -254,7 +254,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(
         mcp,
-        operation("members", "invitations"),
+        operation("invitations", "list", "members"),
         annotations=READ_ONLY,
     )
     def list_invitations(organization: OrgId = None) -> list[schemas.Invitation]:
@@ -263,7 +263,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(
         mcp,
-        operation("members", "invite"),
+        operation("invitations", "create", "members"),
         annotations=REACHES_OUT,
     )
     def invite_member(
@@ -286,11 +286,13 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(
         mcp,
-        operation("members", "cancel"),
+        operation("invitations", "delete", "members"),
         annotations=DESTRUCTIVE,
     )
     def cancel_invitation(
-        id: Annotated[str, Field(description="Invitation id from members_invitations")],
+        id: Annotated[
+            str, Field(description="Invitation id from members_invitations_list")
+        ],
         organization: OrgId = None,
     ) -> schemas.Ok:
         """Cancel a pending invitation; its link stops working (needs org.manage)."""
