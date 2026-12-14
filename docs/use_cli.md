@@ -100,6 +100,8 @@ action-platform agent-sessions update <session> [--status running|waiting] [--ti
 action-platform agent-sessions close <session> [--status done|cancelled|failed] [--summary md | --file s.md] [--app]   # only its person or a maintainer
 action-platform agent-sessions events <session> [--app] [--json]                            # the session's timeline, oldest first
 action-platform agent-sessions record <session> --kind ci_run|test_result|note --title T [--status s] [--detail md] [--url u] [--app]
+action-platform events follow [--after id] [--kind session|pull_request|ci_run|deployment|approval] [--organization o] [--json]   # the organization's event stream as it arrives, reconnecting from the last id
+action-platform events poll [--after id] [--wait s] [--kind k] [--organization o] [--json]   # one bounded read; prints the next --after
 ```
 
 `init` renders a cookiecutter from the matrix, applies the cloud overlay, then by default creates the remote repository through `[source_host]` and pushes the first commit.
