@@ -274,7 +274,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(
         mcp,
-        operation("pipelines", "fix"),
+        operation("pipelines", "prompt"),
         annotations=READ_ONLY,
     )
     def ci_fix_prompt(

@@ -397,7 +397,7 @@ def register_remote(mcp: Any) -> None:
             f"App: {app or 'apps_context or apps_list'}. Ref: {ref or 'the default branch'}.\n\n"
             "1. Call pipelines_checks for the ref: which checks failed.\n"
             "2. Call pipelines_logs for the failed run and quote the decisive lines.\n"
-            "3. Call pipelines_fix for the brief that repairs it, or, with a yes, "
+            "3. Call pipelines_prompt for the brief that repairs it, or, with a yes, "
             "pull_requests_fix with kind=ci and the run number to have the platform's AI open "
             "a draft pull request.\n"
             "4. A manual fix starts with branches_start, is committed as a Conventional Commit "

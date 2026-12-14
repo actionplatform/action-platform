@@ -119,7 +119,7 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(
         mcp,
         operation("projects", "preview"),
-        annotations=REACHES_OUT,
+        annotations=READ_ONLY,
     )
     def preview_install(
         project: ProjectId,

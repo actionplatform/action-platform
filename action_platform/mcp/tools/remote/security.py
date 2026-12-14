@@ -64,7 +64,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(
         mcp,
-        operation("security", "fix"),
+        operation("security", "prompt"),
         annotations=READ_ONLY,
     )
     def security_fix_prompt(
