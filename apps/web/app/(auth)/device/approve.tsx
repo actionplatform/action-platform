@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Copy, Eye, PenLine, Rocket, Shield, ShieldCheck, Terminal, X } from "lucide-react";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
@@ -16,9 +16,9 @@ const ICONS: Record<Scope, typeof Eye> = { read: Eye, write: PenLine, release: R
 const ALL = "";
 const EVERY_ORG = "*";
 
-export function DeviceApprove({ initialCode }: { initialCode: string }) {
-  const [code, setCode] = useState(initialCode);
-  const [state, setState] = useState<State>(initialCode.length >= 8 ? "loading" : "idle");
+export function DeviceApprove() {
+  const [code, setCode] = useState("");
+  const [state, setState] = useState<State>("idle");
   const [requested, setRequested] = useState<Scope[]>([]);
   const [scopes, setScopes] = useState<ScopeInfo[]>([]);
   const info = (s: string) => scopes.find((x) => x.id === s) ?? { label: s, description: "" };
@@ -99,19 +99,6 @@ export function DeviceApprove({ initialCode }: { initialCode: string }) {
     }
     setState("ready");
   });
-
-  const autoVerified = useRef(false);
-  const latestVerify = useRef(verify);
-
-  useEffect(() => {
-    latestVerify.current = verify;
-  });
-
-  useEffect(() => {
-    if (autoVerified.current) return;
-    autoVerified.current = true;
-    if (state === "loading" && initialCode.length >= 8) latestVerify.current();
-  }, [state, initialCode.length]);
 
   const approve = () => start(async () => {
     setError(null);
