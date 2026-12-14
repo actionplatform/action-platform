@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.107.2 — 2026-12-14
+
+### Bug Fixes
+- **api:** make a reset sync re-read platform.toml and its deploy targets
+
 ## v0.107.1 — 2026-12-13
 
 ### Bug Fixes
