@@ -640,3 +640,36 @@ def test_a_deploy_refuses_to_skip_a_gate_the_target_does_not_declare(
         deployer.deploy(dry_run=True, skip_gates=("smoke",))
 
     assert deployer.deploy(dry_run=True, skip_gates=("integration",))[0].ok
+
+
+class MissingJob(FakeRunner):
+    name = "jenkins"
+
+    def runs(self, job, limit=50):
+        from action_platform.core.exception import ProviderError
+
+        raise ProviderError(f"jenkins: job {job} answered 404")
+
+
+def test_readiness_reads_the_job_a_sync_reads(tmp_path):
+    target = DispatchedTarget(
+        DeployPypi(package="x"), FakeRunner(["success"]), "publish.yml"
+    )
+
+    found = [c for c in target.readiness(context(tmp_path)) if c.id == "ci.reachable"]
+
+    assert [(c.ok, c.detail) for c in found] == [
+        (True, "github_actions answers for publish.yml")
+    ]
+
+
+def test_readiness_fails_for_a_job_the_server_does_not_know(tmp_path):
+    target = DispatchedTarget(
+        DeployPypi(package="x"), MissingJob(["success"]), "team/app-prod"
+    )
+
+    found = [c for c in target.readiness(context(tmp_path)) if c.id == "ci.reachable"]
+
+    assert [(c.ok, c.detail) for c in found] == [
+        (False, "jenkins: job team/app-prod answered 404")
+    ]
