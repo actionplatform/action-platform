@@ -116,3 +116,20 @@ class ContextCommandsTest(unittest.TestCase):
         self.assertEqual(
             self.sent[-1][:2], ("DELETE", "projects/p1/apps/a1/context/e1")
         )
+
+    def test_proposals_save_and_discard(self):
+        self.run_cli("save", "e1", "--title", "Kept")
+        self.run_cli("discard", "e2")
+
+        self.assertEqual(
+            self.sent,
+            [
+                (
+                    "POST",
+                    "projects/p1/apps/a1/context/proposals/e1/save",
+                    {"title": "Kept"},
+                    {},
+                ),
+                ("DELETE", "projects/p1/apps/a1/context/proposals/e2", None, {}),
+            ],
+        )

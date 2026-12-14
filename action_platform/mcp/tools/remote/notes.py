@@ -11,6 +11,7 @@ from action_platform.core.operations import operation
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import (
+    AppId,
     OrgId,
     app_in_project,
     org_of,
@@ -150,5 +151,41 @@ def register(mcp: Any, remote: Remote) -> None:
         """Delete a context entry; there is no history to bring it back. Needs app.configure and the maintainer role or higher. Ask first."""
         project_id, app_id, org = owner_of(remote, app, project, organization)
         remote.delete_context_entry(project_id, id, app_id, org)
+
+        return schemas.Removed(removed=[id])
+
+    @tool(mcp, operation("context", "proposals"), annotations=READ_ONLY)
+    def context_proposals(app: AppId) -> schemas.ContextProposals:
+        """The entries agent sessions proposed for an app from their closing summaries. None is in the app's context: show them to the user, who saves, edits or discards each."""
+        row, ref = app_in_project(remote, app)
+
+        return remote.context_proposals(row.id, ref.id, org_of(row))
+
+    @tool(mcp, operation("context", "save"), annotations=REACHES_OUT)
+    def context_save(
+        id: Annotated[str, Field(description="Entry id from context_proposals")],
+        app: AppId,
+        title: Annotated[str | None, Field(description="A new title")] = None,
+        body: Body = None,
+        tags: Tags = None,
+    ) -> schemas.ContextEntry:
+        """Save a proposed entry into the app's context, with the user's edits. Only on the user's explicit yes: a proposal never reaches the context without it. Needs app.configure (developer or higher)."""
+        row, ref = app_in_project(remote, app)
+        payload = {
+            k: v
+            for k, v in (("title", title), ("body", body), ("tags", tags))
+            if v is not None
+        }
+
+        return remote.save_context_proposal(row.id, ref.id, id, payload, org_of(row))
+
+    @tool(mcp, operation("context", "discard"), annotations=DESTRUCTIVE)
+    def context_discard(
+        id: Annotated[str, Field(description="Entry id from context_proposals")],
+        app: AppId,
+    ) -> schemas.Removed:
+        """Discard a proposed entry; it never reaches the app's context. Needs app.configure (developer or higher). Ask first."""
+        row, ref = app_in_project(remote, app)
+        remote.discard_context_proposal(row.id, ref.id, id, org_of(row))
 
         return schemas.Removed(removed=[id])

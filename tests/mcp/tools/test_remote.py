@@ -1822,6 +1822,9 @@ CONCERNS = {
         "context_add",
         "context_edit",
         "context_remove",
+        "context_proposals",
+        "context_save",
+        "context_discard",
     },
     "approvals": {
         "list_approvals",

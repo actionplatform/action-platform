@@ -223,9 +223,61 @@ def remove(
     console.print(f"deleted context entry {escape(found.id)}")
 
 
+def proposals(app_: str | None = APP, as_json: bool = JSON) -> None:
+    """The entries agent sessions proposed for the app; none is in its context until you save it."""
+    remote, project_id, app_id, org = _owner(app_, None)
+    found = remote.context_proposals(project_id, app_id or "", org)
+
+    if as_json:
+        typer.echo(found.model_dump_json(indent=2))
+
+        return
+
+    if not found.items:
+        console.print("no proposed context entries")
+
+    for entry in found.items:
+        _line(entry)
+        typer.echo(entry.body)
+
+
+def save(
+    entry: str = typer.Argument(..., help="Entry id from `context proposals`"),
+    title: str | None = typer.Option(None, "--title", help="New title"),
+    body: str | None = BODY,
+    file: Path | None = FILE,
+    tags: list[str] | None = TAGS,
+    app_: str | None = APP,
+) -> None:
+    """Save a proposed entry into the app's context, with your edits. Needs app.configure (developer or higher)."""
+    text = _body(body, file)
+    payload: dict = {
+        k: v for k, v in (("title", title), ("body", text)) if v is not None
+    }
+
+    if tags:
+        payload["tags"] = tags
+
+    remote, project_id, app_id, org = _owner(app_, None)
+    _line(remote.save_context_proposal(project_id, app_id or "", entry, payload, org))
+
+
+def discard(
+    entry: str = typer.Argument(..., help="Entry id from `context proposals`"),
+    app_: str | None = APP,
+) -> None:
+    """Discard a proposed entry; it never reaches the app's context."""
+    remote, project_id, app_id, org = _owner(app_, None)
+    remote.discard_context_proposal(project_id, app_id or "", entry, org)
+    console.print(f"discarded proposed context entry {escape(entry)}")
+
+
 app.command("list")(listing)
 app.command("get")(get)
 app.command("search")(search)
 app.command("add")(add)
 app.command("edit")(edit)
 app.command("remove")(remove)
+app.command("proposals")(proposals)
+app.command("save")(save)
+app.command("discard")(discard)
