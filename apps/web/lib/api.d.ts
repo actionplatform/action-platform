@@ -5006,6 +5006,8 @@ export interface components {
             tearing_down: boolean;
             ci?: string | null;
             archived_at?: string | null;
+            url?: string | null;
+            default_branch?: string | null;
         };
         AppInitialized: {
             id: string;
