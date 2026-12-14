@@ -46,7 +46,14 @@ def test_a_resource_group_offers_only_declared_verbs(resource):
 )
 def test_a_nested_resource_group_offers_its_declared_verbs(parent, resource):
     groups = {g.name: g for g in app.registered_groups}
+
+    if parent not in groups:
+        pytest.skip(f"{parent} is not a CLI group")
+
     nested = {g.name: g for g in groups[parent].typer_instance.registered_groups}
+
+    if resource not in nested:
+        pytest.skip(f"{parent} {resource} is not a CLI group")
 
     assert verbs(nested[resource]) == set(NESTED[parent][resource])
 

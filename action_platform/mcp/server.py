@@ -80,10 +80,10 @@ refused call names the missing permission or scope. Start with organizations_who
 where, what is allowed) or apps_context (which platform app the local
 checkout is); organizations_list, projects_list, teams_list and
 members_list describe the organization; projects_create, teams_create,
-teams_add, teams_role, projects_assign, members_role,
-members_invite, members_cancel, teams_remove and members_remove change it when the
+teams_members_add, teams_members_update, projects_assign, members_role,
+members_invitations_create, members_invitations_delete, teams_members_remove and members_remove change it when the
 role and the token's scope allow; organizations_leave takes the token's own
-person out (ask first). members_invite emails the link when the
+person out (ask first). members_invitations_create emails the link when the
 platform has SMTP; otherwise hand the person its link. Every app is a repository the platform has cloned:
 apps_sync before auditing, editing or releasing so the clone is current.
 
