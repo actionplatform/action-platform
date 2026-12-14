@@ -1,5 +1,7 @@
 """The organization's dashboard, an app's activity and a release's timeline."""
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, HTTPException, Request
 
 from app.api.dependencies import (
@@ -10,10 +12,15 @@ from app.api.dependencies import (
     app_of,
     project_of,
 )
+from app.modules.agents import SessionsService
 from app.schemas import insights as schemas
+from app.schemas.common import utc
 from app.services.insights import InsightsService, Management, audience_of
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
+
+SESSION_KIND = "session"
+EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
 def _seen_projects(
@@ -115,9 +122,29 @@ def app_activity(
     kind: str | None = None,
     limit: int = 50,
 ) -> schemas.AppActivity:
+    """The app's latest events, newest first; `kind=session` keeps only the agent sessions and their events, which every other listing also carries."""
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
-    events = InsightsService(db).app_activity(org.id, project.id, app.id, kind, limit)
+    size = max(1, min(int(limit), 100))
+    names = {
+        "app_id": app.id,
+        "app": app.name,
+        "project_id": project.id,
+        "project": project.name,
+    }
+    sessions = [{**names, **e} for e in SessionsService(db).activity(app.id, size)]
+
+    if kind == SESSION_KIND:
+        return schemas.AppActivity(events=[schemas.Event(**e) for e in sessions])
+
+    events = InsightsService(db).app_activity(org.id, project.id, app.id, kind, size)
+
+    if kind is None:
+        events = sorted(
+            [*events, *sessions],
+            key=lambda e: utc(e["at"]) if e.get("at") else EPOCH,
+            reverse=True,
+        )[:size]
 
     return schemas.AppActivity(events=[schemas.Event(**e) for e in events])
 

@@ -11,7 +11,7 @@ from action_platform.core.operations import operation
 from action_platform.core.wiring import wired
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
-from action_platform.mcp.tools.remote.common import AppId
+from action_platform.mcp.tools.remote.common import AppId, SessionId, in_session
 from action_platform.mcp.tools.remote.pending import hide
 from action_platform.remote import releases as lookup
 from action_platform.remote.client import Remote
@@ -191,9 +191,10 @@ def register(mcp: Any, remote: Remote) -> None:
             str | None,
             Field(description="Two or three words for the branch name; normalized"),
         ] = None,
+        session_id: SessionId = None,
     ) -> schemas.BranchStarted:
         """Start a git-flow branch on the app: right base, create <kind>/<code>[-slug], push it; the app is then checked out on it."""
-        return remote.start_branch(id, kind, code, slug, True)
+        return remote.start_branch(id, kind, code, slug, True, **in_session(session_id))
 
     @tool(
         mcp,
@@ -247,9 +248,10 @@ def register(mcp: Any, remote: Remote) -> None:
             str | None, Field(description="Pull request body in Markdown")
         ] = None,
         draft: Annotated[bool, Field(description="Open it as a draft")] = False,
+        session_id: SessionId = None,
     ) -> schemas.PullRequestOpened:
         """Open the pull request from the clone's current branch on the code host with the platform's credentials. Confirm with the user first. Checked out on develop (branches_checkout), it opens the promotion into main/master; merge it with pull_requests_merge, then cut the stable version with releases_create(branch='master')."""
-        return remote.open_pr(id, base, title, body, draft)
+        return remote.open_pr(id, base, title, body, draft, **in_session(session_id))
 
     @tool(
         mcp,
@@ -264,6 +266,7 @@ def register(mcp: Any, remote: Remote) -> None:
             bool,
             Field(description="true only checks the gates and names the method"),
         ] = True,
+        session_id: SessionId = None,
     ) -> schemas.MergePreview | schemas.Pending | schemas.ApprovalHeld:
         """Merge a pull request on the code host with the platform's credentials.
 
@@ -281,7 +284,7 @@ def register(mcp: Any, remote: Remote) -> None:
         request cancels the request.
         """
         return hide(
-            remote.merge_pr(id, number, dry_run),
+            remote.merge_pr(id, number, dry_run, **in_session(session_id)),
             "the pull request on the code host shows when it merged",
         )
 
@@ -335,9 +338,10 @@ def register(mcp: Any, remote: Remote) -> None:
         labels: Annotated[
             list[str] | None, Field(description="Labels the repository already has")
         ] = None,
+        session_id: SessionId = None,
     ) -> schemas.IssueCreated:
         """Open an issue on the app's GitHub or GitLab repository with the platform's credentials; needs app.flow. Its `number` is the `code` branches_start takes. Confirm the title and body with the user first."""
-        return remote.create_issue(id, title, body, labels)
+        return remote.create_issue(id, title, body, labels, **in_session(session_id))
 
     @tool(
         mcp,
@@ -369,6 +373,7 @@ def register(mcp: Any, remote: Remote) -> None:
         draft: Annotated[
             bool, Field(description="Open the pull request as a draft")
         ] = False,
+        session_id: SessionId = None,
     ) -> schemas.BranchPushed | schemas.Pending:
         """Push the local checkout's current branch through the platform: for commits made on this machine, such as a regenerated lockfile.
 
@@ -380,6 +385,15 @@ def register(mcp: Any, remote: Remote) -> None:
         root = Path(project).resolve() if project else Path.cwd()
 
         return hide(
-            push_through(remote, id, root, pull_request, title, body, draft),
+            push_through(
+                remote,
+                id,
+                root,
+                pull_request,
+                title,
+                body,
+                draft,
+                **in_session(session_id),
+            ),
             "branches_list shows the branch once it is pushed",
         )

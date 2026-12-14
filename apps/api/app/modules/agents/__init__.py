@@ -6,13 +6,14 @@ from importlib import import_module
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from app.modules.agents.services import SessionsService
+    from app.modules.agents.services import CLOSED, SessionsService
 
 LAZY = {
+    "CLOSED": "app.modules.agents.services",
     "SessionsService": "app.modules.agents.services",
 }
 
-__all__ = ["SessionsService"]
+__all__ = ["CLOSED", "SessionsService"]
 
 
 def __getattr__(name: str) -> Any:

@@ -6,13 +6,23 @@ from typing import Any
 from app.core.db import DbSession
 from app.core.errors import Conflict, Invalid, NotFound
 from app.core.shared.clock import now
-from app.modules.agents.models import AgentSession
-from app.modules.agents.repositories import SessionStore
+from app.modules.agents.models import AgentSession, AgentSessionEvent
+from app.modules.agents.repositories import EventStore, SessionStore
 
 OPEN = ("running", "waiting")
 CLOSED = ("done", "cancelled", "failed")
 STATUSES = (*OPEN, *CLOSED)
 MAX_LIMIT = 100
+RECORDED = ("ci_run", "test_result", "note")
+FLOW = (
+    "branch_created",
+    "commit",
+    "push",
+    "pull_request_opened",
+    "pull_request_merged",
+    "issue_created",
+)
+KINDS = (*FLOW, *RECORDED)
 
 
 @dataclass(frozen=True)
@@ -27,6 +37,7 @@ class Target:
 class SessionsService:
     def __init__(self, db: DbSession) -> None:
         self.store = SessionStore(db)
+        self.events = EventStore(db)
 
     def find(
         self,
@@ -84,6 +95,107 @@ class SessionsService:
             row,
             {"status": status, "summary": summary or None, "closed_at": now()},
         )
+
+    def attachable(self, app_id: str, session_id: str) -> AgentSession:
+        """The open session an action on `app_id` names; 404 when it is not the app's, 409 once closed."""
+        row = self.get(app_id, session_id)
+        _open(row)
+
+        return row
+
+    def record(
+        self,
+        row: AgentSession,
+        kind: str,
+        title: str,
+        actor_id: str | None,
+        status: str | None = None,
+        detail: str | None = None,
+        url: str | None = None,
+    ) -> AgentSessionEvent:
+        """Attach an event to an open session and mark the session as changed."""
+        _open(row)
+
+        if kind not in KINDS:
+            raise Invalid(f"kind must be one of {', '.join(KINDS)}")
+
+        event = self.events.add(
+            {
+                "session_id": row.id,
+                "app_id": row.app_id,
+                "actor_id": actor_id,
+                "kind": kind,
+                "title": title,
+                "status": status,
+                "detail": detail,
+                "url": url,
+            }
+        )
+        self.store.update(row, {})
+
+        return event
+
+    def timeline(self, row: AgentSession) -> list[AgentSessionEvent]:
+        return self.events.of(row.id)
+
+    def activity(self, app_id: str, limit: int) -> list[dict[str, Any]]:
+        """The app's sessions and their events as activity entries, newest first: `at`, `kind`, `title`, `status`, `detail`, `url`."""
+        found: list[dict[str, Any]] = []
+
+        for row in self.store.find(app_id, limit=limit):
+            who = row.actor_name or "someone"
+            found.append(
+                {
+                    "kind": "session",
+                    "at": row.created_at,
+                    "title": f"{who} started {row.provider}: {row.title}",
+                    "status": row.status,
+                    "detail": row.branch or row.issue,
+                    "url": None,
+                }
+            )
+
+            if row.closed_at is not None:
+                found.append(
+                    {
+                        "kind": "session",
+                        "at": row.closed_at,
+                        "title": f"{who} closed {row.provider}: {row.title}",
+                        "status": row.status,
+                        "detail": None,
+                        "url": None,
+                    }
+                )
+
+        for event, row in self.events.latest_of_app(app_id, limit):
+            found.append(
+                {
+                    "kind": "session_event",
+                    "at": event.created_at,
+                    "title": f"{row.provider} ({row.actor_name or 'someone'}): {event.title}",
+                    "status": event.status or event.kind,
+                    "detail": event.detail,
+                    "url": event.url,
+                }
+            )
+
+        found.sort(key=lambda e: e["at"], reverse=True)
+
+        return found[:limit]
+
+    @staticmethod
+    def event_view(row: AgentSessionEvent) -> dict[str, Any]:
+        return {
+            "id": row.id,
+            "session_id": row.session_id,
+            "actor_id": row.actor_id,
+            "kind": row.kind,
+            "title": row.title,
+            "status": row.status,
+            "detail": row.detail,
+            "url": row.url,
+            "created_at": row.created_at,
+        }
 
     @staticmethod
     def view(row: AgentSession) -> dict[str, Any]:

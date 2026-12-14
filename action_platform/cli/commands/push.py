@@ -8,6 +8,7 @@ import typer
 from rich.console import Console
 from rich.markup import escape
 
+from action_platform.cli.commands.agents import SESSION_ID, in_session
 from action_platform.cli.commands.deploy import _remote_app
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.wiring import wired
@@ -47,6 +48,7 @@ def run(
         help="Pull request description; on an open pull request it replaces the current one",
     ),
     draft: bool = typer.Option(False, "--draft"),
+    session: str | None = SESSION_ID,
 ) -> None:
     """Commit the named files and push the current branch: git-flow audited, never forced, never to a protected branch."""
     cwd = Path.cwd()
@@ -64,7 +66,14 @@ def run(
 
     remote, _, row = _remote_app(app)
     answer = push_through(
-        remote, row.registry_id, cwd, pull_request, title, body, draft
+        remote,
+        row.registry_id,
+        cwd,
+        pull_request,
+        title,
+        body,
+        draft,
+        **in_session(session),
     )
 
     if isinstance(answer, JobQueued):

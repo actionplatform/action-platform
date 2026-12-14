@@ -2527,6 +2527,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/agent-sessions/{session_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_agent_session_events_api_v1_projects__project_id__apps__app_id__agent_sessions__session_id__events_get"];
+        put?: never;
+        post: operations["record_agent_session_event_api_v1_projects__project_id__apps__app_id__agent_sessions__session_id__events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/import/github/organizations": {
         parameters: {
             query?: never;
@@ -6041,6 +6057,27 @@ export interface components {
             status?: string | null;
             detail?: string | null;
             url?: string | null;
+        };
+        EventRequest: {
+            kind: "ci_run" | "test_result" | "note";
+            title: string;
+            status?: string | null;
+            detail?: string | null;
+            url?: string | null;
+        };
+        EventView: {
+            id: string;
+            session_id: string;
+            actor_id: string | null;
+            kind: string;
+            title: string;
+            status: string | null;
+            detail: string | null;
+            url: string | null;
+            created_at: string;
+        };
+        Events: {
+            items: components["schemas"]["EventView"][];
         };
         FeedbackRequest: {
             kind: "bug" | "friction" | "idea";
@@ -14790,6 +14827,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionView"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_agent_session_events_api_v1_projects__project_id__apps__app_id__agent_sessions__session_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Events"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_agent_session_event_api_v1_projects__project_id__apps__app_id__agent_sessions__session_id__events_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventView"];
                 };
             };
             422: {

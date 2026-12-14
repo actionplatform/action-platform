@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 from action_platform.remote.resources.base import Resource, _as
-from action_platform.remote.schemas import AgentSession, AgentSessions
+from action_platform.remote.schemas import (
+    AgentSession,
+    AgentSessionEvent,
+    AgentSessionEvents,
+    AgentSessions,
+)
 
 
 class AgentSessionsAPI(Resource):
@@ -90,6 +95,37 @@ class AgentSessionsAPI(Resource):
             self._call(
                 "POST",
                 f"projects/{project}/apps/{app}/agent-sessions/{session}/close",
+                body,
+                organization,
+            ),
+        )
+
+    def agent_session_events(
+        self, project: str, app: str, session: str, organization: str | None = None
+    ) -> AgentSessionEvents:
+        return _as(
+            AgentSessionEvents,
+            self._call(
+                "GET",
+                f"projects/{project}/apps/{app}/agent-sessions/{session}/events",
+                None,
+                organization,
+            ),
+        )
+
+    def record_agent_session_event(
+        self,
+        project: str,
+        app: str,
+        session: str,
+        body: dict,
+        organization: str | None = None,
+    ) -> AgentSessionEvent:
+        return _as(
+            AgentSessionEvent,
+            self._call(
+                "POST",
+                f"projects/{project}/apps/{app}/agent-sessions/{session}/events",
                 body,
                 organization,
             ),

@@ -242,7 +242,7 @@ The local server (`action-platform mcp`) has its own `feedback_send`, with the s
 
 ### Agent sessions
 
-`agent_sessions_create` (`app`, `provider`, `title`, `model`, `issue`, `branch`) registers the agent's own run on an app as the token's person and answers its id; `agent_sessions_update` moves it between `running` and `waiting` or changes its title, issue or branch; `agent_sessions_close` (`status` done, cancelled or failed, `summary`) ends it. `agent_sessions_list` (`status`, `actor`) and `agent_sessions_get` read them; read the open ones before starting work so two agents do not take the same issue. See [Agent sessions](concept_agent_sessions.md).
+`agent_sessions_create` (`app`, `provider`, `title`, `model`, `issue`, `branch`) registers the agent's own run on an app as the token's person and answers its id; `agent_sessions_update` moves it between `running` and `waiting` or changes its title, issue or branch; `agent_sessions_close` (`status` done, cancelled or failed, `summary`) ends it. `agent_sessions_list` (`status`, `actor`) and `agent_sessions_get` read them; read the open ones before starting work so two agents do not take the same issue. `branches_start`, `branches_commit`, `branches_push`, `branches_issue`, `pull_requests_open` and `pull_requests_merge` take `session_id`: the call joins that session's timeline, which `agent_sessions_events` reads; `agent_sessions_record` (`kind` ci_run, test_result or note) adds what the agent saw itself. See [Agent sessions](concept_agent_sessions.md).
 
 ### Secrets
 
@@ -268,7 +268,7 @@ The remote server decides every call as the account's role, narrowed by the toke
 | Permission | Tools |
 |---|---|
 | `app.configure` | `apps_apply`, `apps_configure`, `apps_service`, `branches_protect`, `context_add`, `context_edit`, `context_remove` |
-| `app.flow` | `agent_sessions_close`, `agent_sessions_create`, `agent_sessions_update`, `branches_issue`, `pipelines_cancel`, `pipelines_retry`, `pipelines_run`, `pull_requests_fix`, `security_open` |
+| `app.flow` | `agent_sessions_close`, `agent_sessions_create`, `agent_sessions_record`, `agent_sessions_update`, `branches_issue`, `pipelines_cancel`, `pipelines_retry`, `pipelines_run`, `pull_requests_fix`, `security_open` |
 | `app.release` | `apps_apply`, `apps_cloud`, `apps_configure`, `apps_service`, `branches_sync`, `deployments_migrate`, `pull_requests_merge`, `releases_notes`, `releases_recheck`, `set_app_ci` |
 | `app.sync` | `security_scan` |
 | `hub.publish` | `hub_publish` |

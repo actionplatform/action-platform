@@ -8,6 +8,7 @@ from action_platform.remote.resources.base import (
     JOB_WAIT_SECONDS,
     _as,
     _held,
+    in_session,
 )
 from action_platform.remote.resources.jobs import JobsAPI
 from action_platform.remote.schemas import (
@@ -88,14 +89,23 @@ class FlowAPI(JobsAPI):
         )
 
     def start_branch(
-        self, id: str, kind: str, code: str, slug: str | None, push: bool
+        self,
+        id: str,
+        kind: str,
+        code: str,
+        slug: str | None,
+        push: bool,
+        session_id: str | None = None,
     ) -> BranchStarted:
         return _as(
             BranchStarted,
             self._call(
                 "POST",
                 f"projects/-/apps/{id}/branches",
-                {"kind": kind, "code": code, "slug": slug, "push": push},
+                in_session(
+                    {"kind": kind, "code": code, "slug": slug, "push": push},
+                    session_id,
+                ),
             ),
         )
 
@@ -122,13 +132,17 @@ class FlowAPI(JobsAPI):
         title: str | None,
         body: str | None,
         draft: bool,
+        session_id: str | None = None,
     ) -> PullRequestOpened:
         return _as(
             PullRequestOpened,
             self._call(
                 "POST",
                 f"projects/-/apps/{id}/pull-request",
-                {"base": base, "title": title, "body": body, "draft": draft},
+                in_session(
+                    {"base": base, "title": title, "body": body, "draft": draft},
+                    session_id,
+                ),
             ),
         )
 
@@ -138,9 +152,10 @@ class FlowAPI(JobsAPI):
         number: int,
         dry_run: bool = True,
         wait: float = JOB_WAIT_SECONDS,
+        session_id: str | None = None,
     ) -> MergePreview | JobQueued | ApprovalHeld:
         """A dry run answers inline with the gates and the method; a merge runs as a job on the platform's worker, followed until it ends or `wait` seconds pass. A merge the approval policy holds answers at once with the job, `approval` and `message`, or, for a pull request the platform had not imported, once its job opened the request, with `ApprovalHeld`."""
-        body = {"number": number, "dry_run": dry_run}
+        body = in_session({"number": number, "dry_run": dry_run}, session_id)
 
         if dry_run:
             return _as(
@@ -179,14 +194,21 @@ class FlowAPI(JobsAPI):
         return _as(BackMergeView, found) if found else None
 
     def create_issue(
-        self, id: str, title: str, body: str = "", labels: list[str] | None = None
+        self,
+        id: str,
+        title: str,
+        body: str = "",
+        labels: list[str] | None = None,
+        session_id: str | None = None,
     ) -> IssueCreated:
         return _as(
             IssueCreated,
             self._call(
                 "POST",
                 f"projects/-/apps/{id}/issues",
-                {"title": title, "body": body, "labels": labels or []},
+                in_session(
+                    {"title": title, "body": body, "labels": labels or []}, session_id
+                ),
             ),
         )
 
@@ -200,19 +222,23 @@ class FlowAPI(JobsAPI):
         body: str | None = None,
         draft: bool = False,
         wait: float = JOB_WAIT_SECONDS,
+        session_id: str | None = None,
     ) -> BranchPushed | JobQueued:
         """Hand the branch's new commits, as a git bundle, to the platform, which checks git-flow and pushes them with its credentials as a job; with `pull_request` the same job opens the pull request or updates the one already open."""
         return self._followed(
             self._queue(
                 f"projects/-/apps/{id}/push",
-                {
-                    "branch": branch,
-                    "bundle": base64.b64encode(bundle).decode(),
-                    "pull_request": pull_request,
-                    "title": title,
-                    "body": body,
-                    "draft": draft,
-                },
+                in_session(
+                    {
+                        "branch": branch,
+                        "bundle": base64.b64encode(bundle).decode(),
+                        "pull_request": pull_request,
+                        "title": title,
+                        "body": body,
+                        "draft": draft,
+                    },
+                    session_id,
+                ),
             ),
             BranchPushed,
             wait,

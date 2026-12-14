@@ -26,6 +26,24 @@ The platform does not run the agents. They keep running on the developer's machi
 
 The session's actor is the person of the token that opened it. A token limited to one app sees and opens sessions on that app only.
 
+## Events
+
+A session keeps a timeline. The git-flow calls that name it with `session_id` join it once they succeed, or once their job is queued:
+
+| Event | From |
+|---|---|
+| `branch_created` | `branches_start`, `POST …/branches` |
+| `commit` | `branches_commit`, `POST …/commit` |
+| `push` | `branches_push`, `action-platform push`, `POST …/push` (queued job) |
+| `pull_request_opened` | `pull_requests_open`, `POST …/pull-request` |
+| `pull_request_merged` | `pull_requests_merge` with `dry_run=false`, `POST …/merge` (queued job) |
+| `issue_created` | `branches_issue`, `action-platform issue`, `POST …/issues` |
+| `ci_run`, `test_result`, `note` | recorded by the client: `agent_sessions_record`, `POST …/agent-sessions/{id}/events` |
+
+A call naming a session of another app answers `404`, a closed session `409`, someone else's session without the maintainer role `403`; the call does not run. A dry run records nothing. The CLI takes `--session` or `AP_SESSION_ID`.
+
+The app's activity feed (`GET …/activity`) carries the sessions (`kind: session`, opened and closed) and their events (`kind: session_event`); `?kind=session` keeps only those.
+
 ## Closing
 
 Close a session with its final status and, optionally, a short Markdown `summary` (at most 8 KB): the decisions and pitfalls worth keeping.
@@ -34,6 +52,6 @@ Close a session with its final status and, optionally, a short Markdown `summary
 
 | | |
 |---|---|
-| API | `GET\|POST /api/v1/projects/{id}/apps/{id}/agent-sessions`, `GET\|PATCH …/agent-sessions/{id}`, `POST …/agent-sessions/{id}/close` ([API](use_api.md)) |
-| CLI | `action-platform agent-sessions list\|get\|create\|update\|close` ([CLI](use_cli.md)) |
-| MCP | `agent_sessions_list`, `agent_sessions_get`, `agent_sessions_create`, `agent_sessions_update`, `agent_sessions_close` ([MCP](use_mcp.md)) |
+| API | `GET\|POST /api/v1/projects/{id}/apps/{id}/agent-sessions`, `GET\|PATCH …/agent-sessions/{id}`, `POST …/agent-sessions/{id}/close`, `GET\|POST …/agent-sessions/{id}/events` ([API](use_api.md)) |
+| CLI | `action-platform agent-sessions list\|get\|create\|update\|close\|events\|record` ([CLI](use_cli.md)) |
+| MCP | `agent_sessions_list`, `agent_sessions_get`, `agent_sessions_create`, `agent_sessions_update`, `agent_sessions_close`, `agent_sessions_events`, `agent_sessions_record` ([MCP](use_mcp.md)) |

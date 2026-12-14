@@ -5,6 +5,7 @@ from __future__ import annotations
 from action_platform.remote.resources.base import (
     Resource,
     _as,
+    in_session,
 )
 from action_platform.remote.schemas import (
     Committed,
@@ -58,17 +59,21 @@ class ConfigurationAPI(Resource):
         push: bool = False,
         branch: dict | None = None,
         pull_request: bool = False,
+        session_id: str | None = None,
     ) -> Committed:
         return _as(
             Committed,
             self._call(
                 "POST",
                 f"projects/-/apps/{id}/commit",
-                {
-                    "message": message,
-                    "push": push,
-                    "branch": branch,
-                    "pull_request": pull_request,
-                },
+                in_session(
+                    {
+                        "message": message,
+                        "push": push,
+                        "branch": branch,
+                        "pull_request": pull_request,
+                    },
+                    session_id,
+                ),
             ),
         )
