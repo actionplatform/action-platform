@@ -95,6 +95,8 @@ action-platform agent-sessions get <session> [--app] [--json]                   
 action-platform agent-sessions create --provider claude-code --title T [--model m] [--issue n] [--branch b] [--app]   # opens a running session as you; needs app.flow
 action-platform agent-sessions update <session> [--status running|waiting] [--title T] [--issue n] [--branch b] [--app]
 action-platform agent-sessions close <session> [--status done|cancelled|failed] [--summary md | --file s.md] [--app]   # only its person or a maintainer
+action-platform agent-sessions events <session> [--app] [--json]                            # the session's timeline, oldest first
+action-platform agent-sessions record <session> --kind ci_run|test_result|note --title T [--status s] [--detail md] [--url u] [--app]
 ```
 
 `init` renders a cookiecutter from the matrix, applies the cloud overlay, then by default creates the remote repository through `[source_host]` and pushes the first commit.
@@ -163,6 +165,8 @@ action-platform pr [--body text]                  # again on a branch with an op
 action-platform push [files…] -m "fix(deps): relock" [--pr] [--body text]  # commit the named files, audit, push; through the platform when logged in (a `push` job), --local with this machine's git credentials
 action-platform merge 42 [--app id|name] [--merge|--yes] # on the hosted platform: the gates and the method; --merge merges; --yes checks and merges in one call when every gate passes
 ```
+
+`push`, `issue` and `merge` take `--session <id>` (or `AP_SESSION_ID`): the call joins that [agent session](concept_agent_sessions.md)'s timeline.
 
 See [git-flow](concept_git_flow.md).
 
