@@ -159,10 +159,10 @@ function TokenDialog({ projectId, appId, scopes, onClose, onIssued }: { projectI
         <Field label="Name (optional)" hint="Where it is used, for the list.">
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="laptop" autoComplete="off" />
         </Field>
-        <Field label="Expires in days (optional)" hint="Empty: until revoked, or the organization's maximum.">
+        <Field label="Expires in days (optional)" hint="Empty: the organization's maximum, or 90 days.">
           <Input value={days} onChange={(e) => setDays(e.target.value)} inputMode="numeric" placeholder="30" autoComplete="off" />
         </Field>
-        <Field label="Allowed networks (optional)" hint="CIDRs, one per line; empty reads from anywhere.">
+        <Field label="Allowed networks (recommended)" hint="CIDRs, one per line; empty reads from anywhere.">
           <Textarea value={networks} onChange={(e) => setNetworks(e.target.value)} placeholder="10.0.0.0/8" spellCheck={false} className="font-mono" />
         </Field>
         {badDays && <p role="alert" className="text-sm text-status-bad">Expiry is a whole number of days.</p>}

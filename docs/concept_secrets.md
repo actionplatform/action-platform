@@ -164,7 +164,7 @@ action-platform services secrets retry DB_URL prod
 action-platform services secrets delete DB_URL --yes
 action-platform services secrets log
 action-platform secrets connections
-action-platform secrets issue prod --name web               # prints the runtime token once
+action-platform secrets issue prod --name web               # prints the runtime token once; expires in 90 days or at the organization's maximum
 action-platform secrets issue prod --expires-in-days 30     # stops working in 30 days
 action-platform secrets issue prod --allow 10.0.0.0/8       # read only from that network
 action-platform secrets cap 90 --yes                        # no runtime token lives longer than 90 days
@@ -172,4 +172,4 @@ action-platform secrets tokens                              # last use and the a
 action-platform secrets revoke <id> --yes
 ```
 
-The MCP tools are `services_secrets_list`, `services_secrets_get`, `services_secrets_create`, `services_secrets_update`, `services_secrets_retry`, `services_secrets_delete`, `services_secrets_log`, `secrets_connections`, `secrets_tokens`, `secrets_issue`, `secrets_revoke`, `secrets_policy` and `secrets_cap`. The old `secrets list`, `secrets set`, `secrets retry`, `secrets delete`, `secrets log` commands and `secrets_list`, `secrets_set`, `secrets_retry`, `secrets_delete`, `secrets_log` tools still answer, marked deprecated; `set` creates a secret whose name is new and updates one that exists.
+The MCP tools are `services_secrets_list`, `services_secrets_get`, `services_secrets_create`, `services_secrets_update`, `services_secrets_retry`, `services_secrets_delete`, `services_secrets_log`, `secrets_connections`, `secrets_tokens`, `secrets_revoke`, `secrets_policy` and `secrets_cap`. The old `secrets list`, `secrets set`, `secrets retry`, `secrets delete`, `secrets log` commands and `secrets_list`, `secrets_set`, `secrets_retry`, `secrets_delete`, `secrets_log` tools still answer, marked deprecated; `set` creates a secret whose name is new and updates one that exists.

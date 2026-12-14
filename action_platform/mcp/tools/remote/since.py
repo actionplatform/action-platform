@@ -160,7 +160,6 @@ SINCE: dict[str, str] = {
     "secrets_cap": "0.86.0",
     "secrets_connections": "0.84.0",
     "secrets_delete": "0.84.0",
-    "secrets_issue": "0.85.0",
     "secrets_list": "0.84.0",
     "secrets_log": "0.84.0",
     "secrets_policy": "0.86.0",

@@ -198,37 +198,8 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(mcp, operation("secrets", "tokens"), annotations=READ_ONLY)
     def secrets_tokens(app: AppId) -> schemas.RuntimeTokens:
-        """The app's runtime tokens, newest first: name, scope, prefix, when and from which address last used (a token read from an unexpected address may have leaked: revoke it), when it expires, the networks it is read from and when revoked. Never the token itself. Needs secrets.view."""
+        """The app's runtime tokens, newest first: name, scope, prefix, when and from which address last used (a token read from an unexpected address may have leaked: revoke it), when it expires, the networks it is read from and when revoked. Never the token itself. A runtime token is issued by the user with `action-platform secrets issue` or on the web, never through this server, so it never reaches the conversation. Needs secrets.view."""
         return remote.runtime_tokens(*placed(app))
-
-    @tool(mcp, operation("secrets", "issue"), annotations=DESTRUCTIVE)
-    def secrets_issue(
-        app: AppId,
-        scope: Annotated[
-            str, Field(description="The one scope (scopes_list) the token reads")
-        ],
-        name: Annotated[
-            str, Field(description="A label for the token; the scope when empty")
-        ] = "",
-        expires_in_days: Annotated[
-            int | None,
-            Field(
-                ge=1,
-                le=3650,
-                description="Days until the token stops working; null for never, or the organization's maximum (secrets_policy) when it has one",
-            ),
-        ] = None,
-        allowed_cidrs: Annotated[
-            list[str] | None,
-            Field(
-                description="Networks (CIDR or address) the token may be read from; a read from elsewhere answers 403 and is logged. Empty for anywhere",
-            ),
-        ] = None,
-    ) -> schemas.RuntimeTokenIssued:
-        """Issue a read-only runtime token for one scope of the app: the application sends it as `Authorization: Bearer` to `GET /api/v1/runtime/secrets` and the platform reads the values for it. `token` is answered once and never again: hand it to the user to store in the application's environment, never write it into a file or a commit. Needs secrets.token and the secrets service on the app. Ask the user first."""
-        return remote.issue_runtime_token(
-            *placed(app), scope, name, expires_in_days, allowed_cidrs
-        )
 
     @tool(mcp, operation("secrets", "revoke"), annotations=DESTRUCTIVE)
     def secrets_revoke(app: AppId, id: TokenId) -> schemas.RuntimeTokenRevoked:
