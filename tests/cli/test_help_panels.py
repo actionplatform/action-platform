@@ -10,7 +10,7 @@ from action_platform.cli.setup import app
 PANELS = {
     "Session": ["login", "logout", "whoami"],
     "Project": ["init", "install", "cloud", "service", "apps"],
-    "Git-flow": ["issue", "branch", "push", "pr", "merge", "gitflow"],
+    "Git-flow": ["branches", "pull-requests", "gitflow"],
     "Release & deploy": ["releases"],
     "Observe": [
         "deployments",
@@ -77,6 +77,11 @@ def test_the_deprecated_commands_are_hidden_not_removed():
         "admin",
         "insights",
         "app",
+        "issue",
+        "branch",
+        "push",
+        "pr",
+        "merge",
     } <= hidden
     assert {"pipelines", "metrics"}.isdisjoint(hidden)
 

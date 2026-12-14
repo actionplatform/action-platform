@@ -83,11 +83,11 @@ class ContextCommandsTest(unittest.TestCase):
             self.sent, [("GET", "projects/p1/context", None, {"q": "deploy"})]
         )
 
-    def test_add_and_edit_send_the_entry(self):
+    def test_create_and_update_send_the_entry(self):
         self.run_cli(
-            "add", "--title", "T", "--body", "b", "--tag", "ops", "--tag", "db"
+            "create", "--title", "T", "--body", "b", "--tag", "ops", "--tag", "db"
         )
-        self.run_cli("edit", "e1", "--title", "New")
+        self.run_cli("update", "e1", "--title", "New")
 
         self.assertEqual(
             self.sent,
@@ -102,16 +102,26 @@ class ContextCommandsTest(unittest.TestCase):
             ],
         )
 
+    def test_the_old_verbs_still_run(self):
+        self.run_cli("add", "--title", "T")
+        self.run_cli("edit", "e1", "--title", "New")
+        self.run_cli("remove", "e1", "--yes")
+
+        self.assertEqual(
+            [sent[0] for sent in self.sent if sent[0] != "GET"],
+            ["POST", "PATCH", "DELETE"],
+        )
+
     def test_get_prints_the_body(self):
         self.assertIn("Run the migrations first.", self.run_cli("get", "e1"))
 
-    def test_remove_is_a_dry_run_without_yes(self):
-        out = self.run_cli("remove", "e1")
+    def test_delete_is_a_dry_run_without_yes(self):
+        out = self.run_cli("delete", "e1")
 
         self.assertIn("dry run", out)
         self.assertEqual([s[0] for s in self.sent], ["GET"])
 
-        self.run_cli("remove", "e1", "--yes")
+        self.run_cli("delete", "e1", "--yes")
 
         self.assertEqual(
             self.sent[-1][:2], ("DELETE", "projects/p1/apps/a1/context/e1")

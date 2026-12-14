@@ -102,8 +102,8 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.context_entry(project_id, id, app_id, org)
 
-    @tool(mcp, operation("context", "add"), annotations=REACHES_OUT)
-    def context_add(
+    @tool(mcp, operation("context", "create"), annotations=REACHES_OUT)
+    def context_create(
         title: Annotated[str, Field(description="Up to 200 characters")],
         body: Body = None,
         tags: Tags = None,
@@ -117,8 +117,8 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.create_context_entry(project_id, payload, app_id, org)
 
-    @tool(mcp, operation("context", "edit"), annotations=REACHES_OUT)
-    def context_edit(
+    @tool(mcp, operation("context", "update"), annotations=REACHES_OUT)
+    def context_update(
         id: EntryId,
         title: Annotated[str | None, Field(description="New title")] = None,
         body: Body = None,
@@ -141,8 +141,8 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.update_context_entry(project_id, id, payload, app_id, org)
 
-    @tool(mcp, operation("context", "remove"), annotations=DESTRUCTIVE)
-    def context_remove(
+    @tool(mcp, operation("context", "delete"), annotations=DESTRUCTIVE)
+    def context_delete(
         id: EntryId,
         app: App = None,
         project: Project = None,

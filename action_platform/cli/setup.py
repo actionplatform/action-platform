@@ -14,6 +14,7 @@ from action_platform.cli.commands import (
     alerts as alerts_cmd,
     app as app_cmd,
     branch as branch_cmd,
+    branches as branches_cmd,
     ci as ci_cmd,
     cloud as cloud_cmd,
     connection as connection_cmd,
@@ -41,6 +42,7 @@ from action_platform.cli.commands import (
     pr as pr_cmd,
     projects as projects_cmd,
     protection as protection_cmd,
+    pull_requests as pull_requests_cmd,
     push as push_cmd,
     release as release_cmd,
     releases as releases_cmd,
@@ -68,11 +70,8 @@ ORDER = [
     "context",
     "agent-sessions",
     "events",
-    "issue",
-    "branch",
-    "push",
-    "pr",
-    "merge",
+    "branches",
+    "pull-requests",
     "gitflow",
     "releases",
     "deployments",
@@ -99,6 +98,11 @@ COMMAND_ALIASES = {
     "deployments_destroy": deploy_cmd.destroy,
     "deployments_record": deploy_cmd.record,
     "metrics_delivery": insights_cmd.insights,
+    "branches_issue": issue_cmd.run,
+    "branches_start": branch_cmd.run,
+    "branches_push": push_cmd.run,
+    "pull_requests_open": pr_cmd.run,
+    "pull_requests_merge": merge_cmd.run,
 }
 
 GROUP_ALIASES = {
@@ -166,11 +170,8 @@ app.add_typer(notes_cmd.app, name="context", rich_help_panel=PROJECT)
 app.add_typer(agents_cmd.app, name="agent-sessions", rich_help_panel=PROJECT)
 app.add_typer(events_cmd.app, name="events", rich_help_panel=PROJECT)
 
-app.command("issue", rich_help_panel=GITFLOW)(issue_cmd.run)
-app.command("branch", rich_help_panel=GITFLOW)(branch_cmd.run)
-app.command("push", rich_help_panel=GITFLOW)(push_cmd.run)
-app.command("pr", rich_help_panel=GITFLOW)(pr_cmd.run)
-app.command("merge", rich_help_panel=GITFLOW)(merge_cmd.run)
+app.add_typer(branches_cmd.app, name="branches", rich_help_panel=GITFLOW)
+app.add_typer(pull_requests_cmd.app, name="pull-requests", rich_help_panel=GITFLOW)
 app.add_typer(gitflow_cmd.app, name="gitflow", rich_help_panel=GITFLOW)
 app.command("gitflow-check", hidden=True)(gitflow_cmd.check)
 app.command("hook", hidden=True)(gitflow_cmd.hook)
