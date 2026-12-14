@@ -110,6 +110,9 @@ class NotesToolsTest(unittest.TestCase):
                 "context_list",
                 "context_get",
                 "context_search",
+                "context_create",
+                "context_update",
+                "context_delete",
                 "context_add",
                 "context_edit",
                 "context_remove",
@@ -138,10 +141,10 @@ class NotesToolsTest(unittest.TestCase):
             with self.subTest(args=args), self.assertRaises(ToolError):
                 self.call("context_list", **args)
 
-    def test_add_edit_and_remove_send_what_changes(self):
-        self.call("context_add", title="T", app="r1")
-        self.call("context_edit", id="e1", body="new", app="r1")
-        removed = self.call("context_remove", id="e1", project="web")
+    def test_create_update_and_delete_send_what_changes(self):
+        self.call("context_create", title="T", app="r1")
+        self.call("context_update", id="e1", body="new", app="r1")
+        removed = self.call("context_delete", id="e1", project="web")
 
         self.assertEqual(
             self.remote.calls,
@@ -153,9 +156,19 @@ class NotesToolsTest(unittest.TestCase):
         )
         self.assertEqual(removed.removed, ["e1"])
 
+    def test_the_old_names_still_answer(self):
+        self.call("context_add", title="T", app="r1")
+        self.call("context_edit", id="e1", body="new", app="r1")
+        removed = self.call("context_remove", id="e1", project="web")
+
+        self.assertEqual(
+            [call[0] for call in self.remote.calls], ["create", "update", "delete"]
+        )
+        self.assertEqual(removed.removed, ["e1"])
+
     def test_an_edit_with_nothing_to_change_is_refused(self):
         with self.assertRaises(ToolError):
-            self.call("context_edit", id="e1", app="r1")
+            self.call("context_update", id="e1", app="r1")
 
     def test_proposals_are_saved_or_discarded_only_on_a_call(self):
         self.call("context_proposals", app="r1")
