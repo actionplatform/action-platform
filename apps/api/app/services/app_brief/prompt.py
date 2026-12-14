@@ -206,7 +206,7 @@ class ContextPrompt:
                 ),
                 (
                     "branches_commit",
-                    f"commit what {brief.tool('apps_configure')}, {brief.tool('apps_cloud')} or {brief.tool('apps_service')} changed in the platform's clone, optionally opening the pull request",
+                    f"commit what {brief.tool('apps_configure')} or {brief.tool('apps_cloud')} changed in the platform's clone, optionally opening the pull request",
                 ),
                 (
                     "pull_requests_propose",
