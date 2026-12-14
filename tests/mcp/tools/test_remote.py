@@ -2080,9 +2080,13 @@ CONCERNS = {
         "secrets_log",
         "secrets_connections",
         "secrets_tokens",
+        "services_secrets_tokens_list",
         "secrets_revoke",
+        "services_secrets_tokens_delete",
         "secrets_policy",
+        "secrets_policy_get",
         "secrets_cap",
+        "secrets_policy_update",
     },
 }
 

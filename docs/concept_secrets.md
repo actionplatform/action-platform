@@ -116,7 +116,7 @@ A runtime token sits in the environment of the workload that reads with it. Anyo
 
 - **Contain it.** Issue one token per app and scope, and one per workload when several run there, so a leak exposes one scope and revoking it stops one workload. Give it an expiry (`expires_in_days`, or the organization's cap) and limit it to the workload's networks (`allowed_cidrs`).
 - **Notice it.** The token list shows `last_used_at` and `last_address`. Every address a token is read from for the first time lands in the organization's audit trail as `runtime_token.new_address` (`GET /api/v1/audit-events`), with the token's prefix in the subject and `token_id`, `app_id`, `scope`, `address` and `first_use` in the payload: an alert on that kind with `first_use` false flags a token read from somewhere new. A read refused by `allowed_cidrs` lands in the app's access log as `refused`.
-- **Respond.** Revoke the token (`DELETE .../runtime-tokens/{id}`, `action-platform secrets revoke`, `secrets_revoke`): the next read answers `401`. Issue a new one and put it in the workload's environment; rotating the secrets the token could read is the safe assumption after a leak.
+- **Respond.** Revoke the token (`DELETE .../runtime-tokens/{id}`, `action-platform services secrets tokens delete`, `services_secrets_tokens_delete`): the next read answers `401`. Issue a new one and put it in the workload's environment; rotating the secrets the token could read is the safe assumption after a leak.
 
 The platform never caches a value it read: every runtime answer carries `Cache-Control: no-store`, and each read asks the backend again. No access log line, audit event or error answer holds a value; they name the secret, the scope, the token's prefix and the address.
 
@@ -164,12 +164,12 @@ action-platform services secrets retry DB_URL prod
 action-platform services secrets delete DB_URL --yes
 action-platform services secrets log
 action-platform secrets connections
-action-platform secrets issue prod --name web               # prints the runtime token once; expires in 90 days or at the organization's maximum
-action-platform secrets issue prod --expires-in-days 30     # stops working in 30 days
-action-platform secrets issue prod --allow 10.0.0.0/8       # read only from that network
-action-platform secrets cap 90 --yes                        # no runtime token lives longer than 90 days
-action-platform secrets tokens                              # last use and the address it came from
-action-platform secrets revoke <id> --yes
+action-platform services secrets tokens create prod --name web               # prints the runtime token once; expires in 90 days or at the organization's maximum
+action-platform services secrets tokens create prod --expires-in-days 30     # stops working in 30 days
+action-platform services secrets tokens create prod --allow 10.0.0.0/8       # read only from that network
+action-platform secrets policy update 90 --yes                        # no runtime token lives longer than 90 days
+action-platform services secrets tokens list                              # last use and the address it came from
+action-platform services secrets tokens delete <id> --yes
 ```
 
-The MCP tools are `services_secrets_list`, `services_secrets_get`, `services_secrets_create`, `services_secrets_update`, `services_secrets_retry`, `services_secrets_delete`, `services_secrets_log`, `secrets_connections`, `secrets_tokens`, `secrets_revoke`, `secrets_policy` and `secrets_cap`. The old `secrets list`, `secrets set`, `secrets retry`, `secrets delete`, `secrets log` commands and `secrets_list`, `secrets_set`, `secrets_retry`, `secrets_delete`, `secrets_log` tools still answer, marked deprecated; `set` creates a secret whose name is new and updates one that exists.
+The MCP tools are `services_secrets_list`, `services_secrets_get`, `services_secrets_create`, `services_secrets_update`, `services_secrets_retry`, `services_secrets_delete`, `services_secrets_log`, `secrets_connections`, `services_secrets_tokens_list`, `services_secrets_tokens_delete`, `secrets_policy_get` and `secrets_policy_update`. The old `secrets list`, `secrets set`, `secrets retry`, `secrets delete`, `secrets log` commands and `secrets_list`, `secrets_set`, `secrets_retry`, `secrets_delete`, `secrets_log` tools still answer, marked deprecated; `set` creates a secret whose name is new and updates one that exists.

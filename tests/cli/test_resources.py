@@ -21,10 +21,12 @@ LEGACY = {path: new for path, new in OLD.items() if len(path) == 2}
 BARE = {path[0] for path in OLD if len(path) == 1}
 
 
+def verbs_of(typer_app) -> set[str]:
+    return {c.name or c.callback.__name__ for c in typer_app.registered_commands}
+
+
 def verbs(group) -> set[str]:
-    return {
-        c.name or c.callback.__name__ for c in group.typer_instance.registered_commands
-    }
+    return verbs_of(group.typer_instance)
 
 
 @pytest.mark.parametrize("resource", RESOURCES)
@@ -45,17 +47,17 @@ def test_a_resource_group_offers_only_declared_verbs(resource):
     [(p, r) for p, resources in NESTED.items() for r in resources],
 )
 def test_a_nested_resource_group_offers_its_declared_verbs(parent, resource):
-    groups = {g.name: g for g in app.registered_groups}
+    group = app
 
-    if parent not in groups:
-        pytest.skip(f"{parent} is not a CLI group")
+    for name in (*parent.split(), resource):
+        found = [g for g in group.registered_groups if g.name == name]
 
-    nested = {g.name: g for g in groups[parent].typer_instance.registered_groups}
+        if not found:
+            pytest.skip(f"{parent} {resource} is not a CLI group")
 
-    if resource not in nested:
-        pytest.skip(f"{parent} {resource} is not a CLI group")
+        group = found[0].typer_instance
 
-    assert verbs(nested[resource]) == set(NESTED[parent][resource])
+    assert verbs_of(group) == set(NESTED[parent][resource])
 
 
 def test_every_old_command_still_runs():

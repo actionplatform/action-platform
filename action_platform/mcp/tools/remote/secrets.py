@@ -14,6 +14,7 @@ from action_platform.mcp.tools.remote.common import AppId, OrgId, app_in_project
 from action_platform.remote.client import Remote
 
 SERVICES = "services"
+SERVICES_SECRETS = "services secrets"
 
 SecretId = Annotated[str, Field(description="A secret id from services_secrets_list")]
 SecretRef = Annotated[
@@ -38,7 +39,9 @@ RetryValue = Annotated[
         description="The value to write; none copies the current version from a scope where it was applied"
     ),
 ]
-TokenId = Annotated[str, Field(description="A runtime token id from secrets_tokens")]
+TokenId = Annotated[
+    str, Field(description="A runtime token id from services_secrets_tokens_list")
+]
 
 
 def register(mcp: Any, remote: Remote) -> None:
@@ -196,24 +199,40 @@ def register(mcp: Any, remote: Remote) -> None:
         """The organization's secret connections (the default first, with the state of its last test) and the secret backends the installed plugins provide. Needs org.manage."""
         return remote.secret_connections(organization)
 
-    @tool(mcp, operation("secrets", "tokens"), annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("tokens", "list", SERVICES_SECRETS),
+        annotations=READ_ONLY,
+    )
     def secrets_tokens(app: AppId) -> schemas.RuntimeTokens:
-        """The app's runtime tokens, newest first: name, scope, prefix, when and from which address last used (a token read from an unexpected address may have leaked: revoke it), when it expires, the networks it is read from and when revoked. Never the token itself. A runtime token is issued by the user with `action-platform secrets issue` or on the web, never through this server, so it never reaches the conversation. Needs secrets.view."""
+        """The app's runtime tokens, newest first: name, scope, prefix, when and from which address last used (a token read from an unexpected address may have leaked: revoke it), when it expires, the networks it is read from and when revoked. Never the token itself. A runtime token is issued by the user with `action-platform services secrets tokens create` or on the web, never through this server, so it never reaches the conversation. Needs secrets.view."""
         return remote.runtime_tokens(*placed(app))
 
-    @tool(mcp, operation("secrets", "revoke"), annotations=DESTRUCTIVE)
+    @tool(
+        mcp,
+        operation("tokens", "delete", SERVICES_SECRETS),
+        annotations=DESTRUCTIVE,
+    )
     def secrets_revoke(app: AppId, id: TokenId) -> schemas.RuntimeTokenRevoked:
         """Revoke a runtime token for good: the application using it can no longer read secrets. Needs secrets.token. Ask the user first."""
         remote.revoke_runtime_token(*placed(app), id)
 
         return schemas.RuntimeTokenRevoked(revoked=id)
 
-    @tool(mcp, operation("secrets", "policy"), annotations=READ_ONLY)
+    @tool(
+        mcp,
+        operation("policy", "get", "secrets"),
+        annotations=READ_ONLY,
+    )
     def secrets_policy(organization: OrgId = None) -> schemas.SecretPolicy:
         """The organization's maximum runtime token lifetime in days; null when tokens live until revoked. Needs org.manage."""
         return remote.secret_policy(organization)
 
-    @tool(mcp, operation("secrets", "cap"), annotations=DESTRUCTIVE)
+    @tool(
+        mcp,
+        operation("policy", "update", "secrets"),
+        annotations=DESTRUCTIVE,
+    )
     def secrets_cap(
         runtime_token_max_days: Annotated[
             int | None,
