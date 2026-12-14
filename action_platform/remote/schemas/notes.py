@@ -14,10 +14,19 @@ class ContextEntry(Open):
     title: str
     body: str
     tags: list[str] = []
+    state: str = "saved"
+    session_id: str | None = None
     created_by: str | None = None
     updated_by: str | None = None
     created_at: UtcDateTime
     updated_at: UtcDateTime
+
+
+class ContextProposals(Open):
+    """Entries agent sessions proposed for an app; none is in its context until a person saves it."""
+
+    items: list[ContextEntry]
+    can_write: bool
 
 
 class ContextEntries(Open):

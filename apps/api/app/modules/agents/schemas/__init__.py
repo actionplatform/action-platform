@@ -87,6 +87,7 @@ class SessionView(BaseModel):
     created_at: UtcDateTime
     updated_at: UtcDateTime
     closed_at: UtcDateTime | None
+    proposal_id: str | None = None
 
 
 class EventRequest(BaseModel):

@@ -13,7 +13,7 @@ from app.api.dependencies import (
     project_of,
 )
 from app.core.shared.people import label
-from app.modules.agents.api.dependencies import SessionsDep
+from app.modules.agents.api.dependencies import ContextDep, SessionsDep
 from app.modules.agents.schemas import (
     EventRequest,
     Events,
@@ -25,6 +25,7 @@ from app.modules.agents.schemas import (
     SessionView,
 )
 from app.modules.agents.services import SessionsService, Target
+from app.modules.context import Owner
 from app.services.access.caller import Caller
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
@@ -147,15 +148,26 @@ def close_agent_session(
     caller: CallerDep,
     writes: ProjectDirectoryDep,
     service: SessionsDep,
+    context: ContextDep,
 ) -> SessionView:
-    """Close a session as `done`, `cancelled` or `failed`, with an optional Markdown `summary`; 409 when it is already closed."""
+    """Close a session as `done`, `cancelled` or `failed`, with an optional Markdown `summary`; 409 when it is already closed. A summary becomes a proposed context entry of the app (`proposal_id`), which reaches the app's context only once a person saves it."""
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
     row = service.get(app.id, session_id)
     _require(_may_change(caller, project, row.actor_id))
     row = service.close(row, body.status, body.summary)
+    proposal = None
 
-    return SessionView(**SessionsService.view(row))
+    if row.summary:
+        proposal = context.propose(
+            Owner(org.id, app_id=app.id),
+            f"Agent session: {row.title}"[:200],
+            row.summary,
+            caller.user.id,
+            row.id,
+        ).id
+
+    return SessionView(**SessionsService.view(row), proposal_id=proposal)
 
 
 @router.get(BASE + "/{session_id}/events")

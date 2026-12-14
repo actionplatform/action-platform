@@ -23,6 +23,7 @@ class AgentSession(Open):
     created_at: UtcDateTime
     updated_at: UtcDateTime
     closed_at: UtcDateTime | None = None
+    proposal_id: str | None = None
 
 
 class AgentSessionEvent(Open):

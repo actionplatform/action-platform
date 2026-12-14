@@ -4,6 +4,7 @@ export type ContextEntry = Schemas["EntryView"];
 export type ContextEntries = Schemas["Entries"];
 export type ContextEntryRequest = Schemas["EntryRequest"];
 export type ContextEntryChange = Schemas["EntryChange"];
+export type ContextProposals = Schemas["Proposals"];
 
 type Filter = { q?: string; tag?: string };
 
@@ -33,6 +34,15 @@ export const context = {
 
     return unwrap(await client.PATCH("/api/v1/projects/{project_id}/apps/{app_id}/context/{entry_id}", { params: { path: { project_id: projectId, app_id: appId, entry_id: entryId } }, body }));
   },
+
+  contextProposals: async (projectId: string, appId: string): Promise<ContextProposals> =>
+    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/context/proposals", { params: { path: { project_id: projectId, app_id: appId } } })),
+
+  saveContextProposal: async (projectId: string, appId: string, entryId: string, body: ContextEntryChange): Promise<ContextEntry> =>
+    unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/context/proposals/{entry_id}/save", { params: { path: { project_id: projectId, app_id: appId, entry_id: entryId } }, body })),
+
+  discardContextProposal: async (projectId: string, appId: string, entryId: string) =>
+    unwrap(await client.DELETE("/api/v1/projects/{project_id}/apps/{app_id}/context/proposals/{entry_id}", { params: { path: { project_id: projectId, app_id: appId, entry_id: entryId } } })),
 
   deleteContextEntry: async (projectId: string, appId: string | null, entryId: string) => {
     if (appId === null) {

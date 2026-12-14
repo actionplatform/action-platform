@@ -6,7 +6,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import type { ContextEntry } from "@/lib/api/context";
 import { Markdown } from "./markdown";
-import { changeEntry, createEntry } from "./actions";
+import { changeEntry, createEntry, saveProposal } from "./actions";
 
 export const MAX_BODY_BYTES = 8 * 1024;
 const MAX_TAGS = 10;
@@ -44,7 +44,9 @@ export function EntryEditor({ projectId, appId, entry, onClose, onSaved }: { pro
   const save = () => start(async () => {
     setError(null);
     const payload = { title: title.trim(), body, tags };
-    const r = entry ? await changeEntry(projectId, appId, entry.id, payload) : await createEntry(projectId, appId, payload);
+    const r = entry?.state === "proposed" && appId
+      ? await saveProposal(projectId, appId, entry.id, payload)
+      : entry ? await changeEntry(projectId, appId, entry.id, payload) : await createEntry(projectId, appId, payload);
 
     if (!r.ok) {
       setError(r.error);
@@ -58,12 +60,12 @@ export function EntryEditor({ projectId, appId, entry, onClose, onSaved }: { pro
     <Dialog
       open
       onClose={() => { if (!pending) onClose(); }}
-      title={entry ? "Edit entry" : "New entry"}
+      title={entry?.state === "proposed" ? "Review proposed entry" : entry ? "Edit entry" : "New entry"}
       className="max-w-2xl"
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={pending}>Cancel</Button>
-          <Button onClick={save} disabled={blocker !== null} loading={pending}>{entry ? "Save entry" : "Create entry"}</Button>
+          <Button onClick={save} disabled={blocker !== null} loading={pending}>{entry?.state === "proposed" ? "Save to context" : entry ? "Save entry" : "Create entry"}</Button>
         </>
       }
     >

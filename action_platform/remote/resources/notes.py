@@ -5,7 +5,11 @@ from __future__ import annotations
 from typing import Any
 
 from action_platform.remote.resources.base import Resource, _as
-from action_platform.remote.schemas import ContextEntries, ContextEntry
+from action_platform.remote.schemas import (
+    ContextEntries,
+    ContextEntry,
+    ContextProposals,
+)
 
 
 class ContextAPI(Resource):
@@ -109,3 +113,44 @@ class ContextAPI(Resource):
         organization: str | None = None,
     ) -> None:
         self._entry("DELETE", project, app, entry, None, organization)
+
+    def context_proposals(
+        self, project: str, app: str, organization: str | None = None
+    ) -> ContextProposals:
+        return _as(
+            ContextProposals,
+            self._call(
+                "GET",
+                f"projects/{project}/apps/{app}/context/proposals",
+                None,
+                organization,
+            ),
+        )
+
+    def save_context_proposal(
+        self,
+        project: str,
+        app: str,
+        entry: str,
+        body: dict,
+        organization: str | None = None,
+    ) -> ContextEntry:
+        return _as(
+            ContextEntry,
+            self._call(
+                "POST",
+                f"projects/{project}/apps/{app}/context/proposals/{entry}/save",
+                body,
+                organization,
+            ),
+        )
+
+    def discard_context_proposal(
+        self, project: str, app: str, entry: str, organization: str | None = None
+    ) -> None:
+        self._call(
+            "DELETE",
+            f"projects/{project}/apps/{app}/context/proposals/{entry}",
+            None,
+            organization,
+        )

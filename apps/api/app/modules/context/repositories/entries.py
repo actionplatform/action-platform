@@ -10,6 +10,9 @@ from app.core.shared.clock import now
 from app.core.shared.ids import new_id
 from app.modules.context.models import ContextEntry
 
+SAVED = "saved"
+PROPOSED = "proposed"
+
 
 @dataclass(frozen=True)
 class Owner:
@@ -24,9 +27,10 @@ class EntryStore:
     def __init__(self, db: DbSession) -> None:
         self.db = db
 
-    def _of(self, owner: Owner):
+    def _of(self, owner: Owner, state: str = SAVED):
         query = select(ContextEntry).where(
-            ContextEntry.organization_id == owner.organization_id
+            ContextEntry.organization_id == owner.organization_id,
+            ContextEntry.state == state,
         )
 
         if owner.app_id is not None:
@@ -61,10 +65,22 @@ class EntryStore:
             )
         )
 
-    def get(self, owner: Owner, entry_id: str) -> ContextEntry | None:
+    def get(
+        self, owner: Owner, entry_id: str, state: str = SAVED
+    ) -> ContextEntry | None:
         return self.db.scalars(
-            self._of(owner).where(ContextEntry.id == entry_id)
+            self._of(owner, state).where(ContextEntry.id == entry_id)
         ).one_or_none()
+
+    def proposals(self, owner: Owner) -> list[ContextEntry]:
+        """The owner's proposed entries, newest first."""
+        return list(
+            self.db.scalars(
+                self._of(owner, PROPOSED).order_by(
+                    ContextEntry.created_at.desc(), ContextEntry.id
+                )
+            )
+        )
 
     def create(
         self,
@@ -73,6 +89,8 @@ class EntryStore:
         body: str,
         tags: list[str],
         user_id: str | None,
+        state: str = SAVED,
+        session_id: str | None = None,
     ) -> ContextEntry:
         moment = now()
         row = ContextEntry(
@@ -83,6 +101,8 @@ class EntryStore:
             title=title,
             body=body,
             tags=json.dumps(tags),
+            state=state,
+            session_id=session_id,
             created_by=user_id,
             updated_by=user_id,
             created_at=moment,
@@ -100,6 +120,7 @@ class EntryStore:
         title: str | None = None,
         body: str | None = None,
         tags: list[str] | None = None,
+        state: str | None = None,
     ) -> ContextEntry:
         if title is not None:
             row.title = title
@@ -109,6 +130,9 @@ class EntryStore:
 
         if tags is not None:
             row.tags = json.dumps(tags)
+
+        if state is not None:
+            row.state = state
 
         row.updated_by = user_id
         row.updated_at = now()

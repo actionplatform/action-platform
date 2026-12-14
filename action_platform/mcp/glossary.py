@@ -12,6 +12,7 @@ TERMS: dict[str, str] = {
     "hotfix": "A release cut from a `hotfix/*` branch; it may go to any deploy scope.",
     "readiness": "Whether a release can reach a deploy scope: configuration, manifests, credentials, permissions and the state of the destination. Nothing is built.",
     "agent session": "One coding agent's run on one app, opened by the person driving it with `agent_sessions_create` and closed with `agent_sessions_close` (`done`, `cancelled` or `failed`). It is `running` or `waiting` while open. Pass its id as `session_id` so the team sees what the agent did.",
+    "proposed context entry": "A context entry an agent session left with its closing summary. It is not in the app's context until a person saves it with `context_save`, edited or not, or drops it with `context_discard`.",
     "app": "One git repository the platform manages.",
     "project": "A group of apps owned by a team.",
     "team": "A group of organization members, each with a team role: `maintainer`, `deployer`, `developer` or `viewer`.",

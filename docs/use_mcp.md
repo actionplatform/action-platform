@@ -209,7 +209,7 @@ Resource tools by server. `tests/mcp/test_catalog.py` checks that every `<resour
 | `deployments` | `deployments_create`, `deployments_rollback`, `deployments_record` | `deployments_readiness` | `deployments_list`, `deployments_get`, `deployments_status`, `deployments_logs`, `deployments_wait`, `deployments_approvals`, `deployments_decide`, `deployments_migrate`, `deployments_fix`, `deployments_brief`, `deployments_freezes` |
 | `pipelines` | `pipelines_get`, `pipelines_runs`, `pipelines_logs`, `pipelines_queue` |  | `pipelines_list`, `pipelines_run`, `pipelines_cancel`, `pipelines_retry`, `pipelines_checks`, `pipelines_link`, `pipelines_fix` |
 | `scopes` | `scopes_list`, `scopes_get` |  | `scopes_create`, `scopes_update`, `scopes_delete` |
-| `context` |  |  | `context_list`, `context_search`, `context_get`, `context_add`, `context_edit`, `context_remove` |
+| `context` |  |  | `context_list`, `context_search`, `context_get`, `context_add`, `context_edit`, `context_remove`, `context_proposals`, `context_save`, `context_discard` |
 | `organizations` |  |  | `organizations_candidates`, `organizations_preview`, `organizations_import`, `organizations_whoami`, `organizations_list`, `organizations_leave` |
 | `projects` |  | `projects_hooks`, `projects_init`, `projects_push`, `projects_install`, `projects_get` | `projects_preview`, `projects_plan`, `projects_delete`, `projects_list`, `projects_prompt`, `projects_create`, `projects_assign` |
 | `teams` |  |  | `teams_list`, `teams_create`, `teams_add`, `teams_role`, `teams_remove` |
@@ -230,7 +230,7 @@ Resource tools by server. `tests/mcp/test_catalog.py` checks that every `<resour
 
 `traces_get` and `alerts_get` are declared but have no tool on either server yet; `logs_query`, `logs_tail`, `metrics_query`, `traces_list` and `alerts_list` are remote only. `deployments_readiness` (local) checks the working tree; `releases_readiness` (remote) reads the platform's check of a release: they answer different questions, so neither is an alias of the other.
 
-`context_*` read and change the Markdown notes kept on an app (`app`, an id from `apps_list`) or on a project (`project`, id or slug); give one of the two. `context_search` matches its `query` case-insensitively in titles and bodies, `context_list` and `context_search` take a `tag`. A body is at most 8 KB. Reading takes what reading the app or project takes; `context_add` and `context_edit` need `app.configure` (developer or higher, a write token); `context_remove` also needs the maintainer role or higher. The app and project context prompts carry the entries under *Team context*.
+`context_*` read and change the Markdown notes kept on an app (`app`, an id from `apps_list`) or on a project (`project`, id or slug); give one of the two. `context_search` matches its `query` case-insensitively in titles and bodies, `context_list` and `context_search` take a `tag`. A body is at most 8 KB. Reading takes what reading the app or project takes; `context_add` and `context_edit` need `app.configure` (developer or higher, a write token); `context_remove` also needs the maintainer role or higher. The app and project context prompts carry the entries under *Team context*. `context_proposals` lists the entries agent sessions proposed from their closing summaries; none is in the context until `context_save` (with the user's edits, `app.configure`) puts it there, and `context_discard` drops it.
 
 Not renamed: `list_hosts`, `set_app_host`, `list_ci_hosts`, `add_ci_host`, `test_ci_host` and `set_app_ci` stay as they are. They name CI and code hosts, which the platform resolves on its own and a public name does not expose; another change handles them.
 
@@ -267,7 +267,7 @@ The remote server decides every call as the account's role, narrowed by the toke
 <!-- permissions:start -->
 | Permission | Tools |
 |---|---|
-| `app.configure` | `apps_apply`, `apps_configure`, `apps_service`, `branches_protect`, `context_add`, `context_edit`, `context_remove` |
+| `app.configure` | `apps_apply`, `apps_configure`, `apps_service`, `branches_protect`, `context_add`, `context_discard`, `context_edit`, `context_remove`, `context_save` |
 | `app.flow` | `agent_sessions_close`, `agent_sessions_create`, `agent_sessions_record`, `agent_sessions_update`, `branches_issue`, `pipelines_cancel`, `pipelines_retry`, `pipelines_run`, `pull_requests_fix`, `security_open` |
 | `app.release` | `apps_apply`, `apps_cloud`, `apps_configure`, `apps_service`, `branches_sync`, `deployments_migrate`, `pull_requests_merge`, `releases_notes`, `releases_recheck`, `set_app_ci` |
 | `app.sync` | `security_scan` |

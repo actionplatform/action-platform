@@ -172,7 +172,11 @@ from action_platform.remote.schemas.matrix import (
     MatrixType,
     Version,
 )
-from action_platform.remote.schemas.notes import ContextEntries, ContextEntry
+from action_platform.remote.schemas.notes import (
+    ContextEntries,
+    ContextEntry,
+    ContextProposals,
+)
 from action_platform.remote.schemas.observe import (
     MetricPoint,
     MetricSeries,
@@ -395,6 +399,7 @@ __all__ = [
     "AgentSessions",
     "ContextEntries",
     "ContextEntry",
+    "ContextProposals",
     "HubDownload",
     "HubInstallPlan",
     "HubItem",

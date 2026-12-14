@@ -6,6 +6,7 @@ from fastapi import Depends
 
 from app.api.dependencies.services import get_db
 from app.modules.agents.services import SessionsService
+from app.modules.context import ContextService
 from app.shared.db import DbSession
 
 
@@ -14,3 +15,10 @@ def get_sessions(db: DbSession = Depends(get_db)) -> SessionsService:
 
 
 SessionsDep = Annotated[SessionsService, Depends(get_sessions)]
+
+
+def get_context(db: DbSession = Depends(get_db)) -> ContextService:
+    return ContextService(db)
+
+
+ContextDep = Annotated[ContextService, Depends(get_context)]

@@ -68,6 +68,19 @@ class FakeRemote:
     def delete_context_entry(self, project, entry, app=None, organization=None):
         self.calls.append(("delete", project, entry, app))
 
+    def context_proposals(self, project, app, organization=None):
+        self.calls.append(("proposals", project, app))
+
+        return {"items": [{**ENTRY, "state": "proposed"}], "can_write": True}
+
+    def save_context_proposal(self, project, app, entry, body, organization=None):
+        self.calls.append(("save", project, app, entry, body))
+
+        return ENTRY
+
+    def discard_context_proposal(self, project, app, entry, organization=None):
+        self.calls.append(("discard", project, app, entry))
+
 
 class NotesToolsTest(unittest.TestCase):
     def setUp(self):
@@ -100,6 +113,9 @@ class NotesToolsTest(unittest.TestCase):
                 "context_add",
                 "context_edit",
                 "context_remove",
+                "context_proposals",
+                "context_save",
+                "context_discard",
             },
         )
 
@@ -140,3 +156,17 @@ class NotesToolsTest(unittest.TestCase):
     def test_an_edit_with_nothing_to_change_is_refused(self):
         with self.assertRaises(ToolError):
             self.call("context_edit", id="e1", app="r1")
+
+    def test_proposals_are_saved_or_discarded_only_on_a_call(self):
+        self.call("context_proposals", app="r1")
+        self.call("context_save", id="e1", app="r1", title="Kept")
+        self.call("context_discard", id="e2", app="r1")
+
+        self.assertEqual(
+            self.remote.calls,
+            [
+                ("proposals", "p1", "a1"),
+                ("save", "p1", "a1", "e1", {"title": "Kept"}),
+                ("discard", "p1", "a1", "e2"),
+            ],
+        )

@@ -6,7 +6,7 @@ from typing import Any
 from app.core.db import DbSession
 from app.core.errors import NotFound, ServiceError
 from app.modules.context.models import ContextEntry
-from app.modules.context.repositories import EntryStore, Owner
+from app.modules.context.repositories import PROPOSED, SAVED, EntryStore, Owner
 
 MAX_BODY = 8 * 1024
 
@@ -79,6 +79,46 @@ class ContextService:
     def delete(self, row: ContextEntry) -> None:
         self.store.delete(row)
 
+    def propose(
+        self,
+        owner: Owner,
+        title: str,
+        body: str,
+        user_id: str | None,
+        session_id: str | None,
+    ) -> ContextEntry:
+        """A proposed entry: kept apart from the saved ones until a person saves it."""
+        return self.store.create(
+            owner, title, _checked(body), [], user_id, PROPOSED, session_id
+        )
+
+    def proposals(self, owner: Owner) -> list[ContextEntry]:
+        return self.store.proposals(owner)
+
+    def proposal(self, owner: Owner, entry_id: str) -> ContextEntry:
+        row = self.store.get(owner, entry_id, PROPOSED)
+
+        if row is None:
+            raise NotFound("proposed context entry not found")
+
+        return row
+
+    def save(
+        self, row: ContextEntry, values: dict[str, Any], user_id: str | None
+    ) -> ContextEntry:
+        """Save a proposed entry, with the person's edits, into the saved ones."""
+        body = values.get("body")
+        tags = values.get("tags")
+
+        return self.store.update(
+            row,
+            user_id,
+            title=values.get("title"),
+            body=None if body is None else _checked(body),
+            tags=None if tags is None else _unique(tags),
+            state=SAVED,
+        )
+
     def brief(self, owner: Owner) -> list[str]:
         """The owner's entries as Markdown lines for a context prompt, one subsection each."""
         lines: list[str] = []
@@ -104,6 +144,8 @@ class ContextService:
             "title": row.title,
             "body": row.body,
             "tags": json.loads(row.tags or "[]"),
+            "state": row.state,
+            "session_id": row.session_id,
             "created_by": row.created_by,
             "updated_by": row.updated_by,
             "created_at": row.created_at,

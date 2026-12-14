@@ -46,7 +46,7 @@ The app's activity feed (`GET …/activity`) carries the sessions (`kind: sessio
 
 ## Closing
 
-Close a session with its final status and, optionally, a short Markdown `summary` (at most 8 KB): the decisions and pitfalls worth keeping.
+Close a session with its final status and, optionally, a short Markdown `summary` (at most 8 KB): the decisions and pitfalls worth keeping. The summary becomes a proposed context entry of the app (`proposal_id` in the answer), not a saved one: it is not in the context list, search or prompts. A person with `app.configure` saves it, with edits, or discards it (`context proposals|save|discard`, `context_proposals`, `context_save`, `context_discard`, or the app's Context page). Nothing reaches the app's context without that step, and the saved context stays what a new session reads before it starts.
 
 ## Surfaces
 
