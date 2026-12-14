@@ -6,10 +6,6 @@ from action_platform.remote.resources.base import Resource, _as
 from action_platform.remote.schemas import AgentSession, AgentSessions
 
 
-def _base(project: str, app: str) -> str:
-    return f"projects/{project}/apps/{app}/agent-sessions"
-
-
 class AgentSessionsAPI(Resource):
     def agent_sessions(
         self,
@@ -28,7 +24,13 @@ class AgentSessionsAPI(Resource):
 
         return _as(
             AgentSessions,
-            self._call("GET", _base(project, app), None, organization, **query),
+            self._call(
+                "GET",
+                f"projects/{project}/apps/{app}/agent-sessions",
+                None,
+                organization,
+                **query,
+            ),
         )
 
     def agent_session(
@@ -36,14 +38,25 @@ class AgentSessionsAPI(Resource):
     ) -> AgentSession:
         return _as(
             AgentSession,
-            self._call("GET", f"{_base(project, app)}/{session}", None, organization),
+            self._call(
+                "GET",
+                f"projects/{project}/apps/{app}/agent-sessions/{session}",
+                None,
+                organization,
+            ),
         )
 
     def create_agent_session(
         self, project: str, app: str, body: dict, organization: str | None = None
     ) -> AgentSession:
         return _as(
-            AgentSession, self._call("POST", _base(project, app), body, organization)
+            AgentSession,
+            self._call(
+                "POST",
+                f"projects/{project}/apps/{app}/agent-sessions",
+                body,
+                organization,
+            ),
         )
 
     def update_agent_session(
@@ -56,7 +69,12 @@ class AgentSessionsAPI(Resource):
     ) -> AgentSession:
         return _as(
             AgentSession,
-            self._call("PATCH", f"{_base(project, app)}/{session}", body, organization),
+            self._call(
+                "PATCH",
+                f"projects/{project}/apps/{app}/agent-sessions/{session}",
+                body,
+                organization,
+            ),
         )
 
     def close_agent_session(
@@ -70,6 +88,9 @@ class AgentSessionsAPI(Resource):
         return _as(
             AgentSession,
             self._call(
-                "POST", f"{_base(project, app)}/{session}/close", body, organization
+                "POST",
+                f"projects/{project}/apps/{app}/agent-sessions/{session}/close",
+                body,
+                organization,
             ),
         )
