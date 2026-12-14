@@ -271,9 +271,7 @@ SPEC: dict[str, dict[str, str]] = {
 
 NESTED: dict[str, dict[str, dict[str, str]]] = {
     "secrets": {"policy": {"get": READS, "update": WRITES}},
-    "services secrets": {
-        "tokens": {"list": READS, "create": WRITES, "delete": WRITES}
-    },
+    "services secrets": {"tokens": {"list": READS, "create": WRITES, "delete": WRITES}},
     "services": {
         "secrets": {
             "list": READS,
