@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.108.0 — 2026-12-14
+
+### Features
+- **secrets:** read values only through the runtime token and drop token issuing from the MCP (#2122)
+- **access:** split secrets.manage into view, write, delete, token and audit
+
+### Bug Fixes
+- no failed row for a deploy refused on an observed scope; readiness checks the CI job (#2121)
+- **api:** answer a structured error when apps_add cannot clone (#2117)
+
 ## v0.107.2 — 2026-12-14
 
 ### Bug Fixes
