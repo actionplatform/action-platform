@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.93.0 — 2026-12-14
+
+### Features
+- follow the event stream from the CLI and poll it from the MCP (#2139) (#2145)
+
+### Refactoring
+- **secrets:** runtime tokens under services secrets tokens and the policy under secrets policy (#2111) (#2152)
+- **services:** add services add and list, keep service and apps_service as legacy names (#2107) (#2153)
+- **registry:** invitations and team members as nested resources (#2110) (#2150)
+- **context:** rename add, edit and remove to create, update and delete (#2106) (#2151)
+- **cli:** add the branches and pull-requests groups with the registry verbs (#2112) (#2149)
+- **registry:** name the prompt operations prompt and keep fix for the one that changes code (#2109) (#2143)
+- **cli:** register the apps group with get and keep app as a legacy alias (#2108) (#2147)
+- **cli:** declare every old CLI name in the registry (#2113) (#2144)
+
+### Tests
+- **api:** smoke test of agent sessions and the event stream (#2141) (#2148)
+
+### Chores
+- **api:** bounded retention for platform events (#2138) (#2142)
+
 ## v0.92.0 — 2026-12-14
 
 ### Features
