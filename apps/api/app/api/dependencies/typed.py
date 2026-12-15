@@ -19,6 +19,7 @@ from app.api.dependencies.services import (
     get_app_service,
     get_auth,
     get_back_merge,
+    get_branches,
     get_change_runs,
     get_ci,
     get_ci_activity,
@@ -80,6 +81,7 @@ from app.services.jobs import JobQueue
 from app.services.organization import InvitationSender, OrganizationDirectory
 from app.services.organization.removal import OrganizationRemoval
 from app.services.projects.apps import AppService
+from app.services.projects.branches import BranchesService
 from app.services.projects.context_prompt import ProjectContext
 from app.services.projects.directory import ProjectDirectory
 from app.services.projects.organization_import import ImportGateway
@@ -104,6 +106,7 @@ DeployTargetsDep = Annotated[DeployTargetsService, Depends(get_deploy_targets)]
 ChangeRunsDep = Annotated[ChangeRunService, Depends(get_change_runs)]
 RuntimeDep = Annotated[RuntimeService, Depends(get_runtime)]
 BackMergeDep = Annotated[BackMergeService, Depends(get_back_merge)]
+BranchesDep = Annotated[BranchesService, Depends(get_branches)]
 ReleaseNotesDep = Annotated[ReleaseNotesService, Depends(get_release_notes)]
 OrganizationRemovalDep = Annotated[
     OrganizationRemoval, Depends(get_organization_removal)

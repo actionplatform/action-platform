@@ -128,6 +128,7 @@ from action_platform.remote.schemas.directory import (
 from action_platform.remote.schemas.events import PlatformEvent, PlatformEvents
 from action_platform.remote.schemas.feedback import FeedbackSent
 from action_platform.remote.schemas.flow import (
+    AppPrune,
     BackMergeOpened,
     BackMergeView,
     BranchPushed,
@@ -140,6 +141,8 @@ from action_platform.remote.schemas.flow import (
     IssueCreated,
     MergePreview,
     MissingCommit,
+    Prune,
+    PruneItem,
     PullRequestOpened,
     PullRequestPage,
     PullRequestPlan,
@@ -388,7 +391,10 @@ __all__ = [
     "AppEntry",
     "AppDetail",
     "Commit",
+    "AppPrune",
     "BranchRow",
+    "Prune",
+    "PruneItem",
     "ReleaseRow",
     "ReleasePreview",
     "ManifestText",

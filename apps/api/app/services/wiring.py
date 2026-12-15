@@ -28,6 +28,7 @@ from app.services.integrations.webhooks import Webhooks
 from app.services.jobs import JobQueue
 from app.services.organization.removal import OrganizationRemoval
 from app.services.projects.apps import AppService
+from app.services.projects.branches import BranchesService
 from app.services.projects.context_prompt import ProjectContext
 from app.services.projects.organization_import import ImportGateway
 from app.services.projects.organization_import.directory import ImportDirectory
@@ -147,6 +148,9 @@ class Wiring:
 
     def back_merge(self, queue: JobQueue) -> BackMergeService:
         return BackMergeService(self.database, self.sealer, self.registry, queue)
+
+    def branches(self) -> BranchesService:
+        return BranchesService(self.database, self.sealer)
 
     def release_notes(self) -> ReleaseNotesService:
         return ReleaseNotesService(self.database, self.sealer, self.registry)

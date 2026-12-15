@@ -34,6 +34,7 @@ from app.services.jobs import JobQueue
 from app.services.organization import InvitationSender, OrganizationDirectory
 from app.services.organization.removal import OrganizationRemoval
 from app.services.projects.apps import AppService
+from app.services.projects.branches import BranchesService
 from app.services.projects.context_prompt import ProjectContext
 from app.services.projects.directory import ProjectDirectory
 from app.services.projects.organization_import import ImportGateway
@@ -299,6 +300,10 @@ def get_back_merge(
     queue: JobQueue = Depends(get_queue), wiring: Wiring = Depends(get_wiring)
 ) -> BackMergeService:
     return wiring.back_merge(queue)
+
+
+def get_branches(wiring: Wiring = Depends(get_wiring)) -> BranchesService:
+    return wiring.branches()
 
 
 def get_release_notes(wiring: Wiring = Depends(get_wiring)) -> ReleaseNotesService:

@@ -562,6 +562,7 @@ class SourceGitlab(SourceHost):
             updated_at=rest.parse_utc(r["updated_at"]),
             merged_at=rest.parse_utc(r.get("merged_at")),
             source="gitlab",
+            head_sha=r.get("sha"),
         )
 
     def pull_request_review(

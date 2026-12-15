@@ -192,6 +192,7 @@ SPEC: dict[str, dict[str, str]] = {
         "issue": WRITES,
         "protection": READS,
         "protect": WRITES,
+        "prune": WRITES,
     },
     "pull_requests": {
         "propose": READS,

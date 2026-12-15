@@ -787,6 +787,7 @@ class SourceGithub(SourceHost):
             updated_at=rest.parse_utc(r["updated_at"]),
             merged_at=rest.parse_utc(r.get("merged_at")),
             source="github",
+            head_sha=r["head"].get("sha"),
         )
 
     def pull_request_review(

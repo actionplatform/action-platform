@@ -134,6 +134,7 @@ class PullRequestRow:
     updated_at: datetime | None
     merged_at: datetime | None
     source: str
+    head_sha: str | None = None
 
 
 @dataclass

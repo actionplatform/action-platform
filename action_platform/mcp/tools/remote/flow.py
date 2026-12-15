@@ -10,7 +10,7 @@ from pydantic import Field
 from action_platform.core.operations import operation
 from action_platform.core.wiring import wired
 from action_platform.mcp import schemas
-from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
+from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.params import (
     Base,
     Body,
@@ -24,7 +24,15 @@ from action_platform.mcp.params import (
     ReleaseDryRun,
     Title,
 )
-from action_platform.mcp.tools.remote.common import AppId, SessionId, in_session
+from action_platform.mcp.tools.remote.common import (
+    AppId,
+    OrgId,
+    SessionId,
+    app_in_project,
+    in_session,
+    org_of,
+    organization_for,
+)
 from action_platform.mcp.tools.remote.pending import hide
 from action_platform.remote import releases as lookup
 from action_platform.remote.client import Remote
@@ -93,8 +101,60 @@ def register(mcp: Any, remote: Remote) -> None:
         annotations=READ_ONLY,
     )
     def app_branches(id: AppId) -> list[schemas.BranchRow]:
-        """Remote branches with their git-flow kind and any naming problem."""
-        return remote.branches(id)
+        """Remote branches, read from the code host, with their git-flow kind and any naming problem, the date of the last commit, the state of the branch's pull request (`pr_state`: open, merged, closed or none), whether the tip is that pull request's head (`tip_is_pr_head`) and the commits ahead of the default branch (`ahead`)."""
+        project, app = app_in_project(remote, id)
+
+        return remote.branches(project.id, app.id, org_of(project))
+
+    @tool(mcp, operation("branches", "prune"), annotations=DESTRUCTIVE)
+    def branches_prune(
+        id: Annotated[
+            str | None,
+            Field(
+                description="App id from apps_list; left out, every app of the organization"
+            ),
+        ] = None,
+        dry_run: Annotated[
+            bool,
+            Field(
+                description="true lists what would be deleted and why; false deletes it"
+            ),
+        ] = True,
+        include_closed: Annotated[
+            bool,
+            Field(
+                description="Also delete the branches of closed unmerged pull requests whose tip is the pull request head; they are listed first"
+            ),
+        ] = False,
+        older_than_days: Annotated[
+            int | None,
+            Field(
+                description="With include_closed, only closed branches whose last commit is at least this many days old"
+            ),
+        ] = None,
+        organization: OrgId = None,
+    ) -> schemas.Prune:
+        """Delete the branches a merged pull request left behind: the pull request is merged and the branch tip is its head (or only platform bump commits). Never the default branch, a protected one, one a host rule stops being deleted, or one with an open pull request. Defaults to a dry run that lists each branch with why; call again with dry_run=false to delete (needs app.flow; audited in each app's jobs). With `id` it prunes one app, without it every app of the organization the caller may flow on; an app whose host cannot be read answers its `error` and the others go on."""
+        if id is None:
+            return remote.prune_branches(
+                None,
+                None,
+                dry_run,
+                include_closed,
+                older_than_days,
+                organization_for(remote, organization),
+            )
+
+        project, app = app_in_project(remote, id)
+
+        return remote.prune_branches(
+            project.id,
+            app.id,
+            dry_run,
+            include_closed,
+            older_than_days,
+            org_of(project),
+        )
 
     @tool(mcp, operation("apps", "tags"), annotations=READ_ONLY)
     def app_tags(id: AppId) -> list[str]:

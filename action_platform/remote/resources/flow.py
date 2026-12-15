@@ -24,6 +24,7 @@ from action_platform.remote.schemas import (
     IssueCreated,
     JobQueued,
     MergePreview,
+    Prune,
     PullRequestOpened,
     PullRequestPage,
     PullRequestPlan,
@@ -48,8 +49,47 @@ class FlowAPI(JobsAPI):
             self._call("GET", f"projects/-/apps/{id}/commits", limit=limit),
         )
 
-    def branches(self, id: str) -> list[BranchRow]:
-        return _as(list[BranchRow], self._call("GET", f"projects/-/apps/{id}/branches"))
+    def branches(
+        self, project: str, app: str, organization: str | None = None
+    ) -> list[BranchRow]:
+        return _as(
+            list[BranchRow],
+            self._call(
+                "GET",
+                f"projects/{project}/apps/{app}/branch-status",
+                None,
+                organization,
+            ),
+        )
+
+    def prune_branches(
+        self,
+        project: str | None = None,
+        app: str | None = None,
+        dry_run: bool = True,
+        include_closed: bool = False,
+        older_than_days: int | None = None,
+        organization: str | None = None,
+    ) -> Prune:
+        path = (
+            f"projects/{project}/apps/{app}/branches/prune"
+            if project and app
+            else "branches/prune"
+        )
+
+        return _as(
+            Prune,
+            self._call(
+                "POST",
+                path,
+                {
+                    "dry_run": dry_run,
+                    "include_closed": include_closed,
+                    "older_than_days": older_than_days,
+                },
+                organization,
+            ),
+        )
 
     def tags(self, id: str) -> list[str]:
         return _as(list[str], self._call("GET", f"projects/-/apps/{id}/tags"))
