@@ -29,7 +29,7 @@ from app.modules.hub.schemas import (
     VersionView,
     Visibility,
 )
-from app.modules.hub.services import QualityRejected, Search, Upload
+from app.modules.hub.services import OfficialPlugins, QualityRejected, Search, Upload
 
 router = APIRouter(prefix="/api/v1/hub", tags=["hub"])
 
@@ -53,15 +53,13 @@ def search_items(
     scope: Visibility | None = None,
     target: str | None = None,
 ) -> Items:
-    """The items the caller reaches, matching `kind`, `scope`, the text `q` and a `target` the newest version declares."""
+    """The items the caller reaches, matching `kind`, `scope`, the text `q` and a `target` the newest version declares, then the official plugins as read-only items."""
     access = _access(caller, org, writes)
-    found = catalog.search(org.id, Search(kind, scope, q or None, target or None))
+    search = Search(kind, scope, q or None, target or None)
+    found = catalog.search(org.id, search)
+    items = [ItemView.of(row, latest) for row, latest in found if access.readable(row)]
 
-    return Items(
-        items=[
-            ItemView.of(row, latest) for row, latest in found if access.readable(row)
-        ]
-    )
+    return Items(items=items + OfficialPlugins().search(search))
 
 
 @router.post("/items", status_code=201)
@@ -86,6 +84,11 @@ def get_item(
     writes: ProjectDirectoryDep,
     catalog: CatalogDep,
 ) -> ItemDetail:
+    official = OfficialPlugins().item(item_id)
+
+    if official is not None:
+        return ItemDetail(**official.model_dump())
+
     item = _access(caller, org, writes).visible(catalog.item(org.id, item_id))
     versions = catalog.history(item)
     latest = next((v for v in versions if v.yanked_at is None), None)
