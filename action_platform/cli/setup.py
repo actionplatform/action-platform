@@ -39,6 +39,7 @@ from action_platform.cli.commands import (
     notes as notes_cmd,
     pipelines as pipelines_cmd,
     plugin as plugin_cmd,
+    plugins as plugins_cmd,
     pr as pr_cmd,
     projects as projects_cmd,
     protection as protection_cmd,
@@ -86,6 +87,7 @@ ORDER = [
     "access",
     "hub",
     "plugin",
+    "plugins",
     "mcp",
 ]
 
@@ -189,6 +191,7 @@ app.add_typer(pipelines_cmd.app, name="pipelines", rich_help_panel=HOST)
 app.add_typer(host_cmd.app, name="host", rich_help_panel=HOST)
 
 app.add_typer(access_cmd.app, name="access", rich_help_panel=ORGANIZATION)
+app.add_typer(plugins_cmd.app, name="plugins", rich_help_panel=ORGANIZATION)
 
 app.add_typer(hub_cmd.app, name="hub", rich_help_panel=EXTEND)
 app.add_typer(plugin_cmd.app, name="plugin", rich_help_panel=EXTEND)

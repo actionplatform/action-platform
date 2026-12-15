@@ -263,6 +263,7 @@ Resource tools by server. `tests/mcp/test_catalog.py` checks that every `<resour
 | `projects` |  | `projects_hooks`, `projects_init`, `projects_push`, `projects_install`, `projects_get` | `projects_preview`, `projects_plan`, `projects_delete`, `projects_list`, `projects_prompt`, `projects_create`, `projects_assign` |
 | `teams` |  |  | `teams_list`, `teams_create`, `teams_members_add`, `teams_members_update`, `teams_members_remove` |
 | `members` |  |  | `members_list`, `members_role`, `members_remove`, `members_invitations_list`, `members_invitations_create`, `members_invitations_delete` |
+| `plugins` |  |  | `plugins_options_update` |
 | `apps` | `apps_diagnose`, `apps_cloud` |  | `apps_adopt`, `apps_suggest`, `apps_list`, `apps_add`, `apps_remove`, `apps_move`, `apps_sync`, `apps_get`, `apps_prompt`, `apps_init`, `apps_apply`, `apps_change`, `apps_manifest`, `apps_configure`, `apps_context`, `apps_commits`, `apps_tags` |
 | `branches` | `branches_start`, `branches_audit`, `branches_push` | `branches_rules` | `branches_commit`, `branches_prompt`, `branches_list`, `branches_checkout`, `branches_sync`, `branches_issue`, `branches_protection`, `branches_protect` |
 | `pull_requests` | `pull_requests_propose`, `pull_requests_open` |  | `pull_requests_fix`, `pull_requests_status`, `pull_requests_merge` |
@@ -293,6 +294,10 @@ The local server (`action-platform mcp`) has its own `feedback_send`, with the s
 ### Agent sessions
 
 `agent_sessions_create` (`app`, `provider`, `title`, `model`, `issue`, `branch`) registers the agent's own run on an app as the token's person and answers its id; `agent_sessions_update` moves it between `running` and `waiting` or changes its title, issue or branch; `agent_sessions_close` (`status` done, cancelled or failed, `summary`) ends it. `agent_sessions_list` (`status`, `actor`) and `agent_sessions_get` read them; read the open ones before starting work so two agents do not take the same issue. `branches_start`, `branches_commit`, `branches_push`, `branches_issue`, `pull_requests_open` and `pull_requests_merge` take `session_id`: the call joins that session's timeline, which `agent_sessions_events` reads; `agent_sessions_record` (`kind` ci_run, test_result or note) adds what the agent saw itself. `events_poll` (`after`, `wait` at most 10 seconds, `kind` default `session`, empty for every kind) reads the organization's event stream once and answers the events with `last_id`, the `after` of the next call; a tool cannot hold the stream open, `action-platform events follow` does. See [Agent sessions](concept_agent_sessions.md).
+
+### Plugin options
+
+`plugins_options_update` (`plugin`, `options`) sets plain options of one of the organization's plugins, as Configure on its Connect card does, for example `registry_username` of `dokploy`: the keys named change, the others keep what they hold, and the plugin's connection is checked again. A secret option, such as `registry_password` or an API key, is refused before anything is sent, with where the user enters it (the web app, Plugins, Configure): no tool takes a secret value and none returns one; an answer lists the plain values and the names of the secrets kept. It needs `org.manage`. The CLI is `action-platform plugins options update <plugin> KEY=VALUE... --yes`.
 
 ### Secrets
 
@@ -329,7 +334,7 @@ The remote server decides every call as the account's role, narrowed by the toke
 | `app.sync` | `apps_sync`, `security_scan` |
 | `hub.publish` | `hub_publish` |
 | `hub.read` | `hub_install`, `hub_search` |
-| `org.manage` | `access_audit`, `access_grant`, `access_offboard`, `access_revoke`, `access_sync`, `access_who`, `add_ci_host`, `members_invitations_create`, `members_invitations_delete`, `members_invitations_list`, `members_remove`, `members_role`, `organizations_candidates`, `organizations_import`, `organizations_preview`, `secrets_connections`, `secrets_policy_get`, `secrets_policy_update`, `security_branches`, `security_configure`, `security_defaults`, `security_settings`, `security_standardize`, `teams_create`, `test_connection` |
+| `org.manage` | `access_audit`, `access_grant`, `access_offboard`, `access_revoke`, `access_sync`, `access_who`, `add_ci_host`, `members_invitations_create`, `members_invitations_delete`, `members_invitations_list`, `members_remove`, `members_role`, `organizations_candidates`, `organizations_import`, `organizations_preview`, `plugins_options_update`, `secrets_connections`, `secrets_policy_get`, `secrets_policy_update`, `security_branches`, `security_configure`, `security_defaults`, `security_settings`, `security_standardize`, `teams_create`, `test_connection` |
 | `project.manage` | `apps_add`, `apps_adopt`, `apps_archive`, `apps_init`, `apps_move`, `apps_remove`, `apps_suggest`, `projects_archive`, `projects_assign`, `projects_create`, `projects_delete`, `projects_plan`, `projects_preview`, `scopes_create`, `scopes_delete`, `scopes_update`, `set_app_host` |
 | `secrets.audit` | `services_secrets_log` |
 | `secrets.delete` | `services_secrets_delete` |

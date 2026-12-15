@@ -45,6 +45,9 @@ EXTRA: dict[str, tuple[tuple[str, str], ...]] = {
     "teams_members_add": (("teams_list", "read the team's members back"),),
     "teams_members_update": (("teams_list", "read the team's members back"),),
     "teams_members_remove": (("teams_list", "read the team's members back"),),
+    "plugins_options_update": (
+        ("releases_readiness", "check that a release can reach a scope with it"),
+    ),
     "set_app_ci": (
         ("pipelines_link", "read the CI link back"),
         ("pipelines_runs", "read the runs it imports"),

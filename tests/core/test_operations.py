@@ -363,3 +363,12 @@ def test_a_preview_that_only_reads_is_a_read():
     assert not operation("projects", "preview").mutating
     assert not operation("organizations", "preview").mutating
     assert not operation("pull_requests", "propose").mutating
+
+
+def test_a_plugin_option_is_a_nested_resource_of_plugins():
+    update = operation("options", "update", "plugins")
+
+    assert update.command == "plugins options update"
+    assert update.tool == "plugins_options_update"
+    assert update.mutating
+    assert update.legacy_mcp == ()

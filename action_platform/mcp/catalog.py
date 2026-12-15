@@ -21,8 +21,15 @@ DOMAINS: dict[str, tuple[str, tuple[str, ...]]] = {
         ("organizations", "templates", "context", "feedback"),
     ),
     "organization": (
-        "Projects, teams, members and invitations.",
-        ("projects", "teams", "teams_members", "members", "members_invitations"),
+        "Projects, teams, members, invitations and the plugin options of the organization.",
+        (
+            "projects",
+            "teams",
+            "teams_members",
+            "members",
+            "members_invitations",
+            "plugins_options",
+        ),
     ),
     "apps": (
         "Apps: add, configure, clouds, services, health and code hosts.",

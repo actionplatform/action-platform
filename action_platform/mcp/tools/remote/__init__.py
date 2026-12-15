@@ -30,6 +30,7 @@ from action_platform.mcp.tools.remote import (
     next_actions,
     notes,
     observe,
+    plugins,
     protection,
     release_notes,
     secrets,
@@ -63,6 +64,7 @@ MODULES = (
     github,
     hub,
     secrets,
+    plugins,
     feedback,
     next_actions,
 )
