@@ -1,5 +1,25 @@
 # Changelog
 
+## v0.94.0 — 2026-12-15
+
+### Features
+- **mcp:** next_actions reads where an app stands in the flow and suggests the next tools (#1836) (#2166)
+- **mcp:** serve the concept docs as mcp://docs resources (#1841) (#2168)
+- **mcp:** next_steps in tool answers and refusals that name the missing permission (#1837) (#2163)
+- **deploy:** per-stack deploy lock (#2161) (#2162)
+- **hub:** list the plugins-index plugins as read-only hub items (#1871) (#2160)
+
+### Bug Fixes
+- **deploy:** read the stack lock key from the shipped release (#2164) (#2165)
+- **templates:** ship the official templates and plugins index with the package (#1993) (#2158)
+- **deploy:** accept a component release by its version (#1913) (#2157)
+
+### Refactoring
+- **mcp:** one convention for the tools both servers serve (#1842) (#2159)
+
+### Tests
+- **mcp:** evals of tool selection with golden prompts (#1840) (#2167)
+
 ## v0.93.0 — 2026-12-14
 
 ### Features
