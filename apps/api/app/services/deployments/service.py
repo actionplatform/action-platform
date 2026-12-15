@@ -150,11 +150,9 @@ class DeploymentsService:
 
         try:
             with self._shipping(id, body.version) as tool:
-                targets = tool.deployer.targets(body.target, stage or None)
+                return tool.deployer.lock_keys(body.target, stage or None)
         except ActionPlatformError:
             return []
-
-        return [key for t in targets if (key := t.lock_key(stage))]
 
     def plans(
         self, id: str, body: DeployRequest

@@ -262,7 +262,10 @@ class StackLockTest(ParallelCase):
         return handlers
 
     def test_a_target_names_no_stack_by_default(self):
+        from pathlib import Path
+
         from action_platform.abc.deploy_target import DeployTarget
+        from action_platform.core.context import Context
 
         class Plain(DeployTarget):
             name = "plain"
@@ -273,28 +276,54 @@ class StackLockTest(ParallelCase):
             def deploy(self, ctx):
                 return None
 
-        self.assertIsNone(Plain().lock_key("test"))
+        self.assertIsNone(Plain().lock_key(Context(repo_root=Path("."), stage="test")))
 
     def test_the_service_keys_are_the_stacks_its_targets_name(self):
-        from contextlib import nullcontext
+        import tempfile
+        from contextlib import contextmanager
+        from pathlib import Path
 
         from action_platform.core.exception import DeployError
+        from action_platform.core.release.deploy import Deployer
         from app.schemas import DeployRequest
         from app.services.deployments.service import DeploymentsService
 
+        shipped = tempfile.TemporaryDirectory()
+        self.addCleanup(shipped.cleanup)
+        view = mock.Mock()
+        view.materialize.return_value = Path(shipped.name)
+        state = {"open": False}
+        seen = []
+
+        def named_key(ctx):
+            seen.append((state["open"], ctx.stage, ctx.files, Path(ctx.repo_root)))
+
+            return "shared-stack"
+
         named, plain = mock.Mock(), mock.Mock()
-        named.lock_key.return_value = "shared-stack"
+        named.lock_key.side_effect = named_key
         plain.lock_key.return_value = None
-        tool = mock.Mock()
-        tool.deployer.targets.return_value = [named, plain]
+        deployer = Deployer(mock.Mock(), Path(shipped.name), files=view)
+        deployer.targets = mock.Mock(return_value=[named, plain])
+        tool = mock.Mock(deployer=deployer)
+
+        @contextmanager
+        def shipping(id, version):
+            state["open"] = True
+
+            try:
+                yield tool
+            finally:
+                state["open"] = False
+
         service = DeploymentsService(mock.Mock())
-        service._shipping = mock.Mock(return_value=nullcontext(tool))
+        service._shipping = shipping
         body = DeployRequest(stage="test", dry_run=False)
 
         self.assertEqual(service.lock_keys("r1", body), ["shared-stack"])
-        named.lock_key.assert_called_once_with("test")
+        self.assertEqual(seen, [(True, "test", view, Path(shipped.name))])
 
-        tool.deployer.targets.side_effect = DeployError("no target")
+        deployer.targets.side_effect = DeployError("no target")
 
         self.assertEqual(service.lock_keys("r1", body), [])
 
