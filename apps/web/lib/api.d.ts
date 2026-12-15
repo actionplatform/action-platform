@@ -8399,6 +8399,7 @@ export interface components {
             url: string;
             configured: boolean;
             kind: string;
+            shared: boolean;
         };
         WebhookReceived: {
             event: string;
@@ -8409,6 +8410,8 @@ export interface components {
             url: string;
             secret: string;
             kind: string;
+            shared_with: number;
+            previous_valid_until?: string | null;
         };
         Who: {
             person?: components["schemas"]["PersonOut"] | null;

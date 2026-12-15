@@ -188,12 +188,15 @@ class WebhookInfo(BaseModel):
     url: str
     configured: bool
     kind: str
+    shared: bool = False
 
 
 class WebhookSecret(BaseModel):
     url: str
     secret: str
     kind: str
+    shared_with: int = 0
+    previous_valid_until: UtcDateTime | None = None
 
 
 class WebhookReceived(BaseModel):
