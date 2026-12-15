@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.95.0 — 2026-12-15
+
+### Features
+- **plugins:** set a plugin's plain options, never a secret (#1926) (#2169)
+
 ## v0.94.0 — 2026-12-15
 
 ### Features
