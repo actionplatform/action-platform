@@ -14,10 +14,10 @@ from rich.table import Table
 from action_platform.cli.apply import DRY_RUN, YES, confirmed
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.flow.local.repository import Repository
+from action_platform.core.repository_identity import repository_key
 from action_platform.mcp.tools.remote.common import app_in_project, org_of
 from action_platform.remote.catalog import listing
 from action_platform.remote.client import Remote
-from action_platform.remote.link import repo_key
 from action_platform.remote.schemas import ArchivedFilter
 
 app = typer.Typer(
@@ -35,10 +35,10 @@ REACTIVATE = typer.Option(
 
 def _current(remote: Remote) -> str:
     repo = Repository(Path.cwd())
-    key = repo_key(repo.remote_url() if repo.exists() else "")
+    key = repository_key(repo.remote_url() if repo.exists() else "")
 
     for row in remote.apps():
-        if key and repo_key(row.url) == key:
+        if key and repository_key(row.url) == key:
             return row.id
 
     raise ActionPlatformError(
