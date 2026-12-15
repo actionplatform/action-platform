@@ -37,4 +37,3 @@ class Kind(StrEnum):
     MOVE = "move"
     RELEASE_NOTES = "release_notes"
     BRANCHES_PRUNE = "branches_prune"
-    PLUGIN_EVENT = "plugin_event"

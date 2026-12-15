@@ -86,7 +86,6 @@ from app.services.integrations.hosts.directory import IntegrationsDirectory
 from app.services.integrations.plugins import (
     ConnectionChecks,
     ConnectionSweep,
-    deliver,
 )
 from app.services.jobs.context import JobContext
 from app.services.jobs.kinds import Kind
@@ -251,9 +250,6 @@ class JobHandlers:
         ).run(organization, payload["plugin"])
 
         return {"plugin": found["plugin"], "status": found["status"]}
-
-    def plugin_event(self, payload: dict[str, Any]) -> Any:
-        return deliver(self.database, self.sealer, payload)
 
     def connection_sweep(self, payload: dict[str, Any]) -> Any:
         return ConnectionSweep(self.database, JobQueue(self.database)).run()
@@ -1800,7 +1796,6 @@ register(Kind.AI_FIX, lambda s: JobHandlers.of(s).ai_fix)
 register(Kind.BACK_MERGE, lambda s: JobHandlers.of(s).back_merge)
 register(Kind.CONNECTION_CHECK, lambda s: JobHandlers.of(s).connection_check)
 register(Kind.CONNECTION_SWEEP, lambda s: JobHandlers.of(s).connection_sweep)
-register(Kind.PLUGIN_EVENT, lambda s: JobHandlers.of(s).plugin_event)
 register(Kind.AI_TASK, lambda s: JobHandlers.of(s).ai_task)
 register(Kind.CHANGE_RUN, lambda s: JobHandlers.of(s).change_run)
 register_governance_jobs()
