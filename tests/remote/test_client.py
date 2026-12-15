@@ -818,6 +818,8 @@ class RemoteClientTest(TempCase):
             lambda: remote.members(organization="acme"),
             lambda: remote.create_project("Shop", "", organization="acme"),
             lambda: remote.create_team("Core", "", organization="acme"),
+            lambda: remote.update_team("t1", "Core", "", organization="acme"),
+            lambda: remote.delete_team("t1", organization="acme"),
             lambda: remote.add_team_member("t1", "u1", "viewer", organization="acme"),
             lambda: remote.set_team_member_role(
                 "t1", "u1", "viewer", organization="acme"

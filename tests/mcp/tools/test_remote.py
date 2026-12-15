@@ -132,6 +132,7 @@ SHAPES: dict[str, Any] = {
     "commit": {"sha": "abc", "branch": "feature/1", "pushed": True},
     "create_project": CREATED,
     "create_team": CREATED,
+    "update_team": CREATED,
     "add_team_member": {"ok": True},
     "set_team_member_role": {"ok": True},
     "assign_project_team": {"ok": True},
@@ -262,6 +263,7 @@ SHAPES.update(
 NOTHING = {
     "remove_member",
     "remove_team_member",
+    "delete_team",
     "cancel_invitation",
     "leave_organization",
 }
@@ -274,6 +276,7 @@ class FakeRemote:
         self.calls: list[tuple[str, tuple, dict]] = []
         self.apps_rows: list[dict] = []
         self.projects_rows: list[dict] = []
+        self.team_rows: list[dict] = []
         self.readiness_rows: list[dict] = []
         self.pipelines_empty = False
         self.deployments_rows: list[dict] = []
@@ -325,6 +328,9 @@ class FakeRemote:
 
         if name == "projects" and self.projects_rows:
             return self.projects_rows
+
+        if name == "teams" and self.team_rows:
+            return self.team_rows
 
         if name == "readiness" and self.readiness_rows:
             return self.readiness_rows
@@ -1236,6 +1242,11 @@ class RemoteToolsTest(TempCase):
                 ("create_team", ("Core", "d"), {"organization": "acme"}),
             ),
             (
+                "teams_delete",
+                {"team_id": "t1", "organization": "acme"},
+                ("delete_team", ("t1",), {"organization": "acme"}),
+            ),
+            (
                 "add_team_member",
                 {"team_id": "t1", "user_id": "u1"},
                 ("add_team_member", ("t1", "u1", "developer"), {"organization": None}),
@@ -1317,6 +1328,28 @@ class RemoteToolsTest(TempCase):
         sent = self.call("invite_member", {"email": "b@x.io", "role": "member"})
 
         self.assertEqual(sent["link"], "https://p.example/invite/i1")
+
+    def test_update_team_keeps_what_is_left_out(self):
+        self.fake.team_rows = [
+            {"id": "t1", "name": "Core", "slug": "core", "description": "Old"}
+        ]
+
+        self.call("teams_update", {"team_id": "t1", "name": "Platform"})
+        self.call("teams_update", {"team_id": "t1", "description": "New"})
+
+        self.assertEqual(
+            [c for c in self.fake.calls if c[0] == "update_team"],
+            [
+                ("update_team", ("t1", "Platform", "Old"), {"organization": None}),
+                ("update_team", ("t1", "Core", "New"), {"organization": None}),
+            ],
+        )
+
+    def test_update_team_names_a_team_it_does_not_find(self):
+        with self.assertRaises(Exception) as caught:
+            self.call("teams_update", {"team_id": "nope", "name": "X"})
+
+        self.assertIn("teams_list", str(caught.exception))
 
     def test_a_team_role_is_not_an_organization_role(self):
         for tool, args in (
@@ -1861,6 +1894,8 @@ CONCERNS = {
         "projects_create",
         "create_team",
         "teams_create",
+        "teams_update",
+        "teams_delete",
         "add_team_member",
         "teams_add",
         "teams_members_add",

@@ -149,6 +149,8 @@ SPEC: dict[str, dict[str, str]] = {
     "teams": {
         "list": READS,
         "create": WRITES,
+        "update": WRITES,
+        "delete": WRITES,
     },
     "members": {
         "list": READS,

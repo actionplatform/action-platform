@@ -42,6 +42,8 @@ EXTRA: dict[str, tuple[tuple[str, str], ...]] = {
     "feedback_send": (
         ("mcp_doctor", "check the server and the platform when the failure repeats"),
     ),
+    "teams_update": (("teams_list", "read the team back"),),
+    "teams_delete": (("teams_list", "confirm the team is gone"),),
     "teams_members_add": (("teams_list", "read the team's members back"),),
     "teams_members_update": (("teams_list", "read the team's members back"),),
     "teams_members_remove": (("teams_list", "read the team's members back"),),

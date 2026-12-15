@@ -5,7 +5,7 @@ from typing import Any, Protocol
 from zoneinfo import available_timezones
 
 from action_platform.core.access import ADMIN_ROLES, ORG_ROLES, TEAM_ROLES
-from app.core.db.models import Invitation, Organization, User
+from app.core.db.models import Invitation, Organization, Team, User
 from app.core.errors import Conflict, Invalid, NotFound
 from app.core.shared import people
 from app.repositories.organization import OrganizationRepository
@@ -233,9 +233,42 @@ class OrganizationDirectory(OrganizationRepository):
             role=role,
         )
 
+    def change_team(
+        self,
+        organization_id: str,
+        team_id: str,
+        name: str,
+        description: str,
+        actor_id: str,
+    ) -> Team:
+        before = self.team(organization_id, team_id)
+        was = before.name if before is not None else team_id
+        team = self.update_team(organization_id, team_id, name, description)
+        self.audit.record(
+            organization_id,
+            AuditKind.TEAM_UPDATED,
+            actor_id,
+            team.name,
+            team={"id": team.id, "name": team.name},
+            before=was,
+            after=team.name,
+        )
+
+        return team
+
     def drop_team(self, organization_id: str, team_id: str, actor_id: str) -> None:
         team = self.team(organization_id, team_id)
         name = team.name if team is not None else team_id
+
+        if team is not None:
+            owned = [p.name for p in self.team_projects_of(team.id)]
+
+            if owned:
+                raise Conflict(
+                    f"team {name} still owns projects: {', '.join(owned)}; "
+                    "assign them to another team first"
+                )
+
         self.delete_team(organization_id, team_id)
         self.audit.record(
             organization_id,

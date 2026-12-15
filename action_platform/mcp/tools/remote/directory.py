@@ -7,6 +7,7 @@ from typing import Annotated, Any, Literal
 from pydantic import Field
 
 from action_platform import __version__
+from action_platform.core.exception import ActionPlatformError
 from action_platform.core.operations import operation
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
@@ -140,6 +141,55 @@ def register(mcp: Any, remote: Remote) -> None:
     ) -> schemas.Created:
         """Create a team in the organization (needs org.manage and an admin-scoped token)."""
         return remote.create_team(name, description, organization=organization)
+
+    @tool(
+        mcp,
+        operation("teams", "update"),
+        annotations=REACHES_OUT,
+    )
+    def update_team(
+        team_id: Annotated[str, Field(description="Team id from teams_list")],
+        name: Annotated[
+            str | None, Field(description="New team name; omit to keep it")
+        ] = None,
+        description: Annotated[
+            str | None, Field(description="New description; omit to keep it")
+        ] = None,
+        organization: OrgId = None,
+    ) -> schemas.Created:
+        """Rename a team or change its description (needs org.manage and an admin-scoped token); an argument left out stays as it is. The change shows in the organization's audit trail."""
+        current = next(
+            (
+                row
+                for row in remote.teams(organization=organization)
+                if row.id == team_id
+            ),
+            None,
+        )
+
+        if current is None:
+            raise ActionPlatformError(f"no team {team_id!r}: teams_list shows them")
+
+        return remote.update_team(
+            team_id,
+            current.name if name is None else name,
+            (current.description or "") if description is None else description,
+            organization=organization,
+        )
+
+    @tool(
+        mcp,
+        operation("teams", "delete"),
+        annotations=DESTRUCTIVE,
+    )
+    def delete_team(
+        team_id: Annotated[str, Field(description="Team id from teams_list")],
+        organization: OrgId = None,
+    ) -> schemas.Ok:
+        """Delete a team (needs org.manage and an admin-scoped token). Refused while the team still owns projects: the refusal names them, and projects_assign moves each to another team first. Its members stay in the organization. Ask first; the change shows in the organization's audit trail."""
+        remote.delete_team(team_id, organization=organization)
+
+        return schemas.Ok()
 
     @tool(
         mcp,
