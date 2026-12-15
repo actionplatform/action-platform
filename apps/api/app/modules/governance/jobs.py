@@ -13,11 +13,9 @@ from app.modules.governance.services.approvals import (
     ApprovalSweep,
     ChangeRunner,
     approved_run,
-    published,
 )
 from app.repositories.configuration.config_store import ConfigStore
 from app.repositories.workspace.registry import Registry
-from app.services.integrations.plugins import PluginEvents
 from app.services.jobs.queue import JobQueue
 from app.services.jobs.registry import JobServices, register
 from app.shared.db import Database
@@ -44,14 +42,6 @@ class GovernanceJobs:
         )
 
     def approval_notify(self, payload: dict[str, Any]) -> Any:
-        found = published(self.database, str(payload["event_id"]))
-        queued = (
-            PluginEvents(self.database, JobQueue(self.database), self.sealer).emit(
-                *found
-            )
-            if found is not None
-            else 0
-        )
         mailer = getattr(self.invites, "mailer", None)
         mail = (
             ApprovalMail(self.database, mailer, settings.api.public_url)
@@ -61,7 +51,7 @@ class GovernanceJobs:
 
         sent = mail.send(str(payload["request_id"]), str(payload["event_id"]))
 
-        return {**sent, "plugins": queued}
+        return sent
 
     def approval_run(self, payload: dict[str, Any]) -> Any:
         """The change an approved request holds, run once while what it replaces is still what was shown."""

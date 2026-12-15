@@ -13,7 +13,6 @@ from app.modules.governance.services.approvals.notices import (
     ApprovalMail,
     ApprovalNotices,
     ApprovalSweep,
-    published,
 )
 from app.modules.governance.services.approvals.policies import Effective, PolicyService
 from app.modules.governance.services.approvals.requests import (
@@ -66,6 +65,5 @@ __all__ = [
     "eligible",
     "expires_hours",
     "may_decide",
-    "published",
     "resolve",
 ]

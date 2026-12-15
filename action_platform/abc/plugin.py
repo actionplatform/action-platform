@@ -9,7 +9,7 @@ its image bundles.
 
 import logging
 from abc import ABC
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Optional
@@ -144,10 +144,3 @@ class Plugin(ABC):
 
     def after_pull_request(self, ref: "PRRef") -> None:
         """Called once a pull request was opened."""
-
-    def routes(self, event: Mapping[str, Any], options: "Options") -> list[str]:
-        """Where the plugin sends `event` (an approval event's envelope, `kind` among `approval.requested`, `approval.decided`, `approval.expiring`, `approval.cancelled`, `approval.executed`) under the organization's `options`: one name per destination (`slack`, `webhook`). The hosted platform queues one delivery for each and none when the list is empty. No I/O here."""
-        return []
-
-    def deliver(self, event: Mapping[str, Any], route: str, options: "Options") -> None:
-        """Send `event` to `route`, on the worker. Raise `ActionPlatformError` when a retry cannot help (a refused URL, a 4xx); any other exception is retried with backoff."""
