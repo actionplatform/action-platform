@@ -406,7 +406,13 @@ class PlainRepositoryTest(TempCase):
 
 class OfficialIndexTest(TempCase):
     def test_a_checkout_without_index_names_the_source_ref_and_url(self):
-        config = TemplatesConfig.from_env({"ACTION_PLATFORM_TEMPLATES_REF": "v1"})
+        config = TemplatesConfig.from_env(
+            {
+                "ACTION_PLATFORM_TEMPLATES_REF": "v1",
+                "ACTION_PLATFORM_TEMPLATES_REPO": "https://github.com/actionplatform/templates.git",
+                "ACTION_PLATFORM_TEMPLATES_INDEX": "https://raw.githubusercontent.com/actionplatform/templates/v1/index.json",
+            }
+        )
 
         with (
             mock.patch.object(

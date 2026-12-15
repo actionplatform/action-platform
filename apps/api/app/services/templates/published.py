@@ -1,4 +1,4 @@
-"""Catalogs their repositories publish — the templates matrix and the plugins index — as `index.json` fetched raw and revalidated with its ETag."""
+"""Catalogs their repositories publish — the templates matrix and the plugins index — as `index.json` fetched raw and revalidated with its ETag, or the copies shipped with the package when no URL is set."""
 
 import json
 import logging
@@ -9,6 +9,7 @@ import urllib.request
 from collections.abc import Callable
 from typing import Any
 
+from action_platform.runtime import bundled
 from action_platform.runtime.settings import settings
 
 log = logging.getLogger("action_platform.catalog")
@@ -17,10 +18,14 @@ TIMEOUT = 5
 
 class TemplatesIndex:
     def __init__(
-        self, url: str | Callable[[], str] = "", ttl: int | None = None
+        self,
+        url: str | Callable[[], str] = "",
+        ttl: int | None = None,
+        shipped: Callable[[], dict[str, Any] | None] | None = None,
     ) -> None:
         self._url = url
         self._ttl = ttl
+        self.shipped = shipped
         self.lock = threading.Lock()
         self.cached: dict[str, Any] | None = None
         self.etag = ""
@@ -49,9 +54,15 @@ class TemplatesIndex:
         if path.startswith("http://") or path.startswith("https://"):
             return path
 
+        if not self.raw_base:
+            return None
+
         return f"{self.raw_base}/{path.lstrip('/')}"
 
     def get(self) -> dict[str, Any] | None:
+        if not self.url:
+            return self.shipped() if self.shipped else None
+
         with self.lock:
             fresh = (
                 self.cached is not None
@@ -84,5 +95,11 @@ class TemplatesIndex:
             return self.cached
 
 
-index = TemplatesIndex()
-plugins_index = TemplatesIndex(lambda: settings.templates.plugins_index_url)
+def shipped_templates() -> dict[str, Any] | None:
+    return bundled.templates_index() if not settings.templates.repo else None
+
+
+index = TemplatesIndex(shipped=shipped_templates)
+plugins_index = TemplatesIndex(
+    lambda: settings.templates.plugins_index_url, shipped=bundled.plugins_index
+)

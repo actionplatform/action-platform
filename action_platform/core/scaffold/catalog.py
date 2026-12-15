@@ -347,6 +347,12 @@ def missing_official_index(store: LocalTemplateStore, index: Path) -> str:
             "repository; point it at a checkout of actionplatform/templates or unset it"
         )
 
+    if not config.repo:
+        return (
+            f"index.json not found at {index}: the templates shipped with action-platform are "
+            "missing; reinstall the package or set ACTION_PLATFORM_TEMPLATES"
+        )
+
     return (
         f"index.json not found in {config.repo} at ref {config.ref!r} (tried {config.index_url}, "
         f"checked out at {index.parent}): set ACTION_PLATFORM_TEMPLATES_REF to a branch or tag that "

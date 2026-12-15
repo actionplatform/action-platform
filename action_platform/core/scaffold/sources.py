@@ -19,6 +19,7 @@ from action_platform.core.flow.local.git import (
     git_env,
 )
 from action_platform.core.process import resolve
+from action_platform.runtime import bundled
 from action_platform.runtime.logging import logger
 from action_platform.runtime.options import CACHE, TemplatesConfig
 
@@ -135,7 +136,7 @@ class LocalTemplateStore(TemplateStore):
         return cache
 
     def official(self, update: bool = False) -> Path:
-        """The official templates repository: ACTION_PLATFORM_TEMPLATES when set, else a cached clone of ACTION_PLATFORM_TEMPLATES_REPO."""
+        """The official templates: ACTION_PLATFORM_TEMPLATES when set, a cached clone of ACTION_PLATFORM_TEMPLATES_REPO when set, else the copy shipped with the package."""
         local = self.config.dir
 
         if local is not None:
@@ -149,6 +150,9 @@ class LocalTemplateStore(TemplateStore):
             return path
 
         cache = self.config.cache
+
+        if not self.config.repo:
+            return bundled.extract_templates(cache)
 
         if not cache.exists():
             logger.info("cloning %s", self.config.repo)

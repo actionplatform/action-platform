@@ -29,7 +29,7 @@ class SlicesFromEnvTest(unittest.TestCase):
             with self.subTest(slice_.__name__):
                 self.assertEqual(slice_.from_env({}), slice_())
 
-    def test_templates_index_follows_the_ref(self):
+    def test_templates_default_to_the_shipped_copies(self):
         config = TemplatesConfig.from_env(
             {
                 "ACTION_PLATFORM_TEMPLATES_REF": "v2",
@@ -39,10 +39,9 @@ class SlicesFromEnvTest(unittest.TestCase):
 
         self.assertEqual(config.ref, "v2")
         self.assertEqual(config.dir, "/srv/templates")
-        self.assertEqual(
-            config.index_url,
-            "https://raw.githubusercontent.com/actionplatform/templates/v2/index.json",
-        )
+        self.assertEqual(config.repo, "")
+        self.assertEqual(config.index_url, "")
+        self.assertEqual(config.plugins_index_url, "")
 
     def test_empty_templates_variables_mean_unset(self):
         config = TemplatesConfig.from_env(

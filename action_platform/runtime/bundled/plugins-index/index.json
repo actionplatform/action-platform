@@ -1,0 +1,139 @@
+{
+  "plugins": [
+    {
+      "name": "aws-amplify",
+      "description": "Deploy a static build to AWS Amplify Hosting: the overlay's amplify.yml built on the platform and published as a manual deployment, one branch per scope; the account connected by the aws-lambda connect stack, no keys; readiness checks before a deploy; rollback rebuilds the previous version from its tag",
+      "author": "actionplatform",
+      "verified": true,
+      "repo": "https://github.com/actionplatform/apx-aws",
+      "pypi": "apx-aws",
+      "latest": "1.0.0",
+      "min_core": "0.88",
+      "needs": [
+        "tool: aws (bundled as a Python package when not on PATH), and what amplify.yml's commands run (node, npm)",
+        "env: AWS_REGION; credentials from role_arn (the connected account's deploy role, OIDC, no keys) or the AWS CLI chain",
+        "net: *.amazonaws.com, *.amplifyapp.com"
+      ],
+      "tags": [
+        "cloud",
+        "aws",
+        "amplify"
+      ]
+    },
+    {
+      "name": "aws-lambda",
+      "description": "Deploy to AWS Lambda with SAM behind the Lambda Web Adapter \u2014 one overlay for every language, built by ap-build; credentials from the connected account's deploy role, no keys; readiness checks before a deploy; CloudFormation stacks and functions as tools",
+      "author": "actionplatform",
+      "verified": true,
+      "repo": "https://github.com/actionplatform/apx-aws",
+      "pypi": "apx-aws",
+      "latest": "1.0.0",
+      "min_core": "0.88",
+      "needs": [
+        "tool: aws, sam (bundled as Python packages when not on PATH)",
+        "env: AWS_REGION; credentials from role_arn (the connected account's deploy role, OIDC, no keys) or the AWS CLI chain (SSO, profile, instance role)",
+        "net: *.amazonaws.com"
+      ],
+      "tags": [
+        "cloud",
+        "aws",
+        "lambda"
+      ]
+    },
+    {
+      "name": "aws-ssm",
+      "description": "Secrets backend on AWS Systems Manager Parameter Store: secrets under /action-platform/* read and written with the connected account's role, OIDC, no keys; connection test and the CloudFormation connect stack",
+      "author": "actionplatform",
+      "verified": true,
+      "repo": "https://github.com/actionplatform/apx-aws",
+      "pypi": "apx-aws",
+      "latest": "1.0.0",
+      "min_core": "0.88",
+      "needs": [
+        "env: AWS_REGION; credentials from the connected account's role (OIDC, no keys)",
+        "net: *.amazonaws.com"
+      ],
+      "tags": [
+        "secrets",
+        "aws",
+        "ssm"
+      ]
+    },
+    {
+      "name": "dokploy",
+      "description": "Deploy to Dokploy: the CI publishes a Docker image on every release and the platform points the Dokploy application at that tag \u2014 one overlay for every language on the images-base build and runtime images; readiness checks (settings, image published, key accepted, application state); projects, applications and deployments as tools; who has access to the instance and to each project, through the platform's access tools",
+      "author": "actionplatform",
+      "verified": false,
+      "repo": "https://github.com/actionplatform/apx-dokploy",
+      "pypi": "apx-dokploy",
+      "latest": "0.9.1",
+      "min_core": "0.46",
+      "needs": [
+        "env: DOKPLOY_URL, DOKPLOY_API_KEY on a machine (the plugin's url and api_key options on the platform); AP_DOKPLOY_REGISTRY_USERNAME and AP_DOKPLOY_REGISTRY_PASSWORD for a private image",
+        "net: the Dokploy instance's url; the image registry (ghcr.io by default)"
+      ],
+      "tags": [
+        "access",
+        "cloud",
+        "docker",
+        "dokploy"
+      ]
+    },
+    {
+      "name": "example",
+      "description": "Template plugin: a tool, a command, a deploy target with readiness, an overlay, a release strategy, stricter git-flow",
+      "author": "actionplatform",
+      "verified": true,
+      "repo": "https://github.com/actionplatform/apx-example",
+      "pypi": "apx-example",
+      "latest": "0.3.1",
+      "min_core": "0.32",
+      "needs": [
+        "nothing outside this machine"
+      ],
+      "tags": [
+        "template"
+      ]
+    },
+    {
+      "name": "jenkins",
+      "description": "Jenkins: the CI runner for deploys and Run CI, access through Role-based Authorization Strategy, and read-only tools for jobs, builds and the queue",
+      "author": "actionplatform",
+      "verified": false,
+      "repo": "https://github.com/actionplatform/apx-jenkins",
+      "pypi": "apx-jenkins",
+      "latest": "0.2.3",
+      "min_core": "0.38",
+      "needs": [
+        "net: the host of the url option",
+        "env: AP_JENKINS_URL, AP_JENKINS_USER, AP_JENKINS_TOKEN (tools on a machine; the plugin's options are the fallback)",
+        "jenkins: the role-strategy plugin selected as the authorization strategy (access)"
+      ],
+      "tags": [
+        "access",
+        "ci",
+        "jenkins"
+      ]
+    },
+    {
+      "name": "sentry",
+      "description": "Manage who belongs to a Sentry organization and its teams through Connect Sentry, no pasted token; read a release's new issues and the errors after a deploy",
+      "author": "actionplatform",
+      "verified": false,
+      "repo": "https://github.com/actionplatform/apx-sentry",
+      "pypi": "apx-sentry",
+      "latest": "0.2.1",
+      "min_core": "0.33",
+      "needs": [
+        "env: AP_SENTRY_ORG, AP_SENTRY_TOKEN, AP_SENTRY_URL on a machine (the plugin's options on the platform)",
+        "net: sentry.io, or the self-hosted Sentry's url",
+        "connection: the organization's Sentry connection on a hosted platform (core 0.34)"
+      ],
+      "tags": [
+        "access",
+        "observability",
+        "sentry"
+      ]
+    }
+  ]
+}

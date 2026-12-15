@@ -1,0 +1,20 @@
+{
+  "name": "aws-amplify",
+  "description": "Deploy a static build to AWS Amplify Hosting: the overlay's amplify.yml built on the platform and published as a manual deployment, one branch per scope; the account connected by the aws-lambda connect stack, no keys; readiness checks before a deploy; rollback rebuilds the previous version from its tag",
+  "author": "actionplatform",
+  "verified": true,
+  "repo": "https://github.com/actionplatform/apx-aws",
+  "pypi": "apx-aws",
+  "latest": "1.0.0",
+  "min_core": "0.88",
+  "needs": [
+    "tool: aws (bundled as a Python package when not on PATH), and what amplify.yml's commands run (node, npm)",
+    "env: AWS_REGION; credentials from role_arn (the connected account's deploy role, OIDC, no keys) or the AWS CLI chain",
+    "net: *.amazonaws.com, *.amplifyapp.com"
+  ],
+  "tags": [
+    "cloud",
+    "aws",
+    "amplify"
+  ]
+}
