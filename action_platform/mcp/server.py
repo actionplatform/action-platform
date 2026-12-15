@@ -11,7 +11,7 @@ from mcp.server.mcpserver import MCPServer
 from action_platform import __version__
 from action_platform.bootstrap import bootstrap
 from action_platform.core.exception import ActionPlatformError
-from action_platform.mcp import annotations, catalog, prompts
+from action_platform.mcp import annotations, catalog, next_steps, prompts
 from action_platform.mcp.profiles import ProfiledRemote, ProfiledServer, Profiles, names
 from action_platform.mcp.tools import (
     admin as admin_tools,
@@ -152,6 +152,7 @@ def build(
         flow.register_rules(mcp)
         prompts.register_remote(mcp)
         catalog.register(mcp, client, target)
+        mcp.middleware.append(next_steps.middleware(mcp))
         mcp.middleware.append(_name_the_client(client))
         mcp.middleware.append(_check_the_version(client))
 
@@ -177,6 +178,7 @@ def build(
 
     registry.installed().register(mcp, None, annotations.tool)
     catalog.register(mcp)
+    mcp.middleware.append(next_steps.middleware(mcp))
 
     if toolsets:
         catalog.apply_toolsets(mcp, toolsets)

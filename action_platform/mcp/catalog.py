@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import re
 from collections.abc import Iterable
 from typing import Annotated, Any
 
@@ -12,7 +11,7 @@ from pydantic import Field
 from action_platform import __version__
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.operations import resource_of
-from action_platform.mcp import convention, glossary
+from action_platform.mcp import convention, glossary, guidance
 from action_platform.mcp.annotations import READ_ONLY, ToolError
 from action_platform.mcp.tools.remote.since import SINCE, outdated
 
@@ -216,7 +215,7 @@ def apply_toolsets(mcp: Any, names: list[str]) -> None:
             mcp.remove_tool(tool.name)
 
 
-NEEDS = re.compile(r"[Nn]eeds?\s+(?:the\s+)?([a-z]+\.[a-z]+)")
+NEEDS = guidance.NEEDS
 
 
 def permissions(tools: Iterable[Any]) -> dict[str, list[str]]:
