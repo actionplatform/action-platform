@@ -72,6 +72,20 @@ The web app's API client is generated from the API's OpenAPI schema. Ship `api` 
 
 `tests/` mirrors the package: `tests/core/flow/test_branching.py` and `test_pullrequest.py` cover `action_platform/core/flow/workflow.py` (`GitFlow`), `tests/core/flow/test_git.py` covers the policies in `git.py`, `apps/api/tests/services/test_releases.py` covers `apps/api/app/services/releases/`, `tests/repositories/` the data access, and so on — the API tests mirror its contexts. `apps/api/tests/test_write_permissions.py` fails when a POST, PUT, PATCH or DELETE rule of the gate names no permission, or an `/api/v1` write route checks none in its handler (`allowed`, `permitted`, `project_of(…, permission)` and the like, directly or through a function of its module); a route that checks elsewhere is listed there with the reason. Every module is a set of `unittest.TestCase` classes, one per behaviour group; pytest is only the runner. Shared builders live in `action_platform/testing/fixtures.py` (re-exported by `tests/support.py`) (`TempCase` with a temporary directory and an isolated environment, `git()`, `repo_with_origin()`, `platform_repo()`, `template_repo()`), `apps/api/tests/support.py` (`ApiCase`: a `TestClient` over a fresh API with a platform project reachable as `file://`) and `tests/mcp/support.py` (`McpCase`: a local server over a tiny templates index).
 
+## Tool-selection evals
+
+`tests/mcp/golden_tasks.json` holds the golden tasks of the MCP servers: what a user asks (`task`), the tools that answer it (`tools`, a call to any of them counts) and the catalog domain it belongs to (`domain`, one of `capabilities`' domains). `tests/mcp/test_capabilities.py` fails when a task names a tool that does not exist, is deprecated or sits in another domain, and `tests/mcp/test_evals.py` fails when a catalog domain has no task. Neither asks a model.
+
+To score a model against them, by hand and never in the test suite:
+
+```bash
+ANTHROPIC_API_KEY=... python -m tests.mcp.evals --model <model> [--server remote|local] [--domain deploy] [--min-accuracy 0.9]
+```
+
+The runner offers the model the current tools of the server (name, description, input schema; deprecated names left out), asks it for one tool call per task and passes a task when the first tool it calls is one of the task's `tools`. It prints the accuracy, the accuracy per domain and every failing task with what the model chose; it exits 1 below `--min-accuracy` and 2 when no model or key was given. A task none of whose tools the chosen server serves is skipped and named. `AP_EVAL_MODEL` stands in for `--model`.
+
+To add a task, append an object to `tests/mcp/golden_tasks.json`: `{"task": "what the user says, in their words", "tools": ["the_tool", "another_acceptable_one"], "domain": "git_flow"}`. Write the task the way a person asks, never with a tool name in it; list every tool that is a right first call; use the current names (`capabilities` lists them) and the domain `capabilities` puts the first tool in, or `orient` for the orientation tools. Run the two test files above, then the runner on the new task with `--domain`, before changing a tool description, a skill or the catalog: a drop in accuracy names the tasks it broke.
+
 ## Web tests
 
 `cd apps/web && npm test` runs Vitest (jsdom, Testing Library): `*.test.ts(x)` next to what they test — `lib/safe-path`, `lib/result` (`failed()` never shows an unexpected error's text), `lib/time`, the release version helpers, the run-alert summary, and the app wizard hook (`useAppWizard`: navigation, derived fields, clouds per template). `npm run check` runs lint, typecheck, tests and the build, as CI does.
