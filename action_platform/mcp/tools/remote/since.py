@@ -153,6 +153,7 @@ SINCE: dict[str, str] = {
     "branches_list": "0.74.0",
     "branches_protect": "0.74.0",
     "branches_protection": "0.74.0",
+    "branches_prune": "0.96.0",
     "branches_push": "0.74.0",
     "branches_start": "0.74.0",
     "branches_sync": "0.74.0",

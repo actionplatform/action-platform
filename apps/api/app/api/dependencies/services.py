@@ -41,6 +41,7 @@ from app.services.projects.organization_import.directory import ImportDirectory
 from app.services.projects.service import ProjectService
 from app.services.projects.view import ProjectView
 from app.services.protection import ProtectionService
+from app.services.projects.branches import BranchesService
 from app.services.releases import ReleaseNotesService, ReleasesService
 from app.services.scopes import ScopesService
 from app.services.wiring import Wiring
@@ -299,6 +300,10 @@ def get_back_merge(
     queue: JobQueue = Depends(get_queue), wiring: Wiring = Depends(get_wiring)
 ) -> BackMergeService:
     return wiring.back_merge(queue)
+
+
+def get_branches(wiring: Wiring = Depends(get_wiring)) -> BranchesService:
+    return wiring.branches()
 
 
 def get_release_notes(wiring: Wiring = Depends(get_wiring)) -> ReleaseNotesService:

@@ -46,6 +46,7 @@ BY_TOOL: dict[str, str] = {
     "apps_configure": "manifest",
     "branches_protection": "git-flow",
     "branches_protect": "git-flow",
+    "branches_prune": "git-flow",
 }
 
 

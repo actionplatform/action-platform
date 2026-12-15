@@ -171,6 +171,35 @@ class BranchRow(Open):
     protected: bool = False
     stable: bool = False
     problem: str | None = None
+    sha: str | None = None
+    ahead: int | None = None
+    pr_state: str | None = None
+    pr_number: int | None = None
+    tip_is_pr_head: bool | None = None
+    default: bool = False
+
+
+class PruneItem(Open):
+    branch: str
+    sha: str
+    pr_number: int | None = None
+    kind: str
+    reason: str
+
+
+class AppPrune(Open):
+    app_id: str
+    app: str
+    branches: list[PruneItem] = []
+    deleted: list[str] = []
+    failed: dict[str, str] = {}
+    error: str | None = None
+
+
+class Prune(Open):
+    dry_run: bool
+    total: int
+    apps: list[AppPrune] = []
 
 
 class ReleaseRow(Open):

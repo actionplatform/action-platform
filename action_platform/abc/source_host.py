@@ -292,6 +292,14 @@ class DeletesMergedHeads(Protocol):
 
 
 @runtime_checkable
+class DeletesBranches(Protocol):
+    """A host that deletes a branch of its repository."""
+
+    def delete_branch(self, branch: str) -> None:
+        """Delete `branch` on the host; one that is already gone is not an error."""
+
+
+@runtime_checkable
 class LandsPullRequests(Protocol):
     """A host that says what its branch rules ask of a merge and deletes the branch a merged pull request leaves; with `MergesPullRequests` it lands a release."""
 

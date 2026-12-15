@@ -105,6 +105,7 @@ COMMAND_ALIASES = {
     "branches_issue": issue_cmd.run,
     "branches_start": branch_cmd.run,
     "branches_push": push_cmd.run,
+    "branches_prune": branches_cmd.prune,
     "pull_requests_open": pr_cmd.run,
     "pull_requests_merge": merge_cmd.run,
 }

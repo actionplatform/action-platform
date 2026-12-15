@@ -19,6 +19,7 @@ from app.api.dependencies.services import (
     get_app_service,
     get_auth,
     get_back_merge,
+    get_branches,
     get_change_runs,
     get_ci,
     get_ci_activity,
@@ -86,6 +87,7 @@ from app.services.projects.organization_import import ImportGateway
 from app.services.projects.service import ProjectService
 from app.services.projects.view import ProjectView
 from app.services.protection import ProtectionService
+from app.services.projects.branches import BranchesService
 from app.services.releases import ReleaseNotesService, ReleasesService
 from app.services.scopes import ScopesService
 from app.services.workspace.snapshot import SnapshotService
@@ -104,6 +106,7 @@ DeployTargetsDep = Annotated[DeployTargetsService, Depends(get_deploy_targets)]
 ChangeRunsDep = Annotated[ChangeRunService, Depends(get_change_runs)]
 RuntimeDep = Annotated[RuntimeService, Depends(get_runtime)]
 BackMergeDep = Annotated[BackMergeService, Depends(get_back_merge)]
+BranchesDep = Annotated[BranchesService, Depends(get_branches)]
 ReleaseNotesDep = Annotated[ReleaseNotesService, Depends(get_release_notes)]
 OrganizationRemovalDep = Annotated[
     OrganizationRemoval, Depends(get_organization_removal)
