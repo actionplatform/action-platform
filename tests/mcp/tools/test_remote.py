@@ -2089,6 +2089,7 @@ CONCERNS = {
         "secrets_cap",
         "secrets_policy_update",
     },
+    "next_actions": {"next_actions"},
 }
 
 

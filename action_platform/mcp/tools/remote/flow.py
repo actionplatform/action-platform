@@ -161,6 +161,7 @@ def register(mcp: Any, remote: Remote) -> None:
         `already_released` and a `next_step` naming the call to make
         instead; a successful result carries `next_step` too when one
         follows.
+        Needs app.release.
         """
         return hide(
             remote.release(id, level, dry_run, branch, component),
@@ -179,7 +180,7 @@ def register(mcp: Any, remote: Remote) -> None:
         slug: BranchSlug = None,
         session_id: SessionId = None,
     ) -> schemas.BranchStarted:
-        """Start a git-flow branch on the app: right base, create <kind>/<code>[-slug], push it; the app is then checked out on it."""
+        """Start a git-flow branch on the app: right base, create <kind>/<code>[-slug], push it; the app is then checked out on it. Needs app.flow."""
         return remote.start_branch(id, kind, code, slug, True, **in_session(session_id))
 
     @tool(
@@ -193,7 +194,7 @@ def register(mcp: Any, remote: Remote) -> None:
             str, Field(description="The remote branch to check the app out on")
         ],
     ) -> schemas.CheckedOut:
-        """Check the app out on another branch of its remote. Refuses while there are uncommitted changes. pull_requests_propose and pull_requests_open act on the branch checked out here: check out develop to promote it into main/master."""
+        """Check the app out on another branch of its remote. Refuses while there are uncommitted changes. pull_requests_propose and pull_requests_open act on the branch checked out here: check out develop to promote it into main/master. Needs app.flow."""
         return remote.checkout(id, branch)
 
     @tool(
@@ -222,7 +223,7 @@ def register(mcp: Any, remote: Remote) -> None:
         draft: Draft = False,
         session_id: SessionId = None,
     ) -> schemas.PullRequestOpened:
-        """Open the pull request from the clone's current branch on the code host with the platform's credentials. Confirm with the user first. Checked out on develop (branches_checkout), it opens the promotion into main/master; merge it with pull_requests_merge, then cut the stable version with releases_create(branch='master')."""
+        """Open the pull request from the clone's current branch on the code host with the platform's credentials. Confirm with the user first. Checked out on develop (branches_checkout), it opens the promotion into main/master; merge it with pull_requests_merge, then cut the stable version with releases_create(branch='master'). Needs app.flow."""
         return remote.open_pr(id, base, title, body, draft, **in_session(session_id))
 
     @tool(
@@ -346,6 +347,7 @@ def register(mcp: Any, remote: Remote) -> None:
         travel as a git bundle, the platform checks git-flow on them again
         and pushes with its credentials (app.flow) as the author. Never forced, never to a protected branch. Commit
         with Conventional Commits first. Confirm with the user before calling.
+        Needs app.flow.
         """
         root = Path(project).resolve() if project else Path.cwd()
 

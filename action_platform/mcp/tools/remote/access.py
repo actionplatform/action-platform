@@ -81,7 +81,7 @@ def register(mcp: Any, remote: Remote) -> None:
         apply: Apply = False,
         organization: OrgId = None,
     ) -> Plan:
-        """Give one person access on one service and record it in the mapping. Only that person's account is touched."""
+        """Give one person access on one service and record it in the mapping. Only that person's account is touched. Needs org.manage."""
         return remote.access_grant(
             person, service, resource, level, account, apply, organization=organization
         )
@@ -96,7 +96,7 @@ def register(mcp: Any, remote: Remote) -> None:
         apply: Apply = False,
         organization: OrgId = None,
     ) -> Plan:
-        """Take one grant away from one person and drop it from the mapping. Access that comes from the person's role or team stays; the answer says which."""
+        """Take one grant away from one person and drop it from the mapping. Access that comes from the person's role or team stays; the answer says which. Needs org.manage."""
         return remote.access_revoke(
             person, service, resource, apply, organization=organization
         )
@@ -113,7 +113,7 @@ def register(mcp: Any, remote: Remote) -> None:
         ] = False,
         organization: OrgId = None,
     ) -> Plan:
-        """Remove a person everywhere: every grant of every linked account on every service, their entries in the mapping, and optionally their platform membership. The last administrator of a service is never removed."""
+        """Remove a person everywhere: every grant of every linked account on every service, their entries in the mapping, and optionally their platform membership. The last administrator of a service is never removed. Needs org.manage."""
         return remote.access_offboard(
             person, apply, remove_from_platform, organization=organization
         )
@@ -136,7 +136,7 @@ def register(mcp: Any, remote: Remote) -> None:
         ] = None,
         organization: OrgId = None,
     ) -> Plan:
-        """Make every service match the mapping. A service not imported yet is only imported — what it holds today goes into the mapping and nothing there is changed or removed; an imported service gets the adds, changes and removes that close the drift access_audit shows."""
+        """Make every service match the mapping. A service not imported yet is only imported — what it holds today goes into the mapping and nothing there is changed or removed; an imported service gets the adds, changes and removes that close the drift access_audit shows. Needs org.manage."""
         return remote.access_sync(
             service, apply, reimport, links, organization=organization
         )

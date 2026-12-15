@@ -60,6 +60,7 @@ def register(mcp: Any, remote: Remote) -> None:
         The answer carries `registry_id`: the id the other app tools take,
         and after an install `report`: the CI chosen, the CIs found in the
         repository, warnings, and the stages to paste into a kept Jenkinsfile.
+        Needs project.manage.
         """
         install = {"type": install_type, "ci": install_ci} if install_type else None
 
@@ -98,6 +99,7 @@ def register(mcp: Any, remote: Remote) -> None:
         repository has no platform.toml: the app can't be registered again
         without installing the platform on the repository. To keep all of it
         while reorganizing, use apps_move instead.
+        Needs project.manage.
         """
         project, app = app_in_project(remote, id)
 
@@ -170,7 +172,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = False,
     ) -> schemas.Removed:
-        """Delete a project and remove its apps from the platform. Repositories on the code host stay unless `repositories` is true."""
+        """Delete a project and remove its apps from the platform. Repositories on the code host stay unless `repositories` is true. Needs project.manage."""
         row = project_of(remote, project)
 
         return remote.delete_project(row.id, repositories, org_of(row))
@@ -185,7 +187,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = False,
     ) -> schemas.AppEntry | schemas.Pending:
-        """git fetch + fast-forward the platform's clone. Run before auditing or releasing. It runs on the platform's worker and is followed until it ends; one still running after 15 minutes answers its `status`, and apps_get shows the clone once it is current."""
+        """git fetch + fast-forward the platform's clone. Run before auditing or releasing. It runs on the platform's worker and is followed until it ends; one still running after 15 minutes answers its `status`, and apps_get shows the clone once it is current. Needs app.sync."""
         return hide(
             remote.sync_app(id, reset=reset),
             "apps_get shows the clone once it is current",
@@ -264,7 +266,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> schemas.Initialized:
-        """Generate a new app inside a project from a template: the repository is created on the code host attached to the organization and pushed right away — confirm with the user first."""
+        """Generate a new app inside a project from a template: the repository is created on the code host attached to the organization and pushed right away — confirm with the user first. Needs project.manage."""
         row = project_of(remote, project)
         source_host = source_host_of(remote, row, host, owner, ci)
 

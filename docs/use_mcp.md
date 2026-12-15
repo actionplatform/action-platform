@@ -77,6 +77,7 @@ A tool both servers serve keeps its name and the meaning of every parameter they
 | `deployments_rollback` | `project`, `to_version` | `id`, `dry_run`, `background` | `target`: optional locally (every target), required on the platform; `stage`: optional locally (from the branch), required on the platform |
 | `feedback_send` | - | - | - |
 | `mcp_doctor` | - | - | - |
+| `next_actions` | `project` | `id` | - |
 | `pipelines_get` | `pipeline` | `id`, `job` | - |
 | `pipelines_logs` | `pipeline` | `id`, `job` | `number`: required locally, on the platform null reads the latest failed run |
 | `pipelines_queue` | - | `id` | - |
@@ -308,7 +309,13 @@ The local server (`action-platform mcp`) has its own `feedback_send`, with the s
 
 ## Finding your way
 
+Every tool that changes something or previews a change answers with `next_steps`: the tools that usually follow it, each with the reason (`{"tool": "releases_readiness", "reason": "next in 'cut and deploy a release'"}`). A dry run lists the same tool again, to call with `dry_run=false` once the user agreed. The steps come from the usual flows `capabilities` lists, so a change to a flow changes them; reads and failures carry none. Structured clients read the field, the others the last text block of the answer.
+
+`next_actions` (`id` on the remote server, `project` locally) answers where an app stands in the flow and what to call next, and never writes. The stage is one of `no_branch`, `branch_started`, `branch_with_changes`, `pull_request_open`, `pull_request_merged`, `release_cut`, `readiness_blocked`, `frozen`, `waiting_approval` or `deployed`; `actions` lists the tools to call, each with a reason, `also` the other stages that hold (the first one in this order is the one to act on: an approval request that waits, a freeze or a blocked readiness that holds the newest release, a merge no release followed, a release not deployed, an open pull request, a work branch), and `facts` what was read: the checkout's branch and whether it has changes, the pull requests of the app, its newest release, the deployments, the readiness of the release per scope, the freezes that hold now and the pending approvals. A fact the caller may not read is named under `unknown` and left out of the decision. The local variant reads git only (branch, changes, commits past the base), so it answers `no_branch`, `branch_started` or `branch_with_changes`; the rest of the facts are the remote server's.
+
 Both servers answer `capabilities`: every tool grouped by domain (`orient`, `organization`, `apps`, `git_flow`, `release`, `deploy`, `ci`, `access`, `security`, `hub`, `observe`) with a one-line summary, whether it writes, and the usual flows such as "ship a change" and "cut and deploy a release". `capabilities(domain="release")` narrows it; deprecated names are left out unless `include_deprecated=true`. `mcp_doctor` checks the server: its version, how many tools it serves and how many are deprecated names, and on the hosted server that the platform answers and the client is recent enough.
+
+The concept pages are served as resources too: every `docs/concept_*.md` is `mcp://docs/<topic>` (`mcp://docs/freezes`, `mcp://docs/approvals`, `mcp://docs/scopes`, `mcp://docs/git-flow`, and so on, the page name without `concept_` and with dashes), both servers list them under `docs` in `capabilities`, and each tool that relies on one links it as `docs` in its `capabilities` row. A test fails when a concept page is missing from the index. The wheel ships the pages next to the library.
 
 The same data is served as resources: `mcp://capabilities`, `mcp://glossary` (the words the tools use, also [concept_glossary](concept_glossary.md): token scope against deploy scope, stage, criticality, release, readiness, freeze, approval, hub) and `mcp://whats-new` (the tools each library version added).
 
@@ -316,19 +323,19 @@ A client that wants fewer tools in its context starts the server with `--toolset
 
 ## Permissions
 
-The remote server decides every call as the account's role, narrowed by the token's scope and reach. A refused call names the missing permission. The permissions the tool descriptions name, and the tools that need each:
+The remote server decides every call as the account's role, narrowed by the token's scope and reach. A refused call names the missing permission, says which role grants it and which token scope carries it, and points to `organizations_whoami`, which shows the caller's role, the token's scope and what it can do (`can`); a token that is missing, expired or revoked is told to log in again. The permissions the tool descriptions name, and the tools that need each:
 
 <!-- permissions:start -->
 | Permission | Tools |
 |---|---|
-| `app.configure` | `apps_apply`, `apps_configure`, `branches_protect`, `context_create`, `context_delete`, `context_discard`, `context_save`, `context_update`, `services_add` |
-| `app.flow` | `agent_sessions_close`, `agent_sessions_create`, `agent_sessions_record`, `agent_sessions_update`, `branches_issue`, `pipelines_cancel`, `pipelines_retry`, `pipelines_run`, `pull_requests_fix`, `security_open` |
-| `app.release` | `apps_apply`, `apps_cloud`, `apps_configure`, `branches_sync`, `deployments_migrate`, `pull_requests_merge`, `releases_notes`, `releases_recheck`, `services_add`, `set_app_ci` |
-| `app.sync` | `security_scan` |
+| `app.configure` | `apps_apply`, `apps_configure`, `branches_commit`, `branches_protect`, `context_create`, `context_delete`, `context_discard`, `context_save`, `context_update`, `services_add` |
+| `app.flow` | `agent_sessions_close`, `agent_sessions_create`, `agent_sessions_record`, `agent_sessions_update`, `branches_checkout`, `branches_issue`, `branches_push`, `branches_start`, `pipelines_cancel`, `pipelines_retry`, `pipelines_run`, `pull_requests_fix`, `pull_requests_open`, `security_open` |
+| `app.release` | `apps_apply`, `apps_cloud`, `apps_configure`, `branches_sync`, `deployments_create`, `deployments_migrate`, `deployments_record`, `deployments_rollback`, `pull_requests_merge`, `releases_create`, `releases_notes`, `releases_recheck`, `services_add`, `set_app_ci` |
+| `app.sync` | `apps_sync`, `security_scan` |
 | `hub.publish` | `hub_publish` |
 | `hub.read` | `hub_install`, `hub_search` |
-| `org.manage` | `access_audit`, `access_who`, `add_ci_host`, `members_invitations_create`, `members_invitations_delete`, `members_invitations_list`, `members_remove`, `members_role`, `organizations_candidates`, `organizations_import`, `organizations_preview`, `plugins_options_update`, `secrets_connections`, `secrets_policy_get`, `secrets_policy_update`, `security_branches`, `security_configure`, `security_defaults`, `security_settings`, `security_standardize`, `teams_create`, `test_connection` |
-| `project.manage` | `apps_adopt`, `apps_archive`, `apps_move`, `apps_suggest`, `projects_archive`, `projects_assign`, `projects_create`, `projects_plan`, `projects_preview`, `scopes_create`, `scopes_delete`, `scopes_update`, `set_app_host` |
+| `org.manage` | `access_audit`, `access_grant`, `access_offboard`, `access_revoke`, `access_sync`, `access_who`, `add_ci_host`, `members_invitations_create`, `members_invitations_delete`, `members_invitations_list`, `members_remove`, `members_role`, `organizations_candidates`, `organizations_import`, `organizations_preview`, `plugins_options_update`, `secrets_connections`, `secrets_policy_get`, `secrets_policy_update`, `security_branches`, `security_configure`, `security_defaults`, `security_settings`, `security_standardize`, `teams_create`, `test_connection` |
+| `project.manage` | `apps_add`, `apps_adopt`, `apps_archive`, `apps_init`, `apps_move`, `apps_remove`, `apps_suggest`, `projects_archive`, `projects_assign`, `projects_create`, `projects_delete`, `projects_plan`, `projects_preview`, `scopes_create`, `scopes_delete`, `scopes_update`, `set_app_host` |
 | `secrets.audit` | `services_secrets_log` |
 | `secrets.delete` | `services_secrets_delete` |
 | `secrets.token` | `services_secrets_tokens_delete` |

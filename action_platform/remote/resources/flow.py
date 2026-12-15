@@ -25,6 +25,7 @@ from action_platform.remote.schemas import (
     JobQueued,
     MergePreview,
     PullRequestOpened,
+    PullRequestPage,
     PullRequestPlan,
     ReleasePreview,
     ReleaseRow,
@@ -143,6 +144,26 @@ class FlowAPI(JobsAPI):
                     {"base": base, "title": title, "body": body, "draft": draft},
                     session_id,
                 ),
+            ),
+        )
+
+    def pull_requests(
+        self,
+        project: str,
+        app: str,
+        head: str | None = None,
+        per: int = 10,
+        organization: str | None = None,
+    ) -> PullRequestPage:
+        return _as(
+            PullRequestPage,
+            self._call(
+                "GET",
+                f"projects/{project}/apps/{app}/pull-requests",
+                None,
+                organization,
+                per=per,
+                head=head,
             ),
         )
 

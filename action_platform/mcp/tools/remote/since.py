@@ -94,6 +94,7 @@ SINCE: dict[str, str] = {
     "logs_tail": "0.74.0",
     "metrics_delivery": "0.73.0",
     "metrics_query": "0.74.0",
+    "next_actions": "0.94.0",
     "traces_list": "0.74.0",
     "scopes_create": "0.73.0",
     "scopes_delete": "0.73.0",

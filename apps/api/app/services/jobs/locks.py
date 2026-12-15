@@ -14,6 +14,7 @@ WORKSPACE = "workspace"
 PROTECTION = "protection"
 DEPLOY = "deploy"
 SECURITY = "security"
+STACK = "stack"
 log = logging.getLogger(__name__)
 
 
@@ -42,6 +43,11 @@ def keys_of(
             for name in names
         }
     )
+
+
+def stack_keys(keys: Iterable[str]) -> list[str]:
+    """The deploy lock keys of the stacks the targets of a deploy name, whatever app or scope deploys them."""
+    return sorted({f"{STACK}:{key}" for key in keys})
 
 
 class JobLocks:

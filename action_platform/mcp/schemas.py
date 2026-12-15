@@ -1,5 +1,7 @@
 """The tools' answer models live with the remote client they describe; re-exported here so the MCP tools keep importing `schemas`."""
 
+from typing import Any
+
 from pydantic import BaseModel
 
 from action_platform.remote.schemas import *  # noqa: F401,F403
@@ -100,3 +102,19 @@ __all__ = [
     "LocalPullRequestOpened",
     "Pending",
 ]
+
+
+class NextAction(BaseModel):
+    tool: str
+    reason: str
+
+
+class NextActions(BaseModel):
+    """Where an app stands in the flow, what was read to say so, and the tools to call next."""
+
+    stage: str
+    summary: str
+    actions: list[NextAction]
+    also: list[str] = []
+    facts: dict[str, Any] = {}
+    unknown: list[str] = []

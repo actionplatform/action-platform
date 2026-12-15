@@ -8,6 +8,7 @@ from typing import Any
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.operations import Operation
+from action_platform.mcp import guidance
 
 try:
     from mcp.server.mcpserver.exceptions import ToolError
@@ -57,7 +58,9 @@ def _guard(fn: Callable) -> Callable:
         try:
             return fn(*args, **kwargs)
         except ActionPlatformError as e:
-            raise ToolError(str(e)) from e
+            message = guidance.refusal(e, fn.__doc__) if guidance.refused(e) else str(e)
+
+            raise ToolError(message) from e
 
     return guarded
 

@@ -144,6 +144,16 @@ class DeploymentsService:
             for r in results
         ]
 
+    def lock_keys(self, id: str, body: DeployRequest) -> list[str]:
+        """The keys the targets of the deploy name for what they change, such as a stack, so two deploys of it never run at once; none when the deploy cannot resolve its targets, which it then reports itself."""
+        stage = body.scope or body.stage or ""
+
+        try:
+            with self._shipping(id, body.version) as tool:
+                return tool.deployer.lock_keys(body.target, stage or None)
+        except ActionPlatformError:
+            return []
+
     def plans(
         self, id: str, body: DeployRequest
     ) -> list[tuple[str, list[StepSpec], list[str]]]:

@@ -23,5 +23,8 @@
   {"task": "revoke the leaked runtime token of the api", "tools": ["services_secrets_tokens_delete"], "domain": "secrets"},
   {"task": "cap runtime tokens at 90 days for the organization", "tools": ["secrets_policy_update"], "domain": "secrets"},
   {"task": "how long may a runtime token live here", "tools": ["secrets_policy_get"], "domain": "secrets"},
+  {"task": "add a postgres service to the app", "tools": ["services_add"], "domain": "apps"},
+  {"task": "set the app cloud target to aws/lambda", "tools": ["apps_cloud"], "domain": "apps"},
+  {"task": "is the deployed app healthy", "tools": ["apps_diagnose"], "domain": "apps"},
   {"task": "set the registry user of the dokploy plugin", "tools": ["plugins_options_update"], "domain": "organization"}
 ]
