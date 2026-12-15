@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+from unittest import mock
 
 from action_platform.testing.fixtures import git, template_repo
+from app.services.templates import published
 from tests.support import ApiCase
 
 
@@ -111,3 +113,16 @@ class MergedMatrixTest(CatalogCase):
         evil = next(s for s in res.json()["sources"] if s["name"] == "evil")
         self.assertFalse(evil["ok"])
         self.assertIn("invalid git ref", evil["error"])
+
+
+class ShippedIndexTest(ApiCase):
+    def test_the_indexes_come_from_the_package_without_a_url(self):
+        with mock.patch.object(published.urllib.request, "urlopen") as urlopen:
+            templates = published.TemplatesIndex(
+                "", shipped=published.bundled.templates_index
+            ).get()
+            plugins = published.plugins_index.get()
+
+        urlopen.assert_not_called()
+        self.assertTrue(templates["projects"])
+        self.assertIn("plugins", plugins)

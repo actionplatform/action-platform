@@ -71,18 +71,14 @@ def database_url_from_parts(env: Env | None = None) -> str:
 
 @dataclass(frozen=True)
 class TemplatesConfig:
-    """Where the official templates and the plugins index come from."""
+    """Where the official templates and the plugins index come from; empty means the copies shipped with the package."""
 
-    repo: str = "https://github.com/actionplatform/templates.git"
+    repo: str = ""
     ref: str = "main"
     dir: str | None = None
-    index_url: str = (
-        "https://raw.githubusercontent.com/actionplatform/templates/main/index.json"
-    )
+    index_url: str = ""
     index_ttl: int = 60
-    plugins_index_url: str = (
-        "https://raw.githubusercontent.com/actionplatform/plugins-index/main/index.json"
-    )
+    plugins_index_url: str = ""
     cache: Path = CACHE / "templates"
 
     @classmethod
@@ -93,14 +89,10 @@ class TemplatesConfig:
             repo=env.get("ACTION_PLATFORM_TEMPLATES_REPO") or cls.repo,
             ref=ref,
             dir=env.get("ACTION_PLATFORM_TEMPLATES") or None,
-            index_url=env.get(
-                "ACTION_PLATFORM_TEMPLATES_INDEX",
-                f"https://raw.githubusercontent.com/actionplatform/templates/{ref}/index.json",
-            ),
+            index_url=env.get("ACTION_PLATFORM_TEMPLATES_INDEX") or cls.index_url,
             index_ttl=int(env.get("ACTION_PLATFORM_TEMPLATES_INDEX_TTL", "60")),
-            plugins_index_url=env.get(
-                "ACTION_PLATFORM_PLUGINS_INDEX", cls.plugins_index_url
-            ),
+            plugins_index_url=env.get("ACTION_PLATFORM_PLUGINS_INDEX")
+            or cls.plugins_index_url,
         )
 
 

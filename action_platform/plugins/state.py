@@ -8,7 +8,8 @@ from pathlib import Path
 
 from action_platform.core.home import home
 
-OFFICIAL_INDEX = (
+OFFICIAL_INDEX = "official"
+LEGACY_OFFICIAL_INDEX = (
     "https://raw.githubusercontent.com/actionplatform/plugins-index/main/plugins"
 )
 
@@ -53,9 +54,13 @@ class PluginState:
             for slug, row in (data.get("plugins") or {}).items()
             if isinstance(row, dict)
         }
-        indexes = [
-            i for i in data.get("indexes") or [OFFICIAL_INDEX] if isinstance(i, str)
-        ]
+        indexes = list(
+            dict.fromkeys(
+                OFFICIAL_INDEX if i == LEGACY_OFFICIAL_INDEX else i
+                for i in data.get("indexes") or [OFFICIAL_INDEX]
+                if isinstance(i, str)
+            )
+        )
 
         return cls(plugins=plugins, indexes=indexes or [OFFICIAL_INDEX], file=file)
 

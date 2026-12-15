@@ -12,7 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from action_platform.plugins.registry import PluginError
-from action_platform.plugins.state import PluginState
+from action_platform.plugins.state import OFFICIAL_INDEX, PluginState
+from action_platform.runtime import bundled
 
 TIMEOUT = 15
 
@@ -57,7 +58,11 @@ def fetch(url: str) -> dict | None:
 def lookup(state: PluginState, slug: str) -> tuple[str, IndexEntry]:
     """The index entry for `slug`, from the first index that has it."""
     for index in state.indexes:
-        row = fetch(f"{index}/{slug}.json")
+        row = (
+            bundled.plugin(slug)
+            if index == OFFICIAL_INDEX
+            else fetch(f"{index}/{slug}.json")
+        )
 
         if row and row.get("pypi"):
             return index, IndexEntry.from_row(row)

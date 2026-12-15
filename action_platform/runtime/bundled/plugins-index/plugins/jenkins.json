@@ -1,0 +1,20 @@
+{
+  "name": "jenkins",
+  "description": "Jenkins: the CI runner for deploys and Run CI, access through Role-based Authorization Strategy, and read-only tools for jobs, builds and the queue",
+  "author": "actionplatform",
+  "verified": false,
+  "repo": "https://github.com/actionplatform/apx-jenkins",
+  "pypi": "apx-jenkins",
+  "latest": "0.2.3",
+  "min_core": "0.38",
+  "needs": [
+    "net: the host of the url option",
+    "env: AP_JENKINS_URL, AP_JENKINS_USER, AP_JENKINS_TOKEN (tools on a machine; the plugin's options are the fallback)",
+    "jenkins: the role-strategy plugin selected as the authorization strategy (access)"
+  ],
+  "tags": [
+    "access",
+    "ci",
+    "jenkins"
+  ]
+}

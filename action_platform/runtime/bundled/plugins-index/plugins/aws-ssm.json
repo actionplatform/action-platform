@@ -1,0 +1,19 @@
+{
+  "name": "aws-ssm",
+  "description": "Secrets backend on AWS Systems Manager Parameter Store: secrets under /action-platform/* read and written with the connected account's role, OIDC, no keys; connection test and the CloudFormation connect stack",
+  "author": "actionplatform",
+  "verified": true,
+  "repo": "https://github.com/actionplatform/apx-aws",
+  "pypi": "apx-aws",
+  "latest": "1.0.0",
+  "min_core": "0.88",
+  "needs": [
+    "env: AWS_REGION; credentials from the connected account's role (OIDC, no keys)",
+    "net: *.amazonaws.com"
+  ],
+  "tags": [
+    "secrets",
+    "aws",
+    "ssm"
+  ]
+}
