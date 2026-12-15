@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import unittest
 
 from action_platform.core.flow.local.repository import Repository
@@ -246,7 +247,7 @@ class RemoveWorktreeTest(TempCase):
     def test_refuses_uncommitted_changes(self):
         (self.target / "README.md").write_text("dirty\n", encoding="utf-8")
 
-        with self.assertRaises(Exception):
+        with self.assertRaises(subprocess.CalledProcessError):
             GitFlow(self.repo).remove_worktree(self.target)
 
         self.assertTrue(self.target.exists())
