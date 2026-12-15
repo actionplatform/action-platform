@@ -5,7 +5,7 @@ from __future__ import annotations
 from action_platform.core.exception import ActionPlatformError
 from action_platform.remote import client
 from action_platform.remote.client import RemoteError
-from action_platform.remote.link import linked, repo_key
+from action_platform.remote.link import linked
 from tests.support import TempCase, git, repo_with_origin
 
 APPS = [
@@ -143,11 +143,3 @@ class LinkedTest(TempCase):
 
         with self.assertRaisesRegex(ActionPlatformError, "https://p.example.*503"):
             linked(self.repo)
-
-
-class RepoKeyTest(TempCase):
-    def test_https_and_ssh_name_the_same_repository(self):
-        self.assertEqual(
-            repo_key("https://github.com/Acme/Orders.git"),
-            repo_key("git@github.com:acme/orders"),
-        )

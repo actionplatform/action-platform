@@ -9,10 +9,10 @@ from pydantic import Field
 
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.operations import operation
+from action_platform.core.repository_identity import repository_key
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import READ_ONLY, tool
 from action_platform.remote.client import Remote
-from action_platform.remote.link import repo_key
 
 
 def register(mcp: Any, remote: Remote) -> None:
@@ -31,10 +31,10 @@ def register(mcp: Any, remote: Remote) -> None:
         root = Path(project).resolve() if project else Path.cwd()
         repo = Repository(root)
         remote_url = repo.remote_url() if repo.exists() else ""
-        key = repo_key(remote_url)
+        key = repository_key(remote_url)
         who = remote.whoami()
         match = next(
-            (a for a in remote.apps() if key and repo_key(a.url) == key),
+            (a for a in remote.apps() if key and repository_key(a.url) == key),
             None,
         )
         projects = remote.projects() if match else []

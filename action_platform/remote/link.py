@@ -10,6 +10,7 @@ from pathlib import Path
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.release.tags import normalize_tag
+from action_platform.core.repository_identity import repository_key
 from action_platform.remote.catalog import find_app
 from action_platform.remote.client import Remote, RemoteError
 from action_platform.remote.credentials import load
@@ -25,15 +26,6 @@ from action_platform.remote.schemas import (
 )
 
 SHIPPED = ("verified", "success")
-
-
-def repo_key(url: str) -> str:
-    """owner/name of a git URL, so https://github.com/a/b.git and git@github.com:a/b match."""
-    text = url.strip().removesuffix(".git").rstrip("/")
-    text = text.replace(":", "/")
-    parts = [p for p in text.split("/") if p]
-
-    return "/".join(parts[-2:]).lower() if len(parts) >= 2 else ""
 
 
 def _when(row: DeploymentRow) -> str:
@@ -205,7 +197,7 @@ def linked(root: Path) -> Link | None:
         return None
 
     repo = Repository(top)
-    key = repo_key(repo.remote_url())
+    key = repository_key(repo.remote_url())
 
     if not key:
         return None
@@ -221,7 +213,7 @@ def linked(root: Path) -> Link | None:
             "it, so nothing ran on this machine"
         ) from e
 
-    match = next((a for a in apps if repo_key(a.url) == key), None)
+    match = next((a for a in apps if repository_key(a.url) == key), None)
 
     if match is not None:
         return Link(remote, match, repo.branch)
