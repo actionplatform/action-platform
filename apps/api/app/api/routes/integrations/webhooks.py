@@ -10,8 +10,6 @@ from app.api.dependencies import (
     WebhooksDep,
     allowed,
 )
-from app.core.shared.clock import now
-from app.repositories.integrations.oauth_apps import WEBHOOK_SECRET_OVERLAP
 from app.schemas import integrations as schemas
 from app.services.organization.audit import AuditKind, AuditTrail
 
@@ -102,9 +100,8 @@ def rotate_app_webhook(
 ) -> schemas.WebhookSecret:
     """A new secret for the organization's GitHub App, and for every organization that keeps the same app, since GitHub holds one secret per app. The secret each had keeps verifying until the overlap ends, so deliveries go on while the new one is set on GitHub. Shown this once."""
     allowed(caller, org, "org.manage")
-    secret, reached = writes.rotate_app_webhook_secret(org.id, "github")
+    secret, reached, valid_until = writes.rotate_app_webhook_secret(org.id, "github")
     trail = AuditTrail(writes.db)
-    valid_until = now() + WEBHOOK_SECRET_OVERLAP
     others = [
         organization_id for organization_id in reached if organization_id != org.id
     ]

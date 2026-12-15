@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import secrets
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from sqlalchemy import or_, select
 
@@ -218,8 +218,8 @@ class OAuthAppsWrites(OAuthAppsReads):
 
     def rotate_app_webhook_secret(
         self, organization_id: str, provider: str
-    ) -> tuple[str, list[str]]:
-        """A new webhook secret for the organization's app and every organization that keeps the same app, since the code host signs with one secret per app; each keeps accepting the secret it had until the overlap ends. Answers the secret and the organizations it reached."""
+    ) -> tuple[str, list[str], datetime]:
+        """A new webhook secret for the organization's app and every organization that keeps the same app, since the code host signs with one secret per app; each keeps accepting the secret it had until the overlap ends. Answers the secret, the organizations it reached and when the replaced secret stops verifying."""
         if self.sealer is None:
             raise DirectoryError("auth secret is not configured")
 
@@ -241,7 +241,7 @@ class OAuthAppsWrites(OAuthAppsReads):
 
         self.db.flush()
 
-        return secret, reached
+        return secret, reached, at + WEBHOOK_SECRET_OVERLAP
 
     def clear_oauth_app(self, organization_id: str, provider: str) -> None:
         row = self._oauth_row(organization_id, provider)
