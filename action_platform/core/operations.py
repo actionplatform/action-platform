@@ -266,6 +266,7 @@ SPEC: dict[str, dict[str, str]] = {
 }
 
 NESTED: dict[str, dict[str, dict[str, str]]] = {
+    "branches": {"worktrees": {"remove": WRITES}},
     "plugins": {"options": {"update": WRITES}},
     "secrets": {"policy": {"get": READS, "update": WRITES}},
     "services secrets": {"tokens": {"list": READS, "create": WRITES, "delete": WRITES}},

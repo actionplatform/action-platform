@@ -83,6 +83,23 @@ class Branches(GitCommands):
             ]
         )
 
+    def remove_worktree(self, path: Path) -> None:
+        """Remove the linked worktree at `path`; git refuses one with changes or the main checkout."""
+        self.run(["worktree", "remove", "--", str(path)])
+
+    def is_ignored(self, path: Path) -> bool:
+        """Whether git ignores the directory at `path`, existing or not."""
+        return self.attempt(["check-ignore", "-q", "--", f"{path}/"]).returncode == 0
+
+    def checkout_root(self) -> Path:
+        """The main checkout, also when this is a linked worktree of it."""
+        common = self.common_dir().resolve()
+
+        if common.name == ".git":
+            return common.parent
+
+        return Path(self.run(["rev-parse", "--show-toplevel"])).resolve()
+
     def common_dir(self) -> Path:
         """The git directory shared by every worktree of this repository."""
         found = Path(self.run(["rev-parse", "--git-common-dir"]))

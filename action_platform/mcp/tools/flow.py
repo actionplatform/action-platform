@@ -60,17 +60,21 @@ def register(mcp: Any) -> None:
             ),
         ] = None,
         worktree: Annotated[
-            str | None,
-            Field(description="Create the branch in a new git worktree at this path"),
-        ] = None,
+            bool | str,
+            Field(
+                description="Create the branch in a new git worktree: true puts it at <checkout>/.worktrees/<kind>-<code>, a path puts it there"
+            ),
+        ] = False,
     ) -> schemas.LocalBranchStarted:
         """Start a git-flow branch: checkout the right base (develop or main), pull, create <kind>/<code>[-slug].
 
         Refuses a dirty working tree and an existing branch name. With push=true
         the branch is created on origin too. With from_ref the branch starts at
         that ref and the base is not checked out; with worktree it is created
-        in a new worktree at that path, from origin/<base> unless from_ref says
-        otherwise, and the current checkout is left as it is.
+        in a new worktree, from origin/<base> unless from_ref says otherwise, and
+        the current checkout is left as it is. worktree=true refuses when
+        .worktrees/ is not ignored by git. Pass the worktree's path as `project`
+        to branches_audit, branches_push and pull_requests_open.
         """
         branch = wired.gitflow(_root(project)).start(
             kind,
@@ -78,7 +82,7 @@ def register(mcp: Any) -> None:
             slug,
             push=push,
             from_ref=from_ref,
-            worktree=Path(worktree) if worktree else None,
+            worktree=worktree if isinstance(worktree, bool) else Path(worktree),
         )
 
         return {
@@ -87,6 +91,22 @@ def register(mcp: Any) -> None:
             "pushed": branch.pushed,
             "worktree": str(branch.path) if branch.path else None,
         }
+
+    @tool(
+        mcp,
+        operation("worktrees", "remove", parent="branches"),
+        annotations=WRITES_LOCAL,
+    )
+    def remove_worktree(
+        worktree: Annotated[
+            str, Field(description="Path of the worktree branches_start created")
+        ],
+        project: ProjectDir = None,
+    ) -> schemas.LocalWorktreeRemoved:
+        """Remove a worktree after its pull request is merged. Refuses one with uncommitted changes and the main checkout; the branch itself stays."""
+        removed = wired.gitflow(_root(project)).remove_worktree(Path(worktree))
+
+        return {"path": str(removed.path), "branch": removed.branch}
 
     @tool(
         mcp,

@@ -25,6 +25,11 @@ class LocalBranchStarted(BranchStarted):
     worktree: str | None = None
 
 
+class LocalWorktreeRemoved(BaseModel):
+    path: str
+    branch: str
+
+
 class LocalPullRequestOpened(PullRequestOpened):
     existing: bool = False
     updated: bool = False

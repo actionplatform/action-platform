@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import unittest
 
 from action_platform.core.flow.local.repository import Repository
@@ -183,3 +184,78 @@ class StartInWorktreeTest(TempCase):
         GitFlow(self.repo).start("feature", "15", push=False, worktree=self.target)
 
         self.assertTrue((self.target / "README.md").exists())
+
+
+class DefaultWorktreeTest(TempCase):
+    def setUp(self):
+        super().setUp()
+        self.repo = repo_with_origin(self.tmp_path)
+
+    def ignore(self):
+        exclude = self.repo / ".git" / "info" / "exclude"
+        exclude.write_text(".worktrees/\n", encoding="utf-8")
+
+    def test_true_creates_it_under_the_ignored_folder(self):
+        self.ignore()
+
+        branch = GitFlow(self.repo).start(
+            "feature", "21", "wt", push=False, worktree=True
+        )
+
+        expected = (self.repo / ".worktrees" / "feature-21").resolve()
+        self.assertEqual(branch.path, expected)
+        self.assertEqual(
+            git(expected, "rev-parse", "--abbrev-ref", "HEAD"), "feature/21-wt"
+        )
+        self.assertEqual(git(self.repo, "rev-parse", "--abbrev-ref", "HEAD"), "main")
+
+    def test_true_refuses_when_the_folder_is_not_ignored(self):
+        exclude = self.repo / ".git" / "info" / "exclude"
+        exclude.write_text("!.worktrees/\n", encoding="utf-8")
+
+        with self.assertRaisesRegex(BranchError, "not ignored"):
+            GitFlow(self.repo).start("feature", "22", push=False, worktree=True)
+
+        self.assertFalse(Repository(self.repo).local_branch_exists("feature/22"))
+
+    def test_true_from_inside_a_worktree_stays_under_the_checkout(self):
+        self.ignore()
+        first = GitFlow(self.repo).start("feature", "23", push=False, worktree=True)
+
+        second = GitFlow(first.path).start("bugfix", "24", push=False, worktree=True)
+
+        self.assertEqual(
+            second.path, (self.repo / ".worktrees" / "bugfix-24").resolve()
+        )
+
+
+class RemoveWorktreeTest(TempCase):
+    def setUp(self):
+        super().setUp()
+        self.repo = repo_with_origin(self.tmp_path)
+        self.target = self.tmp_path / "wt"
+        GitFlow(self.repo).start("feature", "31", push=False, worktree=self.target)
+
+    def test_removes_the_worktree_and_keeps_the_branch(self):
+        removed = GitFlow(self.repo).remove_worktree(self.target)
+
+        self.assertEqual(removed.path, self.target.resolve())
+        self.assertEqual(removed.branch, "feature/31")
+        self.assertFalse(self.target.exists())
+        self.assertTrue(Repository(self.repo).local_branch_exists("feature/31"))
+
+    def test_refuses_uncommitted_changes(self):
+        (self.target / "README.md").write_text("dirty\n", encoding="utf-8")
+
+        with self.assertRaises(subprocess.CalledProcessError):
+            GitFlow(self.repo).remove_worktree(self.target)
+
+        self.assertTrue(self.target.exists())
+
+    def test_refuses_the_main_checkout(self):
+        with self.assertRaisesRegex(BranchError, "main checkout"):
+            GitFlow(self.target).remove_worktree(self.repo)
+
+    def test_refuses_a_missing_path(self):
+        with self.assertRaisesRegex(BranchError, "does not exist"):
+            GitFlow(self.repo).remove_worktree(self.tmp_path / "nope")
