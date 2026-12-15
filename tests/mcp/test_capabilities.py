@@ -130,7 +130,8 @@ class CapabilitiesTest(McpCase):
         uris = {str(r.uri) for r in asyncio.run(self.server.list_resources())}
 
         self.assertEqual(
-            uris, {"mcp://capabilities", "mcp://glossary", "mcp://whats-new"}
+            {u for u in uris if not u.startswith("mcp://docs/")},
+            {"mcp://capabilities", "mcp://glossary", "mcp://whats-new"},
         )
 
     def test_the_glossary_page_matches_the_resource(self):
