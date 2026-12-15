@@ -6861,12 +6861,10 @@ export interface components {
             project_id: string | null;
             app_id: string | null;
             created_by: string | null;
-            created_at: string | null;
+            created_at: string;
             latest?: string | null;
             quality_score?: number | null;
             targets: string[];
-            read_only: boolean;
-            source: string;
             versions: components["schemas"]["VersionView"][];
         };
         ItemRequest: {
@@ -6889,12 +6887,10 @@ export interface components {
             project_id: string | null;
             app_id: string | null;
             created_by: string | null;
-            created_at: string | null;
+            created_at: string;
             latest?: string | null;
             quality_score?: number | null;
             targets: string[];
-            read_only: boolean;
-            source: string;
         };
         Items: {
             items: components["schemas"]["ItemView"][];
