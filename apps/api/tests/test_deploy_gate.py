@@ -331,6 +331,39 @@ class GuardedScopeTest(DeployGateCase):
         self.assertEqual(unknown.status_code, 409, unknown.text)
         self.assertIn("sync the app", unknown.json()["detail"])
 
+    def test_a_component_release_is_named_by_its_version(self):
+        from app.repositories.releases import ReleaseStore
+
+        with self.app.state.db.session() as s:
+            ReleaseStore(s).ensure("a1", "api/v0.98.1", "git")
+
+        res = self.deploy(stage="dev", version="0.98.1")
+
+        self.assertEqual(res.status_code, 202, res.text)
+        self.assertEqual(self.readiness_jobs(), ["readiness:api/v0.98.1:dev"])
+
+    def test_a_component_release_is_named_by_its_tag(self):
+        from app.repositories.releases import ReleaseStore
+
+        with self.app.state.db.session() as s:
+            ReleaseStore(s).ensure("a1", "api/v0.98.1", "git")
+
+        res = self.deploy(stage="dev", version="api/v0.98.1")
+
+        self.assertEqual(res.status_code, 202, res.text)
+
+    def test_a_version_shared_by_two_components_is_ambiguous(self):
+        from app.repositories.releases import ReleaseStore
+
+        with self.app.state.db.session() as s:
+            ReleaseStore(s).ensure("a1", "api/v0.98.1", "git")
+            ReleaseStore(s).ensure("a1", "web/v0.98.1", "git")
+
+        res = self.deploy(stage="dev", version="0.98.1")
+
+        self.assertEqual(res.status_code, 409, res.text)
+        self.assertIn("more than one component", res.json()["detail"])
+
     def test_a_dry_run_to_a_guarded_scope_waits_for_the_check_too(self):
         res = self.client.post(
             f"/api/v1/apps/{self.registry_id}/deploy",

@@ -230,6 +230,28 @@ class ReadinessRequests:
             "updated_at": row.updated_at,
         }
 
+    @staticmethod
+    def _named(releases: ReleaseStore, app: App, version: str) -> Release | None:
+        """The release a deploy names: a tag, a bare version of the root, or the one component release at that version; several components at the same version are ambiguous."""
+        bare = version.lstrip("v")
+        release = releases.get(app.id, version) or releases.get(
+            app.id, join_tag("", bare)
+        )
+
+        if release is not None:
+            return release
+
+        found = releases.by_version(app.id, bare)
+
+        if len(found) > 1:
+            tags = ", ".join(r.tag for r in found)
+
+            raise Conflict(
+                f"{version} is released by more than one component ({tags}): name the tag to deploy"
+            )
+
+        return found[0] if found else None
+
     def ensure_checked(
         self,
         organization_id: str,
@@ -243,10 +265,7 @@ class ReadinessRequests:
             return None
 
         with self.database.session() as db:
-            releases = ReleaseStore(db)
-            release = releases.get(app.id, version) or releases.get(
-                app.id, join_tag("", version.lstrip("v"))
-            )
+            release = self._named(ReleaseStore(db), app, version)
 
             if release is None or ReadinessStore(db).get(release.id, stage) is not None:
                 return None
@@ -280,10 +299,7 @@ class ReadinessRequests:
             return
 
         with self.database.session() as db:
-            releases = ReleaseStore(db)
-            release = releases.get(app.id, version) or releases.get(
-                app.id, join_tag("", version.lstrip("v"))
-            )
+            release = self._named(ReleaseStore(db), app, version)
 
             if release is None:
                 if guarded:

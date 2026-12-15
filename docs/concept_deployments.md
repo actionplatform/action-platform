@@ -17,7 +17,7 @@ flowchart LR
 
 ## One rule
 
-**A deployment always references a release.** Whatever runs anywhere — the worker, a workflow, a Jenkins job, a person's terminal — it ships a tag `vX.Y.Z` (or `<component>/vX.Y.Z` for a component), never a branch or a working tree. A pipeline that publishes from a branch without naming a release — neither the tag it built nor a version parameter (below) — is a CI run, not a deployment, and the platform does not record it as one. What runs in the cloud is therefore always reproducible from the tag alone. Cutting a release is in [releases](concept_releases.md).
+**A deployment always references a release.** Whatever runs anywhere — the worker, a workflow, a Jenkins job, a person's terminal — it ships a tag `vX.Y.Z` (or `<component>/vX.Y.Z` for a component), never a branch or a working tree. A pipeline that publishes from a branch without naming a release — neither the tag it built nor a version parameter (below) — is a CI run, not a deployment, and the platform does not record it as one. What runs in the cloud is therefore always reproducible from the tag alone. Cutting a release is in [releases](concept_releases.md). A deploy names it by tag (`api/v0.98.1`) or by its bare version (`0.98.1`) when only one component released that version; two components at the same version make the bare version ambiguous and the deploy asks for the tag.
 
 ## Targets and executors
 
