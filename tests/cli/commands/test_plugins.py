@@ -7,7 +7,7 @@ from typer.testing import CliRunner
 from action_platform.cli.commands import plugins
 from action_platform.core.exception import ActionPlatformError
 from action_platform.remote import client
-from action_platform.remote.schemas import PluginOptionsResult
+from action_platform.remote.schemas import PluginOptions
 from tests.support import TempCase
 
 
@@ -15,13 +15,13 @@ class Platform:
     def __init__(self) -> None:
         self.calls: list[tuple] = []
 
-    def set_plugin_options(self, plugin, options, organization=None):
+    def update_plugin_options(self, plugin, options, organization=None):
         self.calls.append((plugin, options, organization))
 
         if "registry_password" in options:
             raise ActionPlatformError("registry_password is a secret")
 
-        return PluginOptionsResult(plugin=plugin, options=options, secrets=["api_key"])
+        return PluginOptions(options=options, secrets=["api_key"])
 
 
 class PluginsCommandTest(TempCase):

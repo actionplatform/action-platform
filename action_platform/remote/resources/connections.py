@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.remote.resources.base import Resource, _as, _segment
-from action_platform.remote.schemas import ConnectionResult, PluginOptionsResult
+from action_platform.remote.schemas import ConnectionResult, PluginOptions
 
 
 class ConnectionsAPI(Resource):
@@ -33,9 +33,9 @@ class ConnectionsAPI(Resource):
             ),
         )
 
-    def set_plugin_options(
+    def update_plugin_options(
         self, plugin: str, options: dict[str, str], organization: str | None = None
-    ) -> PluginOptionsResult:
+    ) -> PluginOptions:
         """Write plain options of a plugin over what it holds, leaving the rest and every secret as they are. A secret option is refused before anything is sent: its value never travels through here."""
         row = self._plugin(plugin, organization)
         kinds = {o["key"]: o.get("kind", "text") for o in row.get("options") or []}
@@ -55,16 +55,11 @@ class ConnectionsAPI(Resource):
                 f"Plugins > {row.get('name') or plugin} > Configure"
             )
 
-        path = f"plugins/{_segment(plugin)}/options"
-        held = self._call("GET", path, None, organization) or {}
-        stored = self._call(
-            "PUT",
-            path,
-            {"options": {**(held.get("options") or {}), **options}},
-            organization,
-        )
+        held = self.plugin_options(plugin, organization)
 
-        return _as(PluginOptionsResult, {"plugin": plugin, **(stored or {})})
+        return self.set_plugin_options(
+            plugin, {**held.options, **options}, organization
+        )
 
     def _plugin(self, plugin: str, organization: str | None) -> dict:
         found = self._call("GET", "plugins", None, organization) or {}

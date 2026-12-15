@@ -44,7 +44,9 @@ def update(
 
         return
 
-    result = Remote.from_credentials().set_plugin_options(plugin, chosen, organization)
+    result = Remote.from_credentials().update_plugin_options(
+        plugin, chosen, organization
+    )
     typer.echo(result.model_dump_json(indent=2))
 
 

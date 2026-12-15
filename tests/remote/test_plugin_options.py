@@ -55,7 +55,7 @@ class PluginOptionsTest(unittest.TestCase):
         self.remote = Recorded()
 
     def test_a_plain_option_is_merged_over_what_the_plugin_holds(self):
-        result = self.remote.set_plugin_options(
+        result = self.remote.update_plugin_options(
             "dokploy", {"registry_username": "ci-bot"}, "acme"
         )
 
@@ -75,13 +75,12 @@ class PluginOptionsTest(unittest.TestCase):
                 )
             ],
         )
-        self.assertEqual(result.plugin, "dokploy")
         self.assertEqual(result.options["registry_username"], "ci-bot")
         self.assertEqual(result.secrets, ["api_key"])
 
     def test_a_secret_option_is_refused_before_anything_is_written(self):
         with self.assertRaises(ActionPlatformError) as raised:
-            self.remote.set_plugin_options(
+            self.remote.update_plugin_options(
                 "dokploy", {"registry_username": "ci-bot", "registry_password": "tok"}
             )
 
@@ -93,14 +92,14 @@ class PluginOptionsTest(unittest.TestCase):
 
     def test_an_option_the_plugin_does_not_have_is_refused(self):
         with self.assertRaises(ActionPlatformError) as raised:
-            self.remote.set_plugin_options("dokploy", {"region": "eu"})
+            self.remote.update_plugin_options("dokploy", {"region": "eu"})
 
         self.assertIn("no option region", str(raised.exception))
         self.assertEqual(self.remote.writes(), [])
 
     def test_a_plugin_the_platform_does_not_have_is_refused(self):
         with self.assertRaises(ActionPlatformError) as raised:
-            self.remote.set_plugin_options("nothing", {"url": "x"})
+            self.remote.update_plugin_options("nothing", {"url": "x"})
 
         self.assertIn("no plugin 'nothing'", str(raised.exception))
         self.assertEqual(self.remote.writes(), [])

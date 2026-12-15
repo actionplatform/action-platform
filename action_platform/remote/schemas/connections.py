@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 from action_platform.remote.schemas.base import Open, UtcDateTime
 
 
@@ -13,11 +11,3 @@ class ConnectionResult(Open):
     detail: str = ""
     facts: dict[str, str] = {}
     checked_at: UtcDateTime | None = None
-
-
-class PluginOptionsResult(Open):
-    """What a plugin's options hold after a change: the plain values, and the names of the secrets kept, never their values."""
-
-    plugin: str
-    options: dict[str, Any] = {}
-    secrets: list[str] = []

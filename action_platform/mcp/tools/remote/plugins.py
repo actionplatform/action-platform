@@ -26,6 +26,6 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ],
         organization: OrgId = None,
-    ) -> schemas.PluginOptionsResult:
+    ) -> schemas.PluginOptions:
         """Set plain options of a plugin of the organization, as Configure on its Connect card does (needs org.manage); it checks the connection again. A secret option, such as registry_password or an API key, is refused with where the user enters it: never pass or ask for a secret value. The answer holds the plain values and the names of the secrets kept, never a secret. Ask the user first."""
-        return remote.set_plugin_options(plugin, options, organization)
+        return remote.update_plugin_options(plugin, options, organization)
