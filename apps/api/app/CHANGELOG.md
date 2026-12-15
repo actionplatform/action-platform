@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.114.0 — 2026-12-15
+
+### Bug Fixes
+- **api:** let organizations that share a GitHub App rotate its webhook secret (#2183)
+- **api:** invite existing accounts on organization import (#2181)
+
+### Refactoring
+- **core:** compare repository identity in one helper (#1664) (#2180)
+- **plugins:** remove unused event delivery (#1665) (#2179)
+
 ## v0.113.0 — 2026-12-15
 
 ### Features
