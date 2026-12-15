@@ -16,25 +16,22 @@ from action_platform.core.operations import operation
 from action_platform.core.scopes import CRITICALITIES, KINDS
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
+from action_platform.mcp.params import (
+    Component,
+    DryRun,
+    Level,
+    ProjectDir,
+    Reason,
+    ReleaseDryRun,
+    RollbackVersion,
+    ScopeName,
+    ShipVersion,
+    SkipGates,
+    Stage,
+)
 from action_platform.mcp.tools.remote.pending import hide
 from action_platform.remote.client import Remote
 from action_platform.remote.link import linked
-
-ProjectDir = Annotated[
-    str | None, Field(description="Project directory; default is the cwd.")
-]
-Stage = Annotated[
-    str | None,
-    Field(
-        description="dev or prod; default comes from the branch (main/master → prod)."
-    ),
-]
-Reason = Annotated[
-    str | None,
-    Field(
-        description="Why it ships now. On a linked project the platform's approvers read it; a hotfix release deployed during a freeze needs one, and it opens an approval request"
-    ),
-]
 
 
 def _tool(project: str | None) -> ActionPlatform:
@@ -64,19 +61,10 @@ def _hosted_app(
 def register(mcp: Any) -> None:
     @tool(mcp, operation("releases", "create"), annotations=REACHES_OUT)
     def releases_create(
-        level: Annotated[
-            str, Field(description="patch, minor, major or X.Y.Z")
-        ] = "patch",
+        level: Level = "patch",
         project: ProjectDir = None,
-        dry_run: Annotated[
-            bool, Field(description="true only computes the next version and changelog")
-        ] = True,
-        component: Annotated[
-            str | None,
-            Field(
-                description="A [components.<name>] of platform.toml, e.g. web; default the repository"
-            ),
-        ] = None,
+        dry_run: ReleaseDryRun = True,
+        component: Component = None,
     ) -> schemas.ReleasePlan | schemas.ReleasePreview | schemas.Pending:
         """Bump version, write CHANGELOG, tag, push and publish a release.
 
@@ -133,7 +121,7 @@ def register(mcp: Any) -> None:
 
     @tool(mcp, operation("scopes", "get"), annotations=READ_ONLY)
     def scopes_get(
-        name: Annotated[str, Field(description="A scope name from scopes_list")],
+        name: ScopeName,
         project: ProjectDir = None,
     ) -> schemas.ScopeSpecRow:
         """One scope of this repository from `[[scopes]]` of platform.toml: its name, kind and criticality (test, low, medium, high, critical)."""
@@ -197,12 +185,17 @@ def register(mcp: Any) -> None:
     @tool(mcp, operation("deployments", "record"), annotations=REACHES_OUT)
     def deployments_record(
         target: Annotated[
-            str, Field(description="A target name of [deploy] in platform.toml")
+            str,
+            Field(
+                description="A deploy target name: [deploy] in platform.toml, deployments_list on the platform"
+            ),
         ],
         version: Annotated[
             str, Field(description="The release that was shipped: 1.4.0 or v1.4.0")
         ],
-        stage: Annotated[str | None, Field(description="The scope it reached")] = None,
+        stage: Annotated[
+            str | None, Field(description="The scope the release reached")
+        ] = None,
         url: Annotated[
             str | None, Field(description="Where it can be seen, if anywhere")
         ] = None,
@@ -229,20 +222,10 @@ def register(mcp: Any) -> None:
     def deployments_create(
         project: ProjectDir = None,
         stage: Stage = None,
-        dry_run: Annotated[bool, Field(description="true runs preflight only")] = True,
-        version: Annotated[
-            str | None,
-            Field(
-                description="Release to ship (its tag v<version>); default: the tag HEAD sits on. A deploy never ships an untagged tree"
-            ),
-        ] = None,
+        dry_run: DryRun = True,
+        version: ShipVersion = None,
         reason: Reason = None,
-        skip_gates: Annotated[
-            list[str] | None,
-            Field(
-                description="Gates of the target's workflow to skip (names from `gates` in its [[deploy.targets]]), sent as the skip_gates input; needs a reason, and on the platform project.manage"
-            ),
-        ] = None,
+        skip_gates: SkipGates = None,
     ) -> list[schemas.DeployResult] | schemas.Pending:
         """Ship a release to the [deploy] target of platform.toml.
 
@@ -290,10 +273,7 @@ def register(mcp: Any) -> None:
 
     @tool(mcp, operation("deployments", "rollback"), annotations=DESTRUCTIVE)
     def deployments_rollback(
-        to_version: Annotated[
-            str | None,
-            Field(description="Version to return to; default is the previous one"),
-        ] = None,
+        version: RollbackVersion = None,
         project: ProjectDir = None,
         stage: Stage = None,
         target: Annotated[
@@ -303,8 +283,12 @@ def register(mcp: Any) -> None:
             ),
         ] = None,
         reason: Reason = None,
+        to_version: Annotated[
+            str | None, Field(description="Deprecated: use version")
+        ] = None,
     ) -> schemas.RolledBack | list[schemas.DeployResult] | schemas.Pending:
         """Return the deployed target to a previous version. Confirm with the user first. On a project linked to the platform the CLI is logged in to (its git remote is an app there) the platform deploys that earlier release with its freezes and approval policies, answering a refusal, or `approval` and `message` (waiting for approval: <id>) when held; a platform that cannot be reached refuses. Nothing runs on this machine then; unlinked projects roll back here, with no platform rules."""
+        to_version = version or to_version
         link = linked(_root(project))
 
         if link:

@@ -11,6 +11,19 @@ from action_platform.core.operations import operation
 from action_platform.core.wiring import wired
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
+from action_platform.mcp.params import (
+    Base,
+    Body,
+    BranchCode,
+    BranchKind,
+    BranchSlug,
+    Component,
+    Draft,
+    Level,
+    ProjectDir,
+    ReleaseDryRun,
+    Title,
+)
 from action_platform.mcp.tools.remote.common import AppId, SessionId, in_session
 from action_platform.mcp.tools.remote.pending import hide
 from action_platform.remote import releases as lookup
@@ -26,12 +39,7 @@ def register(mcp: Any, remote: Remote) -> None:
     )
     def gitflow_audit(
         id: AppId,
-        project: Annotated[
-            str | None,
-            Field(
-                description="Local checkout to audit instead of the platform's clone: its current branch and the commits made on this machine, the same check branches_push applies"
-            ),
-        ] = None,
+        project: ProjectDir = None,
     ) -> schemas.AuditedBranch:
         """Check a branch and its commits against git-flow and Conventional Commits. Without `project` it audits the platform's clone of the app, which holds only what reached the remote: commits made in a local checkout are not in it, so pass `project` to audit them. `checked` says which one was audited. With a develop branch, `behind` lists the commits of `stable` (main/master) develop lacks."""
         if project is None:
@@ -114,24 +122,15 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(mcp, operation("releases", "create"), annotations=REACHES_OUT)
     def releases_create(
         id: AppId,
-        level: Annotated[
-            str, Field(description="patch, minor, major or X.Y.Z")
-        ] = "patch",
-        dry_run: Annotated[
-            bool, Field(description="true only computes the next version and changelog")
-        ] = True,
+        level: Level = "patch",
+        dry_run: ReleaseDryRun = True,
         branch: Annotated[
             str | None,
             Field(
                 description="Release from this branch instead of the app's default branch. main/master cut a stable version, anything else an rc"
             ),
         ] = None,
-        component: Annotated[
-            str | None,
-            Field(
-                description="Release one component of the app's platform.toml (tag <component>/vX.Y.Z) instead of the repository; default the repository"
-            ),
-        ] = None,
+        component: Component = None,
     ) -> schemas.ReleasePreview | schemas.Pending:
         """Bump, changelog, tag and publish a release on the platform.
 
@@ -175,17 +174,9 @@ def register(mcp: Any, remote: Remote) -> None:
     )
     def start_branch(
         id: AppId,
-        kind: Annotated[
-            str,
-            Field(
-                description="feature, bugfix, hotfix, release, support, chore, docs, refactor, test, ci, perf"
-            ),
-        ],
-        code: Annotated[str, Field(description="Issue or ticket code: 42, PROJ-123")],
-        slug: Annotated[
-            str | None,
-            Field(description="Two or three words for the branch name; normalized"),
-        ] = None,
+        kind: BranchKind,
+        code: BranchCode,
+        slug: BranchSlug = None,
         session_id: SessionId = None,
     ) -> schemas.BranchStarted:
         """Start a git-flow branch on the app: right base, create <kind>/<code>[-slug], push it; the app is then checked out on it."""
@@ -212,14 +203,8 @@ def register(mcp: Any, remote: Remote) -> None:
     )
     def propose_pull_request(
         id: AppId,
-        base: Annotated[
-            str | None,
-            Field(description="Target branch; default from the git-flow rules"),
-        ] = None,
-        title: Annotated[
-            str | None,
-            Field(description="Pull request title; default from the commits"),
-        ] = None,
+        base: Base = None,
+        title: Title = None,
     ) -> schemas.PullRequestPlan:
         """Compute the pull request for the clone's current branch: target, title, body, commits. Nothing is opened."""
         return remote.propose_pr(id, base, title)
@@ -231,15 +216,10 @@ def register(mcp: Any, remote: Remote) -> None:
     )
     def open_pull_request(
         id: AppId,
-        base: Annotated[
-            str | None,
-            Field(description="Target branch; default from the git-flow rules"),
-        ] = None,
-        title: Annotated[str | None, Field(description="Pull request title")] = None,
-        body: Annotated[
-            str | None, Field(description="Pull request body in Markdown")
-        ] = None,
-        draft: Annotated[bool, Field(description="Open it as a draft")] = False,
+        base: Base = None,
+        title: Title = None,
+        body: Body = None,
+        draft: Draft = False,
         session_id: SessionId = None,
     ) -> schemas.PullRequestOpened:
         """Open the pull request from the clone's current branch on the code host with the platform's credentials. Confirm with the user first. Checked out on develop (branches_checkout), it opens the promotion into main/master; merge it with pull_requests_merge, then cut the stable version with releases_create(branch='master')."""
@@ -339,10 +319,7 @@ def register(mcp: Any, remote: Remote) -> None:
     )
     def push_branch(
         id: AppId,
-        project: Annotated[
-            str | None,
-            Field(description="Local checkout to push from; default is the cwd"),
-        ] = None,
+        project: ProjectDir = None,
         pull_request: Annotated[
             bool,
             Field(

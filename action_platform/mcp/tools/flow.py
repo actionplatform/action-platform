@@ -12,10 +12,16 @@ from action_platform.core.operations import operation
 from action_platform.core.wiring import wired
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, WRITES_LOCAL, tool
-
-ProjectDir = Annotated[
-    str | None, Field(description="Project directory; default is the cwd.")
-]
+from action_platform.mcp.params import (
+    Base,
+    Body,
+    BranchCode,
+    BranchKind,
+    BranchSlug,
+    Draft,
+    ProjectDir,
+    Title,
+)
 
 
 def _root(project: str | None) -> Path:
@@ -42,19 +48,9 @@ def register(mcp: Any) -> None:
         annotations=REACHES_OUT,
     )
     def start_branch(
-        kind: Annotated[
-            str,
-            Field(
-                description="feature, bugfix, hotfix, release, support, chore, docs, refactor, test, ci, perf"
-            ),
-        ],
-        code: Annotated[
-            str,
-            Field(description="Issue or ticket code: 42, PROJ-123, 1.4.0 for release"),
-        ],
-        slug: Annotated[
-            str | None, Field(description="Optional words appended as a slug")
-        ] = None,
+        kind: BranchKind,
+        code: BranchCode,
+        slug: BranchSlug = None,
         project: ProjectDir = None,
         push: Annotated[bool, Field(description="Push the new branch upstream")] = True,
         from_ref: Annotated[
@@ -134,12 +130,8 @@ def register(mcp: Any) -> None:
     )
     def propose_pull_request(
         project: ProjectDir = None,
-        base: Annotated[
-            str | None, Field(description="Target branch; default from git-flow")
-        ] = None,
-        title: Annotated[
-            str | None, Field(description="Default: first commit on the branch")
-        ] = None,
+        base: Base = None,
+        title: Title = None,
     ) -> schemas.PullRequestPlan:
         """Compute the pull request for the current branch: target, title and a body grouped by commit type.
 
@@ -163,20 +155,10 @@ def register(mcp: Any) -> None:
     )
     def open_pull_request(
         project: ProjectDir = None,
-        base: Annotated[
-            str | None, Field(description="Target branch; default from git-flow")
-        ] = None,
-        title: Annotated[
-            str | None,
-            Field(description="Pull request title; default from the commits"),
-        ] = None,
-        body: Annotated[
-            str | None,
-            Field(
-                description="Description; on a pull request already open for the branch it replaces the current one, left out it keeps it"
-            ),
-        ] = None,
-        draft: Annotated[bool, Field(description="Open it as a draft")] = False,
+        base: Base = None,
+        title: Title = None,
+        body: Body = None,
+        draft: Draft = False,
     ) -> schemas.LocalPullRequestOpened:
         """Open the pull request on the source host after the git-flow audit, pushing the branch's new commits first (never forced).
 
