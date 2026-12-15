@@ -25,6 +25,7 @@ from action_platform.core.release import changelog
 from action_platform.core.wiring import Wiring, slot, wired
 
 MAX_BUNDLE_BYTES = 1_400_000
+WORKTREES_DIR = ".worktrees"
 
 
 class BranchError(ActionPlatformError):
@@ -45,6 +46,12 @@ class Branch:
     base: str
     pushed: bool = False
     path: Path | None = None
+
+
+@dataclass
+class WorktreeRemoved:
+    path: Path
+    branch: str
 
 
 @dataclass
@@ -193,15 +200,15 @@ class GitFlow:
         slug: str | None = None,
         push: bool = True,
         from_ref: str | None = None,
-        worktree: Path | None = None,
+        worktree: Path | bool | None = None,
     ) -> Branch:
-        """Start a work branch: from the checked-out base by default, from `from_ref` (the base or origin/<base>) without touching the base, or in a new worktree at `worktree`."""
-        if worktree is None and not self.repo.is_clean():
+        """Start a work branch: from the checked-out base by default, from `from_ref` (the base or origin/<base>) without touching the base, or in a new worktree at `worktree`, which is `<checkout>/.worktrees/<kind>-<code>` when True."""
+        if not worktree and not self.repo.is_clean():
             raise BranchError("working tree is dirty — commit or stash first")
 
         name = branch_name(kind, code, slug)
         base = self.resolve_base(kind)
-        target = self._worktree_target(worktree)
+        target = self._worktree_target(worktree, kind, code)
         self.install_hooks()
         self.repo.fetch(tags=False)
 
@@ -227,16 +234,50 @@ class GitFlow:
 
         return Branch(name=name, base=base, pushed=push, path=target)
 
-    def _worktree_target(self, worktree: Path | None) -> Path | None:
-        if worktree is None:
+    def _worktree_target(
+        self, worktree: Path | bool | None, kind: str, code: str
+    ) -> Path | None:
+        if not worktree:
             return None
 
-        target = Path(worktree).expanduser().resolve()
+        target = (
+            self._default_worktree(kind, code)
+            if worktree is True
+            else Path(worktree).expanduser().resolve()
+        )
 
         if target.exists() and (not target.is_dir() or any(target.iterdir())):
             raise BranchError(f"worktree path {target} exists and is not empty")
 
         return target
+
+    def _default_worktree(self, kind: str, code: str) -> Path:
+        root = Repository(self.repo.checkout_root(), self.repo.runner)
+        folder = root.path / WORKTREES_DIR
+        target = folder / f"{kind}-{code}".replace("/", "-")
+
+        if not root.is_ignored(target):
+            raise BranchError(
+                f"{folder} is not ignored by git: add {WORKTREES_DIR}/ to .gitignore "
+                "or .git/info/exclude, or pass a worktree path"
+            )
+
+        return target
+
+    def remove_worktree(self, path: Path) -> WorktreeRemoved:
+        """Remove the worktree at `path` once its work is merged; refuses one with uncommitted changes and the main checkout."""
+        target = Path(path).expanduser().resolve()
+
+        if not target.is_dir():
+            raise BranchError(f"worktree {target} does not exist")
+
+        if target == self.repo.checkout_root():
+            raise BranchError(f"{target} is the main checkout, not a worktree")
+
+        name = Repository(target, self.repo.runner).branch
+        self.repo.remove_worktree(target)
+
+        return WorktreeRemoved(path=target, branch=name)
 
     def _start_ref(
         self, base: str, from_ref: str | None, in_worktree: bool

@@ -33,7 +33,7 @@ def start_through(
     code: str,
     slug: str | None,
     from_ref: str | None = None,
-    worktree: Path | None = None,
+    worktree: Path | bool | None = None,
 ) -> Branch:
     branch = wired.gitflow(root).start(
         kind, code, slug, push=False, from_ref=from_ref, worktree=worktree

@@ -39,9 +39,21 @@ def run(
     worktree: Path | None = typer.Option(
         None, "--worktree", help="Create the branch in a new git worktree at this path"
     ),
+    in_worktree: bool = typer.Option(
+        False,
+        "--in-worktree",
+        help="Create the branch in a new git worktree at .worktrees/<kind>-<code> of this checkout",
+    ),
 ) -> None:
     """Start a branch: checkout the right base (develop or main), pull, create <kind>/<code>; a release branch reaches the code host through the platform."""
     cwd = Path.cwd()
+
+    in_worktree = in_worktree is True
+
+    if worktree and in_worktree:
+        raise typer.BadParameter("pass --worktree or --in-worktree, not both")
+
+    where = worktree or in_worktree
 
     if hosted(kind, push):
         if credentials.load() is None:
@@ -49,11 +61,11 @@ def run(
 
         remote, _, row = _remote_app(None)
         branch = start_through(
-            remote, row.registry_id, cwd, kind, code, slug, from_ref, worktree
+            remote, row.registry_id, cwd, kind, code, slug, from_ref, where
         )
     else:
         branch = wired.gitflow(cwd).start(
-            kind, code, slug, push=push, from_ref=from_ref, worktree=worktree
+            kind, code, slug, push=push, from_ref=from_ref, worktree=where
         )
 
     logger.info(

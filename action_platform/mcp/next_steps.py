@@ -27,6 +27,10 @@ EXTRA: dict[str, tuple[tuple[str, str], ...]] = {
         ("pull_requests_open", "open the pull request for the pushed branch"),
         ("pipelines_runs", "read the CI runs of the branch"),
     ),
+    "branches_worktrees_remove": (
+        ("branches_start", "start the next piece of work"),
+        ("branches_sync", "bring develop up to date with what was merged"),
+    ),
     "apps_cloud": (
         ("branches_commit", "commit what it changed in the clone"),
         ("deployments_readiness", "check that a release can reach a scope"),

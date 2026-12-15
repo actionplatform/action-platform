@@ -169,6 +169,7 @@ action-platform branches start hotfix PROJ-7              # from main/master
 action-platform branches start release 1.4.0             # the platform creates release/1.4.0 on the code host as its GitHub App, then this checkout tracks it; not logged in: refused, or --no-push for a local-only branch
 action-platform branches start feature 42 login --from origin/develop   # create it from <base> or origin/<base>, without checking the base out
 action-platform branches start feature 42 login --worktree ../wt-42     # create it in a new git worktree; the current checkout stays as it is
+action-platform branches start feature 42 login --in-worktree         # the same at .worktrees/feature-42 of this checkout; refused when git does not ignore .worktrees/
 action-platform gitflow [audit] [--install-hooks] [--fix]  # audit current branch + commits; with a develop branch, also what develop lacks of main/master; lists installed git hooks that would fail, --fix reinstalls them
 action-platform gitflow rules                     # the rules every project follows: branch kinds, bases, merge targets, protected branches, commit format (JSON)
 action-platform pull-requests open [--draft] [--dry-run]          # pull request: target from the rules, body from the commits

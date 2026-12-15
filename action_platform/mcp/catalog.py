@@ -37,7 +37,7 @@ DOMAINS: dict[str, tuple[str, tuple[str, ...]]] = {
     ),
     "git_flow": (
         "Issues, branches, commits, pull requests, merge, branch protection, the agent sessions that do the work and the organization's events.",
-        ("branches", "pull_requests", "agent_sessions", "events"),
+        ("branches", "branches_worktrees", "pull_requests", "agent_sessions", "events"),
     ),
     "release": (
         "Versions, release notes, readiness and scopes.",

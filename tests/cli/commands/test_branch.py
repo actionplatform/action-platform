@@ -6,6 +6,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
+import typer
+
 from action_platform.cli.commands import branch
 from action_platform.core.flow.workflow import Branch, BranchError, GitFlow
 from action_platform.remote.credentials import Credentials
@@ -49,6 +51,41 @@ class BranchCommandTest(TempCase):
 
         self.assertEqual(git(target, "rev-parse", "--abbrev-ref", "HEAD"), "feature/2")
         self.assertTrue(any(str(target.resolve()) in line for line in logs.output))
+
+
+class InWorktreeOptionTest(TempCase):
+    def test_flag_means_the_default_folder(self):
+        repo = repo_with_origin(self.tmp_path)
+        self.patch(Path, "cwd", classmethod(lambda cls: repo))
+
+        with mock.patch.object(
+            GitFlow, "start", return_value=Branch("feature/1", "main")
+        ) as start:
+            branch.run(
+                "feature",
+                "1",
+                None,
+                push=False,
+                from_ref=None,
+                worktree=None,
+                in_worktree=True,
+            )
+
+        start.assert_called_once_with(
+            "feature", "1", None, push=False, from_ref=None, worktree=True
+        )
+
+    def test_refuses_both_options(self):
+        with self.assertRaises(typer.BadParameter):
+            branch.run(
+                "feature",
+                "1",
+                None,
+                push=False,
+                from_ref=None,
+                worktree=self.tmp_path / "wt",
+                in_worktree=True,
+            )
 
 
 class ReleaseBranchTest(TempCase):

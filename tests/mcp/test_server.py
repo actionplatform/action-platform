@@ -62,6 +62,7 @@ class ToolSurfaceTest(McpCase):
                 "pull_requests_open",
                 "push_branch",
                 "branches_push",
+                "branches_worktrees_remove",
                 "scopes_list",
                 "list_scopes",
                 "scopes_get",
@@ -448,6 +449,82 @@ class StartBranchToolTest(McpCase):
             },
         )
         self.assertIn("bugfix/6-lockfile", git(repo, "ls-remote", "--heads", "origin"))
+
+    def test_worktree_true_creates_it_under_the_ignored_folder(self):
+        repo = repo_with_origin(self.root())
+        (repo / ".git" / "info" / "exclude").write_text(
+            ".worktrees/\n", encoding="utf-8"
+        )
+
+        data = self.call(
+            "start_branch",
+            kind="feature",
+            code="5",
+            project=str(repo),
+            push=False,
+            worktree=True,
+        )
+
+        expected = (repo / ".worktrees" / "feature-5").resolve()
+        self.assertEqual(data["worktree"], str(expected))
+        self.assertEqual(
+            git(expected, "rev-parse", "--abbrev-ref", "HEAD"), "feature/5"
+        )
+
+    def test_worktree_true_refuses_an_unignored_folder(self):
+        repo = repo_with_origin(self.root())
+        exclude = repo / ".git" / "info" / "exclude"
+        exclude.write_text("!.worktrees/\n", encoding="utf-8")
+
+        with self.assertRaises(Exception) as ctx:
+            self.call(
+                "start_branch",
+                kind="feature",
+                code="5",
+                project=str(repo),
+                push=False,
+                worktree=True,
+            )
+
+        self.assertIn("not ignored", str(ctx.exception))
+
+    def test_push_branch_accepts_the_worktree_as_project(self):
+        repo = repo_with_origin(self.root(), files={}, message="chore: bootstrap")
+        target = self.tmp_path / "wt"
+        self.call(
+            "start_branch",
+            kind="bugfix",
+            code="7",
+            slug="lock",
+            project=str(repo),
+            push=False,
+            worktree=str(target),
+        )
+        git(target, "commit", "-q", "--allow-empty", "-m", "fix(deps): relock")
+
+        data = self.call("push_branch", project=str(target))
+
+        self.assertEqual(data["branch"], "bugfix/7-lock")
+        self.assertIn("bugfix/7-lock", git(repo, "ls-remote", "--heads", "origin"))
+
+    def test_branches_worktrees_remove_removes_it_after_the_work(self):
+        repo = repo_with_origin(self.root())
+        target = self.tmp_path / "wt"
+        self.call(
+            "start_branch",
+            kind="feature",
+            code="8",
+            project=str(repo),
+            push=False,
+            worktree=str(target),
+        )
+
+        data = self.call(
+            "branches_worktrees_remove", worktree=str(target), project=str(repo)
+        )
+
+        self.assertEqual(data, {"path": str(target.resolve()), "branch": "feature/8"})
+        self.assertFalse(target.exists())
 
     def test_worktree_is_null_without_one(self):
         repo = repo_with_origin(self.root())
