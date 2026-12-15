@@ -8,6 +8,7 @@ from pydantic import Field
 
 from action_platform.abc.ci_runner import LOG_WINDOW
 from action_platform.core.operations import operation
+from action_platform.mcp import params
 from action_platform.mcp.annotations import READ_ONLY, legacy_tool, tool
 from action_platform.plugins import ci
 
@@ -47,23 +48,27 @@ Window = Annotated[
 
 def register(mcp: Any) -> None:
     @tool(mcp, operation("pipelines", "runs"), aliases=(), annotations=READ_ONLY)
-    def pipelines_runs(pipeline: Pipeline, limit: Limit = 20) -> list[dict[str, Any]]:
+    def pipelines_runs(
+        pipeline: Pipeline, limit: params.Limit = 20
+    ) -> list[dict[str, Any]]:
         """The latest runs of a pipeline: number, status, branch, commit, what started it, when and how long. The CI server is the one this machine is set up for."""
         return ci.runs(ci.automatic(), pipeline, limit)
 
     @tool(mcp, operation("pipelines", "get"), aliases=(), annotations=READ_ONLY)
-    def pipelines_get(pipeline: Pipeline, number: Number = 0) -> dict[str, Any]:
+    def pipelines_get(
+        pipeline: Pipeline, number: params.RunNumber = None
+    ) -> dict[str, Any]:
         """One run: status, timing, its parameters (secrets masked), what started it and the commits it built. The CI server is the one this machine is set up for."""
-        return ci.run(ci.automatic(), pipeline, number)
+        return ci.run(ci.automatic(), pipeline, number or 0)
 
     @tool(mcp, operation("pipelines", "logs"), aliases=(), annotations=READ_ONLY)
     def pipelines_logs(
         pipeline: Pipeline,
         number: Annotated[int, Field(description="Run number")],
-        start: Start = 0,
-        node: Node = "",
-        limit: Window = 64 * 1024,
-        tail: Tail = False,
+        start: params.LogStart = 0,
+        node: params.LogNode = None,
+        limit: params.LogLimit = None,
+        tail: params.LogTail = False,
     ) -> dict[str, Any]:
         """A window of a run's log from an offset, secrets masked: `text`, `next_start` to resume from and `more` while there is more to read or the run still writes. The CI server is the one this machine is set up for."""
         return ci.log(ci.automatic(), pipeline, number, start, node, limit, tail)

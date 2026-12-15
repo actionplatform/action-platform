@@ -10,7 +10,7 @@ from pydantic import Field
 
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.operations import operation
-from action_platform.mcp import schemas
+from action_platform.mcp import params, schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
 from action_platform.mcp.tools.remote.common import AppId, OrgId, app_in_project, org_of
 from action_platform.remote.client import Remote
@@ -138,9 +138,7 @@ def register(mcp: Any, remote: Remote) -> None:
             str | None,
             Field(description="One pipeline from pipelines_list; every one when empty"),
         ] = None,
-        limit: Annotated[
-            int, Field(ge=1, le=100, description="How many, newest first")
-        ] = 20,
+        limit: params.Limit = 20,
     ) -> schemas.CiPipelines:
         """The app's runs read live from its CI, newest first: pipeline (`job`), number, status, branch, commit and who started it, with `errors` for a pipeline the CI could not read. Pass a run's number and `job` to pipelines_get or pipelines_logs."""
         project, app = app_in_project(remote, id)
@@ -209,31 +207,10 @@ def register(mcp: Any, remote: Remote) -> None:
                 description="The job the run belongs to; empty is the app's linked job, or the failed run's own job when number is null"
             ),
         ] = "",
-        start: Annotated[
-            int,
-            Field(
-                ge=0,
-                description="Offset to read from; resume at the answer's next_start",
-            ),
-        ] = 0,
-        node: Annotated[
-            str | None,
-            Field(description="One stage or step of the run, from its stages"),
-        ] = None,
-        tail: Annotated[
-            bool,
-            Field(
-                description="Read the end of the log instead of a window from `start`: what a finished run ended with"
-            ),
-        ] = False,
-        limit: Annotated[
-            int | None,
-            Field(
-                ge=1,
-                le=256 * 1024,
-                description="At most this many bytes per answer; 64 KiB when null",
-            ),
-        ] = None,
+        start: params.LogStart = 0,
+        node: params.LogNode = None,
+        tail: params.LogTail = False,
+        limit: params.LogLimit = None,
     ) -> schemas.CiLogChunk:
         """A CI run's log, read live from the app's CI with the credentials the platform holds: the Jenkins console, a GitHub Actions or GitLab CI job. Without `number` it is the latest failed run's. Capped per answer, console annotations stripped; `tail` reads the end; `more` says the log goes on from `next_start`; secrets are redacted."""
         return run_log(remote, id, number, job, start, node, tail, limit)
@@ -246,12 +223,7 @@ def register(mcp: Any, remote: Remote) -> None:
     )
     def pipelines_get(
         id: AppId,
-        number: Annotated[
-            int | None,
-            Field(
-                description="The run's number from pipelines_runs; null reads the latest run"
-            ),
-        ] = None,
+        number: params.RunNumber = None,
         job: Annotated[
             str,
             Field(

@@ -12,7 +12,7 @@ from pydantic import Field
 from action_platform import __version__
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.operations import resource_of
-from action_platform.mcp import glossary
+from action_platform.mcp import convention, glossary
 from action_platform.mcp.annotations import READ_ONLY, ToolError
 from action_platform.mcp.tools.remote.since import SINCE, outdated
 
@@ -166,14 +166,18 @@ def describe(tools: Iterable[Any], include_deprecated: bool = False) -> dict[str
                 continue
 
         hints = tool.annotations
-        grouped.setdefault(domain_of(tool.name), []).append(
-            {
-                "name": tool.name,
-                "summary": summary(tool.description),
-                "writes": not (hints and hints.read_only_hint),
-                "deprecated": deprecated(tool.description),
-            }
-        )
+        row: dict[str, Any] = {
+            "name": tool.name,
+            "summary": summary(tool.description),
+            "writes": not (hints and hints.read_only_hint),
+            "deprecated": deprecated(tool.description),
+        }
+        variants = convention.variants_of(tool.name, tool.description)
+
+        if variants is not None:
+            row["variants"] = variants
+
+        grouped.setdefault(domain_of(tool.name), []).append(row)
 
     domains = [
         {"name": name, "summary": text, "tools": grouped.get(name, [])}
@@ -286,7 +290,7 @@ def register(mcp: Any, client: Any = None, through: Any = None) -> None:
             Field(description="Also list the deprecated names that still answer"),
         ] = False,
     ) -> dict[str, Any]:
-        """What this MCP server can do: its tools grouped by domain with a one-line summary and whether each writes, the usual flows, and the `--toolsets` that load only some domains. Start here when the task is not clear."""
+        """What this MCP server can do: its tools grouped by domain with a one-line summary and whether each writes, the usual flows, and the `--toolsets` that load only some domains. A tool the local and the hosted server both serve lists what each variant takes under `variants`. Start here when the task is not clear."""
         if domain is not None and domain not in DOMAINS:
             raise ToolError(f"no domain {domain!r}: use {', '.join(DOMAINS)}")
 
@@ -301,6 +305,7 @@ def register(mcp: Any, client: Any = None, through: Any = None) -> None:
             "server": "remote" if remote else "local",
             "version": __version__,
             "toolsets": list(DOMAINS),
+            "shared_tools": convention.RULE,
             "flows": FLOWS,
             **described,
         }

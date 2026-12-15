@@ -10,6 +10,15 @@ from action_platform.core.operations import operation, shown
 from action_platform.core.release.tags import normalize_tag
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import DESTRUCTIVE, REACHES_OUT, READ_ONLY, tool
+from action_platform.mcp.params import (
+    DryRun,
+    Reason,
+    RollbackVersion,
+    ScopeName,
+    ShipVersion,
+    SkipGates,
+    Stage,
+)
 from action_platform.mcp.tools.remote.common import AppId, app_in_project, org_of
 from action_platform.mcp.tools.remote.pending import followed, hide
 from action_platform.remote import deployments as lookup, scopes as scope_lookup
@@ -19,7 +28,6 @@ from action_platform.remote.link import previous_release
 WAIT_SECONDS = 900
 Criticality = Literal["test", "low", "medium", "high", "critical"]
 ScopeKind = Literal["web", "job", "worker", "static", "library"]
-ScopeName = Annotated[str, Field(description="A scope name from scopes_list")]
 Deployment = Annotated[
     str | None,
     Field(
@@ -181,37 +189,17 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(mcp, operation("deployments", "create"), annotations=REACHES_OUT)
     def deployments_create(
         id: AppId,
-        stage: Annotated[
-            str | None,
-            Field(
-                description="The scope to deploy to (scopes_list); default from the branch: prod on main, dev elsewhere"
-            ),
-        ] = None,
-        dry_run: Annotated[bool, Field(description="true runs preflight only")] = True,
-        version: Annotated[
-            str | None,
-            Field(
-                description="Release to ship (tag v<version>); default: the tag the app's checkout sits on. A deploy never ships an untagged tree"
-            ),
-        ] = None,
+        stage: Stage = None,
+        dry_run: DryRun = True,
+        version: ShipVersion = None,
         background: Annotated[
             bool,
             Field(
                 description="With dry_run=false: answer `queued` at once instead of waiting for the deployment to end; deployments_wait follows it"
             ),
         ] = False,
-        reason: Annotated[
-            str | None,
-            Field(
-                description="Why it ships now. Required with dry_run=false for a hotfix release (cut from a hotfix/* branch) deployed during a freeze: it opens an approval request and the approvers read this. Required with skip_gates, and kept on the deployment"
-            ),
-        ] = None,
-        skip_gates: Annotated[
-            list[str] | None,
-            Field(
-                description="Gates of the target's workflow to skip (names from `gates` in its [[deploy.targets]], e.g. integration): sent to the workflow as the skip_gates input. Needs a reason and project.manage (owner, admin or the project team's maintainer); recorded on the deployment"
-            ),
-        ] = None,
+        reason: Reason = None,
+        skip_gates: SkipGates = None,
     ) -> list[schemas.DeployResult] | schemas.Pending:
         """Ship a release to one of the app's scopes. Defaults to preflight; call again with dry_run=false to deploy. Cut the release first (`releases_create`) when none exists; the scope's criticality decides whether the release may go there, and, when `version` is given, a release whose readiness for the scope is blocked is refused (releases_readiness says why). A deploy always runs on the platform's worker: without background the tool follows it and answers with the results, or with its `status` when it still runs after 15 minutes; with background=true it answers `queued` at once. deployments_status, deployments_logs and deployments_wait follow the deployment. When the scope's approval policy holds the deploy, it answers at once with `approval` and `message` (waiting for approval: <id>): nothing ships until the people the policy names approve it (deployments_approvals, deployments_decide). While a freeze holds the scope the deploy answers 409 (code `frozen`), forced or not: only a hotfix release (cut from a hotfix/* branch) passes, and deploying it with dry_run=false and a `reason` opens an approval request from the deploy policy of the scope's criticality instead of shipping. A failed dispatched target's `failure` says `gate` when only a declared gate failed (the outside check its workflow runs) and `package` when another job did."""
         gates = tuple(skip_gates or ())
@@ -239,25 +227,15 @@ def register(mcp: Any, remote: Remote) -> None:
         stage: Annotated[
             str, Field(description="The scope to roll back in (scopes_list)")
         ],
-        version: Annotated[
-            Tag | None,
-            Field(
-                description="The earlier release to put back; default the newest one the target ran successfully in the scope before the current one"
-            ),
-        ] = None,
-        dry_run: Annotated[bool, Field(description="true runs preflight only")] = True,
+        version: RollbackVersion = None,
+        dry_run: DryRun = True,
         background: Annotated[
             bool,
             Field(
                 description="With dry_run=false: answer `queued` at once instead of waiting for the deployment to end; deployments_wait follows it"
             ),
         ] = False,
-        reason: Annotated[
-            str | None,
-            Field(
-                description="Why it ships now. Required with dry_run=false for a hotfix release (cut from a hotfix/* branch) deployed during a freeze: it opens an approval request and the approvers read this"
-            ),
-        ] = None,
+        reason: Reason = None,
     ) -> list[schemas.DeployResult] | schemas.Pending:
         """Return one deploy target in one scope to an earlier release: a deploy of that existing tag to that target alone, so the other targets of the scope keep what they run. It goes through the platform's deploy path, so it needs what a deploy needs (app.release and a release-scoped token), is refused when the release's readiness for the scope is blocked or the scope's criticality refuses it, runs on the worker and is recorded and audited like any deploy. When the organization's rollback policy holds it, it answers with `approval` (waiting for approval: <id>) and ships once approved. Defaults to preflight; show it, then call again with dry_run=false."""
         if version is None:
@@ -310,10 +288,7 @@ def register(mcp: Any, remote: Remote) -> None:
     @tool(mcp, operation("apps", "diagnose"), annotations=READ_ONLY)
     def diagnose(
         id: AppId,
-        stage: Annotated[
-            str | None,
-            Field(description="The deploy scope to check; default follows the branch"),
-        ] = None,
+        stage: Stage = None,
     ) -> list[schemas.Diagnosis]:
         """Health, status and URL of what is deployed."""
         return remote.diagnose(id, stage)
@@ -450,13 +425,16 @@ def register(mcp: Any, remote: Remote) -> None:
     def deployments_record(
         id: AppId,
         target: Annotated[
-            str, Field(description="A target name from deployments_list")
+            str,
+            Field(
+                description="A deploy target name: [deploy] in platform.toml, deployments_list on the platform"
+            ),
         ],
         version: Annotated[
             str, Field(description="The release that was shipped: 1.4.0 or v1.4.0")
         ],
         stage: Annotated[
-            str | None, Field(description="The deploy scope the release reached")
+            str | None, Field(description="The scope the release reached")
         ] = None,
         url: Annotated[
             str | None, Field(description="Where it can be seen, if anywhere")

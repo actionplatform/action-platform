@@ -24,11 +24,7 @@ from action_platform.core.scaffold.sources import LocalTemplateStore
 from action_platform.core.wiring import wired
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, WRITES_LOCAL, tool
-
-ProjectDir = Annotated[
-    str | None, Field(description="Project directory; default is the cwd.")
-]
-
+from action_platform.mcp.params import ProjectDir
 
 TemplateSourceArg = Annotated[
     str | None,
