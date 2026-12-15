@@ -240,3 +240,106 @@ class FollowingWorkerTest(GateCase):
 
         self.assertIn("every worker slot is busy", one["waiting"])
         self.assertEqual(logs["waiting"], one["waiting"])
+
+
+class StackLockTest(ParallelCase):
+    def handlers(self, db, keys):
+        from app.services.jobs.context import JobContext
+        from app.services.jobs.handlers import JobHandlers
+
+        handlers = JobHandlers(db, None, mock.Mock())
+        service = mock.Mock()
+        service.lock_keys.return_value = keys
+        ctx = mock.Mock(spec=JobContext, registry_id="r1")
+        ctx.body = {"stage": "test", "dry_run": False}
+        handlers.context = mock.Mock(return_value=ctx)
+        handlers._host_credentials = mock.Mock(return_value=None)
+        handlers._deploy_service = mock.Mock(return_value=service)
+        handlers._frozen = mock.Mock()
+        handlers._held = mock.Mock(side_effect=lambda ctx, payload, request: request)
+        handlers._deploy = mock.Mock(return_value=[{"ok": True}])
+
+        return handlers
+
+    def test_a_target_names_no_stack_by_default(self):
+        from action_platform.abc.deploy_target import DeployTarget
+
+        class Plain(DeployTarget):
+            name = "plain"
+
+            def preflight(self, ctx):
+                return None
+
+            def deploy(self, ctx):
+                return None
+
+        self.assertIsNone(Plain().lock_key("test"))
+
+    def test_the_service_keys_are_the_stacks_its_targets_name(self):
+        from contextlib import nullcontext
+
+        from action_platform.core.exception import DeployError
+        from app.schemas import DeployRequest
+        from app.services.deployments.service import DeploymentsService
+
+        named, plain = mock.Mock(), mock.Mock()
+        named.lock_key.return_value = "shared-stack"
+        plain.lock_key.return_value = None
+        tool = mock.Mock()
+        tool.deployer.targets.return_value = [named, plain]
+        service = DeploymentsService(mock.Mock())
+        service._shipping = mock.Mock(return_value=nullcontext(tool))
+        body = DeployRequest(stage="test", dry_run=False)
+
+        self.assertEqual(service.lock_keys("r1", body), ["shared-stack"])
+        named.lock_key.assert_called_once_with("test")
+
+        tool.deployer.targets.side_effect = DeployError("no target")
+
+        self.assertEqual(service.lock_keys("r1", body), [])
+
+    def test_a_deploy_of_a_held_stack_is_busy_and_ships_nothing(self):
+        from app.services.jobs.locks import Busy, JobLocks
+
+        db = self.database()
+        handlers = self.handlers(db, ["shared-stack"])
+
+        with JobLocks(db).hold(["stack:shared-stack"]), self.assertRaises(Busy):
+            handlers.deploy({})
+
+        handlers._deploy.assert_not_called()
+
+        self.assertEqual(handlers.deploy({}), [{"ok": True}])
+
+    def test_a_deploy_without_a_stack_holds_no_more_than_before(self):
+        from app.services.jobs.locks import JobLocks
+
+        db = self.database()
+        handlers = self.handlers(db, [])
+
+        with JobLocks(db).hold(["stack:shared-stack"]):
+            self.assertEqual(handlers.deploy({}), [{"ok": True}])
+
+    def test_a_deploy_waiting_on_a_stack_is_deferred_and_says_why(self):
+        from app.services.jobs.locks import JobLocks
+        from app.services.jobs.worker import Worker
+
+        db = self.database()
+        queue = self.queue(db)
+        job = queue.enqueue(
+            Kind.DEPLOY, {"body": {"stage": "test"}}, organization_id="o1", app_id="a2"
+        )
+        handlers = self.handlers(db, ["shared-stack"])
+        worker = Worker(db, None, "w", registry=mock.Mock())
+        worker.handlers = {"deploy": handlers.deploy}
+
+        with JobLocks(db).hold(["stack:shared-stack"]):
+            worker.handle(queue.claim("w"))
+
+        found = queue.get(job.id)
+
+        self.assertEqual(found.status, "queued")
+        self.assertIn(
+            "the deploy lock of stack shared-stack is held", queue.waiting(found)
+        )
+        handlers._deploy.assert_not_called()

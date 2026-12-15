@@ -39,7 +39,7 @@ from app.services.jobs import (  # noqa: F401 — registers the job kinds
 )
 from app.services.jobs.journal import JobJournal
 from app.services.jobs.kinds import Kind
-from app.services.jobs.locks import DEPLOY, Busy, JobLocks, keys_of
+from app.services.jobs.locks import DEPLOY, STACK, Busy, JobLocks, keys_of
 from app.services.jobs.logs import JobLogs
 from app.services.jobs.queue import ORG_CAP, ROLLOUT_AGAIN, loads
 from app.services.jobs.registry import JobServices, handlers, locks_of
@@ -519,6 +519,9 @@ def describe(key: str) -> str:
         scope = rest.partition(":")[2]
 
         return f"the deploy lock of scope {scope or 'default'}"
+
+    if name == STACK:
+        return f"the deploy lock of stack {rest}"
 
     return {
         "workspace": "the app's clone",
