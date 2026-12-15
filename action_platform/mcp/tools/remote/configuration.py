@@ -108,6 +108,7 @@ def register(mcp: Any, remote: Remote) -> None:
         Protected branches (main, master, develop) refuse direct commits —
         pass branch_kind and branch_code to move the changes onto a new
         branch, and pull_request=true to open the PR in the same call.
+        Needs app.configure.
         """
         branch = (
             {"kind": branch_kind, "code": branch_code, "slug": branch_slug}
