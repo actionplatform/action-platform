@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from action_platform.abc.ci_runner import CIRunner, Stage
+from action_platform.abc.ci_runner import CIRunner, LogChunk, Stage
 from action_platform.core.config import Config
 from action_platform.core.context import Context, Run, RunRef
 from action_platform.core.exception import DeployError
@@ -278,6 +278,7 @@ def test_a_jenkins_job_starts_with_the_release_parameter_alone(tmp_path, monkeyp
 
     assert runner.started == [("team/app-prod", "", {"RELEASE_TAG": "v1.2.0"})]
     assert result.ok is True
+    assert result.verified is True
     assert result.url == "https://ci.acme.io/job/team/job/app-prod/31/"
 
 
@@ -288,7 +289,31 @@ def test_a_failed_jenkins_build_fails_the_deploy(tmp_path, monkeypatch):
     result = target.deploy(context(tmp_path))
 
     assert result.ok is False
+    assert result.verified is False
     assert result.error == "jenkins run ended failure"
+
+
+class FailingJenkins(FakeJenkins):
+    def log_tail(self, job, number, node=None, limit=None):
+        lines = "\n".join(f"step {n}" for n in range(40))
+
+        return LogChunk(
+            text=f"{lines}\nTOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789\n",
+            next_start=0,
+        )
+
+
+def test_a_failed_jenkins_build_ends_with_its_link_and_log_tail(tmp_path, monkeypatch):
+    monkeypatch.setattr("action_platform.providers.deploy.dispatched.POLL_SECONDS", 0)
+    target = jenkins_config([FailingJenkins(["failure"])]).dispatched()[0]
+
+    result = target.deploy(context(tmp_path))
+
+    assert result.ok is False
+    assert result.url == "https://ci.acme.io/job/team/job/app-prod/31/"
+    assert result.error.startswith("jenkins run ended failure\nstep 21\n")
+    assert "step 20" not in result.error
+    assert "ghp_abcdefghijklmnopqrstuvwxyz0123456789" not in result.error
 
 
 def test_jenkins_targets_need_a_connected_server():

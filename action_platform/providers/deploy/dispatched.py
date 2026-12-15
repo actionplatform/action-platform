@@ -33,6 +33,7 @@ from action_platform.core.exception import (
     DeployError,
     ProviderError,
 )
+from action_platform.core.security.redact import redact, strip_console_notes
 from action_platform.core.targets import EMBEDDED_EXECUTORS
 from action_platform.providers.deploy.pipeline_published import (
     SETTLE_SECONDS,
@@ -44,6 +45,8 @@ from action_platform.runtime.logging import logger
 FINAL = ("success", "failure", "unstable", "aborted")
 POLL_SECONDS = 10
 TIMEOUT_SECONDS = 3600
+TAIL_BYTES = 4096
+TAIL_LINES = 20
 
 
 class DispatchedTarget(DeployTarget):
@@ -131,6 +134,17 @@ class DispatchedTarget(DeployTarget):
 
         return "package", f"{message}: {', '.join(failed)} failed"
 
+    def log_tail(self, run: Run) -> str:
+        """The last lines of a run's log, secrets masked; empty when the CI cannot tell."""
+        try:
+            chunk = self.runner.log_tail(self.job, run.number, None, TAIL_BYTES)
+        except (NotImplementedError, ActionPlatformError):
+            return ""
+
+        lines = strip_console_notes(chunk.text).rstrip().splitlines()[-TAIL_LINES:]
+
+        return redact("\n".join(lines))
+
     def deploy(self, ctx: Context) -> DeployResult:
         """Start the job on the release and follow its run; a run the journal already holds for this target is followed again instead of starting another."""
         ref = ctx.tag or f"v{ctx.next_version}"
@@ -159,19 +173,25 @@ class DispatchedTarget(DeployTarget):
 
         if run.status != "success":
             failure, error = self.failed(run)
+            tail = self.log_tail(run)
 
             return DeployResult(
                 ok=False,
                 target=self.name,
                 version=ctx.next_version,
                 url=run.url,
-                error=error,
+                error=f"{error}\n{tail}" if tail else error,
                 failure=failure,
+                verified=False if self.version_parameter else None,
             )
 
         if self.version_parameter:
             return DeployResult(
-                ok=True, target=self.name, version=ctx.next_version, url=run.url
+                ok=True,
+                target=self.name,
+                version=ctx.next_version,
+                url=run.url,
+                verified=True,
             )
 
         within = float(ctx.env.get("AP_VERIFY_TIMEOUT", SETTLE_SECONDS))
