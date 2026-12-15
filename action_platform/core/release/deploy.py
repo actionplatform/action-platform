@@ -242,6 +242,16 @@ class Deployer:
 
         return results
 
+    def lock_keys(
+        self, target: str | None = None, stage: str | None = None
+    ) -> list[str]:
+        """The keys the targets of a deploy to `stage` name for what they change, each read from the context its deploy gets."""
+        ctx = self._context(stage=stage)
+
+        return [
+            key for t in self.targets(target, ctx.stage) if (key := t.lock_key(ctx))
+        ]
+
     def rollback(
         self,
         target: str | None = None,
