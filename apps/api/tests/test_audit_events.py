@@ -1,4 +1,4 @@
-"""Audit events of an organization: invitations created, accepted and cancelled, imports, members removed and leaving, teams deleted, team members added, removed and given another role (approved or not), the default branch protection changed — each with who did it, read only by owners and admins."""
+"""Audit events of an organization: invitations created, accepted and cancelled, imports, members removed and leaving, teams renamed and deleted, team members added, removed and given another role (approved or not), the default branch protection changed — each with who did it, read only by owners and admins."""
 
 from __future__ import annotations
 
@@ -247,6 +247,38 @@ class TeamEventsTest(AuditCase):
         self.assertEqual(event["actor"], "Ana")
         self.assertEqual(event["subject"], "Core")
         self.assertEqual(event["payload"]["team"], {"id": "t-core", "name": "Core"})
+
+    def test_renaming_a_team_records_the_names(self):
+        res = self.client.put(
+            "/api/v1/teams/t-core", json={"name": "Platform"}, headers=self.h()
+        )
+        self.assertEqual(res.status_code, 200, res.text)
+        event = self.one("team.updated")
+
+        self.assertEqual(event["actor"], "Ana")
+        self.assertEqual(event["subject"], "Platform")
+        self.assertEqual(event["payload"]["before"], "Core")
+        self.assertEqual(event["payload"]["after"], "Platform")
+
+    def test_a_team_that_owns_projects_is_not_deleted(self):
+        from app.core.db.models import Project
+
+        with self.app.state.db.session() as s:
+            s.add(
+                Project(
+                    id="p-shop",
+                    organization_id=self.org["id"],
+                    name="Shop",
+                    slug="shop",
+                    team_id="t-core",
+                )
+            )
+
+        res = self.client.delete("/api/v1/teams/t-core", headers=self.h())
+
+        self.assertEqual(res.status_code, 409, res.text)
+        self.assertIn("Shop", res.text)
+        self.assertEqual(recorded(self.app, "team.deleted"), [])
 
     def test_adding_changing_and_removing_a_team_member_each_leave_an_event(self):
         members = "/api/v1/teams/t-core/members"

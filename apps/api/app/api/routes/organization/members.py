@@ -228,7 +228,9 @@ def update_team(
     writes: OrganizationDirectoryDep,
 ) -> dict:
     allowed(caller, org, "org.manage")
-    team = writes.update_team(org.id, team_id, body.name, body.description or "")
+    team = writes.change_team(
+        org.id, team_id, body.name, body.description or "", caller.user.id
+    )
 
     return {"id": team.id, "name": team.name, "slug": team.slug}
 

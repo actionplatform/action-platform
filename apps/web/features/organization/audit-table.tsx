@@ -15,6 +15,7 @@ const ICON: Record<string, typeof Activity> = {
   "organization.imported": Download,
   "member.removed": UserMinus,
   "member.left": LogOut,
+  "team.updated": UserCog,
   "team.deleted": Trash2,
   "team.member_added": UserPlus,
   "team.member_removed": UserMinus,

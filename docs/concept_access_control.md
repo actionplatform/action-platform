@@ -117,7 +117,8 @@ An organization keeps a record of the changes to its people, its teams and its d
 | `member.role_changed` | a member's organization role changes (`PATCH /members/{user}`), with the role before and after |
 | `member.removed` | a member is removed (`DELETE /members/{user}`, or offboarded through [service access](concept_service_access.md)), with their role and e-mail |
 | `member.left` | a member leaves on their own |
-| `team.deleted` | a team is deleted |
+| `team.updated` | a team is renamed or its description changes (`PUT /teams/{team}`), with its name before and after |
+| `team.deleted` | a team is deleted (`DELETE /teams/{team}`); refused with `409`, naming them, while the team still owns projects |
 | `team.member_added`, `team.member_removed`, `team.member_role_changed` | someone joins a team, leaves it or takes another role in it, with the role before and after; a change held for a [`team_membership` approval](concept_approvals.md) is recorded when it runs, as the requester's, marked approved with the request's id; a seat an import gives carries `imported_from` |
 | `protection.default_changed` | the organization's default branch protection is turned on or off |
 | `approval.executed` | an approved [request](concept_approvals.md) ran, with the request, its kind, the outcome (`ok` or `failed`) and the job; the actor is the requester |

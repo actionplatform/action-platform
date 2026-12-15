@@ -20,6 +20,7 @@ describe("audit sentences", () => {
     expect(auditSentence(event("member.role_changed", "Dan", { before: "member", after: "admin" }))).toBe("Ana changed Dan's organization role: member → admin");
     expect(auditSentence(event("member.removed", "Dan"))).toBe("Ana removed Dan from the organization");
     expect(auditSentence(event("member.left", "Dan", {}, "Dan"))).toBe("Dan left the organization");
+    expect(auditSentence(event("team.updated", "Core 2", { before: "Core", after: "Core 2" }))).toBe("Ana renamed the team Core to Core 2");
     expect(auditSentence(event("team.deleted", "Core"))).toBe("Ana deleted the team Core");
     expect(auditSentence(event("team.member_added", "Dan", { team: { name: "Core" }, after: "developer" }))).toBe("Ana added Dan to Core as developer");
     expect(auditSentence(event("team.member_removed", "Dan", { team: { name: "Core" }, before: "developer" }))).toBe("Ana removed Dan from Core");

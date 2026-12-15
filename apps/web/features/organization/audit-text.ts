@@ -49,6 +49,8 @@ export function auditSentence(e: AuditEventRow): string {
       return `${who} removed ${e.subject} from the organization`;
     case "member.left":
       return `${e.subject} left the organization`;
+    case "team.updated":
+      return p.before && p.before !== p.after ? `${who} renamed the team ${String(p.before)} to ${e.subject}` : `${who} updated the team ${e.subject}`;
     case "team.deleted":
       return `${who} deleted the team ${e.subject}`;
     case "team.member_added":

@@ -317,9 +317,6 @@ class TeamsWrites(TeamsReads):
         if team is None:
             raise DirectoryError("team not found")
 
-        for project in self.team_projects_of(team.id):
-            project.team_id = None
-
         self.db.delete(team)
         self.db.flush()
 
