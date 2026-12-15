@@ -719,6 +719,159 @@ class LoginInvitationTest(ImportCase):
         self.assertEqual([m["email"] for m in teams[0]["members"]], ["cy@example.com"])
 
 
+class ExistingAccountImportTest(ImportCase):
+    run_import = LoginInvitationTest.run_import
+    invitation = LoginInvitationTest.invitation
+    sign_up = LoginInvitationTest.sign_up
+
+    def setUp(self):
+        from app.core.db.models import Session, User
+
+        super().setUp()
+        beta = self.client.post(
+            "/api/auth/organizations",
+            json={"name": "Beta", "slug": "beta"},
+            headers=self.h(),
+        ).json()
+        added = self.client.post(
+            "/api/auth/members",
+            json={
+                "organization_id": beta["id"],
+                "name": "Bob",
+                "email": "bob@example.com",
+                "password": "password1",
+                "role": "owner",
+            },
+            headers=self.h(),
+        )
+        self.assertEqual(added.status_code, 201, added.text)
+
+        with self.app.state.db.session() as s:
+            s.query(Session).filter_by(token=self.session).update(
+                {"active_organization_id": self.org["id"]}
+            )
+            s.query(User).filter_by(email="bob@example.com").update(
+                {"must_change_password": False}
+            )
+
+    def membership(self, email: str) -> str | None:
+        from app.core.db.models import Member, User
+
+        with self.app.state.db.session() as s:
+            return (
+                s.query(Member.role)
+                .join(User, User.id == Member.user_id)
+                .filter(User.email == email, Member.organization_id == self.org["id"])
+                .scalar()
+            )
+
+    def pending(self) -> list[str]:
+        from app.core.db.models import Invitation
+
+        with self.app.state.db.session() as s:
+            return [
+                i.email
+                for i in s.query(Invitation).filter_by(
+                    organization_id=self.org["id"], status="pending"
+                )
+            ]
+
+    def bob(self) -> str:
+        res = self.client.post(
+            "/api/auth/sign-in",
+            json={"email": "bob@example.com", "password": "password1"},
+        )
+        self.assertEqual(res.status_code, 200, res.text)
+
+        return res.json()["session"]["token"]
+
+    def test_an_existing_account_is_invited_not_seated(self):
+        preview = self.client.get(
+            "/api/v1/import/github/organizations/acme?host=gh", headers=self.h()
+        ).json()
+        self.assertEqual(
+            {p["login"]: p["status"] for p in preview["people"]}["bob"], "user"
+        )
+
+        summary = self.run_import(teams=["platform"], people=["ana", "bob"])
+
+        self.assertEqual(summary["members"], [])
+        self.assertEqual(summary["invitations"], ["bob@example.com"])
+        self.assertEqual(summary["waiting"], ["bob@example.com → Platform"])
+        self.assertIsNone(self.membership("bob@example.com"))
+        self.assertEqual(self.membership("ana@example.com"), "owner")
+        self.assertEqual(self.pending(), ["bob@example.com"])
+
+        teams = {
+            t["name"]: t
+            for t in self.client.get("/api/v1/teams", headers=self.h()).json()
+        }
+        self.assertEqual(
+            [m["email"] for m in teams["Platform"]["members"]], ["ana@example.com"]
+        )
+
+    def test_the_invitation_is_recorded_in_the_audit_trail(self):
+        from app.core.db.models import AuditEvent
+
+        self.run_import(people=["bob"])
+
+        with self.app.state.db.session() as s:
+            kinds = [
+                e.kind
+                for e in s.query(AuditEvent).filter_by(organization_id=self.org["id"])
+            ]
+
+        self.assertIn("invitation.created", kinds)
+        self.assertNotIn("member.added", kinds)
+
+    def test_the_existing_account_joins_by_accepting(self):
+        self.run_import(teams=["platform"], people=["bob"])
+        invitation = self.invitation("bob@example.com")
+
+        accepted = self.client.post(
+            f"/api/auth/invitations/{invitation['id']}/accept",
+            headers=self.h(self.bob()),
+        )
+
+        self.assertEqual(accepted.status_code, 200, accepted.text)
+        self.assertEqual(self.membership("bob@example.com"), "member")
+        teams = {
+            t["name"]: t
+            for t in self.client.get("/api/v1/teams", headers=self.h()).json()
+        }
+        self.assertEqual(
+            sorted(m["email"] for m in teams["Platform"]["members"]),
+            ["ana@example.com", "bob@example.com"],
+        )
+
+    def test_another_account_cannot_use_the_invitation(self):
+        self.run_import(people=["bob"])
+        invitation = self.invitation("bob@example.com")
+
+        refused = self.client.post(
+            "/api/auth/sign-up",
+            json={
+                "name": "Eve",
+                "email": "eve@example.com",
+                "password": "password1",
+                "invitation_id": invitation["id"],
+            },
+        )
+
+        self.assertEqual(refused.status_code, 403, refused.text)
+        self.assertIsNone(self.membership("eve@example.com"))
+        self.assertIsNone(self.membership("bob@example.com"))
+
+    def test_importing_twice_keeps_one_invitation(self):
+        self.run_import(teams=["platform"], people=["bob"])
+        again = self.run_import(teams=["platform"], people=["bob"])
+
+        self.assertEqual(again["members"], [])
+        self.assertEqual(again["invitations"], [])
+        self.assertEqual(self.pending(), ["bob@example.com"])
+        self.assertIsNone(self.membership("bob@example.com"))
+
+
 class GithubUserIdTest(unittest.TestCase):
     def test_the_directory_reads_each_member_numeric_id(self):
         from app.core.shared.credentials import Credentials

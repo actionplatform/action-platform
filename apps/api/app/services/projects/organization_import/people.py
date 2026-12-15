@@ -1,4 +1,4 @@
-"""People → members (when they already have an account), invitations by email (when the host shows one) or by host login."""
+"""People → invitations by email (when the host shows one, whether or not the person already has an account) or by host login; only people already in the organization are used as they are."""
 
 from dataclasses import dataclass, field
 
@@ -75,7 +75,7 @@ class PeopleImporter(ImportStep):
             key = person["login"].lower()
             invitation = pending.get(person["email"] or "") or pending.get(f"@{key}")
 
-            if user:
+            if user and user.id in members:
                 found.users[key] = user
             elif invitation:
                 found.invitations[key] = invitation
@@ -89,11 +89,7 @@ class PeopleImporter(ImportStep):
             if role in access.TEAM_ROLES:
                 found.roles[key] = role
 
-            if user:
-                self._add_member(user, role, inviter_id, login)
-                members.add(user.id)
-                self.summary.members.append(person["login"])
-            elif person["email"]:
+            if person["email"]:
                 self._invite(found, key, inviter_id, person, role)
             elif self.host.kind == "bitbucket" and not person.get("user_id"):
                 self.summary.skip(
@@ -110,10 +106,6 @@ class PeopleImporter(ImportStep):
                 )
 
         return found
-
-    def _add_member(self, user: User, role: str, inviter_id: str, login: str) -> None:
-        self.writes.seat_member(self.organization_id, user.id, role)
-        self.writes.joined(self.organization_id, user, inviter_id, imported_from=login)
 
     def _seats(self, role: str) -> tuple[str, dict[str, str] | None]:
         if role not in access.TEAM_ROLES:
