@@ -1071,6 +1071,23 @@ class RemoteClientTest(TempCase):
             {"delete_branch_on_merge": True, "allow_auto_merge": None},
         )
 
+    def test_the_protection_default_is_read_and_replaced(self):
+        remote = client.Remote("https://p.example", "tok")
+        self.answer = {"enforce": False}
+
+        found = remote.protection_default(organization="acme")
+
+        self.assertFalse(found.enforce)
+        self.assertEqual(self.seen["method"], "GET")
+        self.assertEqual(
+            self.seen["url"], "https://p.example/api/v1/settings/protection"
+        )
+
+        remote.set_protection_default(True)
+
+        self.assertEqual(self.seen["method"], "PUT")
+        self.assertEqual(self.seen["body"], {"enforce": True})
+
     def test_github_checks_reach_the_access_routes(self):
         remote = client.Remote("https://p.example", "tok")
         self.answer = {"org": "acme", "repos": []}

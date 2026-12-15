@@ -246,6 +246,8 @@ SHAPES.update(
         "test_ci_host": {"ok": True},
         "test_connection": {"plugin": "dokploy", "status": "connected"},
         "set_app_host": {"source_host_id": "h1"},
+        "protection_default": {"enforce": True},
+        "set_protection_default": {"enforce": True},
         "import_organizations": {"organizations": []},
         "import_preview": {
             "organization": "acme",
@@ -869,6 +871,20 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
         {},
     ),
     ("list_hosts", {"organization": "acme"}, "hosts", ("acme",), {}),
+    (
+        "protection_default",
+        {"organization": "acme"},
+        "protection_default",
+        ("acme",),
+        {},
+    ),
+    (
+        "set_protection_default",
+        {"enforce": True},
+        "set_protection_default",
+        (True, None),
+        {},
+    ),
     (
         "preview_install",
         {"project": "shop"},
@@ -1822,6 +1838,8 @@ CONCERNS = {
         "branches_protection",
         "apply_protection",
         "branches_protect",
+        "protection_default",
+        "set_protection_default",
     },
     "connections": {"connection_fix_prompt", "test_connection"},
     "security": {

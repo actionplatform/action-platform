@@ -49,3 +49,27 @@ def apply(
         return
 
     _print(remote.apply_protection(project.id, row.id, organization))
+
+
+@app.command("default")
+def default(
+    enforce: bool | None = typer.Option(
+        None,
+        "--enforce/--no-enforce",
+        help="Enforce git-flow on every app that sets nothing of its own (queues the sweep that applies the rules), or stop; omitted reads the default",
+    ),
+    organization: str | None = typer.Option(
+        None,
+        "--organization",
+        help="Organization id or slug, for a token that spans every one",
+    ),
+) -> None:
+    """The organization's default for git-flow enforcement; with --enforce or --no-enforce it sets it (needs org.manage)."""
+    remote = Remote.from_credentials()
+
+    if enforce is None:
+        _print(remote.protection_default(organization))
+
+        return
+
+    _print(remote.set_protection_default(enforce, organization))

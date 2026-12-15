@@ -79,6 +79,8 @@ NAMES: dict[str, str] = {
     "test_ci_host": "ci",
     "list_hosts": "apps",
     "set_app_host": "apps",
+    "protection_default": "git_flow",
+    "set_protection_default": "git_flow",
     "job_status": "internal",
     "job_logs": "internal",
     "test_connection": "internal",

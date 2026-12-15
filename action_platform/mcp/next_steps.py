@@ -54,6 +54,10 @@ EXTRA: dict[str, tuple[tuple[str, str], ...]] = {
     "plugins_options_update": (
         ("releases_readiness", "check that a release can reach a scope with it"),
     ),
+    "set_protection_default": (
+        ("protection_default", "read the default back"),
+        ("branches_protection", "read what an app's code host enforces"),
+    ),
     "set_app_ci": (
         ("pipelines_link", "read the CI link back"),
         ("pipelines_runs", "read the runs it imports"),
