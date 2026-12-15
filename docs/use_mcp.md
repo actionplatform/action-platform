@@ -77,6 +77,7 @@ A tool both servers serve keeps its name and the meaning of every parameter they
 | `deployments_rollback` | `project`, `to_version` | `id`, `dry_run`, `background` | `target`: optional locally (every target), required on the platform; `stage`: optional locally (from the branch), required on the platform |
 | `feedback_send` | - | - | - |
 | `mcp_doctor` | - | - | - |
+| `next_actions` | `project` | `id` | - |
 | `pipelines_get` | `pipeline` | `id`, `job` | - |
 | `pipelines_logs` | `pipeline` | `id`, `job` | `number`: required locally, on the platform null reads the latest failed run |
 | `pipelines_queue` | - | `id` | - |
@@ -304,6 +305,8 @@ The local server (`action-platform mcp`) has its own `feedback_send`, with the s
 ## Finding your way
 
 Every tool that changes something or previews a change answers with `next_steps`: the tools that usually follow it, each with the reason (`{"tool": "releases_readiness", "reason": "next in 'cut and deploy a release'"}`). A dry run lists the same tool again, to call with `dry_run=false` once the user agreed. The steps come from the usual flows `capabilities` lists, so a change to a flow changes them; reads and failures carry none. Structured clients read the field, the others the last text block of the answer.
+
+`next_actions` (`id` on the remote server, `project` locally) answers where an app stands in the flow and what to call next, and never writes. The stage is one of `no_branch`, `branch_started`, `branch_with_changes`, `pull_request_open`, `pull_request_merged`, `release_cut`, `readiness_blocked`, `frozen`, `waiting_approval` or `deployed`; `actions` lists the tools to call, each with a reason, `also` the other stages that hold (the first one in this order is the one to act on: an approval request that waits, a freeze or a blocked readiness that holds the newest release, a merge no release followed, a release not deployed, an open pull request, a work branch), and `facts` what was read: the checkout's branch and whether it has changes, the pull requests of the app, its newest release, the deployments, the readiness of the release per scope, the freezes that hold now and the pending approvals. A fact the caller may not read is named under `unknown` and left out of the decision. The local variant reads git only (branch, changes, commits past the base), so it answers `no_branch`, `branch_started` or `branch_with_changes`; the rest of the facts are the remote server's.
 
 Both servers answer `capabilities`: every tool grouped by domain (`orient`, `organization`, `apps`, `git_flow`, `release`, `deploy`, `ci`, `access`, `security`, `hub`, `observe`) with a one-line summary, whether it writes, and the usual flows such as "ship a change" and "cut and deploy a release". `capabilities(domain="release")` narrows it; deprecated names are left out unless `include_deprecated=true`. `mcp_doctor` checks the server: its version, how many tools it serves and how many are deprecated names, and on the hosted server that the platform answers and the client is recent enough.
 

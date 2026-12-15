@@ -20,6 +20,7 @@ from action_platform.mcp.tools import (
     flow,
     lifecycle,
     matrix,
+    next_actions,
     project,
     remote as remote_tools,
 )
@@ -170,6 +171,7 @@ def build(
     project.register(mcp)
     flow.register(mcp)
     lifecycle.register(mcp)
+    next_actions.register(mcp)
     ci.register(mcp)
     prompts.register(mcp)
 

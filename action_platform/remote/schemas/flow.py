@@ -119,6 +119,29 @@ class MergePreview(Open):
     merge_sha: str | None = None
 
 
+class PullRequestRow(BaseModel):
+    id: str
+    number: int
+    title: str
+    url: str
+    author: str | None = None
+    head: str
+    base: str
+    state: str
+    draft: bool
+    created_at: UtcDateTime
+    updated_at: UtcDateTime
+    merged_at: UtcDateTime | None = None
+    source: str
+
+
+class PullRequestPage(BaseModel):
+    items: list[PullRequestRow]
+    total: int
+    page: int
+    per: int
+
+
 class IssueCreated(BaseModel):
     number: int
     url: str

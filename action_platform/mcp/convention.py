@@ -34,6 +34,7 @@ VARIANTS: dict[str, Variant] = {
     "mcp_doctor": Variant(),
     "feedback_send": Variant(),
     "branches_rules": Variant(),
+    "next_actions": APP,
     "templates_list": Variant(local=("source",)),
     "apps_cloud": Variant(
         local=("project", "cloud"),
