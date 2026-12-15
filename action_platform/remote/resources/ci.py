@@ -22,19 +22,39 @@ from action_platform.remote.schemas import (
 
 
 class CiAPI(Resource):
-    def app_ci(self, project: str, app: str, organization: str | None = None) -> CiRuns:
-        return _as(
-            CiRuns,
-            self._call("GET", f"projects/{project}/apps/{app}/ci", None, organization),
-        )
-
-    def sync_app_ci(
-        self, project: str, app: str, organization: str | None = None
+    def app_ci(
+        self,
+        project: str,
+        app: str,
+        organization: str | None = None,
+        source: str | None = None,
     ) -> CiRuns:
         return _as(
             CiRuns,
             self._call(
-                "POST", f"projects/{project}/apps/{app}/ci/sync", None, organization
+                "GET",
+                f"projects/{project}/apps/{app}/ci",
+                None,
+                organization,
+                source=source,
+            ),
+        )
+
+    def sync_app_ci(
+        self,
+        project: str,
+        app: str,
+        organization: str | None = None,
+        source: str | None = None,
+    ) -> CiRuns:
+        return _as(
+            CiRuns,
+            self._call(
+                "POST",
+                f"projects/{project}/apps/{app}/ci/sync",
+                None,
+                organization,
+                source=source,
             ),
         )
 

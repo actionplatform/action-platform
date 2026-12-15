@@ -5,7 +5,7 @@ describe("ciState", () => {
   it("shapes the API answer", () => {
     const state = ciState({
       link: { kind: "jenkins", ci_host_id: "h1", job: "team/app", deploys: true },
-      runs: [{ id: "r1", source: "jenkins", number: 7, status: "success", synced_at: "2026-09-17T10:00:00" }],
+      runs: [{ id: "r1", source: "jenkins", job: "team/app", number: 7, status: "success", synced_at: "2026-09-17T10:00:00" }],
       error: null,
       total: 1,
       page: 1,

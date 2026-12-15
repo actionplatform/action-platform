@@ -1621,7 +1621,14 @@ class JobHandlers:
 
     def _import_ci(self, organization_id: str, app: App, repo: str) -> str | None:
         try:
-            sync_runs(self.database.session, self.sealer, organization_id, app, repo)
+            targets = self.configs.config_of(app.registry_id).targets
+        except ActionPlatformError:
+            targets = []
+
+        try:
+            sync_runs(
+                self.database.session, self.sealer, organization_id, app, repo, targets
+            )
         except ActionPlatformError as e:
             return str(e)
 

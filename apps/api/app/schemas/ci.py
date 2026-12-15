@@ -38,6 +38,7 @@ class CiLinkRequest(BaseModel):
 class CiRunRow(BaseModel):
     id: str
     source: str
+    job: str = ""
     number: int
     status: str
     name: str | None = None

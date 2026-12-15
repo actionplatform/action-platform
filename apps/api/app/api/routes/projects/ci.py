@@ -49,11 +49,12 @@ def ci_runs(
     per: int = 10,
     ref: list[str] | None = Query(default=None),
     sha: list[str] | None = Query(default=None),
+    source: str | None = None,
 ) -> schemas.CiRuns:
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
-    return ci.page(org.id, app, page, per, refs=ref, shas=sha)
+    return ci.page(org.id, app, page, per, refs=ref, shas=sha, source=source)
 
 
 @router.put("/projects/{project_id}/apps/{app_id}/ci")
@@ -88,6 +89,7 @@ def sync_ci(
     ci: CiDep,
     page: int = 1,
     per: int = 10,
+    source: str | None = None,
 ) -> schemas.CiRuns:
     project = project_of(writes, caller, org, project_id, "app.sync")
     app = app_of(writes, caller, project, app_id)
@@ -98,7 +100,7 @@ def sync_ci(
     except ActionPlatformError as e:
         error = str(e)
 
-    return ci.page(org.id, app, page, per, error)
+    return ci.page(org.id, app, page, per, error, source=source)
 
 
 @router.post("/projects/{project_id}/apps/{app_id}/ci/run", status_code=202)

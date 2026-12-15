@@ -248,6 +248,93 @@ class CiTest(GateCase):
         self.assertEqual(res.json()["runs"][0]["number"], 17_640_312_055)
         self.assertEqual(runs.call_args.args[0], "")
 
+    def test_sync_reads_every_deploy_job_and_the_code_host_newest_first(self):
+        from action_platform.core.targets import TargetSpec
+        from app.core.db.models import App, SourceHost
+
+        self.register()
+        host_id = self.add_jenkins()
+        base = "/api/v1/projects/p1/apps/a1/ci"
+        self.client.put(base, json={"ci_host_id": host_id, "job": ""}, headers=self.h())
+
+        with self.app.state.db.session() as s:
+            s.add(
+                SourceHost(
+                    id="h1",
+                    organization_id=self.org["id"],
+                    kind="github",
+                    name="GitHub",
+                    auth_kind="token",
+                    token_encrypted=self.app.state.sealer.seal("ghp_secret"),
+                )
+            )
+            s.get(App, "a1").source_host_id = "h1"
+
+        targets = [
+            TargetSpec(
+                name=f"{job}-prod",
+                kind="jenkins",
+                run_by="jenkins",
+                stages=("prod",),
+                options={"job": f"etl/{job}"},
+            )
+            for job in ("fiscal-daily", "cnpj-monthly")
+        ]
+        builds = {
+            "etl/fiscal-daily": [
+                Run(
+                    number=7,
+                    status="failure",
+                    started_at=datetime(2026, 12, 6, 3, 0, tzinfo=timezone.utc),
+                )
+            ],
+            "etl/cnpj-monthly": [
+                Run(
+                    number=7,
+                    status="success",
+                    started_at=datetime(2026, 12, 1, 3, 0, tzinfo=timezone.utc),
+                )
+            ],
+        }
+
+        with (
+            mock.patch(
+                "app.services.ci.service.CiService.targets_of", return_value=targets
+            ),
+            mock.patch(
+                "tests.support.ServerRunner.runs",
+                side_effect=lambda job, limit: builds[job],
+            ),
+            mock.patch(
+                "action_platform.providers.ci.github_actions.CIGithubActions.runs",
+                return_value=[
+                    Run(
+                        number=46_277_559_990,
+                        status="success",
+                        started_at=datetime(2026, 11, 29, tzinfo=timezone.utc),
+                    )
+                ],
+            ),
+        ):
+            res = self.client.post(f"{base}/sync", headers=self.h())
+
+        self.assertEqual(res.status_code, 200, res.text)
+        body = res.json()
+        self.assertIsNone(body["error"])
+        self.assertEqual(
+            [(r["source"], r["job"], r["number"], r["status"]) for r in body["runs"]],
+            [
+                ("jenkins", "etl/fiscal-daily", 7, "failure"),
+                ("jenkins", "etl/cnpj-monthly", 7, "success"),
+                ("github_actions", "", 46_277_559_990, "success"),
+            ],
+        )
+
+        only = self.client.get(
+            base, params={"source": "github_actions"}, headers=self.h()
+        ).json()
+        self.assertEqual([r["source"] for r in only["runs"]], ["github_actions"])
+
 
 @unittest.skipUnless(TestClient, "fastapi is not installed")
 class CiStartTest(GateCase):

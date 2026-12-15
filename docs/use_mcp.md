@@ -248,6 +248,8 @@ Tools are named `<resource>_<verb>`: `organizations`, `projects`, `teams`, `memb
 
 The pipelines tools resolve the CI server themselves: from the app on the remote server, and on the local server from the only CI server plugin installed or set up on the machine; the new names take no `kind`, while the deprecated `ci_*` tools of the local server keep it. `pipelines_runs`, `pipelines_get`, `pipelines_logs`, `pipelines_queue` and `pipelines_checks` read; `pipelines_run` (remote server) starts the app's pipeline on a ref, and whatever it does runs, so ask first. `pipelines_cancel` (`id`, `number`, optional `job`; needs `app.flow`) asks the CI to stop a run and `pipelines_retry` (same parameters; `app.release` when the job deploys or the run was not on a work branch or an open pull request's head) runs it again; both are on the remote server, ask first, and answer the run with `action`. GitHub Actions and GitLab CI support them; Jenkins and Bitbucket Pipelines refuse with the reason.
 
+`pipelines_link` (remote server) answers the app's CI link and the runs imported from it, newest first by start: the linked job's, else every job the app's deploy targets run on its CI server, with the code host's own CI (GitHub Actions, GitLab CI) next to a CI server. Each run names its `source` and `job`; `source` keeps one CI, and `sync` asks every one of them for new runs first.
+
 ### Catalog
 
 Resource tools by server. `tests/mcp/test_catalog.py` checks that every `<resource>_<verb>` tool is a declared operation, that every deprecated name is registered and resolves to the same operation, and that a tool on both servers has the same name and read/write hint; `tests/mcp/test_prompts.py` and the API's brief tests check that no prompt names a deprecated tool.

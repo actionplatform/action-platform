@@ -5761,6 +5761,7 @@ export interface components {
         CiRunRow: {
             id: string;
             source: string;
+            job: string;
             number: number;
             status: string;
             name?: string | null;
@@ -12169,6 +12170,7 @@ export interface operations {
             header?: {
                 "X-Organization"?: string | null;
             };
+                source?: string | null;
             path: {
                 project_id: string;
                 app_id: string;
@@ -12240,6 +12242,7 @@ export interface operations {
             header?: {
                 "X-Organization"?: string | null;
             };
+                source?: string | null;
             path: {
                 project_id: string;
                 app_id: string;
