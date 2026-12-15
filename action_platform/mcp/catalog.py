@@ -65,6 +65,7 @@ ALWAYS = "orient"
 NAMES: dict[str, str] = {
     "capabilities": "orient",
     "mcp_doctor": "orient",
+    "next_actions": "orient",
     "set_app_ci": "ci",
     "list_ci_hosts": "ci",
     "add_ci_host": "ci",

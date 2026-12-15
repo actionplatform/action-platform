@@ -27,6 +27,7 @@ from action_platform.mcp.tools.remote import (
     jobs,
     matrix,
     metrics,
+    next_actions,
     notes,
     observe,
     protection,
@@ -63,6 +64,7 @@ MODULES = (
     hub,
     secrets,
     feedback,
+    next_actions,
 )
 
 INTERNAL = (jobs, connections)
