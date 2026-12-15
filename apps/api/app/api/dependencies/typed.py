@@ -81,13 +81,13 @@ from app.services.jobs import JobQueue
 from app.services.organization import InvitationSender, OrganizationDirectory
 from app.services.organization.removal import OrganizationRemoval
 from app.services.projects.apps import AppService
+from app.services.projects.branches import BranchesService
 from app.services.projects.context_prompt import ProjectContext
 from app.services.projects.directory import ProjectDirectory
 from app.services.projects.organization_import import ImportGateway
 from app.services.projects.service import ProjectService
 from app.services.projects.view import ProjectView
 from app.services.protection import ProtectionService
-from app.services.projects.branches import BranchesService
 from app.services.releases import ReleaseNotesService, ReleasesService
 from app.services.scopes import ScopesService
 from app.services.workspace.snapshot import SnapshotService

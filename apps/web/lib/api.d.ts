@@ -2415,6 +2415,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/apps/{app_id}/branch-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["branch_status_api_v1_projects__project_id__apps__app_id__branch_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/apps/{app_id}/branches/prune": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["prune_app_branches_api_v1_projects__project_id__apps__app_id__branches_prune_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branches/prune": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["prune_organization_branches_api_v1_branches_prune_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/context": {
         parameters: {
             query?: never;
@@ -5169,6 +5217,16 @@ export interface components {
             scope: string;
             version?: string | null;
         };
+        AppPrune: {
+            app_id: string;
+            app: string;
+            branches: components["schemas"]["PruneItem"][];
+            deleted: string[];
+            failed: {
+                [key: string]: string;
+            };
+            error?: string | null;
+        };
         AppRemoval: {
             id: string;
             registry_id: string;
@@ -5405,6 +5463,21 @@ export interface components {
             base: string;
             pushed: boolean;
             warning?: string | null;
+        };
+        BranchStatus: {
+            name: string;
+            sha: string;
+            date?: string | null;
+            ahead: number;
+            pr_state: "open" | "merged" | "closed" | "none";
+            pr_number?: number | null;
+            tip_is_pr_head?: boolean | null;
+            protected: boolean;
+            default: boolean;
+            bump_only: boolean;
+            kind?: string | null;
+            problem?: string | null;
+            stable: boolean;
         };
         BriefView: {
             markdown: string;
@@ -6788,10 +6861,12 @@ export interface components {
             project_id: string | null;
             app_id: string | null;
             created_by: string | null;
-            created_at: string;
+            created_at: string | null;
             latest?: string | null;
             quality_score?: number | null;
             targets: string[];
+            read_only: boolean;
+            source: string;
             versions: components["schemas"]["VersionView"][];
         };
         ItemRequest: {
@@ -6814,10 +6889,12 @@ export interface components {
             project_id: string | null;
             app_id: string | null;
             created_by: string | null;
-            created_at: string;
+            created_at: string | null;
             latest?: string | null;
             quality_score?: number | null;
             targets: string[];
+            read_only: boolean;
+            source: string;
         };
         Items: {
             items: components["schemas"]["ItemView"][];
@@ -7424,6 +7501,23 @@ export interface components {
             bypass?: string | null;
             fix?: components["schemas"]["ProtectionFix"] | null;
             unavailable?: string | null;
+        };
+        Prune: {
+            dry_run: boolean;
+            total: number;
+            apps: components["schemas"]["AppPrune"][];
+        };
+        PruneItem: {
+            branch: string;
+            sha: string;
+            pr_number?: number | null;
+            kind: "closed" | "merged";
+            reason: string;
+        };
+        PruneRequest: {
+            dry_run: boolean;
+            include_closed: boolean;
+            older_than_days?: number | null;
         };
         Published: {
             version: components["schemas"]["VersionView"];
@@ -14380,6 +14474,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SyncDevelopPreview"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    branch_status_api_v1_projects__project_id__apps__app_id__branch_status_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchStatus"][];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prune_app_branches_api_v1_projects__project_id__apps__app_id__branches_prune_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+                app_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PruneRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prune"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prune_organization_branches_api_v1_branches_prune_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PruneRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Prune"];
                 };
             };
             422: {
