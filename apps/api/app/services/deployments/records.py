@@ -309,6 +309,7 @@ class DeploymentRecords:
                     error=result.error,
                     started_at=started_at,
                     finished_at=now(),
+                    verified_at=now() if result.verified else None,
                 )
             )
 

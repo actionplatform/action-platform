@@ -192,7 +192,11 @@ class DeploymentRecordsTest(GateCase):
                 [
                     DeployResult(ok=True, target="lambda", version="1.2.0"),
                     DeployResult(
-                        ok=True, target="ghcr", version="1.2.0", stage="prod-container"
+                        ok=True,
+                        target="ghcr",
+                        version="1.2.0",
+                        stage="prod-container",
+                        verified=True,
                     ),
                 ],
                 "prod",
@@ -205,6 +209,7 @@ class DeploymentRecordsTest(GateCase):
                 [(r.target, r.stage) for r in rows],
                 [("lambda", "prod"), ("ghcr", "prod-container")],
             )
+            self.assertEqual([r.verified_at is not None for r in rows], [False, True])
 
     def test_observed_runs_on_a_tag_become_deployments_and_are_verified(self):
         self.github()
