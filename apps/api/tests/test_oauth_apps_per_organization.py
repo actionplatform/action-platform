@@ -126,8 +126,8 @@ class OAuthAppsPerOrganizationTest(RoleCase):
             ).json()["configured"]
         )
 
-    def test_a_github_app_shared_with_another_organization_keeps_its_secret(self):
-        from app.core.db.models import OAuthApp
+    def test_a_github_app_shared_with_another_organization_rotates_for_both(self):
+        from app.core.db.models import AuditEvent, OAuthApp
 
         with self.app.state.db.session() as s:
             for organization_id in (self.org["id"], self.beta):
@@ -141,10 +141,34 @@ class OAuthAppsPerOrganizationTest(RoleCase):
                     )
                 )
 
+        info = self.client.get("/api/v1/oauth/apps/github/webhook", headers=self.h())
+
+        self.assertTrue(info.json()["shared"])
+
         res = self.client.post("/api/v1/oauth/apps/github/webhook", headers=self.h())
 
-        self.assertEqual(res.status_code, 409, res.text)
-        self.assertIn("another organization", res.json()["detail"])
+        self.assertEqual(res.status_code, 201, res.text)
+        self.assertEqual(res.json()["shared_with"], 1)
+        self.assertIsNotNone(res.json()["previous_valid_until"])
+
+        with self.app.state.db.session() as s:
+            sealed = {
+                row.organization_id: self.app.state.sealer.open(
+                    row.webhook_secret_encrypted
+                )
+                for row in s.query(OAuthApp).filter_by(app_id="77")
+            }
+            events = {
+                row.organization_id: row
+                for row in s.query(AuditEvent).filter_by(kind="webhook_secret.rotated")
+            }
+
+            self.assertEqual(set(sealed.values()), {res.json()["secret"]})
+            self.assertEqual(set(events), {self.org["id"], self.beta})
+            self.assertIsNone(events[self.beta].actor_id)
+
+            for event in events.values():
+                self.assertNotIn(res.json()["secret"], event.payload)
 
 
 class GithubAppRoutingTest(RoleCase):
@@ -248,6 +272,55 @@ class GithubAppRoutingTest(RoleCase):
 
         self.assertEqual(self.queued_apps(self.deliver("77", "acme-hook")), ["a1"])
         self.assertEqual(self.queued_apps(self.deliver("77", "beta-hook")), ["a2"])
+
+    def rotate(self) -> str:
+        res = self.client.post("/api/v1/oauth/apps/github/webhook", headers=self.h())
+        assert res.status_code == 201, res.text
+
+        return res.json()["secret"]
+
+    def age_rotation(self, hours: int) -> None:
+        from datetime import timedelta
+
+        from app.core.db.models import OAuthApp
+
+        with self.app.state.db.session() as s:
+            for row in s.query(OAuthApp).filter_by(app_id="77"):
+                row.webhook_secret_rotated_at -= timedelta(hours=hours)
+
+    def test_rotating_a_shared_app_keeps_both_organizations_receiving(self):
+        self.github_app(self.org["id"], "77", "old-hook")
+        self.github_app(self.beta, "77", "old-hook")
+        secret = self.rotate()
+
+        self.assertEqual(self.queued_apps(self.deliver("77", "old-hook")), ["a1", "a2"])
+        self.assertEqual(self.queued_apps(self.deliver("77", secret)), ["a1", "a2"])
+
+    def test_the_old_secret_is_refused_once_the_overlap_ends(self):
+        self.github_app(self.org["id"], "77", "old-hook")
+        self.github_app(self.beta, "77", "old-hook")
+        secret = self.rotate()
+        self.age_rotation(25)
+
+        self.assertEqual(self.deliver("77", "old-hook").status_code, 403)
+        self.assertEqual(self.queued_apps(self.deliver("77", secret)), ["a1", "a2"])
+
+    def test_a_second_rotation_drops_the_first_secret(self):
+        self.github_app(self.org["id"], "77", "old-hook")
+        self.github_app(self.beta, "77", "old-hook")
+        first = self.rotate()
+        second = self.rotate()
+
+        self.assertEqual(self.deliver("77", "old-hook").status_code, 403)
+        self.assertEqual(self.queued_apps(self.deliver("77", first)), ["a1", "a2"])
+        self.assertEqual(self.queued_apps(self.deliver("77", second)), ["a1", "a2"])
+
+    def test_rotating_leaves_other_apps_alone(self):
+        self.github_app(self.org["id"], "77", "acme-hook")
+        self.github_app(self.beta, "88", "beta-hook")
+        self.rotate()
+
+        self.assertEqual(self.queued_apps(self.deliver("88", "beta-hook")), ["a2"])
 
     def test_an_app_kept_without_its_id_still_takes_its_deliveries(self):
         self.github_app(self.org["id"], None, "acme-hook")

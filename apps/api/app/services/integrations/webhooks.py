@@ -92,8 +92,8 @@ class Webhooks:
 
         signed = frozenset(
             organization_id
-            for organization_id, secret in secrets.items()
-            if self._signed("github", secret, headers, body)
+            for organization_id, accepted in secrets.items()
+            if self._signed_by_any("github", accepted, headers, body)
         )
 
         if not signed:
@@ -172,6 +172,14 @@ class Webhooks:
 
         if not cls._signed(kind, secret, headers, body):
             raise Forbidden("webhook signature does not match")
+
+    @classmethod
+    def _signed_by_any(
+        cls, kind: str, secrets: list[str], headers: dict[str, str], body: bytes
+    ) -> bool:
+        matches = [cls._signed(kind, secret, headers, body) for secret in secrets]
+
+        return any(matches)
 
     @staticmethod
     def _signed(kind: str, secret: str, headers: dict[str, str], body: bytes) -> bool:

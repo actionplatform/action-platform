@@ -73,6 +73,8 @@ class OAuthApp(Base):
     app_id: Mapped[str | None] = mapped_column(Text)
     private_key_encrypted: Mapped[str | None] = mapped_column(Text)
     webhook_secret_encrypted: Mapped[str | None] = mapped_column(Text)
+    previous_webhook_secret_encrypted: Mapped[str | None] = mapped_column(Text)
+    webhook_secret_rotated_at: Mapped[datetime | None] = mapped_column(DateTime)
     owner_avatar_url: Mapped[str | None] = mapped_column(Text)
     html_url: Mapped[str | None] = mapped_column(Text)
     installations_version: Mapped[int] = mapped_column(

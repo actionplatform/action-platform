@@ -1,6 +1,6 @@
 """Deliveries from the code host, and the URL and secret each host signs them with."""
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Request
 
 from action_platform.runtime.settings import settings
 from app.api.dependencies import (
@@ -11,6 +11,7 @@ from app.api.dependencies import (
     allowed,
 )
 from app.schemas import integrations as schemas
+from app.services.organization.audit import AuditKind, AuditTrail
 
 router = APIRouter(prefix="/api/v1", tags=["management"])
 
@@ -87,6 +88,7 @@ def app_webhook(
         url=f"{settings.api.public_url.rstrip('/')}/api/webhooks/github-app",
         configured=writes.app_webhook_secret(org.id, "github") is not None,
         kind="github",
+        shared=writes.shares_app(org.id, "github"),
     )
 
 
@@ -96,17 +98,37 @@ def rotate_app_webhook(
     caller: CallerDep,
     writes: IntegrationsDep,
 ) -> schemas.WebhookSecret:
-    """A new secret for the organization's GitHub App; the old one stops verifying at once. Shown this once. Refused (409) while another organization keeps the same app, since GitHub holds one secret per app."""
+    """A new secret for the organization's GitHub App, and for every organization that keeps the same app, since GitHub holds one secret per app. The secret each had keeps verifying until the overlap ends, so deliveries go on while the new one is set on GitHub. Shown this once."""
     allowed(caller, org, "org.manage")
+    secret, reached, valid_until = writes.rotate_app_webhook_secret(org.id, "github")
+    trail = AuditTrail(writes.db)
+    others = [
+        organization_id for organization_id in reached if organization_id != org.id
+    ]
 
-    if writes.shares_app(org.id, "github"):
-        raise HTTPException(
-            409,
-            "another organization uses this GitHub App too: create a GitHub App of your own to change its webhook secret",
+    trail.record(
+        org.id,
+        AuditKind.WEBHOOK_SECRET_ROTATED,
+        caller.user.id,
+        "github app webhook secret",
+        shared_with=len(others),
+        previous_valid_until=valid_until,
+    )
+
+    for organization_id in others:
+        trail.record(
+            organization_id,
+            AuditKind.WEBHOOK_SECRET_ROTATED,
+            None,
+            "github app webhook secret",
+            by_shared_app=True,
+            previous_valid_until=valid_until,
         )
 
     return schemas.WebhookSecret(
         url=f"{settings.api.public_url.rstrip('/')}/api/webhooks/github-app",
-        secret=writes.rotate_app_webhook_secret(org.id, "github"),
+        secret=secret,
         kind="github",
+        shared_with=len(others),
+        previous_valid_until=valid_until,
     )
