@@ -121,6 +121,26 @@ class DirectoryAPI(Resource):
             ),
         )
 
+    def update_team(
+        self,
+        team_id: str,
+        name: str,
+        description: str = "",
+        organization: str | None = None,
+    ) -> Created:
+        return _as(
+            Created,
+            self._call(
+                "PUT",
+                f"teams/{_segment(team_id)}",
+                {"name": name, "description": description},
+                organization,
+            ),
+        )
+
+    def delete_team(self, team_id: str, organization: str | None = None) -> None:
+        self._call("DELETE", f"teams/{_segment(team_id)}", None, organization)
+
     def add_team_member(
         self,
         team_id: str,

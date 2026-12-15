@@ -51,6 +51,7 @@ from action_platform.cli.commands import (
     secrets as secrets_cmd,
     service as service_cmd,
     services as services_cmd,
+    teams as teams_cmd,
     traces as traces_cmd,
 )
 from action_platform.core import home
@@ -85,6 +86,7 @@ ORDER = [
     "pipelines",
     "host",
     "access",
+    "teams",
     "hub",
     "plugin",
     "plugins",
@@ -191,6 +193,7 @@ app.add_typer(pipelines_cmd.app, name="pipelines", rich_help_panel=HOST)
 app.add_typer(host_cmd.app, name="host", rich_help_panel=HOST)
 
 app.add_typer(access_cmd.app, name="access", rich_help_panel=ORGANIZATION)
+app.add_typer(teams_cmd.app, name="teams", rich_help_panel=ORGANIZATION)
 app.add_typer(plugins_cmd.app, name="plugins", rich_help_panel=ORGANIZATION)
 
 app.add_typer(hub_cmd.app, name="hub", rich_help_panel=EXTEND)
