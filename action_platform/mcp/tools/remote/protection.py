@@ -9,7 +9,7 @@ from pydantic import Field
 from action_platform.core.operations import operation
 from action_platform.mcp import schemas
 from action_platform.mcp.annotations import REACHES_OUT, READ_ONLY, tool
-from action_platform.mcp.tools.remote.common import AppId, app_in_project, org_of
+from action_platform.mcp.tools.remote.common import AppId, OrgId, app_in_project, org_of
 from action_platform.remote.client import Remote
 
 
@@ -56,3 +56,21 @@ def register(mcp: Any, remote: Remote) -> None:
             return remote.set_protection(project.id, app.id, enforce, organization)
 
         return remote.apply_protection(project.id, app.id, organization)
+
+    @tool(mcp, annotations=READ_ONLY)
+    def protection_default(organization: OrgId = None) -> schemas.ProtectionDefault:
+        """Whether the organization enforces git-flow on the code host of every app that sets nothing of its own: `enforce` true means an app, new or imported, reports `enforce: true` with `source: organization`. An organization that never set it enforces."""
+        return remote.protection_default(organization)
+
+    @tool(mcp, annotations=REACHES_OUT)
+    def set_protection_default(
+        enforce: Annotated[
+            bool,
+            Field(
+                description="true enforces git-flow on every app that sets nothing of its own and queues a sweep that applies the rules to them; false stops enforcing those apps"
+            ),
+        ],
+        organization: OrgId = None,
+    ) -> schemas.ProtectionDefault:
+        """Set the organization's default for git-flow enforcement on the code host (needs org.manage). Turning it on queues the sweep that applies the rules to the apps that follow the default, which changes who can push to their repositories — ask first. An app with its own setting (apply_protection) keeps it."""
+        return remote.set_protection_default(enforce, organization)

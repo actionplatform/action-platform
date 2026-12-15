@@ -201,6 +201,7 @@ from action_platform.remote.schemas.project import (
 )
 from action_platform.remote.schemas.protection import (
     Protection,
+    ProtectionDefault,
     ProtectionRule,
     ProtectionState,
 )
@@ -266,6 +267,7 @@ __all__ = [
     "VulnerableApp",
     "Vulnerability",
     "Protection",
+    "ProtectionDefault",
     "ProtectionRule",
     "ProtectionState",
     "MatrixProject",

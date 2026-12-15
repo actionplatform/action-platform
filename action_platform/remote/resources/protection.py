@@ -10,6 +10,7 @@ from action_platform.remote.resources.base import (
 from action_platform.remote.schemas import (
     ApprovalHeld,
     Protection,
+    ProtectionDefault,
 )
 
 
@@ -59,5 +60,21 @@ class ProtectionAPI(Resource):
                 f"projects/{project}/apps/{app}/protection/apply",
                 None,
                 organization,
+            ),
+        )
+
+    def protection_default(self, organization: str | None = None) -> ProtectionDefault:
+        return _as(
+            ProtectionDefault,
+            self._call("GET", "settings/protection", None, organization),
+        )
+
+    def set_protection_default(
+        self, enforce: bool, organization: str | None = None
+    ) -> ProtectionDefault:
+        return _as(
+            ProtectionDefault,
+            self._call(
+                "PUT", "settings/protection", {"enforce": enforce}, organization
             ),
         )

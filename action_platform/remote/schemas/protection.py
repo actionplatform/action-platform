@@ -33,3 +33,7 @@ class Protection(Open):
     checked_at: UtcDateTime | None = None
     applied_at: UtcDateTime | None = None
     job_id: str | None = None
+
+
+class ProtectionDefault(Open):
+    enforce: bool

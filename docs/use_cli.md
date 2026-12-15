@@ -298,6 +298,7 @@ On GitHub Actions a run's log is its failed jobs (every job when none failed); `
 ```bash
 action-platform host protection status <app-id> [--refresh]   # what the app's code host enforces of git-flow, rule by rule
 action-platform host protection apply <app-id> [--enforce|--no-enforce]   # apply the rules now; --enforce keeps them (reapplied on drift)
+action-platform host protection default [--enforce|--no-enforce] [--organization o]   # read the organization's default, or set it (org.manage); on queues the sweep that applies the rules; also `protection default`
 action-platform host settings branch-protection | repo-settings [--repo <name>]   # read-only checks of the GitHub organization's repositories, on the logged-in platform
 ```
 
