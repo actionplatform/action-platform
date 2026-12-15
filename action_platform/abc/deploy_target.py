@@ -49,6 +49,10 @@ class DeployTarget(ABC):
         """Receive `variables` to set in the deployed workload's environment for this deploy, applied with the mechanism the target already uses for it; called before `deploy`. Ignored by default."""
         return None
 
+    def lock_key(self, stage: str) -> str | None:
+        """What a deploy to `stage` changes that other apps or scopes may deploy to as well, such as a stack: two deploys with the same key never run at once. None by default."""
+        return None
+
     @abstractmethod
     def deploy(self, ctx: "Context") -> "DeployResult":
         """Ship the current version."""

@@ -97,6 +97,7 @@ from app.services.jobs.locks import (
     WORKSPACE,
     JobLocks,
     keys_of,
+    stack_keys,
 )
 from app.services.jobs.queue import LOWEST, JobQueue, retried
 from app.services.jobs.registry import JobServices, register
@@ -998,10 +999,26 @@ class JobHandlers:
         credentials = self._host_credentials(ctx)
         service = self._deploy_service(ctx, request.stage, credentials)
 
+        keys: list[str] = []
+
         if not request.dry_run:
             self._frozen(ctx, payload, request.stage, request.version)
             request = self._held(ctx, payload, request)
 
+            with auth.git_auth(credentials):
+                keys = stack_keys(service.lock_keys(ctx.registry_id, request))
+
+        with JobLocks(self.database).require(keys):
+            return self._deploy(ctx, payload, request, service, credentials)
+
+    def _deploy(
+        self,
+        ctx: JobContext,
+        payload: dict[str, Any],
+        request: DeployRequest,
+        service: DeploymentsService,
+        credentials: Any,
+    ) -> Any:
         if not request.dry_run and stepped(request.strategy, request.safety):
             return self._rollout(ctx, payload, request, service, credentials)
 
