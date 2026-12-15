@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 import contextlib
+from collections.abc import Sequence
 
 from action_platform.abc.ci_runner import CIRunner
-from action_platform.core.exception import ConfigError, ProviderError
+from action_platform.core.context import Run
+from action_platform.core.exception import (
+    ActionPlatformError,
+    ConfigError,
+    ProviderError,
+)
 from action_platform.core.flow.gitflow import current as gitflow_rules
-from action_platform.core.targets import TargetSpec, parse_targets
+from action_platform.core.targets import EMBEDDED_EXECUTORS, TargetSpec, parse_targets
 from action_platform.providers.ci import build_ci_runner, embedded_ci_kind
 from app.core.auth.crypto import Sealer
 from app.core.db import DbSession
@@ -87,7 +93,18 @@ class CiService:
         if self.context is None:
             raise ProviderError("CI sync needs the app's workspace")
 
-        return self.sync_runs(organization_id, app, self.context.repo_of(app))
+        return self.sync_runs(
+            organization_id, app, self.context.repo_of(app), self.targets_of(app)
+        )
+
+    def targets_of(self, app: App) -> list[TargetSpec]:
+        if self.context is None:
+            return []
+
+        try:
+            return list(self.context.config_of(app).targets)
+        except ActionPlatformError:
+            return []
 
     def start(
         self, organization_id: str, app: App, ref: str, releases: bool = False
@@ -108,7 +125,7 @@ class CiService:
             raise ProviderError(str(e)) from e
 
         with contextlib.suppress(ProviderError):
-            self.sync_runs(organization_id, app, repo)
+            self.sync_runs(organization_id, app, repo, self.targets_of(app))
 
         return {"id": started.id, "url": started.url, "ref": ref}
 
@@ -121,8 +138,9 @@ class CiService:
         error: str | None = None,
         refs: list[str] | None = None,
         shas: list[str] | None = None,
+        source: str | None = None,
     ) -> CiRuns:
-        found = CiRunStore(self.db).page(app.id, page, per, refs, shas)
+        found = CiRunStore(self.db).page(app.id, page, per, refs, shas, source)
 
         return CiRuns(
             link=self.link(organization_id, app),
@@ -195,8 +213,53 @@ class CiService:
             repo=repo,
         )
 
-    def sync_runs(self, organization_id: str, app: App, repo: str) -> int:
-        return sync_runs(within(self.db), self.sealer, organization_id, app, repo)
+    def feeds(
+        self,
+        organization_id: str,
+        app: App,
+        repo: str,
+        targets: Sequence[TargetSpec] = (),
+    ) -> list[tuple[CIRunner, str]]:
+        """Each runner and job whose runs the app's CI page lists: the linked job, else the jobs its deploy targets run on that CI server, plus the code host's own CI next to a CI server."""
+        runner = self.runner_for(organization_id, app, repo)
+
+        if app.ci_job or runner.name in EMBEDDED_EXECUTORS:
+            found = [(runner, app.ci_job or "")]
+        else:
+            found = [(runner, job) for job in server_jobs(targets, runner.name)]
+
+        if not app.ci_host_id:
+            return found
+
+        creds = self.directory.for_app(organization_id, app)
+        kind = embedded_ci_kind(creds.kind if creds else None)
+
+        if creds is None or kind == "none":
+            return found
+
+        code_host = build_ci_runner(
+            kind, base_url=creds.base_url, token=creds.token, repo=repo
+        )
+
+        return [*found, (code_host, "")]
+
+    def sync_runs(
+        self,
+        organization_id: str,
+        app: App,
+        repo: str,
+        targets: Sequence[TargetSpec] = (),
+    ) -> int:
+        return sync_runs(
+            within(self.db), self.sealer, organization_id, app, repo, targets
+        )
+
+
+def server_jobs(targets: Sequence[TargetSpec], kind: str) -> list[str]:
+    """The jobs the deploy targets run on a CI server of `kind`, each once."""
+    return list(
+        dict.fromkeys(spec.job for spec in targets if spec.run_by == kind and spec.job)
+    )
 
 
 def sync_runs(
@@ -205,15 +268,31 @@ def sync_runs(
     organization_id: str,
     app: App,
     repo: str,
+    targets: Sequence[TargetSpec] = (),
 ) -> int:
-    """The CI server's latest runs of the app's job into `ci_run`; no session is open while the server answers."""
+    """The latest runs of every job the app's CI page lists into `ci_run`; no session is open while a CI answers. A CI that fails is raised once the others are stored."""
     with sessions() as db:
-        runner = CiService(db, sealer).runner_for(organization_id, app, repo)
+        feeds = CiService(db, sealer).feeds(organization_id, app, repo, targets)
 
-    remote = runner.runs(app.ci_job, LIMIT)
+    read: list[tuple[str, str, list[Run]]] = []
+    failure: ActionPlatformError | None = None
+
+    for runner, job in feeds:
+        try:
+            read.append((runner.name, job, runner.runs(job, LIMIT)))
+        except ActionPlatformError as e:
+            failure = failure or e
 
     with sessions() as db:
-        return CiRunStore(db).upsert(app.id, runner.name, remote)
+        store = CiRunStore(db)
+        count = sum(
+            store.upsert(app.id, source, runs, job) for source, job, runs in read
+        )
+
+    if failure is not None:
+        raise failure
+
+    return count
 
 
 def _job_name(value: str | None) -> str:

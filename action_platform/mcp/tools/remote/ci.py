@@ -158,15 +158,21 @@ def register(mcp: Any, remote: Remote) -> None:
             bool,
             Field(description="true asks the CI for new runs first (needs app.sync)"),
         ] = False,
+        source: Annotated[
+            str | None,
+            Field(
+                description="Only runs of this CI, e.g. jenkins or github_actions; every one when empty"
+            ),
+        ] = None,
     ) -> schemas.CiRuns:
-        """The app's CI: `link` says which runner it reads (jenkins with ci_host_id and job, github_actions or gitlab_ci from the code host, none) and `runs` the latest runs imported from it; `error` is what the CI answered when a sync failed."""
+        """The app's CI: `link` says which runner it reads (jenkins with ci_host_id and job, github_actions or gitlab_ci from the code host, none) and `runs` the latest runs imported from it, newest first: the linked job's, else every job its deploy targets run on the CI server, with the code host's own CI next to it; `job` names a run's job. `error` is what a CI answered when a sync failed."""
         project, app = app_in_project(remote, id)
         organization = org_of(project)
 
         if sync:
-            return remote.sync_app_ci(project.id, app.id, organization)
+            return remote.sync_app_ci(project.id, app.id, organization, source or None)
 
-        return remote.app_ci(project.id, app.id, organization)
+        return remote.app_ci(project.id, app.id, organization, source or None)
 
     @tool(
         mcp,

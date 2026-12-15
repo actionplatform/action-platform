@@ -40,7 +40,9 @@ class CiHost(Base):
 class CiRun(Base):
     __tablename__ = "ci_run"
     __table_args__ = (
-        UniqueConstraint("app_id", "source", "number"),
+        UniqueConstraint(
+            "app_id", "source", "job", "number", name="uq_ci_run_app_source_job_number"
+        ),
         Index("ix_ci_run_app_number", "app_id", "number"),
         Index("ix_ci_run_app_started", "app_id", "started_at"),
     )
@@ -50,6 +52,9 @@ class CiRun(Base):
         KEY, ForeignKey("app.id", ondelete="CASCADE"), nullable=False
     )
     source: Mapped[str] = mapped_column(SHORT, nullable=False)
+    job: Mapped[str] = mapped_column(
+        Text, nullable=False, default="", server_default=""
+    )
     number: Mapped[int] = mapped_column(BigInteger, nullable=False)
     status: Mapped[str] = mapped_column(SHORT, nullable=False)
     name: Mapped[str | None] = mapped_column(Text)

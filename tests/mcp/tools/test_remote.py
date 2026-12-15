@@ -802,8 +802,14 @@ CASES: list[tuple[str, dict[str, Any], str, tuple, dict]] = [
     ("job_logs", {"job_id": "j1", "after": 5}, "job_logs", ("j1",), {"after": 5}),
     ("job_status", {"id": "j1"}, "job", ("j1",), {}),
     ("job_logs", {"id": "j1", "after": 5}, "job_logs", ("j1",), {"after": 5}),
-    ("get_app_ci", {"id": "a1"}, "app_ci", ("p1", "d1", None), {}),
-    ("get_app_ci", {"id": "a1", "sync": True}, "sync_app_ci", ("p1", "d1", None), {}),
+    ("get_app_ci", {"id": "a1"}, "app_ci", ("p1", "d1", None, None), {}),
+    (
+        "get_app_ci",
+        {"id": "a1", "sync": True, "source": "jenkins"},
+        "sync_app_ci",
+        ("p1", "d1", None, "jenkins"),
+        {},
+    ),
     (
         "set_app_ci",
         {"id": "a1", "ci_host": "c1", "job": "team/app"},

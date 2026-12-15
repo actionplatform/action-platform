@@ -29,6 +29,7 @@ class CiLink(Open):
 class CiRunRow(Open):
     id: str
     source: str
+    job: str = ""
     number: int
     status: str
     name: str | None = None

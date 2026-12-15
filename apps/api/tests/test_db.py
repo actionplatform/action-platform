@@ -156,6 +156,27 @@ class DatabaseTest(TempCase):
         self.assertIn("force_reason", columns())
         self.assertEqual(db.current_revision(), db.head_revision())
 
+    def test_the_ci_run_job_migration_downgrades_and_upgrades_again(self):
+        from alembic import command
+
+        from app.core.db import Database
+
+        db = Database(self.url())
+        db.migrate()
+
+        def uniques() -> list[list[str]]:
+            return [
+                list(u["column_names"])
+                for u in inspect(db.engine).get_unique_constraints("ci_run")
+            ]
+
+        self.assertIn(["app_id", "source", "job", "number"], uniques())
+        command.downgrade(db.config(), "0085")
+        self.assertEqual(uniques(), [["app_id", "source", "number"]])
+        command.upgrade(db.config(), "head")
+        self.assertEqual(uniques(), [["app_id", "source", "job", "number"]])
+        self.assertEqual(db.current_revision(), db.head_revision())
+
     def test_the_freeze_migration_downgrades_and_upgrades_again(self):
         from alembic import command
 
