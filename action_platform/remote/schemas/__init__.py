@@ -86,6 +86,7 @@ from action_platform.remote.schemas.configuration import (
 )
 from action_platform.remote.schemas.connections import (
     ConnectionResult,
+    PluginOptionsResult,
 )
 from action_platform.remote.schemas.context import (
     CurrentContext,
@@ -324,6 +325,7 @@ __all__ = [
     "CiHostRow",
     "CiHostTest",
     "ConnectionResult",
+    "PluginOptionsResult",
     "CiCheck",
     "CiChecks",
     "CiJob",

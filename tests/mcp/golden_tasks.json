@@ -22,5 +22,6 @@
   {"task": "which secrets failed to apply on staging", "tools": ["services_secrets_list"], "domain": "secrets"},
   {"task": "revoke the leaked runtime token of the api", "tools": ["services_secrets_tokens_delete"], "domain": "secrets"},
   {"task": "cap runtime tokens at 90 days for the organization", "tools": ["secrets_policy_update"], "domain": "secrets"},
-  {"task": "how long may a runtime token live here", "tools": ["secrets_policy_get"], "domain": "secrets"}
+  {"task": "how long may a runtime token live here", "tools": ["secrets_policy_get"], "domain": "secrets"},
+  {"task": "set the registry user of the dokploy plugin", "tools": ["plugins_options_update"], "domain": "organization"}
 ]

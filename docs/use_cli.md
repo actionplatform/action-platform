@@ -154,6 +154,12 @@ action-platform services secrets tokens create <scope> [--name n] [--expires-in-
 action-platform services secrets tokens delete <id> [--yes]              # revoke a runtime token; dry run unless --yes
 ```
 
+### Plugin options
+
+```bash
+action-platform plugins options update <plugin> KEY=VALUE... [--organization o] [--yes]   # plain options of a plugin (org.manage); a secret option is refused, enter it on the web; dry run unless --yes
+```
+
 ## Git-flow
 
 ```bash

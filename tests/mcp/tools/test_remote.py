@@ -2064,6 +2064,7 @@ CONCERNS = {
         "github_branch_protection",
         "github_repo_settings",
     },
+    "plugins": {"plugins_options_update"},
     "release_notes": {"releases_notes", "release_notes"},
     "secrets": {
         "services_secrets_list",

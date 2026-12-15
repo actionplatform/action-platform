@@ -270,6 +270,7 @@ SINCE: dict[str, str] = {
     "security_fix_prompt": "0.47.0",
     "services_secrets_tokens_list": "0.93.0",
     "services_secrets_tokens_delete": "0.93.0",
+    "plugins_options_update": "0.94.0",
     "secrets_policy_get": "0.93.0",
     "secrets_policy_update": "0.93.0",
     "teams_members_update": "0.93.0",
