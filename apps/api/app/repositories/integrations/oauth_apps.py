@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+from datetime import timedelta
 
 from sqlalchemy import or_, select
 
@@ -14,6 +15,8 @@ from app.repositories.base import (
     DirectoryBase,
     DirectoryError,
 )
+
+WEBHOOK_SECRET_OVERLAP = timedelta(hours=24)
 
 
 class OAuthAppsReads(DirectoryBase):
@@ -62,9 +65,13 @@ class OAuthAppsReads(DirectoryBase):
 
         return self.sealer.open(row.webhook_secret_encrypted)
 
-    def app_webhook_secrets(self, provider: str, app_id: str | None) -> dict[str, str]:
-        """organization id → the webhook secret it keeps for the app `app_id` of `provider`, or for an app saved without its id, for routing a delivery to the organizations that hold it."""
-        if self.sealer is None:
+    def app_webhook_secrets(
+        self, provider: str, app_id: str | None
+    ) -> dict[str, list[str]]:
+        """organization id → the webhook secrets it accepts for the app `app_id` of `provider`, or for an app saved without its id: the current one, and the one a rotation replaced until the overlap ends."""
+        sealer = self.sealer
+
+        if sealer is None:
             return {}
 
         rows = self.db.scalars(
@@ -75,29 +82,49 @@ class OAuthAppsReads(DirectoryBase):
             )
         )
 
-        return {
-            row.organization_id: self.sealer.open(row.webhook_secret_encrypted)
-            for row in rows
-            if row.webhook_secret_encrypted
-        }
+        since = now() - WEBHOOK_SECRET_OVERLAP
+        accepted: dict[str, list[str]] = {}
+
+        for row in rows:
+            if not row.webhook_secret_encrypted:
+                continue
+
+            kept = [sealer.open(row.webhook_secret_encrypted)]
+
+            if (
+                row.previous_webhook_secret_encrypted
+                and row.webhook_secret_rotated_at is not None
+                and row.webhook_secret_rotated_at > since
+            ):
+                kept.append(sealer.open(row.previous_webhook_secret_encrypted))
+
+            accepted[row.organization_id] = kept
+
+        return accepted
+
+    def _sharing_rows(self, row: OAuthAppRow) -> list[OAuthAppRow]:
+        if not row.app_id:
+            return [row]
+
+        return list(
+            self.db.scalars(
+                select(OAuthAppRow)
+                .where(
+                    OAuthAppRow.provider == row.provider,
+                    OAuthAppRow.app_id == row.app_id,
+                )
+                .order_by(OAuthAppRow.organization_id)
+            )
+        )
 
     def shares_app(self, organization_id: str, provider: str) -> bool:
         """Whether another organization keeps the same app (same app id) as this one."""
         row = self._oauth_row(organization_id, provider)
 
-        if row is None or not row.app_id:
+        if row is None:
             return False
 
-        return (
-            self.db.scalar(
-                select(OAuthAppRow.organization_id).where(
-                    OAuthAppRow.provider == provider,
-                    OAuthAppRow.app_id == row.app_id,
-                    OAuthAppRow.organization_id != organization_id,
-                )
-            )
-            is not None
-        )
+        return len(self._sharing_rows(row)) > 1
 
     def oauth_apps(self, organization_id: str) -> dict[str, OAuthApp | None]:
         return {
@@ -152,6 +179,11 @@ class OAuthAppsWrites(OAuthAppsReads):
             if webhook_secret
             else (row.webhook_secret_encrypted if same_app else None)
         )
+
+        if webhook_secret or not same_app:
+            row.previous_webhook_secret_encrypted = None
+            row.webhook_secret_rotated_at = None
+
         row.owner_avatar_url = owner_avatar_url or (
             row.owner_avatar_url if same_app else None
         )
@@ -184,7 +216,10 @@ class OAuthAppsWrites(OAuthAppsReads):
 
         self.db.flush()
 
-    def rotate_app_webhook_secret(self, organization_id: str, provider: str) -> str:
+    def rotate_app_webhook_secret(
+        self, organization_id: str, provider: str
+    ) -> tuple[str, list[str]]:
+        """A new webhook secret for the organization's app and every organization that keeps the same app, since the code host signs with one secret per app; each keeps accepting the secret it had until the overlap ends. Answers the secret and the organizations it reached."""
         if self.sealer is None:
             raise DirectoryError("auth secret is not configured")
 
@@ -194,11 +229,19 @@ class OAuthAppsWrites(OAuthAppsReads):
             raise DirectoryError(f"no {provider} app is configured")
 
         secret = secrets.token_urlsafe(32)
-        row.webhook_secret_encrypted = self.sealer.seal(secret)
-        row.updated_at = now()
+        at = now()
+        reached = []
+
+        for shared in self._sharing_rows(row):
+            shared.previous_webhook_secret_encrypted = shared.webhook_secret_encrypted
+            shared.webhook_secret_encrypted = self.sealer.seal(secret)
+            shared.webhook_secret_rotated_at = at
+            shared.updated_at = at
+            reached.append(shared.organization_id)
+
         self.db.flush()
 
-        return secret
+        return secret, reached
 
     def clear_oauth_app(self, organization_id: str, provider: str) -> None:
         row = self._oauth_row(organization_id, provider)
