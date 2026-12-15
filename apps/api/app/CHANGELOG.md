@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.112.0 — 2026-12-15
+
+### Features
+- **deploy:** per-stack deploy lock (#2161) (#2162)
+- **hub:** list the plugins-index plugins as read-only hub items (#1871) (#2160)
+
+### Bug Fixes
+- **deploy:** read the stack lock key from the shipped release (#2164) (#2165)
+- **templates:** ship the official templates and plugins index with the package (#1993) (#2158)
+- **deploy:** accept a component release by its version (#1913) (#2157)
+
 ## v0.111.0 — 2026-12-14
 
 ### Refactoring
