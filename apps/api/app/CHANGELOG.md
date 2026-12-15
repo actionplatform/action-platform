@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.113.0 — 2026-12-15
+
+### Features
+- **mcp:** prune merged branches and show their pull request state (#2175)
+- **mcp:** update and delete teams, teams CLI commands (#2176)
+
 ## v0.112.0 — 2026-12-15
 
 ### Features
