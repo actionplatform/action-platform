@@ -692,8 +692,8 @@ class ImportSeatEventsTest(ImportCase):
         )
         self.assertEqual(len(recorded(self.app, "organization.imported")), 1)
 
-    def test_an_account_seated_by_the_import_and_its_team_seats_are_recorded(self):
-        bob = self.account("bob@example.com", "Bob")
+    def test_an_existing_account_is_recorded_as_invited_not_seated(self):
+        self.account("bob@example.com", "Bob")
         done = self.run_import(
             teams=["platform"],
             people=["bob"],
@@ -701,22 +701,23 @@ class ImportSeatEventsTest(ImportCase):
         )
         self.assertEqual(done["status"], "done", done)
 
-        (joined,) = recorded(self.app, "member.added")
-        self.assertEqual(joined["actor_id"], self.user_id)
-        self.assertEqual(joined["subject"], "Bob")
-        self.assertEqual(joined["payload"]["member_id"], bob)
-        self.assertEqual(joined["payload"]["imported_from"], "acme")
+        (invited,) = recorded(self.app, "invitation.created")
+        self.assertEqual(invited["actor_id"], self.user_id)
+        self.assertEqual(invited["subject"], "bob@example.com")
+        self.assertEqual(invited["payload"]["imported_from"], "acme")
         self.assertEqual(
-            [(t["name"], t["role"]) for t in joined["payload"]["teams"]],
-            [("General", "deployer")],
+            sorted(t["name"] for t in invited["payload"]["teams"]),
+            ["General", "Platform"],
         )
-
-        seats = {e["subject"]: e for e in recorded(self.app, "team.member_added")}
-        self.assertEqual(seats["Bob"]["payload"]["team"]["name"], "Platform")
-        self.assertEqual(seats["Bob"]["payload"]["after"], "deployer")
-        self.assertEqual(seats["Bob"]["payload"]["imported_from"], "acme")
-        self.assertEqual(seats["Bob"]["actor_id"], self.user_id)
-        self.assertEqual(recorded(self.app, "invitation.created"), [])
+        self.assertEqual(recorded(self.app, "member.added"), [])
+        self.assertEqual(
+            [
+                e["subject"]
+                for e in recorded(self.app, "team.member_added")
+                if e["subject"] == "Bob"
+            ],
+            [],
+        )
 
     def test_invitations_issued_before_a_failed_teams_step_are_still_recorded(self):
         from tests.test_import_github import FakeGithub

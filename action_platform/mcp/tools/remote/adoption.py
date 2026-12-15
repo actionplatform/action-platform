@@ -232,7 +232,7 @@ def register(mcp: Any, remote: Remote) -> None:
     def preview_organization_import(
         host: HostId, login: Login, organization: OrgId = None
     ) -> schemas.ImportPreview:
-        """What importing would bring (needs org.manage): its repositories (imported_as when already an app), projects (GitHub Projects, GitLab subgroups, Bitbucket projects), teams (GitHub teams, GitLab subgroups; exists when already a team) and people with their host role (org_admin, team_maintainer, member) and a status — member, user (has an account), invited, invitable (by email), invitable_login (invited by login, verified when they accept), or no_email (no email and no OAuth app for the host to verify a login). `limits` says what the host cannot provide. Show it and let the user pick before organizations_import."""
+        """What importing would bring (needs org.manage): its repositories (imported_as when already an app), projects (GitHub Projects, GitLab subgroups, Bitbucket projects), teams (GitHub teams, GitLab subgroups; exists when already a team) and people with their host role (org_admin, team_maintainer, member) and a status — member, user (has an account; the import invites them by email and they join only by accepting), invited, invitable (by email), invitable_login (invited by login, verified when they accept), or no_email (no email and no OAuth app for the host to verify a login). `limits` says what the host cannot provide. Show it and let the user pick before organizations_import."""
         return remote.import_preview(host, login, organization)
 
     @tool(
