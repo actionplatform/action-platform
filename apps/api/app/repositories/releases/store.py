@@ -37,6 +37,16 @@ class ReleaseStore:
             select(Release).where(Release.app_id == app_id, Release.tag == tag)
         )
 
+    def by_version(self, app_id: str, version: str) -> list[Release]:
+        """Every release of the app at `version`, whichever component it belongs to."""
+        return list(
+            self.db.scalars(
+                select(Release)
+                .where(Release.app_id == app_id, Release.version == version)
+                .order_by(Release.tag)
+            )
+        )
+
     def page(self, app_id: str, offset: int, limit: int) -> list[Release]:
         return list(
             self.db.scalars(
