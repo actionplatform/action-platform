@@ -415,3 +415,76 @@ class RetryRulesTest(unittest.TestCase):
 
         self.assertEqual(done.url, "https://ci/5")
         runner.run.assert_not_called()
+
+
+class JobNamesTest(unittest.TestCase):
+    def pipelines(self, kind="jenkins", ci_job=""):
+        from action_platform.core.targets import TargetSpec
+        from app.services.ci.pipelines import Pipelines
+
+        ci = mock.Mock()
+        ci.kind_of.return_value = kind
+        context = mock.Mock()
+        context.config_of.return_value.targets = [
+            TargetSpec(
+                name=f"{name}-prod",
+                kind="jenkins",
+                run_by="jenkins",
+                stages=("prod",),
+                options={"job": f"etl/{name}"},
+            )
+            for name in ("fiscal-daily", "cnpj-monthly")
+        ]
+        app = mock.Mock(ci_job=ci_job)
+
+        return Pipelines(ci, context), app
+
+    def test_a_ci_server_app_without_a_linked_job_lists_only_its_deploy_jobs(self):
+        pipelines, app = self.pipelines()
+
+        self.assertEqual(
+            [j.name for j in pipelines.jobs("o1", app)],
+            ["etl/fiscal-daily", "etl/cnpj-monthly"],
+        )
+
+    def test_a_job_is_found_by_the_last_part_of_its_path(self):
+        pipelines, app = self.pipelines()
+
+        self.assertEqual(
+            pipelines.job_of("o1", app, "fiscal-daily").name, "etl/fiscal-daily"
+        )
+        self.assertEqual(
+            pipelines.job_of("o1", app, "etl/cnpj-monthly").name, "etl/cnpj-monthly"
+        )
+
+    def test_an_empty_job_among_several_asks_for_one_by_name(self):
+        from app.core.errors import Invalid, NotFound
+
+        pipelines, app = self.pipelines()
+
+        with self.assertRaises(Invalid) as caught:
+            pipelines.job_of("o1", app, "")
+
+        self.assertIn("etl/fiscal-daily", str(caught.exception))
+
+        with self.assertRaises(NotFound) as caught:
+            pipelines.job_of("o1", app, "nightly")
+
+        self.assertIn("etl/cnpj-monthly", str(caught.exception))
+
+    def test_the_log_of_a_short_job_name_reads_its_full_path(self):
+        from action_platform.abc.ci_runner import LogChunk
+
+        pipelines, app = self.pipelines()
+        runner = pipelines.ci.runner_for.return_value
+        runner.log.return_value = LogChunk(text="ok\n", next_start=3, more=False)
+
+        chunk = pipelines.log("o1", app, "fiscal-daily", 106)
+
+        self.assertEqual(chunk.text, "ok\n")
+        self.assertEqual(runner.log.call_args.args[:2], ("etl/fiscal-daily", 106))
+
+    def test_an_embedded_ci_keeps_its_whole_pipeline(self):
+        pipelines, app = self.pipelines(kind="github_actions")
+
+        self.assertEqual([j.name for j in pipelines.jobs("o1", app)], [""])

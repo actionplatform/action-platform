@@ -12,7 +12,7 @@ from action_platform.core.context import Run
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.flow.waiting import describe
 from action_platform.core.security.redact import redact, strip_console_notes
-from action_platform.core.targets import TargetSpec
+from action_platform.core.targets import EMBEDDED_EXECUTORS, TargetSpec
 from app.core.db.models import App, RegistryEntry
 from app.core.errors import Forbidden, Invalid, NotFound, Upstream
 from app.schemas import ci as schemas
@@ -195,11 +195,12 @@ class Pipelines:
         if kind == "none":
             return []
 
-        found = {
-            app.ci_job or "": schemas.CiJob(
+        found: dict[str, schemas.CiJob] = {}
+
+        if app.ci_job or kind in EMBEDDED_EXECUTORS:
+            found[app.ci_job or ""] = schemas.CiJob(
                 name=app.ci_job or "", kind="ci", label="CI"
             )
-        }
 
         try:
             targets = self.context.config_of(app).targets
@@ -234,14 +235,32 @@ class Pipelines:
         )
 
     def job_of(self, organization_id: str, app: App, job: str) -> schemas.CiJob:
-        found = next(
-            (j for j in self.jobs(organization_id, app) if j.name == job), None
+        """The app's pipeline `job` names: its full path, the last part of one path alone, or the only pipeline when `job` is empty."""
+        jobs = self.jobs(organization_id, app)
+        exact = next((j for j in jobs if j.name == job), None)
+
+        if exact is not None:
+            return exact
+
+        found = (
+            jobs
+            if not job
+            else [j for j in jobs if j.name.rsplit("/", 1)[-1] == job.strip("/")]
         )
 
-        if found is None:
-            raise NotFound(f"{job or 'the CI job'} is not a pipeline of this app")
+        if len(found) == 1:
+            return found[0]
 
-        return found
+        names = ", ".join(j.name for j in jobs if j.name) or "none"
+
+        if found:
+            raise Invalid(
+                f"{job or 'an empty job'} matches several pipelines: name one of {names}"
+            )
+
+        raise NotFound(
+            f"{job or 'the CI job'} is not a pipeline of this app; its pipelines: {names}"
+        )
 
     def runs(
         self,
@@ -376,6 +395,7 @@ class Pipelines:
         self, organization_id: str, app: App, job: str, number: int
     ) -> schemas.CiRunDetail:
         item = self.job_of(organization_id, app, job)
+        job = item.name
         runner = self.runner(organization_id, app)
         run = upstream(lambda: runner.run(job, number))
         stages = optional(lambda: runner.stages(job, number))
@@ -513,7 +533,7 @@ class Pipelines:
             raise Invalid(f"limit is a size in bytes: 1 to {MAX_LOG_BYTES}")
 
         window = limit or DEFAULT_LOG_BYTES
-        self.job_of(organization_id, app, job)
+        job = self.job_of(organization_id, app, job).name
         runner = self.runner(organization_id, app)
 
         if tail:
@@ -543,7 +563,7 @@ class Pipelines:
         self, organization_id: str, app: App, job: str, number: int
     ) -> Iterator[bytes]:
         """The whole console as it stands, read window by window through the runner's `log_stream` and handed on as each arrives — never held whole."""
-        self.job_of(organization_id, app, job)
+        job = self.job_of(organization_id, app, job).name
         runner = self.runner(organization_id, app)
 
         stream = upstream(
@@ -565,7 +585,7 @@ class Pipelines:
     def tests(
         self, organization_id: str, app: App, job: str, number: int
     ) -> schemas.CiTests:
-        self.job_of(organization_id, app, job)
+        job = self.job_of(organization_id, app, job).name
         runner = self.runner(organization_id, app)
         report = upstream(lambda: runner.tests(job, number))
 
@@ -593,7 +613,7 @@ class Pipelines:
     def artifacts(
         self, organization_id: str, app: App, job: str, number: int
     ) -> schemas.CiArtifacts:
-        self.job_of(organization_id, app, job)
+        job = self.job_of(organization_id, app, job).name
         runner = self.runner(organization_id, app)
 
         return schemas.CiArtifacts(
@@ -607,7 +627,7 @@ class Pipelines:
         self, organization_id: str, app: App, job: str, number: int, path: str
     ) -> tuple[schemas.CiArtifact, Iterator[bytes]]:
         """One archived file, only when the run lists it, streamed from the CI."""
-        self.job_of(organization_id, app, job)
+        job = self.job_of(organization_id, app, job).name
         runner = self.runner(organization_id, app)
         listed = next(
             (

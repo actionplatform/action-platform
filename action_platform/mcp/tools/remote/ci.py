@@ -22,7 +22,9 @@ RunNumber = Annotated[
 ]
 RunJob = Annotated[
     str,
-    Field(description="The job the run belongs to; empty is the app's linked job"),
+    Field(
+        description="The job the run belongs to, from pipelines_list: its path or the last part of it; empty is the app's only pipeline"
+    ),
 ]
 
 
@@ -204,7 +206,7 @@ def register(mcp: Any, remote: Remote) -> None:
         job: Annotated[
             str,
             Field(
-                description="The job the run belongs to; empty is the app's linked job, or the failed run's own job when number is null"
+                description="The job the run belongs to, from pipelines_list: its path or the last part of it; empty is the app's only pipeline, or the failed run's own job when number is null"
             ),
         ] = "",
         start: params.LogStart = 0,
@@ -227,7 +229,7 @@ def register(mcp: Any, remote: Remote) -> None:
         job: Annotated[
             str,
             Field(
-                description="The job the run belongs to; empty is the app's linked job, or the latest run's own job when number is null"
+                description="The job the run belongs to, from pipelines_list: its path or the last part of it; empty is the app's only pipeline, or the latest run's own job when number is null"
             ),
         ] = "",
     ) -> schemas.CiRunDetail:
@@ -260,7 +262,7 @@ def register(mcp: Any, remote: Remote) -> None:
         job: Annotated[
             str,
             Field(
-                description="The job the run belongs to; empty is the app's linked job, or the failed run's own job when number is null"
+                description="The job the run belongs to, from pipelines_list: its path or the last part of it; empty is the app's only pipeline, or the failed run's own job when number is null"
             ),
         ] = "",
     ) -> str:
