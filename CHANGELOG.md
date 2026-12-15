@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.96.0 — 2026-12-15
+
+### Features
+- **mcp:** prune merged branches and show their pull request state (#2175)
+- **mcp:** expose the organization protection default in the MCP and CLI (#2173)
+- **mcp:** start a branch in a worktree under .worktrees (#1701) (#2174)
+- **mcp:** update and delete teams, teams CLI commands (#2176)
+
 ## v0.95.0 — 2026-12-15
 
 ### Features
