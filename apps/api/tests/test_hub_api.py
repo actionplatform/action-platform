@@ -8,6 +8,7 @@ import zipfile
 
 from tests.hub_support import SLUG, archive, upload
 from tests.roles import RoleCase
+from tests.support import plug_plugins_index
 
 try:
     from fastapi.testclient import TestClient
@@ -21,6 +22,7 @@ PUBLISHERS = ("owner", "admin", "maintainer", "deployer", "developer")
 class HubCase(RoleCase):
     def setUp(self):
         super().setUp()
+        plug_plugins_index(self)
         self.register()
         self.as_role("owner")
 
@@ -292,3 +294,51 @@ class InstallTest(HubCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+INDEX = {
+    "plugins": [
+        {
+            "name": "dokploy",
+            "description": "Deploy to Dokploy",
+            "latest": "0.9.1",
+            "tags": ["docker"],
+        },
+        {"name": "sentry", "description": "Errors to Sentry", "latest": "1.0.0"},
+        {"description": "no name"},
+    ]
+}
+
+
+class OfficialPluginsTest(HubCase):
+    def setUp(self):
+        super().setUp()
+        plug_plugins_index(self, INDEX)
+
+    def test_the_index_is_listed_as_read_only_plugins(self):
+        res = self.client.get("/api/v1/hub/items", headers=self.h())
+        official = [item for item in res.json()["items"] if item["read_only"]]
+
+        self.assertEqual(
+            [item["id"] for item in official],
+            ["plugins-index:dokploy", "plugins-index:sentry"],
+        )
+        self.assertEqual(official[0]["kind"], "plugin")
+        self.assertEqual(official[0]["source"], "plugins-index")
+        self.assertEqual(official[0]["latest"], "0.9.1")
+
+    def test_filters_apply_to_the_official_plugins(self):
+        self.assertEqual(self.listed(q="docker"), ["plugins-index:dokploy"])
+        self.assertEqual(self.listed(kind="skill"), [])
+        self.assertEqual(self.listed(scope="project"), [])
+        self.assertEqual(self.listed(target="claude"), [])
+
+    def test_an_official_plugin_reads_but_takes_no_version(self):
+        detail = self.client.get(
+            "/api/v1/hub/items/plugins-index:sentry", headers=self.h()
+        )
+
+        self.assertEqual(detail.status_code, 200)
+        self.assertEqual(detail.json()["versions"], [])
+        self.assertTrue(detail.json()["read_only"])
+        self.assertEqual(self.publish("plugins-index:sentry").status_code, 404)

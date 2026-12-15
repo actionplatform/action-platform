@@ -8,6 +8,7 @@ from app.modules.hub.services.errors import (
     Yanked,
 )
 from app.modules.hub.services.installs import HubInstalls
+from app.modules.hub.services.official import OfficialPlugins
 from app.modules.hub.services.packages import pack, unpack
 from app.modules.hub.services.policy import Policy
 from app.modules.hub.services.publishing import HubPublisher, Outcome, Upload
@@ -16,6 +17,7 @@ __all__ = [
     "HubCatalog",
     "HubInstalls",
     "HubPublisher",
+    "OfficialPlugins",
     "Outcome",
     "Policy",
     "QualityRejected",

@@ -83,10 +83,12 @@ class ItemView(BaseModel):
     project_id: str | None
     app_id: str | None
     created_by: str | None
-    created_at: UtcDateTime
+    created_at: UtcDateTime | None
     latest: str | None = None
     quality_score: int | None = None
     targets: list[str] = []
+    read_only: bool = False
+    source: str = "hub"
 
     @classmethod
     def of(cls, row: HubItem, latest: HubVersion | None = None) -> ItemView:
