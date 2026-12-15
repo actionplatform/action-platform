@@ -1242,7 +1242,7 @@ class RemoteToolsTest(TempCase):
                 ("create_team", ("Core", "d"), {"organization": "acme"}),
             ),
             (
-                "delete_team",
+                "teams_delete",
                 {"team_id": "t1", "organization": "acme"},
                 ("delete_team", ("t1",), {"organization": "acme"}),
             ),
@@ -1334,8 +1334,8 @@ class RemoteToolsTest(TempCase):
             {"id": "t1", "name": "Core", "slug": "core", "description": "Old"}
         ]
 
-        self.call("update_team", {"team_id": "t1", "name": "Platform"})
-        self.call("update_team", {"team_id": "t1", "description": "New"})
+        self.call("teams_update", {"team_id": "t1", "name": "Platform"})
+        self.call("teams_update", {"team_id": "t1", "description": "New"})
 
         self.assertEqual(
             [c for c in self.fake.calls if c[0] == "update_team"],
@@ -1347,7 +1347,7 @@ class RemoteToolsTest(TempCase):
 
     def test_update_team_names_a_team_it_does_not_find(self):
         with self.assertRaises(Exception) as caught:
-            self.call("update_team", {"team_id": "nope", "name": "X"})
+            self.call("teams_update", {"team_id": "nope", "name": "X"})
 
         self.assertIn("teams_list", str(caught.exception))
 

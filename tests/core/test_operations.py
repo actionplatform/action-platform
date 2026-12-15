@@ -306,7 +306,12 @@ def test_team_members_are_a_nested_resource_of_teams():
     assert set(ops) == {"add", "update", "remove"}
     assert ops["update"].command == "teams members update"
     assert all(op.mutating for op in ops.values())
-    assert {op.verb for op in of_resource("teams")} == {"list", "create"}
+    assert {op.verb for op in of_resource("teams")} == {
+        "list",
+        "create",
+        "update",
+        "delete",
+    }
 
 
 def test_invitations_and_team_members_keep_their_old_names():
