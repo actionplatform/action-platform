@@ -307,6 +307,8 @@ Every tool that changes something or previews a change answers with `next_steps`
 
 Both servers answer `capabilities`: every tool grouped by domain (`orient`, `organization`, `apps`, `git_flow`, `release`, `deploy`, `ci`, `access`, `security`, `hub`, `observe`) with a one-line summary, whether it writes, and the usual flows such as "ship a change" and "cut and deploy a release". `capabilities(domain="release")` narrows it; deprecated names are left out unless `include_deprecated=true`. `mcp_doctor` checks the server: its version, how many tools it serves and how many are deprecated names, and on the hosted server that the platform answers and the client is recent enough.
 
+The concept pages are served as resources too: every `docs/concept_*.md` is `mcp://docs/<topic>` (`mcp://docs/freezes`, `mcp://docs/approvals`, `mcp://docs/scopes`, `mcp://docs/git-flow`, and so on, the page name without `concept_` and with dashes), both servers list them under `docs` in `capabilities`, and each tool that relies on one links it as `docs` in its `capabilities` row. A test fails when a concept page is missing from the index. The wheel ships the pages next to the library.
+
 The same data is served as resources: `mcp://capabilities`, `mcp://glossary` (the words the tools use, also [concept_glossary](concept_glossary.md): token scope against deploy scope, stage, criticality, release, readiness, freeze, approval, hub) and `mcp://whats-new` (the tools each library version added).
 
 A client that wants fewer tools in its context starts the server with `--toolsets`, a comma-separated list of the domains above: `action-platform mcp --remote --toolsets release,deploy` serves those domains plus orientation (`capabilities`, `mcp_doctor`).

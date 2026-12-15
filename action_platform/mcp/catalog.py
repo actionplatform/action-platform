@@ -11,7 +11,7 @@ from pydantic import Field
 from action_platform import __version__
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.operations import resource_of
-from action_platform.mcp import convention, glossary, guidance
+from action_platform.mcp import concepts, convention, glossary, guidance
 from action_platform.mcp.annotations import READ_ONLY, ToolError
 from action_platform.mcp.tools.remote.since import SINCE, outdated
 
@@ -176,6 +176,11 @@ def describe(tools: Iterable[Any], include_deprecated: bool = False) -> dict[str
         if variants is not None:
             row["variants"] = variants
 
+        docs = concepts.docs_for(tool.name)
+
+        if docs is not None:
+            row["docs"] = docs
+
         grouped.setdefault(domain_of(tool.name), []).append(row)
 
     domains = [
@@ -188,7 +193,7 @@ def describe(tools: Iterable[Any], include_deprecated: bool = False) -> dict[str
         if name in grouped:
             domains.append({"name": name, "summary": "", "tools": grouped[name]})
 
-    return {"domains": domains, "deprecated": old}
+    return {"domains": domains, "deprecated": old, "docs": concepts.index()}
 
 
 def check_toolsets(names: list[str]) -> list[str]:
@@ -274,6 +279,19 @@ def _runners(client: Any) -> dict[str, str]:
     return {"check": "ci runners", "status": "warn", "detail": "; ".join(missing)}
 
 
+def serve_concept(mcp: Any, topic: str) -> None:
+    """Registers one concept page as the resource `mcp://docs/<topic>`."""
+
+    @mcp.resource(
+        concepts.uri(topic),
+        name=f"docs-{topic}",
+        title=concepts.title(topic),
+        mime_type="text/markdown",
+    )
+    def page() -> str:
+        return concepts.read(topic)
+
+
 def register(mcp: Any, client: Any = None, through: Any = None) -> None:
     """Registers `capabilities`, `mcp_doctor` and the `mcp://` resources on a server; `through` registers the tools on a wrapper that adds arguments, such as `profile`."""
     remote = client is not None
@@ -289,7 +307,7 @@ def register(mcp: Any, client: Any = None, through: Any = None) -> None:
             Field(description="Also list the deprecated names that still answer"),
         ] = False,
     ) -> dict[str, Any]:
-        """What this MCP server can do: its tools grouped by domain with a one-line summary and whether each writes, the usual flows, and the `--toolsets` that load only some domains. A tool the local and the hosted server both serve lists what each variant takes under `variants`. Start here when the task is not clear."""
+        """What this MCP server can do: its tools grouped by domain with a one-line summary and whether each writes, the usual flows, the concept pages (`docs`, each an `mcp://docs/<topic>` resource, linked from the tools that rely on it), and the `--toolsets` that load only some domains. A tool the local and the hosted server both serve lists what each variant takes under `variants`. Start here when the task is not clear."""
         if domain is not None and domain not in DOMAINS:
             raise ToolError(f"no domain {domain!r}: use {', '.join(DOMAINS)}")
 
@@ -358,6 +376,9 @@ def register(mcp: Any, client: Any = None, through: Any = None) -> None:
     )
     def capabilities_resource() -> str:
         return json.dumps(describe(registered(mcp)), indent=2)
+
+    for topic in concepts.pages():
+        serve_concept(mcp, topic)
 
     @mcp.resource("mcp://glossary", name="glossary", mime_type="text/markdown")
     def glossary_resource() -> str:
