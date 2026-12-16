@@ -51,3 +51,51 @@ class AppsListSnapshotsTest(ApiCase):
         self.assertEqual(sorted(by_id), ["r00", "r01", "r02"])
         self.assertEqual(by_id["r01"]["last_version"], "1.1.0")
         self.assertEqual(by_id["r01"]["language"], "python")
+
+    def test_row_shows_declared_targets_and_latest_tag(self):
+        with self.client.app.state.db.session() as s:
+            s.add(RegistryEntry(id="x", name="x", url="u"))
+            s.add(
+                AppSnapshot(
+                    registry_id="x",
+                    data=json.dumps(
+                        {
+                            "tags": [
+                                "v0.13.3",
+                                "v0.13.10",
+                                "v0.13.2",
+                                "web/v9.0.0",
+                                "v0.14.0-rc.1",
+                            ],
+                            "detail": {
+                                "last_version": "0.13.2",
+                                "deploy": {
+                                    "targets": [
+                                        {"name": "pypi", "kind": "pypi"},
+                                        {"name": "docs", "kind": "pages"},
+                                    ]
+                                },
+                            },
+                        }
+                    ),
+                )
+            )
+
+        rows, _ = self.listing()
+
+        self.assertEqual(rows[0]["last_version"], "0.13.10")
+        self.assertEqual(rows[0]["deploy_target"], "pypi, docs")
+
+    def test_row_shows_the_short_form_target(self):
+        with self.client.app.state.db.session() as s:
+            s.add(RegistryEntry(id="y", name="y", url="u"))
+            s.add(
+                AppSnapshot(
+                    registry_id="y",
+                    data=json.dumps({"detail": {"deploy": {"target": "aws/lambda"}}}),
+                )
+            )
+
+        rows, _ = self.listing()
+
+        self.assertEqual(rows[0]["deploy_target"], "aws/lambda")
