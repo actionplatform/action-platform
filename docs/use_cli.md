@@ -160,6 +160,28 @@ action-platform services secrets tokens delete <id> [--yes]              # revok
 action-platform plugins options update <plugin> KEY=VALUE... [--organization o] [--yes]   # plain options of a plugin (org.manage); a secret option is refused, enter it on the web; dry run unless --yes
 ```
 
+## Live
+
+Action Studio never holds a platform token. It writes a batch file and hands it to the CLI, which sends it with the credentials of the chosen profile.
+
+```bash
+action-platform live push --file batch.json [--profile name] [--json]   # send a batch to Live; prints "accepted 38, duplicates 2, rejected 1", or with --json the platform's answer
+action-platform live status [--profile name] [--json]                    # whether the token may publish, and one line per project with sharing on or off
+```
+
+`batch.json` has the shape of the body of `POST /api/v1/live/events` ([API](use_api.md#live-visibility)): `{"machine": {"id", "name", "os", "studio_version"}, "events": [{"seq", "type", "at", "app", "data"}]}`, at most 500 events and 256 KB. The file is read once and never deleted: Studio owns its lifecycle. `--profile` picks the credentials in `~/.action-platform/<profile>` for this call, as the global `--profile` does.
+
+| Exit | `live push` | `live status` |
+|---|---|---|
+| `0` | The platform answered `200`. Events it rejected (`project_not_found`, `sharing_off`, `no_permission`, `invalid`) are in the answer, not in the exit code | The token can publish |
+| `1` | Any other failure: not logged in, platform unreachable, another HTTP error | Same |
+| `2` | Bad file: missing, not JSON, or not `{"machine": {...}, "events": [...]}` | |
+| `3` | The token has no `write` scope (`403`) | The token cannot publish |
+| `4` | The batch is too large: a file over 256 KB or more than 500 events (refused before sending), or `413` | |
+| `5` | Rate limited (`429`); the seconds to wait are printed, and `retry_after` is in the `--json` answer | |
+
+On an error neither command prints the token or the file's contents; with `--json` the error is `{"error", "exit_code"}` on stdout.
+
 ## Git-flow
 
 ```bash

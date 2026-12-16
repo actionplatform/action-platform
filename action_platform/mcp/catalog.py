@@ -57,6 +57,10 @@ DOMAINS: dict[str, tuple[str, tuple[str, ...]]] = {
         "Skills, plugins and assets the organization publishes: search, publish and install them.",
         ("hub",),
     ),
+    "live": (
+        "Whether the account may publish Action Studio's tasks and routines to Live, and which projects share.",
+        ("live",),
+    ),
     "secrets": (
         "An app's secrets per scope, their access log, the runtime tokens an application reads them with and the organization's secret connections.",
         ("secrets", "secrets_policy", "services_secrets", "services_secrets_tokens"),

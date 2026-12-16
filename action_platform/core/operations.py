@@ -244,6 +244,7 @@ SPEC: dict[str, dict[str, str]] = {
         "follow": READS,
         "poll": READS,
     },
+    "live": {"push": WRITES, "status": READS},
     "templates": {
         "list": READS,
         "prompt": READS,

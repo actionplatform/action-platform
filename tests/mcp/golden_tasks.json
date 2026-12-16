@@ -27,5 +27,6 @@
   {"task": "set the app cloud target to aws/lambda", "tools": ["apps_cloud"], "domain": "apps"},
   {"task": "is the deployed app healthy", "tools": ["apps_diagnose"], "domain": "apps"},
   {"task": "set the registry user of the dokploy plugin", "tools": ["plugins_options_update"], "domain": "organization"},
-  {"task": "delete the branches left by merged pull requests", "tools": ["branches_prune"], "domain": "git_flow"}
+  {"task": "delete the branches left by merged pull requests", "tools": ["branches_prune"], "domain": "git_flow"},
+  {"task": "can this token publish Action Studio tasks to Live and which projects share", "tools": ["live_status"], "domain": "live"}
 ]

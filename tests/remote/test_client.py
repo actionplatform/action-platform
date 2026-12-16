@@ -212,6 +212,38 @@ class LoginTest(LoginCase):
         self.assertEqual(caught.exception.next_step, "promote")
         self.assertTrue(str(caught.exception).endswith("Next: promote"))
 
+    @staticmethod
+    def raising(error):
+        def urlopen(*args, **kwargs):
+            raise error
+
+        return urlopen
+
+    def test_a_rate_limit_keeps_the_seconds_to_wait(self):
+        import io
+        import urllib.error
+
+        for headers, payload in (
+            ({}, {"detail": "rate limited", "retry_after": 17}),
+            ({"retry-after": "9"}, {"detail": "rate limited"}),
+        ):
+            with self.subTest(headers=headers):
+                err = urllib.error.HTTPError(
+                    "u",
+                    429,
+                    "Too Many Requests",
+                    headers,
+                    io.BytesIO(json.dumps(payload).encode()),
+                )
+                self.patch(client.destination, "urlopen", self.raising(err))
+
+                with self.assertRaises(client.RemoteError) as caught:
+                    client._request("POST", "https://p.example/x", {})
+
+                self.assertEqual(
+                    caught.exception.retry_after, payload.get("retry_after", 9)
+                )
+
     def test_a_failure_while_reading_the_answer_names_the_url(self):
         import http.client
 

@@ -31,6 +31,7 @@ from action_platform.cli.commands import (
     install as install_cmd,
     issue as issue_cmd,
     jobs as jobs_cmd,
+    live as live_cmd,
     login as login_cmd,
     logs as logs_cmd,
     mcp as mcp_cmd,
@@ -72,6 +73,7 @@ ORDER = [
     "context",
     "agent-sessions",
     "events",
+    "live",
     "branches",
     "pull-requests",
     "gitflow",
@@ -158,6 +160,7 @@ RELEASE = "Release & deploy"
 OBSERVE = "Observe"
 HOST = "Code host & CI"
 ORGANIZATION = "Organization"
+LIVE = "Live"
 EXTEND = "Extend"
 
 app.command("login", rich_help_panel=SESSION)(login_cmd.login)
@@ -196,6 +199,8 @@ app.add_typer(host_cmd.app, name="host", rich_help_panel=HOST)
 app.add_typer(access_cmd.app, name="access", rich_help_panel=ORGANIZATION)
 app.add_typer(teams_cmd.app, name="teams", rich_help_panel=ORGANIZATION)
 app.add_typer(plugins_cmd.app, name="plugins", rich_help_panel=ORGANIZATION)
+
+app.add_typer(live_cmd.app, name="live", rich_help_panel=LIVE)
 
 app.add_typer(hub_cmd.app, name="hub", rich_help_panel=EXTEND)
 app.add_typer(plugin_cmd.app, name="plugin", rich_help_panel=EXTEND)
