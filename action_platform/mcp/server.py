@@ -121,6 +121,18 @@ logged in. A profile that is not logged in refuses with the command that
 logs it in; never retry the call on another profile."""
 
 
+class Listed(MCPServer):
+    """Lists one name per operation: the deprecated names stay callable but are left out of `tools/list`."""
+
+    async def _handle_list_tools(self, ctx, params):
+        answer = await super()._handle_list_tools(ctx, params)
+        answer.tools = [
+            t for t in answer.tools if not catalog.deprecated(t.description)
+        ]
+
+        return answer
+
+
 def build(
     remote: str | None = None,
     admin: bool = False,
@@ -145,7 +157,7 @@ def build(
                 names=", ".join(served.names), default=served.default
             )
 
-        mcp = MCPServer(
+        mcp = Listed(
             "action-platform", instructions=instructions + RULES, version=__version__
         )
         target = mcp if served is None else ProfiledServer(mcp, served)
@@ -162,7 +174,7 @@ def build(
 
         return mcp
 
-    mcp = MCPServer(
+    mcp = Listed(
         "action-platform", instructions=INSTRUCTIONS + RULES, version=__version__
     )
 
