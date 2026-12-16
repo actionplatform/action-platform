@@ -29,6 +29,7 @@ describe("Rail", () => {
     expect(rail.getAllByRole("link").map((a) => [a.getAttribute("aria-label"), a.getAttribute("href")])).toEqual([
       ["Dashboard", "/dashboard"],
       ["Projects", "/projects"],
+      ["Live", "/live"],
       ["Templates", "/templates"],
       ["Registry", "/hub"],
       ["Approvals", "/approvals"],
@@ -73,6 +74,28 @@ describe("Rail", () => {
     expect(panel.getAllByRole("link").map((a) => a.textContent)).toEqual(["Git", "Pipelines", "Cloud", "Secrets"]);
     expect(panel.getByRole("link", { name: "Cloud" })).toHaveAttribute("aria-current", "page");
     expect(panel.getByRole("link", { name: "Git" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("opens the Live panel and hides Visibility without project.manage", () => {
+    renderAt("/live/machines", {}, { "project.manage": true });
+    const panel = within(screen.getByRole("complementary", { name: "Live pages" }));
+    expect(panel.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Tasks", "/live/tasks"],
+      ["Routines", "/live/routines"],
+      ["Machines", "/live/machines"],
+      ["Visibility", "/live/visibility"],
+    ]);
+    expect(panel.getByRole("link", { name: "Machines" })).toHaveAttribute("aria-current", "page");
+    cleanup();
+    renderAt("/live/machines", {}, {});
+    expect(within(screen.getByRole("complementary", { name: "Live pages" })).queryByRole("link", { name: "Visibility" })).toBeNull();
+  });
+
+  it("shows how many tasks run on Live", () => {
+    const rail = renderAt("/dashboard", { "/live": 3 });
+    expect(rail.getByRole("link", { name: "Live, 3 waiting" })).toHaveTextContent("3");
+    cleanup();
+    expect(renderAt("/dashboard", { "/live": 120 }).getByRole("link", { name: "Live, 99+ waiting" })).toHaveTextContent("99+");
   });
 
   it("opens the Team panel with its own pages", () => {
