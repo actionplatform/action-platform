@@ -12,6 +12,7 @@ from action_platform.abc.deploy_target import DeployTarget
 from action_platform.core.assume_role import explain_in, explained_check
 from action_platform.core.config import Config
 from action_platform.core.context import Check, Context
+from action_platform.core.deploy_rule import HINT, starting_triggers
 from action_platform.core.exception import (
     ActionPlatformError,
     CIServerMissing,
@@ -128,6 +129,7 @@ class Readiness:
         with self.deployer.at_release(tag):
             checks.extend(self._manifests(shipped))
             checks.extend(self._lockfiles())
+            checks.extend(self._triggers([t.name for t in targets]))
             ctx = self.deployer._context(stage=stage)
             ctx.current_version = ctx.next_version = shipped
             ctx.tag = tag
@@ -164,6 +166,42 @@ class Readiness:
             for spec in specs
             if spec.name in names and not spec.stages
         ]
+
+    def _triggers(self, names: list[str]) -> list[Check]:
+        """A warning for each dispatched GitHub Actions workflow that a release or a tag push also starts: a deploy begins only when the platform dispatches it."""
+        try:
+            specs = self.config.targets
+        except ActionPlatformError:
+            return []
+
+        checks: list[Check] = []
+
+        for spec in specs:
+            if spec.name not in names or not spec.dispatched or not spec.workflow:
+                continue
+
+            if spec.run_by != "github_actions":
+                continue
+
+            text = self.files.read_text(f".github/workflows/{spec.workflow}")
+            found = starting_triggers(text) if text else []
+
+            if not found:
+                continue
+
+            checks.append(
+                Check(
+                    "deploy.workflow",
+                    False,
+                    f"{spec.workflow} also starts on {' and '.join(found)}, so a release starts a deploy the platform did not dispatch",
+                    level="static",
+                    severity="warning",
+                    fix=f"{HINT} ({spec.workflow})",
+                    target=spec.name,
+                )
+            )
+
+        return checks
 
     def _strategy(self, targets: list[DeployTarget], strategy: str) -> Check:
         try:

@@ -84,6 +84,12 @@ def register(mcp: Any) -> None:
         `approval` and `message` (waiting for approval: <id>), and a platform
         that cannot be reached refuses. Nothing runs on this machine then;
         unlinked projects release here, with no platform rules.
+
+        A deploy starts only when the platform dispatches the target's
+        workflow (`workflow_dispatch`, inputs `version` and `registry`) on an
+        existing release tag; a workflow triggered by `release: published` or
+        `push: tags` starts a deploy by creating a release and breaks the
+        rule.
         """
         link = linked(_root(project))
 
@@ -241,6 +247,12 @@ def register(mcp: Any) -> None:
         (waiting for approval: <id>); a platform that cannot be reached
         refuses. Nothing runs on this machine then; unlinked projects deploy
         here, with no platform rules.
+
+        A deploy starts only when the platform dispatches the target's
+        workflow (`workflow_dispatch`, inputs `version` and `registry`) on an
+        existing release tag; a workflow triggered by `release: published` or
+        `push: tags` starts a deploy by creating a release and breaks the
+        rule.
         """
         gates = tuple(skip_gates or ())
 

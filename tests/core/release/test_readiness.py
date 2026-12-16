@@ -403,3 +403,86 @@ class ReadinessThroughFilesTest(TempCase):
             deployer.release_tag("2.0.0")
 
         self.assertEqual(deployer.release_tag("1.2.3"), ("v1.2.3", "1.2.3"))
+
+
+class WorkflowTriggerTest(TempCase):
+    BASE = {
+        "platform.toml": "[project]\n",
+        "pyproject.toml": '[project]\nname = "x"\nversion = "1.2.3"\n',
+        "poetry.lock": "",
+    }
+
+    def check(self, workflow: str | None, run_by: str = "github_actions"):
+        files = dict(self.BASE)
+
+        if workflow is not None:
+            files[".github/workflows/publish.yml"] = workflow
+
+        config = Config.from_dict(
+            {
+                "scopes": [{"name": "dev", "criticality": "test"}],
+                "source_host": {"kind": "github", "repo": "acme/x"},
+                "deploy": {
+                    "targets": [
+                        {
+                            "name": "index",
+                            "kind": "pypi",
+                            "run_by": run_by,
+                            "workflow": "publish.yml",
+                            "package": "x",
+                            "stages": ["dev"],
+                        }
+                    ]
+                },
+            }
+        )
+
+        with (
+            mock.patch.object(DeployPypi, "_exists", return_value=False),
+            HostView(Host(files), "acme/x", "v1.2.3", at="abc") as view,
+        ):
+            deployer = Deployer(config, self.tmp_path, files=view)
+
+            return {
+                c.id: c
+                for c in Readiness(config, self.tmp_path, deployer).check(
+                    "dev", "1.2.3"
+                )
+            }
+
+    def test_a_workflow_started_by_a_release_warns_without_blocking(self):
+        checks = self.check("on:\n  release:\n    types: [published]\n")
+
+        self.assertFalse(checks["deploy.workflow"].ok)
+        self.assertEqual(checks["deploy.workflow"].severity, "warning")
+        self.assertEqual(checks["deploy.workflow"].target, "index")
+        self.assertIn("release", checks["deploy.workflow"].detail)
+        self.assertIn("workflow_dispatch", checks["deploy.workflow"].fix)
+        self.assertFalse(checks["deploy.workflow"].blocking)
+
+    def test_a_workflow_started_by_a_tag_push_warns(self):
+        checks = self.check("on:\n  push:\n    tags:\n      - 'v*'\n")
+
+        self.assertIn("push tags", checks["deploy.workflow"].detail)
+
+    def test_a_dispatch_only_workflow_adds_no_warning(self):
+        checks = self.check("on:\n  workflow_dispatch:\n    inputs:\n      version:\n")
+
+        self.assertNotIn("deploy.workflow", checks)
+
+    def test_a_push_to_branches_adds_no_warning(self):
+        checks = self.check(
+            "on:\n  push:\n    branches: [main]\n  workflow_dispatch:\n"
+        )
+
+        self.assertNotIn("deploy.workflow", checks)
+
+    def test_a_missing_workflow_file_adds_no_warning(self):
+        self.assertNotIn("deploy.workflow", self.check(None))
+
+    def test_a_target_the_platform_does_not_dispatch_adds_no_warning(self):
+        checks = self.check(
+            "on:\n  release:\n    types: [published]\n", run_by="manual"
+        )
+
+        self.assertNotIn("deploy.workflow", checks)

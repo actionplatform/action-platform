@@ -6,6 +6,7 @@ import json
 from typing import Any
 
 from action_platform.core.ai.masking import redact
+from action_platform.core.deploy_rule import RULE
 from action_platform.core.flow import gitflow
 from app.core.db import DbSession
 from app.core.db.models import App, Job, Project
@@ -154,6 +155,7 @@ class AdoptionPrompt:
             "- Created: files the install adds. Kept: files already in the repository, left untouched.",
             f"- A newer plan: {brief.tool('projects_preview')} runs a dry run of the project and answers its plan (per-app `overrides` for type, language and ci), {brief.tool('projects_plan')} reads it again and {brief.tool('apps_adopt')} turns it into this brief again.",
             "- The same install can be opened as a pull request by the platform itself from the adoption page. This brief is for when you want to review and install locally, which matters most when the plan has warnings.",
+            f"- {RULE} A workflow of the repository that does this is reported by the plan; move it to `workflow_dispatch` in its own pull request.",
         ]
 
     def _repository(self, repo: Any, plan: dict[str, Any] | None) -> list[str]:

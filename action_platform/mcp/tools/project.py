@@ -136,6 +136,8 @@ def register(mcp: Any) -> None:
         type, stack or template names. Owner, author and licence are the
         user's: the answer says which owner was used, empty when none was
         found — projects_push refuses until there is one.
+
+        A deploy starts only when the platform dispatches the target's workflow (`workflow_dispatch`, inputs `version` and `registry`) on an existing release tag; a workflow triggered by `release: published` or `push: tags` starts a deploy by creating a release and breaks the rule.
         """
         repo, matrix = load_matrix(source=source)
         leaf = matrix.resolve(type, stack, template)
@@ -288,6 +290,8 @@ def register(mcp: Any) -> None:
         Never overwrites a file that exists. Defaults to a dry run — show the
         plan, then call again with dry_run=false. App code and existing deploy
         files are not touched.
+
+        A deploy starts only when the platform dispatches the target's workflow (`workflow_dispatch`, inputs `version` and `registry`) on an existing release tag; a workflow triggered by `release: published` or `push: tags` starts a deploy by creating a release and breaks the rule.
         """
         plan = installing.install(
             _root(project),

@@ -7,6 +7,7 @@ import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from action_platform.core.deploy_rule import HINT, RULE, starting_triggers
 from action_platform.core.exception import ActionPlatformError
 from action_platform.core.files import CHANGELOG_FILE, CONFIG_FILE
 from action_platform.core.flow.local.repository import Repository
@@ -70,7 +71,8 @@ stage('Git-flow') {{
 }}
 """
 
-AGENTS = """# AGENTS.md
+AGENTS = (
+    """# AGENTS.md
 
 Rules an AI agent (or a new contributor) follows in this repo. Added by `action-platform install`; keep it current.
 
@@ -81,7 +83,12 @@ Git-flow: work on `<kind>/<code>[-slug]` started with `action-platform branch <k
 Never mention AI or AI tools in commit messages, pull request or issue text, code, comments, documentation, templates or skills: no Claude, Claude Code, Codex, Gemini, ChatGPT, Copilot, no `Co-Authored-By` trailer for an AI, no "Generated with", no "AI-assisted" badge. Enforced by git hooks and CI.
 
 `platform.toml` declares the project; `action-platform release` cuts versions from `LAST_VERSION`; `action-platform gitflow audit` audits a branch before a pull request.
+
 """
+    + RULE
+    + """
+"""
+)
 
 
 EMPTY = "empty"
@@ -150,6 +157,25 @@ class Installer:
     def apply(self) -> Plan:
         return self._run(dry_run=False)
 
+    def _trigger_warnings(self) -> list[str]:
+        """A warning for each workflow of the repository that a release or a tag push starts: a deploy begins only when the platform dispatches it."""
+        folder = self.root / ".github" / "workflows"
+
+        if not folder.is_dir():
+            return []
+
+        warnings: list[str] = []
+
+        for path in sorted([*folder.glob("*.yml"), *folder.glob("*.yaml")]):
+            found = starting_triggers(
+                path.read_text(encoding="utf-8", errors="replace")
+            )
+
+            if found:
+                warnings.append(f"{path.name} starts on {' and '.join(found)}: {HINT}")
+
+        return warnings
+
     def _run(self, dry_run: bool) -> Plan:
         if not self.repo.exists():
             raise InstallError(f"{self.root} is not a git repository")
@@ -184,6 +210,8 @@ class Installer:
                 if d != ci and ci != "none"
             ],
         )
+
+        plan.warnings.extend(self._trigger_warnings())
 
         if language and quality is None:
             plan.warnings.append(
