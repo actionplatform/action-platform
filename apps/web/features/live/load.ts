@@ -29,6 +29,12 @@ export function scopeOf(status: LiveStatusRow, raw: string | string[] | undefine
   return { projects, shared: projects.length > 0, project: pickProject(projects, raw) };
 }
 
+export async function loadLive(rawProject: string | string[] | undefined): Promise<{ scope: LiveScope; snapshot: Snapshot }> {
+  const scope = scopeOf(await v1.liveStatus(), rawProject);
+
+  return { scope, snapshot: await loadSnapshot(scope.project) };
+}
+
 export async function loadAudiences(snapshot: Snapshot): Promise<Record<string, LiveSettingsRow>> {
   const ids = [...new Set(snapshot.tasks.map((t) => t.project.id))];
   const found = await Promise.allSettled(ids.map((id) => v1.liveSettings(id)));
