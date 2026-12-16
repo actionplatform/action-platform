@@ -91,12 +91,14 @@ class RemoteError(ActionPlatformError):
         detail: str,
         code: str | None = None,
         next_step: str | None = None,
+        retry_after: int | None = None,
     ) -> None:
         super().__init__(f"{status}: {detail}")
         self.status = status
         self.detail = detail
         self.code = code or detail
         self.next_step = next_step
+        self.retry_after = retry_after
 
 
 def _headers(
@@ -119,6 +121,16 @@ def _headers(
     return headers
 
 
+def _seconds(value: Any) -> int | None:
+    """A wait in whole seconds from a body field or a header; None when it is not a positive number."""
+    try:
+        seconds = int(float(value))
+    except (TypeError, ValueError):
+        return None
+
+    return seconds if seconds > 0 else None
+
+
 def _failure(e: urllib.error.HTTPError) -> RemoteError:
     """The platform's HTTP error as a `RemoteError`, with any echoed token redacted."""
     raw = e.read()
@@ -132,6 +144,11 @@ def _failure(e: urllib.error.HTTPError) -> RemoteError:
         payload = {"detail": str(payload)}
 
     coded = payload.get("detail")
+    wait = _seconds(
+        payload.get("retry_after")
+        or (coded.get("retry_after") if isinstance(coded, dict) else None)
+        or (e.headers.get("retry-after") if e.headers else None)
+    )
 
     if isinstance(coded, dict):
         payload = {
@@ -152,7 +169,11 @@ def _failure(e: urllib.error.HTTPError) -> RemoteError:
     step = payload.get("next_step")
 
     return RemoteError(
-        e.code, str(detail), code, step if isinstance(step, str) else None
+        e.code,
+        str(detail),
+        code,
+        step if isinstance(step, str) else None,
+        wait,
     )
 
 
