@@ -60,6 +60,7 @@
         { "slug": "use_cli", "title": "CLI", "description": "Every action-platform command, its flags and the environment variables it reads." },
         { "slug": "use_web", "title": "Web app", "description": "Every screen of the Action Platform web app: setup, projects, apps, releases, scopes, deployments, pipelines, connections, team and settings." },
         { "slug": "use_mcp", "title": "MCP", "description": "The Action Platform MCP server for AI agents: local and remote tools, prompts, skills and the rules the server states." },
+        { "slug": "reference_mcp_map", "title": "MCP map", "description": "A visual map of the MCP tools generated from the catalog: domains, flows, the permission matrix and every tool with its summary." },
         { "slug": "use_api", "title": "API", "description": "The JSON API behind the Action Platform web app: authentication, routes, jobs, webhooks, readiness and errors." },
         { "slug": "reference_security", "title": "Security", "description": "How Action Platform authenticates people and programs, seals secrets, verifies webhooks and reaches the cloud without stored keys." },
         { "slug": "concept_database", "title": "Database", "description": "The Postgres database the API owns: connecting, migrations, adopting an existing schema, tables and the job queue." },
