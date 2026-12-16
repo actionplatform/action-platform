@@ -96,7 +96,7 @@ REGISTRY: tuple[Permission, ...] = (
         "app.flow",
         "app",
         "Work on branches",
-        "Start branches, check out, push and open pull requests. Does not merge.",
+        "Start branches, check out, push and open pull requests, and publish Action Studio's tasks and routines to Live. Does not merge.",
         "low",
     ),
     Permission(
