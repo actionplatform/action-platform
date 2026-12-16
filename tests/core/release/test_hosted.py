@@ -335,6 +335,21 @@ class HostReleaserTest(TempCase):
             ctx.steps[-2], "tag the merge commit v1.2.4 and publish the release"
         )
 
+    def test_a_dry_run_with_commits_since_the_tag_does_not_warn(self):
+        ctx = self.releaser(Host()).release("patch", dry_run=True)
+
+        self.assertEqual(ctx.warnings, [])
+
+    def test_a_dry_run_with_no_commits_since_the_tag_warns_and_points_to_the_tag(self):
+        host = Host()
+        host.reader.compare = mock.Mock(return_value=[])
+
+        ctx = self.releaser(host).release("patch", dry_run=True)
+
+        self.assertEqual(len(ctx.warnings), 1)
+        self.assertIn("no commits since the last tag v1.2.3", ctx.warnings[0])
+        self.assertIn("deploy v1.2.3 to a test scope", ctx.warnings[0])
+
     def test_a_dry_run_writes_nothing(self):
         host = Host()
         ctx = self.releaser(host).release("patch", dry_run=True)

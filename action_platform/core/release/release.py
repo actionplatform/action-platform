@@ -493,6 +493,9 @@ class Releaser:
             ctx.changelog = plan.changelog
             ctx.steps = plan.steps
 
+            if plan.since and not plan.commits:
+                ctx.warnings.append(no_commits(plan.since, plan.tag))
+
             return ctx
 
         if describe is not None:
@@ -547,6 +550,14 @@ class Releaser:
 
         if not had_changelog:
             (where / CHANGELOG_FILE).unlink(missing_ok=True)
+
+
+def no_commits(since: str, tag: str) -> str:
+    """The warning for a release with nothing in it, and what to do instead."""
+    return (
+        f"no commits since the last tag {since}, so {tag} would have an empty changelog; "
+        f"deploy {since} to a test scope instead"
+    )
 
 
 def touched_files(rel: PurePath, names: Iterable[str]) -> list[str]:
