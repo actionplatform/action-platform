@@ -114,6 +114,12 @@ class SharedLockoutTest(TwoWorkersCase):
 
 
 class InvitationLimitsTest(AuthCase):
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch("app.api.ratelimit._moment", return_value=1_000_020.0)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_opening_invitations_is_rate_limited_per_address(self):
         codes = [
             self.client.get(
