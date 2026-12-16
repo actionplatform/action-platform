@@ -86,6 +86,7 @@ export type SecretConnectionTest = Schemas["ConnectionTest"];
 export type AppServicesRow = Schemas["AppServices"];
 export type SecretRow = Schemas["SecretView"];
 export type SecretScopeRow = Schemas["SecretScopeView"];
+export type ScopeHealthRow = Schemas["ScopeHealthRow"];
 export type RuntimeTokenRow = Schemas["RuntimeTokenView"];
 export type RuntimeTokenIssuedRow = Schemas["RuntimeTokenIssued"];
 export type SecretAccessRow = Schemas["AccessLogView"];

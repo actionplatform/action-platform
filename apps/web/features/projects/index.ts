@@ -20,6 +20,7 @@ export { ProjectOwner } from "./project-owner";
 export { ProjectTabs } from "./project-tabs";
 export { ProjectContextButton } from "./context-prompt";
 export { ActivityPanel } from "./overview/activity-panel";
+export { LiveHealthPanel } from "./overview/health-panel";
 export { OverviewColumns } from "./overview/layout";
 export { DependenciesPanel, OperationalLinksPanel, OwnershipPanel, ReadinessPanel, type OwnerTeam, type ReadinessData } from "./overview/side-panels";
 export { ACTIVITY_SHOWN, deployApprovalsOf, freezeOnNow, freezesReaching, recentActivity, wallClock } from "./overview/model";

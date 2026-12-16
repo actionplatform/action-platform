@@ -1,7 +1,7 @@
 "use server";
 
 import { type HeldResult, settle } from "@/lib/held";
-import { failed } from "@/lib/result";
+import { failed, type Result } from "@/lib/result";
 import { refreshProject } from "@/lib/revalidate";
 import type { ScopeRequest, Scopes } from "@/lib/scopes";
 import { requireOrg } from "@/lib/session";
@@ -35,6 +35,17 @@ export async function deleteScope(projectId: string, appId: string, name: string
     const r = settle<null>((await v1.deleteScope(projectId, appId, name)) ?? null);
     refreshProject(projectId);
     return r;
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+export async function setHealthCheck(projectId: string, appId: string, name: string, url: string | null): Promise<Result> {
+  await requireOrg();
+  try {
+    await v1.setScopeHealthCheck(projectId, appId, name, url);
+    refreshProject(projectId);
+    return { ok: true, data: null };
   } catch (e) {
     return failed(e);
   }

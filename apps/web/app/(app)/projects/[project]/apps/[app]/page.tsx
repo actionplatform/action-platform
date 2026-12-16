@@ -11,7 +11,7 @@ import { teamById } from "@/lib/teams";
 import { v1 } from "@/lib/v1";
 import { ACTIVITY_SHOWN, AppContextButton, DependenciesPanel, HealthCard, OperationalLinksPanel, OverviewColumns, OwnershipPanel, PendingChangesBanner, SourceCard, SummaryGrid } from "@/features/projects";
 import { loadApp } from "@/features/projects/load";
-import { ActivitySlot, BackMergeSlot, ChangeRunSlot, CurrentBranchSlot, OpenedSlot, ReadinessSlot } from "./overview-slots";
+import { ActivitySlot, BackMergeSlot, ChangeRunSlot, CurrentBranchSlot, LiveHealthSlot, OpenedSlot, ReadinessSlot } from "./overview-slots";
 
 const OPEN_PULLS = 10;
 
@@ -32,6 +32,7 @@ export default async function OverviewPage({ params, searchParams }: { params: P
   const events = Promise.all(["deployment", "release"].map((kind) => v1.appActivity(view.projectId, view.appId, kind, ACTIVITY_SHOWN).then((a): DashboardEvent[] => a.events))).catch(() => null);
   const policy = v1.approvalPolicies(view.projectId).catch(() => null);
   const freezes = v1.freezes().catch(() => null);
+  const scopeHealth = v1.scopeHealth(view.projectId, view.appId).then((h) => h.items).catch(() => null);
   const { session, org } = await requireOrg();
   const owner = view.team ? await teamById(org.id, view.team.id).catch(() => null) : null;
 
@@ -50,6 +51,7 @@ export default async function OverviewPage({ params, searchParams }: { params: P
             <CurrentBranchSlot view={view} ci={ci} pulls={pulls} newHref={appPath(view.projectId, view.appId, "pull-requests/new")} ciSettingsHref={appPath(view.projectId, view.appId, "settings?tab=ci")} />
           </Suspense>
         }
+        scopes={<Suspense fallback={<PanelSkeleton rows={2} />}><LiveHealthSlot rows={scopeHealth} base={base} /></Suspense>}
         activity={<Suspense fallback={<PanelSkeleton rows={3} />}><ActivitySlot events={events} base={base} /></Suspense>}
         side={
           <>
