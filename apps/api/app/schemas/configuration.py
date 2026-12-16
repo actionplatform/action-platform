@@ -19,6 +19,8 @@ class ServiceRequest(BaseModel):
 class AppConfigBody(BaseModel):
     content: str
     mirrored: bool | None = None
+    file: str | None = None
+    omitted: list[str] = []
 
 
 class Changes(BaseModel):

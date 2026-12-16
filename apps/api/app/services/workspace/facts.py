@@ -21,6 +21,29 @@ def same_toml(a: str, b: str) -> bool:
         return False
 
 
+def omitted(file: str | None, data: dict) -> list[str]:
+    """The top-level tables of the repository's platform.toml that `data` leaves out or holds differently."""
+    if file is None:
+        return []
+
+    try:
+        tables = tomllib.loads(file)
+    except tomllib.TOMLDecodeError:
+        return []
+
+    return sorted(k for k, v in tables.items() if data.get(k) != v)
+
+
+def manifest_view(content: str, file: str | None) -> dict:
+    """The rendered configuration next to the repository's file as it is, naming what the rendering leaves out."""
+    return {
+        "content": content,
+        "mirrored": file is not None and same_toml(file, content),
+        "file": file,
+        "omitted": omitted(file, tomllib.loads(content)),
+    }
+
+
 class AppFacts:
     def __init__(self, registry: Registry, configs: ConfigStore | None = None) -> None:
         self.registry = registry
@@ -28,7 +51,8 @@ class AppFacts:
 
     def detail(self, id: str, root: Path) -> dict:
         entry = self.registry.get(id)
-        info = AppManifest(root, self.configs.resolve(id, root) or None).as_dict()
+        data = self.configs.resolve(id, root)
+        info = AppManifest(root, data or None).as_dict()
         info["id"] = id
         info["url"] = entry.url
         info["default_branch"] = entry.default_branch
@@ -37,6 +61,7 @@ class AppFacts:
         info["branch"] = repo.branch if repo.exists() else entry.checked_out
         info["latest_tag"] = repo.latest_tag() if repo.exists() else None
         info["clean"] = not self.registry.drafts.paths(id)
+        info["omitted"] = omitted(_read(root / CONFIG_FILE), data)
 
         return info
 
@@ -46,10 +71,8 @@ class AppFacts:
             with Workspaces(self.registry).scratch(id) as (_, checkout):
                 return self.manifest(id, checkout)
 
-        content = self.configs.render(id, root)
-        file = root / CONFIG_FILE
-        mirrored = file.exists() and same_toml(
-            file.read_text(encoding="utf-8"), content
-        )
+        return manifest_view(self.configs.render(id, root), _read(root / CONFIG_FILE))
 
-        return {"content": content, "mirrored": mirrored}
+
+def _read(file: Path) -> str | None:
+    return file.read_text(encoding="utf-8") if file.exists() else None

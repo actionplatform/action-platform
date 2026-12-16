@@ -59,6 +59,7 @@ class AppDetail(BaseModel):
     branch: str
     latest_tag: str | None = None
     clean: bool
+    omitted: list[str] = []
     snapshot_at: UtcDateTime | None = None
 
 
