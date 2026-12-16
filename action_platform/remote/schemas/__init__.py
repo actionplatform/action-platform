@@ -170,6 +170,12 @@ from action_platform.remote.schemas.jobs import (
     JobQueued,
     LogLine,
 )
+from action_platform.remote.schemas.live import (
+    LiveBatchResult,
+    LiveProject,
+    LiveRejection,
+    LiveStatus,
+)
 from action_platform.remote.schemas.matrix import (
     Matrix,
     MatrixCloud,
@@ -283,6 +289,10 @@ __all__ = [
     "CloudSet",
     "ServiceAdded",
     "FeedbackSent",
+    "LiveBatchResult",
+    "LiveProject",
+    "LiveRejection",
+    "LiveStatus",
     "Insights",
     "MetricPoint",
     "MetricSeries",

@@ -6,6 +6,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     Text,
     func,
 )
@@ -157,6 +158,7 @@ class OrganizationSetting(Base):
     timezone: Mapped[str] = mapped_column(
         SHORT, nullable=False, default="UTC", server_default="UTC"
     )
+    live_retention_days: Mapped[int | None] = mapped_column(Integer)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )

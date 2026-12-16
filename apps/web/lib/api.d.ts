@@ -2687,6 +2687,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/live/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["publish_live_events_api_v1_live_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["live_status_api_v1_live_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_live_tasks_api_v1_live_tasks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/tasks/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_live_task_api_v1_live_tasks__key__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/tasks/{key}/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_live_task_logs_api_v1_live_tasks__key__logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/routines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_live_routines_api_v1_live_routines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/routines/{key}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_live_routine_runs_api_v1_live_routines__key__runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/machines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_live_machines_api_v1_live_machines_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/live/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stream_live_api_v1_live_stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/live/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_live_settings_api_v1_projects__project_id__live_settings_get"];
+        put: operations["put_live_settings_api_v1_projects__project_id__live_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/import/github/organizations": {
         parameters: {
             query?: never;
@@ -5206,6 +5366,10 @@ export interface components {
         AppHostRequest: {
             source_host_id?: string | null;
         };
+        AppIn: {
+            name: string;
+            remote: string;
+        };
         AppInProject: {
             id: string;
             name: string;
@@ -5471,6 +5635,16 @@ export interface components {
             name: string;
             package: string;
             options: components["schemas"]["PluginOption"][];
+        };
+        Batch: {
+            machine: components["schemas"]["MachineIn"];
+            events: components["schemas"]["EventIn"][];
+        };
+        BatchResult: {
+            accepted: number;
+            duplicates: number;
+            rejected: components["schemas"]["Rejection"][];
+            last_seq: number;
         };
         Branch: {
             name: string;
@@ -6231,6 +6405,15 @@ export interface components {
             detail?: string | null;
             url?: string | null;
         };
+        EventIn: {
+            seq: number;
+            type: string;
+            at: string;
+            app?: components["schemas"]["AppIn"] | null;
+            data?: {
+                [key: string]: unknown;
+            };
+        };
         EventRequest: {
             kind: "ci_run" | "test_result" | "note";
             title: string;
@@ -6967,10 +7150,48 @@ export interface components {
             per: number;
         };
         Kind: "skill" | "plugin" | "asset";
+        LiveSettings: {
+            enabled: boolean;
+            audience: "me" | "team" | "project" | "org";
+            detail: "status" | "logs";
+        };
+        LiveStatus: {
+            can_publish: boolean;
+            projects: components["schemas"]["PublishProject"][];
+        };
         LogLine: {
             seq: number;
             at: string;
             line: string;
+        };
+        LogLineView: {
+            line_no: number;
+            at: string;
+            text: string;
+        };
+        LogPage: {
+            lines: components["schemas"]["LogLineView"][];
+            detail: "logs" | "status_only";
+            next_after?: number | null;
+        };
+        MachineIn: {
+            id: string;
+            name: string;
+            os: string;
+            studio_version: string;
+        };
+        MachineView: {
+            id: string;
+            name: string;
+            os: string;
+            studio_version: string;
+            online: boolean;
+            last_seen_at: string;
+            running_tasks: number;
+            active_routines: number;
+        };
+        Machines: {
+            items: components["schemas"]["MachineView"][];
         };
         Manifest: {
             target: string;
@@ -7555,6 +7776,11 @@ export interface components {
             include_closed: boolean;
             older_than_days?: number | null;
         };
+        PublishProject: {
+            id: string;
+            name: string;
+            enabled: boolean;
+        };
         Published: {
             version: components["schemas"]["VersionView"];
             report: {
@@ -7660,6 +7886,10 @@ export interface components {
             url?: string | null;
             sha?: string | null;
             ok: boolean;
+        };
+        Rejection: {
+            seq: number;
+            reason: "project_not_found" | "sharing_off" | "no_permission" | "invalid";
         };
         Release: {
             tag: string;
@@ -7838,6 +8068,35 @@ export interface components {
         };
         RollbackPromptView: {
             markdown: string;
+        };
+        RoutineView: {
+            key: string;
+            routine_id: string;
+            name: string;
+            schedule_label: string;
+            cron: string;
+            state: string;
+            autonomy: string;
+            app_names: string[];
+            skill_names: string[];
+            next_run_at: string | null;
+            last_run_at: string | null;
+            machine: components["schemas"]["Named"];
+            online: boolean;
+            project: components["schemas"]["Named"];
+        };
+        Routines: {
+            items: components["schemas"]["RoutineView"][];
+        };
+        RunView: {
+            run_id: string;
+            status: string;
+            task_ids: string[];
+            reason: string | null;
+            at: string;
+        };
+        Runs: {
+            items: components["schemas"]["RunView"][];
         };
         RuntimeChange: {
             runtime: string;
@@ -8189,6 +8448,11 @@ export interface components {
         SourcesRequest: {
             sources: components["schemas"]["SourceSpec"][];
         };
+        StageView: {
+            stage: string;
+            status: string;
+            at: string;
+        };
         StartBranchRequest: {
             kind: string;
             code: string;
@@ -8244,6 +8508,53 @@ export interface components {
             stages: string[];
             workflow?: string | null;
             job?: string | null;
+        };
+        TaskDetail: {
+            key: string;
+            task_id: string;
+            title: string;
+            status: string;
+            stage: string | null;
+            source: components["schemas"]["TaskSourceView"];
+            machine: components["schemas"]["Named"];
+            project: components["schemas"]["Named"];
+            app_name: string;
+            started_at: string;
+            finished_at: string | null;
+            elapsed_seconds: number;
+            links: components["schemas"]["TaskLinksView"];
+            summary: string | null;
+            detail: "status" | "logs";
+            stages: components["schemas"]["StageView"][];
+        };
+        TaskLinksView: {
+            issue_url?: string | null;
+            pull_request_url?: string | null;
+        };
+        TaskPage: {
+            items: components["schemas"]["TaskView"][];
+            next_cursor?: string | null;
+        };
+        TaskSourceView: {
+            kind: string;
+            routine_key?: string | null;
+        };
+        TaskView: {
+            key: string;
+            task_id: string;
+            title: string;
+            status: string;
+            stage: string | null;
+            source: components["schemas"]["TaskSourceView"];
+            machine: components["schemas"]["Named"];
+            project: components["schemas"]["Named"];
+            app_name: string;
+            started_at: string;
+            finished_at: string | null;
+            elapsed_seconds: number;
+            links: components["schemas"]["TaskLinksView"];
+            summary: string | null;
+            detail: "status" | "logs";
         };
         TeamMemberAdd: {
             user_id: string;
@@ -15427,6 +15738,378 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": unknown;
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_live_events_api_v1_live_events_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Batch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchResult"];
+                };
+            };
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    live_status_api_v1_live_status_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveStatus"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_live_tasks_api_v1_live_tasks_get: {
+        parameters: {
+            query?: {
+                project_id?: string | null;
+                status?: ("running" | "done" | "failed" | "cancelled") | null;
+                source?: ("manual" | "routine") | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskPage"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_live_task_api_v1_live_tasks__key__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskDetail"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_live_task_logs_api_v1_live_tasks__key__logs_get: {
+        parameters: {
+            query?: {
+                after?: number;
+                limit?: number;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogPage"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_live_routines_api_v1_live_routines_get: {
+        parameters: {
+            query?: {
+                project_id?: string | null;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Routines"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_live_routine_runs_api_v1_live_routines__key__runs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Runs"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_live_machines_api_v1_live_machines_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Machines"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stream_live_api_v1_live_stream_get: {
+        parameters: {
+            query?: {
+                project_id?: string[] | null;
+                follow?: boolean;
+            };
+            header?: {
+                "last-event-id"?: string | null;
+                "X-Organization"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_live_settings_api_v1_projects__project_id__live_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSettings"];
+                };
+            };
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_live_settings_api_v1_projects__project_id__live_settings_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Organization"?: string | null;
+            };
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiveSettings"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveSettings"];
                 };
             };
             422: {

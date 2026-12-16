@@ -34,6 +34,7 @@ from app.modules.governance import (
     loads,
 )
 from app.modules.governance.jobs import register_jobs as register_governance_jobs
+from app.modules.live.jobs import register_jobs as register_live_jobs
 from app.modules.services import AppServicesService, DeployGrant
 from app.repositories.base import row_of
 from app.repositories.configuration.config_store import ConfigStore
@@ -1810,3 +1811,4 @@ register(Kind.HEALTH_SWEEP, lambda s: JobHandlers.of(s).health_sweep)
 register(Kind.AI_TASK, lambda s: JobHandlers.of(s).ai_task)
 register(Kind.CHANGE_RUN, lambda s: JobHandlers.of(s).change_run)
 register_governance_jobs()
+register_live_jobs()

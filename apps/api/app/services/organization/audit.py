@@ -1,4 +1,4 @@
-"""The organization's audit trail: invitations, imports, members added, given another role, leaving or removed, team changes, the default branch protection, approved requests run and hub versions published, yanked or installed, and runtime tokens read from a new address, issued on a deploy, rotated by the next one or discarded when it failed, and GitHub App webhook secrets rotated, each with who did it."""
+"""The organization's audit trail: invitations, imports, members added, given another role, leaving or removed, team changes, the default branch protection, approved requests run and hub versions published, yanked or installed, and runtime tokens read from a new address, issued on a deploy, rotated by the next one or discarded when it failed, and GitHub App webhook secrets rotated, and a project's live sharing changed, each with who did it."""
 
 from __future__ import annotations
 
@@ -36,6 +36,7 @@ class AuditKind(StrEnum):
     RUNTIME_TOKEN_ROTATED = "runtime_token.rotated"
     RUNTIME_TOKEN_DISCARDED = "runtime_token.discarded"
     WEBHOOK_SECRET_ROTATED = "webhook_secret.rotated"
+    LIVE_SETTINGS_CHANGED = "live.settings_changed"
 
 
 class AuditTrail:

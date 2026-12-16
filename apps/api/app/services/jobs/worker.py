@@ -24,6 +24,7 @@ from app.core.db.models import Job
 from app.core.shared.clock import now
 from app.modules.events import watch_changes
 from app.modules.governance import ApprovalJob, ApprovalSweep
+from app.modules.live import LiveJob, LivePrune, OfflineSweep
 from app.repositories.configuration.config_store import use_freezes
 from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.source import configure_registry, get_registry
@@ -166,6 +167,12 @@ class Worker:
         if not once and ApprovalJob.SWEEP in wanted:
             self._schedule_approval_sweep()
 
+        if not once and LiveJob.SWEEP in wanted:
+            self._schedule_live(OfflineSweep, "live sweep")
+
+        if not once and LiveJob.PRUNE in wanted:
+            self._schedule_live(LivePrune, "live prune")
+
         with self.beating(wanted):
             if concurrency <= 1:
                 return self._run_serial(interval, once, wanted)
@@ -235,6 +242,12 @@ class Worker:
             ApprovalSweep(self.database, self.queue, None).schedule(timedelta(0))
         except Exception:
             log.warning("approval sweep not scheduled", exc_info=True)
+
+    def _schedule_live(self, schedule: Any, name: str) -> None:
+        try:
+            schedule(self.database, self.queue).schedule(timedelta(0))
+        except Exception:
+            log.warning("%s not scheduled", name, exc_info=True)
 
     def _schedule_retention_sweep(self) -> None:
         try:
