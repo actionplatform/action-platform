@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { PageFooter } from "@/components/ui/data-table";
 import type { Matrix } from "@/lib/api";
 import { categoriesFor } from "@/lib/catalog";
+import { CARD_PER, CARD_PER_PAGE } from "@/lib/page";
 import { usePaged } from "@/lib/use-paged";
 import { TemplateCategoryTabs } from "./template-category-tabs";
 import { type OverlayTarget, TemplateCard, TemplateListItem } from "./template-card";
@@ -77,7 +78,7 @@ export function TemplatesCatalog({ matrix, targets, canCreate, sources }: { matr
     });
   }, [items, search, category, language]);
 
-  const page = usePaged(visible, PAGE_KEY);
+  const page = usePaged(visible, PAGE_KEY, CARD_PER);
 
   const clear = () => { setSearch(""); setCategory("all"); setLanguage("all"); };
 
@@ -120,7 +121,7 @@ export function TemplatesCatalog({ matrix, targets, canCreate, sources }: { matr
           )}
           {visible.length > 0 && (
             <div className="mt-4 overflow-hidden rounded-lg border border-border bg-surface">
-              <PageFooter paging={page} noun={["template", "templates"]} pageKey={PAGE_KEY} shown={page.items.length} />
+              <PageFooter paging={page} noun={["template", "templates"]} pageKey={PAGE_KEY} sizes={CARD_PER_PAGE} shown={page.items.length} />
             </div>
           )}
         </>
