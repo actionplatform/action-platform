@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.101.0 — 2026-12-16
+
+### Features
+- **cli:** live push and live status for Action Studio (#2274)
+- **api:** live module, tasks and routines from Action Studio in real time (#2273)
+
+### Chores
+- **api:** pin action-platform 0.100.0 (#2266) (#2267)
+
 ## v0.100.0 — 2026-12-16
 
 ### Features
