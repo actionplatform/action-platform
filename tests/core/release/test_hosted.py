@@ -342,7 +342,7 @@ class HostReleaserTest(TempCase):
 
     def test_a_dry_run_with_no_commits_since_the_tag_warns_and_points_to_the_tag(self):
         host = Host()
-        host.reader.compare = lambda repo, base, head: []
+        host.reader.compare = mock.Mock(return_value=[])
 
         ctx = self.releaser(host).release("patch", dry_run=True)
 
