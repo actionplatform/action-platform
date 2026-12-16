@@ -1,6 +1,7 @@
 """What a git URL says about the repository behind it."""
 
 import re
+from urllib.parse import urlsplit
 
 REPO_IN_URL = re.compile(r"[:/]([^/:]+/[^/]+?)(?:\.git)?$")
 PATH_IN_URL = re.compile(
@@ -54,3 +55,22 @@ class GitUrl:
             return "bitbucket"
 
         return None
+
+
+def web_url(value: str | None, label: str = "url") -> str | None:
+    """The URL trimmed, or None when empty; anything but an http(s) URL with a host is a ValueError."""
+    text = (value or "").strip()
+
+    if not text:
+        return None
+
+    try:
+        parts = urlsplit(text)
+        host = parts.hostname
+    except ValueError:
+        raise ValueError(f"{label} must be an http or https URL") from None
+
+    if parts.scheme not in ("http", "https") or not host or len(text) > 2048:
+        raise ValueError(f"{label} must be an http or https URL")
+
+    return text

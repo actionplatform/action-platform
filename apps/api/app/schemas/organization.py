@@ -107,6 +107,9 @@ class TeamRow(BaseModel):
     name: str
     slug: str
     description: str | None = None
+    oncall: str | None = None
+    support_name: str | None = None
+    support_url: str | None = None
     members: list[TeamMemberRow]
     projects: list[Named]
 
@@ -157,6 +160,23 @@ class MemberRoleRequest(BaseModel):
 class TeamUpdate(BaseModel):
     name: str
     description: str | None = ""
+    oncall: str | None = None
+    support_name: str | None = None
+    support_url: str | None = None
+
+    def contacts(self) -> dict[str, str | None]:
+        """The contact fields the request named, so one left out stays as it is."""
+        sent = self.model_fields_set
+
+        return {
+            key: value
+            for key, value in (
+                ("oncall", self.oncall),
+                ("support_name", self.support_name),
+                ("support_url", self.support_url),
+            )
+            if key in sent
+        }
 
 
 class InvitationRow(BaseModel):
