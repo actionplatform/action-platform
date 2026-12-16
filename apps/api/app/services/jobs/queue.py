@@ -232,7 +232,25 @@ class JobQueue:
         app_id: str | None = None,
         run_after: datetime | None = None,
     ) -> Job:
-        """One queued job of `kind` under `dedupe_key`, due at `run_after` or sooner: a queued one is brought forward, never pushed back; a running one keeps running and a new one is queued after it."""
+        """One queued job of `kind` under `dedupe_key`, due at `run_after` or sooner: a queued one is brought forward, never pushed back; a running one keeps running and a new one is queued after it, and a request that loses the race to queue it joins the winner."""
+        try:
+            return self._ensure(
+                kind, payload, dedupe_key, organization_id, app_id, run_after
+            )
+        except DuplicateJob:
+            return self._ensure(
+                kind, payload, dedupe_key, organization_id, app_id, run_after
+            )
+
+    def _ensure(
+        self,
+        kind: str,
+        payload: dict[str, Any],
+        dedupe_key: str,
+        organization_id: str | None,
+        app_id: str | None,
+        run_after: datetime | None,
+    ) -> Job:
         moment = run_after or now()
 
         with self.database.session() as s:
@@ -262,8 +280,7 @@ class JobQueue:
                 payload=json.dumps(payload),
                 run_after=moment,
             )
-            s.add(job)
-            s.flush()
+            JobStore(s).insert(job)
             self._notify(s)
 
             return job
