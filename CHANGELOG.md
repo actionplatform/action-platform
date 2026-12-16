@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.98.1 — 2026-12-16
+
+### Bug Fixes
+- **mcp:** list one name per operation and leave deprecated aliases out of tools/list (#2206)
+- **api:** keep the [[scopes]] block when exporting the manifest into the clone (#2218)
+- **api:** name the cause of nothing to commit and of a missing MCP argument (#2207)
+- **api:** return the repository's platform.toml and name what the manifest omits (#2200)
+- **mcp:** write platform.toml into the clone on apps_configure (#2201)
+- **feedback:** say the limit, the count used and the retry time when feedback is rate limited (#2208)
+- **release:** warn when a dry run has no commits since the last tag (#2204)
+- **release:** warn when a deploy target declares no stages (#2203)
+- **api:** list the declared deploy targets and the latest release tag of an app (#2202)
+- **mcp:** deployments_wait defaults to 60 seconds and points to deployments_status (#2205)
+- **api:** join the queued job when ensure loses the dedupe race (#2194) (#2198)
+- **api:** return the request connection to the pool before a pipeline calls its CI (#2195) (#2196)
+
+### Performance
+- **api:** read the app snapshots of a listing in one query (#2193) (#2197)
+
+### Tests
+- **release:** use a mock for the empty compare (#2204)
+- **mcp:** read the wait timeout from the input schema (#2205)
+
 ## v0.98.0 — 2026-12-15
 
 ### Features
