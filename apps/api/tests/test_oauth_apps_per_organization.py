@@ -326,3 +326,140 @@ class GithubAppRoutingTest(RoleCase):
         self.github_app(self.org["id"], None, "acme-hook")
 
         self.assertEqual(self.queued_apps(self.deliver("77", "acme-hook")), ["a1"])
+
+
+class GithubAppCrossTenantTest(GithubAppRoutingTest):
+    def post(self, body: bytes, headers: dict[str, str]):
+        return self.client.post(
+            "/api/v1/webhooks/github-app",
+            content=body,
+            headers={"content-type": "application/json", **headers},
+        )
+
+    def signed(
+        self, payload: dict, secret: str, event: str = "push", app_id: str = "77"
+    ):
+        body = json.dumps(payload).encode()
+        signature = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+
+        return self.post(
+            body,
+            {
+                "x-github-event": event,
+                "x-github-hook-installation-target-id": app_id,
+                "x-hub-signature-256": f"sha256={signature}",
+            },
+        )
+
+    def seen(self) -> dict[str, object]:
+        from app.core.db.models import App
+
+        with self.app.state.db.session() as s:
+            return {app: s.get(App, app).last_webhook_at for app in ("a1", "a2")}
+
+    def versions(self) -> dict[str, int]:
+        from app.core.db.models import OAuthApp
+
+        with self.app.state.db.session() as s:
+            return {
+                row.organization_id: row.installations_version or 0
+                for row in s.query(OAuthApp)
+            }
+
+    def test_a_push_updates_only_the_signing_organization_app(self):
+        self.github_app(self.org["id"], "77", "acme-hook")
+        self.github_app(self.beta, "77", "beta-hook")
+
+        self.assertEqual(self.queued_apps(self.deliver("77", "acme-hook")), ["a1"])
+        seen = self.seen()
+        self.assertIsNotNone(seen["a1"])
+        self.assertIsNone(seen["a2"])
+
+    def test_payload_fields_never_pick_the_organization(self):
+        self.github_app(self.org["id"], "77", "acme-hook")
+        self.github_app(self.beta, "88", "beta-hook")
+        payload = {
+            "repository": {"full_name": "acme/demo", "owner": {"login": "beta"}},
+            "organization": {"id": self.beta, "login": "beta"},
+            "installation": {"id": 999, "account": {"login": "beta"}},
+            "organization_id": self.beta,
+        }
+
+        res = self.signed(payload, "acme-hook")
+        self.assertEqual(self.queued_apps(res), ["a1"])
+        self.assertIsNone(self.seen()["a2"])
+
+    def test_a_spoofed_app_id_header_cannot_reach_another_organization(self):
+        self.github_app(self.org["id"], "77", "acme-hook")
+        self.github_app(self.beta, "88", "beta-hook")
+
+        res = self.signed(
+            {"repository": {"full_name": "acme/demo"}}, "acme-hook", app_id="88"
+        )
+        self.assertEqual(res.status_code, 403)
+        self.assertEqual(self.seen(), {"a1": None, "a2": None})
+
+    def test_unknown_or_replayed_installation_ids_do_not_widen_the_routing(self):
+        self.github_app(self.org["id"], "77", "acme-hook")
+        self.github_app(self.beta, "77", "beta-hook")
+
+        for installation in (1, 2, 123456789, None):
+            payload = {
+                "repository": {"full_name": "acme/demo"},
+                "installation": {"id": installation},
+            }
+            self.assertEqual(
+                self.queued_apps(self.signed(payload, "acme-hook")), ["a1"]
+            )
+
+        self.assertIsNone(self.seen()["a2"])
+
+    def test_forged_deliveries_are_refused(self):
+        self.github_app(self.org["id"], "77", "acme-hook")
+        body = json.dumps({"repository": {"full_name": "acme/demo"}}).encode()
+        good = hmac.new(b"acme-hook", body, hashlib.sha256).hexdigest()
+        empty = hmac.new(b"", body, hashlib.sha256).hexdigest()
+        tampered = json.dumps({"repository": {"full_name": "acme/other"}}).encode()
+        cases = [
+            (body, {}),
+            (body, {"x-hub-signature-256": ""}),
+            (body, {"x-hub-signature-256": "sha256=nope"}),
+            (body, {"x-hub-signature-256": good}),
+            (body, {"x-hub-signature-256": f"sha1={good}"}),
+            (body, {"x-hub-signature-256": f"sha256={empty}"}),
+            (tampered, {"x-hub-signature-256": f"sha256={good}"}),
+        ]
+
+        for content, extra in cases:
+            headers = {
+                "x-github-event": "push",
+                "x-github-hook-installation-target-id": "77",
+                **extra,
+            }
+            self.assertEqual(self.post(content, headers).status_code, 403, extra)
+
+        self.assertEqual(self.seen(), {"a1": None, "a2": None})
+
+    def test_an_empty_secret_never_verifies(self):
+        from app.core.db.models import OAuthApp
+
+        self.github_app(self.org["id"], "77", "acme-hook")
+
+        with self.app.state.db.session() as s:
+            row = s.query(OAuthApp).filter_by(organization_id=self.org["id"]).one()
+            row.webhook_secret_encrypted = self.app.state.sealer.seal("")
+
+        res = self.signed({"repository": {"full_name": "acme/demo"}}, "")
+        self.assertEqual(res.status_code, 403)
+
+    def test_an_installation_event_moves_only_the_signing_organization(self):
+        self.github_app(self.org["id"], "77", "acme-hook")
+        self.github_app(self.beta, "77", "beta-hook")
+        payload = {
+            "action": "created",
+            "installation": {"id": 5, "account": {"login": "beta"}},
+        }
+
+        res = self.signed(payload, "acme-hook", event="installation")
+        self.assertEqual(res.status_code, 202, res.text)
+        self.assertEqual(self.versions(), {self.org["id"]: 1, self.beta: 0})
