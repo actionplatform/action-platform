@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.118.0 — 2026-12-16
+
+### Features
+- **access:** permission registry with owner-only connect.manage and settings.manage (#2257)
+
+### Bug Fixes
+- **hub:** yank follows hub.admin at the item's level (#2260) (#2263)
+- **hub:** label the instance's official plugins with an official scope (#2251) (#2254)
+
 ## v0.117.0 — 2026-12-16
 
 ### Features
