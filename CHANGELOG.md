@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.100.0 — 2026-12-16
+
+### Features
+- **web:** owner-only Connect and Settings, expandable permissions table (#2253) (#2264)
+- **access:** permission registry with owner-only connect.manage and settings.manage (#2257)
+
+### Bug Fixes
+- align platform.toml scopes and deploy stages with the hosted scopes (#2255) (#2256)
+- **hub:** yank follows hub.admin at the item's level (#2260) (#2263)
+- **hub:** label the instance's official plugins with an official scope (#2251) (#2254)
+
+### Tests
+- **mcp:** accept the plugins domain for plugin tools (#2261) (#2262)
+- **api:** prove another organization cannot reach a tenant's data (#2258) (#2259)
+
+### Chores
+- **api:** require action-platform 0.99.0 (#2246) (#2247)
+
 ## v0.99.0 — 2026-12-16
 
 ### Features
