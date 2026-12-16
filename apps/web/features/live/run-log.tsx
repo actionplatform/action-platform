@@ -65,10 +65,12 @@ export function RunLog({ taskKey, running, statusOnly, head, polling, read = liv
           return;
         }
 
-        if (r.data.lines.length === 0) return;
+        const fresh = r.data.lines.filter((l) => l.line_no > next.current);
 
-        buffer.current.append(r.data.lines.map((l) => ({ seq: l.line_no, line: `${stamp(l.at)}  ${l.text}` })));
-        next.current = r.data.next_after ?? r.data.lines[r.data.lines.length - 1].line_no;
+        if (fresh.length === 0) return;
+
+        buffer.current.append(fresh.map((l) => ({ seq: l.line_no, line: `${stamp(l.at)}  ${l.text}` })));
+        next.current = r.data.next_after ?? fresh[fresh.length - 1].line_no;
         setRevision((v) => v + 1);
 
         if (r.data.next_after === null) return;
