@@ -142,8 +142,16 @@ class FeedbackServiceTest(unittest.TestCase):
             service.send("u1", report(title="another problem altogether"))
 
         self.assertEqual(error.exception.status, 429)
+        self.assertIn("1 per hour, retry in", str(error.exception))
 
         service.send("u2", report(title="another problem altogether"))
+
+    def test_without_a_token_the_refusal_names_the_local_tool(self):
+        with self.assertRaises(Refused) as error:
+            self.service(env={}).send("u1", report())
+
+        self.assertEqual(error.exception.status, 503)
+        self.assertIn("`feedback_send`", str(error.exception))
 
     def test_a_host_that_cannot_open_issues_is_refused(self):
         self.build.return_value = object()

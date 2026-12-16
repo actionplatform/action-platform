@@ -207,13 +207,25 @@ class SendTest(unittest.TestCase):
         self.no_gh()
         sender = self.sender()
 
-        for _ in range(5):
+        for _ in range(10):
             sender.send(report())
 
         with self.assertRaises(ActionPlatformError) as error:
             sender.send(report())
 
         self.assertIn("too much feedback", str(error.exception))
+        self.assertIn("10 of 10 per hour used", str(error.exception))
+        self.assertIn("retry in 60 minutes", str(error.exception))
+
+    def test_the_refusal_counts_down_to_the_oldest_report(self):
+        self.no_gh()
+        stamps = [time.time() - 1140] + [time.time() - 60] * 9
+        self.state.write_text(json.dumps(stamps), encoding="utf-8")
+
+        with self.assertRaises(ActionPlatformError) as error:
+            self.sender().send(report())
+
+        self.assertIn("retry in 41 minutes", str(error.exception))
 
     def test_old_reports_do_not_count(self):
         self.no_gh()

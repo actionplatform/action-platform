@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import threading
 import time
 from collections.abc import Callable, Mapping
@@ -37,7 +38,12 @@ def fingerprint(request: FeedbackRequest) -> str:
 
 
 class Limiter(Protocol):
+    limit: int
+    window: float
+
     def allow(self, key: str) -> bool: ...
+
+    def retry_after(self) -> float: ...
 
 
 class Reported:
@@ -117,11 +123,17 @@ class FeedbackService:
         if not token:
             raise Refused(
                 503,
-                f"feedback is not enabled: the platform has no access to {repo}; use the local `feedback` tool instead",
+                f"feedback is not enabled: the platform has no access to {repo}; use the local `feedback_send` tool instead",
             )
 
         if not self.limiter.allow(caller_id):
-            raise Refused(429, "too much feedback sent; try again later")
+            minutes = max(1, math.ceil(self.limiter.retry_after() / 60))
+            unit = "minute" if minutes == 1 else "minutes"
+
+            raise Refused(
+                429,
+                f"too much feedback sent: {self.limiter.limit} per hour, retry in {minutes} {unit}",
+            )
 
         key = fingerprint(request)
         known = self.reported.get(key)

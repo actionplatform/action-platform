@@ -101,7 +101,7 @@ class FeedbackRouteTest(GateCase):
         from app.api.routes import feedback
 
         feedback.LIMITER.limit = 1
-        self.addCleanup(setattr, feedback.LIMITER, "limit", 10)
+        self.addCleanup(setattr, feedback.LIMITER, "limit", 20)
         self.post()
 
         res = self.post({**REPORT, "title": "Another problem altogether"})
