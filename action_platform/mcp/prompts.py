@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from action_platform.core.deploy_rule import RULE
+
 
 def register(mcp: Any) -> None:
     @mcp.prompt(
@@ -34,6 +36,7 @@ def register(mcp: Any) -> None:
             "5. Say the repository that projects_push would create — owner/name, private "
             "unless the user asked for public — and wait for a yes before calling it. "
             "With no owner in the answer of projects_init, ask for one first.\n\n"
+            f"{RULE}\n\n"
             "Never call projects_push in the same turn as projects_init."
         )
 
@@ -76,8 +79,10 @@ def register(mcp: Any) -> None:
             "3. An empty changelog means the commits are not Conventional Commits; "
             "stop and explain instead of releasing an empty entry.\n"
             "4. On approval call releases_create again with dry_run=false and report the tag "
-            "and the release URL. Mention that the publish workflow runs from the "
-            "release (PyPI, npm, Packagist… for stable; the test index for rc)."
+            "and the release URL. Say that the release publishes nothing by itself: "
+            "the platform dispatches the target's workflow on that tag when a deploy "
+            "is created (PyPI, npm, Packagist… for stable; the test index for rc).\n\n"
+            f"{RULE}"
         )
 
     @mcp.prompt(
@@ -94,7 +99,8 @@ def register(mcp: Any) -> None:
             "means the target's provider package is missing.\n"
             "3. Say the target, stage and version that would go live and wait for a yes.\n"
             "4. Call deployments_create with dry_run=false, then apps_diagnose. Report status and URL.\n"
-            "5. If apps_diagnose is not ok, propose deployments_rollback — and confirm before calling it."
+            "5. If apps_diagnose is not ok, propose deployments_rollback — and confirm before calling it.\n\n"
+            f"{RULE}"
         )
 
     @mcp.prompt(
@@ -114,7 +120,11 @@ def register(mcp: Any) -> None:
             "3. On approval call projects_install with dry_run=false. Hooks are "
             "installed into .git/hooks; every other clone runs projects_hooks once.\n"
             "4. Suggest the commit `chore(platform): install action-platform` on the "
-            "default branch — one of the exceptions the hooks allow — then branches_audit."
+            "default branch — one of the exceptions the hooks allow — then branches_audit.\n"
+            "5. Read each workflow of the deploy targets: one triggered by "
+            "`release: published` or `push: tags` is reported, not edited, and the "
+            "move to `workflow_dispatch` is proposed on its own branch.\n\n"
+            f"{RULE}"
         )
 
     @mcp.prompt(
@@ -162,6 +172,7 @@ def register_remote(mcp: Any) -> None:
             "when one was named.\n"
             "5. Report the registry_id it answers with — every other app tool takes "
             "it — and show apps_get.\n\n"
+            f"{RULE}\n\n"
             "Never call apps_init in the same turn as the question."
         )
 
@@ -212,7 +223,9 @@ def register_remote(mcp: Any) -> None:
             "develop: branches_checkout(branch='develop'), pull_requests_propose and "
             "pull_requests_open with base main/master, pull_requests_merge, then "
             "releases_create(branch='master'). A refusal coded `already_released` names "
-            "its `next_step`: follow it."
+            "its `next_step`: follow it.\n\n"
+            "A release publishes nothing by itself. "
+            f"{RULE}"
         )
 
     @mcp.prompt(
@@ -238,7 +251,8 @@ def register_remote(mcp: Any) -> None:
             "6. Call deployments_create with dry_run=false, the same stage and version, and background=true; "
             "follow it with deployments_wait, and deployments_logs (after=next) for what it wrote.\n"
             "7. Call apps_diagnose and report status and URL. If it is not ok, say so "
-            "and stop; rolling back is done from the web app or the CLI on a checkout."
+            "and stop; rolling back is done from the web app or the CLI on a checkout.\n\n"
+            f"{RULE}"
         )
 
     @mcp.prompt(
@@ -270,7 +284,10 @@ def register_remote(mcp: Any) -> None:
             "6. Imported repositories without platform.toml are apps but not on the "
             "platform's rules yet: list them, and say the platform files are "
             "installed one app at a time from the web app (open the app, pick type "
-            "and CI, Commit changes)."
+            "and CI, Commit changes).\n"
+            "7. A pipeline triggered by `release: published` or `push: tags` is "
+            "reported, and its move to `workflow_dispatch` is proposed.\n\n"
+            f"{RULE}"
         )
 
     @mcp.prompt(
@@ -292,7 +309,8 @@ def register_remote(mcp: Any) -> None:
             "3. Explain what changes for the team from that moment: Conventional "
             "Commits, work on <kind>/<code> branches, main/develop refuse direct "
             "commits.\n"
-            "4. Report the registry_id and show apps_get."
+            "4. Report the registry_id and show apps_get.\n\n"
+            f"{RULE}"
         )
 
     @mcp.prompt(

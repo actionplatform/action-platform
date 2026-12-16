@@ -42,5 +42,5 @@ def register(mcp: Any, remote: Remote) -> None:
             str, Field(description="Stack of the template; empty when it has none")
         ] = "",
     ) -> str:
-        """The Markdown brief that makes any coding agent create an app from one template and take its first release to a scope: what the template is and generates (from the catalog's metadata), the options of apps_init with defaults and choices, the CI it ships, and the first release and deploy steps through the platform's tools. Same data as the Templates screen; paste it into any agent terminal or follow it yourself."""
+        """The Markdown brief that makes any coding agent create an app from one template and take its first release to a scope: what the template is and generates (from the catalog's metadata), the options of apps_init with defaults and choices, the CI it ships, and the first release and deploy steps through the platform's tools; a deploy is dispatched with `workflow_dispatch`, never started by a release or a tag trigger. Same data as the Templates screen; paste it into any agent terminal or follow it yourself."""
         return remote.template_prompt(type, template, stack)

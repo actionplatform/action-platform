@@ -61,6 +61,8 @@ def register(mcp: Any, remote: Remote) -> None:
         and after an install `report`: the CI chosen, the CIs found in the
         repository, warnings, and the stages to paste into a kept Jenkinsfile.
         Needs project.manage.
+
+        A deploy starts only when the platform dispatches the target's workflow (`workflow_dispatch`, inputs `version` and `registry`) on an existing release tag; a workflow triggered by `release: published` or `push: tags` starts a deploy by creating a release and breaks the rule.
         """
         install = {"type": install_type, "ci": install_ci} if install_type else None
 
@@ -266,7 +268,7 @@ def register(mcp: Any, remote: Remote) -> None:
             ),
         ] = None,
     ) -> schemas.Initialized:
-        """Generate a new app inside a project from a template: the repository is created on the code host attached to the organization and pushed right away — confirm with the user first. Needs project.manage."""
+        """Generate a new app inside a project from a template: the repository is created on the code host attached to the organization and pushed right away — confirm with the user first. A deploy starts only when the platform dispatches the target's workflow (`workflow_dispatch`, inputs `version` and `registry`) on an existing release tag; a workflow triggered by `release: published` or `push: tags` starts a deploy by creating a release and breaks the rule. Needs project.manage."""
         row = project_of(remote, project)
         source_host = source_host_of(remote, row, host, owner, ci)
 

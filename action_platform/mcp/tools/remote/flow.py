@@ -211,6 +211,12 @@ def register(mcp: Any, remote: Remote) -> None:
         (deployments_approvals, deployments_decide); a new commit on the branch
         cancels the request.
 
+        A deploy starts only when the platform dispatches the target's
+        workflow (`workflow_dispatch`, inputs `version` and `registry`) on an
+        existing release tag; a workflow triggered by `release: published` or
+        `push: tags` starts a deploy by creating a release and breaks the
+        rule.
+
         Promoting develop to a stable version is a pull request, not a
         release from develop: branches_checkout(branch='develop'),
         pull_requests_propose and pull_requests_open with base='master' (or

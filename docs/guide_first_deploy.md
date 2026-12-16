@@ -74,6 +74,8 @@ An app starts with no scope, and **no scope, no deploy**. Open the app's **Scope
 1. Open **Releases → New release** on `develop`. A branch other than `main` or `master` cuts a release candidate `X.Y.Z-rc.N`. **Preview changelog** is the dry run. **Create X.Y.Z-rc.N** tags, pushes and publishes it. [Releases](concept_releases.md).
 2. Right after the release, the worker checks it for every scope. The release's **Timeline & readiness** page shows each scope's verdict, lists each check with its fix, and **Re-check** runs them again. [Readiness](concept_deployments.md#readiness).
 
+A release never starts a deploy. A deploy starts only when the platform dispatches the target's workflow with `workflow_dispatch` (inputs `version`, without the `v`, and `registry`) on an existing release tag. A workflow triggered by `release: published` or `push: tags` starts a deploy by creating a release, which breaks the rule: never write one.
+
 ## 7. Deploy
 
 Open **Deployments → New deployment**. Pick the release `X.Y.Z-rc.N` and the scope `dev`. **Run preflight** runs the checks only. **Deploy to dev** queues the job, and the deploy log follows the worker.

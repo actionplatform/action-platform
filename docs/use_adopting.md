@@ -57,6 +57,8 @@ With **Jenkins** and a `Jenkinsfile` already there, the file is kept and `instal
 
 **Git hooks** go into `.git/hooks` of that clone only — they are not versioned, and each person who wants them runs `install` in their own clone. A hook you already had is kept as `<name>.pre-action-platform` and still runs after ours. They refuse a branch that is not `<kind>/<code>[-slug]` (outside `main`, `master`, `develop`), a commit message that is not a Conventional Commit, and any commit or push of a commit to `main`, `master` or `develop` unless its message starts with `chore(release):` or `chore(platform):`. **A team that commits straight to its default branch should not install the hooks there**: skip `install`, or run it on a clone and remove the hooks (`rm .git/hooks/{pre-commit,commit-msg,pre-push}`), and adopt git-flow when the team is ready. The platform itself, the recording and the readiness checks do not need the hooks.
 
+**The dispatch rule.** A deploy starts only when the platform dispatches the target's workflow with `workflow_dispatch` (inputs `version`, without the `v`, and `registry`) on an existing release tag. A workflow triggered by `release: published` or `push: tags` starts a deploy by creating a release, which breaks the rule: never write one. `AGENTS.md` states it for every agent working in the repository, and the plan warns for each `.github/workflows` file that triggers on a release or a tag push (`publish.yml starts on release: give the workflow ...`). The install never edits it: move it to `workflow_dispatch` on its own branch, or mark its target `observe = true` while it keeps deploying by itself.
+
 Review the files, then commit them with the message the command suggests (`chore(platform): install action-platform`).
 
 ## Releases you already have
@@ -177,6 +179,7 @@ For an observed target a version already at the destination is the expected stat
 - [ ] `LAST_VERSION` equals the newest release tag.
 - [ ] Hooks installed only where the team works through branches and pull requests.
 - [ ] One scope per place a release lands, with kind and criticality.
+- [ ] No deploy workflow triggered by `release: published` or `push: tags`: the platform dispatches it with `workflow_dispatch` (inputs `version`, `registry`) on an existing release tag, or the target is `observe = true`.
 - [ ] A `[[deploy.targets]]` per place a pipeline deploys, with `run_by`, `job` or `workflow`, `stages` and, for Jenkins, `version_parameter` and, when the job serves several scopes, `stage_parameter`.
 - [ ] Jenkins connected, the account able to read every observed folder, the app's CI linked.
 - [ ] What each scope runs today recorded with `deployments record`.

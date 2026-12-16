@@ -98,6 +98,8 @@ The dry run prints the next version, `0.1.0` for a repository without tags, and 
 
 **Result:** release `v0.1.0` on GitHub with its changelog.
 
+The release publishes nothing by itself: a deploy starts only when the platform dispatches the target's workflow with `workflow_dispatch` (inputs `version` and `registry`) on that tag. A workflow triggered by `release: published` or `push: tags` starts a deploy by creating a release and breaks the rule ([deployments](concept_deployments.md#one-rule)).
+
 ## Next steps
 
 - **Deploy it.** Add a cloud overlay and scopes, then deploy a release: [Deploy from the web](guide_first_deploy.md) on a hosted platform, or [Deploy to AWS Lambda](guide_aws_lambda.md) from the terminal.

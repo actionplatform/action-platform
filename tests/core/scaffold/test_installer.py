@@ -60,6 +60,39 @@ class InstallTest(InstallCase):
         self.assertFalse((self.repo / ".git/hooks/gitflow.sh").exists())
         self.assertEqual(git(self.repo, "status", "--porcelain").count(".git/"), 0)
 
+    def test_agents_md_states_the_dispatch_rule(self):
+        installer.install(self.repo)
+        text = (self.repo / "AGENTS.md").read_text(encoding="utf-8")
+
+        self.assertIn("workflow_dispatch", text)
+        self.assertIn("release: published", text)
+        self.assertIn("push: tags", text)
+
+    def test_a_workflow_started_by_a_release_is_reported_not_changed(self):
+        workflow = self.repo / ".github/workflows/publish.yml"
+        workflow.write_text(
+            "on:\n  release:\n    types: [published]\n", encoding="utf-8"
+        )
+
+        plan = installer.install(self.repo, dry_run=True)
+
+        self.assertTrue(
+            any("publish.yml" in w and "release" in w for w in plan.warnings)
+        )
+        self.assertEqual(
+            workflow.read_text(encoding="utf-8"),
+            "on:\n  release:\n    types: [published]\n",
+        )
+
+    def test_a_dispatch_only_workflow_adds_no_trigger_warning(self):
+        (self.repo / ".github/workflows/publish.yml").write_text(
+            "on:\n  workflow_dispatch:\n", encoding="utf-8"
+        )
+
+        plan = installer.install(self.repo, dry_run=True)
+
+        self.assertFalse(any("publish.yml" in w for w in plan.warnings))
+
     def test_adds_gitattributes_when_missing(self):
         plan = installer.install(self.repo)
 
