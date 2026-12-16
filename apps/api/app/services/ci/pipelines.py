@@ -182,9 +182,13 @@ class Pipelines:
 
     def runner(self, organization_id: str, app: App) -> CIRunner:
         try:
-            return self.ci.runner_for(organization_id, app, self.context.repo_of(app))
+            runner = self.ci.runner_for(organization_id, app, self.context.repo_of(app))
         except ActionPlatformError as e:
             raise Upstream(str(e)) from e
+
+        self.ci.db.commit()
+
+        return runner
 
     def jobs(
         self, organization_id: str, app: App, kind: str | None = None
