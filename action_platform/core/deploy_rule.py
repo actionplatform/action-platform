@@ -34,12 +34,12 @@ def starting_triggers(text: str) -> list[str]:
     found: list[str] = []
 
     if head:
-        events = re.findall(r"[A-Za-z_-]+", head)
+        words = re.findall(r"[A-Za-z_-]+", head)
 
-        if "release" in events:
+        if "release" in words:
             found.append("release")
 
-        if "push" in events and "tags" in events:
+        if "push" in words and "tags" in words:
             found.append("push tags")
 
         return found
