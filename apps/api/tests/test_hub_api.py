@@ -69,6 +69,14 @@ class HubCase(RoleCase):
 
         return [row.kind for row in page.items]
 
+    def installs(self) -> int:
+        from sqlalchemy import func, select
+
+        from app.modules.hub.models import HubInstall
+
+        with self.app.state.db.session() as s:
+            return s.scalar(select(func.count()).select_from(HubInstall)) or 0
+
 
 class VisibilityTest(HubCase):
     def test_another_organization_does_not_see_the_item(self):
@@ -89,6 +97,21 @@ class VisibilityTest(HubCase):
             ).status_code,
             404,
         )
+
+    def test_another_organization_never_changes_or_installs_the_item(self):
+        item_id = self.published()
+        bob = self.outsider()
+        path = f"/api/v1/hub/items/{item_id}"
+        body = {"target": "claude"}
+        calls = [
+            self.publish(item_id, self.h(bob), version="2.0.0"),
+            self.client.post(f"{path}/versions/1.0.0/yank", headers=self.h(bob)),
+            self.client.post(f"{path}/install:preview", json=body, headers=self.h(bob)),
+            self.client.post(f"{path}/install", json=body, headers=self.h(bob)),
+        ]
+
+        self.assertEqual([res.status_code for res in calls], [404] * 4)
+        self.assertEqual(self.installs(), 0)
 
     def test_each_role_sees_what_it_reaches(self):
         organization = self.published()
@@ -283,14 +306,6 @@ class InstallTest(HubCase):
         self.assertEqual(pinned.json()["detail"]["code"], "hub_yanked")
         self.assertEqual(latest.status_code, 404)
 
-    def installs(self) -> int:
-        from sqlalchemy import func, select
-
-        from app.modules.hub.models import HubInstall
-
-        with self.app.state.db.session() as s:
-            return s.scalar(select(func.count()).select_from(HubInstall)) or 0
-
 
 if __name__ == "__main__":
     unittest.main()
@@ -326,11 +341,17 @@ class OfficialPluginsTest(HubCase):
         self.assertEqual(official[0]["kind"], "plugin")
         self.assertEqual(official[0]["source"], "plugins-index")
         self.assertEqual(official[0]["latest"], "0.9.1")
+        self.assertEqual({item["scope"] for item in official}, {"official"})
 
     def test_filters_apply_to_the_official_plugins(self):
         self.assertEqual(self.listed(q="docker"), ["plugins-index:dokploy"])
         self.assertEqual(self.listed(kind="skill"), [])
         self.assertEqual(self.listed(scope="project"), [])
+        self.assertEqual(self.listed(scope="organization"), [])
+        self.assertEqual(
+            self.listed(scope="official"),
+            ["plugins-index:dokploy", "plugins-index:sentry"],
+        )
         self.assertEqual(self.listed(target="claude"), [])
 
     def test_an_official_plugin_reads_but_takes_no_version(self):

@@ -24,7 +24,7 @@ def view(row: dict[str, Any]) -> ItemView | None:
     return ItemView(
         id=f"{PREFIX}{slug}",
         kind=Kind.PLUGIN,
-        scope=Visibility.ORGANIZATION,
+        scope=Visibility.OFFICIAL,
         slug=slug,
         name=slug,
         description=str(row.get("description") or ""),
@@ -58,7 +58,7 @@ class OfficialPlugins:
         """The official plugins matching `search`; they declare no target, so a `target` finds none."""
         wanted = search.kind in (None, Kind.PLUGIN) and search.scope in (
             None,
-            Visibility.ORGANIZATION,
+            Visibility.OFFICIAL,
         )
 
         if not wanted or search.target is not None:
