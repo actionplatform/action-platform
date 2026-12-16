@@ -9,7 +9,7 @@ import { SyncDevelopButton } from "@/features/activity";
 import { requireOrg } from "@/lib/session";
 import { teamById } from "@/lib/teams";
 import { v1 } from "@/lib/v1";
-import { ACTIVITY_SHOWN, AppContextButton, DependenciesPanel, HealthCard, OverviewColumns, OwnershipPanel, PendingChangesBanner, SourceCard, SummaryGrid } from "@/features/projects";
+import { ACTIVITY_SHOWN, AppContextButton, DependenciesPanel, HealthCard, OperationalLinksPanel, OverviewColumns, OwnershipPanel, PendingChangesBanner, SourceCard, SummaryGrid } from "@/features/projects";
 import { loadApp } from "@/features/projects/load";
 import { ActivitySlot, BackMergeSlot, ChangeRunSlot, CurrentBranchSlot, OpenedSlot, ReadinessSlot } from "./overview-slots";
 
@@ -55,6 +55,7 @@ export default async function OverviewPage({ params, searchParams }: { params: P
           <>
             <Suspense fallback={<PanelSkeleton rows={3} />}><ReadinessSlot view={view} protection={protection} policy={policy} freezes={freezes} settingsHref={settingsHref} /></Suspense>
             <OwnershipPanel team={view.team ? { ...view.team, oncall: owner?.oncall, supportName: owner?.supportName, supportUrl: owner?.supportUrl } : null} settingsHref={`/projects/${view.projectId}/settings`} canAssign={!!view.can["project.manage"]} canEditTeam={!!session.grants["org.manage"]} />
+            <OperationalLinksPanel links={view.links} settingsHref={settingsHref} canEdit={!!view.can["app.configure"]} />
             <DependenciesPanel dependencies={view.dependencies} />
             <SourceCard view={view} base={base} />
           </>
