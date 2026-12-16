@@ -125,7 +125,15 @@ logs it in; never retry the call on another profile."""
 
 
 class PlatformMCP(MCPServer):
-    """The MCP server whose argument errors read as one line naming each field, instead of pydantic's report."""
+    """The MCP server whose argument errors read as one line naming each field, instead of pydantic's report, and whose listing shows one name per operation: deprecated names stay callable but are left out of `tools/list`."""
+
+    async def _handle_list_tools(self, ctx, params):
+        answer = await super()._handle_list_tools(ctx, params)
+        answer.tools = [
+            t for t in answer.tools if not catalog.deprecated(t.description)
+        ]
+
+        return answer
 
     async def call_tool(self, name: str, arguments: dict[str, Any], context=None):
         try:
