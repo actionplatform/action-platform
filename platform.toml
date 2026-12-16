@@ -27,6 +27,24 @@ run_by = "github_actions"
 workflow = "python-publish-pypi.yml"
 package = "action-platform"
 
+[[deploy.targets]]
+name = "api-images"
+kind = "docker"
+run_by = "github_actions"
+workflow = "docker-publish-images.yml"
+component = "api"
+image = "actionplatformio/action-platform-api"
+stages = ["prod"]
+
+[[deploy.targets]]
+name = "web-images"
+kind = "docker"
+run_by = "github_actions"
+workflow = "docker-publish-images.yml"
+component = "web"
+image = "actionplatformio/action-platform-web"
+stages = ["prod"]
+
 [[scopes]]
 name = "prod"
 kind = "library"

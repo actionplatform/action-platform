@@ -1,26 +1,29 @@
 name: Package Docker
 
 on:
-  push:
-    tags:
-      - "api/v[0-9]+.[0-9]+.[0-9]+"
-      - "api/v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+"
-      - "web/v[0-9]+.[0-9]+.[0-9]+"
-      - "web/v[0-9]+.[0-9]+.[0-9]+-rc.[0-9]+"
   workflow_dispatch:
     inputs:
-      component:
-        description: Component to build
+      version:
+        description: Release version without the leading v
         required: true
-        type: choice
-        options: [api, web]
+        type: string
+      registry:
+        description: Registry the platform pairs with the scope
+        required: false
+        type: string
+        default: docker
+      component:
+        description: Component, when not dispatched on its release tag
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
   packages: write
 
 concurrency:
-  group: images-${{ github.ref_name }}
+  group: images-${{ github.ref_name }}-${{ inputs.version }}
   cancel-in-progress: false
 
 jobs:
@@ -30,34 +33,49 @@ jobs:
     outputs:
       component: ${{ steps.which.outputs.component }}
       version: ${{ steps.which.outputs.version }}
+      tag: ${{ steps.which.outputs.tag }}
       latest: ${{ steps.which.outputs.latest }}
       prerelease: ${{ steps.which.outputs.prerelease }}
       images: ${{ steps.which.outputs.images }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Read component and version from the tag
+      - name: Resolve the release tag
         id: which
         env:
-          COMPONENT: ${{ inputs.component || '' }}
+          VERSION: ${{ inputs.version }}
+          COMPONENT: ${{ inputs.component }}
         run: |
-          ref="${GITHUB_REF_NAME}"
-          comp="${COMPONENT:-${ref%%/*}}"
-          version="${ref#*/v}"
-          [ "$version" = "$ref" ] && version="$(cat "$([ "$comp" = web ] && echo apps/web || echo apps/api/app)/LAST_VERSION")"
+          version="${VERSION#v}"
+          comp="$COMPONENT"
+
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            comp="${GITHUB_REF_NAME%%/*}"
+            [ "$GITHUB_REF_NAME" = "$comp/v$version" ] || { echo "tag $GITHUB_REF_NAME is not $comp/v$version" >&2; exit 1; }
+          fi
+
+          case "$comp" in
+            api|web) ;;
+            *) echo "component must be api or web, got '$comp'" >&2; exit 1 ;;
+          esac
+
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$' || { echo "version $version is not X.Y.Z or X.Y.Z-rc.N" >&2; exit 1; }
+          tag="$comp/v$version"
+          git ls-remote --exit-code --tags "https://github.com/$GITHUB_REPOSITORY" "refs/tags/$tag" >/dev/null || { echo "release tag $tag does not exist" >&2; exit 1; }
+
           case "$version" in
             *-rc.*) latest=false; prerelease=true ;;
             *) latest=true; prerelease=false ;;
           esac
+
           if [ "$comp" = api ]; then
             images='[{"image":"api","target":"api","plugins":"all","suffix":""},{"image":"worker","target":"worker","plugins":"all","suffix":""},{"image":"api","target":"api","plugins":"none","suffix":"-core"},{"image":"worker","target":"worker","plugins":"none","suffix":"-core"}]'
           else
-            images="[{\"image\":\"$comp\",\"target\":\"\",\"plugins\":\"all\",\"suffix\":\"\"}]"
+            images='[{"image":"web","target":"","plugins":"all","suffix":""}]'
           fi
+
           {
             echo "component=$comp"
             echo "version=$version"
+            echo "tag=$tag"
             echo "latest=$latest"
             echo "prerelease=$prerelease"
             echo "images=$images"
@@ -68,6 +86,7 @@ jobs:
           {
             echo "### action-platform-${{ steps.which.outputs.component }} ${{ steps.which.outputs.version }}"
             echo
+            echo "- Tag: \`${{ steps.which.outputs.tag }}\`"
             echo "- Pre-release: ${{ steps.which.outputs.prerelease }}"
             echo "- Moves \`latest\`: ${{ steps.which.outputs.latest }}"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -86,6 +105,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ needs.resolve.outputs.tag }}
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@v3
@@ -145,7 +166,7 @@ jobs:
   release-assets:
     name: Attach pinned compose files to the release
     needs: [resolve, build]
-    if: startsWith(github.ref, 'refs/tags/') && needs.resolve.outputs.prerelease == 'false'
+    if: needs.resolve.outputs.prerelease == 'false'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -153,6 +174,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ needs.resolve.outputs.tag }}
           fetch-depth: 0
 
       - name: Pin this release and the newest release of the other component
@@ -187,18 +209,19 @@ jobs:
       - name: Upload to the release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.tag }}
         run: |
           for attempt in 1 2 3 4 5 6 7 8 9 10; do
-            gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && break
-            [ "$attempt" = 10 ] && { echo "release $GITHUB_REF_NAME not found" >&2; exit 1; }
+            gh release view "$TAG" >/dev/null 2>&1 && break
+            [ "$attempt" = 10 ] && { echo "release $TAG not found" >&2; exit 1; }
             sleep 30
           done
-          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          gh release upload "$TAG" dist/* --clobber
 
   sentry-release:
     name: Register the Sentry release
     needs: [resolve, build]
-    if: startsWith(github.ref, 'refs/tags/') && needs.resolve.outputs.prerelease == 'false'
+    if: needs.resolve.outputs.prerelease == 'false'
     runs-on: ubuntu-latest
     env:
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -208,6 +231,7 @@ jobs:
         if: ${{ env.SENTRY_AUTH_TOKEN != '' }}
         uses: actions/checkout@v4
         with:
+          ref: refs/tags/${{ needs.resolve.outputs.tag }}
           fetch-depth: 0
 
       - name: Release with its commits
