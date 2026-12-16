@@ -50,6 +50,8 @@ Every permission is declared once, in `REGISTRY` in `action_platform/core/access
 
 The token's `admin` scope carries `connect.manage` and `settings.manage` too; they still need the `owner` role.
 
+In the web app, Team → Members → **Roles and permissions** lists the registry grouped by domain; opening a permission shows its title, full description, service, risk and the roles that hold it. Connect and Settings show only to a caller holding `connect.manage` and `settings.manage`: anyone else opening them by URL is sent to the dashboard, and a member or admin leaves the organization from Team → Members.
+
 The rules are code in the library (`action_platform/core/access.py`), applied by the API in front of every call, which answers 403 naming the missing permission. The web app holds no copy: it reads the table from the API (`GET /api/v1/access`) to hide or disable what the role lacks.
 
 ## Projects and who sees them

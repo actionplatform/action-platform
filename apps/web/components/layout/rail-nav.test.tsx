@@ -11,7 +11,7 @@ vi.mock("@/lib/auth-actions", () => ({ signOut: vi.fn() }));
 
 const org = { id: "o1", name: "Acme", slug: "acme" };
 
-function renderAt(pathname: string, counts: Record<string, number> = {}, grants: Partial<Grants> = { "org.manage": true }) {
+function renderAt(pathname: string, counts: Record<string, number> = {}, grants: Partial<Grants> = { "org.manage": true, "connect.manage": true, "settings.manage": true }) {
   nav.pathname = pathname;
   render(
     <ScopeProvider>
@@ -40,11 +40,11 @@ describe("Rail", () => {
     ]);
   });
 
-  it("hides Connect from a caller without org.manage", () => {
-    const rail = renderAt("/dashboard", {}, { "org.manage": false });
+  it("hides Connect and Settings from an admin", () => {
+    const rail = renderAt("/dashboard", {}, { "org.manage": true, "connect.manage": false, "settings.manage": false });
     expect(rail.queryByRole("link", { name: "Connect" })).toBeNull();
     expect(rail.getByRole("link", { name: "Team" })).toBeInTheDocument();
-    expect(rail.getByRole("link", { name: "Settings" })).toBeInTheDocument();
+    expect(rail.queryByRole("link", { name: "Settings" })).toBeNull();
   });
 
   it("shows how many approvals wait for the caller on Approvals", () => {

@@ -4,13 +4,13 @@ export type Role = (typeof ROLES)[number];
 export const TEAM_ROLES = ["maintainer", "deployer", "developer", "viewer"] as const;
 export type TeamRole = (typeof TEAM_ROLES)[number];
 
-export const PERMISSIONS = ["org.manage", "team.manage", "project.manage", "app.release", "app.configure", "app.flow", "app.sync", "secrets.view", "secrets.write", "secrets.delete", "secrets.token", "secrets.audit"] as const;
+export const PERMISSIONS = ["org.manage", "connect.manage", "settings.manage", "team.manage", "project.manage", "app.release", "app.configure", "app.flow", "app.sync", "secrets.view", "secrets.write", "secrets.delete", "secrets.token", "secrets.audit", "hub.read", "hub.publish", "hub.admin"] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 export const SCOPES = ["read", "write", "release", "admin"] as const;
 export type Scope = (typeof SCOPES)[number];
 
-export type Grants = Record<Permission, boolean>;
+export type Grants = Partial<Record<Permission, boolean>>;
 
 export function isTeamRole(value: string): value is TeamRole {
   return (TEAM_ROLES as readonly string[]).includes(value);
@@ -44,4 +44,6 @@ export function parseScopes(value: string | null | undefined): Scope[] {
 
 export type RoleInfo = { id: string; label: string; description: string; permissions: string[]; grantable_scopes: string[] };
 export type ScopeInfo = { id: string; label: string; description: string; permissions: string[] };
-export type AccessCatalog = { roles: RoleInfo[]; team_roles: RoleInfo[]; permissions: { id: string; description: string }[]; scopes: ScopeInfo[]; default_scopes: string[] };
+export type PermissionInfo = { id: string; domain?: string; title?: string; description: string; risk?: string };
+export type DomainInfo = { id: string; label: string };
+export type AccessCatalog = { roles: RoleInfo[]; team_roles: RoleInfo[]; domains?: DomainInfo[]; permissions: PermissionInfo[]; scopes: ScopeInfo[]; default_scopes: string[] };

@@ -22,22 +22,22 @@ describe("Registry navigation", () => {
   });
 
   it("lists Connect in Organization between Team and Settings", () => {
-    const organization = groupDestinations(visibleDestinations({ "org.manage": true })).find((g) => g.name === "Organization");
+    const organization = groupDestinations(visibleDestinations({ "org.manage": true, "connect.manage": true, "settings.manage": true })).find((g) => g.name === "Organization");
     expect(organization?.items.map((d) => d.label)).toEqual(["Team", "Connect", "Settings"]);
     expect(DESTINATIONS.some((d) => d.group === "Integrations")).toBe(false);
   });
 
-  it("drops Connect without org.manage", () => {
+  it("drops Connect without connect.manage", () => {
     expect(visibleDestinations({}).map((d) => d.label)).not.toContain("Connect");
-    expect(visibleDestinations({ "org.manage": false }).map((d) => d.label)).not.toContain("Connect");
-    expect(visibleDestinations({ "org.manage": true }).map((d) => d.label)).toContain("Connect");
+    expect(visibleDestinations({ "org.manage": true, "connect.manage": false, "settings.manage": false }).map((d) => d.label)).not.toContain("Connect");
+    expect(visibleDestinations({ "org.manage": true, "connect.manage": true, "settings.manage": true }).map((d) => d.label)).toContain("Connect");
   });
 
-  it("shows Connect in the mobile bar only with org.manage", () => {
-    render(<BottomNav grants={{ "org.manage": true }} />);
+  it("shows Connect in the mobile bar only with connect.manage", () => {
+    render(<BottomNav grants={{ "org.manage": true, "connect.manage": true, "settings.manage": true }} />);
     expect(screen.getByRole("link", { name: "Connect" })).toHaveAttribute("href", "/connect");
     cleanup();
-    render(<BottomNav grants={{ "org.manage": false }} />);
+    render(<BottomNav grants={{ "org.manage": true, "connect.manage": false, "settings.manage": false }} />);
     expect(screen.queryByRole("link", { name: "Connect" })).toBeNull();
   });
 });

@@ -5,7 +5,7 @@ import { publicOrigin } from "@/lib/origin";
 import { requireOrg } from "@/lib/session";
 import { teamsOf } from "@/lib/teams";
 import { v1 } from "@/lib/v1";
-import { MembersPanel } from "@/features/organization";
+import { LeaveOrganizationCard, MembersPanel } from "@/features/organization";
 import { RolesCard } from "@/features/organization";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +32,7 @@ export default async function MembersSettingsPage({ searchParams }: { searchPara
         origin={origin}
       />
       <RolesCard access={catalog} />
+      {!session.grants["settings.manage"] && <LeaveOrganizationCard name={org.name} lastOwner={false} />}
     </div>
   );
 }

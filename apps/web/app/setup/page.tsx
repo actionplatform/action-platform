@@ -23,7 +23,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
 
   const initialStep = !status.dbOk ? 1 : !status.hasUser ? 2 : status.hasOrg ? 4 : 3;
   const none = { configured: false, slug: null as string | null };
-  const apps = session && status.hasOrg && session.grants["org.manage"] ? await oauthApps() : { github: none, gitlab: none, bitbucket: none };
+  const apps = session && status.hasOrg && session.grants["connect.manage"] ? await oauthApps() : { github: none, gitlab: none, bitbucket: none };
   const github = "has_app_key" in apps.github ? apps.github : null;
   const githubSetup = github?.configured && github.has_app_key && github.slug
     ? { app: { slug: github.slug, ownerAvatar: github.owner_avatar, htmlUrl: github.html_url, installNewUrl: github.install_new_url }, installations: await githubInstallations(), setupAction: query.setup_action ?? null }

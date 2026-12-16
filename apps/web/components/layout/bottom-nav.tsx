@@ -10,9 +10,9 @@ const items: { href: string; label: string; icon: typeof Plug; permission?: keyo
   { href: "/projects", label: "Projects", icon: FolderGit2 },
   { href: "/templates", label: "Templates", icon: LayoutTemplate },
   { href: "/hub", label: "Registry", icon: Package },
-  { href: "/connect", label: "Connect", icon: Plug, permission: "org.manage" },
+  { href: "/connect", label: "Connect", icon: Plug, permission: "connect.manage" },
   { href: "/organization", label: "Team", icon: Users },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/settings", label: "Settings", icon: Settings, permission: "settings.manage" },
 ];
 
 export function BottomNav({ grants = {} }: { grants?: Partial<Grants> }) {

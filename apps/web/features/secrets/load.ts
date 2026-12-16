@@ -8,7 +8,7 @@ import { secretCards } from "./connections";
 
 export async function secretConnectionCards(): Promise<{ plugins: PluginCardData[]; canManage: boolean }> {
   const { session, org } = await requireOrg();
-  const canManage = !!session.grants["org.manage"];
+  const canManage = !!session.grants["connect.manage"];
 
   if (!canManage) return { plugins: [], canManage };
 

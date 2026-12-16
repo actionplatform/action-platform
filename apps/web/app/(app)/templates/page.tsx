@@ -47,5 +47,5 @@ export default async function TemplatesPage() {
   const ids = new Map(rows.map((r) => [r.name, r.id]));
   const sources: SourceRow[] = matrix.sources.map((s) => ({ id: ids.get(s.name) ?? null, name: s.name, url: s.url, ref: s.ref, ok: s.ok, error: s.error ?? null, projects: s.projects, clouds: s.clouds, services: s.services, official: s.name === "official" }));
 
-  return <TemplatesCatalog matrix={matrix} targets={targets} canCreate={canCreate} sources={<TemplateSources sources={sources} canManage={grants["org.manage"]} />} />;
+  return <TemplatesCatalog matrix={matrix} targets={targets} canCreate={canCreate} sources={<TemplateSources sources={sources} canManage={!!grants["org.manage"]} />} />;
 }

@@ -12,7 +12,7 @@ import { protectionDefaultOf } from "@/lib/protection";
 
 export async function GeneralSection() {
   const { session, org } = await requireOrg();
-  const canManage = !!session.grants["org.manage"];
+  const canManage = !!session.grants["settings.manage"];
   const isOwner = session.role === "owner";
   const [author, projects, zone, owners] = await Promise.all([gitAuthorOf(), v1.projects(org.id).catch(() => []), v1.timezone().then((z) => z.timezone).catch(() => null), isOwner ? v1.members().then((m) => m.filter((x) => x.role === "owner").length).catch(() => 1) : Promise.resolve(0)]);
 
@@ -29,7 +29,7 @@ export async function GeneralSection() {
 
 export async function GitRulesSection() {
   const { session } = await requireOrg();
-  const canManage = !!session.grants["org.manage"];
+  const canManage = !!session.grants["settings.manage"];
   const [protectionDefault, flow, backMerge] = await Promise.all([
     protectionDefaultOf(),
     v1.changeFlow().then((f) => f.mode).catch(() => null),
@@ -52,7 +52,7 @@ export async function GitRulesSection() {
 
 export async function AiSection() {
   const { session } = await requireOrg();
-  const canManage = !!session.grants["org.manage"];
+  const canManage = !!session.grants["settings.manage"];
   const settings = await v1.aiSettings().catch(() => null);
 
   return (

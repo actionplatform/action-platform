@@ -32,7 +32,7 @@ export function filledOptions<T extends { action_url?: string; action_copy?: str
 
 export async function pluginCards(groups?: PluginGroup[]): Promise<{ plugins: PluginCardData[]; canManage: boolean; organization: string; issuerHost: string }> {
   const { session, org } = await requireOrg();
-  const canManage = !!session.grants["org.manage"];
+  const canManage = !!session.grants["connect.manage"];
   const issuer = publicOrigin(await headers());
   const catalog = await v1.plugins().catch(() => ({ plugins: [] }));
   const checks = new Map((await v1.connectionChecks().catch(() => [])).map((c) => [c.plugin, { status: c.status ?? null, detail: c.detail ?? "", facts: c.facts ?? {}, checked_at: c.checked_at ?? null }]));
