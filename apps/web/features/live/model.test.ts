@@ -1,52 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { LiveMachineRow, LiveRoutineRow } from "@/lib/v1";
-import { AUDIENCES, DETAILS, elapsedSeconds, filterTasks, initialState, liveReducer, machineActivity, pickStatus, pickTask, routineBadge, sourceLine, stageLabel, stepStates, summarySentence, taskCounts, type LiveAction, type LiveState, type TaskRow } from "./model";
+import { AUDIENCES, DETAILS, elapsedSeconds, filterTasks, initialState, liveReducer, machineActivity, pickStatus, pickTask, routineBadge, sourceLine, stageLabel, stepStates, summarySentence, taskCounts, type LiveAction, type LiveState } from "./model";
+import { machine, routine, snapshot, task } from "./fixtures";
 
-const task = (key: string, over: Partial<TaskRow> = {}): TaskRow => ({
-  key,
-  task_id: `T-${key}`,
-  title: `Task ${key}`,
-  status: "running",
-  stage: "decide",
-  source: { kind: "manual", routine_key: null },
-  machine: { id: "m1", name: "acme-laptop" },
-  project: { id: "p1", name: "acme/storefront" },
-  app_name: "storefront",
-  started_at: "2026-12-16T10:00:00Z",
-  finished_at: null,
-  elapsed_seconds: 0,
-  links: { issue_url: null, pull_request_url: null },
-  summary: null,
-  detail: "logs",
-  ...over,
-});
-
-const machine = (over: Partial<LiveMachineRow> = {}): LiveMachineRow => ({ id: "m1", name: "acme-laptop", os: "macOS 15", studio_version: "1.150.0", online: true, last_seen_at: "2026-12-16T10:00:00Z", running_tasks: 1, active_routines: 1, ...over });
-
-const routine = (over: Partial<LiveRoutineRow> = {}): LiveRoutineRow => ({
-  key: "r1",
-  routine_id: "R-1",
-  name: "Nightly audit",
-  schedule_label: "Every day 02:00",
-  cron: "0 2 * * *",
-  state: "active",
-  autonomy: "safe",
-  app_names: ["storefront"],
-  skill_names: [],
-  next_run_at: null,
-  last_run_at: null,
-  machine: { id: "m1", name: "acme-laptop" },
-  online: true,
-  project: { id: "p1", name: "acme/storefront" },
-  ...over,
-});
+const base = () => initialState(snapshot());
 
 function run(state: LiveState, ...actions: LiveAction[]): LiveState {
   return actions.reduce(liveReducer, state);
 }
 
 const event = (name: string, data: Record<string, unknown>, id: number | null = null): LiveAction => ({ type: "event", event: { id, name, data } });
-const base = () => initialState({ tasks: [task("a")], routines: [routine()], machines: [machine()] });
 
 describe("liveReducer", () => {
   it("asks for a task it does not know when it is created, then puts it on top", () => {
