@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Action Platform web, Live section (design mock)</title>
+<style>
+:root{--background:#0a0a0a;--sidebar:#111111;--surface:#141414;--surface-hover:#1a1a1a;--surface-selected:#1f1f1f;--border:#2a2a2a;--border-subtle:#1f1f1f;--text-primary:#f5f5f5;--text-secondary:#a3a3a3;--text-muted:#737373;--ok:#4ade80;--warn:#facc15;--bad:#f87171;--run:#60a5fa;--mono:"Geist Mono","SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--background);color:var(--text-primary);font-family:"Geist","Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:14px;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:not-allowed}
+button:focus-visible{outline:none;box-shadow:0 0 0 1px var(--text-primary)}
+.app{display:flex;min-height:100vh}
+.rail{flex:0 0 232px;background:var(--sidebar);border-right:1px solid var(--border);padding:14px 12px;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:4px}
+.org{flex:1;min-width:0;display:flex;align-items:center;gap:12px;border:0;background:transparent;border-radius:7px;padding:8px 10px;text-align:left}
+.org .box{width:32px;height:32px;border:1px solid var(--border);background:var(--background);border-radius:6px;display:flex;align-items:center;justify-content:center}
+.group-name{padding:0 12px 4px;font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.025em;color:var(--text-muted)}
+.nav{height:40px;width:100%;display:flex;align-items:center;gap:12px;border:0;border-radius:10px;padding:0 12px;background:transparent;color:var(--text-secondary);text-align:left}
+.nav:hover{background:var(--surface-hover);color:var(--text-primary)}
+.nav.on{background:var(--surface-selected);color:var(--text-primary)}
+.pill{min-width:20px;border-radius:999px;background:var(--text-primary);color:var(--background);padding:0 6px;font-family:var(--mono);font-size:11px;font-weight:600;line-height:20px;text-align:center}
+.panel-nav{flex:0 0 220px;border-right:1px solid var(--border);padding:20px 12px}
+.panel-nav h2{margin:0;padding:0 10px 4px;font-size:16px;font-weight:600}
+.panel-nav p{margin:0;padding:0 10px 14px;font-size:12px;color:var(--text-secondary);line-height:1.5}
+.sub{height:36px;width:100%;display:flex;align-items:center;border:0;border-radius:8px;padding:0 10px;background:transparent;color:var(--text-secondary);text-align:left;margin-bottom:2px}
+.sub:hover{background:var(--surface-hover);color:var(--text-primary)}
+.sub.on{background:var(--surface-selected);color:var(--text-primary);font-weight:500}
+main{flex:1;min-width:0;padding:32px;display:flex;flex-direction:column;gap:20px}
+.head{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:flex-start}
+h1{margin:0;font-size:26px;font-weight:600;line-height:32px}
+.lead{margin:6px 0 0;font-size:15px;color:var(--text-secondary);max-width:640px;line-height:1.5}
+.badge{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);color:var(--text-secondary);border-radius:999px;padding:2px 8px;font-size:12px;font-weight:500}
+.badge.run{border-color:rgba(96,165,250,.3);background:rgba(96,165,250,.1);color:var(--run)}
+.badge.ok{border-color:rgba(74,222,128,.3);background:rgba(74,222,128,.1);color:var(--ok)}
+.badge.bad{border-color:rgba(248,113,113,.3);background:rgba(248,113,113,.1);color:var(--bad)}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:0 0 auto}
+.pulse{animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--border)}
+.tab{margin-bottom:-1px;height:44px;display:flex;align-items:center;gap:6px;border:0;border-bottom:2px solid transparent;background:transparent;padding:0 12px;color:var(--text-secondary)}
+.tab.on{border-bottom-color:var(--text-primary);color:var(--text-primary)}
+.tab small{font-family:var(--mono);font-size:11px;color:var(--text-muted)}
+.split{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.panel{overflow:hidden;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+.panel>header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;min-height:48px;border-bottom:1px solid var(--border);padding:8px 16px}
+.panel>header h2{margin:0;font-size:14px;font-weight:600}
+.panel>header p{margin:2px 0 0;font-size:13px;color:var(--text-secondary)}
+.body{padding:16px;display:flex;flex-direction:column;gap:14px}
+.th{display:flex;align-items:center;height:36px;padding:0 16px;border-bottom:1px solid var(--border-subtle);font-size:12px;font-weight:500;color:var(--text-secondary)}
+.row{width:100%;display:flex;align-items:center;border:0;border-bottom:1px solid var(--border-subtle);background:transparent;padding:10px 16px;text-align:left}
+.row:hover{background:rgba(26,26,26,.6)}
+.row.on{background:var(--surface-selected)}
+.grow{flex:1;min-width:0}
+.muted{color:var(--text-muted)}
+.sec{color:var(--text-secondary)}
+.btn{height:32px;padding:0 12px;border:1px solid var(--border);border-radius:6px;background:transparent;font-weight:500}
+.btn:disabled{opacity:.4}
+.stages{display:flex;flex-wrap:wrap;gap:8px}
+.stage{flex:1 1 80px;display:flex;flex-direction:column;gap:6px;font-size:12px}
+.stage i{display:block;height:4px;border-radius:2px;background:var(--border)}
+pre{margin:0;max-height:288px;overflow:auto;border:1px solid var(--border);border-radius:8px;background:var(--background);padding:12px;font-family:var(--mono);font-size:12px;line-height:20px;color:var(--text-secondary);white-space:pre-wrap}
+.cards{display:flex;flex-wrap:wrap;gap:16px}
+.card{flex:1 1 280px;max-width:380px;padding:16px;display:flex;flex-direction:column;gap:8px}
+.switch{position:relative;width:40px;height:24px;border-radius:999px;border:1px solid #3a3a3a;background:var(--surface-hover);padding:0}
+.switch span{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--text-muted)}
+.switch[aria-checked=true]{border-color:var(--text-primary);background:var(--text-primary)}
+.switch[aria-checked=true] span{left:19px;background:var(--background)}
+.seg{display:grid;height:42px;overflow:hidden;border:1px solid var(--border);border-radius:7px}
+.seg button{display:flex;flex-direction:column;align-items:center;justify-content:center;border:0;background:transparent;color:var(--text-secondary);line-height:1.2}
+.seg button[aria-checked=true]{background:var(--surface-selected);color:var(--text-primary)}
+.seg small{font-family:var(--mono);font-size:11px;color:var(--text-muted)}
+.seg button[aria-checked=true] small{color:var(--text-secondary)}
+.label{font-size:12px;color:var(--text-secondary)}
+.chip{display:inline-flex;border:1px solid var(--border);color:var(--text-secondary);border-radius:999px;padding:2px 8px;font-size:12px;font-weight:500}
+.prompt{font-size:13px;line-height:1.6;color:var(--text-secondary);border:1px solid var(--border-subtle);background:var(--background);border-radius:6px;padding:12px}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="rail">
+<div class="brand"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f5f5f5" stroke-width="1.75" stroke-linejoin="round" style="margin-left:6px"><path d="M12 3l9 16H3z"/></svg>
+<button class="org"><span class="box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f5f5f5" stroke-width="1.75"><path d="M5 21V4h9v17M14 9h5v12M9 8h1M9 12h1M9 16h1"/></svg></span><span><b style="font-weight:500">acme</b><br><span class="sec" style="font-size:12px">Owner</span></span></button></div>
+<nav aria-label="Main" id="mainnav" style="margin-top:14px;flex:1;display:flex;flex-direction:column;gap:12px"></nav>
+<div class="nav" style="margin-top:14px;cursor:default"><span class="sec">Collapse</span></div>
+<div style="display:flex;align-items:center;gap:10px;padding:6px 12px"><span style="width:28px;height:28px;border-radius:50%;background:var(--surface-selected);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:500">FC</span><span style="font-size:13px;font-weight:500">Fernando</span></div>
+</div>
+<aside class="panel-nav" aria-label="Live pages"><h2>Live</h2><p>Tasks and routines running on your team's machines</p><div id="subnav"></div></aside>
+<main>
+<header class="head"><div><div style="display:flex;align-items:center;gap:12px"><h1 id="title"></h1><span id="livebadge" class="badge ok"><span class="dot pulse" style="width:6px;height:6px;background:var(--ok)"></span>Live</span></div><p class="lead" id="lead"></p></div><span class="badge" style="border-radius:6px;padding:6px 10px;font-size:13px">acme / storefront</span></header>
+<div id="screen"></div>
+</main>
+</div>
+<script>
+const stageNames=['Decide','Implement','Issue','Pull request','Review'];
+const L=(t,x,c)=>({line:t+'  '+x,color:c});
+const tasks=[
+{id:'t1',title:'Fix flaky checkout test',status:'running',stage:1,source:'Routine Nightly audit',machine:"Fernando's MacBook",elapsed:'4m 12s',links:'Issue #481.',logs:[L('19:48:29','decided: fix test, not product code'),L('19:48:31','$ gh issue create','#f5f5f5'),L('19:48:32','issue #481 opened','#4ade80'),L('19:49:10','edit tests/checkout.spec.ts'),L('19:50:58','2 failed, 14 passed','#f87171'),L('19:52:12','commit: fix rounding in cart total')]},
+{id:'t2',title:'Update lockfile advisories',status:'running',stage:3,source:'Routine Dependency check',machine:'build-linux-01',elapsed:'1m 05s',links:'Issue #482.',logs:[L('19:51:02','decided: bump 3 packages'),L('19:51:30','issue #482 opened','#4ade80'),L('19:52:01','$ pnpm install','#f5f5f5'),L('19:52:40','opening pull request')]},
+{id:'t3',title:'Add retry to webhook sender',status:'running',stage:0,source:'Manual task',machine:"Fernando's MacBook",elapsed:'22s',links:'No issue yet.',logs:[L('19:52:30','reading src/webhooks/sender.ts'),L('19:52:44','comparing retry options')]},
+{id:'t4',title:'Remove dead feature flag',status:'done',stage:5,source:'Routine Nightly audit',machine:"Fernando's MacBook",elapsed:'06:12',links:'Issue #478, PR #479.',logs:[L('06:08:11','decided: remove flag new_cart'),L('06:09:02','issue #478 opened','#4ade80'),L('06:11:40','PR #479 opened','#4ade80'),L('06:12:05','review passed, done','#4ade80')]},
+{id:'t5',title:'Migrate date helpers',status:'failed',stage:1,source:'Routine Weekly docs pass',machine:"Mateus's Windows PC",elapsed:'Sun',links:'Issue #470.',logs:[L('Sun 09:03','decided: replace moment with date-fns'),L('Sun 09:14','tests failed after 3 attempts','#f87171'),L('Sun 09:14','stopped, needs a human','#f87171')]}];
+const routines=[
+{id:'r1',name:'Nightly audit',state:'Running',tone:'run',where:"Fernando's MacBook",schedule:'Every day 02:00',prompt:'Audit the storefront for flaky tests and dead code. Decide what is worth fixing, open an issue for each, and fix the small ones in a pull request.',skills:['test-hygiene','dead-code','git-flow'],autonomy:'Full',apps:'storefront, api',next:'Tomorrow 02:00',runs:[['Today 02:00','3 tasks, 1 PR opened'],['Yesterday 02:00','2 tasks, 2 PRs opened'],['Sun 02:00','Skipped, previous run active']]},
+{id:'r2',name:'Dependency check',state:'Running',tone:'run',where:'build-linux-01',schedule:'Every Mon 08:00',prompt:'Look for vulnerable or outdated dependencies and update the safe ones with a pull request.',skills:['security-audit'],autonomy:'Safe',apps:'storefront',next:'Mon 08:00',runs:[['Mon 08:00','1 task, PR #482 open'],['Last Mon 08:00','No changes needed']]},
+{id:'r3',name:'Weekly docs pass',state:'Idle',tone:'ok',where:"Mateus's Windows PC",schedule:'Every Sun 09:00',prompt:'Compare docs with the code and fix drift.',skills:['docs-writer'],autonomy:'Full',apps:'docs',next:'Sun 09:00',runs:[['Sun 09:00','1 task failed']]},
+{id:'r4',name:'Release notes',state:'Paused',tone:'',where:"Fernando's MacBook",schedule:'Every Fri 16:00',prompt:'Draft release notes from merged pull requests.',skills:['release-notes'],autonomy:'Ask',apps:'storefront',next:'Paused',runs:[['Fri 16:00','1 task, notes drafted']]}];
+const machines=[
+{name:"Fernando's MacBook",dot:'#4ade80',status:'Online',os:'macOS 15',version:'1.150.0',activity:'2 tasks running, 2 routines active'},
+{name:'build-linux-01',dot:'#4ade80',status:'Online',os:'Ubuntu 24.04',version:'1.150.0',activity:'1 task running, 1 routine active'},
+{name:"Mateus's Windows PC",dot:'#737373',status:'Offline, seen 2h ago',os:'Windows 11',version:'1.149.0',activity:'Routines wait until Studio opens'}];
+const share={storefront:{on:true,vis:'team',detail:'logs'},api:{on:true,vis:'project',detail:'logs'},docs:{on:false,vis:'me',detail:'status'}};
+const levels=[['me','Only me','owner of the run'],['team','My team','owning team'],['project','Project','assigned members'],['org','Organization','all members']];
+const details=[['status','Status only','no log lines'],['logs','Full logs','redacted, truncated']];
+const who={me:'only the person running it',team:'members of the team that owns the project',project:'everyone assigned to the project',org:'every member of the organization'};
+const heads={tasks:['Tasks',true,"Tasks created by routines and by hand, as they run on your team's machines."],routines:['Routines',false,'Scheduled autonomous tasks. Created and edited in Action Studio.'],machines:['Machines',false,'Computers running Action Studio with Live on. Routines only run while their machine is online.'],visibility:['Visibility',false,'Choose, per project, who sees activity on the web and how much. Prompts and skill bodies are never sent.']};
+let s={screen:'tasks',taskId:'t1',routineId:'r1',filter:'all'};
+const D={dash:'M3 3h7v9H3z M14 3h7v5h-7z M14 12h7v9h-7z M3 16h7v5H3z',folder:'M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z',tpl:'M3 3h18v5H3z M3 12h8v9H3z M15 12h6v9h-6z',pkg:'M12 3l8 4.5v9L12 21l-8-4.5v-9z M12 12l8-4.5 M12 12v9 M12 12L4 7.5',live:'M22 12h-2.5a2 2 0 0 0-1.9 1.5l-2.4 8.4a.25.25 0 0 1-.5 0L9.2 2.2a.25.25 0 0 0-.5 0L6.4 10.5A2 2 0 0 1 4.5 12H2',appr:'M9 2h6v4H9z M7 4H5a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1h-2 M9 14l2 2 4-4',scale:'M12 3v18 M5 21h14 M3 8h18 M6 8l-3 8a3 3 0 0 0 6 0z M18 8l-3 8a3 3 0 0 0 6 0z',cal:'M3 5h18v16H3z M3 10h18 M8 3v4 M16 3v4',users:'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',plug:'M12 22v-5 M9 8V2 M15 8V2 M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z',cog:'M4 6h16 M4 12h16 M4 18h16 M9 4v4 M15 10v4 M8 16v4'};
+const groups=[['Workspace',[['Dashboard','dash'],['Projects','folder'],['Live','live',1],['Templates','tpl'],['Registry','pkg']]],['Governance',[['Approvals','appr',0,'2'],['Policies','scale'],['Calendar','cal']]],['Organization',[['Team','users'],['Connect','plug'],['Settings','cog']]]];
+const toneOf={running:'run',done:'ok',failed:'bad'},label={running:'Running',done:'Done',failed:'Failed'},dotc={running:'#60a5fa',done:'#4ade80',failed:'#f87171'};
+const $=id=>document.getElementById(id);
+function render(){
+const running=tasks.filter(t=>t.status==='running').length;
+$('mainnav').innerHTML=groups.map(g=>`<div role="group" aria-label="${g[0]}"><div class="group-name">${g[0]}</div>${g[1].map(n=>`<button class="nav ${n[2]?'on':''}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${D[n[1]]}"/></svg><span style="flex:1">${n[0]}</span>${n[2]?`<span class="pill">${running}</span>`:n[3]?`<span class="pill">${n[3]}</span>`:''}</button>`).join('')}</div>`).join('');
+$('subnav').innerHTML=[['tasks','Tasks'],['routines','Routines'],['machines','Machines'],['visibility','Visibility']].map(p=>`<button class="sub ${s.screen===p[0]?'on':''}" data-go="${p[0]}">${p[1]}</button>`).join('');
+const h=heads[s.screen];$('title').textContent=h[0];$('lead').textContent=h[2];$('livebadge').classList.toggle('hide',!h[1]);
+$('screen').innerHTML=({tasks:tasksView,routines:routinesView,machines:machinesView,visibility:visibilityView})[s.screen]();
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{s.screen=b.dataset.go;render()});
+document.querySelectorAll('[data-task]').forEach(b=>b.onclick=()=>{s.taskId=b.dataset.task;render()});
+document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{s.filter=b.dataset.filter;render()});
+document.querySelectorAll('[data-routine]').forEach(b=>b.onclick=()=>{s.routineId=b.dataset.routine;render()});
+document.querySelectorAll('[data-share]').forEach(b=>b.onclick=()=>{const [p,k,v]=b.dataset.share.split('|');if(k==='on')share[p].on=!share[p].on;else share[p][k]=v;render()});
+}
+function tasksView(){
+const c=k=>k==='all'?tasks.length:tasks.filter(t=>t.status===k).length;
+const vis=tasks.filter(t=>s.filter==='all'||t.status===s.filter);
+const cur=tasks.find(t=>t.id===s.taskId)||tasks[0];const sh=share.storefront;
+return `<nav class="tabs" role="tablist" aria-label="Task filter">${['all','running','done','failed'].map(k=>`<button class="tab ${s.filter===k?'on':''}" role="tab" aria-selected="${s.filter===k}" data-filter="${k}">${k[0].toUpperCase()+k.slice(1)}<small>${c(k)}</small></button>`).join('')}</nav>
+<div class="split"><section class="panel" style="flex:1 1 340px;min-width:0"><div class="th"><span class="grow">Task</span><span style="flex:0 0 96px">Stage</span><span style="flex:0 0 64px;text-align:right">Elapsed</span></div>
+${vis.map(t=>`<button class="row ${t.id===cur.id?'on':''}" data-task="${t.id}"><span class="grow" style="display:flex;flex-direction:column;gap:2px"><span style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:${dotc[t.status]}"></span><b style="font-weight:500">${t.title}</b></span><span class="muted" style="font-size:12px;padding-left:16px">${t.source}</span></span><span class="sec" style="flex:0 0 96px;font-size:13px">${t.status==='done'?'Finished':t.status==='failed'?'Failed':stageNames[t.stage]}</span><span class="sec" style="flex:0 0 64px;text-align:right;font-family:var(--mono);font-size:12px">${t.elapsed}</span></button>`).join('')}</section>
+<div style="flex:1.3 1 440px;min-width:0;display:flex;flex-direction:column;gap:16px"><section class="panel"><header><h2>${cur.title}</h2><span class="badge ${toneOf[cur.status]}">${label[cur.status]}</span></header><div class="body" style="gap:16px"><div class="sec" style="font-size:13px;line-height:1.5">${cur.source} on ${cur.machine}. ${cur.links}</div><div class="stages">${stageNames.map((n,i)=>`<div class="stage"><i style="background:${i<cur.stage?'#4ade80':i===cur.stage?(cur.status==='failed'?'#f87171':'#60a5fa'):'#2a2a2a'}"></i><span style="color:${i===cur.stage?'#f5f5f5':'#737373'}">${n}</span></div>`).join('')}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Open in Studio</button><button class="btn" disabled title="Needs Studio commands">Cancel task</button></div><div class="muted" style="font-size:12px">Visible to ${levels.find(l=>l[0]===sh.vis)[1]}. Detail: ${sh.detail==='logs'?'full logs':'status only'}.</div></div></section>
+<section aria-live="polite"><div class="label" style="display:flex;align-items:center;gap:8px;margin-bottom:6px">Run log${cur.status==='running'?'<span class="dot pulse" style="width:6px;height:6px;background:#60a5fa"></span>':''}</div><pre tabindex="0">${sh.detail==='logs'?cur.logs.map(l=>`<span style="display:block;color:${l.color||'#a3a3a3'}">${l.line}</span>`).join(''):'<span class="muted">This project shares status only. Log lines stay on the machine.</span>'}</pre></section></div></div>`;
+}
+function routinesView(){
+const cur=routines.find(r=>r.id===s.routineId)||routines[0];
+return `<div class="split"><section class="panel" style="flex:1 1 400px;min-width:0"><div class="th"><span class="grow">Routine</span><span style="flex:0 0 120px">Schedule</span><span style="flex:0 0 84px">State</span></div>
+${routines.map(r=>`<button class="row ${r.id===cur.id?'on':''}" data-routine="${r.id}"><span class="grow" style="display:flex;flex-direction:column;gap:2px"><b style="font-weight:500">${r.name}</b><span class="muted" style="font-size:12px">${r.where}</span></span><span class="sec" style="flex:0 0 120px;font-size:13px">${r.schedule}</span><span style="flex:0 0 84px"><span class="badge ${r.tone}">${r.state}</span></span></button>`).join('')}</section>
+<section class="panel" style="flex:1.2 1 400px;min-width:0"><header><h2>${cur.name}</h2><button class="btn" disabled title="Needs Studio commands">Run now</button></header><div class="body"><div class="prompt">${cur.prompt}</div><div style="display:flex;gap:6px;flex-wrap:wrap">${cur.skills.map(k=>`<span class="chip">${k}</span>`).join('')}</div><div class="sec" style="display:flex;gap:20px;flex-wrap:wrap;font-size:13px"><span>Autonomy: ${cur.autonomy}</span><span>Apps: ${cur.apps}</span><span>Next: ${cur.next}</span></div><div class="muted" style="font-size:12px">Edited in Action Studio. Read only here.</div><div class="label" style="font-weight:500">Recent runs</div>${cur.runs.map(u=>`<div style="display:flex;gap:12px;font-size:13px;border-top:1px solid var(--border-subtle);padding-top:8px"><span class="muted" style="flex:0 0 120px">${u[0]}</span><span>${u[1]}</span></div>`).join('')}</div></section></div>`;
+}
+function machinesView(){return `<div class="cards">${machines.map(m=>`<section class="panel card"><div style="display:flex;align-items:center;gap:8px"><span class="dot" style="background:${m.dot}"></span><b style="font-weight:500;flex:1">${m.name}</b><span class="sec" style="font-size:12px">${m.status}</span></div><div class="sec" style="font-size:13px">${m.os}</div><div class="muted" style="font-family:var(--mono);font-size:12px">Studio ${m.version}</div><div class="sec" style="font-size:13px">${m.activity}</div></section>`).join('')}</div>`}
+function visibilityView(){
+const seg=(p,k,defs,cur)=>`<div class="seg" role="radiogroup" style="grid-template-columns:repeat(${defs.length},minmax(0,1fr))">${defs.map(d=>`<button role="radio" aria-checked="${cur===d[0]}" data-share="${p}|${k}|${d[0]}"><span>${d[1]}</span><small>${d[2]}</small></button>`).join('')}</div>`;
+const roles=[['Owner, Admin','Everything, in every project that shares.'],['Maintainer','Everything, inside the chosen audience.'],['Deployer','Everything, inside the chosen audience.'],['Developer','Everything, inside the chosen audience.'],['Viewer','Status only. Never log lines, even with Full logs.']];
+return `<div style="display:flex;flex-direction:column;gap:16px;max-width:860px">${[['storefront','acme/storefront'],['api','acme/api'],['docs','acme/docs']].map(([k,n])=>{const c=share[k];return `<section class="panel"><header><div><h2>${n}</h2><p>${c.on?'Sharing activity on the web':'Off. Activity stays on the machine'}</p></div><button class="switch" role="switch" aria-checked="${c.on}" aria-label="Share ${n} on the web" data-share="${k}|on|"><span></span></button></header><div class="body" style="opacity:${c.on?1:.4}"><div class="label">Visible to</div>${seg(k,'vis',levels,c.vis)}<div class="label" style="margin-top:4px">Detail</div>${seg(k,'detail',details,c.detail)}<p class="sec" style="margin:4px 0 0;font-size:13px;line-height:1.5">${c.on?`Seen by ${who[c.vis]}, plus organization owners and admins. They get ${c.detail==='logs'?'status and log lines.':'status only.'}`:'Nobody sees this project on the web.'}</p></div></section>`}).join('')}
+<section class="panel"><header><div><h2>What each role sees</h2><p>Within the audience you choose above. Roles come from Team settings.</p></div></header>${roles.map(r=>`<div style="display:flex;gap:16px;padding:10px 16px;border-bottom:1px solid var(--border-subtle)"><b style="flex:0 0 130px;font-weight:500">${r[0]}</b><span class="sec" style="font-size:13px">${r[1]}</span></div>`).join('')}</section></div>`;
+}
+const q=new URLSearchParams(location.search);if(q.get('screen'))s.screen=q.get('screen');if(q.get('task'))s.taskId=q.get('task');
+render();
+</script>
+</body>
+</html>
