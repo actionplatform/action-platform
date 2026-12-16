@@ -2,7 +2,7 @@
 
 [[package]]
 name = "action-platform"
-version = "0.88.0"
+version = "0.98.1"
 description = "Your platform team, as a CLI."
 optional = false
 python-versions = ">=3.10.0"
@@ -4963,4 +4963,4 @@ plugins = ["apx-aws", "apx-dokploy", "apx-jenkins", "apx-sentry"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "e7f19e217b331f8a478ff699a17cfc54c083800e1c1607cb8a8f4e14f5472c20"
+content-hash = "0f37423cfc01f8ea229cd40d00db19669475dd64d2986b4d8d0b91ba1f79f8bd"
