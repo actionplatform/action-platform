@@ -1,43 +1,12 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { FakeSource } from "./fake-source";
 import { snapshot, task } from "./fixtures";
-import { backoff, HIDDEN_MS, POLL_MS, streamUrl, useLiveStream, type SourceLike } from "./use-live-stream";
-
-class FakeSource implements SourceLike {
-  static all: FakeSource[] = [];
-  closed = false;
-  onopen: SourceLike["onopen"] = null;
-  onerror: SourceLike["onerror"] = null;
-  listeners: Record<string, ((event: MessageEvent<string>) => void)[]> = {};
-
-  constructor(public url: string) {
-    FakeSource.all.push(this);
-  }
-
-  addEventListener(type: string, listener: (event: MessageEvent<string>) => void) {
-    (this.listeners[type] ??= []).push(listener);
-  }
-
-  close() {
-    this.closed = true;
-  }
-
-  open() {
-    this.onopen?.(new Event("open"));
-  }
-
-  fail() {
-    this.onerror?.(new Event("error"));
-  }
-
-  emit(name: string, data: unknown, id = "") {
-    for (const l of this.listeners[name] ?? []) l({ data: JSON.stringify(data), lastEventId: id } as MessageEvent<string>);
-  }
-}
+import { backoff, HIDDEN_MS, POLL_MS, streamUrl, useLiveStream } from "./use-live-stream";
 
 const api = { snapshot: vi.fn(), task: vi.fn() };
 const factory = (url: string) => new FakeSource(url);
-const last = () => FakeSource.all[FakeSource.all.length - 1];
+const last = () => FakeSource.last;
 
 function mount(projectId: string | null = null) {
   return renderHook(() => useLiveStream({ initial: snapshot(), projectId, api, eventSource: factory, random: () => 0 }));
