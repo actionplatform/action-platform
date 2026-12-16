@@ -41,7 +41,7 @@ The CLI reports only when the SDK is installed and `AP_SENTRY_DSN` is exported �
 
 ## Releases
 
-On each stable `api/vX.Y.Z` and `web/vX.Y.Z` tag the `Package Docker` workflow registers the Sentry release `api@X.Y.Z` or `web@X.Y.Z` in the `action-platform` organization, with its commits (`set_commits: auto`) and the `production` environment. The worker image reports as `api` and shares the `action-platform-api` project; web goes to `action-platform-web`, and its source maps are uploaded by the Sentry Next plugin during the image build. The release name comes from each component's `LAST_VERSION`, the same value the SDKs report.
+When the platform deploys a stable `api/vX.Y.Z` or `web/vX.Y.Z` release through its docker target, the `Package Docker` workflow it dispatches registers the Sentry release `api@X.Y.Z` or `web@X.Y.Z` in the `action-platform` organization, with its commits (`set_commits: auto`) and the `production` environment. The worker image reports as `api` and shares the `action-platform-api` project; web goes to `action-platform-web`, and its source maps are uploaded by the Sentry Next plugin during the image build. The release name comes from each component's `LAST_VERSION`, the same value the SDKs report.
 
 Add the repository Actions secret `SENTRY_AUTH_TOKEN` (an organization auth token or internal integration with the scopes `project:releases` and `org:read`); without it the steps are skipped and the workflow stays green. Link the GitHub repository under Sentry → Settings → Integrations so commits resolve, then add these code mappings:
 

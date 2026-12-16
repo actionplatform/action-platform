@@ -57,7 +57,7 @@ A service created from a template older than these names keeps its data (the `pg
 
 `deploy/dokploy/` is a Dokploy template: `template.toml` declares the domain and generates `POSTGRES_PASSWORD` / `BETTER_AUTH_SECRET` / `AP_API_TOKEN`, and pins the images in `AP_IMAGE_API` / `AP_IMAGE_WORKER` / `AP_IMAGE_WEB`, and lists the optional `AP_SMTP_*`, `AP_GOOGLE_*` and `AP_SENTRY_DSN_*` empty under *Environment*; `template.b64` is the two files packed for import.
 
-Every stable `api/v…` and `web/v…` [release](https://github.com/actionplatform/action-platform/releases) carries the files to import, built by the image workflow once the images are pushed: `dokploy-template.b64`, `docker-compose.yml`, `docker-compose.dokploy.yml` and `env.example`, taken from the `api/vX.Y.Z` tag and pinned to that release and the newest stable release of the other component. Use the ones of the newest release that has them; release candidates get none. The `template.b64` on `master` is the source they are built from and can name other versions.
+Every stable `api/v…` and `web/v…` [release](https://github.com/actionplatform/action-platform/releases) carries the files to import, built by the image workflow once the platform deployment of the release (its `api-images` or `web-images` docker target) pushed the images: `dokploy-template.b64`, `docker-compose.yml`, `docker-compose.dokploy.yml` and `env.example`, taken from the `api/vX.Y.Z` tag and pinned to that release and the newest stable release of the other component. Use the ones of the newest release that has them; release candidates get none. The `template.b64` on `master` is the source they are built from and can name other versions.
 
 1. Project → **Create Service → Compose**, any name, *Create*.
 2. In the service: **Advanced → Import Template** (or *Raw* → *Import*), paste the contents of the release's `dokploy-template.b64` (or of [`deploy/dokploy/template.b64`](../deploy/dokploy/template.b64) to run what `master` names), import. Compose, environment and the `ap-web` domain are filled in; the host is `<app>-<random>.<server ip>.traefik.me` until you change it.
@@ -76,6 +76,12 @@ Regenerate `template.b64` after editing the compose or the toml: `sh deploy/dokp
 5. Print the setup token in the `ap-api` container's terminal (`action-platform-api setup token`) for the wizard's first account ([first run](#first-run)).
 
 ### Upgrades
+
+A tag push builds nothing. An upgrade runs in this order:
+
+1. **Release**: cut `api/vX.Y.Z` and `web/vX.Y.Z` on the platform.
+2. **Platform deployment**: deploy each release to `prod` through its docker target (`api-images`, `web-images` in `platform.toml`). The platform dispatches `docker-publish-images.yml` on the release tag with `version` and `registry`; the workflow pushes the images and attaches the compose files to the release.
+3. **Dokploy**: run `deploy/dokploy/deploy.py` with the same versions.
 
 The compose a service runs has to come from the same `api/vX.Y.Z` tag as its images: a compose from a newer tag can pass the worker an option its image refuses, and the worker never starts. `deploy/dokploy/deploy.py` moves both in one `compose.update`, then deploys and waits for the deployment to finish:
 
@@ -97,7 +103,7 @@ The tag is deployable only once its release has the `docker-compose.dokploy.yml`
 
 The `api` and `worker` images bundle `apx-aws`, `apx-dokploy`, `apx-jenkins` and `apx-sentry`; they are the `plugins` extra of `apps/api`, found at start through the `action_platform.plugins` entry points. An image without them starts and serves the same API: its Plugins page lists none of them, and a CI server, Dokploy or Sentry connection has no plugin to answer it.
 
-Each stable and release-candidate tag also publishes `action-platform-api:X.Y.Z-core` and `action-platform-worker:X.Y.Z-core`, built without any plugin; `latest` never points at them. Pin them with `AP_IMAGE_API` and `AP_IMAGE_WORKER` (`python3 deploy/dokploy/deploy.py ... --api X.Y.Z-core` does both and keeps the compose of the `api/vX.Y.Z` release).
+Each platform deployment of a stable or release-candidate `api/v…` release also publishes `action-platform-api:X.Y.Z-core` and `action-platform-worker:X.Y.Z-core`, built without any plugin; `latest` never points at them. Pin them with `AP_IMAGE_API` and `AP_IMAGE_WORKER` (`python3 deploy/dokploy/deploy.py ... --api X.Y.Z-core` does both and keeps the compose of the `api/vX.Y.Z` release).
 
 To build one yourself, pass the `PLUGINS` build argument: `docker build -f deploy/Dockerfile.api --target api --build-arg PLUGINS=none .` installs none, `all` (the default) installs all five, and a list such as `PLUGINS="apx-dokploy apx-sentry"` installs only those (their other libraries stay in the image).
 
