@@ -20,6 +20,7 @@ from app.schemas import SourceSpec
 from app.services.templates import TemplateRepos
 from app.services.workspace import Workspaces
 from app.services.workspace.facts import AppFacts
+from app.services.workspace.links import check_links
 
 ConfigGuard = Callable[[dict, dict], None]
 
@@ -47,6 +48,7 @@ class ConfigurationService:
         except tomllib.TOMLDecodeError as e:
             raise Invalid(f"invalid TOML: {e}") from e
 
+        check_links(data)
         self.configs.set(id, data)
 
         return self.manifest(id)

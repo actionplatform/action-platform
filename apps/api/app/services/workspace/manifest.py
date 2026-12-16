@@ -8,6 +8,7 @@ import tomllib
 from action_platform.core.files import CONFIG_FILE, LAST_VERSION_FILE
 from action_platform.core.flow.local.repository import Repository
 from app.core.errors import Invalid
+from app.services.workspace.links import links_of
 
 
 def describe(data: dict, last_version: Callable[[str], str | None]) -> dict:
@@ -18,6 +19,7 @@ def describe(data: dict, last_version: Callable[[str], str | None]) -> dict:
         "deploy": data.get("deploy", {}),
         "release": data.get("release", {}),
         "services": data.get("services", {}),
+        "links": links_of(data),
         "last_version": last_version(""),
         "components": [
             {
