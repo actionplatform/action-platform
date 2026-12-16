@@ -10,6 +10,7 @@ from action_platform.cli.setup import app
 PANELS = {
     "Session": ["login", "logout", "whoami"],
     "Project": ["init", "install", "cloud", "services", "apps"],
+    "Live": ["live"],
     "Git-flow": ["branches", "pull-requests", "gitflow"],
     "Release & deploy": ["releases"],
     "Observe": [
