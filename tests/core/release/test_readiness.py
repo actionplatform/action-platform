@@ -231,6 +231,21 @@ class ObservedReadinessTest(TempCase):
         self.assertEqual(checks["destination.version"].target, "index")
         self.assertFalse(any(c.blocking for c in checks.values()))
 
+    def test_a_target_without_stages_warns_without_blocking(self):
+        checks = self.check([{"name": "a", "kind": "pypi", "run_by": "manual"}])
+
+        self.assertFalse(checks["deploy.stages"].ok)
+        self.assertEqual(checks["deploy.stages"].severity, "warning")
+        self.assertEqual(checks["deploy.stages"].target, "a")
+        self.assertFalse(checks["deploy.stages"].blocking)
+
+    def test_a_target_with_stages_adds_no_warning(self):
+        checks = self.check(
+            [{"name": "a", "kind": "pypi", "run_by": "manual", "stages": ["dev"]}]
+        )
+
+        self.assertNotIn("deploy.stages", checks)
+
     def test_an_observed_target_never_blocks(self):
         with mock.patch.object(
             DeployPypi, "_exists", side_effect=ProviderError("down")
