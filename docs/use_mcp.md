@@ -274,6 +274,7 @@ Resource tools by server. `tests/mcp/test_catalog.py` checks that every `<resour
 | `templates` | `templates_list` |  | `templates_prompt` |
 | `feedback` |  |  | `feedback_send` |
 | `hub` |  |  | `hub_search`, `hub_publish`, `hub_install` |
+| `live` |  |  | `live_status` |
 | `services` | `services_add` |  |  |
 | `secrets` |  |  | `services_secrets_list`, `services_secrets_get`, `services_secrets_create`, `services_secrets_update`, `services_secrets_retry`, `services_secrets_delete`, `services_secrets_log`, `secrets_connections`, `services_secrets_tokens_list`, `services_secrets_tokens_delete`, `secrets_policy_get`, `secrets_policy_update` |
 | `logs` |  |  | `logs_query`, `logs_tail` |
@@ -296,6 +297,10 @@ The local server (`action-platform mcp`) has its own `feedback_send`, with the s
 ### Agent sessions
 
 `agent_sessions_create` (`app`, `provider`, `title`, `model`, `issue`, `branch`) registers the agent's own run on an app as the token's person and answers its id; `agent_sessions_update` moves it between `running` and `waiting` or changes its title, issue or branch; `agent_sessions_close` (`status` done, cancelled or failed, `summary`) ends it. `agent_sessions_list` (`status`, `actor`) and `agent_sessions_get` read them; read the open ones before starting work so two agents do not take the same issue. `branches_start`, `branches_commit`, `branches_push`, `branches_issue`, `pull_requests_open` and `pull_requests_merge` take `session_id`: the call joins that session's timeline, which `agent_sessions_events` reads; `agent_sessions_record` (`kind` ci_run, test_result or note) adds what the agent saw itself. `events_poll` (`after`, `wait` at most 10 seconds, `kind` default `session`, empty for every kind) reads the organization's event stream once and answers the events with `last_id`, the `after` of the next call; a tool cannot hold the stream open, `action-platform events follow` does. See [Agent sessions](concept_agent_sessions.md).
+
+### Live
+
+`live_status` (`organization`) answers whether the token may publish to Live (`can_publish`, which needs scope `write`) and the projects it reaches with `enabled`, whether each shares its tasks and routines. It only reads: publishing is `action-platform live push`, which Action Studio runs, and is not an agent tool. See [CLI](use_cli.md#live).
 
 ### Pruning branches
 
