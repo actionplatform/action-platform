@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.90.0 — 2026-12-16
+
+### Features
+- **web:** Live section with Tasks, Routines, Machines and Visibility (#2275)
+- **api:** live module, tasks and routines from Action Studio in real time (#2273)
+
 ## v0.89.0 — 2026-12-16
 
 ### Features
