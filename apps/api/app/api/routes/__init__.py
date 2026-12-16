@@ -72,6 +72,7 @@ from app.modules.context.api import entries_routes as context_routes
 from app.modules.events.api import stream_routes as event_stream_routes
 from app.modules.governance.api import approvals_routes, freezes_routes
 from app.modules.hub.api import items_routes as hub_routes
+from app.modules.live.api import live_routes, settings_routes as live_settings_routes
 from app.modules.services.api import (
     app_services_routes,
     runtime_tokens_routes,
@@ -123,6 +124,8 @@ routers = [
     context_routes,
     agent_sessions_routes,
     event_stream_routes,
+    live_routes,
+    live_settings_routes,
     organization_import,
     apps,
     releases,
