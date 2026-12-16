@@ -17,6 +17,7 @@ flowchart LR
     mcp --> access["access<br/>6 tools"]
     mcp --> security["security<br/>9 tools"]
     mcp --> hub["hub<br/>3 tools"]
+    mcp --> live["live<br/>1 tools"]
     mcp --> secrets["secrets<br/>12 tools"]
     mcp --> observe["observe<br/>6 tools"]
 ```
@@ -334,6 +335,14 @@ Skills, plugins and assets the organization publishes: search, publish and insta
 | `hub_install` | Install a hub item on the machine this server runs on: a skill into its target's folder, a plugin through pip, an asset into `path` (needs hub.read). The def... | yes | `hub.read` |
 | `hub_publish` | Lint a package with the rules the platform applies on upload and publish it as a new version of its hub item, creating the item the first time (needs hub.pub... | yes | `hub.publish` |
 | `hub_search` | The hub items the caller reaches, each with its newest version, quality score and the targets it declares. Needs hub.read; items outside the caller's project... | no | `hub.read` |
+
+### live
+
+Whether the account may publish Action Studio's tasks and routines to Live, and which projects share.
+
+| Tool | Summary | Writes | Needs |
+|---|---|---|---|
+| `live_status` | Whether the token may publish to Live (`can_publish`, which needs scope write) and the projects it reaches with `enabled`: whether each project shares its ta... | no |  |
 
 ### secrets
 
