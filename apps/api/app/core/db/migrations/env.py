@@ -10,6 +10,7 @@ MODELS = (
     "context.models",
     "agents.models",
     "hub.models",
+    "live.models",
     "services.models",
     "services.models.secrets",
 )
