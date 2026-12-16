@@ -29,13 +29,13 @@ log = logging.getLogger(__name__)
 class AppInventory(AppsBase):
     def list(self, only: set[str] | None = None) -> list[dict]:
         """Every app — or the ones in `only` — with what the platform knows about it: the snapshot taken after the last change. Listing clones nothing."""
-        snapshots = SnapshotStore(self.registry.store.database)
+        entries = [e for e in self.registry.list() if only is None or e.id in only]
+        snapshots = SnapshotStore(self.registry.store.database).get_many(
+            e.id for e in entries
+        )
         rows = []
 
-        for entry in self.registry.list():
-            if only is not None and entry.id not in only:
-                continue
-
+        for entry in entries:
             row = asdict(entry)
             row["exists"] = bool(entry.url)
             row["branch"] = entry.checked_out
