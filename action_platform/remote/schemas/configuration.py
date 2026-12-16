@@ -11,6 +11,9 @@ from action_platform.remote.schemas.base import Open
 
 class ManifestText(BaseModel):
     content: str
+    mirrored: bool | None = None
+    file: str | None = None
+    omitted: list[str] = []
 
 
 class ConfigurationChanged(Open):

@@ -195,7 +195,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(mcp, operation("apps", "get"), annotations=READ_ONLY)
     def app_info(id: AppId) -> schemas.AppDetail:
-        """platform.toml, current branch, latest tag and whether the clone is clean."""
+        """platform.toml as the platform keeps it, current branch, latest tag and whether the clone is clean; `omitted` names the tables of the repository's file this leaves out or holds differently (apps_manifest returns the file as it is)."""
         return remote.app(id)
 
     @tool(

@@ -51,6 +51,7 @@ class AppDetail(Open):
     branch: str | None = None
     latest_tag: str | None = None
     clean: bool | None = None
+    omitted: list[str] = Field(default_factory=list)
 
 
 class MovedProject(Open):

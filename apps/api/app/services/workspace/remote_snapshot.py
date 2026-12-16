@@ -22,7 +22,7 @@ from app.repositories.workspace.registry import Registry
 from app.repositories.workspace.snapshots import SnapshotStore
 from app.schemas import SourceCredentials
 from app.services.workspace.develop_sync import behind_on_host
-from app.services.workspace.facts import same_toml
+from app.services.workspace.facts import manifest_view, omitted
 from app.services.workspace.host import host_reader, host_refs
 from app.services.workspace.manifest import describe
 
@@ -91,6 +91,7 @@ class RemoteSnapshot:
             branch=branch,
             latest_tag=tags[0].name if tags else None,
             clean=not drafts,
+            omitted=omitted(toml, config),
         )
         report = audit(
             self.reader,
@@ -112,10 +113,7 @@ class RemoteSnapshot:
             "branches": [branch_row(name, sha) for name, sha in refs.branches.items()],
             "tags": [t.name for t in tags],
             "releases": [_release(t, i == 0) for i, t in enumerate(tags)],
-            "manifest": {
-                "content": content,
-                "mirrored": toml is not None and same_toml(toml, content),
-            },
+            "manifest": manifest_view(content, toml),
             "refs_digest": refs.digest,
         }
         self.store.set(id, data)

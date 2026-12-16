@@ -20,7 +20,7 @@ def register(mcp: Any, remote: Remote) -> None:
         annotations=READ_ONLY,
     )
     def read_manifest(id: AppId) -> schemas.ManifestText:
-        """The app's platform.toml as text, as it is in the platform's clone: read it before apps_configure replaces it."""
+        """The app's platform.toml as the platform renders it (`content`), the repository's file as it is (`file`), and `omitted`: the tables of the file the rendering leaves out or holds differently, such as [[scopes]], which the platform keeps as its own scopes. Read it before apps_configure replaces it."""
         return remote.manifest(id)
 
     @tool(
