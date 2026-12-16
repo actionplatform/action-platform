@@ -61,5 +61,5 @@ def disconnect(
     if kind not in services:
         raise HTTPException(404, "unknown service")
 
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     writes.remove_connection(org.id, kind)

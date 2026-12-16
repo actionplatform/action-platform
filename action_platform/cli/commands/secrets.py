@@ -24,7 +24,7 @@ policy = typer.Typer(
 
 
 def connections() -> None:
-    """The organization's secret connections and the backends installed plugins provide (needs org.manage)."""
+    """The organization's secret connections and the backends installed plugins provide (needs connect.manage)."""
     found = Remote.from_credentials().secret_connections()
 
     for row in found.items:
@@ -47,7 +47,7 @@ def policy_main(ctx: typer.Context) -> None:
 
 
 def policy_get() -> None:
-    """The organization's maximum runtime token lifetime (needs org.manage)."""
+    """The organization's maximum runtime token lifetime (needs settings.manage)."""
     _print_policy(Remote.from_credentials().secret_policy().runtime_token_max_days)
 
 
@@ -64,7 +64,7 @@ def policy_update(
     yes: bool = YES,
     dry_run: bool = DRY_RUN,
 ) -> None:
-    """Cap the lifetime of the organization's runtime tokens, or lift it with --unlimited (needs org.manage). A dry run unless --yes."""
+    """Cap the lifetime of the organization's runtime tokens, or lift it with --unlimited (needs settings.manage). A dry run unless --yes."""
     if (days is None) == (not unlimited):
         raise typer.BadParameter("give a number of days or --unlimited")
 

@@ -35,7 +35,7 @@ def update(
     yes: bool = YES,
     dry_run: bool = DRY_RUN,
 ) -> None:
-    """Set plain options of a plugin (needs org.manage). A secret option such as registry_password is refused: enter it on the web. A dry run unless --yes."""
+    """Set plain options of a plugin (needs connect.manage). A secret option such as registry_password is refused: enter it on the web. A dry run unless --yes."""
     chosen = _parsed(values)
 
     if not confirmed(yes, dry_run):

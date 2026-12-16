@@ -59,7 +59,15 @@ class RoleInfo(BaseModel):
 
 class PermissionInfo(BaseModel):
     id: str
+    domain: str
+    title: str
     description: str
+    risk: str
+
+
+class DomainInfo(BaseModel):
+    id: str
+    label: str
 
 
 class ScopeInfo(BaseModel):
@@ -72,6 +80,7 @@ class ScopeInfo(BaseModel):
 class AccessCatalog(BaseModel):
     roles: list[RoleInfo]
     team_roles: list[RoleInfo] = []
+    domains: list[DomainInfo] = []
     permissions: list[PermissionInfo]
     scopes: list[ScopeInfo]
     default_scopes: list[str]

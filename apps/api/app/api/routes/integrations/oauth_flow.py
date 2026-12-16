@@ -36,7 +36,7 @@ def oauth_start(
     if provider not in providers and provider not in services:
         raise HTTPException(404, "unknown provider")
 
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     app = writes.oauth_app(org.id, provider)
     label = (
         services.get(provider).label
@@ -97,7 +97,7 @@ def oauth_callback(
     if org is None:
         raise HTTPException(403, "no organization")
 
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     origin = public_origin(request, body.origin)
 
     if body.error:
@@ -134,6 +134,6 @@ def disconnect_oauth_host(
     caller: CallerDep,
     writes: IntegrationsDep,
 ) -> None:
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     writes.remove_oauth_host(org.id, provider, login)
     TemplateRepos.forget(org.id)

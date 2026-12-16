@@ -47,7 +47,7 @@ def add_ci_host(
     caller: CallerDep,
     writes: IntegrationsDep,
 ) -> schemas.CiHostRow:
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
 
     return ci_host_row(
         writes.add_ci_host(
@@ -68,7 +68,7 @@ def remove_ci_host(
     caller: CallerDep,
     writes: IntegrationsDep,
 ) -> None:
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     writes.remove_ci_host(org.id, host_id)
 
 
@@ -79,7 +79,7 @@ def test_ci_host(
     caller: CallerDep,
     writes: IntegrationsDep,
 ) -> dict:
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     creds = writes.ci_credentials_for(org.id, host_id)
 
     if creds is None:

@@ -1,4 +1,4 @@
-"""Testing a CI server and probing a code host use the organization's stored credentials: only `org.manage` with an admin-scope token may."""
+"""Testing a CI server and probing a code host use the organization's stored credentials: only `connect.manage` (an owner) tests a CI server and `org.manage` probes a code host, with an admin-scope token."""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ ROLES = {
     "viewer": 403,
     "teamless": 403,
 }
+CONNECTORS = {**ROLES, "admin": 403}
 
 
 @unittest.skipUnless(TestClient, "fastapi is not installed")
@@ -99,8 +100,8 @@ class CredentialProbesTest(GateCase):
 
         return res.status_code, len(self.probed) - before
 
-    def test_only_owners_and_admins_test_a_ci_server(self):
-        for role, status in ROLES.items():
+    def test_only_owners_test_a_ci_server(self):
+        for role, status in CONNECTORS.items():
             with self.subTest(role=role):
                 self.seat(role)
                 self.assertEqual(self.ci_check(), (status, 1 if status == 200 else 0))

@@ -56,7 +56,7 @@ def check(
     plugin: str, org: OrgDep, caller: CallerDep, checks: ConnectionChecksDep
 ) -> ConnectionResult:
     """Asks the plugin's service with this organization's options and identity, within a short timeout, and keeps the answer; the connection's secrets are masked in it."""
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     result = checks.run(org, plugin)
 
     return ConnectionResult(**masked(result, checks.secrets(org.id, plugin)))

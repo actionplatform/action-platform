@@ -64,7 +64,7 @@ def default(
         help="Organization id or slug, for a token that spans every one",
     ),
 ) -> None:
-    """The organization's default for git-flow enforcement; with --enforce or --no-enforce it sets it (needs org.manage)."""
+    """The organization's default for git-flow enforcement; with --enforce or --no-enforce it sets it (needs settings.manage)."""
     remote = Remote.from_credentials()
 
     if enforce is None:

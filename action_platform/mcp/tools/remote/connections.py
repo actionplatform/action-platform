@@ -24,7 +24,7 @@ def register(mcp: Any, remote: Remote) -> None:
     def test_connection(
         plugin: PluginSlug, organization: OrgId = None
     ) -> schemas.ConnectionResult:
-        """Internal: the platform resolves connections itself; prefer the resource tools (deployments_*, pipelines_*). Run a plugin connection's check now, as Test on its Connect card does (needs org.manage): the platform asks the plugin's service with the organization's options and identity and keeps the answer. `status` is connected, unauthorized, error or not_configured; `detail` is what the service answered and `facts` what the check reported (for AWS the role, the token subject and prefix tag; for Dokploy the URL). Secrets are never in it."""
+        """Internal: the platform resolves connections itself; prefer the resource tools (deployments_*, pipelines_*). Run a plugin connection's check now, as Test on its Connect card does (needs connect.manage): the platform asks the plugin's service with the organization's options and identity and keeps the answer. `status` is connected, unauthorized, error or not_configured; `detail` is what the service answered and `facts` what the check reported (for AWS the role, the token subject and prefix tag; for Dokploy the URL). Secrets are never in it."""
         return remote.test_connection(plugin, organization)
 
     @tool(mcp, annotations=READ_ONLY)

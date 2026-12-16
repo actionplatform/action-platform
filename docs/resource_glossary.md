@@ -7,7 +7,7 @@ One line per term. [Core concepts](start_concepts.md) explains how the main ones
 | organization › project › app | the hierarchy; an app is one git repository |
 | team | a group of organization members that looks after projects; a project belongs to at most one |
 | member · invitation | a person in an organization with a role; everyone after the first account joins by invitation |
-| role · permission | `owner`, `admin`, `deployer`, `developer`, `viewer`; the six permissions a role grants in an organization (`org.manage`, `project.manage`, `app.release`, `app.configure`, `app.flow`, `app.sync`) |
+| role · permission | organization roles `owner`, `admin`, `member` and team roles `maintainer`, `deployer`, `developer`, `viewer`; a permission is `<domain>.<action>` (`org.manage`, `connect.manage`, `settings.manage`, `project.manage`, `app.release`, …), declared once in the registry in `action_platform/core/access.py` ([access control](concept_access_control.md)) |
 | token · scope · reach | what `action-platform login` mints; what it may do (`read`, `write`, `release`, `admin`); where it may act (organizations, a project, an app) |
 | source host | GitHub, GitLab, Bitbucket or a generic git remote, connected per organization under Connect → Git |
 | webhook | the host's notification of pushes, pull requests, releases and pipeline runs; it syncs the app within seconds |

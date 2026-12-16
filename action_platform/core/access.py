@@ -9,49 +9,175 @@ ORG_ROLES = ("owner", "admin", "member")
 ADMIN_ROLES = ("owner", "admin")
 TEAM_ROLES = ("maintainer", "deployer", "developer", "viewer")
 ROLES = ORG_ROLES
-PERMISSIONS = (
-    "org.manage",
-    "team.manage",
-    "project.manage",
-    "app.release",
-    "app.configure",
-    "app.flow",
-    "app.sync",
-    "secrets.view",
-    "secrets.write",
-    "secrets.delete",
-    "secrets.token",
-    "secrets.audit",
-    "hub.read",
-    "hub.publish",
-    "hub.admin",
+RISKS = ("low", "medium", "high", "critical")
+
+
+@dataclass(frozen=True)
+class Domain:
+    """A service or area of the platform whose permissions are grouped together."""
+
+    id: str
+    label: str
+
+
+@dataclass(frozen=True)
+class Permission:
+    """One thing a role may do: `<domain>.<action>`, what it allows, what it does not, and how much harm misuse does."""
+
+    id: str
+    domain: str
+    title: str
+    description: str
+    risk: str
+
+
+DOMAINS: tuple[Domain, ...] = (
+    Domain("organization", "Organization"),
+    Domain("settings", "Settings"),
+    Domain("connect", "Connect"),
+    Domain("team", "Teams"),
+    Domain("project", "Projects"),
+    Domain("app", "Apps"),
+    Domain("secrets", "Secrets"),
+    Domain("hub", "Registry"),
 )
-ORG_PERMISSIONS = ("org.manage",)
-PROJECT_PERMISSIONS = (
-    "project.manage",
-    "app.release",
-    "app.configure",
-    "app.flow",
-    "app.sync",
-    "secrets.view",
-    "secrets.write",
-    "secrets.delete",
-    "secrets.token",
-    "secrets.audit",
+
+REGISTRY: tuple[Permission, ...] = (
+    Permission(
+        "org.manage",
+        "organization",
+        "Manage people",
+        "Invite, remove and change the organization role of members, create and delete teams, run organization imports, manage service access, approval policies, freeze windows and template sources, and read the audit trail. Does not reach Connect or the organization settings, and only an owner gives or takes the owner role.",
+        "high",
+    ),
+    Permission(
+        "settings.manage",
+        "settings",
+        "Manage organization settings",
+        "Rename the organization, set the commit identity, timezone, git-flow defaults, change flow, AI provider and key, the secrets policy, see the platform status, and delete the organization. Does not manage members or connections.",
+        "critical",
+    ),
+    Permission(
+        "connect.manage",
+        "connect",
+        "Manage connections",
+        "Add, rotate and remove code hosts, CI hosts, OAuth apps, the GitHub App, webhooks, plugin connections (clouds, pipelines) and secret backends, and test them. Does not change members or settings.",
+        "critical",
+    ),
+    Permission(
+        "team.manage",
+        "team",
+        "Manage team membership",
+        "Add and remove a team's members and change their team role. Does not create or delete teams nor change organization roles.",
+        "medium",
+    ),
+    Permission(
+        "project.manage",
+        "project",
+        "Manage projects",
+        "Create and delete projects, add and remove apps, edit scopes, health checks, adoption and project approval overrides and freezes. Does not release or deploy.",
+        "high",
+    ),
+    Permission(
+        "app.release",
+        "app",
+        "Release and deploy",
+        "Create releases, deploy, roll back and merge pull requests, and change scopes of criticality medium or above. Does not create or delete apps.",
+        "high",
+    ),
+    Permission(
+        "app.configure",
+        "app",
+        "Configure apps",
+        "Edit an app's configuration, deploy target and services and commit the change. Does not release or deploy.",
+        "medium",
+    ),
+    Permission(
+        "app.flow",
+        "app",
+        "Work on branches",
+        "Start branches, check out, push and open pull requests. Does not merge.",
+        "low",
+    ),
+    Permission(
+        "app.sync",
+        "app",
+        "Sync workspaces",
+        "Sync the platform's clone of an app with the code host. Changes nothing on the code host.",
+        "low",
+    ),
+    Permission(
+        "secrets.view",
+        "secrets",
+        "View secrets",
+        "List the secrets of the project's apps and their runtime tokens. Never shows a value.",
+        "low",
+    ),
+    Permission(
+        "secrets.write",
+        "secrets",
+        "Write secrets",
+        "Create, update and retry secrets. A scope of criticality medium or above also needs app.release. Does not delete secrets.",
+        "medium",
+    ),
+    Permission(
+        "secrets.delete",
+        "secrets",
+        "Delete secrets",
+        "Delete secrets from the backend. Cannot be undone.",
+        "high",
+    ),
+    Permission(
+        "secrets.token",
+        "secrets",
+        "Issue runtime tokens",
+        "Issue and revoke the runtime tokens apps read secrets with. Does not change the secrets themselves.",
+        "high",
+    ),
+    Permission(
+        "secrets.audit",
+        "secrets",
+        "Read the secrets log",
+        "Read who read or changed which secret and when. Never shows a value.",
+        "low",
+    ),
+    Permission(
+        "hub.read",
+        "hub",
+        "Use the registry",
+        "Find, download and install registry items. Does not publish.",
+        "low",
+    ),
+    Permission(
+        "hub.publish",
+        "hub",
+        "Publish to the registry",
+        "Create registry items and publish their versions. Does not yank versions.",
+        "medium",
+    ),
+    Permission(
+        "hub.admin",
+        "hub",
+        "Administer the registry",
+        "Yank registry versions so nobody installs them again.",
+        "high",
+    ),
 )
-SECRETS = (
-    "secrets.view",
-    "secrets.write",
-    "secrets.delete",
-    "secrets.token",
-    "secrets.audit",
+
+PERMISSION_INDEX: dict[str, Permission] = {p.id: p for p in REGISTRY}
+PERMISSIONS = tuple(PERMISSION_INDEX)
+OWNER_ONLY = ("connect.manage", "settings.manage")
+ORG_PERMISSIONS = ("org.manage", *OWNER_ONLY)
+PROJECT_PERMISSIONS = tuple(
+    p.id for p in REGISTRY if p.domain in ("project", "app", "secrets")
 )
+SECRETS = tuple(p.id for p in REGISTRY if p.domain == "secrets")
 LEGACY_PERMISSIONS: dict[str, tuple[str, ...]] = {"secrets.manage": SECRETS}
 SCOPES = ("read", "write", "release", "admin")
 
 GRANTS: dict[str, tuple[str, ...]] = {
     "owner": PERMISSIONS,
-    "admin": PERMISSIONS,
+    "admin": tuple(p for p in PERMISSIONS if p not in OWNER_ONLY),
     "member": ("hub.read",),
     "maintainer": (
         "team.manage",
@@ -101,6 +227,8 @@ SCOPE_PERMISSIONS: dict[str, tuple[str, ...]] = {
         "project.manage",
         "team.manage",
         "org.manage",
+        "settings.manage",
+        "connect.manage",
         "hub.admin",
         *SECRETS,
     ),
@@ -119,8 +247,8 @@ ROLE_LABELS = {
 }
 
 ROLE_DESCRIPTIONS = {
-    "owner": "Everything, including deleting the organization. At least one per organization.",
-    "admin": "Members, teams, code hosts, settings, and every project and app action.",
+    "owner": "Everything, including Connect, the organization settings and deleting the organization. At least one per organization.",
+    "admin": "Members, teams, invitations, policies and every project and app action. Not Connect, the organization settings nor the owner role.",
     "member": "No organization management; what they do on a project comes from their role in the team that owns it.",
     "maintainer": "Everything a deployer can do, plus the team's projects and apps, the team's membership, deleting secrets, runtime tokens and the secrets access log.",
     "deployer": "Cuts releases, deploys, merges, edits configuration and writes secrets on any scope, plus everything a developer can do.",
@@ -128,29 +256,16 @@ ROLE_DESCRIPTIONS = {
     "viewer": "Read-only access to the team's projects, apps, releases and activity. No secrets.",
 }
 
-PERMISSION_DESCRIPTIONS = {
-    "org.manage": "Manage members, teams, code hosts and settings",
-    "team.manage": "Add and remove a team's members and change their team role",
-    "project.manage": "Create and delete projects, add and remove apps",
-    "app.release": "Create releases, deploy and merge pull requests",
-    "app.configure": "Edit configuration, deploy target, services and commit",
-    "app.flow": "Start branches, check out, push and open pull requests",
-    "app.sync": "Sync workspaces with the code host",
-    "secrets.view": "List the secrets of the project's apps and their runtime tokens; never a value",
-    "secrets.write": "Create, update and retry secrets; a scope of criticality medium or above also needs app.release",
-    "secrets.delete": "Delete secrets",
-    "secrets.token": "Issue and revoke runtime tokens",
-    "secrets.audit": "Read the secrets access log",
-    "hub.read": "Find, download and install hub items",
-    "hub.publish": "Create hub items and publish their versions",
-    "hub.admin": "Yank hub versions",
-}
+PERMISSION_DESCRIPTIONS = {p.id: p.description for p in REGISTRY}
 
 SCOPE_INFO = {
     "read": ("Read", "List projects, apps, releases, branches and activity"),
     "write": ("Write", "Configuration, branches, pull requests, commits and sync"),
     "release": ("Release", "Create releases, and write, delete and audit secrets"),
-    "admin": ("Admin", "Projects, apps, teams, members, code hosts and settings"),
+    "admin": (
+        "Admin",
+        "Projects, apps, teams, members and, for an owner, connections and settings",
+    ),
 }
 
 TEAM_RANK = {role: len(TEAM_ROLES) - i for i, role in enumerate(TEAM_ROLES)}
@@ -241,6 +356,29 @@ def _added_by(scope: str) -> tuple[str, ...]:
     )
 
 
+def _check_registry() -> None:
+    domains = {d.id for d in DOMAINS}
+
+    for p in REGISTRY:
+        if p.domain not in domains or p.risk not in RISKS:
+            raise ValueError(f"permission {p.id} has an unknown domain or risk")
+
+    for role, granted in GRANTS.items():
+        unknown = set(granted) - set(PERMISSIONS)
+
+        if unknown:
+            raise ValueError(f"role {role} grants unknown {sorted(unknown)}")
+
+    for scope, granted in SCOPE_PERMISSIONS.items():
+        unknown = set(granted) - set(PERMISSIONS)
+
+        if unknown:
+            raise ValueError(f"scope {scope} carries unknown {sorted(unknown)}")
+
+
+_check_registry()
+
+
 @dataclass(frozen=True)
 class Grant:
     """What a token may reach: scopes, one organization or all, optionally one project or one app."""
@@ -282,8 +420,16 @@ def catalog() -> dict:
     return {
         "roles": [_role(role) for role in ORG_ROLES],
         "team_roles": [_role(role) for role in TEAM_ROLES],
+        "domains": [{"id": d.id, "label": d.label} for d in DOMAINS],
         "permissions": [
-            {"id": p, "description": PERMISSION_DESCRIPTIONS[p]} for p in PERMISSIONS
+            {
+                "id": p.id,
+                "domain": p.domain,
+                "title": p.title,
+                "description": p.description,
+                "risk": p.risk,
+            }
+            for p in REGISTRY
         ],
         "scopes": [
             {

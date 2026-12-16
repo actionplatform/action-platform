@@ -338,15 +338,17 @@ The remote server decides every call as the account's role, narrowed by the toke
 | `app.flow` | `agent_sessions_close`, `agent_sessions_create`, `agent_sessions_record`, `agent_sessions_update`, `branches_checkout`, `branches_issue`, `branches_prune`, `branches_push`, `branches_start`, `pipelines_cancel`, `pipelines_retry`, `pipelines_run`, `pull_requests_fix`, `pull_requests_open`, `security_open` |
 | `app.release` | `apps_apply`, `apps_cloud`, `apps_configure`, `branches_sync`, `deployments_create`, `deployments_migrate`, `deployments_record`, `deployments_rollback`, `pull_requests_merge`, `releases_create`, `releases_notes`, `releases_recheck`, `services_add`, `set_app_ci` |
 | `app.sync` | `apps_sync`, `security_scan` |
+| `connect.manage` | `add_ci_host`, `plugins_options_update`, `secrets_connections`, `test_connection` |
 | `hub.publish` | `hub_publish` |
 | `hub.read` | `hub_install`, `hub_search` |
-| `org.manage` | `access_audit`, `access_grant`, `access_offboard`, `access_revoke`, `access_sync`, `access_who`, `add_ci_host`, `members_invitations_create`, `members_invitations_delete`, `members_invitations_list`, `members_remove`, `members_role`, `organizations_candidates`, `organizations_import`, `organizations_preview`, `plugins_options_update`, `secrets_connections`, `secrets_policy_get`, `secrets_policy_update`, `security_branches`, `security_configure`, `security_defaults`, `security_settings`, `security_standardize`, `set_protection_default`, `teams_create`, `teams_delete`, `teams_update`, `test_connection` |
+| `org.manage` | `access_audit`, `access_grant`, `access_offboard`, `access_revoke`, `access_sync`, `access_who`, `members_invitations_create`, `members_invitations_delete`, `members_invitations_list`, `members_remove`, `members_role`, `organizations_candidates`, `organizations_import`, `organizations_preview`, `security_branches`, `security_configure`, `security_defaults`, `security_settings`, `security_standardize`, `teams_create`, `teams_delete`, `teams_update` |
 | `project.manage` | `apps_add`, `apps_adopt`, `apps_archive`, `apps_init`, `apps_move`, `apps_remove`, `apps_suggest`, `projects_archive`, `projects_assign`, `projects_create`, `projects_delete`, `projects_plan`, `projects_preview`, `scopes_create`, `scopes_delete`, `scopes_update`, `set_app_host` |
 | `secrets.audit` | `services_secrets_log` |
 | `secrets.delete` | `services_secrets_delete` |
 | `secrets.token` | `services_secrets_tokens_delete` |
 | `secrets.view` | `services_secrets_get`, `services_secrets_list`, `services_secrets_tokens_list` |
 | `secrets.write` | `services_secrets_create`, `services_secrets_retry`, `services_secrets_update` |
+| `settings.manage` | `secrets_policy_get`, `secrets_policy_update`, `set_protection_default` |
 | `team.manage` | `teams_members_add`, `teams_members_remove`, `teams_members_update` |
 <!-- permissions:end -->
 

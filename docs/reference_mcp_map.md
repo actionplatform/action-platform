@@ -97,19 +97,19 @@ flowchart LR
 
 Tools per domain that need each permission the tool descriptions name.
 
-| Domain | `app.configure` | `app.flow` | `app.release` | `app.sync` | `hub.publish` | `hub.read` | `org.manage` | `project.manage` | `secrets.audit` | `secrets.delete` | `secrets.token` | `secrets.view` | `secrets.write` | `team.manage` |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| orient | 5 |  |  |  |  |  | 3 |  |  |  |  |  |  |  |
-| organization |  |  |  |  |  |  | 9 | 6 |  |  |  |  |  | 3 |
-| apps | 3 |  | 4 | 1 |  |  |  | 8 |  |  |  |  |  |  |
-| git_flow | 2 | 11 | 2 |  |  |  | 1 |  |  |  |  |  |  |  |
-| release |  |  | 3 |  |  |  |  | 3 |  |  |  |  |  |  |
-| deploy |  |  | 4 |  |  |  |  |  |  |  |  |  |  |  |
-| ci |  | 3 | 1 |  |  |  | 1 |  |  |  |  |  |  |  |
-| access |  |  |  |  |  |  | 6 |  |  |  |  |  |  |  |
-| security |  | 1 |  | 1 |  |  | 5 |  |  |  |  |  |  |  |
-| hub |  |  |  |  | 1 | 2 |  |  |  |  |  |  |  |  |
-| secrets |  |  |  |  |  |  | 3 |  | 1 | 1 | 1 | 3 | 3 |  |
+| Domain | `app.configure` | `app.flow` | `app.release` | `app.sync` | `connect.manage` | `hub.publish` | `hub.read` | `org.manage` | `project.manage` | `secrets.audit` | `secrets.delete` | `secrets.token` | `secrets.view` | `secrets.write` | `settings.manage` | `team.manage` |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| orient | 5 |  |  |  |  |  |  | 3 |  |  |  |  |  |  |  |  |
+| organization |  |  |  |  | 1 |  |  | 8 | 6 |  |  |  |  |  |  | 3 |
+| apps | 3 |  | 4 | 1 |  |  |  |  | 8 |  |  |  |  |  |  |  |
+| git_flow | 2 | 11 | 2 |  |  |  |  |  |  |  |  |  |  |  | 1 |  |
+| release |  |  | 3 |  |  |  |  |  | 3 |  |  |  |  |  |  |  |
+| deploy |  |  | 4 |  |  |  |  |  |  |  |  |  |  |  |  |  |
+| ci |  | 3 | 1 |  | 1 |  |  |  |  |  |  |  |  |  |  |  |
+| access |  |  |  |  |  |  |  | 6 |  |  |  |  |  |  |  |  |
+| security |  | 1 |  | 1 |  |  |  | 5 |  |  |  |  |  |  |  |  |
+| hub |  |  |  |  |  | 1 | 2 |  |  |  |  |  |  |  |  |  |
+| secrets |  |  |  |  | 1 |  |  |  |  | 1 | 1 | 1 | 3 | 3 | 2 |  |
 
 ## Tools
 
@@ -153,7 +153,7 @@ Projects, teams, members, invitations and the plugin options of the organization
 | `members_list` | Members of the organization: organization role (owner, admin or member) and, for each team, the team role. | no |  |
 | `members_remove` | Remove a person from the organization: they lose every project and team here; their account stays. Needs org.manage; only an owner removes an owner. Ask first. | yes | `org.manage` |
 | `members_role` | Change a member's organization role: owner, admin or member (needs org.manage; only an owner gives or takes owner; the last owner cannot be demoted). A team... | yes | `org.manage` |
-| `plugins_options_update` | Set plain options of a plugin of the organization, as Configure on its Connect card does (needs org.manage); it checks the connection again. A secret option,... | yes | `org.manage` |
+| `plugins_options_update` | Set plain options of a plugin of the organization, as Configure on its Connect card does (needs connect.manage); it checks the connection again. A secret opt... | yes | `connect.manage` |
 | `projects_archive` | Archive a project with every app inside it, or reactivate it (needs project.manage). Archived, it leaves insights, delivery, risk and readiness totals, secur... | yes | `project.manage` |
 | `projects_assign` | Give a project to a team, or take it away with team_id=null (needs project.manage). When the approval policy holds it, nothing changes yet: the answer is `ap... | yes | `project.manage` |
 | `projects_create` | Create a project owned by a team (needs project.manage and an admin-scoped token): an owner or admin picks any team or none, a maintainer only a team they ma... | yes | `project.manage` |
@@ -232,7 +232,7 @@ Issues, branches, commits, pull requests, merge, branch protection, the agent se
 | `pull_requests_open` | Open the pull request from the clone's current branch on the code host with the platform's credentials. Confirm with the user first. Checked out on develop (... | yes | `app.flow` |
 | `pull_requests_propose` | Compute the pull request for the clone's current branch: target, title, body, commits. Nothing is opened. | no |  |
 | `pull_requests_status` | How a Fix with AI run stands: `mode` (ci or sandbox) and `status` — queued, running (the agent works, or an attempt in CI mode), waiting_ci (the draft pull r... | no |  |
-| `set_protection_default` | Set the organization's default for git-flow enforcement on the code host (needs org.manage). Turning it on queues the sweep that applies the rules to the app... | yes | `org.manage` |
+| `set_protection_default` | Set the organization's default for git-flow enforcement on the code host (needs settings.manage). Turning it on queues the sweep that applies the rules to th... | yes | `settings.manage` |
 
 ### release
 
@@ -280,7 +280,7 @@ Pipelines, runs, logs and CI servers.
 
 | Tool | Summary | Writes | Needs |
 |---|---|---|---|
-| `add_ci_host` | Connect a CI server to the organization (needs org.manage and an admin-scoped token). The token is read from `token_env` on this machine and sealed on the pl... | yes | `org.manage` |
+| `add_ci_host` | Connect a CI server to the organization (needs connect.manage and an admin-scoped token). The token is read from `token_env` on this machine and sealed on th... | yes | `connect.manage` |
 | `list_ci_hosts` | CI servers connected to the organization (never their tokens). | no |  |
 | `pipelines_cancel` | Ask the app's CI to stop a run (needs app.flow). The CI server is resolved from the app; one that cannot stop runs refuses with the reason. The run ends when... | yes | `app.flow` |
 | `pipelines_checks` | The checks of a branch, commit or pull request read live from the app's CI (GitHub Actions and the other checks of the commit): name, status, `elapsed_ms` fo... | no |  |
@@ -341,9 +341,9 @@ An app's secrets per scope, their access log, the runtime tokens an application 
 
 | Tool | Summary | Writes | Needs |
 |---|---|---|---|
-| `secrets_connections` | The organization's secret connections (the default first, with the state of its last test) and the secret backends the installed plugins provide. Needs org.m... | no | `org.manage` |
-| `secrets_policy_get` | The organization's maximum runtime token lifetime in days; null when tokens live until revoked. Needs org.manage. | no | `org.manage` |
-| `secrets_policy_update` | Cap the lifetime of the organization's runtime tokens: a token asked for longer is refused, one asked without expiry gets the cap. Tokens already issued keep... | yes | `org.manage` |
+| `secrets_connections` | The organization's secret connections (the default first, with the state of its last test) and the secret backends the installed plugins provide. Needs conne... | no | `connect.manage` |
+| `secrets_policy_get` | The organization's maximum runtime token lifetime in days; null when tokens live until revoked. Needs settings.manage. | no | `settings.manage` |
+| `secrets_policy_update` | Cap the lifetime of the organization's runtime tokens: a token asked for longer is refused, one asked without expiry gets the cap. Tokens already issued keep... | yes | `settings.manage` |
 | `services_secrets_create` | Register a new secret on one or several scopes through the organization's default connection; each scope ends `applied` or `failed` on its own. A name the ap... | yes | `secrets.write` |
 | `services_secrets_delete` | Remove a secret's value from every scope, then the secret; a scope the backend refuses stays `failed` with the secret and the call answers 409, deleting agai... | yes | `secrets.delete` |
 | `services_secrets_get` | One secret of the app: name, version, who changed it and when, and per scope `pending`, `applied` or `failed` with the error. Never a value. Needs secrets.view. | no | `secrets.view` |

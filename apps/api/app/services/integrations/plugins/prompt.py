@@ -152,7 +152,7 @@ class ConnectionFixPrompt:
             [
                 (
                     "organizations_whoami",
-                    "confirm the organization and that your role can manage it (org.manage), which saving options and running the check need",
+                    "confirm the organization and that your role can manage it (connect.manage), which saving options and running the check need",
                 ),
                 (
                     "releases_readiness",

@@ -26,7 +26,7 @@ def health(request: Request) -> JSONResponse:
 
 
 def owner(caller, org) -> None:
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "settings.manage")
 
     if caller.role_in(org.id) != "owner":
         raise HTTPException(403, "only an owner may see the platform status")
