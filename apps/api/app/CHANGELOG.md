@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.115.1 — 2026-12-16
+
+### Bug Fixes
+- **api:** join the queued job when ensure loses the dedupe race (#2194) (#2198)
+- **api:** return the request connection to the pool before a pipeline calls its CI (#2195) (#2196)
+
+### Performance
+- **api:** read the app snapshots of a listing in one query (#2193) (#2197)
+
 ## v0.115.0 — 2026-12-16
 
 ### Features
