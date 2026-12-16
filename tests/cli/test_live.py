@@ -213,7 +213,8 @@ def test_push_wrong_shape_exits_two(fake, tmp_path, body):
 def test_push_file_over_256_kb_exits_four_before_sending(fake, tmp_path):
     path = tmp_path / "batch.json"
     path.write_text(
-        json.dumps({"machine": {}, "events": [], "pad": "x" * (256 * 1024)})
+        json.dumps({"machine": {}, "events": [], "pad": "x" * (256 * 1024)}),
+        encoding="utf-8",
     )
 
     result = push("--file", str(path))
@@ -224,7 +225,7 @@ def test_push_file_over_256_kb_exits_four_before_sending(fake, tmp_path):
 
 def test_push_more_than_500_events_exits_four_before_sending(fake, tmp_path):
     path = tmp_path / "batch.json"
-    path.write_text(json.dumps({"machine": {}, "events": [0] * 501}))
+    path.write_text(json.dumps({"machine": {}, "events": [0] * 501}), encoding="utf-8")
 
     assert push("--file", str(path)).exit_code == 4
     assert fake.sent == []
