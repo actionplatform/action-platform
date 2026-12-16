@@ -5,7 +5,6 @@ from __future__ import annotations
 import shutil
 import tempfile
 import unittest
-from pathlib import Path
 from unittest import mock
 
 from action_platform.core.config import Config
@@ -207,17 +206,17 @@ class DeployAtTagTest(Case):
         self.tag("v0.1.1")
         self.commit("template.yaml", "head\n", "fix: template")
         shutil.rmtree(self.clone)
-        before = {p.name for p in Path(tempfile.gettempdir()).glob("ap-clone-*")}
+        scratch = self.tmp_path / "scratch"
+        scratch.mkdir()
 
-        built = self.built(
-            DeploymentsService(self.registry, configs=mock.Mock()), "0.1.1"
-        )
+        with mock.patch.object(tempfile, "tempdir", str(scratch)):
+            built = self.built(
+                DeploymentsService(self.registry, configs=mock.Mock()), "0.1.1"
+            )
 
         self.assertEqual(built, ["tagged\n"])
         self.assertFalse(self.clone.exists())
-        self.assertEqual(
-            {p.name for p in Path(tempfile.gettempdir()).glob("ap-clone-*")}, before
-        )
+        self.assertEqual(list(scratch.iterdir()), [])
 
     def test_a_deploy_without_a_version_ships_the_release_the_head_sits_on(self):
         self.commit("template.yaml", "tagged\n", "feat: template")
