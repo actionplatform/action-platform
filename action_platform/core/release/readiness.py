@@ -118,6 +118,10 @@ class Readiness:
             )
         )
 
+        checks.extend(
+            self._unscoped([t.name for t in targets] + [t.name for t in observed])
+        )
+
         if strategy:
             checks.append(self._strategy(targets, strategy))
 
@@ -139,6 +143,27 @@ class Readiness:
                 checks.extend(self._observed(spec, seen))
 
         return checks
+
+    def _unscoped(self, names: list[str]) -> list[Check]:
+        """A warning for each target that serves this stage only because it declares no `stages`."""
+        try:
+            specs = self.config.targets
+        except ActionPlatformError:
+            return []
+
+        return [
+            Check(
+                "deploy.stages",
+                False,
+                f"{spec.name} declares no stages, so it serves every scope",
+                level="static",
+                severity="warning",
+                fix=f"set stages = [...] on the [[deploy.targets]] {spec.name} in platform.toml",
+                target=spec.name,
+            )
+            for spec in specs
+            if spec.name in names and not spec.stages
+        ]
 
     def _strategy(self, targets: list[DeployTarget], strategy: str) -> Check:
         try:
