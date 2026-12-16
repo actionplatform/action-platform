@@ -4,6 +4,11 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+from action_platform.core.security.destination import (
+    NetworkPolicy,
+    guard_networks,
+    network_policy,
+)
 from app.services.jobs.kinds import Kind
 from app.services.scopes.health import (
     DEGRADED,
@@ -57,6 +62,8 @@ class StateMappingTest(unittest.TestCase):
 class ProbeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        cls.policy = network_policy()
+        guard_networks(NetworkPolicy())
         cls.server = HTTPServer(("127.0.0.1", 0), Answers)
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
@@ -66,6 +73,7 @@ class ProbeTest(unittest.TestCase):
     def tearDownClass(cls):
         cls.server.shutdown()
         cls.server.server_close()
+        guard_networks(cls.policy)
 
     def test_a_200_is_healthy_with_its_latency(self):
         found = probe(f"{self.url}/200")
