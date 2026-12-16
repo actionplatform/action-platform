@@ -1,4 +1,4 @@
-import { formatDuration, utc } from "@/lib/time";
+import { formatDuration, relativeTime, utc } from "@/lib/time";
 import type { LiveAudience, LiveDetail, LiveMachineRow, LiveRoutineRow, LiveSettingsRow, LiveStageRow, LiveTaskRow } from "@/lib/v1";
 
 export const STAGES = [
@@ -255,6 +255,31 @@ export function routineBadge(routine: Pick<LiveRoutineRow, "key" | "state">, tas
   if (tasks.some((t) => t.status === "running" && t.source.routine_key === routine.key)) return { id: "running", label: "Running", tone: "info" };
 
   return { id: "idle", label: "Idle", tone: "success" };
+}
+
+export function dayLabel(value: string | null | undefined, now: number): string {
+  if (!value) return "Not scheduled";
+
+  const at = utc(value);
+  const today = new Date(now);
+  const days = Math.round((new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime() - new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()) / 86_400_000);
+  const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+  const day = days === 0 ? "Today" : days === 1 ? "Tomorrow" : days === -1 ? "Yesterday" : at.toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+
+  return `${day} ${time}`;
+}
+
+export function runResult(run: { status: string; task_ids: string[]; reason: string | null }): string {
+  if (run.status === "skipped") return run.reason ? `Skipped, ${run.reason}` : "Skipped";
+  if (run.status === "started") return "Running";
+
+  const n = run.task_ids.length;
+
+  return n === 0 ? "Finished" : `Finished, ${n} ${n === 1 ? "task" : "tasks"}`;
+}
+
+export function machineStatus(machine: Pick<LiveMachineRow, "online" | "last_seen_at">, now: number): string {
+  return machine.online ? "Online" : `Offline, seen ${relativeTime(machine.last_seen_at, now)}`;
 }
 
 export const AUTONOMY: Record<string, string> = { ask: "Ask", safe: "Safe", full: "Full" };
