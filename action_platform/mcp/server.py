@@ -5,8 +5,11 @@ from __future__ import annotations
 import argparse
 import asyncio
 import os
+from typing import Any
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from pydantic import ValidationError
 
 from action_platform import __version__
 from action_platform.bootstrap import bootstrap
@@ -121,6 +124,36 @@ logged in. A profile that is not logged in refuses with the command that
 logs it in; never retry the call on another profile."""
 
 
+class PlatformMCP(MCPServer):
+    """The MCP server whose argument errors read as one line naming each field, instead of pydantic's report."""
+
+    async def call_tool(self, name: str, arguments: dict[str, Any], context=None):
+        try:
+            return await super().call_tool(name, arguments, context)
+        except ToolError as exc:
+            cause = exc.__cause__
+
+            if not isinstance(cause, ValidationError):
+                raise
+
+            raise ToolError(f"{name}: {argument_problems(cause)}") from cause
+
+
+def argument_problems(error: ValidationError) -> str:
+    """Each rejected argument in a few words: `missing required argument: id`."""
+    problems = []
+
+    for item in error.errors():
+        field = ".".join(str(part) for part in item["loc"])
+
+        if item["type"] == "missing":
+            problems.append(f"missing required argument: {field}")
+        else:
+            problems.append(f"invalid argument {field}: {item['msg']}")
+
+    return "; ".join(problems)
+
+
 def build(
     remote: str | None = None,
     admin: bool = False,
@@ -145,7 +178,7 @@ def build(
                 names=", ".join(served.names), default=served.default
             )
 
-        mcp = MCPServer(
+        mcp = PlatformMCP(
             "action-platform", instructions=instructions + RULES, version=__version__
         )
         target = mcp if served is None else ProfiledServer(mcp, served)
@@ -162,7 +195,7 @@ def build(
 
         return mcp
 
-    mcp = MCPServer(
+    mcp = PlatformMCP(
         "action-platform", instructions=INSTRUCTIONS + RULES, version=__version__
     )
 

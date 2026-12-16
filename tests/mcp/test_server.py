@@ -549,3 +549,34 @@ class StartBranchToolTest(McpCase):
             )
 
         self.assertIn("origin/main", str(ctx.exception))
+
+
+@unittest.skipUnless(HAS_MCP, "mcp is not installed")
+class ArgumentErrorTest(unittest.TestCase):
+    def setUp(self):
+        from action_platform.mcp.server import PlatformMCP
+
+        self.server = PlatformMCP("action-platform")
+
+        @self.server.tool()
+        def list_deployments(id: str, limit: int = 10) -> str:
+            return id
+
+    def problem(self, args: dict) -> str:
+        from mcp.server.mcpserver.exceptions import ToolError
+
+        with self.assertRaises(ToolError) as caught:
+            asyncio.run(self.server.call_tool("list_deployments", args))
+
+        return str(caught.exception)
+
+    def test_a_missing_argument_is_one_line_naming_the_field(self):
+        self.assertEqual(
+            self.problem({}), "list_deployments: missing required argument: id"
+        )
+
+    def test_a_wrong_argument_names_the_field(self):
+        text = self.problem({"id": "a1", "limit": "many"})
+
+        self.assertTrue(text.startswith("list_deployments: invalid argument limit:"))
+        self.assertNotIn("\n", text)
