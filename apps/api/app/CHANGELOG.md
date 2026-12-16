@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.115.0 — 2026-12-16
+
+### Features
+- **deploy:** end a job deploy with its build's result and log tail (#2188)
+- **ci:** list every Jenkins job and the code host's runs in the app's CI (#2187)
+
+### Bug Fixes
+- **ci:** find an app's pipeline by the last part of its path (#2186)
+
 ## v0.114.0 — 2026-12-15
 
 ### Bug Fixes
