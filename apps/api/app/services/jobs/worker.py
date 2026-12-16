@@ -48,6 +48,7 @@ from app.services.jobs.workers import BEAT_EVERY, Workers
 from app.services.organization import InvitationSender
 from app.services.projects.sync_sweep import SyncSweep
 from app.services.protection import ProtectionSweep
+from app.services.scopes import HealthSweep
 from app.services.security import SecuritySweep
 from app.services.workspace.cleanup import remove_old_clones
 from app.services.workspace.frozen import FrozenConfig
@@ -69,6 +70,7 @@ FIRST_SWEEP = timedelta(minutes=5)
 FIRST_SYNC_SWEEP = timedelta(minutes=1)
 FIRST_SECURITY_SWEEP = timedelta(minutes=30)
 FIRST_CHECK_SWEEP = timedelta(minutes=10)
+FIRST_HEALTH_SWEEP = timedelta(minutes=1)
 FIRST_RETENTION_SWEEP = timedelta(hours=1)
 SANDBOX_CHECK_EVERY = 60.0
 FOLLOWERS = 16
@@ -155,6 +157,9 @@ class Worker:
         if not once and Kind.CONNECTION_SWEEP in wanted:
             self._schedule_check_sweep()
 
+        if not once and Kind.HEALTH_SWEEP in wanted:
+            self._schedule_health_sweep()
+
         if not once and Kind.RETENTION_SWEEP in wanted:
             self._schedule_retention_sweep()
 
@@ -218,6 +223,12 @@ class Worker:
             ConnectionSweep(self.database, self.queue).schedule(FIRST_CHECK_SWEEP)
         except Exception:
             log.warning("connection sweep not scheduled", exc_info=True)
+
+    def _schedule_health_sweep(self) -> None:
+        try:
+            HealthSweep(self.database, self.queue).schedule(FIRST_HEALTH_SWEEP)
+        except Exception:
+            log.warning("health sweep not scheduled", exc_info=True)
 
     def _schedule_approval_sweep(self) -> None:
         try:

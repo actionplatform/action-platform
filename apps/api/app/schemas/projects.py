@@ -168,6 +168,25 @@ class ScopeRow(BaseModel):
     created_at: UtcDateTime
 
 
+class ScopeHealthRow(BaseModel):
+    name: str
+    state: str
+    configured: bool
+    url: str | None = None
+    status_code: int | None = None
+    latency_ms: int | None = None
+    detail: str | None = None
+    checked_at: UtcDateTime | None = None
+
+
+class ScopeHealthPage(BaseModel):
+    items: list[ScopeHealthRow]
+
+
+class ScopeHealthRequest(BaseModel):
+    url: str | None = None
+
+
 class ScopeRequest(BaseModel):
     name: str | None = None
     kind: str | None = None

@@ -117,7 +117,7 @@ from app.services.releases import (
     ReleasesService,
     ReleaseStore,
 )
-from app.services.scopes import ScopesService
+from app.services.scopes import HealthSweep, ScopesService
 from app.services.security import PushScan, SecurityFix, SecurityScan, SecuritySweep
 from app.services.security.sweep import scan_payload
 from app.services.service_access.defaults import RepoDefaults
@@ -253,6 +253,9 @@ class JobHandlers:
 
     def connection_sweep(self, payload: dict[str, Any]) -> Any:
         return ConnectionSweep(self.database, JobQueue(self.database)).run()
+
+    def health_sweep(self, payload: dict[str, Any]) -> Any:
+        return HealthSweep(self.database, JobQueue(self.database)).run()
 
     def retention_sweep(self, payload: dict[str, Any]) -> Any:
         return RetentionSweep(
@@ -1803,6 +1806,7 @@ register(Kind.AI_FIX, lambda s: JobHandlers.of(s).ai_fix)
 register(Kind.BACK_MERGE, lambda s: JobHandlers.of(s).back_merge)
 register(Kind.CONNECTION_CHECK, lambda s: JobHandlers.of(s).connection_check)
 register(Kind.CONNECTION_SWEEP, lambda s: JobHandlers.of(s).connection_sweep)
+register(Kind.HEALTH_SWEEP, lambda s: JobHandlers.of(s).health_sweep)
 register(Kind.AI_TASK, lambda s: JobHandlers.of(s).ai_task)
 register(Kind.CHANGE_RUN, lambda s: JobHandlers.of(s).change_run)
 register_governance_jobs()

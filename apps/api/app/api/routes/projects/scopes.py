@@ -53,6 +53,41 @@ def scopes(
     return _page(service, app)
 
 
+@router.get("/projects/{project_id}/apps/{app_id}/scopes/health")
+def scopes_health(
+    project_id: str,
+    app_id: str,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    service: ScopesDep,
+) -> schemas.ScopeHealthPage:
+    """The latest health of each scope of the app; `unknown` for a scope without a health check or a result yet. Readable by whoever reads the scopes."""
+    project = project_of(writes, caller, org, project_id)
+    app = app_of(writes, caller, project, app_id)
+
+    return schemas.ScopeHealthPage(items=service.health(app))
+
+
+@router.put("/projects/{project_id}/apps/{app_id}/scopes/{name}/health-check")
+def set_scope_health_check(
+    project_id: str,
+    app_id: str,
+    name: str,
+    body: schemas.ScopeHealthRequest,
+    org: OrgDep,
+    caller: CallerDep,
+    writes: ProjectDirectoryDep,
+    service: ScopesDep,
+) -> schemas.ScopeHealthPage:
+    """Declare the http(s) URL the platform probes every few minutes to say whether the scope is healthy, or clear it with a null `url`. Needs project.manage."""
+    project = project_of(writes, caller, org, project_id, "project.manage")
+    app = app_of(writes, caller, project, app_id)
+    service.set_health_check(app, name, body.url)
+
+    return schemas.ScopeHealthPage(items=service.health(app))
+
+
 @router.post(
     "/projects/{project_id}/apps/{app_id}/scopes",
     status_code=201,
