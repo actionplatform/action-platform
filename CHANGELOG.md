@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.99.0 — 2026-12-16
+
+### Features
+- live health per scope on the app Overview (#2239)
+- operational links (runbook, logs, metrics, docs) per app on the Overview (#2238)
+- team on-call contact and support channel on the app Overview (#2237)
+
+### Bug Fixes
+- **test:** pin the network policy in ProbeTest (#2241) (#2242)
+- **api:** prove GitHub App webhook routing per organization (#2235)
+- **test:** pin the rate limit window in InvitationLimitsTest (#2231) (#2232)
+
+### Docs
+- **mcp:** generate a visual map of the tool catalog (#1834) (#2236)
+- deploy order release, docker target, dokploy (#2233)
+
+### Build
+- **docker:** stop duplicating toolchains in the worker image (#1666) (#2182)
+
+### CI
+- dispatch the image workflow on a release tag, never on a tag push (#2233)
+
+### Chores
+- declare the api and web images as docker deploy targets (#2233)
+- **api:** require action-platform 0.98.2 (#2228)
+
 ## v0.98.2 — 2026-12-16
 
 ### Features
