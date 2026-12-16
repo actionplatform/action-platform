@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.115.2 — 2026-12-16
+
+### Features
+- **platform:** teach that a deploy is dispatched, never started by a release or a tag (#2221)
+
+### Bug Fixes
+- **api:** keep the [[scopes]] block when exporting the manifest into the clone (#2218)
+- **api:** name the cause of nothing to commit and of a missing MCP argument (#2207)
+- **api:** return the repository's platform.toml and name what the manifest omits (#2200)
+- **feedback:** say the limit, the count used and the retry time when feedback is rate limited (#2208)
+- **api:** list the declared deploy targets and the latest release tag of an app (#2202)
+
 ## v0.115.1 — 2026-12-16
 
 ### Bug Fixes
