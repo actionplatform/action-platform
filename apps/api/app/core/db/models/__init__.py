@@ -55,7 +55,7 @@ from app.core.db.models.protection import (
     ProtectionEvent,
 )
 from app.core.db.models.ratelimit import RateLimitCounter
-from app.core.db.models.scopes import Scope
+from app.core.db.models.scopes import Scope, ScopeHealth
 from app.core.db.models.security import (
     AcceptedRisk,
     SecurityScan,
@@ -113,6 +113,7 @@ __all__ = [
     "Release",
     "ReleaseReadiness",
     "Scope",
+    "ScopeHealth",
     "SecurityScan",
     "ServiceConnection",
     "Session",

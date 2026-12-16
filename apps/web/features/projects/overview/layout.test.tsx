@@ -14,6 +14,7 @@ function renderOverview() {
     <OverviewColumns
       health={<HealthCard view={view} sync={null} />}
       branch={<section aria-label="Current branch">develop</section>}
+      scopes={<section aria-label="Live health" />}
       activity={<ActivityPanel events={[]} base="/projects/p1/apps/a1" />}
       side={<section aria-label="Readiness" />}
     />,
@@ -30,6 +31,15 @@ describe("OverviewColumns", () => {
     const activity = screen.getByText("Recent activity");
     expect(health.compareDocumentPosition(branch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(branch.compareDocumentPosition(activity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("puts the live health of the scopes between the branch and the activity", () => {
+    renderOverview();
+    const branch = screen.getByRole("region", { name: "Current branch" });
+    const scopes = screen.getByRole("region", { name: "Live health" });
+    const activity = screen.getByText("Recent activity");
+    expect(branch.compareDocumentPosition(scopes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(scopes.compareDocumentPosition(activity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("has no environments or recent commits card", () => {

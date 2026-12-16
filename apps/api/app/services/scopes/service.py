@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlsplit
 
 from action_platform.core.config import Config
 from action_platform.core.exception import ConfigError
@@ -14,11 +15,15 @@ from action_platform.core.scopes import (
     guarded,
     parse_scopes,
 )
+from action_platform.core.security import destination
 from app.core.db import DbSession
-from app.core.db.models import App, Scope
+from app.core.db.models import App, Scope, ScopeHealth
 from app.core.errors import Conflict, Invalid, NotFound
+from app.core.shared.urls import web_url
 from app.repositories.configuration.config_store import ConfigStore
-from app.repositories.scopes import ScopeStore
+from app.repositories.scopes import ScopeHealthStore, ScopeStore
+from app.schemas.projects import ScopeHealthRow
+from app.services.scopes.health import UNKNOWN
 
 
 class ScopesService:
@@ -26,6 +31,7 @@ class ScopesService:
         self.db = db
         self.configs = configs
         self.store = ScopeStore(db)
+        self.health_store = ScopeHealthStore(db)
 
     def of(self, app: App) -> list[Scope]:
         return self.store.for_app(app.id)
@@ -89,6 +95,46 @@ class ScopesService:
         spec = self._spec({**body, "name": name, "kind": body.get("kind") or row.kind})
 
         return self.store.update(row, spec)
+
+    def health(self, app: App) -> list[ScopeHealthRow]:
+        """The latest health of each scope of the app: unknown while it has no check or no result yet, never inferred from a deployment."""
+        rows = self.of(app)
+        found = self.health_store.for_scopes([row.id for row in rows])
+
+        return [self._health_row(row, found.get(row.id)) for row in rows]
+
+    @staticmethod
+    def _health_row(row: Scope, result: ScopeHealth | None) -> ScopeHealthRow:
+        return ScopeHealthRow(
+            name=row.name,
+            configured=row.health_url is not None,
+            url=row.health_url,
+            state=result.state if result and row.health_url else UNKNOWN,
+            status_code=result.status_code if result else None,
+            latency_ms=result.latency_ms if result else None,
+            detail=result.detail if result else None,
+            checked_at=result.checked_at if result and row.health_url else None,
+        )
+
+    def set_health_check(self, app: App, name: str, url: str | None) -> Scope:
+        """Declare the URL the scope's health is probed at, or none; the result of the old URL goes with it."""
+        row = self.get(app, name)
+
+        try:
+            clean = web_url(url, "health check url")
+        except ValueError as e:
+            raise Invalid(str(e)) from None
+
+        if clean is not None:
+            if urlsplit(clean).username is not None:
+                raise Invalid("health check url must not carry credentials")
+
+            try:
+                destination.network_policy().check(clean)
+            except destination.DestinationError as e:
+                raise Invalid(str(e)) from e
+
+        return self.store.set_health_url(row, clean)
 
     def delete(self, app: App, name: str, live: bool) -> None:
         row = self.get(app, name)

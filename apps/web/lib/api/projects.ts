@@ -79,6 +79,10 @@ export const projects = {
     unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/deployments", { params: { path: { project_id: projectId, app_id: appId } }, body })),
   scopes: async (projectId: string, appId: string) =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/scopes", { params: { path: { project_id: projectId, app_id: appId } } })),
+  scopeHealth: async (projectId: string, appId: string) =>
+    unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/scopes/health", { params: { path: { project_id: projectId, app_id: appId } } })),
+  setScopeHealthCheck: async (projectId: string, appId: string, name: string, url: string | null) =>
+    unwrap(await client.PUT("/api/v1/projects/{project_id}/apps/{app_id}/scopes/{name}/health-check", { params: { path: { project_id: projectId, app_id: appId, name } }, body: { url } })),
   createScope: async (projectId: string, appId: string, body: Schemas["ScopeRequest"]) =>
     unwrap(await client.POST("/api/v1/projects/{project_id}/apps/{app_id}/scopes", { params: { path: { project_id: projectId, app_id: appId } }, body })),
   updateScope: async (projectId: string, appId: string, name: string, body: Schemas["ScopeRequest"]) =>

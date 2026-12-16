@@ -34,6 +34,7 @@ class Kind(StrEnum):
     CHANGE_RUN = "change_run"
     CONNECTION_CHECK = "connection_check"
     CONNECTION_SWEEP = "connection_sweep"
+    HEALTH_SWEEP = "health_sweep"
     MOVE = "move"
     RELEASE_NOTES = "release_notes"
     BRANCHES_PRUNE = "branches_prune"

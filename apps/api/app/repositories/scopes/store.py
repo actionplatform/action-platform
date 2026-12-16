@@ -5,11 +5,11 @@ from __future__ import annotations
 import uuid
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.scopes import ScopeSpec
-from app.core.db.models import Scope
+from app.core.db.models import Scope, ScopeHealth
 from app.core.shared.clock import now
 
 
@@ -61,7 +61,15 @@ class ScopeStore:
 
         return row
 
+    def set_health_url(self, row: Scope, url: str | None) -> Scope:
+        row.health_url = url
+        self.db.execute(delete(ScopeHealth).where(ScopeHealth.scope_id == row.id))
+        self.db.flush()
+
+        return row
+
     def delete(self, row: Scope) -> None:
+        self.db.execute(delete(ScopeHealth).where(ScopeHealth.scope_id == row.id))
         self.db.delete(row)
         self.db.flush()
 

@@ -2,10 +2,10 @@ import type { CiState } from "@/lib/ci";
 import type { DashboardEvent } from "@/lib/insights";
 import type { Protection } from "@/lib/protection";
 import type { StoredPullRequest } from "@/lib/pull-requests";
-import type { ApprovalPolicies, BackMergeRow, ChangeRunList, FreezeList, FreezeRow } from "@/lib/v1";
+import type { ApprovalPolicies, BackMergeRow, ChangeRunList, FreezeList, FreezeRow, ScopeHealthRow } from "@/lib/v1";
 import { BackMergeBanner, CurrentBranchCard, OpenedBanner } from "@/features/activity";
 import { ChangeRunCard, needsAttention } from "@/features/configuration";
-import { ACTIVITY_SHOWN, ActivityPanel, type AppView, deployApprovalsOf, freezeOnNow, freezesReaching, ReadinessPanel, recentActivity, wallClock } from "@/features/projects";
+import { ACTIVITY_SHOWN, ActivityPanel, type AppView, deployApprovalsOf, freezeOnNow, freezesReaching, LiveHealthPanel, ReadinessPanel, recentActivity, wallClock } from "@/features/projects";
 import type { Scope } from "@/lib/scope-kinds";
 import { scopesOf } from "@/lib/scopes";
 
@@ -32,6 +32,11 @@ export async function CurrentBranchSlot({ view, ci, pulls, newHref, ciSettingsHr
 export async function ActivitySlot({ events, base }: { events: Promise<DashboardEvent[][] | null>; base: string }) {
   const found = await events;
   return found && <ActivityPanel events={recentActivity(found, ACTIVITY_SHOWN)} base={base} />;
+}
+
+export async function LiveHealthSlot({ rows, base }: { rows: Promise<ScopeHealthRow[] | null>; base: string }) {
+  const found = await rows;
+  return found && <LiveHealthPanel rows={found} base={base} />;
 }
 
 export async function ReadinessSlot({ view, protection, policy, freezes, settingsHref }: { view: AppView; protection: Promise<Protection | null>; policy: Promise<ApprovalPolicies | null>; freezes: Promise<FreezeList | null>; settingsHref: string }) {
