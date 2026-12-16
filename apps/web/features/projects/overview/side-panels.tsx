@@ -1,4 +1,4 @@
-import { Boxes, CalendarOff, LifeBuoy, PhoneCall, ShieldCheck, UserCheck, Users, type LucideIcon } from "lucide-react";
+import { Activity, BookOpen, Boxes, CalendarOff, FileText, LifeBuoy, Link2, PhoneCall, ScrollText, ShieldCheck, UserCheck, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +8,7 @@ import type { Protection } from "@/lib/protection";
 import type { FreezeRow } from "@/lib/v1";
 import { freezeWhen } from "@/features/freezes";
 import { summaryOf } from "@/features/protection";
-import type { Dependency } from "../model";
+import type { Dependency, OperationalLink } from "../model";
 import { type DeployApproval, freezeOnNow } from "./model";
 
 const linkClass = "text-[13px] text-foreground underline-offset-4 hover:underline";
@@ -134,6 +134,43 @@ export function OwnershipPanel({ team, settingsHref, canAssign, canEditTeam = fa
           </>
         )}
       </div>
+    </Panel>
+  );
+}
+
+const LINK_KINDS: Record<string, { label: string; icon: LucideIcon }> = {
+  runbook: { label: "Runbook", icon: BookOpen },
+  logs: { label: "Logs", icon: ScrollText },
+  metrics: { label: "Metrics", icon: Activity },
+  docs: { label: "Docs", icon: FileText },
+};
+
+export function OperationalLinksPanel({ links, settingsHref, canEdit }: { links: OperationalLink[]; settingsHref: string; canEdit: boolean }) {
+  return (
+    <Panel>
+      <PanelHeader title="Operational links" />
+      {links.length === 0 ? (
+        <div className="flex items-start gap-3 px-4 py-3 text-sm">
+          <Link2 className="mt-0.5 size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+          <p className="text-secondary">No links declared.{canEdit && <> <Link href={settingsHref} className={linkClass}>Add them in settings</Link></>}</p>
+        </div>
+      ) : (
+        <ul className="divide-y divide-border-subtle">
+          {links.map((l) => {
+            const kind = LINK_KINDS[l.kind] ?? { label: l.kind, icon: Link2 };
+            const Icon = kind.icon;
+
+            return (
+              <li key={`${l.scope ?? ""}:${l.kind}`} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                <Icon className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+                <span className="w-16 shrink-0 text-xs text-muted-foreground">{kind.label}</span>
+                <a href={l.url} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate font-mono text-[13px] underline-offset-4 hover:underline">{hostOf(l.url)}</a>
+                {l.scope && <Badge className="shrink-0 font-mono">{l.scope}</Badge>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </Panel>
   );
 }

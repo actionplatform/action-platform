@@ -27,6 +27,7 @@ TABLES = (
     "services",
     "components",
     "gitflow",
+    "links",
 )
 
 

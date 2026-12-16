@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Protection } from "@/lib/protection";
 import { ActivityPanel } from "./activity-panel";
-import { DependenciesPanel, OwnershipPanel, ReadinessPanel } from "./side-panels";
+import { DependenciesPanel, OperationalLinksPanel, OwnershipPanel, ReadinessPanel } from "./side-panels";
 
 const base = "/projects/p1/apps/a1";
 
@@ -130,6 +130,45 @@ describe("OwnershipPanel contacts", () => {
   it("shows no contact rows without a team", () => {
     render(<OwnershipPanel team={null} settingsHref="/projects/p1/settings" canAssign canEditTeam />);
     expect(screen.queryByText("On call")).not.toBeInTheDocument();
+  });
+});
+
+describe("OperationalLinksPanel", () => {
+  afterEach(cleanup);
+  const links = [
+    { kind: "runbook", url: "https://wiki.example.com/runbooks/api", scope: null },
+    { kind: "logs", url: "https://logs.example.com/api", scope: null },
+    { kind: "metrics", url: "https://metrics.example.com/api?env=prod", scope: "prod" },
+    { kind: "docs", url: "https://docs.example.com/api", scope: null },
+  ];
+
+  it("lists each link by kind and host, opening in a new tab", () => {
+    render(<OperationalLinksPanel links={links} settingsHref={`${base}/settings`} canEdit={false} />);
+    expect(screen.getAllByRole("listitem")).toHaveLength(4);
+    const runbook = screen.getByRole("link", { name: "wiki.example.com" });
+    expect(runbook).toHaveAttribute("href", "https://wiki.example.com/runbooks/api");
+    expect(runbook).toHaveAttribute("target", "_blank");
+    expect(runbook).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByText("Runbook")).toBeInTheDocument();
+    expect(screen.getByText("Metrics")).toBeInTheDocument();
+  });
+
+  it("marks the links of one scope", () => {
+    render(<OperationalLinksPanel links={links} settingsHref={`${base}/settings`} canEdit={false} />);
+    const row = screen.getByRole("link", { name: "metrics.example.com" }).closest("li") as HTMLElement;
+    expect(within(row).getByText("prod")).toBeInTheDocument();
+  });
+
+  it("offers settings to editors when nothing is declared", () => {
+    render(<OperationalLinksPanel links={[]} settingsHref={`${base}/settings`} canEdit />);
+    expect(screen.getByText(/No links declared/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add them in settings" })).toHaveAttribute("href", `${base}/settings`);
+  });
+
+  it("shows the empty state without the link to viewers", () => {
+    render(<OperationalLinksPanel links={[]} settingsHref={`${base}/settings`} canEdit={false} />);
+    expect(screen.getByText(/No links declared/)).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });
 

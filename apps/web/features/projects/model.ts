@@ -25,6 +25,7 @@ export type AppView = {
   deploy: Record<string, unknown>;
   services: string[];
   dependencies: Dependency[];
+  links: OperationalLink[];
   team: { id: string; name: string } | null;
   health: GitflowReport;
   branches: Branch[];
@@ -44,6 +45,8 @@ export type AppView = {
 };
 
 export type Dependency = { name: string; provider: string | null };
+
+export type OperationalLink = { kind: string; url: string; scope: string | null };
 
 export function dependenciesOf(services: Record<string, unknown>): Dependency[] {
   return Object.entries(services).map(([name, provider]) => ({ name, provider: typeof provider === "string" && provider ? provider : null }));
@@ -90,6 +93,7 @@ export function toView(input: { projectId: string; projectName: string; projectS
     deploy: detail.deploy,
     services: Object.keys(detail.services),
     dependencies: dependenciesOf(detail.services),
+    links: detail.links.map((l) => ({ kind: l.kind, url: l.url, scope: l.scope ?? null })),
     team: input.team ?? null,
     health: input.health,
     branches: input.branches,

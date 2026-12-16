@@ -3,7 +3,7 @@ import type { AppDetail } from "@/lib/api";
 import type { Grants } from "@/lib/permissions";
 import { toView } from "./model";
 
-const detail = (project: Partial<AppDetail["project"]>): AppDetail => ({ id: "r1", url: "https://github.com/acme/front.git", default_branch: "main", project: { name: "", ...project }, source_host: {}, deploy: {}, release: {}, services: {}, last_version: null, components: [], branch: "main", latest_tag: null, clean: true }) as AppDetail;
+const detail = (project: Partial<AppDetail["project"]>): AppDetail => ({ id: "r1", url: "https://github.com/acme/front.git", default_branch: "main", project: { name: "", ...project }, source_host: {}, deploy: {}, release: {}, services: {}, links: [], last_version: null, components: [], branch: "main", latest_tag: null, clean: true }) as AppDetail;
 
 const input = (d: AppDetail) => ({ projectId: "p1", projectName: "owline", projectSlug: "owline", orgSlug: "acme", appId: "a1", appName: "front", detail: d, health: { branch: "main", problems: [], checked_commits: 0, ok: true, stable: null, behind: [], hooks: [] }, branches: [], tags: [], lastSyncedAt: null, manifest: "\n", manifestMirrored: false, changes: [], grants: {} as Grants, rules: { kinds: [], protected: ["main"] } });
 

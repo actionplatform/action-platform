@@ -5155,6 +5155,7 @@ export interface components {
             services: {
                 [key: string]: unknown;
             };
+            links: components["schemas"]["OperationalLink"][];
             last_version?: string | null;
             components: components["schemas"]["AppComponent"][];
             branch: string;
@@ -7179,6 +7180,11 @@ export interface components {
         };
         Ok: {
             ok: boolean;
+        };
+        OperationalLink: {
+            kind: string;
+            url: string;
+            scope?: string | null;
         };
         OpenInvitation: {
             id: string;

@@ -45,6 +45,12 @@ class AppComponent(BaseModel):
     last_version: str | None = None
 
 
+class OperationalLink(BaseModel):
+    kind: str
+    url: str
+    scope: str | None = None
+
+
 class AppDetail(BaseModel):
     id: str
     url: str
@@ -54,6 +60,7 @@ class AppDetail(BaseModel):
     deploy: dict
     release: dict[str, str]
     services: dict
+    links: list[OperationalLink] = []
     last_version: str | None = None
     components: list[AppComponent] = []
     branch: str
