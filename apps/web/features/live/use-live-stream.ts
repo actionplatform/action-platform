@@ -30,6 +30,7 @@ type Options = {
   api: LiveApi;
   eventSource?: (url: string) => SourceLike;
   random?: () => number;
+  selected?: string | null;
 };
 
 export function backoff(failures: number, random: () => number = Math.random): number {
@@ -56,11 +57,12 @@ function cursorOf(raw: string): number | null {
   return /^\d+$/.test(raw) ? Number(raw) : null;
 }
 
-export function useLiveStream({ initial, projectId, api, eventSource, random = Math.random }: Options): { state: LiveState; status: StreamStatus } {
+export function useLiveStream({ initial, projectId, api, eventSource, random = Math.random, selected = null }: Options): { state: LiveState; status: StreamStatus } {
   const [state, dispatch] = useReducer(liveReducer, initial, initialState);
   const [status, setStatus] = useState<StreamStatus>("connecting");
   const latest = useRef({ api, eventSource, random });
   const asking = useRef(new Set<string>());
+  const detailed = useRef(new Set<string>());
   const loading = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -208,7 +210,15 @@ export function useLiveStream({ initial, projectId, api, eventSource, random = M
   }, [projectId]);
 
   useEffect(() => {
-    for (const key of state.pending) {
+    const wanted = [...state.pending];
+    const open = state.tasks.find((t) => t.key === selected);
+
+    if (selected && open && !open.stages && !detailed.current.has(selected)) {
+      detailed.current.add(selected);
+      wanted.push(selected);
+    }
+
+    for (const key of wanted) {
       if (asking.current.has(key)) continue;
 
       asking.current.add(key);
@@ -217,7 +227,7 @@ export function useLiveStream({ initial, projectId, api, eventSource, random = M
         () => dispatch({ type: "gone", key }),
       ).finally(() => asking.current.delete(key));
     }
-  }, [state.pending]);
+  }, [state.pending, state.tasks, selected]);
 
   useEffect(() => {
     if (state.stale) loading.current();

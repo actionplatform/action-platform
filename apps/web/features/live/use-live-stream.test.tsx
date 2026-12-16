@@ -108,6 +108,22 @@ describe("useLiveStream", () => {
     expect(result.current.state.pending).toEqual([]);
   });
 
+  it("loads the stages of the selected task once", async () => {
+    api.task.mockResolvedValue(task("a", { stages: [{ stage: "decide", status: "started", at: "2026-12-16T10:00:00Z" }] }));
+    const { result } = renderHook(() => useLiveStream({ initial: snapshot(), projectId: null, api, eventSource: factory, selected: "a" }));
+    await tick(0);
+    expect(api.task).toHaveBeenCalledTimes(1);
+    expect(result.current.state.tasks[0].stages).toHaveLength(1);
+  });
+
+  it("asks for the selected task only once when it cannot be loaded", async () => {
+    api.task.mockResolvedValue(null);
+    renderHook(() => useLiveStream({ initial: snapshot(), projectId: null, api, eventSource: factory, selected: "a" }));
+    await tick(0);
+    await tick(0);
+    expect(api.task).toHaveBeenCalledTimes(1);
+  });
+
   it("reconnects after 1s, then 2s, and reloads the snapshot once it is back", async () => {
     const { result } = mount();
     act(() => last().open());
