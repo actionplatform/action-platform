@@ -111,7 +111,7 @@ Apps live in projects: `apps_add` and `apps_init` take a `project` (id or slug f
 
 ## Tool names
 
-Tools are named `<resource>_<verb>`: `organizations`, `projects`, `teams`, `members`, `apps`, `branches`, `pull_requests`, `access`, `security`, `templates`, `releases`, `deployments`, `pipelines` and `scopes`. Git-flow, Fix with AI and adoption sit under the resource they act on, with a verb for a name (`branches_audit`, `pull_requests_fix`, `apps_adopt`). Every earlier name stays registered as a deprecated alias of the same operation: its description starts with `Deprecated:` and names the new tool, and a prompt or a brief of the platform names only the new ones. Aliases are removed in a later minor release, announced in the changelog.
+Tools are named `<resource>_<verb>`: `organizations`, `projects`, `teams`, `members`, `apps`, `branches`, `pull_requests`, `access`, `security`, `templates`, `releases`, `deployments`, `pipelines` and `scopes`. Git-flow, Fix with AI and adoption sit under the resource they act on, with a verb for a name (`branches_audit`, `pull_requests_fix`, `apps_adopt`). Every earlier name stays registered and callable as a deprecated alias of the same operation, but `tools/list` leaves it out so each operation shows once (`capabilities` with `include_deprecated` lists them): its description starts with `Deprecated:` and names the new tool, and a prompt or a brief of the platform names only the new ones. Aliases are removed in a later minor release, announced in the changelog.
 
 | Deprecated | Use |
 |---|---|

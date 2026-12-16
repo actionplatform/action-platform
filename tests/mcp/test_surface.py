@@ -7,6 +7,7 @@ from action_platform.remote.client import Remote
 from tests.mcp.support import HAS_MCP
 
 if HAS_MCP:
+    from action_platform.core.operations import OPERATIONS
     from action_platform.mcp import server
 
 
@@ -119,3 +120,49 @@ class OperationNamesTest(unittest.TestCase):
                 "Deprecated: `insights` is now `metrics_delivery`."
             )
         )
+
+
+@unittest.skipUnless(HAS_MCP, "mcp is not installed")
+class ListingTest(unittest.TestCase):
+    def setUp(self):
+        self.original = Remote.from_credentials
+        Remote.from_credentials = classmethod(lambda cls, s=None: Remote.__new__(cls))
+
+    def tearDown(self):
+        Remote.from_credentials = self.original
+
+    def listed(self, remote):
+        mcp = server.build(remote)
+        answer = asyncio.run(mcp._handle_list_tools(None, None))
+
+        return mcp, answer.tools
+
+    def test_the_listing_has_no_deprecated_name(self):
+        for remote in (None, ""):
+            with self.subTest(remote=remote):
+                _, tools = self.listed(remote)
+
+                self.assertGreaterEqual(len(tools), 17)
+
+                for t in tools:
+                    self.assertFalse(t.description.startswith("Deprecated:"), t.name)
+
+    def test_the_listing_has_no_duplicate_name_and_one_tool_per_operation(self):
+        for remote in (None, ""):
+            with self.subTest(remote=remote):
+                _, tools = self.listed(remote)
+                names = [t.name for t in tools]
+
+                self.assertEqual(len(names), len(set(names)))
+
+                for operation in OPERATIONS.values():
+                    for old in operation.legacy_mcp:
+                        self.assertNotIn(old, names)
+
+    def test_a_deprecated_name_stays_registered_and_callable(self):
+        mcp, tools = self.listed("")
+        every = {t.name for t in asyncio.run(mcp.list_tools())}
+
+        self.assertIn("list_scopes", every)
+        self.assertNotIn("list_scopes", {t.name for t in tools})
+        self.assertIn("scopes_list", {t.name for t in tools})
