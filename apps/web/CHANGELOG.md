@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.88.0 — 2026-12-16
+
+### Features
+- **web:** paginate the registry and template grids 9 per page (#2244) (#2245)
+- live health per scope on the app Overview (#2239)
+- operational links (runbook, logs, metrics, docs) per app on the Overview (#2238)
+- team on-call contact and support channel on the app Overview (#2237)
+- **ci:** list every Jenkins job and the code host's runs in the app's CI (#2187)
+- **mcp:** prune merged branches and show their pull request state (#2175)
+- **mcp:** update and delete teams, teams CLI commands (#2176)
+
+### Bug Fixes
+- **api:** let organizations that share a GitHub App rotate its webhook secret (#2183)
+
 ## v0.87.1 — 2026-12-14
 
 ### Features
