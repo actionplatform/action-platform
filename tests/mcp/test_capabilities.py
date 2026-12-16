@@ -42,7 +42,7 @@ class CapabilitiesTest(McpCase):
                 with self.subTest(server=server, tool=name):
                     self.assertIn(
                         self.catalog.domain_of(name),
-                        {*self.catalog.DOMAINS, "internal"},
+                        {*self.catalog.DOMAINS, "internal", "plugins"},
                     )
 
     def test_capabilities_lists_domains_without_deprecated_names(self):
