@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.119.0 — 2026-12-16
+
+### Features
+- **api:** live module, tasks and routines from Action Studio in real time (#2273)
+
 ## v0.118.0 — 2026-12-16
 
 ### Features
