@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/layout/page";
 import { Badge } from "@/components/ui/badge";
 import { PageFooter } from "@/components/ui/data-table";
 import type { HubItemRow, HubScope } from "@/lib/api/hub";
+import { CARD_PER, CARD_PER_PAGE } from "@/lib/page";
 import { usePaged } from "@/lib/use-paged";
 import { HubCard } from "./hub-card";
 import { HubNoneState, HubNoResults } from "./hub-empty-state";
@@ -69,7 +70,7 @@ export function HubCatalog({ items, actions }: { items: HubItemRow[]; actions?: 
   const scopes = useMemo(() => scopesOf(items), [items]);
 
   const visible = useMemo(() => sortItems(filterItems(items, { kind, q: search, scope, target }), sort), [items, kind, search, scope, target, sort]);
-  const page = usePaged(visible, PAGE_KEY);
+  const page = usePaged(visible, PAGE_KEY, CARD_PER);
 
   const clear = () => {
     setSearch("");
@@ -108,7 +109,7 @@ export function HubCatalog({ items, actions }: { items: HubItemRow[]; actions?: 
                 {page.items.map((item) => <HubCard key={item.id} item={item} />)}
               </div>
               <div className="mt-4 overflow-hidden rounded-lg border border-border bg-surface">
-                <PageFooter paging={page} noun={["package", "packages"]} pageKey={PAGE_KEY} shown={page.items.length} />
+                <PageFooter paging={page} noun={["package", "packages"]} pageKey={PAGE_KEY} sizes={CARD_PER_PAGE} shown={page.items.length} />
               </div>
             </>
           )}
