@@ -7,10 +7,11 @@ from contextlib import AbstractContextManager, nullcontext
 from dataclasses import asdict
 
 from action_platform.core import rest
-from action_platform.core.exception import ProviderError
+from action_platform.core.exception import ConfigError, ProviderError
 from action_platform.core.files import CONFIG_FILE
 from action_platform.core.flow.hosted.remote import remote_refs
 from action_platform.core.scaffold.installer import InstallError, install
+from action_platform.core.targets import parse_targets, version_from_ref
 from app.core.errors import Invalid, NeedsInstall
 from app.core.shared.urls import GitUrl
 from app.repositories.workspace.registry import Entry, MissingManifest
@@ -24,6 +25,27 @@ from app.services.workspace.remote_snapshot import RemoteSnapshot, branch_row
 from app.services.workspace.snapshot import SnapshotService
 
 log = logging.getLogger(__name__)
+
+
+def latest_release(tags: list[str]) -> str | None:
+    """The highest version among the root's release tags, None while there is none."""
+    found = [
+        (tuple(int(n) for n in v.split("-")[0].split("+")[0].split(".")), v)
+        for v in (version_from_ref(t) for t in tags)
+        if v and "-" not in v
+    ]
+
+    return max(found)[1] if found else None
+
+
+def target_names(deploy: dict) -> str | None:
+    """The deploy targets the manifest declares, by name, comma separated; None when it declares none."""
+    try:
+        names = [spec.name for spec in parse_targets(deploy)]
+    except ConfigError:
+        return None
+
+    return ", ".join(names) or None
 
 
 class AppInventory(AppsBase):
@@ -48,18 +70,18 @@ class AppInventory(AppsBase):
         if snapshot is None:
             return {}
 
-        detail = snapshot[0].get("detail") or {}
+        data = snapshot[0]
+        detail = data.get("detail") or {}
         project = detail.get("project") or {}
         deploy = detail.get("deploy") or {}
 
         return {
             "language": project.get("language"),
             "type": project.get("type"),
-            "last_version": detail.get("last_version"),
+            "last_version": latest_release(data.get("tags") or [])
+            or detail.get("last_version"),
             "branch": detail.get("branch") or entry.checked_out,
-            "deploy_target": deploy.get("target")
-            if isinstance(deploy.get("target"), str)
-            else None,
+            "deploy_target": target_names(deploy),
         }
 
     def add(
