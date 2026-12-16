@@ -31,8 +31,10 @@ def register(mcp: Any, remote: Remote) -> None:
     def write_manifest(
         id: AppId, content: Annotated[str, Field(description="Full platform.toml")]
     ) -> schemas.ConfigurationChanged:
-        """Replace platform.toml in the clone. Validated as TOML; commit afterwards with branches_commit. Needs app.configure; adding, removing or editing a deploy target that serves a scope of criticality medium or above, or changing [project] runtime while one does, needs app.release."""
-        return remote.write_manifest(id, content)
+        """Replace platform.toml: saved on the platform, then written into the clone as a pending change (mirrored=true) for branches_commit to commit. Validated as TOML. Needs app.configure; adding, removing or editing a deploy target that serves a scope of criticality medium or above, or changing [project] runtime while one does, needs app.release."""
+        remote.write_manifest(id, content)
+
+        return remote.export_manifest(id)
 
     @tool(
         mcp, operation("apps", "cloud"), aliases=("set_cloud",), annotations=REACHES_OUT

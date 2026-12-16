@@ -724,6 +724,10 @@ class RemoteClientTest(TempCase):
         remote.write_manifest("p1", "[project]\n")
         self.assertEqual(self.seen["method"], "PUT")
 
+        remote.export_manifest("p1")
+        self.assertEqual(self.seen["method"], "POST")
+        self.assertTrue(self.seen["url"].endswith("/apps/p1/manifest/export"))
+
     def test_a_ci_log_is_read_from_the_runs_log_route(self):
         remote = client.Remote("https://p.example", "tok")
         self.answer = {"text": "boom", "next_start": 4, "more": False}

@@ -128,6 +128,7 @@ SHAPES: dict[str, Any] = {
     },
     "manifest": {"content": "[project]\n"},
     "write_manifest": {},
+    "export_manifest": {"content": "[project]\n", "mirrored": True},
     "set_cloud": {},
     "add_service": {},
     "commit": {"sha": "abc", "branch": "feature/1", "pushed": True},
@@ -1036,6 +1037,14 @@ class RemoteToolsTest(TempCase):
                 self.fake.calls.clear()
                 self.call(tool, args)
                 self.assertIn((method, expected_args, expected_kwargs), self.fake.calls)
+
+    def test_write_manifest_writes_the_file_into_the_clone(self):
+        result = self.call("write_manifest", {"id": "a1", "content": "[project]\n"})
+
+        self.assertEqual(
+            [c[0] for c in self.fake.calls], ["write_manifest", "export_manifest"]
+        )
+        self.assertTrue(result["mirrored"])
 
     def test_a_queued_operation_answers_without_a_job_id(self):
         for tool, args in (

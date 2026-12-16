@@ -24,6 +24,12 @@ class ConfigurationAPI(Resource):
             self._call("PUT", f"projects/-/apps/{id}/manifest", {"content": content}),
         )
 
+    def export_manifest(self, id: str) -> ConfigurationChanged:
+        return _as(
+            ConfigurationChanged,
+            self._call("POST", f"projects/-/apps/{id}/manifest/export"),
+        )
+
     def set_cloud(
         self, id: str, target: str, source: str | None = None
     ) -> ConfigurationChanged:
