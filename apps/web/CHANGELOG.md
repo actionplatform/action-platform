@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.89.0 — 2026-12-16
+
+### Features
+- **web:** owner-only Connect and Settings, expandable permissions table (#2253) (#2264)
+
+### Bug Fixes
+- **hub:** yank follows hub.admin at the item's level (#2260) (#2263)
+- **hub:** label the instance's official plugins with an official scope (#2251) (#2254)
+
 ## v0.88.0 — 2026-12-16
 
 ### Features
