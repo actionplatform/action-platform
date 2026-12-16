@@ -116,3 +116,4 @@ class Items(BaseModel):
 
 class ItemDetail(ItemView):
     versions: list[VersionView] = []
+    can_yank: bool = False
