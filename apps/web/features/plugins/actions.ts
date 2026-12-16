@@ -8,7 +8,7 @@ import type { ConnectionCheck } from "./connection-status";
 
 export async function savePluginOptions(slug: string, values: Record<string, unknown>): Promise<Result<null>> {
   const { session } = await requireOrg();
-  if (!session.grants["org.manage"]) return { ok: false, error: "Only org.manage can change integrations." };
+  if (!session.grants["connect.manage"]) return { ok: false, error: "Only connect.manage can change integrations." };
   const options: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(values)) {
     if (typeof value === "string") {

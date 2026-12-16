@@ -7,12 +7,12 @@ import { requireOrg } from "@/lib/session";
 import { type RuntimeTokenIssuedRow, type SecretRow, v1 } from "@/lib/v1";
 import { changeOf, checkOf, connectionOf, optionsOf, requestOf, type SecretCheck } from "./connections";
 
-const REFUSED = "Only org.manage can change the secrets connection.";
+const REFUSED = "Only connect.manage can change the secrets connection.";
 
 async function manager(): Promise<boolean> {
   const { session } = await requireOrg();
 
-  return !!session.grants["org.manage"];
+  return !!session.grants["connect.manage"];
 }
 
 export async function saveSecretConnection(slug: string, values: Record<string, unknown>): Promise<Result<null>> {

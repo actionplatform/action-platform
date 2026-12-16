@@ -30,8 +30,8 @@ export const DESTINATIONS: Destination[] = [
   { href: "/policies", label: "Policies", short: "Policies", icon: Scale, group: "Governance", hint: "Who approves each action" },
   { href: "/calendar", label: "Calendar", short: "Calendar", icon: CalendarDays, group: "Governance", hint: "Production deploys and freeze windows" },
   { href: "/organization", label: "Team", short: "Team", icon: Users, group: "Organization", hint: "People and what they can do", pages: ORGANIZATION_PAGES },
-  { href: "/connect", label: "Connect", short: "Connect", icon: Plug, group: "Organization", hint: "Code hosts, pipelines and destinations", pages: CONNECT_PAGES, permission: "org.manage" },
-  { href: "/settings", label: "Settings", short: "Settings", icon: Settings, group: "Organization" },
+  { href: "/connect", label: "Connect", short: "Connect", icon: Plug, group: "Organization", hint: "Code hosts, pipelines and destinations", pages: CONNECT_PAGES, permission: "connect.manage" },
+  { href: "/settings", label: "Settings", short: "Settings", icon: Settings, group: "Organization", permission: "settings.manage" },
 ];
 
 export function visibleDestinations(grants: Partial<Grants>): Destination[] {

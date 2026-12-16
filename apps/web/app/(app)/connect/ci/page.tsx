@@ -23,7 +23,7 @@ export default async function CiPage({ searchParams }: { searchParams: Promise<{
         <CiActivityView hosts={await ciActivityOf()} />
       ) : (
         <div className="space-y-5">
-          <CiHosts hosts={await ciHostsOf()} canManage={!!session.grants["org.manage"]} />
+          <CiHosts hosts={await ciHostsOf()} canManage={!!session.grants["connect.manage"]} />
           <PluginSection groups={["ci"]} title="CI plugins" description="The plugins that teach the platform a CI server." empty="No CI plugin is installed." />
         </div>
       )}

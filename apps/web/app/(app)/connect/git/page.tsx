@@ -18,7 +18,7 @@ type Query = { connected?: string; oauth_error?: string; github_app?: string; st
 export default async function GitPage({ searchParams }: { searchParams: Promise<Query> }) {
   const { session, org } = await requireOrg();
   const query = await searchParams;
-  const canManage = !!session.grants["org.manage"];
+  const canManage = !!session.grants["connect.manage"];
   const [hosts, apps] = await Promise.all([hostsOf(org.id), canManage ? oauthApps() : null]);
   const access = Object.fromEntries(await Promise.all(hosts.filter((h) => canManage && h.kind !== "generic").map(async (h) => [h.id, await hostAccess(org.id, h.id)] as const)));
   const origin = publicOrigin(await headers());

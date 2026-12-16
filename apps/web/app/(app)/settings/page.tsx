@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/layout/page";
 import { PageTabs, pickTab, type PageTab } from "@/components/layout/page-tabs";
 import { requireOrg } from "@/lib/session";
@@ -16,6 +17,7 @@ const STATUS: PageTab = { id: "status", label: "Status" };
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const { session } = await requireOrg();
+  if (!session.grants["settings.manage"]) redirect("/dashboard");
   const tabs = session.role === "owner" ? [...TABS, STATUS] : TABS;
   const tab = pickTab(tabs, (await searchParams).tab);
 
