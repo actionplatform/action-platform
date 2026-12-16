@@ -336,7 +336,7 @@ def register(mcp: Any, remote: Remote) -> None:
     def deployments_status(
         id: AppId, deployment: Deployment = None
     ) -> schemas.DeploymentStatus:
-        """Where a deployment stands: queued, running, succeeded, failed or canceled, and `finished` once it is over. Without `deployment`, the app's latest."""
+        """Where a deployment stands: queued, running, succeeded, failed or canceled, and `finished` once it is over. Answers at once: poll with it instead of deployments_wait, which holds the call open. Without `deployment`, the app's latest."""
         project, app = app_in_project(remote, id)
 
         return lookup.summary(lookup.find(remote, project.id, app.id, deployment))
@@ -372,9 +372,9 @@ def register(mcp: Any, remote: Remote) -> None:
                 le=WAIT_SECONDS,
                 description="Seconds to wait for it to finish before answering as it stands",
             ),
-        ] = 300,
+        ] = 60,
     ) -> schemas.DeploymentStatus:
-        """Wait until a deployment finishes, for at most `timeout` seconds, and answer where it stands: `finished` false means it still runs, so call again. Without `deployment`, the app's latest."""
+        """Wait until a deployment finishes, for at most `timeout` seconds (60 by default), and answer where it stands: `finished` false means it still runs, so call again. The call holds the session while it waits; to poll without blocking, call deployments_status, which answers at once. Without `deployment`, the app's latest."""
         project, app = app_in_project(remote, id)
 
         return lookup.summary(

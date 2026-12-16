@@ -163,6 +163,18 @@ class DeploymentsToolsTest(unittest.TestCase):
                 self.server.call_tool("deployments_wait", {"id": "a1", "timeout": 5000})
             )
 
+    def test_wait_defaults_to_a_short_timeout(self):
+        tools = {t.name: t for t in asyncio.run(self.server.list_tools())}
+        schema = tools["deployments_wait"].input_schema
+
+        self.assertEqual(schema["properties"]["timeout"]["default"], 60)
+
+    def test_wait_points_to_status_for_polling(self):
+        tools = {t.name: t for t in asyncio.run(self.server.list_tools())}
+
+        self.assertIn("deployments_status", tools["deployments_wait"].description)
+        self.assertIn("deployments_wait", tools["deployments_status"].description)
+
     def test_no_new_tool_mentions_a_job(self):
         tools = {t.name: t for t in asyncio.run(self.server.list_tools())}
 
