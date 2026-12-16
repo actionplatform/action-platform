@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.98.2 — 2026-12-16
+
+### Features
+- **platform:** teach that a deploy is dispatched, never started by a release or a tag (#2221)
+
+### Bug Fixes
+- **platform:** type the trigger scan of a deploy workflow (#2221)
+
+### Chores
+- **api:** lock apx-aws 1.1.1 and apx-dokploy 0.10.0 (#2224)
+- **api:** require action-platform 0.98.1 (#2224)
+
 ## v0.98.1 — 2026-12-16
 
 ### Bug Fixes
