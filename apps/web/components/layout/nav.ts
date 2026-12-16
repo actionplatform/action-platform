@@ -1,15 +1,22 @@
-import { CalendarDays, ClipboardCheck, Cloud, FolderGit2, GitBranch, KeyRound, LayoutDashboard, LayoutTemplate, LockKeyhole, Package, Plug, Scale, Settings, ShieldCheck, Users, UsersRound, Workflow } from "lucide-react";
+import { Activity, CalendarDays, ClipboardCheck, Cloud, Eye, FolderGit2, GitBranch, KeyRound, LayoutDashboard, LayoutTemplate, ListChecks, LockKeyhole, Monitor, Package, Plug, Repeat, Scale, Settings, ShieldCheck, Users, UsersRound, Workflow } from "lucide-react";
 
 import type { LucideIcon } from "lucide-react";
 import type { Grants, Permission } from "@/lib/permissions";
 
-export type SubPage = { href: string; label: string; icon: LucideIcon; exact?: boolean };
+export type SubPage = { href: string; label: string; icon: LucideIcon; exact?: boolean; permission?: Permission };
 
 export const CONNECT_PAGES: SubPage[] = [
   { href: "/connect/git", label: "Git", icon: GitBranch },
   { href: "/connect/ci", label: "Pipelines", icon: Workflow },
   { href: "/connect/cloud", label: "Cloud", icon: Cloud },
   { href: "/connect/secrets", label: "Secrets", icon: LockKeyhole },
+];
+
+export const LIVE_PAGES: SubPage[] = [
+  { href: "/live/tasks", label: "Tasks", icon: ListChecks },
+  { href: "/live/routines", label: "Routines", icon: Repeat },
+  { href: "/live/machines", label: "Machines", icon: Monitor },
+  { href: "/live/visibility", label: "Visibility", icon: Eye, permission: "project.manage" },
 ];
 
 export const ORGANIZATION_PAGES: SubPage[] = [
@@ -24,6 +31,7 @@ export type Destination = { href: string; label: string; short: string; icon: Lu
 export const DESTINATIONS: Destination[] = [
   { href: "/dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard, group: "Workspace" },
   { href: "/projects", label: "Projects", short: "Projects", icon: FolderGit2, group: "Workspace" },
+  { href: "/live", label: "Live", short: "Live", icon: Activity, group: "Workspace", hint: "Tasks and routines running on your team's machines", pages: LIVE_PAGES },
   { href: "/templates", label: "Templates", short: "Templates", icon: LayoutTemplate, group: "Workspace" },
   { href: "/hub", label: "Registry", short: "Registry", icon: Package, group: "Workspace", hint: "Skills, plugins and assets your organization publishes" },
   { href: "/approvals", label: "Approvals", short: "Approvals", icon: ClipboardCheck, group: "Governance", hint: "Requests waiting for a decision" },
@@ -34,8 +42,12 @@ export const DESTINATIONS: Destination[] = [
   { href: "/settings", label: "Settings", short: "Settings", icon: Settings, group: "Organization", permission: "settings.manage" },
 ];
 
+export function visiblePages(pages: SubPage[], grants: Partial<Grants>): SubPage[] {
+  return pages.filter((p) => !p.permission || grants[p.permission]);
+}
+
 export function visibleDestinations(grants: Partial<Grants>): Destination[] {
-  return DESTINATIONS.filter((d) => !d.permission || grants[d.permission]);
+  return DESTINATIONS.filter((d) => !d.permission || grants[d.permission]).map((d) => (d.pages ? { ...d, pages: visiblePages(d.pages, grants) } : d));
 }
 
 export type NavCounts = Partial<Record<string, number>>;

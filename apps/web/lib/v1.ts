@@ -12,6 +12,7 @@ import { hub } from "./api/hub";
 import { instance } from "./api/instance";
 import { integrations } from "./api/integrations";
 import { jobs } from "./api/jobs";
+import { live } from "./api/live";
 import { organization } from "./api/organization";
 import { projects } from "./api/projects";
 import { rollout } from "./api/rollout";
@@ -91,10 +92,22 @@ export type RuntimeTokenRow = Schemas["RuntimeTokenView"];
 export type RuntimeTokenIssuedRow = Schemas["RuntimeTokenIssued"];
 export type SecretAccessRow = Schemas["AccessLogView"];
 
+export type LiveTaskRow = Schemas["TaskView"];
+export type LiveTaskDetail = Schemas["TaskDetail"];
+export type LiveStageRow = Schemas["StageView"];
+export type LiveLogPage = Schemas["LogPage"];
+export type LiveRoutineRow = Schemas["RoutineView"];
+export type LiveRunRow = Schemas["RunView"];
+export type LiveMachineRow = Schemas["MachineView"];
+export type LiveSettingsRow = Schemas["LiveSettings"];
+export type LiveAudience = Schemas["LiveSettings"]["audience"];
+export type LiveDetail = Schemas["LiveSettings"]["detail"];
+export type LiveStatusRow = Schemas["LiveStatus"];
+
 export type AccessAudit = Schemas["Audit"];
 export type ServiceAuditRow = Schemas["ServiceAudit"];
 export type AccessWho = Schemas["Who"];
 export type AccessPlan = Schemas["Plan"];
 export type AccessChange = Schemas["Change"];
 
-export const v1 = { ...agents, ...ai, ...aiFix, ...approvals, ...approvalPolicies, ...changeRuns, ...context, ...freezes, ...hub, ...organization, ...projects, ...integrations, ...instance, ...jobs, ...serviceAccess, ...rollout, ...runtime, ...secrets };
+export const v1 = { ...agents, ...ai, ...aiFix, ...approvals, ...approvalPolicies, ...changeRuns, ...context, ...freezes, ...hub, ...organization, ...projects, ...integrations, ...instance, ...jobs, ...live, ...serviceAccess, ...rollout, ...runtime, ...secrets };
