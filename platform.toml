@@ -26,6 +26,7 @@ kind = "pypi"
 run_by = "github_actions"
 workflow = "python-publish-pypi.yml"
 package = "action-platform"
+stages = ["library-production"]
 
 [[deploy.targets]]
 name = "api-images"
@@ -34,7 +35,7 @@ run_by = "github_actions"
 workflow = "docker-publish-images.yml"
 component = "api"
 image = "actionplatformio/action-platform-api"
-stages = ["prod"]
+stages = ["web-production"]
 
 [[deploy.targets]]
 name = "web-images"
@@ -43,9 +44,14 @@ run_by = "github_actions"
 workflow = "docker-publish-images.yml"
 component = "web"
 image = "actionplatformio/action-platform-web"
-stages = ["prod"]
+stages = ["web-production"]
 
 [[scopes]]
-name = "prod"
+name = "library-production"
 kind = "library"
-criticality = "high"
+criticality = "medium"
+
+[[scopes]]
+name = "web-production"
+kind = "web"
+criticality = "medium"
