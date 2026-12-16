@@ -58,8 +58,8 @@ RUN apt-get update -qq \
 
 COPY --from=go /usr/local/go /usr/local/go
 COPY --from=docker /usr/local/bin/docker /usr/local/bin/docker
-COPY --from=rust /usr/local/cargo /usr/local/cargo
-COPY --from=rust /usr/local/rustup /usr/local/rustup
+COPY --from=rust --chown=app:app /usr/local/cargo /usr/local/cargo
+COPY --from=rust --chown=app:app /usr/local/rustup /usr/local/rustup
 COPY --from=dotnet9 /usr/share/dotnet /usr/share/dotnet
 COPY --from=dotnet10 /usr/share/dotnet /usr/share/dotnet
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
@@ -74,10 +74,11 @@ COPY --from=ruby /usr/local/lib/ruby /usr/local/lib/ruby
 COPY --from=ruby /usr/local/lib/libruby.so* /usr/local/lib/
 COPY --from=ruby /usr/local/include/ruby-3.3.0 /usr/local/include/ruby-3.3.0
 COPY --from=ruby /usr/local/lib/pkgconfig /usr/local/lib/pkgconfig
-COPY --from=ruby /usr/local/bundle /usr/local/bundle
+COPY --from=ruby --chown=app:app /usr/local/bundle /usr/local/bundle
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
  && ln -s /usr/local/lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
  && npm install --global --no-audit --no-fund corepack@0.36.0 \
+ && rm -rf /root/.npm \
  && corepack enable --install-directory /usr/local/bin pnpm yarn \
  && ldconfig
 
@@ -99,7 +100,8 @@ RUN pip install --no-cache-dir "poetry>=1.8" poetry-plugin-export "uv>=0.8" \
  && ln -s /usr/share/maven/bin/mvn /usr/local/bin/mvn \
  && /usr/local/cargo/bin/rustup target add aarch64-unknown-linux-musl x86_64-unknown-linux-musl \
  && python -c "import ap_build as b; b.static_php('arm64'); b.static_php('x86_64'); b.composer()" \
- && chown -R app:app /home/app /usr/local/bundle /usr/local/cargo /usr/local/rustup /opt/ap-build
+ && chown -R app:app /home/app /opt/ap-build \
+ && find /usr/local/cargo /usr/local/rustup /usr/local/bundle -user root -exec chown app:app {} +
 
 ENV PATH=/opt/java/openjdk/bin:/usr/local/go/bin:/home/app/go/bin:/usr/local/cargo/bin:$PATH \
     GOPATH=/home/app/go \
