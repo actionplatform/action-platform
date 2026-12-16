@@ -8425,7 +8425,7 @@ export interface components {
             created_at: string;
             yanked_at: string | null;
         };
-        Visibility: "organization" | "project" | "app";
+        Visibility: "organization" | "project" | "app" | "official";
         Vulnerability: {
             id: string;
             aliases: string[];

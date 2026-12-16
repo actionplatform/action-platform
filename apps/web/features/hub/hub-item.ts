@@ -21,7 +21,7 @@ export const KIND_LABEL: Record<HubKind, string> = { skill: "Skill", plugin: "Pl
 
 export const KIND_ICON: Record<HubKind, LucideIcon> = { skill: Sparkles, plugin: Boxes, asset: FileBox };
 
-export const SCOPE_LABEL: Record<HubScope, string> = { organization: "Organization", project: "Project", app: "App" };
+export const SCOPE_LABEL: Record<HubScope, string> = { organization: "Organization", project: "Project", app: "App", official: "Official" };
 
 export const SORTS: { id: SortKey; label: string }[] = [
   { id: "score-desc", label: "Score, highest first" },

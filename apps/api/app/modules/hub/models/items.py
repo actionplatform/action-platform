@@ -22,6 +22,7 @@ class Visibility(StrEnum):
     ORGANIZATION = "organization"
     PROJECT = "project"
     APP = "app"
+    OFFICIAL = "official"
 
 
 class Kind(StrEnum):
