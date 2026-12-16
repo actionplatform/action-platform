@@ -3,6 +3,8 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
+import tomllib
+
 from tests.test_access import GateCase
 
 
@@ -206,3 +208,57 @@ class ConfigStoreAdoptTest(GateCase):
         self.store.adopt("r12", self.root, keep=True)
 
         self.assertEqual(self.store.held("r12")["scopes"], ["prod"])
+
+
+class ConfigStoreExportTest(GateCase):
+    def setUp(self):
+        super().setUp()
+        from app.repositories.configuration.config_store import ConfigStore
+
+        self.store = ConfigStore(self.app.state.db)
+        self.root = Path(tempfile.mkdtemp())
+        self.file = self.root / "platform.toml"
+
+    def write(self, text: str) -> None:
+        self.file.write_text(text, encoding="utf-8")
+
+    def test_export_keeps_the_scopes_of_the_file(self):
+        self.write(
+            '[project]\nname = "x"\n\n[[scopes]]\nname = "prod"\nbranch = "main"\n'
+            '\n[[scopes]]\nname = "dev"\nbranch = "develop"\n'
+        )
+        self.store.adopt("e1", self.root)
+        self.store.set("e1", {"project": {"name": "x"}, "deploy": {"target": "docker"}})
+
+        self.store.export("e1", self.root)
+
+        data = tomllib.loads(self.file.read_text(encoding="utf-8"))
+        self.assertEqual(data["deploy"], {"target": "docker"})
+        self.assertEqual(
+            data["scopes"],
+            [
+                {"name": "prod", "branch": "main"},
+                {"name": "dev", "branch": "develop"},
+            ],
+        )
+        self.assertFalse(self.store.adopt("e1", self.root))
+
+    def test_export_round_trips_a_file_with_scopes(self):
+        text = '[project]\nname = "x"\n\n[[scopes]]\nname = "prod"\n'
+        self.write(text)
+        self.store.adopt("e2", self.root)
+
+        self.store.export("e2", self.root)
+
+        self.assertEqual(
+            tomllib.loads(self.file.read_text(encoding="utf-8")), tomllib.loads(text)
+        )
+
+    def test_export_drops_a_platform_table_the_platform_removed(self):
+        self.write('[project]\nname = "x"\n\n[deploy]\ntarget = "docker"\n')
+        self.store.adopt("e3", self.root)
+        self.store.set("e3", {"project": {"name": "x"}})
+
+        self.store.export("e3", self.root)
+
+        self.assertNotIn("deploy", tomllib.loads(self.file.read_text(encoding="utf-8")))

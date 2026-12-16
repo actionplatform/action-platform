@@ -191,9 +191,10 @@ class ConfigStore:
         return dump_toml(self.resolve(registry_id, root))
 
     def export(self, registry_id: str, root: Path) -> Path:
-        """Write the mirror: platform.toml in the clone from what the platform keeps; the file written is the one the next sync compares against."""
+        """Write the mirror: platform.toml in the clone from what the platform keeps, with the file's own tables the platform does not keep, such as [[scopes]]; the file written is the one the next sync compares against."""
         file = root / CONFIG_FILE
-        text = self.render(registry_id, root)
+        current = file.read_text(encoding="utf-8") if file.exists() else None
+        text = dump_toml(_with_own(self.resolve(registry_id, root), current))
         file.write_text(text, encoding="utf-8")
 
         with self.database.session() as s:
@@ -216,6 +217,21 @@ def use_freezes(check: Frozen | None) -> None:
 
 def _digest(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _with_own(data: dict, file: str | None) -> dict:
+    """`data` with the top-level tables of `file` outside TABLES, in the file's order."""
+    if file is None:
+        return data
+
+    try:
+        current = tomllib.loads(file)
+    except tomllib.TOMLDecodeError:
+        return data
+
+    own = {k: v for k, v in current.items() if k not in TABLES}
+
+    return {**data, **own}
 
 
 def _keeping(data: dict, stored: dict) -> dict:
