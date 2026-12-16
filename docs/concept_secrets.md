@@ -144,9 +144,9 @@ Secrets().get("DB_URL")
 | Issue and revoke runtime tokens | `secrets.token` (maintainer and above; the `release` token scope) |
 | Read the access log | `secrets.audit` (maintainer and above; the `release` token scope) |
 | Read values at runtime | a live runtime token for the scope |
-| Read or change the organization's maximum token lifetime | `org.manage` |
+| Read or change the organization's maximum token lifetime | `settings.manage` |
 | Enable or disable the service | `app.configure` |
-| Manage connections | `org.manage` |
+| Manage connections | `connect.manage` |
 
 ## Access log
 

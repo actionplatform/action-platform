@@ -36,7 +36,7 @@ def add_host(
     caller: CallerDep,
     writes: IntegrationsDep,
 ) -> schemas.HostRow:
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
 
     return host_row(
         writes.add_host(
@@ -58,7 +58,7 @@ def remove_host(
     caller: CallerDep,
     writes: IntegrationsDep,
 ) -> None:
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     writes.remove_host(org.id, host_id)
     TemplateRepos.forget(org.id)
 
@@ -71,7 +71,7 @@ def rotate_host_token(
     caller: CallerDep,
     writes: IntegrationsDep,
 ) -> None:
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     writes.update_host_token(org.id, host_id, body.token)
 
 
@@ -83,7 +83,7 @@ def set_host_owner(
     caller: CallerDep,
     writes: IntegrationsDep,
 ) -> None:
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     writes.set_host_owner(org.id, host_id, body.owner)
 
 

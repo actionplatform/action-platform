@@ -25,8 +25,8 @@ def oauth_apps(
     providers: HostProvidersDep,
     services: ConnectionProvidersDep,
 ) -> list[schemas.OAuthAppRow]:
-    """The organization's own OAuth apps, one per provider (`org.manage`)."""
-    allowed(caller, org, "org.manage")
+    """The organization's own OAuth apps, one per provider (`connect.manage`)."""
+    allowed(caller, org, "connect.manage")
     rows = []
 
     for provider, app in writes.oauth_apps(org.id).items():
@@ -63,7 +63,7 @@ def save_oauth_app(
     caller: CallerDep,
     writes: IntegrationsDep,
 ) -> None:
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     writes.save_oauth_app(
         org.id, provider, body.client_id, body.client_secret, body.base_url
     )
@@ -76,5 +76,5 @@ def clear_oauth_app(
     caller: CallerDep,
     writes: IntegrationsDep,
 ) -> None:
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     writes.clear_oauth_app(org.id, provider)

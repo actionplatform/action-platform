@@ -26,7 +26,7 @@ def rename_organization(
     caller: CallerDep,
     writes: OrganizationDirectoryDep,
 ) -> schemas.OrganizationInfo:
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "settings.manage")
     renamed = OrganizationNaming(writes).apply(org, body.name, body.slug)
 
     return schemas.OrganizationInfo(id=renamed.id, name=renamed.name, slug=renamed.slug)
@@ -50,7 +50,7 @@ def set_git_author(
     caller: CallerDep,
     writes: OrganizationDirectoryDep,
 ) -> schemas.GitAuthor:
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "settings.manage")
     name, email = writes.set_git_author(org.id, body.name, body.email)
 
     return schemas.GitAuthor(name=name, email=email)
@@ -73,7 +73,7 @@ def set_back_merge_mode(
     writes: OrganizationDirectoryDep,
 ) -> back_merge.BackMergeSetting:
     """`auto`: after the stable branch moves, the platform opens the sync pull request into develop and merges it once its gates pass. `manual`: it only opens the pull request and flags it pending."""
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "settings.manage")
 
     return back_merge.BackMergeSetting(mode=writes.set_back_merge(org.id, body.mode))
 
@@ -95,7 +95,7 @@ def set_timezone(
     writes: OrganizationDirectoryDep,
 ) -> TimezoneSetting:
     """The IANA zone freeze windows and the calendar are read in (`UTC` until set). Changing it keeps every freeze at its wall-clock hours."""
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "settings.manage")
 
     return TimezoneSetting(timezone=writes.change_timezone(org.id, body.timezone))
 
@@ -118,7 +118,7 @@ def delete_organization(
     cloud: bool = False,
 ) -> Response | common.Removed:
     """The organization leaves the platform with everything it owned. `confirm` must be its slug; only an owner may. `cloud` tears every app's deploy stacks down first, on the worker (202 with the job id)."""
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "settings.manage")
     target = caller.member_of(organization_id)
 
     if target is None or target.id != org.id:

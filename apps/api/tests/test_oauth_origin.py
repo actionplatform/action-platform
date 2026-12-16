@@ -10,7 +10,7 @@ from tests.test_google_sign_in import GoogleCase
 PUBLIC = "https://ap.example.com"
 FOREIGN = "https://elsewhere.example"
 PROVIDERS = ("github", "gitlab", "bitbucket", "sentry")
-MANAGE = ("owner", "admin")
+MANAGE = ("owner",)
 SAME_ORIGIN = (PUBLIC, f"{PUBLIC}/", "https://AP.example.com", f"{PUBLIC}:443")
 OTHER_ORIGINS = (
     FOREIGN,

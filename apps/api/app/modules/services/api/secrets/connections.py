@@ -1,4 +1,4 @@
-"""Secret connections: the organization's accounts in the secret backend plugins, never tied to a scope. One is the default and every secret is written through it. Every route takes `org.manage` but the connect template, which the connect command fetches unauthenticated."""
+"""Secret connections: the organization's accounts in the secret backend plugins, never tied to a scope. One is the default and every secret is written through it. Every route takes `connect.manage` but the connect template, which the connect command fetches unauthenticated."""
 
 from fastapi import APIRouter, Response
 from fastapi.responses import PlainTextResponse
@@ -21,7 +21,7 @@ from app.modules.services.services.secrets import (
 
 router = APIRouter(prefix="/api/v1/services/secrets", tags=["services"])
 
-MANAGE = "org.manage"
+MANAGE = "connect.manage"
 
 
 @router.get("/connections")

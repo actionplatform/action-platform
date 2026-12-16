@@ -1,4 +1,4 @@
-"""The organization's secrets policy: the longest a runtime token may live. Reading and changing it take `org.manage`."""
+"""The organization's secrets policy: the longest a runtime token may live. Reading and changing it take `settings.manage`."""
 
 from fastapi import APIRouter
 
@@ -9,7 +9,7 @@ from app.modules.services.services.secrets import policy_view
 
 router = APIRouter(prefix="/api/v1/services/secrets", tags=["services"])
 
-MANAGE = "org.manage"
+MANAGE = "settings.manage"
 
 
 @router.get("/policy")

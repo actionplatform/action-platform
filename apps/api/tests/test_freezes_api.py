@@ -292,7 +292,7 @@ class WindowTest(FreezesCase):
 
 
 class TimezoneTest(FreezesCase):
-    def test_only_owners_and_admins_set_the_zone_and_everyone_reads_it(self):
+    def test_only_owners_set_the_zone_and_everyone_reads_it(self):
         for role in ROLES:
             with self.subTest(role=role):
                 self.as_role(role)
@@ -302,7 +302,7 @@ class TimezoneTest(FreezesCase):
                     headers=self.h(),
                 )
 
-                self.assertEqual(res.status_code, 200 if role in ADMINS else 403)
+                self.assertEqual(res.status_code, 200 if role == "owner" else 403)
                 self.assertEqual(
                     self.client.get(
                         "/api/v1/settings/timezone", headers=self.h()

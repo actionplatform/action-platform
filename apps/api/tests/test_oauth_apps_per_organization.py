@@ -10,7 +10,7 @@ from tests.roles import ROLES, RoleCase
 from tests.support import register_app
 
 GITLAB = {"client_id": "acme-cid", "client_secret": "acme-sec"}
-MANAGERS = ("owner", "admin")
+MANAGERS = ("owner",)
 
 
 class OAuthAppsPerOrganizationTest(RoleCase):
@@ -40,7 +40,7 @@ class OAuthAppsPerOrganizationTest(RoleCase):
             "/api/v1/oauth/apps/gitlab", json=body, headers=self.h(token)
         ).status_code
 
-    def test_only_owners_and_admins_read_and_change_their_apps(self):
+    def test_only_owners_read_and_change_their_apps(self):
         for role in ROLES:
             with self.subTest(role=role):
                 self.as_role(role)

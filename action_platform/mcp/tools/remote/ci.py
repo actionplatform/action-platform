@@ -353,7 +353,7 @@ def register(mcp: Any, remote: Remote) -> None:
         ] = "jenkins",
         organization: OrgId = None,
     ) -> schemas.CiHostRow:
-        """Connect a CI server to the organization (needs org.manage and an admin-scoped token). The token is read from `token_env` on this machine and sealed on the platform; ask the user to export it rather than typing it into the chat. test_ci_host checks it afterwards."""
+        """Connect a CI server to the organization (needs connect.manage and an admin-scoped token). The token is read from `token_env` on this machine and sealed on the platform; ask the user to export it rather than typing it into the chat. test_ci_host checks it afterwards."""
         return remote.add_ci_host(
             kind, base_url, token_from(token_env), username, name, organization
         )

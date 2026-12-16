@@ -2,14 +2,14 @@
 
 Who may do what, in one place: **roles** say what a person can do, **token scopes** say what a token may do on that person's behalf, **reach** says where. A request through `/api/v1` passes only when all three agree; the web app checks the role alone (a browser session has no token).
 
-A person has an **organization role** (`owner`, `admin` or `member`) and, in each team they belong to, a **team role** (`maintainer`, `deployer`, `developer` or `viewer`). Owners and admins run the organization and reach every project. A member reaches the projects of the teams they are in, with the role they hold in the team that owns each project.
+A person has an **organization role** (`owner`, `admin` or `member`) and, in each team they belong to, a **team role** (`maintainer`, `deployer`, `developer` or `viewer`). Owners and admins run the organization and reach every project; only an owner reaches Connect and the organization settings. A member reaches the projects of the teams they are in, with the role they hold in the team that owns each project.
 
 ## Organization roles
 
 | Role | What it is |
 |---|---|
-| `owner` | everything an `admin` has, plus what only an owner may do: give or take the `owner` role, invite or remove an owner, delete the organization, see the platform's status for the organization under Settings → Status. At least one per organization; the last one cannot be demoted or removed |
-| `admin` | every permission, on the organization and on every project and app |
+| `owner` | every permission: everything an `admin` has, plus `connect.manage` (Connect) and `settings.manage` (Settings, including deleting the organization and the platform's status under Settings → Status), and giving or taking the `owner` role, inviting or removing an owner. At least one per organization; the last one cannot be demoted or removed |
+| `admin` | every permission but `connect.manage` and `settings.manage`, on the organization and on every project and app |
 | `member` | no organization permission; what a member does on a project comes from their role in the team that owns it |
 
 ## Team roles
@@ -25,7 +25,9 @@ A person has an **organization role** (`owner`, `admin` or `member`) and, in eac
 
 | Permission | Grants | Decided by |
 |---|---|---|
-| `org.manage` | members, invitations, creating, renaming and deleting teams, source hosts, the organization's OAuth apps and GitHub App (with its webhook secret), commit identity, settings, plugin options, imports, [service access](concept_service_access.md) | the organization role: `owner`, `admin` |
+| `org.manage` | members, invitations, creating, renaming and deleting teams, imports, [service access](concept_service_access.md), approval policies, organization-wide freezes, template sources, the audit trail, reading which accounts a code host reaches (`GET hosts/{id}/access`) | the organization role: `owner`, `admin` |
+| `connect.manage` | Connect: add, rotate and remove code hosts and CI hosts, the organization's OAuth apps and GitHub App (with its webhook secrets), plugin options and checks (clouds, pipelines), secret connections | the organization role: `owner` |
+| `settings.manage` | Settings: the organization's name, commit identity, time zone, git-flow and change-flow defaults, back-merge mode, AI settings and key, the secrets policy, the platform status, deleting the organization | the organization role: `owner` |
 | `team.manage` | a team's members and their team role | the organization role (`owner`, `admin`), or the role in that team (`maintainer`) |
 | `project.manage` | create and delete projects, add and remove apps, change an app's code host (`PUT …/host`), install the platform files, turn an app's branch protection off, create and delete scopes and change their criticality | the role on the project: `owner`, `admin`, `maintainer` |
 | `app.release` | create releases and deploy them, merge pull requests, commit straight onto a protected branch (`direct` on `POST …/commit`), change the app's CI job, start a CI job that deploys or a run off a work branch | the role on the project: `owner`, `admin`, `maintainer`, `deployer` |
@@ -41,6 +43,12 @@ A person has an **organization role** (`owner`, `admin` or `member`) and, in eac
 `secrets.manage`, the permission these replace, is still accepted for one release: a check naming it holds only when all five are held. No API token reads a secret value; only a runtime token does, through the runtime endpoint.
 
 Reading (lists, detail, logs, jobs, briefs) needs no permission, only a role on the project: `viewer` and above in the owning team, or `owner` / `admin`.
+
+## The permission registry
+
+Every permission is declared once, in `REGISTRY` in `action_platform/core/access.py`: its id (`<domain>.<action>`), its domain (`organization`, `settings`, `connect`, `team`, `project`, `app`, `secrets`, `hub`), a title, a description of what it allows and what it does not, and a risk level (`low`, `medium`, `high`, `critical`). Roles (`GRANTS`) and token scopes (`SCOPE_PERMISSIONS`) are sets over it; importing the module fails when one names a permission the registry lacks, and a test fails when an API route or a web page checks one. A new service adds its domain to `DOMAINS`, its permissions to `REGISTRY` and grants them in `GRANTS` and `SCOPE_PERMISSIONS`: nothing else lists them. `GET /api/v1/access` serves the registry (`domains`, and each permission's `domain`, `title`, `description` and `risk`).
+
+The token's `admin` scope carries `connect.manage` and `settings.manage` too; they still need the `owner` role.
 
 The rules are code in the library (`action_platform/core/access.py`), applied by the API in front of every call, which answers 403 naming the missing permission. The web app holds no copy: it reads the table from the API (`GET /api/v1/access`) to hide or disable what the role lacks.
 
@@ -78,7 +86,9 @@ Migration `0061` moved the platform-wide apps there: each was copied to every or
 | give a project to another team | `project.manage` on the project and, on the target team, a maintainer (an owner or admin may pick any team); clearing the team takes `org.manage` |
 | delete a project, add and remove apps | `project.manage` on the project |
 | tear down a scope's stacks (`POST …/scopes/{name}/destroy`, what `action-platform destroy` asks on a [linked project](use_cli.md#on-a-linked-project)), or an app's with **Delete stacks** | `project.manage` and `app.release` on the project: owner, admin, maintainer; a token needs the `release` and `admin` scopes |
-| create, change, switch on/off and delete an organization-wide [freeze](concept_freezes.md); set the organization's time zone | `org.manage`: owner, admin |
+| create, change, switch on/off and delete an organization-wide [freeze](concept_freezes.md) | `org.manage`: owner, admin |
+| set the organization's time zone and every other organization setting, delete the organization | `settings.manage`: owner |
+| code hosts, CI hosts, OAuth apps, the GitHub App, plugin options, secret connections | `connect.manage`: owner |
 | the same for a project's freeze | `project.manage` on the project |
 | save the organization's [approval policy](concept_approvals.md) | `org.manage`: owner, admin |
 | save or drop a project's approval policy, which can only harden the organization's | `project.manage` on the project |

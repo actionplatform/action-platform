@@ -55,7 +55,7 @@ def set_ai_settings(
     db: DbDep,
 ) -> schemas.AiSettingsView:
     """Opt in or out, pick the provider, the model and the Fix with AI mode (`ci`, or `sandbox` only while a worker's sandbox is ready; omitted keeps it), set the monthly token limit; `api_key` replaces the stored key when given."""
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "settings.manage")
     sandbox = sandbox_of(request.app.state.db)
     view = service.update(
         org.id, _actor(caller), body, None if sandbox.ready else sandbox.reason
@@ -74,7 +74,7 @@ def remove_ai_key(
     db: DbDep,
 ) -> schemas.AiSettingsView:
     """Forget the key; AI turns off until a new one is set."""
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "settings.manage")
     view = service.remove_key(org.id, _actor(caller))
     db.commit()
 

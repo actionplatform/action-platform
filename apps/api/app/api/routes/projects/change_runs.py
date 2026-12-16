@@ -140,7 +140,7 @@ def set_change_flow(
     caller: CallerDep,
     writes: OrganizationDirectoryDep,
 ) -> schemas.ChangeFlowSetting:
-    """Set the organization's default mode for change runs. Needs org.manage."""
-    allowed(caller, org, "org.manage")
+    """Set the organization's default mode for change runs. Needs settings.manage."""
+    allowed(caller, org, "settings.manage")
 
     return schemas.ChangeFlowSetting(mode=writes.set_change_flow(org.id, body.mode))

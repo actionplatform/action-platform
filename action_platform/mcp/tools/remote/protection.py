@@ -72,5 +72,5 @@ def register(mcp: Any, remote: Remote) -> None:
         ],
         organization: OrgId = None,
     ) -> schemas.ProtectionDefault:
-        """Set the organization's default for git-flow enforcement on the code host (needs org.manage). Turning it on queues the sweep that applies the rules to the apps that follow the default, which changes who can push to their repositories — ask first. An app with its own setting (apply_protection) keeps it."""
+        """Set the organization's default for git-flow enforcement on the code host (needs settings.manage). Turning it on queues the sweep that applies the rules to the apps that follow the default, which changes who can push to their repositories — ask first. An app with its own setting (apply_protection) keeps it."""
         return remote.set_protection_default(enforce, organization)

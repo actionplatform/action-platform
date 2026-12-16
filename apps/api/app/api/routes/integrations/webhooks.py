@@ -47,7 +47,7 @@ def webhook(
     caller: CallerDep,
     writes: IntegrationsDep,
 ) -> schemas.WebhookInfo:
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     host = writes.host(org.id, host_id)
 
     return schemas.WebhookInfo(
@@ -65,7 +65,7 @@ def rotate_webhook(
     writes: IntegrationsDep,
 ) -> schemas.WebhookSecret:
     """A new secret; the old one stops verifying at once. Shown this once."""
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     secret = writes.rotate_webhook_secret(org.id, host_id)
     host = writes.host(org.id, host_id)
 
@@ -82,7 +82,7 @@ def app_webhook(
     caller: CallerDep,
     writes: IntegrationsDep,
 ) -> schemas.WebhookInfo:
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
 
     return schemas.WebhookInfo(
         url=f"{settings.api.public_url.rstrip('/')}/api/webhooks/github-app",
@@ -99,7 +99,7 @@ def rotate_app_webhook(
     writes: IntegrationsDep,
 ) -> schemas.WebhookSecret:
     """A new secret for the organization's GitHub App, and for every organization that keeps the same app, since GitHub holds one secret per app. The secret each had keeps verifying until the overlap ends, so deliveries go on while the new one is set on GitHub. Shown this once."""
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     secret, reached, valid_until = writes.rotate_app_webhook_secret(org.id, "github")
     trail = AuditTrail(writes.db)
     others = [

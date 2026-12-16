@@ -196,7 +196,7 @@ def register(mcp: Any, remote: Remote) -> None:
 
     @tool(mcp, operation("secrets", "connections"), annotations=READ_ONLY)
     def secrets_connections(organization: OrgId = None) -> schemas.SecretConnections:
-        """The organization's secret connections (the default first, with the state of its last test) and the secret backends the installed plugins provide. Needs org.manage."""
+        """The organization's secret connections (the default first, with the state of its last test) and the secret backends the installed plugins provide. Needs connect.manage."""
         return remote.secret_connections(organization)
 
     @tool(
@@ -225,7 +225,7 @@ def register(mcp: Any, remote: Remote) -> None:
         annotations=READ_ONLY,
     )
     def secrets_policy(organization: OrgId = None) -> schemas.SecretPolicy:
-        """The organization's maximum runtime token lifetime in days; null when tokens live until revoked. Needs org.manage."""
+        """The organization's maximum runtime token lifetime in days; null when tokens live until revoked. Needs settings.manage."""
         return remote.secret_policy(organization)
 
     @tool(
@@ -244,5 +244,5 @@ def register(mcp: Any, remote: Remote) -> None:
         ],
         organization: OrgId = None,
     ) -> schemas.SecretPolicy:
-        """Cap the lifetime of the organization's runtime tokens: a token asked for longer is refused, one asked without expiry gets the cap. Tokens already issued keep their expiry. Needs org.manage. Ask the user first."""
+        """Cap the lifetime of the organization's runtime tokens: a token asked for longer is refused, one asked without expiry gets the cap. Tokens already issued keep their expiry. Needs settings.manage. Ask the user first."""
         return remote.set_secret_policy(runtime_token_max_days, organization)

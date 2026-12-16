@@ -34,7 +34,7 @@ def github_install(
     writes: IntegrationsDep,
     providers: HostProvidersDep,
 ) -> schemas.OAuthStarted:
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     app = writes.oauth_app(org.id, "github")
 
     if app is None or not app.slug:
@@ -62,8 +62,8 @@ def github_installations(
     writes: IntegrationsDep,
     providers: HostProvidersDep,
 ) -> list[schemas.InstallationRow]:
-    """Every installation of the organization's GitHub App, read with the app's own token (`org.manage`)."""
-    allowed(caller, org, "org.manage")
+    """Every installation of the organization's GitHub App, read with the app's own token (`connect.manage`)."""
+    allowed(caller, org, "connect.manage")
     key = writes.app_key(org.id, "github")
 
     if key is None:
@@ -83,8 +83,8 @@ def github_installations_version(
     caller: CallerDep,
     writes: IntegrationsDep,
 ) -> schemas.InstallationsVersion:
-    """Moves on with every installation delivery from the GitHub App; the page polls it instead of GitHub (`org.manage`)."""
-    allowed(caller, org, "org.manage")
+    """Moves on with every installation delivery from the GitHub App; the page polls it instead of GitHub (`connect.manage`)."""
+    allowed(caller, org, "connect.manage")
 
     return schemas.InstallationsVersion(
         version=writes.installations_version(org.id, "github")
@@ -100,7 +100,7 @@ def github_manifest(
     writes: IntegrationsDep,
     providers: HostProvidersDep,
 ) -> schemas.Manifest:
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     origin = public_origin(request, body.origin)
 
     if writes.app_key(org.id, "github") is not None:
@@ -155,7 +155,7 @@ def github_manifest_callback(
     if org is None:
         raise HTTPException(403, "no organization")
 
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
 
     if not body.code:
         return schemas.OAuthFinished(

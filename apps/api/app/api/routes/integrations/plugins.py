@@ -19,7 +19,7 @@ def plugins(org: OrgDep, caller: CallerDep, manager: PluginsDep) -> Plugins:
 def plugin_options(
     slug: str, org: OrgDep, caller: CallerDep, manager: PluginsDep
 ) -> PluginOptions:
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     store = manager.options(slug, org.id)
 
     return PluginOptions(options=store.public(), secrets=store.stored_secrets())
@@ -35,7 +35,7 @@ def set_plugin_options(
     queue: QueueDep,
 ) -> PluginOptions:
     """Replaces the plugin's options with the body's; a key left out is deleted — except a secret, which a form never sees and so leaves out or sends empty to keep. `null` deletes a secret."""
-    allowed(caller, org, "org.manage")
+    allowed(caller, org, "connect.manage")
     store = manager.options(slug, org.id)
     secrets = set(store.stored_secrets()) | secret_keys(slug)
 
