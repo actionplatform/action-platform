@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import sys
 from collections.abc import Iterable
@@ -9,6 +10,8 @@ from pathlib import Path
 from typing import Any
 
 from action_platform.mcp import catalog, guidance
+from action_platform.mcp.server import MCPServer
+from action_platform.mcp.tools import remote as remote_tools
 
 PAGE = Path(__file__).resolve().parents[2] / "docs" / "reference_mcp_map.md"
 
@@ -138,11 +141,6 @@ def render(tools: list[Any]) -> str:
 
 
 def build_tools() -> list[Any]:
-    import asyncio
-
-    from action_platform.mcp.server import MCPServer
-    from action_platform.mcp.tools import remote as remote_tools
-
     server = MCPServer("action-platform")
     remote_tools.register(server, None)
     catalog.register(server, None)
