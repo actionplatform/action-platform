@@ -504,6 +504,32 @@ class RetryRulesTest(unittest.TestCase):
         runner.run.assert_not_called()
 
 
+class PoolReleaseTest(unittest.TestCase):
+    def test_the_request_connection_is_back_in_the_pool_while_the_ci_answers(self):
+        from sqlalchemy import create_engine, literal, select
+        from sqlalchemy.orm import Session
+
+        from app.services.ci.pipelines import Pipelines
+
+        db = Session(create_engine("sqlite://"))
+        db.execute(select(literal(1)))
+        held = []
+        runner = mock.Mock()
+        runner.runs.side_effect = (
+            lambda job, limit: held.append(db.in_transaction()) or []
+        )
+        ci = mock.Mock(db=db)
+        ci.kind_of.return_value = "jenkins"
+        ci.runner_for.return_value = runner
+        context = mock.Mock()
+        context.config_of.return_value.targets = []
+
+        pipelines = Pipelines(ci, context)
+        pipelines.runs("o1", mock.Mock(ci_job="build"))
+
+        self.assertEqual(held, [False])
+
+
 class JobNamesTest(unittest.TestCase):
     def pipelines(self, kind="jenkins", ci_job=""):
         from action_platform.core.targets import TargetSpec
