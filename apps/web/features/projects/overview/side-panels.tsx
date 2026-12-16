@@ -1,4 +1,4 @@
-import { Boxes, CalendarOff, ShieldCheck, UserCheck, Users, type LucideIcon } from "lucide-react";
+import { Boxes, CalendarOff, LifeBuoy, PhoneCall, ShieldCheck, UserCheck, Users, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -81,17 +81,59 @@ export function ReadinessPanel({ data, settingsHref, policiesHref, calendarHref,
   );
 }
 
-export function OwnershipPanel({ team, settingsHref, canAssign }: { team: { id: string; name: string } | null; settingsHref: string; canAssign: boolean }) {
+export type OwnerTeam = { id: string; name: string; oncall?: string | null; supportName?: string | null; supportUrl?: string | null };
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url;
+  }
+}
+
+function isWebUrl(text: string): boolean {
+  return /^https?:\/\/\S+$/i.test(text);
+}
+
+function ContactRow({ icon, label, editHref, children }: { icon: LucideIcon; label: string; editHref: string | null; children: ReactNode }) {
+  if (children) return <Item icon={icon} label={label}>{children}</Item>;
+  if (!editHref) return null;
+
+  return (
+    <Item icon={icon} label={label} aside={<Link href={editHref} className={linkClass}>Edit</Link>}>
+      <span className="text-secondary">Not set</span>
+    </Item>
+  );
+}
+
+export function OwnershipPanel({ team, settingsHref, canAssign, canEditTeam = false }: { team: OwnerTeam | null; settingsHref: string; canAssign: boolean; canEditTeam?: boolean }) {
+  const teamHref = team ? `/organization/teams/${team.id}` : null;
+  const oncall = team?.oncall?.trim() ?? "";
+  const supportUrl = team?.supportUrl?.trim() ?? "";
+  const supportLabel = team?.supportName?.trim() || (supportUrl ? hostOf(supportUrl) : "");
+
   return (
     <Panel>
       <PanelHeader title="Ownership" />
-      <Item icon={Users} label="Team">
-        {team ? (
-          <Link href={`/organization/teams/${team.id}`} className="break-words underline-offset-4 hover:underline">{team.name}</Link>
-        ) : (
-          <p className="text-secondary">No team owns this project.{canAssign && <> <Link href={settingsHref} className={linkClass}>Assign a team</Link></>}</p>
+      <div className="divide-y divide-border-subtle">
+        <Item icon={Users} label="Team">
+          {team ? (
+            <Link href={`/organization/teams/${team.id}`} className="break-words underline-offset-4 hover:underline">{team.name}</Link>
+          ) : (
+            <p className="text-secondary">No team owns this project.{canAssign && <> <Link href={settingsHref} className={linkClass}>Assign a team</Link></>}</p>
+          )}
+        </Item>
+        {team && (
+          <>
+            <ContactRow icon={PhoneCall} label="On call" editHref={canEditTeam ? teamHref : null}>
+              {oncall && (isWebUrl(oncall) ? <a href={oncall} target="_blank" rel="noopener noreferrer" className="break-words underline-offset-4 hover:underline">{hostOf(oncall)}</a> : <span className="break-words">{oncall}</span>)}
+            </ContactRow>
+            <ContactRow icon={LifeBuoy} label="Support" editHref={canEditTeam ? teamHref : null}>
+              {supportLabel && (supportUrl ? <a href={supportUrl} target="_blank" rel="noopener noreferrer" className="break-words underline-offset-4 hover:underline">{supportLabel}</a> : <span className="break-words">{supportLabel}</span>)}
+            </ContactRow>
+          </>
         )}
-      </Item>
+      </div>
     </Panel>
   );
 }

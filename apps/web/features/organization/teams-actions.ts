@@ -24,10 +24,12 @@ export async function newTeam(name: string, description: string): Promise<Result
   }
 }
 
-export async function editTeam(teamId: string, name: string, description: string): Promise<Result> {
+export type TeamContacts = { oncall: string; supportName: string; supportUrl: string };
+
+export async function editTeam(teamId: string, name: string, description: string, contacts: TeamContacts): Promise<Result> {
   try {
     await requireOrg();
-    await v1.updateTeam(teamId, name, description);
+    await v1.updateTeam(teamId, name, description, { oncall: contacts.oncall, support_name: contacts.supportName, support_url: contacts.supportUrl });
     refresh(teamId);
     return { ok: true, data: null };
   } catch (e) {

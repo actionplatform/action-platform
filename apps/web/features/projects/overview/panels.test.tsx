@@ -91,6 +91,48 @@ describe("OwnershipPanel", () => {
   });
 });
 
+describe("OwnershipPanel contacts", () => {
+  afterEach(cleanup);
+  const owner = { id: "t1", name: "Payments", oncall: "Payments rotation", supportName: "#payments-help", supportUrl: "https://chat.example.com/c/payments" };
+
+  it("shows the on-call contact and the support channel link", () => {
+    render(<OwnershipPanel team={owner} settingsHref="/projects/p1/settings" canAssign={false} />);
+    expect(screen.getByText("On call")).toBeInTheDocument();
+    expect(screen.getByText("Payments rotation")).toBeInTheDocument();
+    const support = screen.getByRole("link", { name: "#payments-help" });
+    expect(support).toHaveAttribute("href", "https://chat.example.com/c/payments");
+    expect(support).toHaveAttribute("target", "_blank");
+  });
+
+  it("links an on-call URL by its host", () => {
+    render(<OwnershipPanel team={{ ...owner, oncall: "https://pager.example.com/schedule/1" }} settingsHref="/projects/p1/settings" canAssign={false} />);
+    expect(screen.getByRole("link", { name: "pager.example.com" })).toHaveAttribute("href", "https://pager.example.com/schedule/1");
+  });
+
+  it("names the support channel by its host when it has no name", () => {
+    render(<OwnershipPanel team={{ ...owner, supportName: null }} settingsHref="/projects/p1/settings" canAssign={false} />);
+    expect(screen.getByRole("link", { name: "chat.example.com" })).toBeInTheDocument();
+  });
+
+  it("hides the rows from viewers when the team has none", () => {
+    render(<OwnershipPanel team={{ id: "t1", name: "Payments" }} settingsHref="/projects/p1/settings" canAssign={false} />);
+    expect(screen.queryByText("On call")).not.toBeInTheDocument();
+    expect(screen.queryByText("Support")).not.toBeInTheDocument();
+    expect(screen.queryByText("Not set")).not.toBeInTheDocument();
+  });
+
+  it("shows Not set with a link to the team to people who manage it", () => {
+    render(<OwnershipPanel team={{ id: "t1", name: "Payments" }} settingsHref="/projects/p1/settings" canAssign={false} canEditTeam />);
+    expect(screen.getAllByText("Not set")).toHaveLength(2);
+    for (const link of screen.getAllByRole("link", { name: "Edit" })) expect(link).toHaveAttribute("href", "/organization/teams/t1");
+  });
+
+  it("shows no contact rows without a team", () => {
+    render(<OwnershipPanel team={null} settingsHref="/projects/p1/settings" canAssign canEditTeam />);
+    expect(screen.queryByText("On call")).not.toBeInTheDocument();
+  });
+});
+
 describe("DependenciesPanel", () => {
   afterEach(cleanup);
 

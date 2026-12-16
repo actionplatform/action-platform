@@ -26,7 +26,7 @@ const ANA: Row = { id: "u1", userId: "u1", name: "Ana", email: "ana@acme.io", ro
 function team(canManageMembers: boolean, members: Row[] = [ANA]) {
   return (
     <TeamDetail
-      team={{ id: "t1", name: "Platform", description: "" }}
+      team={{ id: "t1", name: "Platform", description: "", oncall: "", supportName: "", supportUrl: "" }}
       members={members}
       membersPaging={{ total: members.length, page: 1, per: 10 }}
       candidates={[]}
