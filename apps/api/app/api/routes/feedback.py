@@ -11,7 +11,7 @@ from app.services.feedback import FeedbackService, Reported, TrackerToken
 
 router = APIRouter(prefix="/api/v1", tags=["feedback"])
 
-LIMITER = RateLimiter("feedback", 10, 3600)
+LIMITER = RateLimiter("feedback", 20, 3600)
 REPORTED = Reported()
 
 

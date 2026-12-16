@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -18,7 +19,7 @@ from action_platform.core import home, rest
 from action_platform.core.exception import ActionPlatformError, ProviderError
 from action_platform.core.feedback.report import MAIN_REPO, Report, compose, redact
 
-LIMIT = 5
+LIMIT = 10
 WINDOW = 3600
 URL_LIMIT = 7500
 API = "https://api.github.com"
@@ -257,6 +258,15 @@ class Sender:
 
         return [s for s in stamps if isinstance(s, int | float) and now - s < WINDOW]
 
+    def wait_message(self, stamps: list[float]) -> str:
+        minutes = max(1, math.ceil((min(stamps) + WINDOW - time.time()) / 60))
+        unit = "minute" if minutes == 1 else "minutes"
+
+        return (
+            f"too much feedback sent from this machine: {len(stamps)} of {LIMIT} "
+            f"per hour used, retry in {minutes} {unit}"
+        )
+
     def remember(self, stamps: list[float]) -> None:
         try:
             self.state.parent.mkdir(parents=True, exist_ok=True)
@@ -269,9 +279,7 @@ class Sender:
         stamps = self.recent()
 
         if len(stamps) >= LIMIT:
-            raise ActionPlatformError(
-                "too much feedback sent from this machine; try again later"
-            )
+            raise ActionPlatformError(self.wait_message(stamps))
 
         title = redact(report.title.strip())
         marker = f"<!-- feedback:{report.fingerprint} -->"

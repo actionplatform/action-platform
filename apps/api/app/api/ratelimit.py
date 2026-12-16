@@ -56,6 +56,12 @@ class RateLimiter(_Windowed):
     def allow(self, key: str) -> bool:
         return self._count(key, _moment()) <= self.limit
 
+    def retry_after(self) -> float:
+        """Seconds until the current window ends and the count starts over."""
+        moment = _moment()
+
+        return self.window - moment % self.window
+
 
 class Lockout(_Windowed):
     """`limit` failures per key within one window of `window` seconds shut the key for `cooldown` seconds."""
