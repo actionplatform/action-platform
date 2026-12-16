@@ -205,6 +205,21 @@ class PublishPermissionTest(HubCase):
         self.assertIsNotNone(res.json()["yanked_at"])
         self.assertIn("hub.yanked", self.audit())
 
+    def test_the_detail_says_who_may_yank(self):
+        item_id = self.published(project_id="p1")
+        path = f"/api/v1/hub/items/{item_id}"
+
+        for role, expected in (
+            ("developer", False),
+            ("maintainer", True),
+            ("owner", True),
+        ):
+            with self.subTest(role=role):
+                self.as_role(role)
+                res = self.client.get(path, headers=self.h())
+
+                self.assertEqual(res.json()["can_yank"], expected, res.text)
+
 
 class UploadTest(HubCase):
     def test_semver_must_increase_and_a_version_is_immutable(self):

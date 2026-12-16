@@ -6900,6 +6900,7 @@ export interface components {
             quality_score?: number | null;
             targets: string[];
             versions: components["schemas"]["VersionView"][];
+            can_yank: boolean;
         };
         ItemRequest: {
             kind: components["schemas"]["Kind"];

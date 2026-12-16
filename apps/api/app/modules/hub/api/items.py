@@ -89,13 +89,15 @@ def get_item(
     if official is not None:
         return ItemDetail(**official.model_dump())
 
-    item = _access(caller, org, writes).visible(catalog.item(org.id, item_id))
+    access = _access(caller, org, writes)
+    item = access.visible(catalog.item(org.id, item_id))
     versions = catalog.history(item)
     latest = next((v for v in versions if v.yanked_at is None), None)
 
     return ItemDetail(
         **ItemView.of(item, latest).model_dump(),
         versions=[VersionView.of(v) for v in versions],
+        can_yank=access.holds(item, ADMIN),
     )
 
 

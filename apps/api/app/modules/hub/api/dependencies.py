@@ -8,6 +8,7 @@ from fastapi import Depends, HTTPException
 
 from app.api.dependencies import allowed, app_of, project_of
 from app.api.dependencies.services import get_db
+from app.core.errors import ServiceError
 from app.modules.hub.services import HubCatalog, HubInstalls, HubPublisher
 from app.schemas.refs import OrganizationRef
 from app.services.access.caller import Caller
@@ -79,6 +80,15 @@ class HubAccess:
 
         if app_id is not None:
             app_of(self.writes, self.caller, project, app_id)
+
+    def holds(self, item: Owned, permission: str) -> bool:
+        """Whether the caller holds `permission` where `item` lives, without raising."""
+        try:
+            self.allowed(item.project_id, item.app_id, permission)
+        except (HTTPException, ServiceError):
+            return False
+
+        return True
 
     def permitted(self, item: T, permission: str) -> T:
         """The item, when the caller sees it and holds `permission` where it lives; reading needs nothing more than seeing it."""
