@@ -58,7 +58,22 @@ The web app is a client of the API. Every permission decision is made by the API
 | Bitbucket | `X-Hub-Signature` (SHA-256) HMAC |
 | GitLab | `X-Gitlab-Token` |
 
-All compare in constant time. A host with no stored secret is refused. Webhook bodies are capped at 2 MB.
+All compare in constant time. A host with no stored secret, or an empty one, is refused. Webhook bodies are capped at 2 MB.
+
+GitHub App deliveries reach `/api/webhooks/github-app`. The organizations a delivery reaches are only those whose stored secret verifies the signature. The `X-GitHub-Hook-Installation-Target-Id` header only narrows which secrets are tried. Fields in the body (`organization`, `installation`, repository owner) never choose an organization. The repository name then finds apps inside those organizations only, on a GitHub host.
+
+### Checking the routing in production
+
+1. For each organization that holds the GitHub App, push a commit to one of its apps.
+2. In the GitHub App settings, Advanced, check the delivery got `202`.
+3. In each organization, check that only the pushed app shows a new last webhook time.
+4. Send a forged delivery and expect `403`:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' -X POST "$API_URL/api/webhooks/github-app" \
+  -H 'x-github-event: push' -H 'x-github-hook-installation-target-id: <app id>' \
+  -H 'x-hub-signature-256: sha256=0000' -d '{"repository":{"full_name":"<owner>/<repo>"}}'
+```
 
 ## Templates and plugins
 

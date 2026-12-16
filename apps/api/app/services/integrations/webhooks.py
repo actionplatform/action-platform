@@ -177,7 +177,9 @@ class Webhooks:
     def _signed_by_any(
         cls, kind: str, secrets: list[str], headers: dict[str, str], body: bytes
     ) -> bool:
-        matches = [cls._signed(kind, secret, headers, body) for secret in secrets]
+        matches = [
+            cls._signed(kind, secret, headers, body) for secret in secrets if secret
+        ]
 
         return any(matches)
 
