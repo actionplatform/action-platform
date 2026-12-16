@@ -11,6 +11,7 @@ import { WEB_VERSION } from "@/lib/sentry";
 import { orgsOf } from "@/lib/orgs";
 import { requireOrg } from "@/lib/session";
 import { toDecide } from "@/features/approvals/load";
+import { runningCount } from "@/features/live/load";
 
 async function ApiVersions() {
   try {
@@ -22,14 +23,14 @@ async function ApiVersions() {
 }
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const [{ session, org }, orgs, jar, pending] = await Promise.all([requireOrg(), orgsOf(), cookies(), toDecide()]);
+  const [{ session, org }, orgs, jar, pending, running] = await Promise.all([requireOrg(), orgsOf(), cookies(), toDecide(), runningCount()]);
   const expanded = railFromCookie(jar.get(RAIL_COOKIE)?.value);
   const versions = <Suspense fallback={<VersionList versions={{ web: WEB_VERSION, api: "—", lib: "—" }} />}><ApiVersions /></Suspense>;
 
   return (
     <ScopeProvider>
       <div className="min-h-screen bg-background md:flex">
-        <Sidebar versions={versions} user={{ name: session.user.name, email: session.user.email }} org={org} orgs={orgs} defaultExpanded={expanded} counts={{ "/approvals": pending }} grants={session.grants} />
+        <Sidebar versions={versions} user={{ name: session.user.name, email: session.user.email }} org={org} orgs={orgs} defaultExpanded={expanded} counts={{ "/approvals": pending, "/live": running }} grants={session.grants} />
         <main className="min-h-screen pb-[calc(88px+env(safe-area-inset-bottom))] md:min-w-0 md:flex-1 md:pb-0">
           <div className="w-full px-4 py-5 md:px-8 md:py-8 xl:px-9 xl:pt-9 xl:pb-16"><PageTransition>{children}</PageTransition></div>
         </main>
