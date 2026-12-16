@@ -165,7 +165,7 @@ class DeploymentsToolsTest(unittest.TestCase):
 
     def test_wait_defaults_to_a_short_timeout(self):
         tools = {t.name: t for t in asyncio.run(self.server.list_tools())}
-        schema = tools["deployments_wait"].parameters
+        schema = tools["deployments_wait"].input_schema
 
         self.assertEqual(schema["properties"]["timeout"]["default"], 60)
 
