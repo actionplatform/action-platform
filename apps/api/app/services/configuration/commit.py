@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from action_platform.core.files import CONFIG_FILE
 from action_platform.core.flow import gitflow
 from action_platform.core.flow.local.repository import Repository
 from action_platform.core.flow.workflow import BranchError
@@ -12,6 +15,7 @@ from app.repositories.workspace.registry import Registry
 from app.schemas import CommitBranch, CommitRequest
 from app.services.workspace import git_auth as auth
 from app.services.workspace.checkout import Workspaces
+from app.services.workspace.facts import same_toml
 from app.services.workspace.snapshot import SnapshotService
 
 
@@ -33,7 +37,7 @@ class CommitService:
             repo = Repository(root)
 
             if repo.is_clean():
-                raise Conflict("nothing to commit")
+                raise Conflict(self._nothing_to_commit(id, root, repo.branch))
 
             if body.branch:
                 branch = self._branch_with_changes(repo, body.branch)
@@ -68,6 +72,20 @@ class CommitService:
         SnapshotService(self.registry, self.configs).take(id)
 
         return result
+
+    def _nothing_to_commit(self, id: str, root: Path, branch: str) -> str:
+        """Why the clone has nothing to commit: no pending change at all, or a platform.toml saved on the platform but never written into the clone."""
+        file = root / CONFIG_FILE
+        text = file.read_text(encoding="utf-8") if file.exists() else None
+
+        if text is None or not same_toml(text, self.configs.render(id, root)):
+            return (
+                f"nothing to commit: the clone of {branch} has no pending change, "
+                "but the platform's copy of platform.toml differs from the file on the branch; "
+                "write it into the clone (apps_configure exports it) and commit again"
+            )
+
+        return f"nothing to commit: the clone of {branch} has no pending change and platform.toml matches the platform's copy"
 
     def _branch_with_changes(self, repo: Repository, spec: CommitBranch) -> str:
         with repo.stashed():

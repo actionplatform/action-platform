@@ -106,13 +106,26 @@ class ManifestTest(ApiCase):
 
     def test_nothing_to_commit_is_409(self):
         id = self.add_app()
-
-        self.assertEqual(
-            self.client.post(
-                f"/api/apps/{id}/commit", json={"message": "chore(platform): nothing"}
-            ).status_code,
-            409,
+        res = self.client.post(
+            f"/api/apps/{id}/commit", json={"message": "chore(platform): nothing"}
         )
+
+        self.assertEqual(res.status_code, 409)
+        self.assertIn("platform.toml matches", res.text)
+
+    def test_nothing_to_commit_names_a_manifest_saved_only_on_the_platform(self):
+        id = self.add_app()
+        content = self.client.get(f"/api/apps/{id}/manifest").json()["content"]
+        self.client.put(
+            f"/api/apps/{id}/manifest",
+            json={"content": content + '\n[deploy]\ntarget = "docker"\n'},
+        )
+        res = self.client.post(
+            f"/api/apps/{id}/commit", json={"message": "chore(platform): nothing"}
+        )
+
+        self.assertEqual(res.status_code, 409)
+        self.assertIn("differs from the file on the branch", res.text)
 
 
 class ChangesTest(ApiCase):
