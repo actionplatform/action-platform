@@ -154,10 +154,6 @@ class CapabilitiesTest(McpCase):
                         self.assertEqual(self.catalog.domain_of(name), case["domain"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 @unittest.skipUnless(HAS_MCP, "mcp is not installed")
 class PermissionsDocTest(McpCase):
     def test_use_mcp_lists_the_permissions_the_tools_name(self):
@@ -173,3 +169,27 @@ class PermissionsDocTest(McpCase):
         self.assertIn(
             f"<!-- permissions:start -->\n{table}\n<!-- permissions:end -->", page
         )
+
+
+@unittest.skipUnless(HAS_MCP, "mcp is not installed")
+class McpMapDocTest(unittest.TestCase):
+    def test_the_map_page_is_the_one_the_catalog_renders(self):
+        from action_platform.mcp import map as mcp_map
+
+        page = (ROOT / "docs" / "reference_mcp_map.md").read_text(encoding="utf-8")
+
+        self.assertEqual(page, mcp_map.render(mcp_map.build_tools()))
+
+    def test_the_map_lists_every_domain_and_flow(self):
+        from action_platform.mcp import catalog, map as mcp_map
+
+        page = mcp_map.render(mcp_map.build_tools())
+
+        for domain in catalog.DOMAINS:
+            self.assertIn(f"### {domain}\n", page)
+
+        self.assertIn("### Ship a change", page)
+
+
+if __name__ == "__main__":
+    unittest.main()

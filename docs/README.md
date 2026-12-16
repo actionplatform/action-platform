@@ -53,6 +53,7 @@ The website renders these pages at [actionplatform.io/docs](https://actionplatfo
 | [CLI](use_cli.md) | every command, its flags and environment |
 | [Web app](use_web.md) | every screen |
 | [MCP](use_mcp.md) | tools, prompts and skills for AI clients |
+| [MCP map](reference_mcp_map.md) | domains, flows and permissions of the MCP tools, generated from the catalog |
 | [API](use_api.md) | the JSON API: routes, credentials, errors |
 | [Security](reference_security.md) | authentication, secrets, webhooks, cloud access |
 | [Database](concept_database.md) | the database, migrations, tables, jobs |
