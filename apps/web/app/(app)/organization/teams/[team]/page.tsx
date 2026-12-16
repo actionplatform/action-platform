@@ -32,7 +32,7 @@ export default async function TeamPage({ params, searchParams }: { params: Promi
         <p className="text-sm text-secondary">{team.description || `${org.name} team.`}</p>
       </div>
       <TeamDetail
-        team={{ id: team.id, name: team.name, description: team.description ?? "" }}
+        team={{ id: team.id, name: team.name, description: team.description ?? "", oncall: team.oncall ?? "", supportName: team.supportName ?? "", supportUrl: team.supportUrl ?? "" }}
         members={paginate(members, query).items.map((m) => ({ id: m.id, userId: m.userId, name: m.name, email: m.email, role: m.role }))}
         membersPaging={{ total: members.length, page: query.page, per: query.per }}
         candidates={orgMembers.filter((m) => !inTeam.has(m.userId)).map((m) => ({ userId: m.userId, name: m.name, email: m.email }))}

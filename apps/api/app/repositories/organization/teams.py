@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 from sqlalchemy import Select, select
 
 from action_platform.core.access import ADMIN_ROLES, ORG_ROLES, TEAM_ROLES
@@ -14,10 +16,13 @@ from app.core.db.models import (
 )
 from app.core.shared.clock import now
 from app.core.shared.ids import new_id, slugify
+from app.core.shared.urls import web_url
 from app.repositories.base import (
     DirectoryError,
 )
 from app.repositories.organization.members import MembersReads
+
+CONTACT_LIMITS = {"oncall": 200, "support_name": 100}
 
 
 class TeamsReads(MembersReads):
@@ -292,7 +297,12 @@ class TeamsReads(MembersReads):
 
 class TeamsWrites(TeamsReads):
     def update_team(
-        self, organization_id: str, team_id: str, name: str, description: str
+        self,
+        organization_id: str,
+        team_id: str,
+        name: str,
+        description: str,
+        contacts: Mapping[str, str | None] | None = None,
     ) -> Team:
         team = self.team(organization_id, team_id)
 
@@ -304,12 +314,43 @@ class TeamsWrites(TeamsReads):
         if not name:
             raise DirectoryError("name is required")
 
+        cleaned = self._contacts(contacts or {})
         team.name = name
         team.slug = slugify(name)
         team.description = description.strip() or None
+
+        for field, value in cleaned.items():
+            setattr(team, field, value)
+
         self.db.flush()
 
         return team
+
+    @staticmethod
+    def _contacts(sent: Mapping[str, str | None]) -> dict[str, str | None]:
+        """The contact fields trimmed; empty clears one, a support URL must be http(s)."""
+        cleaned: dict[str, str | None] = {}
+
+        for field, value in sent.items():
+            if field == "support_url":
+                try:
+                    cleaned[field] = web_url(value, "support url")
+                except ValueError as e:
+                    raise DirectoryError(str(e)) from None
+
+                continue
+
+            text = (value or "").strip()
+            limit = CONTACT_LIMITS[field]
+
+            if len(text) > limit:
+                raise DirectoryError(
+                    f"{field.replace('_', ' ')} must be at most {limit} characters"
+                )
+
+            cleaned[field] = text or None
+
+        return cleaned
 
     def delete_team(self, organization_id: str, team_id: str) -> None:
         team = self.team(organization_id, team_id)

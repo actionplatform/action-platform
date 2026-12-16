@@ -8215,6 +8215,9 @@ export interface components {
             name: string;
             slug: string;
             description?: string | null;
+            oncall?: string | null;
+            support_name?: string | null;
+            support_url?: string | null;
             members: components["schemas"]["TeamMemberRow"][];
             projects: components["schemas"]["Named"][];
         };
@@ -8225,6 +8228,9 @@ export interface components {
         TeamUpdate: {
             name: string;
             description: string | null;
+            oncall?: string | null;
+            support_name?: string | null;
+            support_url?: string | null;
         };
         TemplateSourceRow: {
             id: string;

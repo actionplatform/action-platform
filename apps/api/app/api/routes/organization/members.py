@@ -229,7 +229,12 @@ def update_team(
 ) -> dict:
     allowed(caller, org, "org.manage")
     team = writes.change_team(
-        org.id, team_id, body.name, body.description or "", caller.user.id
+        org.id,
+        team_id,
+        body.name,
+        body.description or "",
+        caller.user.id,
+        body.contacts(),
     )
 
     return {"id": team.id, "name": team.name, "slug": team.slug}

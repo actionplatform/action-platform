@@ -6,6 +6,8 @@ import type { DashboardEvent } from "@/lib/insights";
 import { protectionOf } from "@/lib/protection";
 import { pullRequestsPage } from "@/lib/pull-requests";
 import { SyncDevelopButton } from "@/features/activity";
+import { requireOrg } from "@/lib/session";
+import { teamById } from "@/lib/teams";
 import { v1 } from "@/lib/v1";
 import { ACTIVITY_SHOWN, AppContextButton, DependenciesPanel, HealthCard, OverviewColumns, OwnershipPanel, PendingChangesBanner, SourceCard, SummaryGrid } from "@/features/projects";
 import { loadApp } from "@/features/projects/load";
@@ -30,6 +32,8 @@ export default async function OverviewPage({ params, searchParams }: { params: P
   const events = Promise.all(["deployment", "release"].map((kind) => v1.appActivity(view.projectId, view.appId, kind, ACTIVITY_SHOWN).then((a): DashboardEvent[] => a.events))).catch(() => null);
   const policy = v1.approvalPolicies(view.projectId).catch(() => null);
   const freezes = v1.freezes().catch(() => null);
+  const { session, org } = await requireOrg();
+  const owner = view.team ? await teamById(org.id, view.team.id).catch(() => null) : null;
 
   return (
     <>
@@ -50,7 +54,7 @@ export default async function OverviewPage({ params, searchParams }: { params: P
         side={
           <>
             <Suspense fallback={<PanelSkeleton rows={3} />}><ReadinessSlot view={view} protection={protection} policy={policy} freezes={freezes} settingsHref={settingsHref} /></Suspense>
-            <OwnershipPanel team={view.team} settingsHref={`/projects/${view.projectId}/settings`} canAssign={!!view.can["project.manage"]} />
+            <OwnershipPanel team={view.team ? { ...view.team, oncall: owner?.oncall, supportName: owner?.supportName, supportUrl: owner?.supportUrl } : null} settingsHref={`/projects/${view.projectId}/settings`} canAssign={!!view.can["project.manage"]} canEditTeam={!!session.grants["org.manage"]} />
             <DependenciesPanel dependencies={view.dependencies} />
             <SourceCard view={view} base={base} />
           </>

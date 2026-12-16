@@ -1,6 +1,6 @@
 """The organization's people on one session: members, teams and invitations, with the rules an invitation follows and the audit events their changes leave."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any, Protocol
 from zoneinfo import available_timezones
 
@@ -240,10 +240,11 @@ class OrganizationDirectory(OrganizationRepository):
         name: str,
         description: str,
         actor_id: str,
+        contacts: Mapping[str, str | None] | None = None,
     ) -> Team:
         before = self.team(organization_id, team_id)
         was = before.name if before is not None else team_id
-        team = self.update_team(organization_id, team_id, name, description)
+        team = self.update_team(organization_id, team_id, name, description, contacts)
         self.audit.record(
             organization_id,
             AuditKind.TEAM_UPDATED,

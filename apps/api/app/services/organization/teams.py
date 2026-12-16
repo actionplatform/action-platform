@@ -46,6 +46,9 @@ class TeamView:
             name=team.name,
             slug=team.slug,
             description=team.description,
+            oncall=team.oncall,
+            support_name=team.support_name,
+            support_url=team.support_url,
             members=[
                 schemas.TeamMemberRow(
                     userId=u.id,

@@ -109,6 +109,9 @@ class Team(Base):
     name: Mapped[str] = mapped_column(Text, nullable=False)
     slug: Mapped[str] = mapped_column(SHORT, nullable=False)
     description: Mapped[str | None] = mapped_column(Text)
+    oncall: Mapped[str | None] = mapped_column(Text)
+    support_name: Mapped[str | None] = mapped_column(Text)
+    support_url: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, default=now, server_default=func.now()
     )

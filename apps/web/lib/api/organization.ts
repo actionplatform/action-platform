@@ -11,7 +11,7 @@ export const organization = {
   organizations: async () => unwrap(await client.GET("/api/v1/organizations")),
   teams: async () => unwrap(await client.GET("/api/v1/teams")) as Schemas["TeamRow"][],
   createTeam: async (name: string, description = "") => unwrap(await client.POST("/api/v1/teams", { body: { name, description } })),
-  updateTeam: async (id: string, name: string, description = "") => unwrap(await client.PUT("/api/v1/teams/{team_id}", { params: { path: { team_id: id } }, body: { name, description } })),
+  updateTeam: async (id: string, name: string, description = "", contacts: { oncall?: string; support_name?: string; support_url?: string } = {}) => unwrap(await client.PUT("/api/v1/teams/{team_id}", { params: { path: { team_id: id } }, body: { name, description, ...contacts } })),
   deleteTeam: async (id: string) => unwrap(await client.DELETE("/api/v1/teams/{team_id}", { params: { path: { team_id: id } } })),
   addTeamMember: async (teamId: string, userId: string, role: string) => unwrap(await client.POST("/api/v1/teams/{team_id}/members", { params: { path: { team_id: teamId } }, body: { user_id: userId, role } })),
   setTeamMemberRole: async (teamId: string, userId: string, role: string) =>
