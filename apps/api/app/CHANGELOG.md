@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.117.0 — 2026-12-16
+
+### Features
+- live health per scope on the app Overview (#2239)
+- operational links (runbook, logs, metrics, docs) per app on the Overview (#2238)
+- team on-call contact and support channel on the app Overview (#2237)
+
+### Bug Fixes
+- **api:** prove GitHub App webhook routing per organization (#2235)
+
 ## v0.115.2 — 2026-12-16
 
 ### Features
