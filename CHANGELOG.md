@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.102.0 — 2026-12-17
+
+### Performance
+- **lib:** read GitHub team and repository grants concurrently (#2295) (#2296)
+- **lib:** read GitHub repository checks concurrently (#2293) (#2294)
+
+### Chores
+- **api:** pin action-platform 0.101.0 (#2277) (#2278)
+
 ## v0.101.0 — 2026-12-16
 
 ### Features
