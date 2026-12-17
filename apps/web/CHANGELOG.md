@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.95.0 — 2026-12-17
+
+### Features
+- **web:** pin list footers and action bars to the bottom (#2331)
+- **web:** redesign the Project settings page (#2328)
+- agent sessions visibility setting per project (#2312) (#2320)
+- **web:** redesign the Sessions page as master-detail with live activity timeline (#2321)
+
+### Bug Fixes
+- **web:** mobile layout overflow on shared page shell (#2326) (#2330)
+- **web:** show a destination's pages in the mobile drawer only while it is active (#2323) (#2324)
+
 ## v0.94.0 — 2026-12-17
 
 ### Features
