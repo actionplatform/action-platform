@@ -7,6 +7,7 @@ import { Field, Input } from "@/components/ui/input";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { SegmentedControl } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
+import { StickyActions } from "@/components/ui/sticky-actions";
 import { cn } from "@/lib/utils";
 import { createFreeze } from "./actions";
 import { CRITICALITIES, type Criticality, type FreezeDraft, draftProblem } from "./model";
@@ -101,10 +102,10 @@ export function FreezeForm({ id, apps, projects, organization, timezone, onCreat
         )}
         {error && <p role="alert" className="text-[13px] text-status-bad">{error}</p>}
       </PanelBody>
-      <footer className="flex flex-wrap justify-end gap-2 border-t border-border px-4 py-3">
+      <StickyActions className="mx-0 flex flex-wrap justify-end gap-2">
         <Button variant="outline" onClick={onCancel} disabled={pending}>Cancel</Button>
         <Button onClick={submit} loading={pending}>Create freeze</Button>
-      </footer>
+      </StickyActions>
     </Panel>
   );
 }

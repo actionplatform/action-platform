@@ -14,6 +14,7 @@ import { RegistryCard } from "@/components/ui/registry-card";
 import { Select } from "@/components/ui/select";
 import { Cell, PageFooter } from "@/components/ui/data-table";
 import { TBody, Table, Td, Th } from "@/components/ui/table";
+import { StickyActions } from "@/components/ui/sticky-actions";
 import type { HostAccess, Owner } from "@/lib/host-access";
 import { HOST_KINDS, type HostKind, type SourceHost } from "@/lib/source-host-kinds";
 import { usePaged } from "@/lib/use-paged";
@@ -68,7 +69,9 @@ export function SourceHosts({ hosts, access = {}, canManage }: Props) {
             <Field label={meta.tokenLabel} hint={`${meta.tokenHint} Stored encrypted; never shown again.`} className={meta.needsUsername ? "" : "sm:col-span-2"}><Input name="token" type="password" className="font-mono" required /></Field>
           </div>
           {state?.error && <div className="rounded-md border border-foreground px-3 py-2 text-sm">{state.error}</div>}
-          <div className="flex justify-end"><Button type="submit" size="sm" disabled={pending}>{pending ? "Saving…" : "Save host"}</Button></div>
+          <StickyActions className="flex justify-end">
+            <Button type="submit" size="sm" disabled={pending}>{pending ? "Saving…" : "Save host"}</Button>
+          </StickyActions>
         </form>
       }
     >

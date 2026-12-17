@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Panel, PanelHeader } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { StickyActions } from "@/components/ui/sticky-actions";
 import { relativeTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import type { ApprovalPolicies, ApprovalPolicyAction, ApprovalPreviewTeam, ApprovalProjectPreview } from "@/lib/v1";
@@ -180,11 +181,11 @@ export function PolicyEditor({ policy, preview, projects, people, project }: Pro
       </div>
 
       {!readOnly && (
-        <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:items-center">
+        <StickyActions className="mx-0 flex flex-col gap-3 rounded-lg border sm:flex-row sm:items-center">
           <Button size="lg" onClick={save} disabled={!dirty} loading={pending && dirty}>Save</Button>
           <Button size="lg" variant="outline" onClick={discard} disabled={!dirty || pending}>Discard</Button>
           <span role="status" className="text-[13px] text-secondary">{dirty ? "Unsaved changes" : status}</span>
-        </div>
+        </StickyActions>
       )}
       {error && <p role="alert" className="text-[13px] text-status-bad">{error}</p>}
     </div>

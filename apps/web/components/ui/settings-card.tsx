@@ -29,7 +29,7 @@ export function SettingsSectionHeader({ icon: Icon, title, description, aside }:
 
 export function SettingsCard({ icon, title, description, aside, className, bodyClassName, children }: Props) {
   return (
-    <section aria-label={title} className={cn("flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-surface", className)}>
+    <section aria-label={title} className={cn("flex min-w-0 flex-col overflow-clip rounded-lg border border-border bg-surface", className)}>
       <SettingsSectionHeader icon={icon} title={title} description={description} aside={aside} />
       <div className={cn("flex min-w-0 flex-1 flex-col gap-5 p-5", bodyClassName)}>{children}</div>
     </section>
