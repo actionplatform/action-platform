@@ -1,4 +1,3 @@
-import time
 import unittest
 
 from action_platform.core.service_access import (
@@ -10,9 +9,10 @@ from action_platform.core.service_access import (
     Person,
     spec,
 )
+from action_platform.core.service_access.parallel import WORKERS
 from action_platform.providers.access.github.provider import GitHubProvider
 from action_platform.testing.access import MemoryDirectory
-from action_platform.testing.github import FakeGitHub
+from action_platform.testing.github import FakeGitHub, SlowGitHub
 
 ANA = Person("ana@acme.dev", "u-ana", "Ana", "owner", ("platform",))
 BEN = Person("ben@acme.dev", "u-ben", "Ben", "developer", ("backend",))
@@ -350,15 +350,7 @@ class TokenChecks(World):
         self.assertTrue(self.provider.read())
 
 
-DELAY = 0.05
 SIZE = 10
-
-
-class SlowGitHub(FakeGitHub):
-    def send(self, method, path, body=None, query=None, form=None):
-        time.sleep(DELAY)
-
-        return super().send(method, path, body, query, form)
 
 
 def acme(github: FakeGitHub) -> FakeGitHub:
@@ -378,12 +370,10 @@ def acme(github: FakeGitHub) -> FakeGitHub:
 class ConcurrentRead(unittest.TestCase):
     def test_teams_and_repositories_are_read_at_once_with_the_same_grants(self):
         slow = acme(SlowGitHub())
-        started = time.monotonic()
         grants = GitHubProvider("acme", "t", http=slow).read()
-        took = time.monotonic() - started
-        serial = (3 + 2) * SIZE * DELAY
 
         self.assertEqual(
             grants, GitHubProvider("acme", "t", http=acme(FakeGitHub())).read()
         )
-        self.assertLess(took, serial / 2)
+        self.assertGreater(slow.peak, 1)
+        self.assertLessEqual(slow.peak, WORKERS)
