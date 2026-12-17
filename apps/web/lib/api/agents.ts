@@ -4,8 +4,16 @@ export type AgentSession = Schemas["SessionView"];
 export type AgentSessions = Schemas["Sessions"];
 export type AgentEvent = Schemas["EventView"];
 export type AgentEvents = Schemas["Events"];
+export type AgentSettings = Schemas["AgentSettings"];
+export type AgentVisibility = AgentSettings["visibility"];
 
 export const agents = {
+  agentSettings: async (projectId: string): Promise<AgentSettings> =>
+    unwrap(await client.GET("/api/v1/projects/{project_id}/agent-sessions/settings", { params: { path: { project_id: projectId } } })),
+
+  saveAgentSettings: async (projectId: string, body: AgentSettings): Promise<AgentSettings> =>
+    unwrap(await client.PUT("/api/v1/projects/{project_id}/agent-sessions/settings", { params: { path: { project_id: projectId } }, body })),
+
   agentSessions: async (projectId: string, appId: string): Promise<AgentSessions> =>
     unwrap(await client.GET("/api/v1/projects/{project_id}/apps/{app_id}/agent-sessions", { params: { path: { project_id: projectId, app_id: appId }, query: { limit: 100 } } })),
 

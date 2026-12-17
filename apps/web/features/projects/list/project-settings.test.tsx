@@ -17,6 +17,12 @@ describe("ProjectSettings", () => {
     expect(screen.getByRole("region", { name: "Live panel" })).toBeInTheDocument();
   });
 
+  it("renders the agent sessions slot after the Live one", () => {
+    render(<ProjectSettings project={project} teamName={null} teams={[]} anyTeam={false} live={<section aria-label="Live panel" />} agents={<section aria-label="Agent panel" />} />);
+    const regions = screen.getAllByRole("region").map((r) => r.getAttribute("aria-label"));
+    expect(regions).toEqual(["Live panel", "Agent panel"]);
+  });
+
   it("leaves the slot out when there is none", () => {
     render(<ProjectSettings project={project} teamName={null} teams={[]} anyTeam={false} />);
     expect(screen.queryByRole("region", { name: "Live panel" })).toBeNull();
