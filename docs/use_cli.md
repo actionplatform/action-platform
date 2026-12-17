@@ -100,12 +100,9 @@ action-platform agent-sessions update <session> [--status running|waiting] [--ti
 action-platform agent-sessions close <session> [--status done|cancelled|failed] [--summary md | --file s.md] [--app]   # only its person or a maintainer
 action-platform agent-sessions events <session> [--app] [--json]                            # the session's timeline, oldest first
 action-platform agent-sessions record <session> --kind ci_run|test_result|note --title T [--status s] [--detail md] [--url u] [--app]
-<<<<<<< HEAD
 action-platform agent-sessions hook start [--app]   # for the agent's SessionStart hook: opens a claude-code session from the branch; silent, exits 0 on any failure
 action-platform agent-sessions hook stop [--status done|cancelled|failed]   # for the SessionEnd hook: closes it
-=======
 action-platform agent-sessions visibility [--set project|maintainers|owner] [--app] [--json]   # who sees the project's agent sessions; --set needs project.manage
->>>>>>> 00c0843a (docs: agent sessions visibility (#2312))
 action-platform events follow [--after id] [--kind session|pull_request|ci_run|deployment|approval] [--organization o] [--json]   # the organization's event stream as it arrives, reconnecting from the last id
 action-platform events poll [--after id] [--wait s] [--kind k] [--organization o] [--json]   # one bounded read; prints the next --after
 ```
