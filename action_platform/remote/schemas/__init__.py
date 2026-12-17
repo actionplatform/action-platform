@@ -18,6 +18,7 @@ from action_platform.remote.schemas.agents import (
     AgentSessionEvent,
     AgentSessionEvents,
     AgentSessions,
+    AgentSettings,
 )
 from action_platform.remote.schemas.ai import (
     AiDropped,
@@ -420,6 +421,7 @@ __all__ = [
     "AgentSessionEvent",
     "AgentSessionEvents",
     "AgentSessions",
+    "AgentSettings",
     "PlatformEvent",
     "PlatformEvents",
     "ContextEntries",

@@ -145,6 +145,26 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.agent_session_events(project_id, app_id, id, org)
 
+    @tool(mcp, operation("agent_sessions", "visibility"), annotations=READ_ONLY)
+    def agent_sessions_visibility(app: AppId) -> schemas.AgentSettings:
+        """Who sees the agent sessions of the app's project: `project` (everyone who sees it), `maintainers` (only project.manage) or `owner` (the person who opened each session, plus maintainers). Under `maintainers` or `owner`, the list, a session and its events leave out what the caller may not see."""
+        project_id, _, org = target(remote, app)
+
+        return remote.agent_settings(project_id, org)
+
+    @tool(mcp, operation("agent_sessions", "limit"), annotations=REACHES_OUT)
+    def agent_sessions_limit(
+        app: AppId,
+        visibility: Annotated[
+            Literal["project", "maintainers", "owner"],
+            Field(description="Who sees the project's agent sessions"),
+        ],
+    ) -> schemas.AgentSettings:
+        """Change who sees the project's agent sessions. Needs project.manage (maintainer or higher)."""
+        project_id, _, org = target(remote, app)
+
+        return remote.set_agent_settings(project_id, {"visibility": visibility}, org)
+
     @tool(mcp, operation("agent_sessions", "record"), annotations=REACHES_OUT)
     def agent_sessions_record(
         id: SessionId,

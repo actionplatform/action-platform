@@ -7,7 +7,8 @@ from app.core.db import DbSession
 from app.core.errors import Conflict, Invalid, NotFound
 from app.core.shared.clock import now
 from app.modules.agents.models import AgentSession, AgentSessionEvent
-from app.modules.agents.repositories import EventStore, SessionStore
+from app.modules.agents.repositories import EventStore, SessionStore, SettingStore
+from app.modules.agents.services.visibility import PROJECT, Lens
 
 OPEN = ("running", "waiting")
 CLOSED = ("done", "cancelled", "failed")
@@ -38,6 +39,12 @@ class SessionsService:
     def __init__(self, db: DbSession) -> None:
         self.store = SessionStore(db)
         self.events = EventStore(db)
+        self.settings = SettingStore(db)
+
+    def lens(self, project_id: str, viewer_id: str, maintainer: bool) -> Lens:
+        row = self.settings.get(project_id)
+
+        return Lens(row.visibility if row else PROJECT, viewer_id, maintainer)
 
     def find(
         self,
@@ -45,16 +52,31 @@ class SessionsService:
         status: str | None = None,
         actor_id: str | None = None,
         limit: int = 50,
+        lens: Lens | None = None,
     ) -> list[AgentSession]:
-        """The app's sessions, newest first: `status` is one status, `open` or `closed`."""
+        """The app's sessions the viewer sees, newest first: `status` is one status, `open` or `closed`."""
+        if lens is not None:
+            if lens.sees_none:
+                return []
+
+            only = lens.only
+
+            if only is not None:
+                if actor_id and actor_id != only:
+                    return []
+
+                actor_id = only
+
         return self.store.find(
             app_id, _statuses(status), actor_id, max(1, min(int(limit), MAX_LIMIT))
         )
 
-    def get(self, app_id: str, session_id: str) -> AgentSession:
+    def get(
+        self, app_id: str, session_id: str, lens: Lens | None = None
+    ) -> AgentSession:
         row = self.store.get(app_id, session_id)
 
-        if row is None:
+        if row is None or (lens is not None and not lens.sees(row.actor_id)):
             raise NotFound("agent session not found")
 
         return row
@@ -144,11 +166,18 @@ class SessionsService:
     def timeline(self, row: AgentSession) -> list[AgentSessionEvent]:
         return self.events.of(row.id)
 
-    def activity(self, app_id: str, limit: int) -> list[dict[str, Any]]:
-        """The app's sessions and their events as activity entries, newest first: `at`, `kind`, `title`, `status`, `detail`, `url`."""
+    def activity(
+        self, app_id: str, limit: int, lens: Lens | None = None
+    ) -> list[dict[str, Any]]:
+        """The app's sessions the viewer sees, and their events, as activity entries, newest first: `at`, `kind`, `title`, `status`, `detail`, `url`."""
         found: list[dict[str, Any]] = []
 
-        for row in self.store.find(app_id, limit=limit):
+        if lens is not None and lens.sees_none:
+            return found
+
+        only = lens.only if lens is not None else None
+
+        for row in self.store.find(app_id, actor_id=only, limit=limit):
             who = row.actor_name or "someone"
             found.append(
                 {
@@ -173,7 +202,7 @@ class SessionsService:
                     }
                 )
 
-        for event, row in self.events.latest_of_app(app_id, limit):
+        for event, row in self.events.latest_of_app(app_id, limit, only):
             found.append(
                 {
                     "kind": "session_event",

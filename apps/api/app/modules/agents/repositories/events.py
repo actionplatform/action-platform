@@ -24,15 +24,22 @@ class EventStore:
         )
 
     def latest_of_app(
-        self, app_id: str, limit: int
+        self, app_id: str, limit: int, actor_id: str | None = None
     ) -> list[tuple[AgentSessionEvent, AgentSession]]:
-        """The app's latest session events with their sessions, newest first."""
-        rows = self.db.execute(
+        """The app's latest session events with their sessions, newest first; `actor_id` keeps the sessions that person opened."""
+        query = (
             select(AgentSessionEvent, AgentSession)
             .join(AgentSession, AgentSession.id == AgentSessionEvent.session_id)
             .where(AgentSessionEvent.app_id == app_id)
-            .order_by(AgentSessionEvent.created_at.desc(), AgentSessionEvent.id)
-            .limit(limit)
+        )
+
+        if actor_id:
+            query = query.where(AgentSession.actor_id == actor_id)
+
+        rows = self.db.execute(
+            query.order_by(
+                AgentSessionEvent.created_at.desc(), AgentSessionEvent.id
+            ).limit(limit)
         )
 
         return [(event, session) for event, session in rows]

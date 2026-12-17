@@ -18,6 +18,7 @@ from action_platform.remote.schemas import AppRef, ProjectRow
 PROJECT = ProjectRow.model_validate({"id": "p1", "name": "Web", "slug": "web"})
 APP = AppRef.model_validate({"id": "a1", "registry_id": "r1", "name": "demo"})
 BASE = "projects/p1/apps/a1/agent-sessions"
+SETTINGS = "projects/p1/agent-sessions/settings"
 SESSION = {
     "id": "s1",
     "project_id": "p1",
@@ -39,6 +40,9 @@ class AgentSessionsCommandsTest(unittest.TestCase):
 
         def call(method, path, body=None, organization=None, **query):
             self.sent.append((method, path, body, query))
+
+            if path == "projects/p1/agent-sessions/settings":
+                return {"visibility": "project", **(body or {})}
 
             if method == "GET" and path == BASE:
                 return {"items": [SESSION], "can_write": True}
@@ -112,6 +116,24 @@ class AgentSessionsCommandsTest(unittest.TestCase):
                 ),
             ],
         )
+
+    def test_visibility_reads_and_sets_the_projects_setting(self):
+        read = self.run_cli("visibility")
+        self.run_cli("visibility", "--set", "owner")
+
+        self.assertIn("project", read)
+        self.assertEqual(
+            self.sent,
+            [
+                ("GET", SETTINGS, None, {}),
+                ("PUT", SETTINGS, {"visibility": "owner"}, {}),
+            ],
+        )
+
+    def test_visibility_refuses_an_unknown_value(self):
+        self.run_cli("visibility", "--set", "nobody", code=1)
+
+        self.assertEqual(self.sent, [])
 
     def test_an_update_with_nothing_to_change_fails(self):
         self.run_cli("update", "s1", code=1)

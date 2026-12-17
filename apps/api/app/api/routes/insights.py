@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Request
 
+from action_platform.core.access import can
 from app.api.dependencies import (
     CallerDep,
     DbDep,
@@ -132,7 +133,11 @@ def app_activity(
         "project_id": project.id,
         "project": project.name,
     }
-    sessions = [{**names, **e} for e in SessionsService(db).activity(app.id, size)]
+    sessions_service = SessionsService(db)
+    lens = sessions_service.lens(
+        project.id, caller.user.id, can(caller.project_role(project), "project.manage")
+    )
+    sessions = [{**names, **e} for e in sessions_service.activity(app.id, size, lens)]
 
     if kind == SESSION_KIND:
         return schemas.AppActivity(events=[schemas.Event(**e) for e in sessions])

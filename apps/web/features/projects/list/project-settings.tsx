@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { AssignTeamDialog, DeleteProjectDialog, type ProjectRef, type TeamChoice } from "./project-dialogs";
 
-export function ProjectSettings({ project, teamName, teams, anyTeam, live }: { project: ProjectRef; teamName: string | null; teams: TeamChoice[]; anyTeam: boolean; live?: ReactNode }) {
+export function ProjectSettings({ project, teamName, teams, anyTeam, live, agents }: { project: ProjectRef; teamName: string | null; teams: TeamChoice[]; anyTeam: boolean; live?: ReactNode; agents?: ReactNode }) {
   const router = useRouter();
   const [assigning, setAssigning] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -21,6 +21,7 @@ export function ProjectSettings({ project, teamName, teams, anyTeam, live }: { p
         </PanelBody>
       </Panel>
       {live}
+      {agents}
       <Panel>
         <PanelHeader title="Danger zone" />
         <PanelBody className="space-y-3 text-sm">

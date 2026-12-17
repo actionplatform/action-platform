@@ -1,3 +1,4 @@
+export { AgentVisibilityPanel } from "./visibility-panel";
 export { SessionDetail } from "./session-detail";
 export { SessionsPanel } from "./sessions-panel";
 export { SessionsView } from "./sessions-view";
