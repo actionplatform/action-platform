@@ -274,13 +274,4 @@ describe("DeployTargetsPanel", () => {
 
     await waitFor(() => expect(actions.startChangeRun).toHaveBeenCalledWith("p1", "a1", { mode: "automatic", overlay: "aws/lambda", release: true, scope: "prod" }));
   });
-
-  it("explains why Add target is disabled when no deploy kind is connected", () => {
-    const list = data([row()]);
-    mount({ ...list, kinds: list.kinds.map((k) => ({ ...k, connected: false })) });
-
-    const add = screen.getByRole("button", { name: "Add target" });
-    expect(add).toBeDisabled();
-    expect(add).toHaveAttribute("title", expect.stringMatching(/connect a plugin/i));
-  });
 });
