@@ -13,7 +13,7 @@ vi.mock("./actions", () => ({ yankVersion: vi.fn() }));
 import { VersionsList } from "./versions-list";
 
 function version(n: number): HubVersionRow {
-  return { id: `v${n}`, version: `1.0.${n}`, targets: ["claude"], size: 1024, changelog: null, quality_score: 90, yanked_at: null, created_at: "2026-01-01T00:00:00Z" } as HubVersionRow;
+  return { id: `v${n}`, version: `1.0.${n}`, targets: ["claude"], size: 1024, changelog: null, quality_score: 90, yanked_at: null, created_at: "2026-01-01T00:00:00Z" } as unknown as HubVersionRow;
 }
 
 const versions = Array.from({ length: 13 }, (_, i) => version(i + 1));
