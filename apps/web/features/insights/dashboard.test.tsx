@@ -9,7 +9,7 @@ import { grouped } from "./events";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 const actions = vi.hoisted(() => ({ inProgress: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/dashboard" }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/dashboard", useSearchParams: () => new URLSearchParams() }));
 vi.mock("./actions", () => actions);
 
 const POLL_MS = 4000;
