@@ -81,7 +81,7 @@ export function PullRequestCard({ view }: { view: AppView }) {
         <ActionField label="Branch" hint={<Hint text="The head of the pull request — the branch the app is checked out on. Pick another to switch, or create one." />}>
           <div className="flex items-center gap-2">
             <Select size="lg" mono className="min-w-0 flex-1" icon={<GitBranch className="size-4" strokeWidth={1.75} />} value={view.branch} onChange={checkout} disabled={switching || view.workingTree !== "clean" || !view.can["app.flow"]} options={branches} />
-            <button type="button" onClick={() => setBranchOpen(true)} disabled={switching || view.workingTree !== "clean" || !view.can["app.flow"]} className="inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-[7px] border border-border px-3 text-sm hover:border-border-hover hover:bg-surface-hover disabled:opacity-40">New branch</button>
+            <button type="button" onClick={() => setBranchOpen(true)} disabled={switching || view.workingTree !== "clean" || !view.can["app.flow"]} title={!view.can["app.flow"] ? "Your role cannot create branches here." : view.workingTree !== "clean" ? "Commit or discard the pending changes first." : undefined} className="inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-[7px] border border-border px-3 text-sm hover:border-border-hover hover:bg-surface-hover disabled:opacity-40">New branch</button>
           </div>
         </ActionField>
         <ActionField label="Base" hint={<Hint text="Where the branch merges, from the git-flow rules: develop or main." />}>
