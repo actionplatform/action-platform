@@ -129,7 +129,7 @@ class ReleaseStore:
 
     def from_tags(self, app_id: str, tags: list[dict[str, Any]]) -> int:
         """Every tag of the clone as a row — the source that catches what no host names."""
-        for t in tags:
+        for t in sorted(tags, key=lambda t: t["tag"]):
             self.ensure(
                 app_id,
                 t["tag"],

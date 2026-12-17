@@ -88,6 +88,29 @@ class ReleaseStoreTest(GateCase):
         )
         self.assertEqual(body["items"][0]["published_at"][:10], "2026-09-17")
 
+    def test_tags_are_written_in_tag_order(self):
+        tags = [
+            {"tag": "web/v0.1.0", "sha": "aaa"},
+            {"tag": "v0.3.0", "sha": "ccc"},
+            {"tag": "v0.2.0", "sha": "bbb"},
+        ]
+        seen: list[str] = []
+
+        with self.app.state.db.session() as s:
+            store = self.store(s)
+            ensure = store.ensure
+
+            def record(app_id, tag, *args, **kwargs):
+                seen.append(tag)
+
+                return ensure(app_id, tag, *args, **kwargs)
+
+            store.ensure = record
+            store.from_tags("a1", tags)
+            store.from_tags("a1", list(reversed(tags)))
+
+        self.assertEqual(seen, ["v0.2.0", "v0.3.0", "web/v0.1.0"] * 2)
+
     def test_sync_imports_the_clones_tags(self):
         res = self.client.post("/api/v1/projects/p1/apps/a1/imports", headers=self.h())
 
