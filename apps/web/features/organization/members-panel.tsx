@@ -65,7 +65,7 @@ export function MembersPanel({ org, members, paging, invitations, me, canManage,
           ...(members.some((m) => m.email && m.userId !== me) ? [{ key: "email", label: "Email", width: 24, hideBelow: "lg" as const, render: (m: Member) => <EmailCell email={m.email} /> }] : []),
           { key: "role", label: "Role", width: 20, render: role },
           { key: "teams", label: "Teams and roles", width: 22, hideBelow: "md", render: memberTeams },
-          { key: "actions", label: "Actions", width: 8, actions: true, render: (m) => canManage ? <button type="button" title="Remove member" aria-label={`Remove ${m.name}`} disabled={pending || m.userId === me} onClick={() => setRemoving(m)} className={buttonVariants({ variant: "ghost", size: "icon" })}><UserMinus className="size-4" strokeWidth={1.75} /></button> : null },
+          { key: "actions", label: "Actions", width: 8, actions: true, render: (m) => canManage ? <button type="button" title={m.userId === me ? "You cannot remove yourself" : "Remove member"} aria-label={`Remove ${m.name}`} disabled={pending || m.userId === me} onClick={() => setRemoving(m)} className={buttonVariants({ variant: "ghost", size: "icon" })}><UserMinus className="size-4" strokeWidth={1.75} /></button> : null },
         ]}
       />
       {invitations.length > 0 && (
