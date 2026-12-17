@@ -18,7 +18,7 @@ import { canPrompt, TemplatePromptButton } from "./template-prompt";
 export function TemplateLogo({ item, className }: { item: TemplateItem; className?: string }) {
   const Fallback = typeIcon(item.plain ? "repos" : item.type);
   return (
-    <div className={cn("flex size-11 shrink-0 items-center justify-center rounded-lg border border-[#292929] bg-[#0e0e0e] md:size-[42px]", className)}>
+    <div className={cn("flex size-11 shrink-0 items-center justify-center rounded-lg border border-border bg-background md:size-[42px]", className)}>
       {item.icon ? <BrandIcon src={item.icon} title={item.name} className="size-6" /> : <Fallback className="size-[22px] text-secondary" strokeWidth={1.5} />}
     </div>
   );
@@ -92,7 +92,7 @@ export function TemplateCard({ item, targets }: { item: TemplateItem; targets: O
         </div>
         <ArrowUpRight aria-hidden="true" className="size-[17px] shrink-0 text-muted-foreground transition-[color,transform] duration-150 group-hover:-translate-y-px group-hover:translate-x-px group-hover:text-foreground group-focus-visible:text-foreground" strokeWidth={1.75} />
       </div>
-      <div className="mt-3 flex items-center justify-between gap-2 md:mt-auto md:gap-2.5 md:border-t md:border-[#242424] md:pt-3.5">
+      <div className="mt-3 flex items-center justify-between gap-2 md:mt-auto md:gap-2.5 md:border-t md:border-border-subtle md:pt-3.5">
         <TemplateMeta item={item} className="min-w-0 flex-1" />
         {(item.href || (item.type === "cloud" && targets.length > 0)) && (
           <span className="flex min-h-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md bg-primary px-3 text-[13px] font-semibold text-primary-foreground md:ml-auto md:h-[34px] md:min-h-0 md:gap-1.5 md:text-xs md:opacity-0 md:transition-opacity md:duration-150 md:group-hover:opacity-100 md:group-focus-visible:opacity-100 md:[@media(hover:none)]:opacity-100">
@@ -103,7 +103,7 @@ export function TemplateCard({ item, targets }: { item: TemplateItem; targets: O
     </>
   );
 
-  const className = "group flex flex-col rounded-lg border border-border bg-surface p-4 md:min-h-[164px] transition-[background-color,border-color,transform] duration-150 ease-out hover:-translate-y-px hover:border-border-hover hover:bg-[#141414] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/[0.18]";
+  const className = "group flex flex-col rounded-lg border border-border bg-surface p-4 md:min-h-[164px] transition-[background-color,border-color,transform] duration-150 ease-out hover:-translate-y-px hover:border-border-hover hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/[0.18]";
 
   const prompt = canPrompt(item);
   const withPrompt = (card: ReactNode) => (prompt ? <div className="relative flex flex-col">{card}<div className="absolute right-11 top-3.5"><TemplatePromptButton item={item} /></div></div> : card);

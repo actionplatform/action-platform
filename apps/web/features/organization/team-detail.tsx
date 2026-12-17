@@ -38,6 +38,7 @@ export function TeamDetail({ team, members, membersPaging, candidates, projects,
 
 function MembersPanel({ team, members, paging, candidates, roles, canManage }: { team: { id: string }; members: Member[]; paging: PageState; candidates: Candidate[]; roles: RoleOption[]; canManage: boolean }) {
   const [adding, setAdding] = useState(false);
+  const [leaving, setLeaving] = useState<Member | null>(null);
   const [role, setRole] = useState("developer");
   const [userId, setUserId] = useState(candidates[0]?.userId ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +70,7 @@ function MembersPanel({ team, members, paging, candidates, roles, canManage }: {
           { key: "name", label: "Member", width: 30, render: (m) => <Inline><span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border text-[11px] font-semibold uppercase">{m.name.slice(0, 2)}</span><Cell className="font-medium">{m.name}</Cell></Inline> },
           ...(members.some((m) => m.email) ? [{ key: "email", label: "Email", width: 30, hideBelow: "md" as const, render: (m: Member) => <EmailCell email={m.email} /> }] : []),
           { key: "role", label: "Team role", width: 25, render: (m) => <TeamRoleSelect subject={m.name} value={m.role} roles={roles} disabled={!canManage || pending} onChange={(v) => act(() => changeTeamRole(team.id, m.id, v))} /> },
-          { key: "actions", label: "Actions", width: 15, actions: true, render: (m) => canManage ? <button type="button" title="Remove from team" aria-label={`Remove ${m.name} from team`} disabled={pending} onClick={() => act(() => removeMemberFromTeam(team.id, m.id))} className={buttonVariants({ variant: "ghost", size: "icon" })}><UserMinus className="size-4" strokeWidth={1.75} /></button> : null },
+          { key: "actions", label: "Actions", width: 15, actions: true, render: (m) => canManage ? <button type="button" title="Remove from team" aria-label={`Remove ${m.name} from team`} disabled={pending} onClick={() => setLeaving(m)} className={buttonVariants({ variant: "ghost", size: "icon" })}><UserMinus className="size-4" strokeWidth={1.75} /></button> : null },
         ]}
       />
       <Dialog
@@ -86,6 +87,16 @@ function MembersPanel({ team, members, paging, candidates, roles, canManage }: {
           <Select value={role} onChange={setRole} aria-label="Team role" options={roles.map((r) => ({ value: r.id, label: r.label, hint: r.description }))} />
         </label>
       </Dialog>
+      <ConfirmDialog
+        open={leaving !== null}
+        onClose={() => setLeaving(null)}
+        title={leaving ? `Remove ${leaving.name} from the team?` : ""}
+        description="They lose the team's access to its projects. They stay in the organization."
+        confirmLabel="Remove from team"
+        danger
+        pending={pending}
+        onConfirm={() => { const m = leaving; setLeaving(null); if (m) act(() => removeMemberFromTeam(team.id, m.id)); }}
+      />
     </div>
   );
 }
@@ -181,7 +192,7 @@ function SettingsPanel({ team }: { team: TeamInfo }) {
         confirmLabel="Delete team"
         danger
         pending={pending}
-        onConfirm={() => start(async () => { const r = await removeTeam(team.id); if (r.ok) router.push("/teams"); else { setConfirm(false); setError(r.error); } })}
+        onConfirm={() => start(async () => { const r = await removeTeam(team.id); if (r.ok) router.push("/organization/teams"); else { setConfirm(false); setError(r.error); } })}
       />
     </Panel>
   );

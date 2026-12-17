@@ -22,10 +22,10 @@ export function ProjectCard({ project, teams, anyTeam, targets = [] }: { project
       aria-label={`Open ${project.name}`}
       onClick={() => router.push(href)}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); router.push(href); } }}
-      className="group flex cursor-pointer flex-col rounded-xl border border-border bg-surface p-4 md:h-[180px] md:rounded-lg md:px-6 md:py-[22px] transition-[border-color,background-color,transform] duration-150 ease-out hover:-translate-y-px hover:border-border-hover hover:bg-[#131313] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground"
+      className="group flex cursor-pointer flex-col rounded-xl border border-border bg-surface p-4 md:h-[180px] md:rounded-lg md:px-6 md:py-[22px] transition-[border-color,background-color,transform] duration-150 ease-out hover:-translate-y-px hover:border-border-hover hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground"
     >
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 md:items-start">
-        <div className="flex size-11 items-center justify-center rounded-lg border border-[#303030] md:size-12">
+        <div className="flex size-11 items-center justify-center rounded-lg border border-border md:size-12">
           <FolderGit2 className="size-[22px] text-secondary" strokeWidth={1.5} />
         </div>
         <div className="min-w-0 md:col-span-3 md:mt-4">
@@ -45,7 +45,7 @@ export function ProjectCard({ project, teams, anyTeam, targets = [] }: { project
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[13px] text-secondary md:mt-auto md:flex md:items-center md:gap-3 md:border-t md:border-[#242424] md:pt-4">
+      <div className="mt-3 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-2 text-[13px] text-secondary md:mt-auto md:flex md:items-center md:gap-3 md:border-t md:border-border-subtle md:pt-4">
         <span className="flex min-w-0 items-center gap-2 whitespace-nowrap">
           <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", status === "Active" ? "bg-status-ok" : status === "Tearing down" ? "bg-status-warn" : "bg-muted-foreground")} />
           {status}

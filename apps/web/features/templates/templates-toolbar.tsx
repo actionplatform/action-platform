@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 export type TemplateView = "grid" | "list";
 
-const field = "h-12 rounded-lg border border-[#2a2a2a] bg-[#101010] text-sm text-foreground md:h-11";
+const field = "h-12 rounded-lg border border-border bg-background text-sm text-foreground md:h-11";
 
 export function TemplatesToolbar({ search, onSearch, language, languages, onLanguage, view, onView }: {
   search: string;
@@ -32,7 +32,7 @@ export function TemplatesToolbar({ search, onSearch, language, languages, onLang
           value={search}
           onChange={(e) => onSearch(e.target.value)}
           placeholder="Search templates..."
-          className={cn(field, "w-full pl-10 pr-11 placeholder:text-muted-foreground focus:border-[#525252] focus:outline-none focus:ring-2 focus:ring-white/[0.06] [&::-webkit-search-cancel-button]:hidden")}
+          className={cn(field, "w-full pl-10 pr-11 placeholder:text-muted-foreground focus:border-border-hover focus:outline-none focus:ring-2 focus:ring-white/[0.06] [&::-webkit-search-cancel-button]:hidden")}
         />
         {search && <button type="button" aria-label="Clear search" onClick={() => onSearch("")} className="absolute right-1 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-md text-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground"><X className="size-4" strokeWidth={1.75} /></button>}
       </label>
@@ -67,7 +67,7 @@ export function TemplatesToolbar({ search, onSearch, language, languages, onLang
                 aria-label={v === "grid" ? "Grid view" : "List view"}
                 aria-pressed={view === v}
                 onClick={() => onView(v)}
-                className={cn("flex w-11 items-center justify-center transition-colors focus-visible:outline-none focus-visible:bg-surface-hover md:w-[42px]", view === v ? "bg-[#1b1b1b] text-foreground" : "text-muted-foreground hover:text-foreground")}
+                className={cn("flex w-11 items-center justify-center transition-colors focus-visible:outline-none focus-visible:bg-surface-hover md:w-[42px]", view === v ? "bg-surface-selected text-foreground" : "text-muted-foreground hover:text-foreground")}
               >
                 <Icon className="size-[17px]" strokeWidth={1.75} />
               </button>

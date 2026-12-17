@@ -79,8 +79,8 @@ export function ConnectHosts({ configured, connected, origin, orgId, returnTo, g
   return (
     <div className="space-y-4">
       {error && (
-        <div role="alert" className="flex flex-col gap-3 rounded-[8px] border border-[#5a2a2a] bg-[#1a0f0f] px-4 py-3 sm:flex-row sm:items-center">
-          <AlertCircle className="size-5 shrink-0 text-[#e07070]" strokeWidth={1.75} aria-hidden="true" />
+        <div role="alert" className="flex flex-col gap-3 rounded-[8px] border border-status-bad/30 bg-status-bad/10 px-4 py-3 sm:flex-row sm:items-center">
+          <AlertCircle className="size-5 shrink-0 text-status-bad" strokeWidth={1.75} aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <div className="text-sm font-semibold text-foreground">Connection failed</div>
             <div className="text-[13px] text-secondary">{OAUTH_ERRORS[error.trim().toLowerCase()] ?? error}</div>
@@ -96,11 +96,11 @@ export function ConnectHosts({ configured, connected, origin, orgId, returnTo, g
           const logins = (connected[p] ?? []).filter((l) => !gone[`${p}:${l}`]);
           const isConnected = ready && logins.length > 0;
           return (
-            <section key={p} aria-labelledby={`host-${p}`} className="flex min-h-[280px] flex-col rounded-[8px] border border-border bg-[#111111] p-4 transition-colors hover:border-border-hover">
+            <section key={p} aria-labelledby={`host-${p}`} className="flex min-h-[280px] flex-col rounded-[8px] border border-border bg-sidebar p-4 transition-colors hover:border-border-hover">
               <div className="flex items-center gap-2.5">
                 <BrandIcon icon={m.icon} className="size-5" mono={p === "github"} />
                 <h3 id={`host-${p}`} className="text-[18px] font-semibold leading-6">{m.label}</h3>
-                <span className={cn("ml-auto inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-[12px] font-medium", isConnected ? "border-[#1f4d2b] bg-[#0f2416] text-[#6fd38a]" : "border-border text-secondary")}>
+                <span className={cn("ml-auto inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-[12px] font-medium", isConnected ? "border-status-ok/30 bg-status-ok/10 text-status-ok" : "border-border text-secondary")}>
                   {isConnected && <Check className="size-3" strokeWidth={2.5} aria-hidden="true" />}
                   {isConnected ? "Connected" : "Not connected"}
                 </span>
@@ -151,7 +151,7 @@ export function ConnectHosts({ configured, connected, origin, orgId, returnTo, g
                 <div className="flex h-6 items-center justify-between text-[13px] text-muted-foreground">
                   {ready ? <button type="button" onClick={() => setSetup(p)} className="rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground">Change OAuth app</button> : <span />}
                   {ready && p === "github" && githubApp && <button type="button" onClick={() => setAppWebhook(true)} className="rounded-sm hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground">Webhook…</button>}
-                  {ready && <button type="button" onClick={() => setConfirmRemove(p)} className="rounded-sm hover:text-[#e07070] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground">{p === "github" && githubApp ? "Remove GitHub App" : "Remove connection"}</button>}
+                  {ready && <button type="button" onClick={() => setConfirmRemove(p)} className="rounded-sm hover:text-status-bad focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground">{p === "github" && githubApp ? "Remove GitHub App" : "Remove connection"}</button>}
                 </div>
               </div>
             </section>

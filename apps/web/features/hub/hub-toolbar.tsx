@@ -7,7 +7,7 @@ import type { HubScope } from "@/lib/api/hub";
 import { cn } from "@/lib/utils";
 import { SCOPE_LABEL, SORTS, type SortKey } from "./hub-item";
 
-const field = "h-12 rounded-lg border border-[#2a2a2a] bg-[#101010] text-sm text-foreground md:h-11";
+const field = "h-12 rounded-lg border border-border bg-background text-sm text-foreground md:h-11";
 
 export function HubToolbar({ search, onSearch, scope, scopes, onScope, target, targets, onTarget, sort, onSort }: {
   search: string;
@@ -34,7 +34,7 @@ export function HubToolbar({ search, onSearch, scope, scopes, onScope, target, t
           value={search}
           onChange={(e) => onSearch(e.target.value)}
           placeholder="Search packages..."
-          className={cn(field, "w-full pl-10 pr-11 placeholder:text-muted-foreground focus:border-[#525252] focus:outline-none focus:ring-2 focus:ring-white/[0.06] [&::-webkit-search-cancel-button]:hidden")}
+          className={cn(field, "w-full pl-10 pr-11 placeholder:text-muted-foreground focus:border-border-hover focus:outline-none focus:ring-2 focus:ring-white/[0.06] [&::-webkit-search-cancel-button]:hidden")}
         />
         {search && (
           <button type="button" aria-label="Clear search" onClick={() => onSearch("")} className="absolute right-1 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-md text-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground">

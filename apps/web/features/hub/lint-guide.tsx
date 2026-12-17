@@ -10,7 +10,7 @@ export function LintGuide() {
     <Panel>
       <PanelHeader title="Lint a folder" />
       <PanelBody className="space-y-3">
-        <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-[#0e0e0e] px-3 py-2">
+        <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-background px-3 py-2">
           <code className="min-w-0 truncate font-mono text-[13px]">{COMMAND}</code>
           <CopyButton text={COMMAND} />
         </div>

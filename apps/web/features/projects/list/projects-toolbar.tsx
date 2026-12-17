@@ -37,7 +37,7 @@ export function ProjectsToolbar({ query, onQuery, sort, onSort, shown, onShown }
           value={query}
           onChange={(e) => onQuery(e.target.value)}
           placeholder="Search projects..."
-          className="h-12 w-full rounded-lg border border-[#2a2a2a] bg-[#101010] pl-10 pr-11 text-sm text-foreground placeholder:text-muted-foreground focus:border-[#525252] focus:outline-none focus:ring-2 focus:ring-white/[0.06] md:h-11 [&::-webkit-search-cancel-button]:hidden"
+          className="h-12 w-full rounded-lg border border-border bg-background pl-10 pr-11 text-sm text-foreground placeholder:text-muted-foreground focus:border-border-hover focus:outline-none focus:ring-2 focus:ring-white/[0.06] md:h-11 [&::-webkit-search-cancel-button]:hidden"
         />
         {query && <button type="button" aria-label="Clear search" onClick={() => onQuery("")} className="absolute right-1 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-md text-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground"><X className="size-4" strokeWidth={1.75} /></button>}
       </label>
@@ -53,7 +53,7 @@ export function ProjectsToolbar({ query, onQuery, sort, onSort, shown, onShown }
               aria-expanded={open}
               aria-controls={menuId}
               onClick={toggle}
-              className="flex h-12 w-full items-center gap-2.5 rounded-lg border border-[#2a2a2a] bg-[#101010] px-3.5 text-sm text-foreground hover:border-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/[0.06] md:h-11 md:w-auto md:min-w-48"
+              className="flex h-12 w-full items-center gap-2.5 rounded-lg border border-border bg-background px-3.5 text-sm text-foreground hover:border-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/[0.06] md:h-11 md:w-auto md:min-w-48"
             >
               <Archive className="size-4 text-secondary" strokeWidth={1.75} />
               <span className="flex-1 text-left">{showing.label}</span>
@@ -71,7 +71,7 @@ export function ProjectsToolbar({ query, onQuery, sort, onSort, shown, onShown }
               aria-expanded={open}
               aria-controls={menuId}
               onClick={toggle}
-              className="flex h-12 w-full items-center gap-2.5 rounded-lg border border-[#2a2a2a] bg-[#101010] px-3.5 text-sm text-foreground hover:border-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/[0.06] md:h-11 md:w-auto md:min-w-48"
+              className="flex h-12 w-full items-center gap-2.5 rounded-lg border border-border bg-background px-3.5 text-sm text-foreground hover:border-border-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/[0.06] md:h-11 md:w-auto md:min-w-48"
             >
               <ArrowUpDown className="size-4 text-secondary" strokeWidth={1.75} />
               <span className="flex-1 text-left">{current.label}</span>
