@@ -2,9 +2,12 @@ import { ExternalLink, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PageFooter } from "@/components/ui/data-table";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { AiSuggestion, AiUnavailable } from "@/features/ai";
+import { CARD_PER, CARD_PER_PAGE } from "@/lib/page";
+import { usePaged } from "@/lib/use-paged";
 import { AdoptionPromptButton } from "./adoption-prompt";
 import { type AdoptionRow, changeable, checkedAgo, fixable, type InstallResult, type InstallRun, plural, type Setting, stateLabel } from "./model";
 import { type Proposal, ProposalView, proposalOf, type Rationale, Why } from "./suggestion";
@@ -36,6 +39,8 @@ function declared(r: AdoptionRow): string {
 
 export function ChooseStep({ projectId, rows, installed, picked, canManage, checking, onToggle, onAll, onCheck }: { projectId: string; rows: AdoptionRow[]; installed: AdoptionRow[]; picked: Set<string>; canManage: boolean; checking: boolean; onToggle: (id: string) => void; onAll: () => void; onCheck: (ids: string[]) => void }) {
   const choosable = rows.filter((r) => r.state !== "failed");
+  const candidatePage = usePaged(rows, "apps");
+  const installedPage = usePaged(installed, "installed");
   const all = choosable.length > 0 && choosable.every((r) => picked.has(r.app_id));
   return (
     <div className="space-y-3">
@@ -52,7 +57,7 @@ export function ChooseStep({ projectId, rows, installed, picked, canManage, chec
         />
         <ul className="divide-y divide-border">
           {rows.length === 0 && <li className="px-4 py-6 text-center text-sm text-secondary">{installed.length > 0 ? "Every app is already on the platform." : "No apps to install on."}</li>}
-          {rows.map((r) => {
+          {candidatePage.items.map((r) => {
             const state = stateLabel(r);
             const failed = r.state === "failed" && !fixable(r);
             return (
@@ -70,12 +75,13 @@ export function ChooseStep({ projectId, rows, installed, picked, canManage, chec
             );
           })}
         </ul>
+        {rows.length > 0 && <PageFooter paging={candidatePage} noun={["app", "apps"]} pageKey="apps" shown={candidatePage.items.length} />}
       </Panel>
       {installed.length > 0 && (
         <details className="group rounded-lg border border-border">
           <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Already on the platform · {installed.length}{canManage && installed.some(changeable) && <span className="font-normal text-secondary"> · select one to change its settings</span>}</summary>
           <ul className="divide-y divide-border border-t border-border">
-            {installed.map((r) => {
+            {installedPage.items.map((r) => {
               const state = stateLabel(r);
               return (
                 <li key={r.app_id} className="flex items-start gap-3 px-4 py-3">
@@ -94,6 +100,7 @@ export function ChooseStep({ projectId, rows, installed, picked, canManage, chec
               );
             })}
           </ul>
+          <PageFooter paging={installedPage} noun={["app", "apps"]} pageKey="installed" shown={installedPage.items.length} />
         </details>
       )}
     </div>
@@ -101,13 +108,15 @@ export function ChooseStep({ projectId, rows, installed, picked, canManage, chec
 }
 
 export function SettingsStep({ projectId, apps, settings, types, ai, aiReason = null, rationale, onChange, onSuggest }: { projectId: string; apps: AdoptionRow[]; settings: Record<string, Setting>; types: { id: string; label: string }[]; ai: boolean; aiReason?: string | null; rationale: Record<string, Rationale>; onChange: (id: string, patch: Partial<Setting>) => void; onSuggest: (id: string, proposal: Proposal) => void }) {
+  const page = usePaged(apps, "settings");
+
   return (
     <div className="space-y-3">
       <Panel>
         <PanelHeader title="Settings per app" description={ai ? "Values start from what the last check detected in each repository. Suggest with AI reads its existing CI and build files and proposes them, with the reason for each; change only what is wrong." : "Values start from what the last check detected in each repository. Change only what is wrong."} />
         {!ai && aiReason && <div className="border-b border-border px-4 py-3"><AiUnavailable reason={aiReason} /></div>}
         <ul className="divide-y divide-border">
-          {apps.map((r) => {
+          {page.items.map((r) => {
             const s = settings[r.app_id];
             const why = rationale[r.app_id] ?? {};
             const installed = changeable(r);
@@ -134,6 +143,7 @@ export function SettingsStep({ projectId, apps, settings, types, ai, aiReason = 
             );
           })}
         </ul>
+        {apps.length > 0 && <PageFooter paging={page} noun={["app", "apps"]} pageKey="settings" shown={page.items.length} />}
       </Panel>
     </div>
   );
@@ -144,9 +154,14 @@ export function Running({ children }: { children: string }) {
 }
 
 export function ReviewStep({ projectId, jobId, run }: { projectId: string; jobId: string; run: InstallRun }) {
+  const page = usePaged(run.apps, "plans", CARD_PER);
+
   return (
-    <div className="grid gap-3 lg:grid-cols-2">
-      {run.apps.map((a) => <PlanCard key={a.app_id} projectId={projectId} jobId={jobId} result={a} />)}
+    <div className="space-y-3">
+      <div className="grid gap-3 lg:grid-cols-2">
+        {page.items.map((a) => <PlanCard key={a.app_id} projectId={projectId} jobId={jobId} result={a} />)}
+      </div>
+      {run.apps.length > 0 && <div className="overflow-hidden rounded-lg border border-border"><PageFooter paging={page} noun={["plan", "plans"]} pageKey="plans" sizes={CARD_PER_PAGE} shown={page.items.length} /></div>}
     </div>
   );
 }
@@ -190,25 +205,30 @@ function PlanCard({ projectId, jobId, result }: { projectId: string; jobId: stri
 }
 
 export function OpenStep({ plans }: { plans: InstallResult[] }) {
+  const page = usePaged(plans, "open");
+
   return (
     <Panel>
       <PanelBody className="space-y-3">
         <h2 className="text-sm font-semibold">Ready to open {plural(plans.length, "pull request")}</h2>
         <p className="text-sm text-secondary">Each repository gets one commit on <span className="font-mono text-foreground">chore/platform</span> with the files from its plan and a pull request against its base branch. An app already on the platform gets its changed settings written into the [project] table of its platform.toml in that commit. The pull requests follow each repository&apos;s own protection rules; nothing merges by itself.</p>
         <ul className="space-y-1 text-sm">
-          {plans.map((a) => <li key={a.app_id}><span className="font-medium">{a.name}</span> <span className="font-mono text-[13px] text-secondary">→ {a.plan?.base}</span>{a.plan?.changes && a.plan.changes.length > 0 && <span className="text-[13px] text-secondary"> · updates {a.plan.changes.map((c) => c.field).join(", ")}</span>}</li>)}
+          {page.items.map((a) => <li key={a.app_id}><span className="font-medium">{a.name}</span> <span className="font-mono text-[13px] text-secondary">→ {a.plan?.base}</span>{a.plan?.changes && a.plan.changes.length > 0 && <span className="text-[13px] text-secondary"> · updates {a.plan.changes.map((c) => c.field).join(", ")}</span>}</li>)}
         </ul>
       </PanelBody>
+      {plans.length > 0 && <PageFooter paging={page} noun={["plan", "plans"]} pageKey="open" shown={page.items.length} />}
     </Panel>
   );
 }
 
 export function Results({ run }: { run: InstallRun }) {
+  const page = usePaged(run.apps, "results");
+
   return (
     <Panel>
       <PanelHeader title="Results" description={`${run.opened} opened · ${run.skipped} skipped · ${run.failed} failed`} />
       <ul className="divide-y divide-border">
-        {run.apps.map((a) => {
+        {page.items.map((a) => {
           const state = stateLabel(a);
           return (
             <li key={a.app_id} className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm font-medium">
@@ -220,6 +240,7 @@ export function Results({ run }: { run: InstallRun }) {
           );
         })}
       </ul>
+      {run.apps.length > 0 && <PageFooter paging={page} noun={["app", "apps"]} pageKey="results" shown={page.items.length} />}
     </Panel>
   );
 }
