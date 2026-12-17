@@ -27,7 +27,7 @@ export function TestsPanel({ projectId, appId, job, number }: Props) {
     return () => { cancelled = true; };
   }, [projectId, appId, job, number]);
 
-  if (error) return <div className="rounded-md border border-border px-3 py-2 text-[13px] text-secondary">{error}</div>;
+  if (error) return <div role="alert" className="rounded-md border border-border px-3 py-2 text-[13px] text-secondary">{error}</div>;
   if (report === undefined) return <Panel><div className="px-4 py-6 text-[13px] text-secondary">Reading the test report…</div></Panel>;
   if (report === null) return <Panel><EmptyState icon={FlaskConical} title="No test report" text="This run published no test results." /></Panel>;
 

@@ -97,7 +97,7 @@ function HostRow({ host, canManage }: { host: CiHost; canManage: boolean }) {
       <div className="flex size-9 shrink-0 items-center justify-center rounded-[8px] border border-border">{brand ? <BrandIcon icon={brand} className="size-4" /> : <Server className="size-4 text-secondary" strokeWidth={1.75} />}</div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium">{host.name}</span>
+          <span className="min-w-0 truncate text-sm font-medium" title={host.name}>{host.name}</span>
           <Badge className="h-5 px-2 text-[11px]">{CI_LABELS[host.kind] ?? host.kind}</Badge>
           {checked && <Badge tone={checked.ok ? "success" : "danger"} className="h-5 gap-1 px-2 text-[11px]">{checked.ok ? <><Check className="size-3" strokeWidth={2.5} /> Reachable</> : <><X className="size-3" strokeWidth={2.5} /> {checked.error ?? "Unreachable"}</>}</Badge>}
         </div>
@@ -109,7 +109,7 @@ function HostRow({ host, canManage }: { host: CiHost; canManage: boolean }) {
           label={`Actions for ${host.name}`}
           items={[{ label: "Remove server", icon: <Trash2 className="size-4" strokeWidth={1.75} />, danger: true, onSelect: () => setRemoving(true) }]}
           trigger={({ open, toggle, id }) => (
-            <button type="button" aria-label="Open CI server actions" aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={toggle} className="flex size-11 shrink-0 items-center justify-center rounded-[7px] text-secondary transition-colors hover:bg-surface-hover hover:text-foreground md:size-8">
+            <button type="button" aria-label={`Actions for ${host.name}`} aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={toggle} className="flex size-11 shrink-0 items-center justify-center rounded-[7px] text-secondary transition-colors hover:bg-surface-hover hover:text-foreground md:size-8">
               <MoreHorizontal className="size-4" strokeWidth={1.75} />
             </button>
           )}

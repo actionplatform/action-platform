@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { ListFooter } from "@/components/ui/list-footer";
 import { Panel, PanelHeader } from "@/components/ui/panel";
 import { ConfirmDialog } from "@/components/ui/dialog";
+import { EmptyState } from "@/components/ui/empty-state";
 import type { UserToken } from "@/lib/api-tokens";
 import type { ScopeInfo } from "@/lib/permissions";
 import { relativeTime } from "@/lib/time";
@@ -27,11 +28,7 @@ export function TokensCard({ tokens, now, scopes }: { tokens: UserToken[]; now: 
     <Panel>
       <PanelHeader title="API tokens" description={<>Bearer tokens issued by <code className="font-mono">action-platform login</code> or created here. Each token shows which programs have used it — Claude Code, Codex, Cursor, the CLI — and carries a scope on top of your role. Revoke what you no longer recognise.</>} aside={<Link href="/organization/sessions/new" className="inline-flex h-8 items-center gap-1.5 rounded-[7px] border border-border px-2.5 text-[13px] hover:bg-surface-hover"><Plus className="size-3.5" strokeWidth={2} aria-hidden="true" /> New token</Link>} />
       {tokens.length === 0 ? (
-        <div className="flex flex-col items-center px-6 py-10 text-center">
-          <div className="flex size-11 items-center justify-center rounded-lg border border-border"><KeyRound className="size-5 text-secondary" strokeWidth={1.5} /></div>
-          <div className="mt-3 text-sm font-medium">No tokens yet</div>
-          <div className="mt-1 max-w-sm text-[13px] text-secondary">Run <code className="font-mono">action-platform login &lt;server&gt; --scope read,write</code> and approve the code here, or create a token for a machine without a browser.</div>
-        </div>
+        <EmptyState icon={KeyRound} title="No tokens yet" text={<>Run <code className="font-mono">action-platform login &lt;server&gt; --scope read,write</code> and approve the code here, or create a token for a machine without a browser.</>} />
       ) : (
         <ul className="divide-y divide-border-subtle">
           {page.items.map((t) => (

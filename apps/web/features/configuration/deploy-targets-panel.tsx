@@ -53,7 +53,7 @@ export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }
       <PanelHeader
         title="Deploy targets"
         description="Where each release goes, which scopes a target serves and who runs it."
-        aside={can && <Button size="sm" onClick={() => setEditing("new")} disabled={!reachable}><Plus className="size-4" strokeWidth={1.75} /> Add target</Button>}
+        aside={can && <Button size="sm" onClick={() => setEditing("new")} disabled={!reachable} title={reachable ? undefined : "No deploy kind is connected yet. Connect a plugin first."}><Plus className="size-4" strokeWidth={1.75} /> Add target</Button>}
       />
       <PanelBody className="space-y-3">
         {data.targets.length === 0 ? (

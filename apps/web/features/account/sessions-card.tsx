@@ -44,7 +44,7 @@ export function SessionsCard({ sessions, now }: { sessions: Row[]; now: number }
                 <div className="mt-0.5 line-clamp-2 text-[13px] text-secondary md:truncate" suppressHydrationWarning>{s.ipAddress ?? "Unknown address"} · Active {relativeTime(s.updatedAt, now)}<span className="hidden md:inline"> · signed in {relativeTime(s.createdAt, now)}</span></div>
               </div>
               {!s.current && <Button variant="outline" className="min-h-11 shrink-0 md:hidden" onClick={() => setRevoking(s)}><LogOut className="size-4" strokeWidth={1.75} /> Sign out</Button>}
-              {!s.current && <button type="button" aria-label="Sign out this session" onClick={() => setRevoking(s)} className="hidden size-11 shrink-0 items-center justify-center rounded-[7px] md:flex text-secondary transition-colors hover:bg-surface-hover hover:text-foreground sm:size-8"><Trash2 className="size-4" strokeWidth={1.75} /></button>}
+              {!s.current && <button type="button" aria-label={`Sign out ${agent.browser}${agent.os ? ` on ${agent.os}` : ""}`} onClick={() => setRevoking(s)} className="hidden size-11 shrink-0 items-center justify-center rounded-[7px] md:flex text-secondary transition-colors hover:bg-surface-hover hover:text-foreground sm:size-8"><Trash2 className="size-4" strokeWidth={1.75} /></button>}
             </li>
           );
         })}

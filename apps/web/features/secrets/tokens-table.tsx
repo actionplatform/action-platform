@@ -39,7 +39,7 @@ export function TokensTable({ projectId, appId, tokens, scopes, canManage, apiUr
         paging={page}
         rowKey={(t) => t.id}
         noun={["token", "tokens"]}
-        action={canManage ? <Button size="sm" onClick={() => setCreating(true)} disabled={scopes.length === 0}><Plus className="size-4" strokeWidth={1.75} aria-hidden="true" /> New token</Button> : undefined}
+        action={canManage ? <Button size="sm" onClick={() => setCreating(true)} disabled={scopes.length === 0} title={scopes.length === 0 ? "Create a scope first: a token is issued for one scope." : undefined}><Plus className="size-4" strokeWidth={1.75} aria-hidden="true" /> New token</Button> : undefined}
         empty={{ icon: KeyRound, title: "No runtime tokens", text: "Deploys get one on their own; issue one here for local development or another runtime." }}
         columns={[
           { key: "name", label: "Token", width: 26, render: (t) => <Cell><span className="block truncate font-medium">{t.name || t.prefix}</span><span className="block truncate font-mono text-[12px] text-secondary">{t.prefix}…</span></Cell> },
