@@ -72,7 +72,7 @@ class ActivityService:
         with self.sessions() as db:
             store = ReleaseStore(db)
 
-            for item in remote:
+            for item in sorted(remote, key=lambda item: item.tag):
                 store.ensure(
                     app_id,
                     item.tag,
