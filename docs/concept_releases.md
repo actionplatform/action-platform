@@ -46,40 +46,6 @@ path = "apps/api/app"
 
 `action-platform release --component api patch` cuts `api/vX.Y.Z`. Without `--component`, the release is the repository itself (`vX.Y.Z`), and its changelog excludes every component path. This repository uses three components; [Development › Releasing this repository](contribute_development.md#releasing-this-repository) shows them.
 
-### This repository's release chain
-
-Pushing an `api/vX.Y.Z` or `web/vX.Y.Z` tag starts `.github/workflows/release-chain.yml`:
-
-1. builds and pushes the component's images through `docker-publish-images.yml`;
-2. on each Dokploy platform (GitHub environments `cloud` and `stackin`), pins the new images in the compose service, deploys it and waits for it to finish;
-3. checks health: the API answers `401`, the web app `200`;
-4. on a failed deploy or health check, redeploys the previous images and fails the run, so the failure shows on the tag.
-
-Release candidates (`-rc.N`) build images only. A deploy target that declares `component` ships only that component's tags, and one without ships only root tags, so a `web/v*` release deployed to `web-production` runs `web-images` alone.
-
-The tag must be pushed by a person or a GitHub App: a tag pushed with the workflow's own `GITHUB_TOKEN` starts no workflow.
-
-Set these secrets on each environment (`cloud`, `stackin`), never in the repository:
-
-```bash
-gh api -X PUT repos/<owner>/<repo>/environments/cloud
-gh secret set DOKPLOY_API_KEY --env cloud
-gh secret set DOKPLOY_HOST --env cloud
-gh secret set DOKPLOY_COMPOSE_ID --env cloud
-gh secret set API_HEALTH_URL --env cloud
-gh secret set WEB_HEALTH_URL --env cloud
-```
-
-| Secret | Value |
-|---|---|
-| `DOKPLOY_API_KEY` | API key of the Dokploy panel (Settings › Profile › API) |
-| `DOKPLOY_HOST` | panel host name, without `https://` |
-| `DOKPLOY_COMPOSE_ID` | id of the compose service running the platform |
-| `API_HEALTH_URL` | an API URL that answers `401` without a token |
-| `WEB_HEALTH_URL` | the web app URL, answering `200` |
-
-Repeat with `--env stackin`. The image build keeps using the repository secrets `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` and `SENTRY_AUTH_TOKEN`.
-
 ## What a release does
 
 1. Refuses a dirty tree, a version that already exists, a tag that exists locally or on `origin`.
