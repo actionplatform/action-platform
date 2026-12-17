@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.96.0 — 2026-12-17
+
+### Bug Fixes
+- **web:** fix pages that still overflow on mobile after the layout pass (#2336)
+
 ## v0.95.0 — 2026-12-17
 
 ### Features
