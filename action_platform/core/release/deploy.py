@@ -85,6 +85,25 @@ class Deployer:
 
         raise DeployError(missing_target(name, stage))
 
+    def shipping(
+        self, name: str | None, stage: str | None, component: str
+    ) -> list[DeployTarget]:
+        """The targets of `targets` that ship releases of `component`: a target declaring a component takes only its tags, one without takes only root tags."""
+        specs = {s.name: s for s in self.config.targets}
+        found = [
+            t
+            for t in self.targets(name, stage)
+            if t.name not in specs or specs[t.name].component == component
+        ]
+
+        if found:
+            return found
+
+        raise DeployError(
+            f"no deploy target ships {component or 'root'} releases"
+            f" (filter={name!r}, stage={stage!r}): set `component` on its [[deploy.targets]]"
+        )
+
     def _not_run(self, spec: TargetSpec) -> str:
         """Why `spec` is not deployed here and, when a target the platform runs starts the same pipeline, which scope to deploy instead."""
         found = f"{spec.name} is deployed by {spec.run_by}; the platform records it, it does not run it"
@@ -197,7 +216,7 @@ class Deployer:
         covered: set[str] = set()
 
         with self.at_release(tag):
-            for t in self.targets(target, ctx.stage):
+            for t in self.shipping(target, ctx.stage, split_tag(tag)[0]):
                 if t.name in covered:
                     continue
 

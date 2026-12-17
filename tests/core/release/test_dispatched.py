@@ -698,3 +698,55 @@ def test_readiness_fails_for_a_job_the_server_does_not_know(tmp_path):
     assert [(c.ok, c.detail) for c in found] == [
         (False, "jenkins: job team/app-prod answered 404")
     ]
+
+
+def component_config():
+    target = {"run_by": "github_actions", "kind": "pypi", "package": "lib"}
+
+    return Config.from_dict(
+        {
+            "project": {"name": "platform"},
+            "source_host": {"kind": "github", "repo": "o/r"},
+            "components": {"api": {"path": "api"}, "web": {"path": "web"}},
+            "deploy": {
+                "targets": [
+                    {**target, "name": "pypi", "workflow": "publish.yml"},
+                    {
+                        **target,
+                        "name": "api-images",
+                        "workflow": "images.yml",
+                        "component": "api",
+                        "stages": ["web-production"],
+                    },
+                    {
+                        **target,
+                        "name": "web-images",
+                        "workflow": "images.yml",
+                        "component": "web",
+                        "stages": ["web-production"],
+                    },
+                ]
+            },
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    ("component", "shipped"),
+    [("web", ["web-images"]), ("api", ["api-images"]), ("", ["pypi"])],
+)
+def test_a_release_ships_only_to_the_targets_of_its_component(
+    tmp_path, component, shipped
+):
+    deployer = Deployer(component_config(), tmp_path)
+
+    found = deployer.shipping(None, None, component)
+
+    assert [t.name for t in found] == shipped
+
+
+def test_a_component_no_target_ships_is_refused(tmp_path):
+    deployer = Deployer(component_config(), tmp_path)
+
+    with pytest.raises(DeployError, match="no deploy target ships web releases"):
+        deployer.shipping("pypi", None, "web")
