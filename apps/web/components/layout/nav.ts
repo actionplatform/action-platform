@@ -1,4 +1,4 @@
-import { Activity, CalendarDays, ClipboardCheck, Cloud, Eye, FolderGit2, GitBranch, KeyRound, LayoutDashboard, LayoutTemplate, ListChecks, LockKeyhole, Monitor, Package, Plug, Repeat, Scale, Settings, ShieldCheck, Users, UsersRound, Workflow } from "lucide-react";
+import { Activity, CalendarDays, ClipboardCheck, Cloud, FolderGit2, GitBranch, KeyRound, LayoutDashboard, LayoutTemplate, ListChecks, LockKeyhole, Monitor, Package, Plug, Repeat, Scale, Settings, ShieldCheck, Users, UsersRound, Workflow } from "lucide-react";
 
 import type { LucideIcon } from "lucide-react";
 import type { Grants, Permission } from "@/lib/permissions";
@@ -16,7 +16,6 @@ export const LIVE_PAGES: SubPage[] = [
   { href: "/live/tasks", label: "Tasks", icon: ListChecks },
   { href: "/live/routines", label: "Routines", icon: Repeat },
   { href: "/live/machines", label: "Machines", icon: Monitor },
-  { href: "/live/visibility", label: "Visibility", icon: Eye, permission: "project.manage" },
 ];
 
 export const ORGANIZATION_PAGES: SubPage[] = [

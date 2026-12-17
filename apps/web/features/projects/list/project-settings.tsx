@@ -1,12 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { AssignTeamDialog, DeleteProjectDialog, type ProjectRef, type TeamChoice } from "./project-dialogs";
 
-export function ProjectSettings({ project, teamName, teams, anyTeam }: { project: ProjectRef; teamName: string | null; teams: TeamChoice[]; anyTeam: boolean }) {
+export function ProjectSettings({ project, teamName, teams, anyTeam, live }: { project: ProjectRef; teamName: string | null; teams: TeamChoice[]; anyTeam: boolean; live?: ReactNode }) {
   const router = useRouter();
   const [assigning, setAssigning] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -20,6 +20,7 @@ export function ProjectSettings({ project, teamName, teams, anyTeam }: { project
           <Button variant="outline" onClick={() => setAssigning(true)}>Assign to team</Button>
         </PanelBody>
       </Panel>
+      {live}
       <Panel>
         <PanelHeader title="Danger zone" />
         <PanelBody className="space-y-3 text-sm">

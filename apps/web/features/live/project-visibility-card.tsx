@@ -13,9 +13,9 @@ import { AUDIENCES, DETAILS, summarySentence } from "./model";
 
 const STACK = "@max-[480px]:h-auto @max-[480px]:grid-cols-1! @max-[480px]:[&>button]:min-h-11";
 
-type Props = { project: ProjectOption; initial: LiveSettingsRow; save?: typeof saveLiveSettings };
+type Props = { project: ProjectOption; initial: LiveSettingsRow; title?: string; save?: typeof saveLiveSettings };
 
-export function ProjectVisibilityCard({ project, initial, save = saveLiveSettings }: Props) {
+export function ProjectVisibilityCard({ project, initial, title, save = saveLiveSettings }: Props) {
   const [settings, setSettings] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -53,9 +53,9 @@ export function ProjectVisibilityCard({ project, initial, save = saveLiveSetting
   };
 
   return (
-    <Panel aria-label={project.name}>
+    <Panel aria-label={title ?? project.name}>
       <PanelHeader
-        title={project.name}
+        title={title ?? project.name}
         description={enabled ? "Sharing activity on the web" : "Off. Activity stays on the machine"}
         aside={<Switch on={enabled} label={`Share ${project.name} on the web`} busy={saving} onClick={toggle} />}
       />

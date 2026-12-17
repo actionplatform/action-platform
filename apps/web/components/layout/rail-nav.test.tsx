@@ -76,19 +76,18 @@ describe("Rail", () => {
     expect(panel.getByRole("link", { name: "Git" })).not.toHaveAttribute("aria-current");
   });
 
-  it("opens the Live panel and hides Visibility without project.manage", () => {
+  it("opens the Live panel with its three sub pages", () => {
     renderAt("/live/machines", {}, { "project.manage": true });
     const panel = within(screen.getByRole("complementary", { name: "Live pages" }));
     expect(panel.getAllByRole("link").map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
       ["Tasks", "/live/tasks"],
       ["Routines", "/live/routines"],
       ["Machines", "/live/machines"],
-      ["Visibility", "/live/visibility"],
     ]);
     expect(panel.getByRole("link", { name: "Machines" })).toHaveAttribute("aria-current", "page");
     cleanup();
     renderAt("/live/machines", {}, {});
-    expect(within(screen.getByRole("complementary", { name: "Live pages" })).queryByRole("link", { name: "Visibility" })).toBeNull();
+    expect(within(screen.getByRole("complementary", { name: "Live pages" })).getAllByRole("link")).toHaveLength(3);
   });
 
   it("shows how many tasks run on Live", () => {
