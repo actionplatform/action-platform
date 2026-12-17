@@ -1,90 +1,69 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Activity, Building2, FileText, Info, Layers, List, User, Users } from "lucide-react";
+import { useState } from "react";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
-import { SegmentedControl } from "@/components/ui/segmented";
+import { RadioCardGroup, type RadioCardOption } from "@/components/ui/radio-card";
+import { SettingsCard } from "@/components/ui/settings-card";
 import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
+import { useAutosave } from "@/lib/use-autosave";
 import type { LiveAudience, LiveDetail, LiveSettingsRow } from "@/lib/v1";
 import { saveLiveSettings } from "./actions";
 import type { ProjectOption } from "./load";
-import { AUDIENCES, DETAILS, summarySentence } from "./model";
+import { audienceHint, AUDIENCES, DETAILS, summarySentence } from "./model";
 
-const STACK = "@max-[480px]:h-auto @max-[480px]:grid-cols-1! @max-[480px]:[&>button]:min-h-11";
+const AUDIENCE_ICONS = { me: User, team: Users, project: Layers, org: Building2 } as const;
+const DETAIL_ICONS = { status: List, logs: FileText } as const;
 
-type Props = { project: ProjectOption; initial: LiveSettingsRow; title?: string; save?: typeof saveLiveSettings };
+type Props = { project: ProjectOption; initial: LiveSettingsRow; teamName?: string | null; save?: typeof saveLiveSettings; className?: string };
 
-export function ProjectVisibilityCard({ project, initial, title, save = saveLiveSettings }: Props) {
-  const [settings, setSettings] = useState(initial);
-  const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
+export function ProjectVisibilityCard({ project, initial, teamName = null, save = saveLiveSettings, className }: Props) {
+  const { value: settings, status, error, change } = useAutosave(initial, (next) => save(project.id, next));
   const [asking, setAsking] = useState(false);
-  const committed = useRef(initial);
   const { enabled } = settings;
 
-  const change = async (patch: Partial<LiveSettingsRow>) => {
-    const next = { ...settings, ...patch };
-    setSettings(next);
-    setError(null);
-    setSaving(true);
-
-    try {
-      const r = await save(project.id, next);
-
-      if (r.ok) {
-        committed.current = r.data;
-        setSettings(r.data);
-      } else {
-        setSettings(committed.current);
-        setError(r.error);
-      }
-    } catch {
-      setSettings(committed.current);
-      setError("The change could not be saved. Try again in a moment.");
-    } finally {
-      setSaving(false);
-    }
-  };
+  const audiences: RadioCardOption<LiveAudience>[] = AUDIENCES.map((a) => ({ id: a.id, label: a.label, description: audienceHint(a.id, teamName), icon: AUDIENCE_ICONS[a.id] }));
+  const details: RadioCardOption<LiveDetail>[] = DETAILS.map((d) => ({ id: d.id, label: d.label, description: d.hint, icon: DETAIL_ICONS[d.id] }));
 
   const toggle = () => {
     if (enabled) setAsking(true);
-    else void change({ enabled: true });
+    else change({ enabled: true });
   };
 
   return (
-    <Panel aria-label={title ?? project.name}>
-      <PanelHeader
-        title={title ?? project.name}
-        description={enabled ? "Sharing activity on the web" : "Off. Activity stays on the machine"}
-        aside={<Switch on={enabled} label={`Share ${project.name} on the web`} busy={saving} onClick={toggle} />}
-      />
-      <PanelBody className="@container space-y-4">
-        <div className={cn("space-y-4 transition-opacity", !enabled && "opacity-40")}>
-          <div className="space-y-2">
-            <span className="text-xs text-secondary">Visible to</span>
-            <SegmentedControl<LiveAudience> label={`Visible to, ${project.name}`} value={settings.audience} onChange={(audience) => void change({ audience })} options={AUDIENCES.map((a) => ({ id: a.id, label: a.label, hint: a.hint, disabled: !enabled }))} className={STACK} />
-          </div>
-          <div className="space-y-2">
-            <span className="text-xs text-secondary">Detail</span>
-            <SegmentedControl<LiveDetail> label={`Detail, ${project.name}`} value={settings.detail} onChange={(detail) => void change({ detail })} options={DETAILS.map((d) => ({ id: d.id, label: d.label, hint: d.hint, disabled: !enabled }))} className={STACK} />
-          </div>
-          <p className="text-[13px] leading-relaxed text-secondary">{summarySentence(settings)}</p>
+    <SettingsCard
+      icon={Activity}
+      title="Live sharing"
+      description="Share project activity on the web."
+      className={className}
+      aside={
+        <div className="flex items-center gap-3">
+          <span role="status" aria-live="polite" className="min-w-14 text-right text-xs text-muted-foreground">
+            {status === "saving" ? "Saving…" : status === "saved" ? "Saved" : ""}
+          </span>
+          <Switch on={enabled} label={`Share ${project.name} on the web`} busy={status === "saving"} onClick={toggle} />
         </div>
-        {error && <p role="alert" className="text-[13px] text-status-bad">{error}</p>}
-      </PanelBody>
+      }
+    >
+      <RadioCardGroup<LiveAudience> legend="Visible to" value={settings.audience} options={audiences} onChange={(audience) => change({ audience })} disabled={!enabled} />
+      <RadioCardGroup<LiveDetail> legend="Detail level" value={settings.detail} options={details} onChange={(detail) => change({ detail })} disabled={!enabled} />
+      <div className="mt-auto flex min-h-14 items-start gap-2.5 rounded-md border border-border-subtle px-3 py-3">
+        <Info className="mt-0.5 size-4 shrink-0 text-secondary" strokeWidth={1.75} aria-hidden />
+        <p className="text-[13px] leading-5 text-secondary">{summarySentence(settings, teamName)}</p>
+      </div>
+      {error && <p role="alert" className="text-[13px] text-status-bad">{error}</p>}
       <ConfirmDialog
         open={asking}
         onClose={() => setAsking(false)}
         onConfirm={() => {
           setAsking(false);
-          void change({ enabled: false });
+          change({ enabled: false });
         }}
         title={`Stop sharing ${project.name}?`}
         description="It hides existing activity for everyone who could see it."
         confirmLabel="Stop sharing"
         danger
       />
-    </Panel>
+    </SettingsCard>
   );
 }
