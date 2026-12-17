@@ -51,6 +51,30 @@ class CiRunBigintTest(GateCase):
 
         self.assertEqual((row.number, row.duration_ms), (RUN_ID, SPAN_MS))
 
+    def test_a_run_named_twice_in_one_sync_stays_one_row(self):
+        self.register()
+        db = self.app.state.db
+
+        with db.session() as s:
+            CiRunStore(s).upsert(
+                "a1",
+                "jenkins",
+                [Run(number=7, status="running"), Run(number=7, status="success")],
+                "build",
+            )
+            s.commit()
+
+        with db.session() as s:
+            CiRunStore(s).upsert(
+                "a1", "jenkins", [Run(number=7, status="failure")], "build"
+            )
+            s.commit()
+
+        with db.session() as s:
+            rows = s.query(CiRun).filter_by(app_id="a1", number=7).all()
+
+        self.assertEqual([r.status for r in rows], ["failure"])
+
 
 class PushAfterSyncTest(unittest.TestCase):
     def handlers(self) -> JobHandlers:
