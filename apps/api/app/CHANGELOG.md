@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.122.0 — 2026-12-17
+
+### Features
+- **live:** dynamic task steps (#2343) (#2349)
+
+### Bug Fixes
+- **api:** upsert CI runs with one conflict-safe insert (#2347)
+
 ## v0.121.0 — 2026-12-17
 
 ### Features
