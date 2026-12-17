@@ -8,9 +8,11 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { ListFooter } from "@/components/ui/list-footer";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import type { ContextEntries, ContextEntry } from "@/lib/api/context";
 import { relativeTime } from "@/lib/time";
+import { usePaged } from "@/lib/use-paged";
 import { EntryEditor } from "./entry-editor";
 import { Markdown } from "./markdown";
 import { deleteEntry } from "./actions";
@@ -20,6 +22,7 @@ type Editing = { entry: ContextEntry | null } | null;
 export function ContextPanel({ projectId, appId, entries, q, tag }: { projectId: string; appId: string | null; entries: ContextEntries; q: string; tag: string }) {
   const router = useRouter();
   const pathname = usePathname();
+  const page = usePaged(entries.items, "entries");
   const [search, setSearch] = useState(q);
   const [editing, setEditing] = useState<Editing>(null);
   const [removing, setRemoving] = useState<ContextEntry | null>(null);
@@ -90,7 +93,7 @@ export function ContextPanel({ projectId, appId, entries, q, tag }: { projectId:
         />
       ) : (
         <ul className="mt-4 flex flex-col gap-3">
-          {entries.items.map((e) => (
+          {page.items.map((e) => (
             <li key={e.id}>
               <Panel>
                 <PanelHeader
@@ -112,6 +115,7 @@ export function ContextPanel({ projectId, appId, entries, q, tag }: { projectId:
           ))}
         </ul>
       )}
+      <ListFooter framed paging={page} shown={page.items.length} noun={["entry", "entries"]} pageKey="entries" />
       {editing && (
         <EntryEditor
           key={editing.entry?.id ?? "new"}

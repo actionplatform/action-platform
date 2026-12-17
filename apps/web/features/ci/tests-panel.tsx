@@ -3,9 +3,11 @@
 import { ChevronRight, FlaskConical } from "lucide-react";
 import { useEffect, useState } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ListFooter } from "@/components/ui/list-footer";
 import { Panel, PanelHeader } from "@/components/ui/panel";
 import { call } from "@/lib/call";
 import type { CiTestReport } from "@/lib/ci-kinds";
+import { usePaged } from "@/lib/use-paged";
 import { readCiTests } from "./actions";
 
 type Props = { projectId: string; appId: string; job: string; number: number };
@@ -13,6 +15,7 @@ type Props = { projectId: string; appId: string; job: string; number: number };
 export function TestsPanel({ projectId, appId, job, number }: Props) {
   const [report, setReport] = useState<CiTestReport | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const page = usePaged(report?.failures ?? [], "failures");
 
   useEffect(() => {
     let cancelled = false;
@@ -45,7 +48,7 @@ export function TestsPanel({ projectId, appId, job, number }: Props) {
         <div className="px-4 py-4 text-[13px] text-secondary">Every test passed.</div>
       ) : (
         <ul aria-label="Failed tests" className="divide-y divide-border-subtle">
-          {report.failures.map((f, i) => (
+          {page.items.map((f, i) => (
             <li key={`${f.className}.${f.name}.${i}`}>
               <details className="group">
                 <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-2.5 text-[13px] hover:bg-surface-hover">
@@ -62,6 +65,7 @@ export function TestsPanel({ projectId, appId, job, number }: Props) {
           ))}
         </ul>
       )}
+      <ListFooter paging={page} shown={page.items.length} noun={["failed test", "failed tests"]} pageKey="failures" />
     </Panel>
   );
 }

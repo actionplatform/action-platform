@@ -8,10 +8,12 @@ import { BrandIcon } from "@/components/ui/brand-icon";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
+import { ListFooter } from "@/components/ui/list-footer";
 import { Menu } from "@/components/ui/menu";
 import { RegistryCard } from "@/components/ui/registry-card";
 import { CI_HOST_KINDS, CI_LABELS, type CiHost, type CiHostKind } from "@/lib/ci-kinds";
 import { pluginIcon } from "@/lib/plugin-icons";
+import { usePaged } from "@/lib/use-paged";
 import { cn } from "@/lib/utils";
 import { createCiHost, deleteCiHost, testCiHost } from "./actions";
 
@@ -19,6 +21,7 @@ type Props = { hosts: CiHost[]; canManage: boolean };
 
 export function CiHosts({ hosts, canManage }: Props) {
   const router = useRouter();
+  const page = usePaged(hosts, "servers");
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<CiHostKind>("jenkins");
   const [state, action, pending] = useActionState(createCiHost, null);
@@ -40,6 +43,7 @@ export function CiHosts({ hosts, canManage }: Props) {
       open={open}
       onToggle={() => setOpen((v) => !v)}
       count={hosts.length}
+      footer={<ListFooter paging={page} shown={page.items.length} noun={["server", "servers"]} pageKey="servers" />}
       empty={{ icon: Server, title: "No CI server yet", text: "Add one above, then point an app at a job from the app's CI tab." }}
       form={
         <form method="post" action={action} className="space-y-3">
@@ -62,7 +66,7 @@ export function CiHosts({ hosts, canManage }: Props) {
         </form>
       }
     >
-      {hosts.map((h) => <HostRow key={h.id} host={h} canManage={canManage} />)}
+      {page.items.map((h) => <HostRow key={h.id} host={h} canManage={canManage} />)}
     </RegistryCard>
   );
 }

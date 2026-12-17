@@ -5,16 +5,19 @@ import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
+import { ListFooter } from "@/components/ui/list-footer";
 import { Panel, PanelHeader } from "@/components/ui/panel";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { describeAgent } from "@/lib/user-agent";
 import { relativeTime } from "@/lib/time";
+import { usePaged } from "@/lib/use-paged";
 import { revokeBrowserSession } from "./actions";
 
 type Row = { id: string; createdAt: Date; updatedAt: Date; expiresAt: Date; ipAddress: string | null; userAgent: string | null; current: boolean };
 
 export function SessionsCard({ sessions, now }: { sessions: Row[]; now: number }) {
   const router = useRouter();
+  const page = usePaged(sessions, "sessions");
   const [revoking, setRevoking] = useState<Row | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -23,7 +26,7 @@ export function SessionsCard({ sessions, now }: { sessions: Row[]; now: number }
     <Panel>
       <PanelHeader title="Browser sessions" description="Where this account is signed in. Signing out a session logs that browser out immediately." />
       <ul className="divide-y divide-border-subtle">
-        {sessions.map((s) => {
+        {page.items.map((s) => {
           const agent = describeAgent(s.userAgent);
           const mobile = agent.os === "iOS" || agent.os === "Android";
           const cli = /cli|curl|python|node|go-http|action-platform/i.test(s.userAgent ?? "") && !agent.os;
@@ -46,6 +49,7 @@ export function SessionsCard({ sessions, now }: { sessions: Row[]; now: number }
           );
         })}
       </ul>
+      <ListFooter paging={page} shown={page.items.length} noun={["session", "sessions"]} pageKey="sessions" />
       {error && <div className="border-t border-border px-6 py-3 text-sm">{error}</div>}
       <ConfirmDialog
         open={!!revoking}

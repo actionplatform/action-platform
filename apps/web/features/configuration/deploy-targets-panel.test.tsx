@@ -6,7 +6,8 @@ const actions = vi.hoisted(() => ({ addDeployTarget: vi.fn(), updateDeployTarget
 const refresh = vi.hoisted(() => vi.fn());
 const push = vi.hoisted(() => vi.fn());
 vi.mock("./actions", () => actions);
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }), usePathname: () => "/" }));
+const search = vi.hoisted(() => ({ value: "" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }), usePathname: () => "/", useSearchParams: () => new URLSearchParams(search.value) }));
 
 import { DeployTargetsPanel } from "./deploy-targets-panel";
 
@@ -45,6 +46,7 @@ async function choose(label: string, option: string) {
 describe("DeployTargetsPanel", () => {
   afterEach(() => {
     cleanup();
+    search.value = "";
     vi.clearAllMocks();
   });
 
@@ -274,4 +276,14 @@ describe("DeployTargetsPanel", () => {
 
     await waitFor(() => expect(actions.startChangeRun).toHaveBeenCalledWith("p1", "a1", { mode: "automatic", overlay: "aws/lambda", release: true, scope: "prod" }));
   });
+
+  it("pages the targets and keeps the page in the URL", () => {
+    const targets = Array.from({ length: 13 }, (_, i) => row({ name: `target-${i + 1}` }));
+    search.value = "targets_page=2";
+    mount(data(targets));
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getByText("11–13 of 13 targets")).toBeInTheDocument();
+  });
 });
+

@@ -3,10 +3,12 @@
 import { Cloud } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { ListFooter } from "@/components/ui/list-footer";
 import { Panel, PanelHeader } from "@/components/ui/panel";
 import type { ActiveDeployment } from "@/lib/insights";
 import { rolloutPollMs } from "@/lib/rollout-poll";
 import { elapsed } from "@/lib/time";
+import { usePaged } from "@/lib/use-paged";
 import { useNow, useStatusPoll } from "@/lib/use-poll";
 import { inProgress } from "./actions";
 
@@ -22,6 +24,7 @@ function signature(rows: ActiveDeployment[]): string {
 }
 
 export function InProgressPanel({ deployments }: { deployments: ActiveDeployment[] }) {
+  const page = usePaged(deployments, "progress");
   const live = deployments.length > 0;
   const now = useNow(live, 1000);
   useStatusPoll({ enabled: live, ms: rolloutPollMs(deployments.map((d) => d.status)), read: inProgress, signature, current: signature(deployments) });
@@ -40,7 +43,7 @@ export function InProgressPanel({ deployments }: { deployments: ActiveDeployment
             <span>Deployment</span><span>Environment</span><span>Current step</span><span>Elapsed</span>
           </div>
           <ul className="divide-y divide-border-subtle">
-            {deployments.map((d) => (
+            {page.items.map((d) => (
               <li key={d.id} data-testid="in-progress-row" className={`flex flex-col gap-2 px-5 py-3 @2xl:grid @2xl:min-h-[52px] @2xl:items-center @2xl:gap-4 @2xl:py-2 ${COLUMNS}`}>
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border text-secondary"><Cloud className="size-4" strokeWidth={1.75} aria-hidden /></span>
@@ -56,6 +59,7 @@ export function InProgressPanel({ deployments }: { deployments: ActiveDeployment
               </li>
             ))}
           </ul>
+          <ListFooter paging={page} shown={page.items.length} noun={["deployment", "deployments"]} pageKey="progress" />
         </>
       )}
     </Panel>
