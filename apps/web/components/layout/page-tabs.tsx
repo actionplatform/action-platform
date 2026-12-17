@@ -10,10 +10,10 @@ export function pickTab(tabs: PageTab[], raw: string | string[] | undefined): st
 
 export function PageTabs({ label, tabs, active }: { label: string; tabs: PageTab[]; active: string }) {
   return (
-    <nav aria-label={label} className="mb-5 border-b border-border">
+    <nav aria-label={label} className="mb-5 overflow-x-auto border-b border-border snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]">
       <ul role="tablist" className="flex gap-1">
         {tabs.map(({ id, label: text }) => (
-          <li key={id} role="presentation" className="shrink-0">
+          <li key={id} role="presentation" className="shrink-0 snap-start">
             <Link
               href={`?tab=${id}`}
               scroll={false}
