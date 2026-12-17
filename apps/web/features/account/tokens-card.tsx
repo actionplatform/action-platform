@@ -6,16 +6,19 @@ import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
+import { ListFooter } from "@/components/ui/list-footer";
 import { Panel, PanelHeader } from "@/components/ui/panel";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import type { UserToken } from "@/lib/api-tokens";
 import type { ScopeInfo } from "@/lib/permissions";
 import { relativeTime } from "@/lib/time";
+import { usePaged } from "@/lib/use-paged";
 import { revokeApiToken } from "./actions";
 
 export function TokensCard({ tokens, now, scopes }: { tokens: UserToken[]; now: number; scopes: ScopeInfo[] }) {
   const label = (s: string) => scopes.find((x) => x.id === s)?.label ?? s;
   const router = useRouter();
+  const page = usePaged(tokens, "tokens");
   const [revoking, setRevoking] = useState<UserToken | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -31,7 +34,7 @@ export function TokensCard({ tokens, now, scopes }: { tokens: UserToken[]; now: 
         </div>
       ) : (
         <ul className="divide-y divide-border-subtle">
-          {tokens.map((t) => (
+          {page.items.map((t) => (
             <li key={t.id} className="flex flex-col gap-3 px-4 py-4 md:flex-row md:items-center md:gap-4 md:px-6">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -61,6 +64,7 @@ export function TokensCard({ tokens, now, scopes }: { tokens: UserToken[]; now: 
           ))}
         </ul>
       )}
+      <ListFooter paging={page} shown={page.items.length} noun={["token", "tokens"]} pageKey="tokens" />
       {error && <div className="border-t border-border px-6 py-3 text-sm">{error}</div>}
       <ConfirmDialog
         open={!!revoking}
