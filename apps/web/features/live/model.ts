@@ -293,25 +293,42 @@ export function machineActivity(machine: Pick<LiveMachineRow, "online" | "runnin
   return `${tasks}, ${routines}`;
 }
 
-export const AUDIENCES: { id: LiveAudience; label: string; hint: string; who: string }[] = [
-  { id: "me", label: "Only me", hint: "owner of the run", who: "only the person running it" },
-  { id: "team", label: "My team", hint: "owning team", who: "members of the team that owns the project" },
-  { id: "project", label: "Project", hint: "assigned members", who: "everyone assigned to the project" },
-  { id: "org", label: "Organization", hint: "all members", who: "every member of the organization" },
+export const AUDIENCES: { id: LiveAudience; label: string; hint: string }[] = [
+  { id: "me", label: "Only me", hint: "Run owner" },
+  { id: "team", label: "My team", hint: "Members of the owning team" },
+  { id: "project", label: "Project", hint: "Assigned members" },
+  { id: "org", label: "Organization", hint: "All members" },
 ];
 
-export const DETAILS: { id: LiveDetail; label: string; hint: string; gets: string }[] = [
-  { id: "status", label: "Status only", hint: "no log lines", gets: "status only" },
-  { id: "logs", label: "Full logs", hint: "redacted, truncated", gets: "status and log lines" },
+export const DETAILS: { id: LiveDetail; label: string; hint: string }[] = [
+  { id: "status", label: "Status only", hint: "No log lines" },
+  { id: "logs", label: "Full logs", hint: "Redacted and truncated" },
 ];
 
-export function summarySentence(settings: Pick<LiveSettingsRow, "enabled" | "audience" | "detail">): string {
-  if (!settings.enabled) return "Nobody sees this project on the web.";
+export const SHARING_OFF = "Live sharing is disabled for this project.";
 
-  const who = AUDIENCES.find((a) => a.id === settings.audience)?.who ?? "";
-  const gets = DETAILS.find((d) => d.id === settings.detail)?.gets ?? "";
+export function audienceHint(audience: LiveAudience, teamName: string | null): string {
+  if (audience === "team") return teamName ? `Members of ${teamName}` : "No team assigned";
 
-  return `Seen by ${who}, plus organization owners and admins. They get ${gets}.`;
+  return AUDIENCES.find((a) => a.id === audience)?.hint ?? "";
+}
+
+export function summarySentence(settings: Pick<LiveSettingsRow, "enabled" | "audience" | "detail">, teamName: string | null = null): string {
+  if (!settings.enabled) return SHARING_OFF;
+
+  const logs = settings.detail === "logs";
+  const gets = logs ? "status and log lines" : "status only";
+  let head: string;
+
+  if (settings.audience === "me") head = `Only the person running a task can see its ${gets}.`;
+  else if (settings.audience === "org") head = `Every organization member can see ${gets}.`;
+  else if (teamName) head = `Members of ${teamName} can see ${gets}.`;
+  else head = "No team owns this project, so only organization owners and admins can see it.";
+
+  const viewers = logs ? " Viewers see status only, never log lines." : "";
+  const admins = ` Organization owners and admins see every run${logs ? ", with log lines" : ""}.`;
+
+  return `${head}${viewers}${admins}`;
 }
 
 export function audienceLabel(audience: LiveAudience): string {
@@ -324,10 +341,10 @@ export function visibilityLine(audience: LiveAudience | null, detail: LiveDetail
   return audience ? `Visible to ${audienceLabel(audience)}. ${shown}` : shown;
 }
 
-export const ROLE_ROWS: { role: string; sees: string }[] = [
-  { role: "Owner, Admin", sees: "Everything, in every project that shares." },
-  { role: "Maintainer", sees: "Everything, inside the chosen audience." },
-  { role: "Deployer", sees: "Everything, inside the chosen audience." },
-  { role: "Developer", sees: "Everything, inside the chosen audience." },
-  { role: "Viewer", sees: "Status only. Never log lines, even with Full logs." },
+export const ROLE_ROWS: { role: string; access: string }[] = [
+  { role: "Owner, Admin", access: "All sharing projects" },
+  { role: "Maintainer", access: "Selected audience" },
+  { role: "Deployer", access: "Selected audience" },
+  { role: "Developer", access: "Selected audience" },
+  { role: "Viewer", access: "Status only" },
 ];
