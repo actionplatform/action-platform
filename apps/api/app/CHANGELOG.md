@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.121.0 — 2026-12-17
+
+### Features
+- agent sessions visibility setting per project (#2312) (#2320)
+- agent sessions open, record and close on their own (#2311) (#2317)
+
 ## v0.120.0 — 2026-12-17
 
 ## v0.119.0 — 2026-12-16
