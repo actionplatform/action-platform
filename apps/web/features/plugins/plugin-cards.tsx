@@ -49,9 +49,9 @@ export type PluginCardActions = {
 const PLUGIN_ACTIONS: PluginCardActions = { save: savePluginOptions, test: testPluginConnection };
 
 const TONES: Record<Tone, string> = {
-  ok: "border-[#1f4d2b] bg-[#0f1f14] text-[#7fd08f]",
-  bad: "border-[#5a2a2a] bg-[#1a0f0f] text-[#e07070]",
-  warn: "border-[#5a4a1f] bg-[#1f1a0f] text-[#d6b25e]",
+  ok: "border-status-ok/30 bg-status-ok/10 text-status-ok",
+  bad: "border-status-bad/30 bg-status-bad/10 text-status-bad",
+  warn: "border-status-warn/30 bg-status-warn/10 text-status-warn",
   neutral: "border-border text-secondary",
 };
 
@@ -122,7 +122,7 @@ export function PluginCards({
             <section
               key={p.slug}
               aria-labelledby={`plugin-${p.slug}`}
-              className="flex flex-col rounded-[8px] border border-border bg-[#111111] p-4 transition-colors hover:border-border-hover"
+              className="flex flex-col rounded-[8px] border border-border bg-sidebar p-4 transition-colors hover:border-border-hover"
             >
               <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
                 <PluginIcon slug={p.slug} />
@@ -160,15 +160,15 @@ export function PluginCards({
                 {p.slug}
               </p>
               {p.error !== null && (
-                <p className="mt-2 text-[13px] text-[#e07070]">{p.error}</p>
+                <p className="mt-2 text-[13px] text-status-bad">{p.error}</p>
               )}
               {facts && <p className="mt-2 text-[13px] text-secondary">{facts}</p>}
               {verified && check && (check.status === "unauthorized" || check.status === "error") && check.detail && (
-                <p className="mt-2 break-words text-[13px] text-[#e07070]">{check.detail}</p>
+                <p className="mt-2 break-words text-[13px] text-status-bad">{check.detail}</p>
               )}
               {verified && check?.steps && check.steps.length > 0 && <CheckSteps steps={check.steps} />}
               {warning && (
-                <p className="mt-2 flex items-start gap-1.5 text-[13px] text-[#d6b25e]">
+                <p className="mt-2 flex items-start gap-1.5 text-[13px] text-status-warn">
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                   {warning}
                 </p>
@@ -177,7 +177,7 @@ export function PluginCards({
                 <TrustPolicyHint organization={organization} host={issuerHost} />
               )}
               {testError[p.slug] && (
-                <p role="alert" className="mt-2 text-[13px] text-[#e07070]">{testError[p.slug]}</p>
+                <p role="alert" className="mt-2 text-[13px] text-status-bad">{testError[p.slug]}</p>
               )}
 
               <div className="mt-auto flex flex-col gap-2 pt-4">
@@ -214,7 +214,7 @@ export function PluginCards({
                 <div className="flex h-6 items-center gap-2 text-[13px] text-muted-foreground">
                   {p.version ? `v${p.version}` : ""}
                   {p.update_available && p.latest && (
-                    <span className="rounded-full border border-[#5a4a1f] px-2 text-[12px] text-[#d6b25e]">Update available · v{p.latest}</span>
+                    <span className="rounded-full border border-status-warn/30 px-2 text-[12px] text-status-warn">Update available · v{p.latest}</span>
                   )}
                 </div>
               </div>
@@ -242,7 +242,7 @@ function CheckSteps({ steps }: { steps: { step: string; ok: boolean }[] }) {
   return (
     <ol aria-label="Check steps" className="mt-2 space-y-1">
       {steps.map((s) => (
-        <li key={s.step} className={cn("flex items-center gap-1.5 text-[13px]", s.ok ? "text-[#7fd08f]" : "text-[#e07070]")}>
+        <li key={s.step} className={cn("flex items-center gap-1.5 text-[13px]", s.ok ? "text-status-ok" : "text-status-bad")}>
           {s.ok ? <Check className="size-3.5 shrink-0" strokeWidth={2.5} aria-hidden="true" /> : <X className="size-3.5 shrink-0" strokeWidth={2.5} aria-hidden="true" />}
           <span className="min-w-0 break-words">{s.step}</span>
           <span className="sr-only">{s.ok ? "passed" : "failed"}</span>
@@ -393,7 +393,7 @@ function PluginOptionsDialog({
                 autoComplete="off"
               />
               {o.kind === "url" && hasSecret && insecureUrl(String(values[o.key] ?? "")) && (
-                <p className="mt-2 flex items-start gap-1.5 text-xs text-[#d6b25e]">
+                <p className="mt-2 flex items-start gap-1.5 text-xs text-status-warn">
                   <AlertTriangle className="mt-0.5 size-3.5 shrink-0" strokeWidth={2} aria-hidden="true" />
                   {insecureUrl(String(values[o.key] ?? ""))}
                 </p>
@@ -419,7 +419,7 @@ function PluginOptionsDialog({
           ),
         )}
         {error && (
-          <p role="alert" className="text-sm text-[#e07070]">
+          <p role="alert" className="text-sm text-status-bad">
             {error}
           </p>
         )}

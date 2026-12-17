@@ -87,7 +87,7 @@ export function AppHeader({ view, moveTargets = [] }: { view: AppView; moveTarge
             )
           )}
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {view.labels.map((l) => <span key={l} className="flex h-[26px] items-center rounded-full border border-[#2d2d2d] px-2.5 text-xs text-secondary">{l}</span>)}
+            {view.labels.map((l) => <span key={l} className="flex h-[26px] items-center rounded-full border border-border px-2.5 text-xs text-secondary">{l}</span>)}
           </div>
         </div>
 
@@ -98,7 +98,7 @@ export function AppHeader({ view, moveTargets = [] }: { view: AppView; moveTarge
               onClick={() => sync()}
               disabled={status === "syncing" || !view.repositoryUrl || !view.can["app.sync"]}
               aria-live="polite"
-              className={cn("flex h-[38px] min-w-[104px] items-center justify-center gap-2 rounded-[7px] border border-[#303030] px-3.5 text-sm text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground disabled:cursor-not-allowed disabled:opacity-60", status === "error" && "border-foreground")}
+              className={cn("flex h-[38px] min-w-[104px] items-center justify-center gap-2 rounded-[7px] border border-border px-3.5 text-sm text-foreground transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground disabled:cursor-not-allowed disabled:opacity-60", status === "error" && "border-foreground")}
             >
               {status === "success" ? <Check className="size-4" strokeWidth={2} /> : <RefreshCw className={cn("size-4", status === "syncing" && "animate-spin")} strokeWidth={1.75} />}
               {syncLabel}
@@ -114,7 +114,7 @@ export function AppHeader({ view, moveTargets = [] }: { view: AppView; moveTarge
               ...(view.repositoryUrl ? [{ label: "Open repository", icon: <ArrowUpRight className="size-4" strokeWidth={1.75} />, onSelect: () => window.open(view.repositoryUrl!, "_blank", "noopener,noreferrer") }] : []),
             ]}
             trigger={({ open, toggle, id }) => (
-              <button type="button" aria-label="More actions" aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={toggle} className="flex size-[38px] items-center justify-center rounded-[7px] border border-[#303030] text-secondary hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground">
+              <button type="button" aria-label="More actions" aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={toggle} className="flex size-[38px] items-center justify-center rounded-[7px] border border-border text-secondary hover:bg-surface-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground">
                 <MoreHorizontal className="size-[18px]" strokeWidth={1.75} />
               </button>
             )}
