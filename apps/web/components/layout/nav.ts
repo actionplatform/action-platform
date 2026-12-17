@@ -26,12 +26,12 @@ export const ORGANIZATION_PAGES: SubPage[] = [
   { href: "/organization/sessions", label: "Sessions", icon: KeyRound },
 ];
 
-export type Destination = { href: string; label: string; short: string; icon: LucideIcon; hint?: string; pages?: SubPage[]; group: string; permission?: Permission };
+export type Destination = { href: string; label: string; short: string; icon: LucideIcon; hint?: string; pages?: SubPage[]; group: string; permission?: Permission; countNoun?: string };
 
 export const DESTINATIONS: Destination[] = [
   { href: "/dashboard", label: "Dashboard", short: "Home", icon: LayoutDashboard, group: "Workspace" },
   { href: "/projects", label: "Projects", short: "Projects", icon: FolderGit2, group: "Workspace" },
-  { href: "/live", label: "Live", short: "Live", icon: Activity, group: "Workspace", hint: "Tasks and routines running on your team's machines", pages: LIVE_PAGES },
+  { href: "/live", label: "Live", short: "Live", icon: Activity, group: "Workspace", hint: "Tasks and routines running on your team's machines", pages: LIVE_PAGES, countNoun: "running" },
   { href: "/templates", label: "Templates", short: "Templates", icon: LayoutTemplate, group: "Workspace" },
   { href: "/hub", label: "Registry", short: "Registry", icon: Package, group: "Workspace", hint: "Skills, plugins and assets your organization publishes" },
   { href: "/approvals", label: "Approvals", short: "Approvals", icon: ClipboardCheck, group: "Governance", hint: "Requests waiting for a decision" },
@@ -73,4 +73,8 @@ export function groupDestinations(destinations: Destination[]): { name: string; 
     else groups.push({ name: d.group, items: [d] });
   }
   return groups;
+}
+
+export function countNoun(destination: Destination): string {
+  return destination.countNoun ?? "waiting";
 }

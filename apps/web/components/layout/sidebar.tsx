@@ -12,7 +12,7 @@ import type { Grants } from "@/lib/permissions";
 import type { Org } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { OrgSwitcher } from "./org-switcher";
-import { type Destination, type NavCounts, countLabel, groupDestinations, pageActive, visibleDestinations } from "./nav";
+import { type Destination, type NavCounts, countLabel, countNoun, groupDestinations, pageActive, visibleDestinations } from "./nav";
 import { type AppScope, useScope } from "./scope";
 import { RailUserMenu, UserMenu } from "./user-menu";
 
@@ -93,7 +93,7 @@ export function Sidebar({ versions, user, org, orgs, defaultExpanded = false, co
               <Link href={d.href} aria-current={isActive(d.href) ? "page" : undefined} className={cn(link, isActive(d.href) ? on : off)}>
                 <d.icon className="size-[18px]" strokeWidth={1.75} />
                 <span className="flex-1 truncate">{d.label}</span>
-                <CountPill count={counts[d.href]} />
+                <CountPill count={counts[d.href]} noun={countNoun(d)} />
               </Link>
               {d.pages?.map((page) => {
                 const active = pageActive(pathname, page.href, page.exact);
@@ -184,22 +184,24 @@ export function Sidebar({ versions, user, org, orgs, defaultExpanded = false, co
   );
 }
 
-function CountPill({ count, compact = false }: { count: number | undefined; compact?: boolean }) {
+function CountPill({ count, noun, compact = false }: { count: number | undefined; noun: string; compact?: boolean }) {
   const text = countLabel(count);
   if (!text) return null;
   return (
     <>
       <span aria-hidden="true" className={cn("inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 font-mono text-[11px] font-semibold leading-5 text-primary-foreground", compact && "absolute -right-0.5 top-0.5 min-w-4 px-1 text-[10px] leading-4")}>{text}</span>
-      {!compact && <span className="sr-only">, {text} waiting</span>}
+      {!compact && <span className="sr-only">, {text} {noun}</span>}
     </>
   );
 }
 
-function RailLink({ destination: { href, label, short, icon: Icon }, active, count, expanded = false }: { destination: Destination; active: boolean; count?: number; expanded?: boolean }) {
+function RailLink({ destination, active, count, expanded = false }: { destination: Destination; active: boolean; count?: number; expanded?: boolean }) {
+  const { href, label, short, icon: Icon } = destination;
+
   return (
     <Link
       href={href}
-      aria-label={expanded ? undefined : countLabel(count) ? `${label}, ${countLabel(count)} waiting` : label}
+      aria-label={expanded ? undefined : countLabel(count) ? `${label}, ${countLabel(count)} ${countNoun(destination)}` : label}
       aria-current={active ? "page" : undefined}
       className={cn(
         "relative flex shrink-0 items-center justify-center rounded-[10px] transition-colors",
@@ -210,7 +212,7 @@ function RailLink({ destination: { href, label, short, icon: Icon }, active, cou
     >
       <Icon className={expanded ? "size-[18px] shrink-0" : "size-5"} strokeWidth={1.75} aria-hidden="true" />
       {expanded ? <span className="flex-1 truncate">{label}</span> : <span className="text-[10px] leading-none" aria-hidden="true">{short}</span>}
-      <CountPill count={count} compact={!expanded} />
+      <CountPill count={count} noun={countNoun(destination)} compact={!expanded} />
     </Link>
   );
 }
