@@ -1,6 +1,7 @@
 import { Bot, ChevronRight, Inbox } from "lucide-react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
+import { PageFooter, type PageState } from "@/components/ui/data-table";
 import { cn } from "@/lib/utils";
 import type { ApprovalList } from "@/lib/v1";
 import { APPROVAL_TABS, type ApprovalTab, approvalHref, fromNow, kindLabel, progressText, requesterOf, statusOf, summaryOf, tabCount } from "./model";
@@ -28,7 +29,7 @@ export function ApprovalsTabs({ tab, counts }: { tab: ApprovalTab; counts: Appro
   );
 }
 
-export function ApprovalsList({ list, tab, now = Date.now() }: { list: ApprovalList; tab: ApprovalTab; now?: number }) {
+export function ApprovalsList({ list, tab, paging, now = Date.now() }: { list: ApprovalList; tab: ApprovalTab; paging?: PageState; now?: number }) {
   if (list.items.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-lg border border-border px-5 py-12 text-center">
@@ -39,43 +40,46 @@ export function ApprovalsList({ list, tab, now = Date.now() }: { list: ApprovalL
   }
 
   return (
-    <ul aria-label={tab === "pending" ? "Pending requests" : "Decided requests"} className="divide-y divide-border-subtle overflow-hidden rounded-lg border border-border">
-      {list.items.map((row) => {
-        const status = statusOf(row.status);
-        const summary = summaryOf(row);
-        return (
-          <li key={row.id}>
-            <Link href={approvalHref(row.id)} className="flex items-center gap-3 bg-background px-4 py-3.5 transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none">
-              <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="truncate text-sm font-medium">{row.title}</span>
-                <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-secondary">
-                  <span>{kindLabel(row.kind)}</span>
-                  {summary && (
-                    <>
-                      <Dot />
-                      <span>{summary}</span>
-                    </>
-                  )}
-                  <Dot />
-                  <span className="inline-flex items-center gap-1">{row.agent && <Bot aria-hidden className="size-3.5" strokeWidth={1.75} />}{requesterOf(row)}</span>
-                  <Dot />
-                  <span suppressHydrationWarning>{fromNow(row.created_at, now)}</span>
-                  {row.status === "pending" && (
-                    <>
-                      <Dot />
-                      <span>{progressText(row)}</span>
-                    </>
-                  )}
+    <div className="overflow-hidden rounded-lg border border-border">
+      <ul aria-label={tab === "pending" ? "Pending requests" : "Decided requests"} className="divide-y divide-border-subtle">
+        {list.items.map((row) => {
+          const status = statusOf(row.status);
+          const summary = summaryOf(row);
+          return (
+            <li key={row.id}>
+              <Link href={approvalHref(row.id)} className="flex items-center gap-3 bg-background px-4 py-3.5 transition-colors hover:bg-surface-hover focus-visible:bg-surface-hover focus-visible:outline-none">
+                <span className="flex min-w-0 flex-1 flex-col gap-1">
+                  <span className="truncate text-sm font-medium">{row.title}</span>
+                  <span className="flex flex-wrap items-center gap-x-1.5 text-xs text-secondary">
+                    <span>{kindLabel(row.kind)}</span>
+                    {summary && (
+                      <>
+                        <Dot />
+                        <span>{summary}</span>
+                      </>
+                    )}
+                    <Dot />
+                    <span className="inline-flex items-center gap-1">{row.agent && <Bot aria-hidden className="size-3.5" strokeWidth={1.75} />}{requesterOf(row)}</span>
+                    <Dot />
+                    <span suppressHydrationWarning>{fromNow(row.created_at, now)}</span>
+                    {row.status === "pending" && (
+                      <>
+                        <Dot />
+                        <span>{progressText(row)}</span>
+                      </>
+                    )}
+                  </span>
                 </span>
-              </span>
-              {row.status === "pending" && row.can_decide && <Badge tone="inverse" className="hidden sm:inline-flex">Your turn</Badge>}
-              <Badge tone={status.tone}>{status.label}</Badge>
-              <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
-            </Link>
-          </li>
-        );
-      })}
-    </ul>
+                {row.status === "pending" && row.can_decide && <Badge tone="inverse" className="hidden sm:inline-flex">Your turn</Badge>}
+                <Badge tone={status.tone}>{status.label}</Badge>
+                <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {paging && <PageFooter paging={paging} noun={["request", "requests"]} shown={list.items.length} />}
+    </div>
   );
 }
 
