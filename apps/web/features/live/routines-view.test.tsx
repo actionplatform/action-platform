@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { machine, routine, snapshot, task } from "./fixtures";
+import { machine, many, routine, snapshot, task } from "./fixtures";
 
 const actions = vi.hoisted(() => ({ liveSnapshot: vi.fn(), liveTask: vi.fn(), liveRoutineRuns: vi.fn() }));
 
@@ -74,5 +74,55 @@ describe("RoutinesView", () => {
     open("?routine=r2");
     expect(screen.getByRole("button", { name: /Dependency check/ })).toHaveAttribute("aria-pressed", "true");
     await waitFor(() => expect(actions.liveRoutineRuns).toHaveBeenCalledWith("r2"));
+  });
+
+  describe("paging", () => {
+    const crowd = many(23, (n) => routine({ key: `r${n}`, name: `Routine ${String(n).padStart(2, "0")}`, state: n === 23 ? "archived" : "active" }));
+
+    function crowded(search = "") {
+      window.history.replaceState(null, "", `/live/routines${search}`);
+
+      return render(<RoutinesView snapshot={snapshot({ routines: crowd, tasks: [], machines: [machine()] })} scope={scope} canManage />);
+    }
+
+    function names() {
+      return within(screen.getByRole("region", { name: "Routines" })).getAllByRole("button").map((b) => /Routine \d+/.exec(b.textContent ?? "")?.[0]).filter(Boolean);
+    }
+
+    it("pages the routines and keeps the page in the URL", () => {
+      crowded("?routines_page=3");
+      expect(names()).toEqual(["Routine 21", "Routine 22"]);
+      expect(screen.getByText("21–22 of 22 routines")).toBeInTheDocument();
+    });
+
+    it("keeps the selected routine open off its page", () => {
+      crowded("?routine=r22");
+      expect(names()).not.toContain("Routine 22");
+      expect(within(screen.getByRole("region", { name: "Routine detail" })).getByText("Routine 22")).toBeInTheDocument();
+    });
+
+    it("resets the page when archived routines are toggled", () => {
+      crowded("?routines_page=3");
+      fireEvent.click(screen.getByRole("button", { name: "Show archived (1)" }));
+      expect(window.location.search).toBe("?archived=1");
+      expect(screen.getByText("1–10 of 23 routines")).toBeInTheDocument();
+    });
+
+    it("pages the runs of the open routine on their own key", async () => {
+      actions.liveRoutineRuns.mockResolvedValue({ ok: true, data: many(12, (n) => ({ run_id: `x${n}`, status: "skipped", task_ids: [], reason: `reason ${n}`, at: "2026-12-15T02:00:00Z" })) });
+      crowded("?runs_page=2");
+      const detail = within(screen.getByRole("region", { name: "Routine detail" }));
+      expect(await detail.findByText("Skipped, reason 11")).toBeInTheDocument();
+      expect(detail.queryByText("Skipped, reason 1")).toBeNull();
+      expect(detail.getByText("11–12 of 12 runs")).toBeInTheDocument();
+      expect(screen.getByText("1–10 of 22 routines")).toBeInTheDocument();
+    });
+
+    it("resets the runs page when another routine opens", async () => {
+      actions.liveRoutineRuns.mockResolvedValue({ ok: true, data: [] });
+      crowded("?runs_page=2");
+      fireEvent.click(screen.getByRole("button", { name: /Routine 02/ }));
+      expect(window.location.search).toBe("?routine=r2");
+    });
   });
 });

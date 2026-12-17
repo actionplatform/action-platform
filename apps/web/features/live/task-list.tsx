@@ -1,13 +1,17 @@
 import { Panel } from "@/components/ui/panel";
+import type { Paged } from "@/lib/page";
 import { cn } from "@/lib/utils";
 import type { LiveRoutineRow } from "@/lib/v1";
+import { LivePager } from "./live-pager";
 import { elapsedLabel, sourceLine, stageLabel, TASK_DOT, TASK_LABEL, type TaskRow } from "./model";
+
+export const TASKS_PAGE_KEY = "tasks";
 
 const COLUMNS = "grid grid-cols-[minmax(0,1fr)_96px_64px] items-center gap-3 px-4";
 
-type Props = { tasks: TaskRow[]; routines: LiveRoutineRow[]; selected: string | null; now: number; seen: Set<string>; onSelect: (key: string) => void };
+type Props = { page: Paged<TaskRow>; routines: LiveRoutineRow[]; selected: string | null; now: number; seen: Set<string>; onSelect: (key: string) => void };
 
-export function TaskList({ tasks, routines, selected, now, seen, onSelect }: Props) {
+export function TaskList({ page, routines, selected, now, seen, onSelect }: Props) {
   return (
     <Panel aria-label="Tasks">
       <div className={cn(COLUMNS, "h-9 border-b border-border-subtle text-xs font-medium text-secondary")}>
@@ -16,7 +20,7 @@ export function TaskList({ tasks, routines, selected, now, seen, onSelect }: Pro
         <span className="text-right">Elapsed</span>
       </div>
       <ul>
-        {tasks.map((t) => (
+        {page.items.map((t) => (
           <li key={t.key} className={cn(!seen.has(t.key) && "page-in")}>
             <button
               type="button"
@@ -40,6 +44,7 @@ export function TaskList({ tasks, routines, selected, now, seen, onSelect }: Pro
           </li>
         ))}
       </ul>
+      <LivePager page={page} noun={["task", "tasks"]} pageKey={TASKS_PAGE_KEY} />
     </Panel>
   );
 }
