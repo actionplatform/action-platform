@@ -49,3 +49,7 @@ export function routine(over: Partial<LiveRoutineRow> = {}): LiveRoutineRow {
 export function snapshot(over: Partial<Snapshot> = {}): Snapshot {
   return { tasks: [task("a")], routines: [routine()], machines: [machine()], ...over };
 }
+
+export function many<T>(count: number, make: (n: number) => T): T[] {
+  return Array.from({ length: count }, (_, i) => make(i + 1));
+}

@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { machine, routine, snapshot, task } from "./fixtures";
+import { FakeSource } from "./fake-source";
+import { machine, many, routine, snapshot, task } from "./fixtures";
 
 const actions = vi.hoisted(() => ({ liveSnapshot: vi.fn(), liveTask: vi.fn(), liveTaskLogs: vi.fn() }));
 
@@ -34,7 +35,10 @@ beforeEach(() => {
   actions.liveTaskLogs.mockReset().mockResolvedValue({ ok: true, data: { lines: [{ line_no: 1, at: "2026-12-16T10:00:01Z", text: "decided: fix test" }], detail: "logs", next_after: null } });
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  FakeSource.all = [];
+});
 
 describe("TasksView", () => {
   it("lists the tasks with a count on each filter and opens the first one", async () => {
@@ -117,5 +121,80 @@ describe("TasksView", () => {
   it("labels the stream state in the header", () => {
     open();
     expect(screen.getByText("Reconnecting")).toBeInTheDocument();
+  });
+
+  describe("paging", () => {
+    const crowd = many(25, (n) => task(`t${String(n).padStart(2, "0")}`, { title: `Crowd ${String(n).padStart(2, "0")}`, status: n <= 20 ? "running" : "done" }));
+
+    function crowded(search = "") {
+      return open(search, { snapshot: snapshot({ tasks: crowd, routines: [routine()], machines: [machine()] }) });
+    }
+
+    function titles() {
+      return within(screen.getByRole("region", { name: "Tasks" })).getAllByRole("button").map((b) => /Crowd \d+/.exec(b.textContent ?? "")?.[0]).filter(Boolean);
+    }
+
+    it("shows the first ten tasks with a footer", () => {
+      crowded();
+      expect(titles()).toHaveLength(10);
+      expect(titles()[0]).toBe("Crowd 01");
+      expect(screen.getByText("1–10 of 25 tasks")).toBeInTheDocument();
+      expect(screen.getByText("1 / 3")).toBeInTheDocument();
+    });
+
+    it("reads the page and per-page size from the URL", () => {
+      crowded("?tasks_page=3");
+      expect(titles()).toHaveLength(5);
+      expect(titles()[0]).toBe("Crowd 21");
+      expect(screen.getByText("21–25 of 25 tasks")).toBeInTheDocument();
+      cleanup();
+      crowded("?tasks_per=25");
+      expect(titles()).toHaveLength(25);
+    });
+
+    it("hides the footer when the list fits one page", () => {
+      open();
+      expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
+    });
+
+    it("resets the page to 1 when the filter changes", () => {
+      crowded("?tasks_page=3");
+      fireEvent.click(screen.getByRole("tab", { name: /Done/ }));
+      expect(window.location.search).toBe("?status=done");
+      expect(titles()).toHaveLength(5);
+      expect(screen.queryByRole("button", { name: "Next page" })).toBeNull();
+    });
+
+    it("keeps the selected task open when it sits on another page", () => {
+      crowded("?task=t25");
+      expect(titles()).not.toContain("Crowd 25");
+      expect(within(screen.getByRole("region", { name: "Task detail" })).getByText("Crowd 25")).toBeInTheDocument();
+    });
+
+    it("clamps to the last page when finished tasks leave the filtered list", () => {
+      vi.stubGlobal("EventSource", FakeSource);
+      crowded("?status=running&tasks_page=2");
+      act(() => FakeSource.all[0].open());
+      expect(screen.getByText("11–20 of 20 tasks")).toBeInTheDocument();
+      act(() => {
+        for (let n = 11; n <= 20; n++) FakeSource.all[0].emit("task.finished", { task_key: `t${n}`, outcome: "done" }, String(n));
+      });
+      expect(screen.queryByText(/of 10 tasks/)).toBeNull();
+      expect(titles()).toHaveLength(10);
+      expect(titles()[0]).toBe("Crowd 01");
+      vi.unstubAllGlobals();
+    });
+
+    it("repaginates when a stream event changes the list", () => {
+      vi.stubGlobal("EventSource", FakeSource);
+      crowded("?status=running");
+      act(() => FakeSource.all[0].open());
+      expect(screen.getByText("1–10 of 20 tasks")).toBeInTheDocument();
+      act(() => FakeSource.all[0].emit("task.finished", { task_key: "t02", outcome: "failed" }, "1"));
+      expect(screen.getByText("1–10 of 19 tasks")).toBeInTheDocument();
+      expect(titles()).not.toContain("Crowd 02");
+      expect(titles()[1]).toBe("Crowd 03");
+      vi.unstubAllGlobals();
+    });
   });
 });
