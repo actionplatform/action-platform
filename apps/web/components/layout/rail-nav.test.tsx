@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Grants } from "@/lib/permissions";
+import { BottomNav } from "./bottom-nav";
 import { ScopeProvider } from "./scope";
 import { Sidebar } from "./sidebar";
 
@@ -142,5 +143,20 @@ describe("Mobile drawer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
 
     expect(within(screen.getByRole("dialog", { name: "Navigation" })).getByRole("link", { name: "Routines" })).toBeInTheDocument();
+  });
+
+  it("opens from More in the bottom bar and closes on Escape", () => {
+    nav.pathname = "/dashboard";
+    render(
+      <ScopeProvider>
+        <Sidebar versions={<span>web 1</span>} user={{ name: "Ana Souza", email: "ana@example.com" }} org={org} orgs={[org]} grants={{}} />
+        <BottomNav />
+      </ScopeProvider>,
+    );
+    expect(screen.queryByRole("dialog", { name: "Navigation" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(screen.getByRole("dialog", { name: "Navigation" })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Navigation" })).toBeNull();
   });
 });
