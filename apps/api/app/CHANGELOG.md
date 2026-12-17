@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.124.0 — 2026-12-17
+
+### Bug Fixes
+- **api:** write release rows in tag order to avoid sync deadlock (#2354) (#2355)
+
 ## v0.123.0 — 2026-12-17
 
 ## v0.122.0 — 2026-12-17
