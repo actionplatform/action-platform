@@ -1,16 +1,34 @@
 import { v1, type LiveSettingsRow, type LiveStatusRow } from "@/lib/v1";
-import type { Snapshot } from "./model";
+import type { Snapshot, TaskRow } from "./model";
 
 const PAGE = 100;
+export const MAX_TASK_PAGES = 5;
+
+export async function loadTasks(projectId: string | null): Promise<TaskRow[]> {
+  const tasks: TaskRow[] = [];
+  let cursor: string | undefined;
+
+  for (let read = 0; read < MAX_TASK_PAGES; read++) {
+    const page = await v1.liveTasks({ project_id: projectId ?? undefined, limit: PAGE, cursor });
+
+    tasks.push(...page.items);
+
+    if (!page.next_cursor) break;
+
+    cursor = page.next_cursor;
+  }
+
+  return tasks;
+}
 
 export async function loadSnapshot(projectId: string | null): Promise<Snapshot> {
   const [tasks, routines, machines] = await Promise.all([
-    v1.liveTasks({ project_id: projectId ?? undefined, limit: PAGE }),
+    loadTasks(projectId),
     v1.liveRoutines(projectId ?? undefined),
     v1.liveMachines(),
   ]);
 
-  return { tasks: tasks.items, routines: routines.items, machines: machines.items };
+  return { tasks, routines: routines.items, machines: machines.items };
 }
 
 export type ProjectOption = { id: string; name: string };
