@@ -114,7 +114,7 @@ export function PageFooter({ paging, noun, pageKey, shown, sizes = PER_PAGE }: {
   const from = paging.total === 0 ? 0 : (paging.page - 1) * paging.per + 1;
   const to = Math.min(paging.total, (paging.page - 1) * paging.per + shown);
   return (
-    <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-[13px] text-secondary sm:flex-nowrap sm:gap-4 sm:py-0" style={{ minHeight: TABLE.footer }}>
+    <footer className="sticky bottom-[calc(76px+env(safe-area-inset-bottom))] z-10 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface px-4 py-2 text-[13px] text-secondary sm:flex-nowrap sm:gap-4 sm:py-0 md:bottom-0" style={{ minHeight: TABLE.footer }}>
       <span className="truncate">{from}–{to} of {paging.total} {paging.total === 1 ? noun[0] : noun[1]}</span>
       <div className="flex shrink-0 items-center gap-2">
         <Select size="sm" value={String(paging.per)} onChange={(v) => nav({ per: Number(v) })} aria-label="Items per page" options={sizes.map((n) => ({ value: String(n), label: `${n} per page` }))} className="w-32" />
@@ -139,7 +139,7 @@ export function DataTable<T>({ title, rows, paging: paged, rowKey, columns, noun
   const Icon = empty.icon;
 
   return (
-    <section className="overflow-hidden border border-border bg-surface" style={{ borderRadius: TABLE.radius }}>
+    <section className="overflow-clip border border-border bg-surface" style={{ borderRadius: TABLE.radius }}>
       <header className="flex flex-col gap-2 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:py-0" style={{ minHeight: TABLE.toolbar }}>
         <div className="min-w-0 sm:py-2">
           <div className="flex min-w-0 items-baseline gap-3">
