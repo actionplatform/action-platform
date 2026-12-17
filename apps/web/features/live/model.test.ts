@@ -181,14 +181,26 @@ describe("routines and machines", () => {
 });
 
 describe("summarySentence", () => {
-  const who = ["only the person running it", "members of the team that owns the project", "everyone assigned to the project", "every member of the organization"];
-  const gets = ["status only", "status and log lines"];
+  const head = {
+    me: (gets: string) => `Only the person running a task can see its ${gets}.`,
+    team: (gets: string) => `Members of Platform can see ${gets}.`,
+    project: (gets: string) => `Members of Platform can see ${gets}.`,
+    org: (gets: string) => `Every organization member can see ${gets}.`,
+  };
+  const cases = AUDIENCES.flatMap((a) => DETAILS.map((d) => ({ audience: a.id, detail: d.id })));
 
-  it.each(AUDIENCES.flatMap((a, i) => DETAILS.map((d, j) => ({ audience: a.id, detail: d.id, text: `Seen by ${who[i]}, plus organization owners and admins. They get ${gets[j]}.` }))))("$audience with $detail", ({ audience, detail, text }) => {
-    expect(summarySentence({ enabled: true, audience, detail })).toBe(text);
+  it.each(cases)("$audience with $detail matches the backend rules", ({ audience, detail }) => {
+    const logs = detail === "logs";
+    const gets = logs ? "status and log lines" : "status only";
+    const expected = `${head[audience](gets)}${logs ? " Viewers see status only, never log lines." : ""} Organization owners and admins see every run${logs ? ", with log lines" : ""}.`;
+    expect(summarySentence({ enabled: true, audience, detail }, "Platform")).toBe(expected);
   });
 
-  it("says nobody sees a project that does not share", () => {
-    expect(summarySentence({ enabled: false, audience: "team", detail: "logs" })).toBe("Nobody sees this project on the web.");
+  it.each(["team", "project"] as const)("says only owners and admins see %s sharing without an owning team", (audience) => {
+    expect(summarySentence({ enabled: true, audience, detail: "status" }, null)).toBe("No team owns this project, so only organization owners and admins can see it. Organization owners and admins see every run.");
+  });
+
+  it("says sharing is disabled for a project that does not share", () => {
+    expect(summarySentence({ enabled: false, audience: "team", detail: "logs" })).toBe("Live sharing is disabled for this project.");
   });
 });

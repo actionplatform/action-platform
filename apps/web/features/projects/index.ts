@@ -24,3 +24,4 @@ export { LiveHealthPanel } from "./overview/health-panel";
 export { OverviewColumns } from "./overview/layout";
 export { DependenciesPanel, OperationalLinksPanel, OwnershipPanel, ReadinessPanel, type OwnerTeam, type ReadinessData } from "./overview/side-panels";
 export { ACTIVITY_SHOWN, deployApprovalsOf, freezeOnNow, freezesReaching, recentActivity, wallClock } from "./overview/model";
+export { SettingsHeader } from "./settings-header";
