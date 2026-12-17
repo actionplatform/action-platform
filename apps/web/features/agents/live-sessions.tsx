@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 export const STREAM = "/api/v1/events/stream";
 export const POLL_MS = 15_000;
@@ -20,8 +20,13 @@ function forApp(data: string, appId: string): boolean {
   }
 }
 
-export function LiveSessions({ appId }: { appId: string }) {
+export function LiveSessions({ appId, onConnection }: { appId: string; onConnection?: (live: boolean) => void }) {
   const router = useRouter();
+  const report = useRef(onConnection);
+
+  useEffect(() => {
+    report.current = onConnection;
+  }, [onConnection]);
 
   useEffect(() => {
     let source: EventSource | null = null;
@@ -69,9 +74,11 @@ export function LiveSessions({ appId }: { appId: string }) {
 
         failures = 0;
         stopPolling();
+        report.current?.(true);
       };
       opened.onerror = () => {
         startPolling();
+        report.current?.(false);
 
         if (opened.readyState !== EventSource.CLOSED) return;
 
@@ -87,6 +94,7 @@ export function LiveSessions({ appId }: { appId: string }) {
 
     return () => {
       stopped = true;
+      report.current?.(false);
       source?.close();
       stopPolling();
 
