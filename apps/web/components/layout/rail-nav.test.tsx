@@ -93,9 +93,9 @@ describe("Rail", () => {
 
   it("shows how many tasks run on Live", () => {
     const rail = renderAt("/dashboard", { "/live": 3 });
-    expect(rail.getByRole("link", { name: "Live, 3 waiting" })).toHaveTextContent("3");
+    expect(rail.getByRole("link", { name: "Live, 3 running" })).toHaveTextContent("3");
     cleanup();
-    expect(renderAt("/dashboard", { "/live": 120 }).getByRole("link", { name: "Live, 99+ waiting" })).toHaveTextContent("99+");
+    expect(renderAt("/dashboard", { "/live": 120 }).getByRole("link", { name: "Live, 99+ running" })).toHaveTextContent("99+");
   });
 
   it("opens the Team panel with its own pages", () => {
