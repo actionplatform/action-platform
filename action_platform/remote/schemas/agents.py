@@ -44,6 +44,12 @@ class AgentSessionEvents(Open):
     items: list[AgentSessionEvent]
 
 
+class AgentSettings(Open):
+    """`visibility` is `project` (everyone who sees the project), `maintainers` (only `project.manage`) or `owner` (the person who opened each session and the maintainers)."""
+
+    visibility: str
+
+
 class AgentSessions(Open):
     items: list[AgentSession]
     can_write: bool

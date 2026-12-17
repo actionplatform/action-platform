@@ -239,6 +239,8 @@ SPEC: dict[str, dict[str, str]] = {
         "close": WRITES,
         "events": READS,
         "record": WRITES,
+        "visibility": READS,
+        "set_visibility": WRITES,
     },
     "events": {
         "follow": READS,

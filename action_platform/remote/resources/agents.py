@@ -8,6 +8,7 @@ from action_platform.remote.schemas import (
     AgentSessionEvent,
     AgentSessionEvents,
     AgentSessions,
+    AgentSettings,
 )
 
 
@@ -126,6 +127,29 @@ class AgentSessionsAPI(Resource):
             self._call(
                 "POST",
                 f"projects/{project}/apps/{app}/agent-sessions/{session}/events",
+                body,
+                organization,
+            ),
+        )
+
+    def agent_settings(
+        self, project: str, organization: str | None = None
+    ) -> AgentSettings:
+        return _as(
+            AgentSettings,
+            self._call(
+                "GET", f"projects/{project}/agent-sessions/settings", None, organization
+            ),
+        )
+
+    def set_agent_settings(
+        self, project: str, body: dict, organization: str | None = None
+    ) -> AgentSettings:
+        return _as(
+            AgentSettings,
+            self._call(
+                "PUT",
+                f"projects/{project}/agent-sessions/settings",
                 body,
                 organization,
             ),

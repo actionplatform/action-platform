@@ -69,6 +69,16 @@ class FakeRemote:
 
         return {"items": []}
 
+    def agent_settings(self, project, organization):
+        self.calls.append(("visibility", project))
+
+        return {"visibility": "project"}
+
+    def set_agent_settings(self, project, body, organization):
+        self.calls.append(("set_visibility", project, body))
+
+        return body
+
     def record_agent_session_event(self, project, app, session, body, organization):
         self.calls.append(("record", project, app, session, body))
 
@@ -112,7 +122,22 @@ class AgentSessionsToolsTest(unittest.TestCase):
                 "agent_sessions_close",
                 "agent_sessions_events",
                 "agent_sessions_record",
+                "agent_sessions_visibility",
+                "agent_sessions_set_visibility",
             },
+        )
+
+    def test_visibility_is_read_and_set_on_the_apps_project(self):
+        read = self.call("agent_sessions_visibility", app="r1")
+        changed = self.call(
+            "agent_sessions_set_visibility", app="r1", visibility="owner"
+        )
+
+        self.assertEqual(read, {"visibility": "project"})
+        self.assertEqual(changed, {"visibility": "owner"})
+        self.assertEqual(
+            self.remote.calls,
+            [("visibility", "p1"), ("set_visibility", "p1", {"visibility": "owner"})],
         )
 
     def test_create_sends_only_what_is_given(self):

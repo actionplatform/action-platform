@@ -25,6 +25,7 @@ APP = typer.Option(
     "--app",
     help="App id or name on the platform; default: this repository's app",
 )
+VISIBILITIES = ("project", "maintainers", "owner")
 SESSION = typer.Argument(..., help="Session id from `agent-sessions list`")
 ISSUE = typer.Option(None, "--issue", help="The issue number or key")
 BRANCH = typer.Option(None, "--branch", help="The git-flow branch")
@@ -243,6 +244,34 @@ def record(
     console.print(f"recorded {escape(made.kind)}: {escape(made.title)}")
 
 
+def visibility(
+    set_: str | None = typer.Option(
+        None,
+        "--set",
+        help="project (everyone who sees the project), maintainers or owner (the person who opened each session, plus maintainers)",
+    ),
+    app_: str | None = APP,
+    as_json: bool = JSON,
+) -> None:
+    """Who sees the project's agent sessions; with --set, change it (project.manage)."""
+    remote, project_id, _, org = _target(app_)
+
+    if set_ is not None and set_ not in VISIBILITIES:
+        raise ActionPlatformError(f"--set must be one of {', '.join(VISIBILITIES)}")
+
+    if set_ is None:
+        found = remote.agent_settings(project_id, org)
+    else:
+        found = remote.set_agent_settings(project_id, {"visibility": set_}, org)
+
+    if as_json:
+        typer.echo(found.model_dump_json(indent=2))
+
+        return
+
+    console.print(f"agent sessions visibility: [bold]{escape(found.visibility)}[/bold]")
+
+
 app.command("list")(listing)
 app.command("get")(get)
 app.command("create")(create)
@@ -250,3 +279,4 @@ app.command("update")(update)
 app.command("close")(close)
 app.command("events")(events)
 app.command("record")(record)
+app.command("visibility")(visibility)
