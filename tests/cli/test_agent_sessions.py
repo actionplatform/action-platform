@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from typer.testing import CliRunner
 
-from action_platform.cli.commands import agents
+from action_platform.cli.commands import agent_hook, agents
 from action_platform.cli.setup import app
 from action_platform.remote.client import Remote
 from action_platform.remote.schemas import AppRef, ProjectRow
@@ -155,3 +158,83 @@ class SessionOptionTest(unittest.TestCase):
 
         self.assertEqual(result.exit_code, 0, result.output)
         remote.create_issue.assert_called_once_with("r1", "T", "", [], session_id="s1")
+
+
+class AgentHookTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.sent: list[tuple] = []
+        self.remote = Remote("https://p.example", "t")
+
+        def call(method, path, body=None, organization=None, **query):
+            self.sent.append((method, path, body))
+
+            return {**SESSION, **(body or {})}
+
+        for patch in (
+            mock.patch.object(self.remote, "_call", side_effect=call),
+            mock.patch.object(
+                agents.deploy_cmd,
+                "_remote_app",
+                return_value=(self.remote, PROJECT, APP),
+            ),
+            mock.patch.object(agent_hook, "STATE", self.tmp / "state"),
+            mock.patch.object(agent_hook, "_branch", return_value="feature/2311-auto"),
+        ):
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def hook(self, verb: str, payload: dict, *args: str):
+        result = CliRunner().invoke(
+            app,
+            ["agent-sessions", "hook", verb, *args],
+            input=json.dumps(payload),
+        )
+        self.assertEqual(result.exit_code, 0, result.output)
+
+    def test_start_opens_a_session_from_the_branch_and_stop_closes_it(self):
+        payload = {"session_id": "abc", "cwd": str(self.tmp), "model": "opus"}
+
+        self.hook("start", payload)
+        self.hook("stop", payload)
+
+        self.assertEqual(
+            self.sent,
+            [
+                (
+                    "POST",
+                    BASE,
+                    {
+                        "provider": "claude-code",
+                        "title": "#2311 feature/2311-auto",
+                        "model": "opus",
+                        "issue": "2311",
+                        "branch": "feature/2311-auto",
+                    },
+                ),
+                ("POST", f"{BASE}/s1/close", {"status": "done"}),
+            ],
+        )
+
+    def test_a_second_start_of_the_same_run_opens_nothing(self):
+        payload = {"session_id": "abc", "cwd": str(self.tmp)}
+
+        self.hook("start", payload)
+        self.hook("start", payload)
+
+        self.assertEqual(len(self.sent), 1)
+
+    def test_stop_without_a_start_does_nothing(self):
+        self.hook("stop", {"session_id": "abc", "cwd": str(self.tmp)})
+
+        self.assertEqual(self.sent, [])
+
+    def test_a_failing_platform_never_fails_the_hook(self):
+        with mock.patch.object(self.remote, "_call", side_effect=RuntimeError("down")):
+            self.hook("start", {"session_id": "abc", "cwd": str(self.tmp)})
+            self.hook("stop", {"session_id": "abc", "cwd": str(self.tmp)})
+
+    def test_an_empty_payload_does_nothing(self):
+        self.hook("start", {})
+
+        self.assertEqual(self.sent, [])
