@@ -18,10 +18,11 @@ type Props = {
   empty: { icon: LucideIcon; title: string; text?: ReactNode };
   count: number;
   aside?: ReactNode;
+  footer?: ReactNode;
   children: ReactNode;
 };
 
-export function RegistryCard({ title, description, addLabel = "Add", canAdd, open, onToggle, form, empty, count, aside, children }: Props) {
+export function RegistryCard({ title, description, addLabel = "Add", canAdd, open, onToggle, form, empty, count, aside, footer, children }: Props) {
   return (
     <Panel>
       <PanelHeader
@@ -36,6 +37,7 @@ export function RegistryCard({ title, description, addLabel = "Add", canAdd, ope
       />
       {open && <div className="border-b border-border bg-background/40 px-4 py-4">{form}</div>}
       {count === 0 ? <EmptyState icon={empty.icon} title={empty.title} text={empty.text} /> : <ul className="divide-y divide-border-subtle">{children}</ul>}
+      {footer}
     </Panel>
   );
 }

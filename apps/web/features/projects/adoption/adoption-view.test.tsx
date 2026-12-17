@@ -13,7 +13,7 @@ vi.mock("./actions", () => ({
   startInstall: (...args: unknown[]) => startInstall(...args),
   installJob: (...args: unknown[]) => installJob(...args),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }), usePathname: () => "/x", useSearchParams: () => new URLSearchParams() }));
 
 const row = (name: string, state: string, extra: Partial<AdoptionRow> = {}): AdoptionRow => ({ app_id: `a-${name}`, name, registry_id: `r-${name}`, state, ...extra });
 

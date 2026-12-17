@@ -90,3 +90,16 @@ describe("TeamDetail roles", () => {
     expect(screen.queryByRole("button", { name: /Remove Ana/ })).toBeNull();
   });
 });
+
+describe("TeamDetail projects paging", () => {
+  afterEach(cleanup);
+
+  const projects = Array.from({ length: 12 }, (_, i) => ({ id: `p${i + 1}`, name: `Project ${i + 1}`, slug: "", description: null }));
+
+  it("shows ten projects and the range", () => {
+    render(
+      <TeamDetail team={{ id: "t1", name: "Platform", description: "", oncall: "", supportName: "", supportUrl: "" }} members={[ANA]} membersPaging={{ total: 1, page: 1, per: 10 }} candidates={[]} projects={projects} candidatesProjects={[]} roles={roles} canManage={false} canManageMembers={false} />,
+    );
+    expect(screen.getByText("1–10 of 12 projects")).toBeInTheDocument();
+  });
+});

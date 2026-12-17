@@ -3,9 +3,11 @@
 import { AlertCircle, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
+import { PageFooter } from "@/components/ui/data-table";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { usePaged } from "@/lib/use-paged";
 import { cn } from "@/lib/utils";
 import type { CalendarDay, CalendarMonth, FreezeRow } from "@/lib/v1";
 import { loadCalendar, switchFreeze } from "./actions";
@@ -22,6 +24,7 @@ export function CalendarView({ initial, canCreateOrganization, manageableProject
   const [error, setError] = useState<string | null>(null);
   const [switching, setSwitching] = useState<string | null>(null);
   const [loading, start] = useTransition();
+  const freezes = usePaged(data.freezes, "freezes");
   const newFreeze = useRef<HTMLButtonElement>(null);
 
   const colors = useMemo(() => Object.fromEntries(data.apps.map((a, i) => [a.id, appColor(i)])), [data.apps]);
@@ -154,7 +157,7 @@ export function CalendarView({ initial, canCreateOrganization, manageableProject
               <PanelBody className="text-sm text-secondary">No freeze yet.</PanelBody>
             ) : (
               <ul className="divide-y divide-border-subtle">
-                {data.freezes.map((f) => (
+                {freezes.items.map((f) => (
                   <li key={f.id} className={cn("flex items-center gap-3 px-4 py-3", !f.enabled && "opacity-60")}>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{f.name}</span>
@@ -166,6 +169,7 @@ export function CalendarView({ initial, canCreateOrganization, manageableProject
                 ))}
               </ul>
             )}
+            {data.freezes.length > 0 && <PageFooter paging={freezes} noun={["freeze", "freezes"]} pageKey="freezes" shown={freezes.items.length} />}
             <p className="border-t border-border-subtle px-4 py-3 text-xs leading-5 text-secondary">During a freeze a deploy to a scope it holds is refused. A hotfix release still goes out: it waits for an approval first.</p>
           </Panel>
         </div>

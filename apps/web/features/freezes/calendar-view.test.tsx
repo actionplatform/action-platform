@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CalendarDay, CalendarMonth, FreezeRow } from "@/lib/v1";
 import { CalendarView } from "./calendar-view";
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }), usePathname: () => "/calendar", useSearchParams: () => new URLSearchParams() }));
+
 const loadCalendar = vi.fn();
 const switchFreeze = vi.fn();
 const createFreeze = vi.fn();

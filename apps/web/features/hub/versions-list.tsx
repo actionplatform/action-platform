@@ -4,9 +4,11 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PageFooter } from "@/components/ui/data-table";
 import { Dialog } from "@/components/ui/dialog";
 import type { HubVersionRow } from "@/lib/api/hub";
 import { relativeTime } from "@/lib/time";
+import { usePaged } from "@/lib/use-paged";
 import { yankVersion } from "./actions";
 import { formatSize, versionLabel } from "./hub-item";
 import { ScoreBadge } from "./score-badge";
@@ -16,6 +18,7 @@ export function VersionsList({ itemId, versions, canYank }: { itemId: string; ve
   const [target, setTarget] = useState<HubVersionRow | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const page = usePaged(versions, "versions");
 
   const close = () => {
     if (pending) return;
@@ -50,7 +53,7 @@ export function VersionsList({ itemId, versions, canYank }: { itemId: string; ve
         <p className="px-4 py-6 text-sm text-secondary">No versions yet.</p>
       ) : (
         <ul className="divide-y divide-border-subtle">
-          {versions.map((v) => (
+          {page.items.map((v) => (
             <li key={v.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -67,6 +70,8 @@ export function VersionsList({ itemId, versions, canYank }: { itemId: string; ve
           ))}
         </ul>
       )}
+
+      {versions.length > 0 && <PageFooter paging={page} noun={["version", "versions"]} pageKey="versions" shown={page.items.length} />}
 
       <Dialog
         open={target !== null}

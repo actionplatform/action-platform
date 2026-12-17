@@ -12,10 +12,11 @@ import { Field, Input } from "@/components/ui/input";
 import { Menu } from "@/components/ui/menu";
 import { RegistryCard } from "@/components/ui/registry-card";
 import { Select } from "@/components/ui/select";
-import { Cell } from "@/components/ui/data-table";
+import { Cell, PageFooter } from "@/components/ui/data-table";
 import { TBody, Table, Td, Th } from "@/components/ui/table";
 import type { HostAccess, Owner } from "@/lib/host-access";
 import { HOST_KINDS, type HostKind, type SourceHost } from "@/lib/source-host-kinds";
+import { usePaged } from "@/lib/use-paged";
 import { cn } from "@/lib/utils";
 import { changeHostOwner, createHost, deleteHost, rotateHostToken } from "./actions";
 import { Account, ConfigureLink, StatusBadge } from "./installation";
@@ -31,6 +32,7 @@ export function SourceHosts({ hosts, access = {}, canManage }: Props) {
   const [kind, setKind] = useState<HostKind>("github");
   const [state, action, pending] = useActionState(createHost, null);
   const meta = HOST_KINDS.find((k) => k.id === kind)!;
+  const page = usePaged(hosts, "hosts");
 
   useEffect(() => {
     if (state && state.error === undefined) {
@@ -48,6 +50,7 @@ export function SourceHosts({ hosts, access = {}, canManage }: Props) {
       open={open}
       onToggle={() => setOpen((v) => !v)}
       count={hosts.length}
+      footer={hosts.length > 0 && <PageFooter paging={page} noun={["host", "hosts"]} pageKey="hosts" shown={page.items.length} />}
       empty={{ icon: GitBranch, title: "No source host yet", text: "Connect a provider above. Apps cannot be pushed, released or imported from a private repository until then." }}
       form={
         <form method="post" action={action} className="space-y-3">
@@ -69,7 +72,7 @@ export function SourceHosts({ hosts, access = {}, canManage }: Props) {
         </form>
       }
     >
-      {hosts.map((h) => <HostRow key={h.id} host={h} access={access[h.id]} canManage={canManage} />)}
+      {page.items.map((h) => <HostRow key={h.id} host={h} access={access[h.id]} canManage={canManage} />)}
     </RegistryCard>
   );
 }
@@ -218,6 +221,9 @@ function HostRow({ host, access, canManage }: { host: SourceHost; access?: HostA
 }
 
 function HostDetails({ host, access, canManage, mobile = false }: { host: SourceHost; access?: HostAccess; canManage: boolean; mobile?: boolean }) {
+  const pageKey = `access-${host.id}`;
+  const installs = usePaged(access?.ok ? access.installations : [], pageKey);
+
   return (
     <div className={cn("rounded-lg border border-border-subtle bg-background text-[13px]", mobile ? "mt-3 border-border bg-surface px-3 py-3" : "mt-4 px-4 py-3")}>
           {!access ? (
@@ -241,15 +247,16 @@ function HostDetails({ host, access, canManage, mobile = false }: { host: Source
                 <div>
                   <div className="mt-4 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{access.kind === "gitlab" ? "Namespaces" : access.kind === "bitbucket" ? "Workspaces" : "Installation accounts"}</div>
                   <ul className="mt-2 space-y-2">
-                    {access.installations.map((i) => <InstallationCard key={i.account} installation={i} />)}
+                    {installs.items.map((i) => <InstallationCard key={i.account} installation={i} />)}
                   </ul>
+                  <div className="mt-3 overflow-hidden rounded-lg border border-border"><PageFooter paging={installs} noun={["account", "accounts"]} pageKey={pageKey} shown={installs.items.length} /></div>
                 </div>
               )}
               {access.installations.length > 0 && !mobile && (
                 <Table className="text-[13px]" columns={[{ width: 22 }, { width: 30 }, { width: 14 }, { width: 11, hideBelow: "lg" }, { width: 11, hideBelow: "lg" }, { width: 12 }]}>
                   <thead><tr><Th>Account</Th><Th>Repositories</Th><Th>Status</Th><Th hideBelow="lg">Administration</Th><Th hideBelow="lg">Contents</Th><Th align="center">Can create</Th></tr></thead>
                   <TBody>
-                    {access.installations.map((i) => (
+                    {installs.items.map((i) => (
                       <tr key={i.account}>
                         <Td><Cell><Account installation={i} /></Cell></Td>
                         <Td>
@@ -274,6 +281,7 @@ function HostDetails({ host, access, canManage, mobile = false }: { host: Source
                   </TBody>
                 </Table>
               )}
+              {access.installations.length > 0 && !mobile && <div className="overflow-hidden rounded-lg border border-border"><PageFooter paging={installs} noun={["account", "accounts"]} pageKey={pageKey} shown={installs.items.length} /></div>}
               {access.problems.length > 0 && mobile && (
                 <ul className="space-y-2">
                   {access.problems.map((p) => (

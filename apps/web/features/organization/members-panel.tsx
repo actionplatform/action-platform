@@ -9,6 +9,7 @@ import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { Cell, DataTable, Inline, type PageState } from "@/components/ui/data-table";
 import { type Role, type RoleInfo } from "@/lib/permissions";
+import { usePaged } from "@/lib/use-paged";
 import { type RoleOption as TeamRoleOption } from "./team-role-select";
 import { type SeatTeam, type Seats, TeamSeats } from "./team-seats";
 import { addMember, changeRole, inviteMember, kickMember, resendInvitation, revokeInvitation, type InvitationSent } from "./actions";
@@ -27,6 +28,7 @@ function roleOptions(roles: RoleInfo[]): RoleOption[] {
 
 export function MembersPanel({ org, members, paging, invitations, me, canManage, origin, roles, teams, teamRoles }: { org: { name: string; slug: string }; members: Member[]; paging: PageState; invitations: Pending[]; me: string; canManage: boolean; origin: string; roles: RoleInfo[]; teams: SeatTeam[]; teamRoles: TeamRoleOption[] }) {
   const ROLE_OPTIONS = roleOptions(roles);
+  const invited = usePaged(invitations, "invitations");
   const [inviting, setInviting] = useState(false);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<Member | null>(null);
@@ -71,7 +73,9 @@ export function MembersPanel({ org, members, paging, invitations, me, canManage,
       {invitations.length > 0 && (
         <DataTable
           title="Pending invitations"
-          rows={invitations}
+          rows={invited.items}
+          paging={invited}
+          pageKey="invitations"
           rowKey={(i) => i.id}
           noun={["invitation", "invitations"]}
           empty={{ icon: Mail, title: "No invitations" }}

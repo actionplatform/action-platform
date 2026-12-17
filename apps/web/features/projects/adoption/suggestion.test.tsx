@@ -7,7 +7,7 @@ import { proposalOf, settingOf } from "./suggestion";
 
 const startInstall = vi.fn(async () => ({ ok: true, data: { job: "j1" } }));
 vi.mock("./actions", () => ({ adoptionPrompt: vi.fn(), startInstall: (...args: unknown[]) => startInstall(...(args as [])), installJob: vi.fn(async () => ({ ok: true, data: { status: "queued", result: null, error: null } })) }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }), usePathname: () => "/x", useSearchParams: () => new URLSearchParams() }));
 
 const value = {
   summary: "A Maven service built on Jenkins.",

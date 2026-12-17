@@ -10,6 +10,12 @@ export function paginate<T>(items: T[], { page, per }: PageQuery): Paged<T> {
   return { items: items.slice(start, start + per), total: items.length, page, per };
 }
 
+export function clampPage(query: PageQuery, total: number): PageQuery {
+  const last = Math.max(1, Math.ceil(total / query.per));
+
+  return { page: Math.min(query.page, last), per: query.per };
+}
+
 export function pageQuery(params: Record<string, string | string[] | undefined>, key = "", fallback = DEFAULT_PER): PageQuery {
   const pageKey = key ? `${key}_page` : "page";
   const perKey = key ? `${key}_per` : "per";

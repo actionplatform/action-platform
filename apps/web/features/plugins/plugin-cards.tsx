@@ -9,10 +9,13 @@ import { checkState, filled, insecureUrl, trustCondition, type ConnectionCheck, 
 import { Button } from "@/components/ui/button";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Hint } from "@/components/ui/hint";
+import { PageFooter } from "@/components/ui/data-table";
 import { Dialog } from "@/components/ui/dialog";
 import { PluginIcon } from "@/components/ui/plugin-icon";
 import { Field, Input } from "@/components/ui/input";
+import { CARD_PER, CARD_PER_PAGE } from "@/lib/page";
 import type { Result } from "@/lib/result";
+import { usePaged } from "@/lib/use-paged";
 import { cn } from "@/lib/utils";
 
 export type PluginOption = {
@@ -45,6 +48,8 @@ export type PluginCardActions = {
   save: (slug: string, values: Record<string, unknown>) => Promise<Result<null>>;
   test: (slug: string) => Promise<Result<ConnectionCheck>>;
 };
+
+const PAGE_KEY = "plugins";
 
 const PLUGIN_ACTIONS: PluginCardActions = { save: savePluginOptions, test: testPluginConnection };
 
@@ -88,6 +93,7 @@ export function PluginCards({
   const [testing, setTesting] = useState<string | null>(null);
   const [testError, setTestError] = useState<Record<string, string>>({});
   const router = useRouter();
+  const page = usePaged(plugins, PAGE_KEY, CARD_PER);
 
   const test = async (slug: string) => {
     setTesting(slug);
@@ -105,7 +111,7 @@ export function PluginCards({
   return (
     <>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {plugins.map((p) => {
+        {page.items.map((p) => {
           const filledIn = p.error === null && configured(p);
           const check = tested[p.slug] ?? p.check ?? null;
           const verified = filledIn && !!p.checks;
@@ -222,6 +228,12 @@ export function PluginCards({
           );
         })}
       </div>
+
+      {plugins.length > 0 && (
+        <div className="mt-4 overflow-hidden rounded-lg border border-border bg-surface">
+          <PageFooter paging={page} noun={["plugin", "plugins"]} pageKey={PAGE_KEY} sizes={CARD_PER_PAGE} shown={page.items.length} />
+        </div>
+      )}
 
       {editing && (
         <PluginOptionsDialog

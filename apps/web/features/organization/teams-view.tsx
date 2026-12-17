@@ -6,7 +6,10 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
+import { PageFooter } from "@/components/ui/data-table";
 import { Field, Input } from "@/components/ui/input";
+import { CARD_PER, CARD_PER_PAGE } from "@/lib/page";
+import { usePaged } from "@/lib/use-paged";
 import { newTeam } from "./teams-actions";
 
 export type TeamItem = { id: string; name: string; slug: string; description: string | null; members: number; projects: number };
@@ -21,8 +24,11 @@ export function NewTeamButton() {
   );
 }
 
+const PAGE_KEY = "teams";
+
 export function TeamsView({ teams, canManage }: { teams: TeamItem[]; canManage: boolean }) {
   const [creating, setCreating] = useState(false);
+  const page = usePaged(teams, PAGE_KEY, CARD_PER);
 
   return (
     <>
@@ -34,25 +40,30 @@ export function TeamsView({ teams, canManage }: { teams: TeamItem[]; canManage: 
           {canManage && <Button className="mt-5" onClick={() => setCreating(true)}><Plus className="size-4" strokeWidth={2} /> New team</Button>}
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {teams.map((t) => (
-            <Link key={t.id} href={`/organization/teams/${t.id}`} className="group flex min-h-[180px] flex-col rounded-lg border border-border bg-surface px-6 py-[22px] transition-[border-color,background-color,transform] duration-150 ease-out hover:-translate-y-px hover:border-border-hover hover:bg-[#131313] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground">
-              <div className="flex items-start justify-between">
-                <div className="flex size-12 items-center justify-center rounded-lg border border-[#303030]"><Users className="size-[22px] text-secondary" strokeWidth={1.5} /></div>
-                <ArrowUpRight className="size-[18px] text-muted-foreground transition-colors group-hover:text-foreground" strokeWidth={1.75} />
-              </div>
-              <div className="mt-4 mb-5 min-w-0">
-                <h2 className="truncate text-[17px] font-semibold leading-6">{t.name}</h2>
-                <div className="truncate text-[13px] text-secondary">{t.description || `${t.slug} · no description`}</div>
-              </div>
-              <div className="mt-auto flex items-center gap-3 border-t border-[#242424] pt-4 text-[13px] text-secondary">
-                <span className="flex items-center gap-1.5"><Users className="size-3.5" strokeWidth={1.75} />{t.members} {t.members === 1 ? "member" : "members"}</span>
-                <span aria-hidden className="h-3 w-px bg-border" />
-                <span className="flex items-center gap-1.5"><FolderGit2 className="size-3.5" strokeWidth={1.75} />{t.projects} {t.projects === 1 ? "project" : "projects"}</span>
-              </div>
-            </Link>
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {page.items.map((t) => (
+              <Link key={t.id} href={`/organization/teams/${t.id}`} className="group flex min-h-[180px] flex-col rounded-lg border border-border bg-surface px-6 py-[22px] transition-[border-color,background-color,transform] duration-150 ease-out hover:-translate-y-px hover:border-border-hover hover:bg-[#131313] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground">
+                <div className="flex items-start justify-between">
+                  <div className="flex size-12 items-center justify-center rounded-lg border border-[#303030]"><Users className="size-[22px] text-secondary" strokeWidth={1.5} /></div>
+                  <ArrowUpRight className="size-[18px] text-muted-foreground transition-colors group-hover:text-foreground" strokeWidth={1.75} />
+                </div>
+                <div className="mt-4 mb-5 min-w-0">
+                  <h2 className="truncate text-[17px] font-semibold leading-6">{t.name}</h2>
+                  <div className="truncate text-[13px] text-secondary">{t.description || `${t.slug} · no description`}</div>
+                </div>
+                <div className="mt-auto flex items-center gap-3 border-t border-[#242424] pt-4 text-[13px] text-secondary">
+                  <span className="flex items-center gap-1.5"><Users className="size-3.5" strokeWidth={1.75} />{t.members} {t.members === 1 ? "member" : "members"}</span>
+                  <span aria-hidden className="h-3 w-px bg-border" />
+                  <span className="flex items-center gap-1.5"><FolderGit2 className="size-3.5" strokeWidth={1.75} />{t.projects} {t.projects === 1 ? "project" : "projects"}</span>
+                </div>
+              </Link>
+            ))}
+          </div>
+          <div className="mt-4 overflow-hidden rounded-lg border border-border bg-surface">
+            <PageFooter paging={page} noun={["team", "teams"]} pageKey={PAGE_KEY} sizes={CARD_PER_PAGE} shown={page.items.length} />
+          </div>
+        </>
       )}
       <NewTeamDialog open={creating} onClose={() => setCreating(false)} />
     </>

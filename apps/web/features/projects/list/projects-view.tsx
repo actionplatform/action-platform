@@ -2,10 +2,16 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { PageFooter } from "@/components/ui/data-table";
+import { CARD_PER, CARD_PER_PAGE } from "@/lib/page";
+import { useResetPage } from "@/lib/use-page-reset";
+import { usePaged } from "@/lib/use-paged";
 import { NewProjectDialog } from "./new-project-form";
 import { ProjectCard, type ProjectItem, type TeamOption } from "./project-card";
 import { ProjectsEmptyState, ProjectsNoResults } from "./projects-empty-state";
 import { ProjectsToolbar, type ShownId, type SortId } from "./projects-toolbar";
+
+const PAGE_KEY = "projects";
 
 export function ProjectsView({ projects, teams, anyTeam, canCreate, inNoTeam, shown = "exclude" }: { projects: ProjectItem[]; teams: TeamOption[]; anyTeam: boolean; canCreate: boolean; inNoTeam: boolean; shown?: ShownId }) {
   const router = useRouter();
@@ -27,6 +33,9 @@ export function ProjectsView({ projects, teams, anyTeam, canCreate, inNoTeam, sh
     return [...list].sort(by[sort]);
   }, [projects, query, sort]);
 
+  const page = usePaged(visible, PAGE_KEY, CARD_PER);
+  useResetPage(PAGE_KEY, query, sort);
+
   if (projects.length === 0 && shown === "exclude") {
     return (
       <>
@@ -42,9 +51,14 @@ export function ProjectsView({ projects, teams, anyTeam, canCreate, inNoTeam, sh
       {visible.length === 0 ? (
         <ProjectsNoResults query={query.trim()} onClear={() => setQuery("")} />
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
-          {visible.map((p) => <ProjectCard key={p.id} project={p} teams={teams} anyTeam={anyTeam} targets={projects.filter((t) => t.id !== p.id && t.canManage && !t.tearingDown && !t.archived)} />)}
-        </div>
+        <>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 xl:grid-cols-3">
+            {page.items.map((p) => <ProjectCard key={p.id} project={p} teams={teams} anyTeam={anyTeam} targets={projects.filter((t) => t.id !== p.id && t.canManage && !t.tearingDown && !t.archived)} />)}
+          </div>
+          <div className="mt-4 overflow-hidden rounded-lg border border-border bg-surface">
+            <PageFooter paging={page} noun={["project", "projects"]} pageKey={PAGE_KEY} sizes={CARD_PER_PAGE} shown={page.items.length} />
+          </div>
+        </>
       )}
     </>
   );
