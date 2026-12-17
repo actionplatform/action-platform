@@ -1,9 +1,9 @@
-import time
 import unittest
 
 from action_platform.core.service_access import AccessError
+from action_platform.core.service_access.parallel import WORKERS
 from action_platform.providers.access.github.checks import Org
-from action_platform.testing.github import FakeGitHub
+from action_platform.testing.github import FakeGitHub, SlowGitHub
 
 CLASSIC = {
     "url": "https://api.github.com/repos/acme/api/branches/main/protection",
@@ -263,14 +263,6 @@ class ChangeSettings(unittest.TestCase):
         self.assertEqual([r.repo for r in plan.repos], ["api"])
 
 
-class SlowGitHub(FakeGitHub):
-    def send(self, method, path, body=None, query=None, form=None):
-        time.sleep(DELAY)
-
-        return super().send(method, path, body, query, form)
-
-
-DELAY = 0.05
 REPOS = 16
 
 
@@ -283,27 +275,23 @@ class Concurrency(unittest.TestCase):
 
         self.org = Org(self.github, "acme")
 
-    def timed(self, read):
-        started = time.monotonic()
-        out = read()
-
-        return out, time.monotonic() - started
-
     def test_branch_protection_reads_repositories_at_once_in_order(self):
-        out, took = self.timed(self.org.branch_protection)
+        out = self.org.branch_protection()
 
         self.assertEqual(
             [r.repo for r in out.repos], [f"r{n:02}" for n in range(REPOS)]
         )
-        self.assertLess(took, REPOS * 2 * DELAY / 2)
+        self.assertGreater(self.github.peak, 1)
+        self.assertLessEqual(self.github.peak, WORKERS)
 
     def test_repo_settings_reads_repositories_at_once_in_order(self):
-        out, took = self.timed(self.org.repo_settings)
+        out = self.org.repo_settings()
 
         self.assertEqual(
             [r.repo for r in out.repos], [f"r{n:02}" for n in range(REPOS)]
         )
-        self.assertLess(took, REPOS * 2 * DELAY / 2)
+        self.assertGreater(self.github.peak, 1)
+        self.assertLessEqual(self.github.peak, WORKERS)
 
     def test_one_repository_reads_its_record_once(self):
         self.org.repo_settings("r03")
