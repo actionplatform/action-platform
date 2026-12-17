@@ -1,4 +1,4 @@
-import { Activity, CalendarDays, ClipboardCheck, Cloud, FolderGit2, GitBranch, KeyRound, LayoutDashboard, LayoutTemplate, ListChecks, LockKeyhole, Monitor, Package, Plug, Repeat, Scale, Settings, ShieldCheck, Users, UsersRound, Workflow } from "lucide-react";
+import { Activity, Blocks, CalendarDays, ClipboardCheck, Cloud, FolderGit2, GitBranch, KeyRound, LayoutDashboard, LayoutTemplate, ListChecks, LockKeyhole, Monitor, Package, Plug, Repeat, Rocket, Scale, Settings, ShieldCheck, Users, UsersRound, Workflow } from "lucide-react";
 
 import type { LucideIcon } from "lucide-react";
 import type { Grants, Permission } from "@/lib/permissions";
@@ -76,4 +76,54 @@ export function groupDestinations(destinations: Destination[]): { name: string; 
 
 export function countNoun(destination: Destination): string {
   return destination.countNoun ?? "waiting";
+}
+
+export type BarItem = { href: string; label: string; icon: LucideIcon; exact?: boolean };
+
+export type BarContext = { scope: { projectId: string; appId: string } | null; project: { projectId: string; teamId: string | null; manage: boolean } | null };
+
+const PROJECT_PATH = /^\/projects\/([^/]+)/;
+
+export function projectIdOf(pathname: string): string | null {
+  const id = PROJECT_PATH.exec(pathname)?.[1];
+
+  return id && id !== "new" ? id : null;
+}
+
+export function barItems(pathname: string, { scope, project }: BarContext): BarItem[] {
+  if (scope) {
+    const base = `/projects/${scope.projectId}/apps/${scope.appId}`;
+
+    return [
+      { href: base, label: "Overview", icon: LayoutDashboard, exact: true },
+      { href: `${base}/releases`, label: "Releases", icon: Rocket },
+      { href: `${base}/deployments`, label: "Deployments", icon: Cloud },
+      { href: `${base}/pipelines`, label: "Pipelines", icon: Workflow },
+    ];
+  }
+
+  const projectId = projectIdOf(pathname);
+
+  if (projectId) {
+    const base = `/projects/${projectId}`;
+    const owned = project?.projectId === projectId ? project : null;
+    const items: BarItem[] = [
+      { href: `${base}/insights`, label: "Overview", icon: LayoutDashboard },
+      { href: base, label: "Apps", icon: Blocks, exact: true },
+    ];
+
+    if (owned?.manage) items.push({ href: `${base}/settings`, label: "Settings", icon: Settings });
+    items.push({ href: owned?.teamId ? `/organization/teams/${owned.teamId}` : "/organization/teams", label: "Team", icon: UsersRound });
+
+    return items;
+  }
+
+  return [
+    { href: "/organization", label: "Organization", icon: Users },
+    { href: "/projects", label: "Projects", icon: FolderGit2 },
+    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { href: "/live", label: "Live", icon: Activity },
+    { href: "/templates", label: "Templates", icon: LayoutTemplate },
+    { href: "/hub", label: "Registry", icon: Package },
+  ];
 }

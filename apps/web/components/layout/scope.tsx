@@ -4,14 +4,28 @@ import { createContext, type ReactNode, useContext, useEffect, useState } from "
 
 export type AppScope = { projectId: string; projectName: string; appId: string; appName: string };
 
-type ScopeState = { scope: AppScope | null; setScope: (s: AppScope | null) => void; switchingTo: string | null; setSwitchingTo: (orgId: string | null) => void };
+export type ProjectScope = { projectId: string; teamId: string | null; manage: boolean };
 
-const Ctx = createContext<ScopeState>({ scope: null, setScope: () => {}, switchingTo: null, setSwitchingTo: () => {} });
+type ScopeState = {
+  scope: AppScope | null;
+  setScope: (s: AppScope | null) => void;
+  project: ProjectScope | null;
+  setProject: (p: ProjectScope | null) => void;
+  switchingTo: string | null;
+  setSwitchingTo: (orgId: string | null) => void;
+  navOpen: boolean;
+  setNavOpen: (open: boolean) => void;
+};
+
+const Ctx = createContext<ScopeState>({ scope: null, setScope: () => {}, project: null, setProject: () => {}, switchingTo: null, setSwitchingTo: () => {}, navOpen: false, setNavOpen: () => {} });
 
 export function ScopeProvider({ children }: { children: ReactNode }) {
   const [scope, setScope] = useState<AppScope | null>(null);
+  const [project, setProject] = useState<ProjectScope | null>(null);
   const [switchingTo, setSwitchingTo] = useState<string | null>(null);
-  return <Ctx.Provider value={{ scope, setScope, switchingTo, setSwitchingTo }}>{children}</Ctx.Provider>;
+  const [navOpen, setNavOpen] = useState(false);
+
+  return <Ctx.Provider value={{ scope, setScope, project, setProject, switchingTo, setSwitchingTo, navOpen, setNavOpen }}>{children}</Ctx.Provider>;
 }
 
 export function useScope() {
@@ -25,5 +39,16 @@ export function AppScopeMarker(scope: AppScope) {
     setScope({ projectId, projectName, appId, appName });
     return () => setScope(null);
   }, [projectId, projectName, appId, appName, setScope]);
+  return null;
+}
+
+export function ProjectScopeMarker({ projectId, teamId, manage }: ProjectScope) {
+  const { setProject } = useScope();
+
+  useEffect(() => {
+    setProject({ projectId, teamId, manage });
+    return () => setProject(null);
+  }, [projectId, teamId, manage, setProject]);
+
   return null;
 }

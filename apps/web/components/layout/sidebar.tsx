@@ -38,8 +38,7 @@ type Props = { versions: ReactNode; user: { name: string; email: string }; org: 
 export function Sidebar({ versions, user, org, orgs, defaultExpanded = false, counts = {}, grants = {} }: Props) {
   const pathname = usePathname();
   const destinations = visibleDestinations(grants);
-  const { scope } = useScope();
-  const [open, setOpen] = useState(false);
+  const { scope, navOpen: open, setNavOpen: setOpen } = useScope();
   const [expanded, setExpanded] = useState(defaultExpanded);
   const isActive = (href: string) => pageActive(pathname, href);
   const current = destinations.find((d) => isActive(d.href));
@@ -49,7 +48,7 @@ export function Sidebar({ versions, user, org, orgs, defaultExpanded = false, co
 
   useEffect(() => {
     setOpen(false);
-  }, [pathname]);
+  }, [pathname, setOpen]);
 
   const toggle = useCallback(() => {
     setExpanded((v) => {
@@ -72,7 +71,7 @@ export function Sidebar({ versions, user, org, orgs, defaultExpanded = false, co
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open]);
+  }, [open, setOpen]);
 
   const drawer = (
     <div className="flex h-full flex-col">

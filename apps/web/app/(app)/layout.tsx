@@ -34,7 +34,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <main className="min-h-screen min-w-0 pb-[calc(88px+env(safe-area-inset-bottom))] md:min-w-0 md:flex-1 md:pb-0">
           <div className="w-full min-w-0 px-4 py-5 md:px-8 md:py-8 xl:px-9 xl:pt-9 xl:pb-16"><PageTransition>{children}</PageTransition></div>
         </main>
-        <BottomNav grants={session.grants} />
+        <BottomNav />
       </div>
     </ScopeProvider>
   );
