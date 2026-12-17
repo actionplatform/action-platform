@@ -26,6 +26,7 @@ from app.modules.live.schemas import (
     Runs,
     RunView,
     StageView,
+    StepView,
     TaskDetail,
     TaskFilter,
     TaskLinksView,
@@ -104,12 +105,27 @@ class LiveReads:
         row, sharing = self._visible_task(organization_id, viewer, key)
         machine = self.store.machine(organization_id, row.machine_id)
         view = self._task(row, sharing, viewer, machine)
+        logs = view.detail == "logs"
 
         return TaskDetail(
             **view.model_dump(),
             stages=[
                 StageView(stage=s.stage, status=s.status, at=s.at)
                 for s in self.store.stages(row.id)
+            ],
+            steps=[
+                StepView(
+                    step_id=s.step_id,
+                    app_name=s.app_name,
+                    title=s.title,
+                    tool=s.tool,
+                    effect=s.effect,
+                    status=s.status,
+                    output=s.output if logs else None,
+                    error=s.error if logs else None,
+                    at=s.at,
+                )
+                for s in self.store.steps(row.id)
             ],
         )
 
@@ -125,7 +141,12 @@ class LiveReads:
 
         return LogPage(
             lines=[
-                LogLineView(line_no=line.line_no, at=line.at, text=line.text)
+                LogLineView(
+                    line_no=line.line_no,
+                    at=line.at,
+                    text=line.text,
+                    step_id=line.step_id,
+                )
                 for line in lines
             ],
             detail="logs",

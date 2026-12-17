@@ -1,5 +1,5 @@
 import { formatDuration, relativeTime, utc } from "@/lib/time";
-import type { LiveAudience, LiveDetail, LiveMachineRow, LiveRoutineRow, LiveSettingsRow, LiveStageRow, LiveTaskRow } from "@/lib/v1";
+import type { LiveAudience, LiveDetail, LiveMachineRow, LiveRoutineRow, LiveSettingsRow, LiveStageRow, LiveStepRow, LiveTaskRow } from "@/lib/v1";
 
 export const STAGES = [
   { id: "decide", label: "Decide" },
@@ -12,7 +12,7 @@ export const STAGES = [
 export type StageId = (typeof STAGES)[number]["id"];
 export type StepState = "done" | "current" | "failed" | "pending";
 
-export type TaskRow = LiveTaskRow & { stages?: LiveStageRow[] };
+export type TaskRow = LiveTaskRow & { stages?: LiveStageRow[]; steps?: LiveStepRow[] };
 export type Snapshot = { tasks: TaskRow[]; routines: LiveRoutineRow[]; machines: LiveMachineRow[] };
 
 export type LiveState = Snapshot & {
@@ -75,6 +75,34 @@ function addStage(stages: LiveStageRow[] | undefined, next: LiveStageRow): LiveS
   return [...stages, next];
 }
 
+const STEP_EFFECTS = ["read", "local", "externalReversible", "externalIrreversible"];
+const STEP_STATUSES = ["pending", "waiting", "running", "done", "failed", "refused"];
+const STEP_SETTLED = ["done", "failed", "refused"];
+
+function stepOf(value: unknown, at: string): LiveStepRow | null {
+  if (typeof value !== "object" || value === null) return null;
+
+  const raw = value as Record<string, unknown>;
+  const stepId = text(raw.step_id);
+  const appName = text(raw.app_name);
+  const title = text(raw.title);
+  const effect = text(raw.effect);
+  const status = text(raw.status);
+
+  if (!stepId || !appName || !title || !effect || !status) return null;
+  if (!STEP_EFFECTS.includes(effect) || !STEP_STATUSES.includes(status)) return null;
+
+  return { step_id: stepId, app_name: appName, title, tool: text(raw.tool), effect, status, output: null, error: null, at };
+}
+
+function upsertStep(steps: LiveStepRow[], next: LiveStepRow): LiveStepRow[] {
+  const known = steps.find((s) => s.app_name === next.app_name && s.step_id === next.step_id);
+
+  if (!known) return [...steps, next];
+
+  return steps.map((s) => (s === known ? { ...next, output: known.output, error: known.error } : s));
+}
+
 function applyEvent(state: LiveState, event: StreamEvent): LiveState {
   const { name, data } = event;
   const key = text(data.task_key);
@@ -88,7 +116,10 @@ function applyEvent(state: LiveState, event: StreamEvent): LiveState {
       const status = text(data.status);
       if (!key || !stage || !status) return state;
 
-      return patchTask(state, key, (t) => ({ ...t, stage, stages: addStage(t.stages, { stage, status, at }) }));
+      const step = stepOf(data.step, at);
+      const next = patchTask(state, key, (t) => ({ ...t, stage, stages: addStage(t.stages, { stage, status, at }), steps: step && t.steps ? upsertStep(t.steps, step) : t.steps }));
+
+      return step && STEP_SETTLED.includes(step.status) ? withPending(next, key) : next;
     }
     case "task.log": {
       const to = count(data.to);
@@ -148,7 +179,7 @@ export function liveReducer(state: LiveState, action: LiveAction): LiveState {
   switch (action.type) {
     case "load": {
       const known = new Map(state.tasks.map((t) => [t.key, t]));
-      const tasks = action.snapshot.tasks.map((t) => (t.stages ? t : { ...t, stages: known.get(t.key)?.stages }));
+      const tasks = action.snapshot.tasks.map((t) => (t.stages ? t : { ...t, stages: known.get(t.key)?.stages, steps: known.get(t.key)?.steps }));
 
       return { ...state, ...action.snapshot, tasks, stale: false, pending: [] };
     }
@@ -208,6 +239,28 @@ export function stepStates(task: Pick<TaskRow, "status" | "stage" | "stages">): 
 
     return { id: s.id, label: s.label, state };
   });
+}
+
+export type StepTone = "neutral" | "info" | "success" | "danger" | "warning";
+
+export const STEP_STATUS: Record<string, { label: string; tone: StepTone }> = {
+  pending: { label: "Pending", tone: "neutral" },
+  waiting: { label: "Needs approval", tone: "warning" },
+  running: { label: "Running", tone: "info" },
+  done: { label: "Done", tone: "success" },
+  failed: { label: "Failed", tone: "danger" },
+  refused: { label: "Refused", tone: "danger" },
+};
+
+export const STEP_EFFECT: Record<string, { label: string; tone: StepTone; irreversible: boolean }> = {
+  read: { label: "Read", tone: "neutral", irreversible: false },
+  local: { label: "Local", tone: "neutral", irreversible: false },
+  externalReversible: { label: "External reversible", tone: "warning", irreversible: false },
+  externalIrreversible: { label: "External irreversible", tone: "danger", irreversible: true },
+};
+
+export function stepApps(steps: Pick<LiveStepRow, "app_name">[]): number {
+  return new Set(steps.map((s) => s.app_name)).size;
 }
 
 export const STATUS_FILTERS = [

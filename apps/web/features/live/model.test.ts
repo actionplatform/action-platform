@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AUDIENCES, DETAILS, elapsedSeconds, filterTasks, initialState, liveReducer, machineActivity, pickStatus, pickTask, routineBadge, sourceLine, stageLabel, stepStates, summarySentence, taskCounts, type LiveAction, type LiveState } from "./model";
-import { machine, routine, snapshot, task } from "./fixtures";
+import { machine, routine, snapshot, step, task } from "./fixtures";
 
 const base = () => initialState(snapshot());
 
@@ -35,6 +35,34 @@ describe("liveReducer", () => {
     const state = initialState({ tasks: [task("a", { stages: [{ stage: "decide", status: "started", at: "2026-12-16T10:00:00Z" }] })], routines: [], machines: [] });
     const next = run(state, event("task.stage", { task_key: "a", stage: "decide", status: "done", at: "2026-12-16T10:01:00Z" }, 3));
     expect(next.tasks[0].stages?.map((s) => s.status)).toEqual(["started", "done"]);
+  });
+
+  it("adds a step from a stage event and keeps the stage", () => {
+    const state = initialState({ tasks: [task("a", { stages: [], steps: [] })], routines: [], machines: [] });
+    const next = run(state, event("task.stage", { task_key: "a", stage: "implement", status: "started", step: { step_id: "S-1", app_name: "storefront", title: "Check", tool: null, effect: "read", status: "running" }, at: "2026-12-16T10:02:00Z" }, 1));
+    expect(next.tasks[0].stage).toBe("implement");
+    expect(next.tasks[0].steps?.map((s) => [s.step_id, s.status])).toEqual([["S-1", "running"]]);
+    expect(next.pending).toEqual([]);
+  });
+
+  it("replaces a step by app and id, keeps its order and its output, and asks for the task once it settles", () => {
+    const state = initialState({ tasks: [task("a", { stages: [], steps: [step("S-1", { output: "kept" }), step("S-2")] })], routines: [], machines: [] });
+    const next = run(state, event("task.stage", { task_key: "a", stage: "implement", status: "started", step: { step_id: "S-1", app_name: "storefront", title: "Check", effect: "local", status: "done" } }, 1));
+    expect(next.tasks[0].steps?.map((s) => [s.step_id, s.status, s.output])).toEqual([["S-1", "done", "kept"], ["S-2", "running", null]]);
+    expect(next.tasks[0].steps?.[0].effect).toBe("local");
+    expect(next.pending).toEqual(["a"]);
+  });
+
+  it("ignores a malformed step and a stage event without one", () => {
+    const state = initialState({ tasks: [task("a", { stages: [], steps: [] })], routines: [], machines: [] });
+    const next = run(state, event("task.stage", { task_key: "a", stage: "decide", status: "started", step: { step_id: "S-1", effect: "nuclear", status: "running" } }, 1), event("task.stage", { task_key: "a", stage: "decide", status: "done" }, 2));
+    expect(next.tasks[0].steps).toEqual([]);
+  });
+
+  it("keeps the steps of a task across a reload", () => {
+    const state = initialState({ tasks: [task("a", { stages: [], steps: [step("S-1")] })], routines: [], machines: [] });
+    const next = run(state, { type: "load", snapshot: snapshot({ tasks: [task("a")] }) });
+    expect(next.tasks[0].steps?.map((s) => s.step_id)).toEqual(["S-1"]);
   });
 
   it("keeps the highest log line for the task", () => {

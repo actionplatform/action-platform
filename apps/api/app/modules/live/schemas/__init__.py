@@ -16,6 +16,7 @@ from app.modules.live.schemas.events import (
     TaskLinks,
     TaskLog,
     TaskStage,
+    TaskStep,
 )
 from app.modules.live.schemas.filters import TaskFilter
 from app.modules.live.schemas.views import (
@@ -34,6 +35,7 @@ from app.modules.live.schemas.views import (
     Runs,
     RunView,
     StageView,
+    StepView,
     TaskDetail,
     TaskLinksView,
     TaskPage,
@@ -67,6 +69,7 @@ __all__ = [
     "RunView",
     "Runs",
     "StageView",
+    "StepView",
     "TaskCreated",
     "TaskDetail",
     "TaskFilter",
@@ -77,5 +80,6 @@ __all__ = [
     "TaskPage",
     "TaskSourceView",
     "TaskStage",
+    "TaskStep",
     "TaskView",
 ]

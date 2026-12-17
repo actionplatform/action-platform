@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeSource } from "./fake-source";
-import { machine, many, routine, snapshot, task } from "./fixtures";
+import { machine, many, routine, snapshot, step, task } from "./fixtures";
 
 const actions = vi.hoisted(() => ({ liveSnapshot: vi.fn(), liveTask: vi.fn(), liveTaskLogs: vi.fn() }));
 
@@ -75,6 +75,75 @@ describe("TasksView", () => {
     open("?task=c");
     expect(await screen.findByText("This project shares status only. Log lines stay on the machine.")).toBeInTheDocument();
     expect(actions.liveTaskLogs).not.toHaveBeenCalled();
+  });
+
+  describe("steps", () => {
+    const steps = [
+      step("S-1", { title: "Check the changelog", status: "done", output: "all clear" }),
+      step("S-2", { title: "Open the issue", status: "waiting", effect: "externalReversible" }),
+      step("S-3", { title: "Publish the release", status: "failed", effect: "externalIrreversible", error: "no access", app_name: "api" }),
+    ];
+
+    function withSteps(list = steps, search = "") {
+      actions.liveTask.mockImplementation(async (key: string) => ({ ok: true, data: { ...tasks.find((t) => t.key === key), stages: [], steps: list } }));
+      actions.liveTaskLogs.mockResolvedValue({
+        ok: true,
+        data: {
+          lines: [
+            { line_no: 1, at: "2026-12-16T10:00:01Z", text: "task line" },
+            { line_no: 2, at: "2026-12-16T10:00:02Z", text: "ran the check", step_id: "S-1" },
+          ],
+          detail: "logs",
+          next_after: null,
+        },
+      });
+
+      return open(search);
+    }
+
+    it("lists the steps in order with status, effect and the app when there is more than one", async () => {
+      withSteps();
+      const list = await screen.findByRole("region", { name: "Steps" });
+      const items = within(list).getAllByRole("listitem");
+      expect(items.map((i) => /Step|Check the changelog|Open the issue|Publish the release/.exec(i.textContent ?? "")?.[0])).toEqual(["Check the changelog", "Open the issue", "Publish the release"]);
+      expect(within(items[0]).getByText("Done")).toBeInTheDocument();
+      expect(within(items[1]).getByText("Needs approval")).toBeInTheDocument();
+      expect(within(items[1]).getByText("External reversible")).toBeInTheDocument();
+      expect(within(items[2]).getByText("External irreversible")).toBeInTheDocument();
+      expect(within(items[2]).getByText("api")).toBeInTheDocument();
+      expect(within(items[0]).getByText("storefront")).toBeInTheDocument();
+    });
+
+    it("hides the app when every step belongs to one", async () => {
+      withSteps([step("S-1", { title: "Only step" })]);
+      const list = await screen.findByRole("region", { name: "Steps" });
+      expect(within(list).queryByText("storefront")).toBeNull();
+    });
+
+    it("expands a step to its output, error and its own log lines, kept out of the task log", async () => {
+      withSteps();
+      const list = await screen.findByRole("region", { name: "Steps" });
+      await waitFor(() => expect(screen.getByText(/task line/)).toBeInTheDocument());
+      fireEvent.click(within(list).getByRole("button", { name: /Check the changelog/ }));
+      expect(within(list).getByText("all clear")).toBeInTheDocument();
+      expect(within(list).getByText(/ran the check/)).toBeInTheDocument();
+      expect(screen.getAllByText(/ran the check/)).toHaveLength(1);
+      fireEvent.click(within(list).getByRole("button", { name: /Publish the release/ }));
+      expect(within(list).getByRole("alert")).toHaveTextContent("no access");
+    });
+
+    it("shows no steps section for a task without steps", async () => {
+      open();
+      await waitFor(() => expect(screen.getByText(/decided: fix test/)).toBeInTheDocument());
+      expect(screen.queryByRole("region", { name: "Steps" })).toBeNull();
+    });
+
+    it("says log lines stay on the machine for a status-only project", async () => {
+      withSteps(steps, "?task=c");
+      const list = await screen.findByRole("region", { name: "Steps" });
+      fireEvent.click(within(list).getAllByRole("button")[0]);
+      expect(within(list).getByText("This project shares status only. Log lines stay on the machine.")).toBeInTheDocument();
+    });
   });
 
   it("shows the visibility line and the disabled cancel button", () => {

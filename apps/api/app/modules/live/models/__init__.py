@@ -4,7 +4,12 @@ from app.modules.live.models.events import LiveEvent
 from app.modules.live.models.machines import LiveMachine
 from app.modules.live.models.routines import LiveRoutine, LiveRoutineRun
 from app.modules.live.models.settings import LiveProjectSetting
-from app.modules.live.models.tasks import LiveLogLine, LiveTask, LiveTaskStage
+from app.modules.live.models.tasks import (
+    LiveLogLine,
+    LiveTask,
+    LiveTaskStage,
+    LiveTaskStep,
+)
 
 __all__ = [
     "LiveEvent",
@@ -15,4 +20,5 @@ __all__ = [
     "LiveRoutineRun",
     "LiveTask",
     "LiveTaskStage",
+    "LiveTaskStep",
 ]
