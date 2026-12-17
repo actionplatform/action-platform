@@ -328,6 +328,232 @@ class LogsTest(LiveCase):
         )
 
 
+class StepsTest(LiveCase):
+    def setUp(self):
+        super().setUp()
+        self.share()
+        self.publish([self.created(1)])
+        self.key = self.tasks()["items"][0]["key"]
+
+    def step(self, seq: int, step_id: str = "S-1", **over) -> dict:
+        step = {
+            "step_id": step_id,
+            "app_name": "demo",
+            "title": "Check the changelog",
+            "tool": "shell",
+            "effect": "read",
+            "status": "running",
+            **over,
+        }
+
+        return self.event(
+            seq,
+            "task.stage",
+            task_id="T-1",
+            stage="implement",
+            status="started",
+            step=step,
+        )
+
+    def detail(self) -> dict:
+        res = self.client.get(f"{TASKS}/{self.key}", headers=self.h())
+        assert res.status_code == 200, res.text
+
+        return res.json()
+
+    def test_a_stage_without_a_step_is_read_as_before(self):
+        answer = self.publish(
+            [self.event(2, "task.stage", task_id="T-1", stage="decide", status="done")]
+        )
+
+        self.assertEqual(answer["accepted"], 1)
+        detail = self.detail()
+        self.assertEqual(detail["steps"], [])
+        self.assertEqual([s["stage"] for s in detail["stages"]], ["decide"])
+
+    def test_a_step_is_stored_and_the_stage_is_kept(self):
+        answer = self.publish([self.step(2)])
+
+        self.assertEqual(answer["rejected"], [])
+        detail = self.detail()
+        self.assertEqual(detail["stage"], "implement")
+        [step] = detail["steps"]
+        self.assertEqual(
+            {k: v for k, v in step.items() if k != "at"},
+            {
+                "step_id": "S-1",
+                "app_name": "demo",
+                "title": "Check the changelog",
+                "tool": "shell",
+                "effect": "read",
+                "status": "running",
+                "output": None,
+                "error": None,
+            },
+        )
+
+    def test_the_last_write_wins_and_the_first_appearance_keeps_the_order(self):
+        self.publish(
+            [
+                self.step(2, "S-1"),
+                self.step(
+                    3, "S-2", title="Open the issue", effect="externalReversible"
+                ),
+                self.step(4, "S-1", status="done", output="all clear"),
+                self.step(
+                    5,
+                    "S-2",
+                    effect="externalReversible",
+                    status="failed",
+                    error="no access",
+                ),
+            ]
+        )
+
+        steps = self.detail()["steps"]
+
+        self.assertEqual([s["step_id"] for s in steps], ["S-1", "S-2"])
+        self.assertEqual(
+            (steps[0]["status"], steps[0]["output"]), ("done", "all clear")
+        )
+        self.assertEqual(
+            (steps[1]["status"], steps[1]["error"]), ("failed", "no access")
+        )
+        self.assertEqual(steps[1]["effect"], "externalReversible")
+
+    def test_one_step_per_app_for_the_same_step_id(self):
+        other = self.step(3)
+        other["data"]["step"]["app_name"] = "api"
+        self.publish([self.step(2), other])
+
+        self.assertEqual(
+            sorted(s["app_name"] for s in self.detail()["steps"]), ["api", "demo"]
+        )
+
+    def test_repeated_stage_events_add_no_stage_rows(self):
+        self.publish(
+            [
+                self.event(
+                    2, "task.stage", task_id="T-1", stage="implement", status="started"
+                ),
+                self.step(3),
+                self.step(4, status="done"),
+            ]
+        )
+
+        self.assertEqual(len(self.detail()["stages"]), 1)
+
+    def test_text_is_redacted_and_cut_at_2048(self):
+        secret = "ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8"
+        self.publish(
+            [
+                self.step(
+                    2,
+                    title="t" * 3000,
+                    output=f"token {secret}",
+                    error="e" * 3000,
+                )
+            ]
+        )
+
+        [step] = self.detail()["steps"]
+
+        self.assertEqual(len(step["title"]), 2048)
+        self.assertEqual(len(step["error"]), 2048)
+        self.assertNotIn(secret, step["output"])
+
+    def test_a_bad_effect_or_status_is_rejected(self):
+        answer = self.publish(
+            [self.step(2, effect="nuclear"), self.step(3, status="exploded")]
+        )
+
+        self.assertEqual(
+            answer["rejected"],
+            [{"seq": 2, "reason": "invalid"}, {"seq": 3, "reason": "invalid"}],
+        )
+        self.assertEqual(self.detail()["steps"], [])
+
+    def test_log_lines_carry_their_step(self):
+        self.publish(
+            [
+                self.event(
+                    2,
+                    "task.log",
+                    task_id="T-1",
+                    step_id="S-1",
+                    lines=[{"at": AT, "text": "from the step"}],
+                ),
+                self.event(
+                    3, "task.log", task_id="T-1", lines=[{"at": AT, "text": "plain"}]
+                ),
+            ]
+        )
+
+        res = self.client.get(f"{TASKS}/{self.key}/logs", headers=self.h())
+
+        self.assertEqual(
+            [(x["text"], x["step_id"]) for x in res.json()["lines"]],
+            [("from the step", "S-1"), ("plain", None)],
+        )
+
+    def test_step_lines_share_the_task_budget(self):
+        from app.modules.live.services import ingest
+
+        saved = ingest.MAX_LINES
+        ingest.MAX_LINES = 3
+
+        try:
+            self.publish(
+                [
+                    self.event(
+                        2,
+                        "task.log",
+                        task_id="T-1",
+                        lines=[{"at": AT, "text": "one"}, {"at": AT, "text": "two"}],
+                    ),
+                    self.event(
+                        3,
+                        "task.log",
+                        task_id="T-1",
+                        step_id="S-1",
+                        lines=[{"at": AT, "text": f"s{i}"} for i in range(4)],
+                    ),
+                ]
+            )
+        finally:
+            ingest.MAX_LINES = saved
+
+        res = self.client.get(f"{TASKS}/{self.key}/logs", headers=self.h())
+
+        self.assertEqual(
+            [x["text"] for x in res.json()["lines"]],
+            ["one", "two", "s0", "[log truncated]"],
+        )
+
+    def test_status_detail_hides_output_and_error(self):
+        self.publish([self.step(2, output="out", error="err")])
+        self.share(detail="status")
+
+        [step] = self.detail()["steps"]
+
+        self.assertEqual(step["title"], "Check the changelog")
+        self.assertIsNone(step["output"])
+        self.assertIsNone(step["error"])
+
+    def test_the_stream_carries_the_step_without_its_text(self):
+        from app.modules.live.models import LiveEvent
+
+        self.publish([self.step(2, output="out")])
+
+        with self.app.state.db.session() as s:
+            rows = s.query(LiveEvent).filter(LiveEvent.type == "task.stage").all()
+            payload = json.loads(rows[-1].payload)
+
+        self.assertEqual(payload["step"]["step_id"], "S-1")
+        self.assertEqual(payload["step"]["status"], "running")
+        self.assertNotIn("output", payload["step"])
+
+
 class ReadsTest(LiveCase):
     def setUp(self):
         super().setUp()

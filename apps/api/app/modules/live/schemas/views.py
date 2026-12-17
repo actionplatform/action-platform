@@ -53,8 +53,23 @@ class StageView(BaseModel):
     at: UtcDateTime
 
 
+class StepView(BaseModel):
+    """A step in the order it first appeared; `output` and `error` are text, so the caller gets them only with log detail."""
+
+    step_id: str
+    app_name: str
+    title: str
+    tool: str | None = None
+    effect: str
+    status: str
+    output: str | None = None
+    error: str | None = None
+    at: UtcDateTime
+
+
 class TaskDetail(TaskView):
     stages: list[StageView]
+    steps: list[StepView] = []
 
 
 class TaskPage(BaseModel):
@@ -68,6 +83,7 @@ class LogLineView(BaseModel):
     line_no: int
     at: UtcDateTime
     text: str
+    step_id: str | None = None
 
 
 class LogPage(BaseModel):

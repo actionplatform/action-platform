@@ -353,11 +353,11 @@ class MigrationTest(TempCase):
                 for c in inspect(db.engine).get_columns("organization_setting")
             }
 
-        self.assertEqual(len(live_tables()), 8)
+        self.assertEqual(len(live_tables()), 9)
         command.downgrade(db.config(), "0088")
         self.assertEqual(live_tables(), set())
         self.assertNotIn("live_retention_days", columns())
         command.upgrade(db.config(), "head")
-        self.assertEqual(len(live_tables()), 8)
+        self.assertEqual(len(live_tables()), 9)
         self.assertIn("live_retention_days", columns())
         db.dispose()

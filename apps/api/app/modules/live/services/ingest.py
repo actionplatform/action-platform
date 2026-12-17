@@ -23,6 +23,7 @@ from app.modules.live.models import (
     LiveRoutineRun,
     LiveTask,
     LiveTaskStage,
+    LiveTaskStep,
 )
 from app.modules.live.repositories import LiveStore
 from app.modules.live.schemas import (
@@ -40,6 +41,7 @@ from app.modules.live.schemas import (
     TaskLinks,
     TaskLog,
     TaskStage,
+    TaskStep,
 )
 from app.shared.db import DbSession
 
@@ -305,12 +307,56 @@ class LiveIngest:
     def _task_stage(self, context: Context, data: TaskStage) -> None:
         row = context.task(data.task_id)
         row.stage = data.stage
-        self.store.add(
-            LiveTaskStage(
-                task_id=row.id, stage=data.stage, status=data.status, at=context.at
+        last = self.store.last_stage(row.id) if data.step else None
+
+        if last is None or (last.stage, last.status) != (data.stage, data.status):
+            self.store.add(
+                LiveTaskStage(
+                    task_id=row.id, stage=data.stage, status=data.status, at=context.at
+                )
             )
-        )
-        context.emit("task.stage", row, stage=data.stage, status=data.status)
+
+        extra = self._step(context, row, data.step) if data.step else {}
+        context.emit("task.stage", row, stage=data.stage, status=data.status, **extra)
+
+    def _step(self, context: Context, row: LiveTask, given: TaskStep) -> dict[str, Any]:
+        values = {
+            "title": self._text(given.title),
+            "tool": self._text(given.tool) if given.tool else None,
+            "effect": given.effect,
+            "status": given.status,
+            "output": self._text(given.output) if given.output else None,
+            "error": self._text(given.error) if given.error else None,
+            "at": context.at,
+        }
+        step = self.store.step(row.id, given.app_name, given.step_id)
+
+        if step is None:
+            self.store.add(
+                LiveTaskStep(
+                    task_id=row.id,
+                    app_name=given.app_name,
+                    step_id=given.step_id,
+                    **values,
+                )
+            )
+        else:
+            for name, value in values.items():
+                setattr(step, name, value)
+
+        return {
+            "step": {
+                "step_id": given.step_id,
+                "app_name": given.app_name,
+                "title": values["title"],
+                "tool": values["tool"],
+                "effect": given.effect,
+                "status": given.status,
+            }
+        }
+
+    def _text(self, value: str) -> str:
+        return self.masker.redact(clip(value))
 
     def _task_log(self, context: Context, data: TaskLog) -> None:
         row = context.task(data.task_id)
@@ -322,11 +368,15 @@ class LiveIngest:
                 break
 
             count += 1
-            text = (
-                TRUNCATED if count > MAX_LINES else self.masker.redact(clip(line.text))
-            )
+            text = TRUNCATED if count > MAX_LINES else self._text(line.text)
             self.store.add(
-                LiveLogLine(task_id=row.id, line_no=count, at=utc(line.at), text=text)
+                LiveLogLine(
+                    task_id=row.id,
+                    line_no=count,
+                    at=utc(line.at),
+                    text=text,
+                    step_id=data.step_id,
+                )
             )
 
         if count >= first:

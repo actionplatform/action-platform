@@ -76,6 +76,30 @@ class LiveTaskStage(Base):
     at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
+class LiveTaskStep(Base):
+    """A step of a task's plan, one row per `app_name` and `step_id`, rewritten by each event; `id` keeps the order of first appearance."""
+
+    __tablename__ = "live_task_step"
+    __table_args__ = (
+        UniqueConstraint("task_id", "app_name", "step_id", name="uq_live_task_step"),
+        {"schema": SCHEMA},
+    )
+
+    id: Mapped[int] = mapped_column(SERIAL, primary_key=True, autoincrement=True)
+    task_id: Mapped[str] = mapped_column(
+        KEY, ForeignKey(f"{SCHEMA}.live_task.id", ondelete="CASCADE"), nullable=False
+    )
+    app_name: Mapped[str] = mapped_column(Text, nullable=False)
+    step_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    tool: Mapped[str | None] = mapped_column(Text)
+    effect: Mapped[str] = mapped_column(String(32), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    output: Mapped[str | None] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)
+    at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
 class LiveLogLine(Base):
     """A line of a task's output, already masked; `line_no` counts from 1."""
 
@@ -90,3 +114,4 @@ class LiveLogLine(Base):
     line_no: Mapped[int] = mapped_column(Integer, primary_key=True)
     at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     text: Mapped[str] = mapped_column(Text, nullable=False)
+    step_id: Mapped[str | None] = mapped_column(String(64))

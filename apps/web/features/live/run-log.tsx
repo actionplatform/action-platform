@@ -5,6 +5,7 @@ import { LogView } from "@/components/ui/log-view";
 import { LogBuffer } from "@/lib/log-buffer";
 import { usePoll } from "@/lib/use-poll";
 import { utc } from "@/lib/time";
+import type { LiveLogLine } from "@/lib/v1";
 import { liveTaskLogs } from "./actions";
 
 const POLL_MS = 5_000;
@@ -18,25 +19,31 @@ type Props = {
   head: number;
   polling: boolean;
   read?: typeof liveTaskLogs;
+  onStepLines?: (lines: LiveLogLine[]) => void;
+  onReset?: () => void;
 };
 
 function stamp(value: string): string {
   return utc(value).toLocaleTimeString("en-GB", { hour12: false });
 }
 
-export function RunLog({ taskKey, running, statusOnly, head, polling, read = liveTaskLogs }: Props) {
+export function RunLog({ taskKey, running, statusOnly, head, polling, read = liveTaskLogs, onStepLines, onReset }: Props) {
   const buffer = useRef(new LogBuffer());
   const next = useRef(0);
   const key = useRef(taskKey);
   const busy = useRef(false);
+  const callbacks = useRef({ onStepLines, onReset });
   const [revision, setRevision] = useState(0);
   const [hidden, setHidden] = useState(statusOnly);
   const [error, setError] = useState<string | null>(null);
+
+  callbacks.current = { onStepLines, onReset };
 
   useEffect(() => {
     key.current = taskKey;
     next.current = 0;
     buffer.current.reset();
+    callbacks.current.onReset?.();
     setHidden(statusOnly);
     setError(null);
     setRevision((r) => r + 1);
@@ -69,7 +76,13 @@ export function RunLog({ taskKey, running, statusOnly, head, polling, read = liv
 
         if (fresh.length === 0) return;
 
-        buffer.current.append(fresh.map((l) => ({ seq: l.line_no, line: `${stamp(l.at)}  ${l.text}` })));
+        const own = fresh.filter((l) => !l.step_id);
+        const stepped = fresh.filter((l) => l.step_id);
+
+        buffer.current.append(own.map((l) => ({ seq: l.line_no, line: `${stamp(l.at)}  ${l.text}` })));
+
+        if (stepped.length > 0) callbacks.current.onStepLines?.(stepped);
+
         next.current = r.data.next_after ?? fresh[fresh.length - 1].line_no;
         setRevision((v) => v + 1);
 

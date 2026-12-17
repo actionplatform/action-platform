@@ -73,10 +73,28 @@ class TaskCreated(Strict):
     app_names: Names = []
 
 
+StepEffect = Literal["read", "local", "externalReversible", "externalIrreversible"]
+StepStatus = Literal["pending", "waiting", "running", "done", "failed", "refused"]
+
+
+class TaskStep(Strict):
+    """A step of the task's plan; `app_name` and `step_id` identify it within the task, and the latest event replaces the earlier ones."""
+
+    step_id: Id
+    app_name: Name
+    title: str
+    tool: str | None = None
+    effect: StepEffect
+    status: StepStatus
+    output: str | None = None
+    error: str | None = None
+
+
 class TaskStage(Strict):
     task_id: Id
     stage: Literal["decide", "implement", "issue", "pull_request", "review"]
     status: Literal["started", "done", "failed"]
+    step: TaskStep | None = None
 
 
 class LogLineIn(Strict):
@@ -86,6 +104,7 @@ class LogLineIn(Strict):
 
 class TaskLog(Strict):
     task_id: Id
+    step_id: Id | None = None
     lines: list[LogLineIn] = Field(max_length=1000)
 
 

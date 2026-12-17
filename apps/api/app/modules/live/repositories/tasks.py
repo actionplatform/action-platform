@@ -7,7 +7,7 @@ from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.orm import InstrumentedAttribute, Session as DbSession
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.modules.live.models import LiveLogLine, LiveTask, LiveTaskStage
+from app.modules.live.models import LiveLogLine, LiveTask, LiveTaskStage, LiveTaskStep
 from app.modules.live.schemas import TaskFilter
 from app.repositories.base import affected
 
@@ -103,6 +103,32 @@ class TaskRows:
             )
         )
 
+    def last_stage(self, task_key: str) -> LiveTaskStage | None:
+        return self.db.scalars(
+            select(LiveTaskStage)
+            .where(LiveTaskStage.task_id == task_key)
+            .order_by(LiveTaskStage.id.desc())
+            .limit(1)
+        ).one_or_none()
+
+    def step(self, task_key: str, app_name: str, step_id: str) -> LiveTaskStep | None:
+        return self.db.scalars(
+            select(LiveTaskStep).where(
+                LiveTaskStep.task_id == task_key,
+                LiveTaskStep.app_name == app_name,
+                LiveTaskStep.step_id == step_id,
+            )
+        ).one_or_none()
+
+    def steps(self, task_key: str) -> list[LiveTaskStep]:
+        return list(
+            self.db.scalars(
+                select(LiveTaskStep)
+                .where(LiveTaskStep.task_id == task_key)
+                .order_by(LiveTaskStep.id)
+            )
+        )
+
     def line_count(self, task_key: str) -> int:
         return (
             self.db.scalar(
@@ -131,6 +157,7 @@ class TaskRows:
         )
         affected(self.db, delete(LiveLogLine).where(LiveLogLine.task_id.in_(keys)))
         affected(self.db, delete(LiveTaskStage).where(LiveTaskStage.task_id.in_(keys)))
+        affected(self.db, delete(LiveTaskStep).where(LiveTaskStep.task_id.in_(keys)))
 
         return affected(
             self.db,

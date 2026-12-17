@@ -7187,6 +7187,7 @@ export interface components {
             line_no: number;
             at: string;
             text: string;
+            step_id?: string | null;
         };
         LogPage: {
             lines: components["schemas"]["LogLineView"][];
@@ -8497,6 +8498,17 @@ export interface components {
             } | null;
             target_percent?: number | null;
         };
+        StepView: {
+            step_id: string;
+            app_name: string;
+            title: string;
+            tool?: string | null;
+            effect: string;
+            status: string;
+            output?: string | null;
+            error?: string | null;
+            at: string;
+        };
         StrategyRow: {
             id: string;
             label: string;
@@ -8545,6 +8557,7 @@ export interface components {
             summary: string | null;
             detail: "status" | "logs";
             stages: components["schemas"]["StageView"][];
+            steps: components["schemas"]["StepView"][];
         };
         TaskLinksView: {
             issue_url?: string | null;

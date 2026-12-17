@@ -1,4 +1,4 @@
-import type { LiveMachineRow, LiveRoutineRow } from "@/lib/v1";
+import type { LiveMachineRow, LiveRoutineRow, LiveStepRow } from "@/lib/v1";
 import type { Snapshot, TaskRow } from "./model";
 
 export function task(key: string, over: Partial<TaskRow> = {}): TaskRow {
@@ -20,6 +20,10 @@ export function task(key: string, over: Partial<TaskRow> = {}): TaskRow {
     detail: "logs",
     ...over,
   };
+}
+
+export function step(id: string, over: Partial<LiveStepRow> = {}): LiveStepRow {
+  return { step_id: id, app_name: "storefront", title: `Step ${id}`, tool: "shell", effect: "read", status: "running", output: null, error: null, at: "2026-12-16T10:01:00Z", ...over };
 }
 
 export function machine(over: Partial<LiveMachineRow> = {}): LiveMachineRow {
