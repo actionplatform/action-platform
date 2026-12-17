@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.91.0 — 2026-12-17
+
+### Bug Fixes
+- **web:** name what the Live count pill counts (#2281) (#2282)
+
 ## v0.90.0 — 2026-12-16
 
 ### Features
