@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import urllib.parse
-from collections.abc import Callable, Iterable
-from concurrent.futures import ThreadPoolExecutor
-from typing import Any, TypeVar
+from typing import Any
 
 from action_platform.core.service_access import AccessError, Http, Response
+from action_platform.core.service_access.parallel import each
 from action_platform.providers.access.github.models import (
     BranchProtection,
     OrgSettings,
@@ -17,22 +16,6 @@ from action_platform.providers.access.github.models import (
     RepoSettingsDiff,
     RepoSettingsPlan,
 )
-
-WORKERS = 8
-
-T = TypeVar("T")
-R = TypeVar("R")
-
-
-def _each(read: Callable[[T], R], items: Iterable[T]) -> list[R]:
-    """`read` applied to every item, at most `WORKERS` at a time, in the order of `items`."""
-    items = list(items)
-
-    if len(items) < 2:
-        return [read(i) for i in items]
-
-    with ThreadPoolExecutor(max_workers=min(WORKERS, len(items))) as pool:
-        return list(pool.map(read, items))
 
 
 class Org:
@@ -50,16 +33,16 @@ class Org:
 
     def branch_protection(self, only: str | None = None) -> BranchProtection:
         return BranchProtection(
-            org=self.org, repos=_each(self._protection, self.repos(only))
+            org=self.org, repos=each(self._protection, self.repos(only))
         )
 
     def repo_settings(self, only: str | None = None) -> OrgSettings:
         if only:
             return OrgSettings(
-                org=self.org, repos=_each(self._settings, self.repos(only))
+                org=self.org, repos=each(self._settings, self.repos(only))
             )
 
-        return OrgSettings(org=self.org, repos=_each(self._read_settings, self.repos()))
+        return OrgSettings(org=self.org, repos=each(self._read_settings, self.repos()))
 
     def _read_settings(self, repo: dict[str, Any]) -> RepoSettings:
         return self._settings(self._ok(f"repos/{self.org}/{repo['name']}"))
