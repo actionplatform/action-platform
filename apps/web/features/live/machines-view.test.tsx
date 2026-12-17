@@ -1,10 +1,10 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FakeSource } from "./fake-source";
-import { machine, snapshot } from "./fixtures";
+import { machine, many, snapshot } from "./fixtures";
 
 vi.mock("./actions", () => ({ liveSnapshot: vi.fn(), liveTask: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }), usePathname: () => "/live/machines", useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }), usePathname: () => "/live/machines", useSearchParams: () => new URLSearchParams(window.location.search) }));
 
 import { MachinesView } from "./machines-view";
 
@@ -48,5 +48,44 @@ describe("MachinesView", () => {
     expect(screen.getByText("Online")).toBeInTheDocument();
     act(() => FakeSource.all[0].emit("machine.offline", { machine_id: "m1", last_seen_at: new Date().toISOString() }, "4"));
     expect(screen.getByText(/Offline, seen/)).toBeInTheDocument();
+  });
+
+  describe("paging", () => {
+    const crowd = many(20, (n) => machine({ id: `m${n}`, name: `host-${String(n).padStart(2, "0")}` }));
+
+    function crowded(search: string) {
+      window.history.replaceState(null, "", `/live/machines${search}`);
+
+      return render(<MachinesView snapshot={snapshot({ machines: crowd })} scope={scope} canManage />);
+    }
+
+    it("shows nine cards per page", () => {
+      crowded("");
+      expect(screen.getAllByRole("listitem")).toHaveLength(9);
+      expect(screen.getByText("host-09")).toBeInTheDocument();
+      expect(screen.queryByText("host-10")).toBeNull();
+      expect(screen.getByText("1–9 of 20 machines")).toBeInTheDocument();
+    });
+
+    it("reads page and size from the URL with the card sizes", () => {
+      crowded("?machines_page=3");
+      expect(screen.getAllByRole("listitem")).toHaveLength(2);
+      expect(screen.getByText("19–20 of 20 machines")).toBeInTheDocument();
+      cleanup();
+      crowded("?machines_per=18");
+      expect(screen.getAllByRole("listitem")).toHaveLength(18);
+      expect(screen.getByRole("combobox", { name: "Items per page" })).toBeInTheDocument();
+    });
+
+    it("clamps a page past the end to the last page", () => {
+      crowded("?machines_page=9");
+      expect(screen.getAllByRole("listitem")).toHaveLength(2);
+      expect(screen.getByText("19–20 of 20 machines")).toBeInTheDocument();
+    });
+
+    it("hides the footer for nine or fewer machines", () => {
+      render(<MachinesView snapshot={snapshot({ machines: many(9, (n) => machine({ id: `m${n}` })) })} scope={scope} canManage />);
+      expect(screen.queryByText(/of 9 machines/)).toBeNull();
+    });
   });
 });
