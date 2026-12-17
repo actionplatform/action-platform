@@ -63,10 +63,65 @@ class SessionEventsTest(CloneFreeCase):
         self.assertEqual(event["actor_id"], self.user_id)
         self.assertEqual(event["status"], "done")
 
-    def test_a_call_without_a_session_records_nothing(self):
+    def test_a_call_without_a_session_joins_the_callers_open_session(self):
+        self.assertEqual(self.issue().status_code, 201)
+
+        (event,) = self.timeline()
+        self.assertEqual(event["kind"], "issue_created")
+        self.assertEqual(event["actor_id"], self.user_id)
+
+    def test_an_empty_session_id_opts_out(self):
+        self.assertEqual(self.issue(session_id="").status_code, 201)
+
+        self.assertEqual(self.timeline(), [])
+
+    def test_the_newest_open_session_takes_the_event(self):
+        newer = self.client.post(
+            SESSIONS,
+            json={"provider": "claude-code", "title": "Newer"},
+            headers=self.h(),
+        ).json()["id"]
+
         self.assertEqual(self.issue().status_code, 201)
 
         self.assertEqual(self.timeline(), [])
+        self.assertEqual(len(self.timeline(newer)), 1)
+
+    def test_a_closed_session_is_not_picked(self):
+        self.client.post(
+            f"{SESSIONS}/{self.agent}/close", json={"status": "done"}, headers=self.h()
+        )
+
+        self.assertEqual(self.issue().status_code, 201)
+        self.assertEqual(self.host.opened[-1][1], "fix(deps): bump axios")
+
+    def test_someone_elses_open_session_is_not_picked(self):
+        from app.modules.agents.models import AgentSession
+
+        with self.app.state.db.session() as s:
+            s.get(AgentSession, self.agent).actor_id = "someone-else"
+
+        self.assertEqual(self.issue().status_code, 201)
+
+        self.assertEqual(self.timeline(), [])
+
+    def test_a_failing_lookup_never_fails_the_call(self):
+        with mock.patch(
+            "app.modules.agents.services.sessions.SessionsService.current",
+            side_effect=RuntimeError("boom"),
+        ):
+            res = self.issue()
+
+        self.assertEqual(res.status_code, 201, res.text)
+        self.assertEqual(self.timeline(), [])
+
+    def test_a_failing_record_never_fails_the_call(self):
+        with mock.patch(
+            "app.services.access.planner.record", side_effect=RuntimeError("boom")
+        ):
+            res = self.issue()
+
+        self.assertEqual(res.status_code, 201, res.text)
 
     def test_a_pull_request_carries_its_link(self):
         with mock.patch(
