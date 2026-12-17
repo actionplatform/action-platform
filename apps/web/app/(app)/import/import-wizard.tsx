@@ -6,8 +6,10 @@ import { call } from "@/lib/call";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PageFooter } from "@/components/ui/data-table";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
+import { usePaged } from "@/lib/use-paged";
 import { cn } from "@/lib/utils";
 import { type ImportOrganizations, type ImportPreview, type ImportSummary, importJob, loadOrganizations, loadPreview, startImport } from "./actions";
 
@@ -83,6 +85,12 @@ export function ImportWizard({ hosts, roles, projects, canManage }: { hosts: Hos
   const ghProjects = useSelection(projectKeys);
   const teams = useSelection(teamKeys);
   const people = useSelection(peopleKeys);
+  const projectPage = usePaged(preview?.projects ?? [], "gh_projects");
+  const repoPage = usePaged(preview?.repositories ?? [], "repos");
+  const teamPage = usePaged(preview?.teams ?? [], "teams");
+  const peoplePage = usePaged(preview?.people ?? [], "people");
+  const waitingPage = usePaged(job?.result?.waiting ?? [], "waiting");
+  const skippedPage = usePaged(job?.result?.skipped ?? [], "skipped");
 
   useEffect(() => {
     if (!hostId || !canManage) return;
@@ -159,13 +167,15 @@ export function ImportWizard({ hosts, roles, projects, canManage }: { hosts: Hos
           {job.result && (job.result.waiting ?? []).length > 0 && (
             <div>
               <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-secondary">Teams waiting for invitees</h3>
-              <ul className="space-y-1 text-xs text-secondary">{(job.result.waiting ?? []).map((s) => <li key={s}>{s}</li>)}</ul>
+              <ul className="space-y-1 text-xs text-secondary">{waitingPage.items.map((s) => <li key={s}>{s}</li>)}</ul>
+              <div className="mt-2 overflow-hidden rounded-lg border border-border"><PageFooter paging={waitingPage} noun={["team", "teams"]} pageKey="waiting" shown={waitingPage.items.length} /></div>
             </div>
           )}
           {job.result && job.result.skipped.length > 0 && (
             <div>
               <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-secondary">Skipped</h3>
-              <ul className="space-y-1 font-mono text-xs text-secondary">{job.result.skipped.map((s) => <li key={s}>{s}</li>)}</ul>
+              <ul className="space-y-1 font-mono text-xs text-secondary">{skippedPage.items.map((s) => <li key={s}>{s}</li>)}</ul>
+              <div className="mt-2 overflow-hidden rounded-lg border border-border"><PageFooter paging={skippedPage} noun={["item", "items"]} pageKey="skipped" shown={skippedPage.items.length} /></div>
             </div>
           )}
           {!running && (
@@ -224,7 +234,7 @@ export function ImportWizard({ hosts, roles, projects, canManage }: { hosts: Hos
                 aside={<button type="button" className="text-xs text-secondary hover:text-foreground" onClick={ghProjects.toggleAll}>{ghProjects.allPicked ? "Clear" : "Select all"}</button>}
               />
               <ul className="divide-y divide-border">
-                {preview.projects.map((p) => (
+                {projectPage.items.map((p) => (
                   <Row key={p.number} id={`gh-project-${p.number}`} checked={ghProjects.picked.has(String(p.number))} onToggle={() => ghProjects.toggle(String(p.number))}>
                     <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
                       <KanbanSquare className="size-4 text-secondary" strokeWidth={1.75} aria-hidden="true" />{p.title}
@@ -240,6 +250,7 @@ export function ImportWizard({ hosts, roles, projects, canManage }: { hosts: Hos
                   </Row>
                 ))}
               </ul>
+              <PageFooter paging={projectPage} noun={["project", "projects"]} pageKey="gh_projects" shown={projectPage.items.length} />
             </Panel>
           )}
 
@@ -255,7 +266,7 @@ export function ImportWizard({ hosts, roles, projects, canManage }: { hosts: Hos
             />
             <ul className="divide-y divide-border">
               {preview.repositories.length === 0 && <li className="px-4 py-6 text-center text-sm text-secondary">No repositories.</li>}
-              {preview.repositories.map((r) => (
+              {repoPage.items.map((r) => (
                 <Row key={r.full_name} id={`repo-${r.full_name}`} checked={repos.picked.has(r.full_name) || (linked.has(r.full_name) && !r.imported_as)} disabled={!!r.imported_as || linked.has(r.full_name)} onToggle={() => repos.toggle(r.full_name)}>
                   <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     <FolderGit2 className="size-4 text-secondary" strokeWidth={1.75} aria-hidden="true" />{r.name}
@@ -270,6 +281,7 @@ export function ImportWizard({ hosts, roles, projects, canManage }: { hosts: Hos
                 </Row>
               ))}
             </ul>
+            {preview.repositories.length > 0 && <PageFooter paging={repoPage} noun={["repository", "repositories"]} pageKey="repos" shown={repoPage.items.length} />}
           </Panel>
 
           <Panel>
@@ -279,7 +291,7 @@ export function ImportWizard({ hosts, roles, projects, canManage }: { hosts: Hos
             />
             <ul className="divide-y divide-border">
               {preview.teams.length === 0 && <li className="px-4 py-6 text-center text-sm text-secondary">No teams{preview.people.length === 1 ? " on a personal account" : ""}.</li>}
-              {preview.teams.map((t) => (
+              {teamPage.items.map((t) => (
                 <Row key={t.slug} id={`team-${t.slug}`} checked={teams.picked.has(t.slug)} onToggle={() => teams.toggle(t.slug)}>
                   <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
                     <Users className="size-4 text-secondary" strokeWidth={1.75} aria-hidden="true" />{t.name}
@@ -289,6 +301,7 @@ export function ImportWizard({ hosts, roles, projects, canManage }: { hosts: Hos
                 </Row>
               ))}
             </ul>
+            {preview.teams.length > 0 && <PageFooter paging={teamPage} noun={["team", "teams"]} pageKey="teams" shown={teamPage.items.length} />}
           </Panel>
 
           <Panel>
@@ -309,7 +322,7 @@ export function ImportWizard({ hosts, roles, projects, canManage }: { hosts: Hos
               ))}
             </div>
             <ul className="divide-y divide-border">
-              {preview.people.map((p) => {
+              {peoplePage.items.map((p) => {
                 const status = PEOPLE_STATUS[p.status] ?? { label: p.status, hint: "", selectable: false };
                 const hostRole = HOST_ROLES.find((h) => h === p.role) ?? "member";
                 const picked = people.picked.has(p.login);
@@ -331,6 +344,7 @@ export function ImportWizard({ hosts, roles, projects, canManage }: { hosts: Hos
                 );
               })}
             </ul>
+            {preview.people.length > 0 && <PageFooter paging={peoplePage} noun={["person", "people"]} pageKey="people" shown={peoplePage.items.length} />}
           </Panel>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
