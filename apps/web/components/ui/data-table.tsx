@@ -139,7 +139,7 @@ export function DataTable<T>({ title, rows, paging: paged, rowKey, columns, noun
   const Icon = empty.icon;
 
   return (
-    <section className="overflow-clip border border-border bg-surface" style={{ borderRadius: TABLE.radius }}>
+    <section className="@container overflow-clip border border-border bg-surface" style={{ borderRadius: TABLE.radius }}>
       <header className="flex flex-col gap-2 border-b border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:py-0" style={{ minHeight: TABLE.toolbar }}>
         <div className="min-w-0 sm:py-2">
           <div className="flex min-w-0 items-baseline gap-3">
@@ -156,7 +156,7 @@ export function DataTable<T>({ title, rows, paging: paged, rowKey, columns, noun
         )}
       </header>
 
-      <ul className="divide-y divide-border-subtle md:hidden">
+      <ul className="divide-y divide-border-subtle @2xl:hidden">
         {paging.total === 0 && (
           <li className="px-4 py-10 text-center">
             <Icon className="mx-auto size-5 text-secondary" strokeWidth={1.5} />
@@ -190,7 +190,7 @@ export function DataTable<T>({ title, rows, paging: paged, rowKey, columns, noun
         })}
       </ul>
 
-      <div className="hidden md:block">
+      <div className="hidden @2xl:block">
         <table className="w-full table-fixed text-sm">
           <colgroup>{columns.map((c) => <col key={c.key} className={c.hideBelow ? HIDE_COL_BELOW[c.hideBelow] : undefined} style={{ width: widthOf(c.width) }} />)}</colgroup>
           <thead>
