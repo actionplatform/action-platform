@@ -1,3 +1,4 @@
+import time
 import unittest
 
 from action_platform.core.service_access import AccessError
@@ -260,3 +261,54 @@ class ChangeSettings(unittest.TestCase):
         plan = self.org.plan_repo_settings(self.change, "api")
 
         self.assertEqual([r.repo for r in plan.repos], ["api"])
+
+
+class SlowGitHub(FakeGitHub):
+    def send(self, method, path, body=None, query=None, form=None):
+        time.sleep(DELAY)
+
+        return super().send(method, path, body, query, form)
+
+
+DELAY = 0.05
+REPOS = 16
+
+
+class Concurrency(unittest.TestCase):
+    def setUp(self):
+        self.github = SlowGitHub()
+
+        for n in range(REPOS):
+            self.github.repo(f"r{n:02}")
+
+        self.org = Org(self.github, "acme")
+
+    def timed(self, read):
+        started = time.monotonic()
+        out = read()
+
+        return out, time.monotonic() - started
+
+    def test_branch_protection_reads_repositories_at_once_in_order(self):
+        out, took = self.timed(self.org.branch_protection)
+
+        self.assertEqual(
+            [r.repo for r in out.repos], [f"r{n:02}" for n in range(REPOS)]
+        )
+        self.assertLess(took, REPOS * 2 * DELAY / 2)
+
+    def test_repo_settings_reads_repositories_at_once_in_order(self):
+        out, took = self.timed(self.org.repo_settings)
+
+        self.assertEqual(
+            [r.repo for r in out.repos], [f"r{n:02}" for n in range(REPOS)]
+        )
+        self.assertLess(took, REPOS * 2 * DELAY / 2)
+
+    def test_one_repository_reads_its_record_once(self):
+        self.org.repo_settings("r03")
+
+        self.assertEqual(
+            [c[1] for c in self.github.calls if c[1].endswith("/r03")],
+            ["repos/acme/r03"],
+        )
