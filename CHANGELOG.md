@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.103.0 — 2026-12-17
+
+### Features
+- agent sessions visibility setting per project (#2312) (#2320)
+- agent sessions open, record and close on their own (#2311) (#2317)
+
+### CI
+- automate the release chain (images, deploy, health, rollback) (#2316)
+
+### Chores
+- revert the automatic release chain (#2319) (#2322)
+- **api:** pin action-platform 0.102.0 (#2307) (#2308)
+
 ## v0.102.0 — 2026-12-17
 
 ### Performance
