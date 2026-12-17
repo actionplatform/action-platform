@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DeployTargetList } from "@/lib/v1";
 
 vi.mock("./actions", () => ({ addDeployTarget: vi.fn(), updateDeployTarget: vi.fn(), removeDeployTarget: vi.fn(), startChangeRun: vi.fn(), migrateName: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => "/" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 
 import { DeployTargetsPanel } from "./deploy-targets-panel";
 
