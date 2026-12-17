@@ -24,7 +24,7 @@ export function ArtifactsPanel({ projectId, appId, job, number }: Props) {
     return () => { cancelled = true; };
   }, [projectId, appId, job, number]);
 
-  if (error) return <div className="rounded-md border border-border px-3 py-2 text-[13px] text-secondary">{error}</div>;
+  if (error) return <div role="alert" className="rounded-md border border-border px-3 py-2 text-[13px] text-secondary">{error}</div>;
   if (items === null) return <Panel><div className="px-4 py-6 text-[13px] text-secondary">Listing the artifacts…</div></Panel>;
   if (items.length === 0) return <Panel><EmptyState icon={Package} title="No artifacts" text="This run archived no files." /></Panel>;
 
