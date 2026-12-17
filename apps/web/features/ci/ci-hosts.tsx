@@ -11,6 +11,7 @@ import { Field, Input } from "@/components/ui/input";
 import { ListFooter } from "@/components/ui/list-footer";
 import { Menu } from "@/components/ui/menu";
 import { RegistryCard } from "@/components/ui/registry-card";
+import { StickyActions } from "@/components/ui/sticky-actions";
 import { CI_HOST_KINDS, CI_LABELS, type CiHost, type CiHostKind } from "@/lib/ci-kinds";
 import { pluginIcon } from "@/lib/plugin-icons";
 import { usePaged } from "@/lib/use-paged";
@@ -62,7 +63,9 @@ export function CiHosts({ hosts, canManage }: Props) {
             <Field label={meta.tokenLabel} hint={`${meta.tokenHint} Stored encrypted; never shown again.`} className={meta.needsUsername ? "" : "sm:col-span-2"}><Input name="token" type="password" className="font-mono" required /></Field>
           </div>
           {state?.error && <div className="rounded-md border border-foreground px-3 py-2 text-sm">{state.error}</div>}
-          <div className="flex justify-end"><Button type="submit" size="sm" disabled={pending}>{pending ? "Saving…" : "Save server"}</Button></div>
+          <StickyActions className="flex justify-end">
+            <Button type="submit" size="sm" disabled={pending}>{pending ? "Saving…" : "Save server"}</Button>
+          </StickyActions>
         </form>
       }
     >

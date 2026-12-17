@@ -12,6 +12,7 @@ import { Field, Input } from "@/components/ui/input";
 import { Cell, DataTable, Inline, type PageState } from "@/components/ui/data-table";
 import { HeldNotice } from "@/components/ui/held-notice";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
+import { StickyActions } from "@/components/ui/sticky-actions";
 import type { HeldResult } from "@/lib/held";
 import type { Held } from "@/lib/types";
 import { usePaged } from "@/lib/use-paged";
@@ -178,10 +179,10 @@ function SettingsPanel({ team }: { team: TeamInfo }) {
           <Field label="Support channel"><Input value={supportName} onChange={(e) => setSupportName(e.target.value)} placeholder="#payments-help" maxLength={100} /></Field>
           <Field label="Support channel URL"><Input value={supportUrl} onChange={(e) => setSupportUrl(e.target.value)} placeholder="https://…" inputMode="url" /></Field>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <StickyActions className="flex flex-wrap items-center gap-2">
           <Button size="sm" disabled={pending || !dirty || !name.trim()} onClick={() => start(async () => { setError(null); const r = await editTeam(team.id, name, description, { oncall, supportName, supportUrl }); if (!r.ok) setError(r.error); })}><Pencil className="size-3.5" strokeWidth={1.75} /> {pending ? "Saving…" : "Save"}</Button>
           <Button size="sm" variant="outline" disabled={pending} onClick={() => setConfirm(true)}><Trash2 className="size-3.5" strokeWidth={1.75} /> Delete team</Button>
-        </div>
+        </StickyActions>
         {error && <div className="rounded-md border border-foreground px-3 py-2 text-sm">{error}</div>}
       </PanelBody>
       <ConfirmDialog

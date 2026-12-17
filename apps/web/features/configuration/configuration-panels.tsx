@@ -14,6 +14,7 @@ import { useAction } from "@/lib/use-action";
 import { RunAlert, summarize } from "@/features/deployments";
 import { Field, Input } from "@/components/ui/input";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
+import { StickyActions } from "@/components/ui/sticky-actions";
 import { cn } from "@/lib/utils";
 import { planBranch } from "@/features/activity/actions";
 import { commitChanges, discardChanges, exportManifest, saveManifest, setCloudTarget } from "@/features/configuration/actions";
@@ -86,7 +87,7 @@ function CommitBar({ view, flow }: { view: AppView; flow: ChangeFlow }) {
   const close = () => { if (pending) return; setOpen(false); setError(null); if (done) { setDone(null); router.refresh(); } };
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-foreground/60 bg-surface px-4 py-3 sm:flex-row sm:items-start">
+    <div className="sticky bottom-[calc(76px+env(safe-area-inset-bottom))] z-10 flex flex-col gap-3 rounded-lg border border-foreground/60 bg-surface px-4 py-3 sm:flex-row sm:items-start md:bottom-2">
       <div className="min-w-0 flex-1 text-sm">
         <div className="font-medium">Uncommitted changes on <span className="font-mono">{view.branch}</span></div>
         <div className="text-[13px] text-secondary">{onProtected ? "Protected branch: changes go to a new branch and a pull request." : "Configuration edits stay pending on the platform until you commit them; every commit is pushed."}</div>
@@ -218,7 +219,6 @@ function ManifestPanel({ view, scopes, serving }: { view: AppView; scopes: strin
           <div className="flex items-center gap-2">
             <Hint text="Stored on the platform and used by every release and deploy. platform.toml in the repository is a mirror: export it when the CLI, git hooks or CI need the same values."><Badge tone={view.manifestMirrored ? "neutral" : "inverse"}>{view.manifestMirrored ? "Repository in sync" : "Repository differs"}</Badge></Hint>
             {canEdit && !view.manifestMirrored && <Button size="sm" variant="outline" disabled={pending || dirty} onClick={() => start(async () => { setError(null); const r = await exportManifest(view.projectId, view.registryId); if (r.ok) router.refresh(); else setError(r.error); })}><Upload className="size-4" strokeWidth={1.75} /> Export to repository</Button>}
-            <Button size="sm" disabled={pending || !dirty || !canEdit} onClick={() => start(async () => { setError(null); const r = await saveManifest(view.projectId, view.registryId, content); if (r.ok) { setSaved(true); setTimeout(() => setSaved(false), 1500); router.refresh(); } else setError(r.error); })}>{saved ? <Check className="size-4" strokeWidth={2.5} /> : <Save className="size-4" strokeWidth={1.75} />} {pending ? "Saving…" : saved ? "Saved" : "Save"}</Button>
           </div>
         }
       />
@@ -227,6 +227,9 @@ function ManifestPanel({ view, scopes, serving }: { view: AppView; scopes: strin
         {error && <div className="rounded-md border border-foreground px-3 py-2 text-sm">{error}</div>}
         {canEdit && !view.can["app.release"] && scopes.length > 0 && <p className="text-xs text-secondary">Adding, removing or editing a deploy target that serves <span className="font-mono">{scopes.join(", ")}</span> (criticality medium or above){serving.length > 0 && <>, or changing <span className="font-mono">[project] runtime</span> while <span className="font-mono">{serving.join(", ")}</span> {serving.length === 1 ? "serves" : "serve"} them,</>} needs release permission. Other edits save as usual.</p>}
         <p className="text-xs text-muted-foreground">TOML, validated on save. Saving changes the platform&apos;s copy at once — no commit needed. <span className="font-mono">Export to repository</span> writes platform.toml into the clone as a pending change to commit.</p>
+        <StickyActions className="flex justify-end">
+          <Button disabled={pending || !dirty || !canEdit} onClick={() => start(async () => { setError(null); const r = await saveManifest(view.projectId, view.registryId, content); if (r.ok) { setSaved(true); setTimeout(() => setSaved(false), 1500); router.refresh(); } else setError(r.error); })}>{saved ? <Check className="size-4" strokeWidth={2.5} /> : <Save className="size-4" strokeWidth={1.75} />} {pending ? "Saving…" : saved ? "Saved" : "Save"}</Button>
+        </StickyActions>
       </PanelBody>
     </Panel>
   );

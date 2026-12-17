@@ -7,6 +7,7 @@ import { Field, Input } from "@/components/ui/input";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { SegmentedControl } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
+import { StickyActions } from "@/components/ui/sticky-actions";
 import type { AiSettingsRow } from "@/lib/v1";
 import { removeAiKey, saveAiSettings } from "./actions";
 
@@ -85,10 +86,10 @@ export function AiSettingsCard({ initial, canManage }: { initial: AiSettingsRow 
               <p className="text-[13px] text-secondary">{MODES[mode]}</p>
               {!modes.includes("sandbox") && <p className="text-[13px] text-secondary">Sandbox mode is offered once a worker&apos;s sandbox is ready.</p>}
             </div>
-            <div className="flex items-center gap-3">
+            <StickyActions className="-mx-5 flex items-center gap-3 px-5">
               <Button size="sm" disabled={pending} onClick={save}>{saved ? <Check className="size-3.5" strokeWidth={2.5} /> : null} {pending ? "Saving…" : saved ? "Saved" : "Save"}</Button>
               {view.has_key && <Button size="sm" variant="destructive" disabled={pending} onClick={forget}>Remove key</Button>}
-            </div>
+            </StickyActions>
           </>
         ) : (
           <p>{view.available ? `On — ${view.effective_model} · Fix with AI in ${view.mode === "sandbox" ? "sandbox" : "CI"} mode` : "Off"}</p>

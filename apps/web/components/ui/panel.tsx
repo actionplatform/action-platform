@@ -2,7 +2,7 @@ import type { ComponentProps, HTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export function Panel({ className, ...props }: ComponentProps<"section">) {
-  return <section className={cn("overflow-hidden rounded-lg border border-border bg-surface", className)} {...props} />;
+  return <section className={cn("overflow-clip rounded-lg border border-border bg-surface", className)} {...props} />;
 }
 
 export function PanelHeader({ title, description, aside, className }: { title: ReactNode; description?: ReactNode; aside?: ReactNode; className?: string }) {

@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
+import { StickyActions } from "@/components/ui/sticky-actions";
 import type { ScopeHealthRow } from "@/lib/v1";
 import { relativeTime } from "@/lib/time";
 import { setHealthCheck } from "./actions";
@@ -39,10 +40,10 @@ export function HealthCheckCard({ projectId, appId, health, canManage }: { proje
             <Field label="Health check URL" hint="An http(s) URL the platform requests every few minutes. 5xx or no answer is down; 4xx or slower than 3 seconds is degraded.">
               <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://api.example.com/health" inputMode="url" className="font-mono" />
             </Field>
-            <div className="flex flex-wrap items-center gap-2">
+            <StickyActions className="flex flex-wrap items-center gap-2">
               <Button size="sm" disabled={pending || !url.trim() || url.trim() === (health.url ?? "")} onClick={() => save(url.trim())}><Activity className="size-3.5" strokeWidth={1.75} /> {pending ? "Saving…" : "Save check"}</Button>
               {health.configured && <Button size="sm" variant="outline" disabled={pending} onClick={() => save(null)}>Remove check</Button>}
-            </div>
+            </StickyActions>
           </>
         ) : (
           health.url && <p className="break-all font-mono text-[13px] text-secondary">{health.url}</p>

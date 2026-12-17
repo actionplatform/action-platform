@@ -4,6 +4,7 @@ import { Globe } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
+import { StickyActions } from "@/components/ui/sticky-actions";
 import { setTimezone } from "./actions";
 
 export function zoneNames(current: string): string[] {
@@ -45,13 +46,17 @@ export function TimezoneCard({ initial, canManage }: { initial: string | null; c
             <select aria-label="Time zone" value={zone} onChange={(e) => setZone(e.target.value)} className="h-9 w-full max-w-xs px-3 text-sm">
               {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
-            <Button onClick={save} loading={pending} disabled={zone === saved}>Save</Button>
           </div>
         ) : (
           <p>{saved}</p>
         )}
         {notice && <p role="status" className="text-[13px] text-foreground">{notice}</p>}
         {error && <p role="alert" className="text-[13px] text-status-bad">{error}</p>}
+        {canManage && (
+          <StickyActions className="flex justify-end">
+            <Button onClick={save} loading={pending} disabled={zone === saved}>Save</Button>
+          </StickyActions>
+        )}
       </PanelBody>
     </Panel>
   );

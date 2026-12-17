@@ -8,6 +8,7 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { Field, Input } from "@/components/ui/input";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { Select } from "@/components/ui/select";
+import { StickyActions } from "@/components/ui/sticky-actions";
 import type { Scope, ScopeInfo } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 import { createApiToken } from "./actions";
@@ -119,10 +120,10 @@ export function NewTokenForm({ organizations, scopes, activeOrganizationId, serv
         <p className="text-[13px] text-secondary">Valid 90 days, or 30 days with Admin.</p>
 
         {error && <div className="rounded-[8px] border border-foreground px-3 py-2 text-sm" role="alert">{error}</div>}
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <StickyActions className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Link href="/organization/sessions" className="inline-flex h-9 items-center justify-center rounded-[7px] border border-border px-3 text-sm hover:bg-surface-hover">Cancel</Link>
           <Button onClick={submit} disabled={pending || !name.trim()} loading={pending}><KeyRound className="size-4" strokeWidth={1.75} /> Create token</Button>
-        </div>
+        </StickyActions>
       </PanelBody>
     </Panel>
   );

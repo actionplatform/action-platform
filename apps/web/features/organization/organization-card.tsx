@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Panel, PanelHeader } from "@/components/ui/panel";
+import { StickyActions } from "@/components/ui/sticky-actions";
 import { updateOrganization } from "./actions";
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -54,10 +55,10 @@ export function OrganizationCard({ name, slug, role, canManage }: { name: string
               Links and scripts that use <span className="font-mono text-foreground">{slug}</span> keep working: the old slug stays as an alias of this organization. It cannot be taken by another organization.
             </div>
           )}
-          <div className="mt-3 flex items-center gap-2">
+          <StickyActions className="mt-3 flex items-center gap-2">
             <Button size="sm" type="submit" disabled={pending || !valid || !changed}>{pending ? "Saving…" : "Save"}</Button>
             <Button size="sm" type="button" variant="outline" disabled={pending} onClick={() => setEditing(false)}>Cancel</Button>
-          </div>
+          </StickyActions>
           {error && <div className="mt-3 rounded-md border border-foreground px-3 py-2 text-sm">{error}</div>}
         </form>
       ) : (
