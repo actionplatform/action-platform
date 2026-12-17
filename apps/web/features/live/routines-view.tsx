@@ -7,15 +7,19 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Panel } from "@/components/ui/panel";
+import { usePaged } from "@/lib/use-paged";
 import { useNow } from "@/lib/use-poll";
 import { cn } from "@/lib/utils";
 import { liveApi } from "./live-api";
+import { LivePager } from "./live-pager";
 import { LiveBadge, NothingShared, ProjectPicker } from "./live-parts";
 import type { LiveScope } from "./load";
 import { routineBadge, type Snapshot } from "./model";
-import { RoutineDetail } from "./routine-detail";
+import { RoutineDetail, RUNS_PAGE_KEY } from "./routine-detail";
 import { useLiveStream } from "./use-live-stream";
 import { useUrlParams } from "./use-url-params";
+
+const PAGE_KEY = "routines";
 
 const COLUMNS = "grid grid-cols-[minmax(0,1fr)_128px_88px] items-center gap-3 px-4";
 
@@ -30,6 +34,7 @@ export function RoutinesView({ snapshot, scope, canManage }: Props) {
   const hiding = state.routines.filter((r) => r.state === "archived").length;
   const routines = archived ? state.routines : state.routines.filter((r) => r.state !== "archived");
   const open = routines.find((r) => r.key === params.routine) ?? routines[0] ?? null;
+  const page = usePaged(routines, PAGE_KEY);
 
   return (
     <>
@@ -48,12 +53,12 @@ export function RoutinesView({ snapshot, scope, canManage }: Props) {
                 <span>State</span>
               </div>
               <ul>
-                {routines.map((r) => {
+                {page.items.map((r) => {
                   const badge = routineBadge(r, state.tasks);
 
                   return (
                     <li key={r.key}>
-                      <button type="button" aria-pressed={open?.key === r.key} onClick={() => setParams({ routine: r.key })} className={cn(COLUMNS, "w-full border-b border-border-subtle py-2.5 text-left transition-colors last:border-b-0 hover:bg-surface-hover/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-foreground", open?.key === r.key && "bg-surface-selected")}>
+                      <button type="button" aria-pressed={open?.key === r.key} onClick={() => setParams({ routine: r.key, [`${RUNS_PAGE_KEY}_page`]: null })} className={cn(COLUMNS, "w-full border-b border-border-subtle py-2.5 text-left transition-colors last:border-b-0 hover:bg-surface-hover/60 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-foreground", open?.key === r.key && "bg-surface-selected")}>
                         <span className="min-w-0">
                           <span className="block text-sm font-medium">{r.name}</span>
                           <span className="block truncate text-xs text-muted-foreground">{r.machine.name}{r.online ? "" : " (offline)"}</span>
@@ -65,9 +70,10 @@ export function RoutinesView({ snapshot, scope, canManage }: Props) {
                   );
                 })}
               </ul>
+              <LivePager page={page} noun={["routine", "routines"]} pageKey={PAGE_KEY} />
             </Panel>
             {(hiding > 0 || archived) && (
-              <Button variant="ghost" size="sm" className="mt-2" onClick={() => setParams({ archived: archived ? null : "1" })}>{archived ? "Hide archived" : `Show archived (${hiding})`}</Button>
+              <Button variant="ghost" size="sm" className="mt-2" onClick={() => setParams({ archived: archived ? null : "1", [`${PAGE_KEY}_page`]: null })}>{archived ? "Hide archived" : `Show archived (${hiding})`}</Button>
             )}
           </div>
           {open && (

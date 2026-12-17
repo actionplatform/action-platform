@@ -3,9 +3,13 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
+import { usePaged } from "@/lib/use-paged";
 import type { LiveRoutineRow, LiveRunRow } from "@/lib/v1";
 import { liveRoutineRuns } from "./actions";
+import { LivePager } from "./live-pager";
 import { AUTONOMY, dayLabel, runResult } from "./model";
+
+export const RUNS_PAGE_KEY = "runs";
 
 const NEEDS_STUDIO = "Needs Studio commands";
 
@@ -14,6 +18,7 @@ type Props = { routine: LiveRoutineRow; revision: number; now: number; read?: ty
 export function RoutineDetail({ routine, revision, now, read = liveRoutineRuns }: Props) {
   const [runs, setRuns] = useState<LiveRunRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const page = usePaged(runs ?? [], RUNS_PAGE_KEY);
 
   useEffect(() => {
     let current = true;
@@ -61,13 +66,14 @@ export function RoutineDetail({ routine, revision, now, read = liveRoutineRuns }
           {error && <p role="alert" className="text-[13px] text-status-bad">{error}</p>}
           {!error && runs !== null && runs.length === 0 && <p className="border-t border-border-subtle py-2.5 text-[13px] text-muted-foreground">No runs yet.</p>}
           <ul>
-            {(runs ?? []).map((r) => (
+            {page.items.map((r) => (
               <li key={r.run_id} className="grid grid-cols-[120px_minmax(0,1fr)] gap-3 border-t border-border-subtle py-2.5 text-[13px]">
                 <span className="text-muted-foreground">{dayLabel(r.at, now)}</span>
                 <span>{runResult(r)}</span>
               </li>
             ))}
           </ul>
+          <LivePager page={page} noun={["run", "runs"]} pageKey={RUNS_PAGE_KEY} />
         </section>
       </PanelBody>
     </Panel>

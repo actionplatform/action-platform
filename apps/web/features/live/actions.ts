@@ -7,6 +7,8 @@ import { v1, type LiveLogPage, type LiveRunRow, type LiveSettingsRow } from "@/l
 import { loadSnapshot } from "./load";
 import type { Snapshot, TaskRow } from "./model";
 
+const RUNS_READ = 100;
+
 export async function liveSnapshot(projectId: string | null): Promise<Result<Snapshot>> {
   await requireOrg();
 
@@ -43,7 +45,7 @@ export async function liveRoutineRuns(key: string): Promise<Result<LiveRunRow[]>
   await requireOrg();
 
   try {
-    return { ok: true, data: (await v1.liveRoutineRuns(key)).items };
+    return { ok: true, data: (await v1.liveRoutineRuns(key, RUNS_READ)).items };
   } catch (e) {
     return failed(e);
   }
