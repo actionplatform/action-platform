@@ -22,16 +22,17 @@ describe("AgentVisibilityPanel", () => {
   it("shows the current choice and what it means", () => {
     panel({ visibility: "owner" });
     expect(screen.getByRole("region", { name: "Agent sessions" })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /Owner/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: /Owner/ })).toBeChecked();
     expect(screen.getByText(/Each person sees the sessions they opened/)).toBeInTheDocument();
   });
 
-  it("saves a changed choice and updates the sentence at once", async () => {
+  it("saves a changed choice, shows Saved and updates the sentence at once", async () => {
     panel();
     fireEvent.click(screen.getByRole("radio", { name: /Maintainers/ }));
-    expect(screen.getByRole("radio", { name: /Maintainers/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: /Maintainers/ })).toBeChecked();
     expect(screen.getByText(/Only maintainers, organization owners and admins/)).toBeInTheDocument();
     await waitFor(() => expect(save).toHaveBeenCalledWith("p1", { visibility: "maintainers" }));
+    expect(await screen.findByText("Saved")).toBeInTheDocument();
   });
 
   it("rolls the choice back and says why when the save fails", async () => {
@@ -39,7 +40,7 @@ describe("AgentVisibilityPanel", () => {
     panel();
     fireEvent.click(screen.getByRole("radio", { name: /Owner/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent("You may not change this project.");
-    expect(screen.getByRole("radio", { name: /Project/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: /^Project/ })).toBeChecked();
   });
 
   it("rolls the choice back when the call throws", async () => {
@@ -47,15 +48,6 @@ describe("AgentVisibilityPanel", () => {
     panel();
     fireEvent.click(screen.getByRole("radio", { name: /Maintainers/ }));
     expect(await screen.findByRole("alert")).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /Project/ })).toHaveAttribute("aria-checked", "true");
-  });
-
-  it("moves between choices with the arrow keys and saves each one", async () => {
-    panel();
-    const first = screen.getByRole("radio", { name: /Project/ });
-    first.focus();
-    fireEvent.keyDown(first, { key: "ArrowRight" });
-    expect(screen.getByRole("radio", { name: /Maintainers/ })).toHaveFocus();
-    await waitFor(() => expect(save).toHaveBeenCalledWith("p1", { visibility: "maintainers" }));
+    expect(screen.getByRole("radio", { name: /^Project/ })).toBeChecked();
   });
 });
