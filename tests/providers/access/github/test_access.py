@@ -9,9 +9,10 @@ from action_platform.core.service_access import (
     Person,
     spec,
 )
+from action_platform.core.service_access.parallel import WORKERS
 from action_platform.providers.access.github.provider import GitHubProvider
 from action_platform.testing.access import MemoryDirectory
-from action_platform.testing.github import FakeGitHub
+from action_platform.testing.github import FakeGitHub, SlowGitHub
 
 ANA = Person("ana@acme.dev", "u-ana", "Ana", "owner", ("platform",))
 BEN = Person("ben@acme.dev", "u-ben", "Ben", "developer", ("backend",))
@@ -347,3 +348,32 @@ class TokenChecks(World):
         self.github.scopes = None
 
         self.assertTrue(self.provider.read())
+
+
+SIZE = 10
+
+
+def acme(github: FakeGitHub) -> FakeGitHub:
+    github.members = {"ana": "admin", "ben": "member"}
+    github.teams = {
+        f"t{n}": {"members": {"ana": "maintainer"}, "repos": {f"r{n}": "push"}}
+        for n in range(SIZE)
+    }
+
+    for n in range(SIZE):
+        github.repo(f"r{n}")
+        github.repos[f"r{n}"] = {"ben": "push"}
+
+    return github
+
+
+class ConcurrentRead(unittest.TestCase):
+    def test_teams_and_repositories_are_read_at_once_with_the_same_grants(self):
+        slow = acme(SlowGitHub())
+        grants = GitHubProvider("acme", "t", http=slow).read()
+
+        self.assertEqual(
+            grants, GitHubProvider("acme", "t", http=acme(FakeGitHub())).read()
+        )
+        self.assertGreater(slow.peak, 1)
+        self.assertLessEqual(slow.peak, WORKERS)
