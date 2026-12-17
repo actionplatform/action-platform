@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.94.0 — 2026-12-17
+
+### Features
+- **web:** paginate every list in CI, agents, account, context, security, insights and integrations (#2300)
+- **web:** paginate every list in projects, organization, approvals, calendar, connect, hub, import and adoption (#2299)
+
+### Bug Fixes
+- **web:** mock useSearchParams in two paginated-component tests (#2304) (#2305)
+- **web:** standardize and tidy usability in CI, agents, account, context, security, insights and integrations (#2301)
+- **web:** standardize and tidy usability in projects, organization, approvals, calendar, connect, hub, import and adoption (#2302)
+- **web:** paginate the Live screens (#2292)
+
+### Performance
+- **web:** stream the Access audit behind a skeleton (#2297) (#2298)
+
 ## v0.92.0 — 2026-12-17
 
 ### Features
