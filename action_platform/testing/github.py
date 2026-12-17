@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import threading
+import time
 import urllib.parse
 from typing import Any
 
@@ -286,3 +288,27 @@ class FakeGitHub(FakeHttp):
             )
 
         return Response(200, self.protection[repo])
+
+
+class SlowGitHub(FakeGitHub):
+    """`FakeGitHub` whose every request takes `delay` seconds; `peak` is the most requests that were in flight at once."""
+
+    def __init__(self, delay: float = 0.02, page: int | None = None) -> None:
+        super().__init__(page)
+        self.delay = delay
+        self.peak = 0
+        self._flying = 0
+        self._lock = threading.Lock()
+
+    def send(self, method, path, body=None, query=None, form=None) -> Response:
+        with self._lock:
+            self._flying += 1
+            self.peak = max(self.peak, self._flying)
+
+        try:
+            time.sleep(self.delay)
+
+            return super().send(method, path, body, query, form)
+        finally:
+            with self._lock:
+                self._flying -= 1
