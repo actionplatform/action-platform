@@ -6,7 +6,8 @@ const actions = vi.hoisted(() => ({ createEntry: vi.fn(), changeEntry: vi.fn(), 
 const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 
 vi.mock("./actions", () => actions);
-vi.mock("next/navigation", () => ({ useRouter: () => nav, usePathname: () => "/projects/p1/apps/a1/context", useSearchParams: () => new URLSearchParams() }));
+const search = vi.hoisted(() => ({ value: "" }));
+vi.mock("next/navigation", () => ({ useRouter: () => nav, usePathname: () => "/projects/p1/apps/a1/context", useSearchParams: () => new URLSearchParams(search.value) }));
 
 import { ContextPanel } from "./context-panel";
 
@@ -23,6 +24,7 @@ function panel(entries: ContextEntries = base, q = "", tag = "", appId: string |
 }
 
 beforeEach(() => {
+  search.value = "";
   vi.clearAllMocks();
 });
 
@@ -192,5 +194,33 @@ describe("ContextPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Write" }));
 
     expect(screen.getByLabelText("Body")).toHaveValue("# Hi\n\n<img src=x onerror=alert(1)> **ok**");
+  });
+});
+
+describe("ContextPanel paging", () => {
+  const long: ContextEntries = { ...base, items: Array.from({ length: 23 }, (_, i) => item(`e${i + 1}`, `Entry ${i + 1}`, "body", ["ops"])) };
+
+  it("shows ten entries a page", () => {
+    panel(long);
+
+    expect(screen.getByText("Entry 10")).toBeInTheDocument();
+    expect(screen.queryByText("Entry 11")).toBeNull();
+    expect(screen.getByText("1–10 of 23 entries")).toBeInTheDocument();
+  });
+
+  it("opens the page in the URL and clamps one past the end", () => {
+    search.value = "entries_page=99";
+    panel(long);
+
+    expect(screen.getByText("Entry 23")).toBeInTheDocument();
+    expect(screen.getByText("21–23 of 23 entries")).toBeInTheDocument();
+  });
+
+  it("drops the page when a tag filter is picked", () => {
+    search.value = "entries_page=2";
+    panel(long);
+    fireEvent.click(screen.getByRole("button", { name: "ops" }));
+
+    expect(nav.push).toHaveBeenCalledWith("/projects/p1/apps/a1/context?tag=ops");
   });
 });

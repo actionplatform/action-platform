@@ -5,15 +5,18 @@ import { useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
+import { ListFooter } from "@/components/ui/list-footer";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import type { ContextEntry, ContextProposals } from "@/lib/api/context";
 import { relativeTime } from "@/lib/time";
+import { usePaged } from "@/lib/use-paged";
 import { EntryEditor } from "./entry-editor";
 import { Markdown } from "./markdown";
 import { discardProposal } from "./actions";
 
 export function ProposalsPanel({ projectId, appId, proposals }: { projectId: string; appId: string; proposals: ContextProposals }) {
   const router = useRouter();
+  const page = usePaged(proposals.items, "proposals");
   const [reviewing, setReviewing] = useState<ContextEntry | null>(null);
   const [discarding, setDiscarding] = useState<ContextEntry | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +40,7 @@ export function ProposalsPanel({ projectId, appId, proposals }: { projectId: str
 
   return (
     <section aria-label="Proposed entries" className="mb-4 flex flex-col gap-3">
-      {proposals.items.map((e) => (
+      {page.items.map((e) => (
         <Panel key={e.id}>
           <PanelHeader
             title={e.title}
@@ -55,6 +58,7 @@ export function ProposalsPanel({ projectId, appId, proposals }: { projectId: str
           </PanelBody>
         </Panel>
       ))}
+      <ListFooter framed paging={page} shown={page.items.length} noun={["proposal", "proposals"]} pageKey="proposals" />
       {reviewing && (
         <EntryEditor
           key={reviewing.id}
