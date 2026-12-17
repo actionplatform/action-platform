@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Collection
-from dataclasses import asdict
 
 from sqlalchemy import Select, or_, select
+from sqlalchemy.dialects.mysql import insert as mysql_insert
+from sqlalchemy.dialects.postgresql import insert as postgresql_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session as DbSession
 
 from action_platform.core.context import Run
@@ -14,6 +16,19 @@ from app.core.db.models import CiRun
 from app.core.shared.clock import now
 from app.repositories.pagination import paginate
 from app.schemas.common import Page
+
+KEY = ("app_id", "source", "job", "number")
+FIELDS = (
+    "status",
+    "name",
+    "url",
+    "branch",
+    "sha",
+    "trigger",
+    "started_at",
+    "duration_ms",
+    "synced_at",
+)
 
 
 class CiRunStore:
@@ -33,26 +48,43 @@ class CiRunStore:
         return self.db.scalar(query)
 
     def upsert(self, app_id: str, source: str, remote: list[Run], job: str = "") -> int:
-        """Each of `remote` written over the row with its source, job and number, or added."""
-        by_number = {
-            (r.source, r.job, r.number): r
-            for r in self.db.scalars(select(CiRun).where(CiRun.app_id == app_id))
-        }
+        """Each of `remote` written over the row with its source, job and number, or added, in one statement two syncs can run at once."""
+        latest = {item.number: item for item in remote}
+
+        if not latest:
+            return 0
+
         moment = now()
+        values = [
+            {
+                "id": str(uuid.uuid4()),
+                "app_id": app_id,
+                "source": source,
+                "job": job,
+                "number": item.number,
+                **{f: getattr(item, f) for f in FIELDS if f != "synced_at"},
+                "synced_at": moment,
+            }
+            for item in latest.values()
+        ]
+        dialect = self.db.get_bind().dialect.name
 
-        for item in remote:
-            row = by_number.get((source, job, item.number))
+        if dialect == "mysql":
+            mysql = mysql_insert(CiRun).values(values)
+            self.db.execute(
+                mysql.on_duplicate_key_update({f: mysql.inserted[f] for f in FIELDS})
+            )
+        else:
+            insert = postgresql_insert if dialect == "postgresql" else sqlite_insert
+            statement = insert(CiRun).values(values)
+            self.db.execute(
+                statement.on_conflict_do_update(
+                    index_elements=list(KEY),
+                    set_={f: statement.excluded[f] for f in FIELDS},
+                )
+            )
 
-            if row is None:
-                row = CiRun(id=str(uuid.uuid4()), app_id=app_id, source=source, job=job)
-                self.db.add(row)
-
-            for key, value in asdict(item).items():
-                setattr(row, key, value)
-
-            row.synced_at = moment
-
-        self.db.flush()
+        self.db.expire_all()
 
         return len(remote)
 
