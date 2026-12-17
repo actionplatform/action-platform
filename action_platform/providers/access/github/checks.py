@@ -6,6 +6,7 @@ import urllib.parse
 from typing import Any
 
 from action_platform.core.service_access import AccessError, Http, Response
+from action_platform.core.service_access.parallel import each
 from action_platform.providers.access.github.models import (
     BranchProtection,
     OrgSettings,
@@ -32,17 +33,19 @@ class Org:
 
     def branch_protection(self, only: str | None = None) -> BranchProtection:
         return BranchProtection(
-            org=self.org, repos=[self._protection(r) for r in self.repos(only)]
+            org=self.org, repos=each(self._protection, self.repos(only))
         )
 
     def repo_settings(self, only: str | None = None) -> OrgSettings:
-        return OrgSettings(
-            org=self.org,
-            repos=[
-                self._settings(self._ok(f"repos/{self.org}/{r['name']}"))
-                for r in self.repos(only)
-            ],
-        )
+        if only:
+            return OrgSettings(
+                org=self.org, repos=each(self._settings, self.repos(only))
+            )
+
+        return OrgSettings(org=self.org, repos=each(self._read_settings, self.repos()))
+
+    def _read_settings(self, repo: dict[str, Any]) -> RepoSettings:
+        return self._settings(self._ok(f"repos/{self.org}/{repo['name']}"))
 
     def plan_repo_settings(
         self, change: RepoSettingsChange, only: str | None = None

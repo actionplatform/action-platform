@@ -1,8 +1,9 @@
 import unittest
 
 from action_platform.core.service_access import AccessError
+from action_platform.core.service_access.parallel import WORKERS
 from action_platform.providers.access.github.checks import Org
-from action_platform.testing.github import FakeGitHub
+from action_platform.testing.github import FakeGitHub, SlowGitHub
 
 CLASSIC = {
     "url": "https://api.github.com/repos/acme/api/branches/main/protection",
@@ -260,3 +261,42 @@ class ChangeSettings(unittest.TestCase):
         plan = self.org.plan_repo_settings(self.change, "api")
 
         self.assertEqual([r.repo for r in plan.repos], ["api"])
+
+
+REPOS = 16
+
+
+class Concurrency(unittest.TestCase):
+    def setUp(self):
+        self.github = SlowGitHub()
+
+        for n in range(REPOS):
+            self.github.repo(f"r{n:02}")
+
+        self.org = Org(self.github, "acme")
+
+    def test_branch_protection_reads_repositories_at_once_in_order(self):
+        out = self.org.branch_protection()
+
+        self.assertEqual(
+            [r.repo for r in out.repos], [f"r{n:02}" for n in range(REPOS)]
+        )
+        self.assertGreater(self.github.peak, 1)
+        self.assertLessEqual(self.github.peak, WORKERS)
+
+    def test_repo_settings_reads_repositories_at_once_in_order(self):
+        out = self.org.repo_settings()
+
+        self.assertEqual(
+            [r.repo for r in out.repos], [f"r{n:02}" for n in range(REPOS)]
+        )
+        self.assertGreater(self.github.peak, 1)
+        self.assertLessEqual(self.github.peak, WORKERS)
+
+    def test_one_repository_reads_its_record_once(self):
+        self.org.repo_settings("r03")
+
+        self.assertEqual(
+            [c[1] for c in self.github.calls if c[1].endswith("/r03")],
+            ["repos/acme/r03"],
+        )
