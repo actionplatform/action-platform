@@ -14,6 +14,7 @@ import { HeldNotice } from "@/components/ui/held-notice";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import type { HeldResult } from "@/lib/held";
 import type { Held } from "@/lib/types";
+import { usePaged } from "@/lib/use-paged";
 import { addMemberToTeam, changeTeamRole, editTeam, removeMemberFromTeam, removeTeam, setProjectTeam } from "./teams-actions";
 
 export type TeamInfo = { id: string; name: string; description: string; oncall: string; supportName: string; supportUrl: string };
@@ -90,6 +91,7 @@ function MembersPanel({ team, members, paging, candidates, roles, canManage }: {
 }
 
 function ProjectsPanel({ team, projects, candidates, canAssign, canUnassign }: { team: { id: string }; projects: Project[]; candidates: CandidateProject[]; canAssign: boolean; canUnassign: boolean }) {
+  const page = usePaged(projects, "projects");
   const [adding, setAdding] = useState(false);
   const [projectId, setProjectId] = useState(candidates[0]?.id ?? "");
   const [error, setError] = useState<string | null>(null);
@@ -111,7 +113,9 @@ function ProjectsPanel({ team, projects, candidates, canAssign, canUnassign }: {
       {held && <HeldNotice held={held} />}
       <DataTable
         title="Projects"
-        rows={projects}
+        rows={page.items}
+        paging={page}
+        pageKey="projects"
         rowKey={(p) => p.id}
         noun={["project", "projects"]}
         action={canAssign ? <Button size="sm" variant="outline" disabled={candidates.length === 0} onClick={() => { setProjectId(candidates[0]?.id ?? ""); setAdding(true); }}><Plus className="size-3.5" strokeWidth={2} /> Assign project</Button> : undefined}
