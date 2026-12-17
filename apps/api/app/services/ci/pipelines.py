@@ -180,13 +180,28 @@ class Pipelines:
         self.ci = ci
         self.context = context
 
-    def runner(self, organization_id: str, app: App) -> CIRunner:
+    def release(self) -> None:
+        self.ci.db.commit()
+
+    def targets_of(self, app: App) -> list[TargetSpec]:
+        """The app's deploy targets, read with the request's connection back in the pool, since the store opens a session of its own."""
+        self.release()
+
         try:
-            runner = self.ci.runner_for(organization_id, app, self.context.repo_of(app))
+            return list(self.context.config_of(app).targets)
+        except ActionPlatformError:
+            return []
+
+    def runner(self, organization_id: str, app: App) -> CIRunner:
+        self.release()
+        repo = self.context.repo_of(app)
+
+        try:
+            runner = self.ci.runner_for(organization_id, app, repo)
         except ActionPlatformError as e:
             raise Upstream(str(e)) from e
 
-        self.ci.db.commit()
+        self.release()
 
         return runner
 
@@ -206,10 +221,7 @@ class Pipelines:
                 name=app.ci_job or "", kind="ci", label="CI"
             )
 
-        try:
-            targets = self.context.config_of(app).targets
-        except ActionPlatformError:
-            targets = []
+        targets = self.targets_of(app)
 
         for spec in targets:
             name = spec.job or spec.workflow
@@ -228,13 +240,12 @@ class Pipelines:
         return list(found.values())
 
     def spec_of(self, app: App, job: str) -> TargetSpec | None:
-        try:
-            targets = self.context.config_of(app).targets
-        except ActionPlatformError:
-            return None
-
         return next(
-            (t for t in targets if job in (t.job, t.workflow) and t.version_parameter),
+            (
+                t
+                for t in self.targets_of(app)
+                if job in (t.job, t.workflow) and t.version_parameter
+            ),
             None,
         )
 
@@ -334,10 +345,7 @@ class Pipelines:
         version = version.lstrip("v")
         links = set(urls or [])
 
-        try:
-            targets = self.context.config_of(app).targets
-        except ActionPlatformError:
-            targets = []
+        targets = self.targets_of(app)
 
         specs = [
             s

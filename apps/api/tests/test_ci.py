@@ -529,6 +529,32 @@ class PoolReleaseTest(unittest.TestCase):
 
         self.assertEqual(held, [False])
 
+    def test_the_request_connection_is_back_in_the_pool_before_the_config_store_opens_its_own(
+        self,
+    ):
+        from sqlalchemy import create_engine, literal, select
+        from sqlalchemy.orm import Session
+
+        from app.services.ci.pipelines import Pipelines
+
+        db = Session(create_engine("sqlite://"))
+        held = []
+        ci = mock.Mock(db=db)
+        ci.kind_of.side_effect = (
+            lambda org, app: db.execute(select(literal(1))) and "jenkins"
+        )
+        ci.runner_for.return_value.runs.return_value = []
+        context = mock.Mock()
+        context.config_of.side_effect = lambda app: held.append(
+            db.in_transaction()
+        ) or mock.Mock(targets=[])
+        context.repo_of.side_effect = lambda app: held.append(db.in_transaction()) or ""
+
+        Pipelines(ci, context).runs("o1", mock.Mock(ci_job="build"))
+
+        self.assertTrue(held)
+        self.assertNotIn(True, held)
+
 
 class JobNamesTest(unittest.TestCase):
     def pipelines(self, kind="jenkins", ci_job=""):
