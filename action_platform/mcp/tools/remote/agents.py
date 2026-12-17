@@ -152,8 +152,8 @@ def register(mcp: Any, remote: Remote) -> None:
 
         return remote.agent_settings(project_id, org)
 
-    @tool(mcp, operation("agent_sessions", "set_visibility"), annotations=REACHES_OUT)
-    def agent_sessions_set_visibility(
+    @tool(mcp, operation("agent_sessions", "limit"), annotations=REACHES_OUT)
+    def agent_sessions_limit(
         app: AppId,
         visibility: Annotated[
             Literal["project", "maintainers", "owner"],

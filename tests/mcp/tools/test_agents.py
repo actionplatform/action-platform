@@ -75,7 +75,7 @@ class FakeRemote:
         return {"visibility": "project"}
 
     def set_agent_settings(self, project, body, organization):
-        self.calls.append(("set_visibility", project, body))
+        self.calls.append(("limit", project, body))
 
         return body
 
@@ -123,21 +123,19 @@ class AgentSessionsToolsTest(unittest.TestCase):
                 "agent_sessions_events",
                 "agent_sessions_record",
                 "agent_sessions_visibility",
-                "agent_sessions_set_visibility",
+                "agent_sessions_limit",
             },
         )
 
     def test_visibility_is_read_and_set_on_the_apps_project(self):
         read = self.call("agent_sessions_visibility", app="r1")
-        changed = self.call(
-            "agent_sessions_set_visibility", app="r1", visibility="owner"
-        )
+        changed = self.call("agent_sessions_limit", app="r1", visibility="owner")
 
         self.assertEqual(read, {"visibility": "project"})
         self.assertEqual(changed, {"visibility": "owner"})
         self.assertEqual(
             self.remote.calls,
-            [("visibility", "p1"), ("set_visibility", "p1", {"visibility": "owner"})],
+            [("visibility", "p1"), ("limit", "p1", {"visibility": "owner"})],
         )
 
     def test_create_sends_only_what_is_given(self):

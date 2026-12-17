@@ -1889,6 +1889,8 @@ CONCERNS = {
         "agent_sessions_close",
         "agent_sessions_events",
         "agent_sessions_record",
+        "agent_sessions_visibility",
+        "agent_sessions_limit",
     },
     "events": {"events_poll"},
     "live": {"live_status"},

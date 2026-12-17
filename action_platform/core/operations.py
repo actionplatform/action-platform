@@ -240,7 +240,7 @@ SPEC: dict[str, dict[str, str]] = {
         "events": READS,
         "record": WRITES,
         "visibility": READS,
-        "set_visibility": WRITES,
+        "limit": WRITES,
     },
     "events": {
         "follow": READS,
