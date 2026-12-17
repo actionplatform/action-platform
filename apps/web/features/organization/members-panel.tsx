@@ -132,11 +132,24 @@ function EmailStatus({ invitation }: { invitation: Pending }) {
 
 function InvitationActions({ invitation, origin, canManage, onError }: { invitation: Pending; origin: string; canManage: boolean; onError: (e: string | null) => void }) {
   const [pending, start] = useTransition();
+  const [revoking, setRevoking] = useState(false);
+  const who = invitation.email ?? `@${invitation.login}`;
+
   return (
     <span className="inline-flex items-center gap-1">
       <CopyLink url={inviteUrl(origin, invitation.id)} />
       {canManage && invitation.emailState !== "off" && <button type="button" title="Send the invitation email again" aria-label={`Resend the invitation to ${invitation.email}`} disabled={pending} onClick={() => start(async () => { onError(null); const r = await resendInvitation(invitation.id); if (!r.ok) onError(r.error); })} className={buttonVariants({ variant: "ghost", size: "icon" })}><RefreshCw className="size-4" strokeWidth={1.75} /></button>}
-      {canManage && <button type="button" title="Revoke invitation" aria-label={`Revoke invitation for ${invitation.email ?? `@${invitation.login}`}`} disabled={pending} onClick={() => start(async () => { onError(null); const r = await revokeInvitation(invitation.id); if (!r.ok) onError(r.error); })} className={buttonVariants({ variant: "ghost", size: "icon" })}><Trash2 className="size-4" strokeWidth={1.75} /></button>}
+      {canManage && <button type="button" title="Revoke invitation" aria-label={`Revoke invitation for ${who}`} disabled={pending} onClick={() => setRevoking(true)} className={buttonVariants({ variant: "ghost", size: "icon" })}><Trash2 className="size-4" strokeWidth={1.75} /></button>}
+      <ConfirmDialog
+        open={revoking}
+        onClose={() => setRevoking(false)}
+        title={`Revoke the invitation for ${who}?`}
+        description="The invite link stops working. You can invite them again."
+        confirmLabel="Revoke invitation"
+        danger
+        pending={pending}
+        onConfirm={() => { setRevoking(false); start(async () => { onError(null); const r = await revokeInvitation(invitation.id); if (!r.ok) onError(r.error); }); }}
+      />
     </span>
   );
 }
