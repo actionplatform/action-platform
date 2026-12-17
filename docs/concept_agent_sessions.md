@@ -40,9 +40,24 @@ A session keeps a timeline. The git-flow calls that name it with `session_id` jo
 | `issue_created` | `branches_issue`, `action-platform issue`, `POST …/issues` |
 | `ci_run`, `test_result`, `note` | recorded by the client: `agent_sessions_record`, `POST …/agent-sessions/{id}/events` |
 
-A call naming a session of another app answers `404`, a closed session `409`, someone else's session without the maintainer role `403`; the call does not run. A dry run records nothing. The CLI takes `--session` or `AP_SESSION_ID`.
+A call that names no session joins the caller's own newest open session on that app, when there is one: the CLI, the MCP tools and the API need no `session_id`. Pass an empty `session_id` to opt a call out. When the lookup or the recording fails, the call still succeeds. A call naming a session of another app answers `404`, a closed session `409`, someone else's session without the maintainer role `403`; the call does not run. A dry run records nothing. The CLI takes `--session` or `AP_SESSION_ID`.
 
 The app's activity feed (`GET …/activity`) carries the sessions (`kind: session`, opened and closed) and their events (`kind: session_event`); `?kind=session` keeps only those.
+
+## Opening and closing on their own
+
+The hook commands open a session when a coding agent starts and close it when the run ends, so the flow calls above attach to it without anyone passing an id. Nothing runs until you add the hooks to the agent's settings; every command exits 0 and stays silent when the platform is unreachable, you are logged out, or the repository is not an app.
+
+```json
+{
+  "hooks": {
+    "SessionStart": [{"hooks": [{"type": "command", "command": "action-platform agent-sessions hook start"}]}],
+    "SessionEnd": [{"hooks": [{"type": "command", "command": "action-platform agent-sessions hook stop"}]}]
+  }
+}
+```
+
+Put it in `.claude/settings.json` (shared) or `.claude/settings.local.json` (yours). `hook start` reads the hook's JSON on stdin, opens a session with provider `claude-code`, the checked-out branch, the issue number taken from a `<kind>/<issue>` branch and the model, and a title made from the issue and the branch; a second start for the same run opens nothing. `hook stop [--status done|cancelled|failed]` closes it as `done`. Use `SessionEnd` to close: `Stop` fires after every reply and would close the session after the first answer.
 
 ## Closing
 
@@ -58,5 +73,5 @@ Close a session with its final status and, optionally, a short Markdown `summary
 |---|---|
 | API | `GET\|POST /api/v1/projects/{id}/apps/{id}/agent-sessions`, `GET\|PATCH …/agent-sessions/{id}`, `POST …/agent-sessions/{id}/close`, `GET\|POST …/agent-sessions/{id}/events` ([API](use_api.md)) |
 | Event stream | `GET /api/v1/events/stream` with `Last-Event-ID` ([API](use_api.md)) |
-| CLI | `action-platform agent-sessions list\|get\|create\|update\|close\|events\|record` ([CLI](use_cli.md)) |
+| CLI | `action-platform agent-sessions list\|get\|create\|update\|close\|events\|record\|hook start\|hook stop` ([CLI](use_cli.md)) |
 | MCP | `agent_sessions_list`, `agent_sessions_get`, `agent_sessions_create`, `agent_sessions_update`, `agent_sessions_close`, `agent_sessions_events`, `agent_sessions_record` ([MCP](use_mcp.md)) |

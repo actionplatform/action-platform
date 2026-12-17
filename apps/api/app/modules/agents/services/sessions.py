@@ -59,6 +59,12 @@ class SessionsService:
 
         return row
 
+    def current(self, app_id: str, actor_id: str) -> str | None:
+        """The id of the person's newest open session on the app, if any."""
+        found = self.store.find(app_id, OPEN, actor_id, 1)
+
+        return found[0].id if found else None
+
     def create(
         self,
         target: Target,

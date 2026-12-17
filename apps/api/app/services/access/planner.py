@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from dataclasses import dataclass, replace
 from typing import Any
@@ -55,6 +56,8 @@ MANIFEST_PATH = re.compile(r"^apps/[^/]+/manifest$")
 CLOUD_PATH = re.compile(r"^apps/[^/]+/cloud$")
 REWRITE_PATH = re.compile(r"^apps/[^/]+/(services|install)$")
 HELD_SETTINGS = "the approval policy holds changes to this app's deploy targets and branch protection, and {what}: change them through Deploy targets or Branch protection, which open the request"
+
+log = logging.getLogger(__name__)
 
 
 def held_tables(config: dict) -> dict:
@@ -829,14 +832,17 @@ class Planner:
         except ValueError:
             found = None
 
-        with self.state.db.session() as db:
-            record(
-                db,
-                attached,
-                found if isinstance(found, dict) else None,
-                status,
-                detail,
-            )
+        try:
+            with self.state.db.session() as db:
+                record(
+                    db,
+                    attached,
+                    found if isinstance(found, dict) else None,
+                    status,
+                    detail,
+                )
+        except Exception:
+            log.warning("agent session event not recorded", exc_info=True)
 
     def import_later(self, plan: Plan, caller: Caller, path: str, method: str) -> None:
         if plan.target.app is None or plan.target.organization is None:

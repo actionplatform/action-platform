@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -13,6 +14,8 @@ from app.modules.agents import CLOSED, SessionsService
 from app.services.access.caller import Caller
 from app.services.access.job_dispatcher import dry_run
 from app.services.access.target import Target
+
+log = logging.getLogger(__name__)
 
 FIELD = "session_id"
 MANAGE = "project.manage"
@@ -38,6 +41,16 @@ class Attached:
     body: dict[str, Any] = field(default_factory=dict)
 
 
+def _own_open_session(db: DbSession, app_id: str, user_id: str) -> str | None:
+    """The id of the caller's newest open session on the app; None when there is none or the lookup fails, so the call itself never does."""
+    try:
+        return SessionsService(db).current(app_id, user_id)
+    except Exception:
+        log.warning("agent session lookup failed", exc_info=True)
+
+        return None
+
+
 def kind_of(method: str, path: str) -> str | None:
     if method != "POST":
         return None
@@ -53,18 +66,29 @@ def attach(
     path: str,
     parsed: dict | None,
 ) -> Attached | None:
-    """The session `parsed` names, taken out of the body; None when it names none or the call is not a git-flow action. 404 for a session of another app, 409 for a closed one, 403 for someone else's session without the maintainer role."""
-    if parsed is None or FIELD not in parsed:
+    """The session `parsed` names, taken out of the body, or the caller's newest open session on the app when it names none; None when there is none or the call is not a git-flow action. An empty `session_id` opts out. 404 for a session of another app, 409 for a closed one, 403 for someone else's session without the maintainer role."""
+    if parsed is None:
         return None
 
-    wanted = parsed.pop(FIELD)
+    named = FIELD in parsed
+    wanted = parsed.pop(FIELD, None)
     kind = kind_of(method, path)
 
-    if not wanted or kind is None or target.app is None:
+    if kind is None or target.app is None or (named and not wanted):
         return None
 
     if kind == "pull_request_merged" and dry_run(parsed):
         return None
+
+    if not named:
+        found = _own_open_session(db, target.app.id, caller.user.id)
+
+        if found is None:
+            return None
+
+        kept = {k: parsed[k] for k in KEPT if k in parsed}
+
+        return Attached(found, target.app.id, kind, caller.user.id, kept)
 
     row = SessionsService(db).attachable(target.app.id, str(wanted))
 
