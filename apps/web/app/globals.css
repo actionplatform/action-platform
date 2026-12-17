@@ -125,3 +125,16 @@ input, select, textarea {
 .select-in {
   animation: select-in 120ms ease-out;
 }
+
+@keyframes event-in {
+  from { opacity: 0; translate: 0 4px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+.event-in {
+  animation: event-in 180ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .event-in { animation: none; }
+}
