@@ -118,3 +118,22 @@ def test_a_failed_deploy_rolls_back_and_fails(monkeypatch):
 def test_a_health_check_needs_a_status():
     with pytest.raises(deploy.DeployError):
         deploy.parse_checks(["https://api.test"])
+
+
+def test_a_deploy_that_raises_still_rolls_back(monkeypatch):
+    fake = FakeDokploy(current(), ["done"])
+    ship = fake.ship
+
+    def broken(update, timeout):
+        if not fake.updates:
+            fake.updates.append(update)
+            raise deploy.DeployError("timed out")
+
+        return ship(update, timeout)
+
+    fake.ship = broken
+
+    code = run(monkeypatch, fake, {"https://api.test/v1": 401, "https://web.test": 200})
+
+    assert code == 1
+    assert fake.updates[1]["branch"] == "api/v1.0.0"

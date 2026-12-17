@@ -233,8 +233,12 @@ def run(args: argparse.Namespace) -> int:
     ref = tag if args.component == "api" else None
     env = pin(current.get("env") or "", args.component, args.version)
     print(f"deploying {tag} on {args.host}")
-    deployment = dokploy.ship(update_of(current, env, ref), args.timeout)
     problems = []
+
+    try:
+        deployment = dokploy.ship(update_of(current, env, ref), args.timeout)
+    except DeployError as e:
+        deployment = {"status": "error", "errorMessage": str(e)}
 
     if deployment.get("status") != "done":
         problems.append(
