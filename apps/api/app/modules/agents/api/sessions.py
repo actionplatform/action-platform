@@ -24,7 +24,7 @@ from app.modules.agents.schemas import (
     Sessions,
     SessionView,
 )
-from app.modules.agents.services import SessionsService, Target
+from app.modules.agents.services import Lens, SessionsService, Target
 from app.modules.context import Owner
 from app.services.access.caller import Caller
 
@@ -54,6 +54,12 @@ def _may_change(caller: Caller, project, actor_id: str | None) -> tuple[bool, st
     return False, "only the person who opened the session, or a maintainer, changes it"
 
 
+def _lens(caller: Caller, project, service: SessionsService) -> Lens:
+    maintainer = can(caller.project_role(project), MANAGE)
+
+    return service.lens(project.id, caller.user.id, maintainer)
+
+
 @router.get(BASE)
 def list_agent_sessions(
     project_id: str,
@@ -66,11 +72,13 @@ def list_agent_sessions(
     actor: str | None = Query(default=None, max_length=36),
     limit: int = 50,
 ) -> Sessions:
-    """The app's agent sessions, newest first: `status` is one status, `open` or `closed`; `actor` a person's id, or `me`."""
+    """The app's agent sessions the caller may see under the project's visibility setting, newest first: `status` is one status, `open` or `closed`; `actor` a person's id, or `me`."""
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
     actor_id = caller.user.id if actor == "me" else actor
-    rows = service.find(app.id, status, actor_id, limit)
+    rows = service.find(
+        app.id, status, actor_id, limit, _lens(caller, project, service)
+    )
 
     return Sessions(
         items=[SessionView(**SessionsService.view(r)) for r in rows],
@@ -114,7 +122,9 @@ def get_agent_session(
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
 
-    return SessionView(**SessionsService.view(service.get(app.id, session_id)))
+    row = service.get(app.id, session_id, _lens(caller, project, service))
+
+    return SessionView(**SessionsService.view(row))
 
 
 @router.patch(BASE + "/{session_id}")
@@ -183,7 +193,7 @@ def list_agent_session_events(
     """The session's timeline, oldest first: branches, commits, pushes, pull requests, CI runs, test results and notes."""
     project = project_of(writes, caller, org, project_id)
     app = app_of(writes, caller, project, app_id)
-    row = service.get(app.id, session_id)
+    row = service.get(app.id, session_id, _lens(caller, project, service))
 
     return Events(
         items=[

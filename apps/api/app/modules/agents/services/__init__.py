@@ -10,6 +10,8 @@ from app.modules.agents.services.sessions import (
     SessionsService,
     Target,
 )
+from app.modules.agents.services.settings import AgentSettingsService
+from app.modules.agents.services.visibility import Lens
 
 __all__ = [
     "CLOSED",
@@ -18,6 +20,8 @@ __all__ = [
     "OPEN",
     "RECORDED",
     "STATUSES",
+    "AgentSettingsService",
+    "Lens",
     "SessionsService",
     "Target",
 ]

@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
 
 from app.schemas.common import UtcDateTime
 
@@ -43,6 +43,15 @@ Summary = Annotated[
 ]
 Open = Literal["running", "waiting"]
 Closed = Literal["done", "cancelled", "failed"]
+Visibility = Literal["project", "maintainers", "owner"]
+
+
+class AgentSettings(BaseModel):
+    """Who sees the project's agent sessions: `project` everyone who sees the project, `maintainers` only `project.manage`, `owner` the person who opened each session and the maintainers."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    visibility: Visibility = "project"
 
 
 class SessionRequest(BaseModel):
@@ -131,14 +140,16 @@ class Sessions(BaseModel):
 
 
 __all__ = [
+    "AgentSettings",
+    "Closed",
     "EventRequest",
     "EventView",
     "Events",
-    "Closed",
     "Open",
     "SessionChange",
     "SessionClose",
     "SessionRequest",
     "SessionView",
     "Sessions",
+    "Visibility",
 ]

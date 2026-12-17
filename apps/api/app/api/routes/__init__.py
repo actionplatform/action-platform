@@ -67,7 +67,10 @@ from app.api.routes.projects import (
     runtime as project_runtime,
     scopes as project_scopes,
 )
-from app.modules.agents.api import sessions_routes as agent_sessions_routes
+from app.modules.agents.api import (
+    sessions_routes as agent_sessions_routes,
+    settings_routes as agent_settings_routes,
+)
 from app.modules.context.api import entries_routes as context_routes
 from app.modules.events.api import stream_routes as event_stream_routes
 from app.modules.governance.api import approvals_routes, freezes_routes
@@ -123,6 +126,7 @@ routers = [
     project_branches,
     context_routes,
     agent_sessions_routes,
+    agent_settings_routes,
     event_stream_routes,
     live_routes,
     live_settings_routes,
