@@ -72,7 +72,7 @@ function NewTeamDialog({ open, onClose }: { open: boolean; onClose: () => void }
       onClose={() => !pending && onClose()}
       title="New team"
       description="Add members and assign projects from the team page."
-      footer={<><Button variant="ghost" onClick={onClose} disabled={pending}>Cancel</Button><Button disabled={pending || !name.trim()} onClick={() => start(async () => { setError(null); const r = await newTeam(name, description); if (r.ok) { onClose(); setName(""); setDescription(""); router.push(`/teams/${r.data.id}`); } else setError(r.error); })}>{pending ? "Creating…" : "Create team"}</Button></>}
+      footer={<><Button variant="ghost" onClick={onClose} disabled={pending}>Cancel</Button><Button disabled={pending || !name.trim()} onClick={() => start(async () => { setError(null); const r = await newTeam(name, description); if (r.ok) { onClose(); setName(""); setDescription(""); router.push(`/organization/teams/${r.data.id}`); } else setError(r.error); })}>{pending ? "Creating…" : "Create team"}</Button></>}
     >
       <div className="space-y-3">
         <Field label="Name"><Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Platform" autoFocus /></Field>

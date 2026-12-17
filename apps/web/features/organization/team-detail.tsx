@@ -188,7 +188,7 @@ function SettingsPanel({ team }: { team: TeamInfo }) {
         confirmLabel="Delete team"
         danger
         pending={pending}
-        onConfirm={() => start(async () => { const r = await removeTeam(team.id); if (r.ok) router.push("/teams"); else { setConfirm(false); setError(r.error); } })}
+        onConfirm={() => start(async () => { const r = await removeTeam(team.id); if (r.ok) router.push("/organization/teams"); else { setConfirm(false); setError(r.error); } })}
       />
     </Panel>
   );
