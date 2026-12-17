@@ -27,7 +27,7 @@ The platform does not run the agents. They keep running on the developer's machi
 
 ## Visibility
 
-Each project sets who sees its sessions, in Settings, with `action-platform agent-sessions visibility --set` or `agent_sessions_set_visibility`: `project` (the default) shows them to everyone who sees the project, `maintainers` to `project.manage` only, `owner` to the person who opened each session plus maintainers. The list leaves out what the caller may not see; a hidden session and its timeline answer `404`. The app's activity feed follows the same setting.
+Each project sets who sees its sessions, in Settings, with `action-platform agent-sessions visibility --set` or `agent_sessions_limit`: `project` (the default) shows them to everyone who sees the project, `maintainers` to `project.manage` only, `owner` to the person who opened each session plus maintainers. The list leaves out what the caller may not see; a hidden session and its timeline answer `404`. The app's activity feed follows the same setting.
 
 The session's actor is the person of the token that opened it. A token limited to one app sees and opens sessions on that app only.
 
