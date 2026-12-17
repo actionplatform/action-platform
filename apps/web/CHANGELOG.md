@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.97.0 — 2026-12-17
+
+### Features
+- **web:** pin save and confirm bars to the bottom on every page (#2339) (#2341)
+- **web:** context-aware mobile bottom nav (#2340)
+
 ## v0.96.0 — 2026-12-17
 
 ### Bug Fixes
