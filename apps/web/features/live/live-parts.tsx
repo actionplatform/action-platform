@@ -75,8 +75,8 @@ export function NothingShared({ canManage }: { canManage: boolean }) {
     <EmptyState
       icon={Activity}
       title="Nothing is shared yet"
-      text="Ask a project manager to turn on Live for a project."
-      action={canManage ? <Link href="/live/visibility" className={cn(buttonVariants({ variant: "outline" }))}>Open Visibility</Link> : undefined}
+      text={canManage ? "Turn on Live in a project's Settings." : "Ask a project manager to turn on Live for a project."}
+      action={canManage ? <Link href="/projects" className={cn(buttonVariants({ variant: "outline" }))}>Open Projects</Link> : undefined}
     />
   );
 }
