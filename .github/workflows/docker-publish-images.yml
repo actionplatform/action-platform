@@ -17,19 +17,6 @@ on:
         required: false
         type: string
         default: ""
-  workflow_call:
-    inputs:
-      version:
-        required: true
-        type: string
-      registry:
-        required: false
-        type: string
-        default: docker
-      component:
-        required: false
-        type: string
-        default: ""
 
 permissions:
   contents: read
