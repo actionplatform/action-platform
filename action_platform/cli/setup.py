@@ -6,7 +6,7 @@ import click
 import typer
 from typer.core import TyperGroup
 
-from action_platform.cli import alias
+from action_platform.cli import alias, session_hooks
 from action_platform.cli.commands import (
     access as access_cmd,
     admin as admin_cmd,
@@ -142,6 +142,7 @@ app = typer.Typer(
 
 @app.callback()
 def main(
+    ctx: typer.Context,
     profile: str = typer.Option(
         "",
         "--profile",
@@ -152,6 +153,9 @@ def main(
     if profile:
         os.environ["AP_PROFILE"] = profile
         home.profile()
+
+    if ctx.invoked_subcommand not in {"agent-sessions", "mcp", "logout"}:
+        session_hooks.auto()
 
 
 SESSION = "Session"

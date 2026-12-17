@@ -12,6 +12,7 @@ from typing import Any
 
 import typer
 
+from action_platform.cli import session_hooks
 from action_platform.cli.commands.agents import _target
 
 app = typer.Typer(
@@ -68,9 +69,24 @@ def title_of(branch: str | None, issue: str | None) -> str:
 def _start(payload: dict[str, Any], app_: str | None) -> None:
     state = _state_file(payload)
 
-    if state is None or state.exists():
+    if state is None:
         return
 
+    STATE.mkdir(parents=True, exist_ok=True)
+
+    try:
+        state.touch(exist_ok=False)
+    except FileExistsError:
+        return
+
+    try:
+        _open(payload, app_, state)
+    except Exception:
+        state.unlink(missing_ok=True)
+        raise
+
+
+def _open(payload: dict[str, Any], app_: str | None, state: Path) -> None:
     cwd = Path(str(payload.get("cwd") or Path.cwd()))
     branch = _branch(cwd)
     match = ISSUE_IN_BRANCH.match(branch or "")
@@ -91,7 +107,6 @@ def _start(payload: dict[str, Any], app_: str | None) -> None:
         if isinstance(v, str) and v
     }
     made = remote.create_agent_session(project_id, app_id, body, org)
-    STATE.mkdir(parents=True, exist_ok=True)
     state.write_text(
         json.dumps({"session": made.id, "app": app_, "cwd": str(cwd)}),
         encoding="utf-8",
@@ -104,7 +119,12 @@ def _stop(payload: dict[str, Any], status: str) -> None:
     if state is None or not state.exists():
         return
 
-    kept = json.loads(state.read_text(encoding="utf-8"))
+    kept = json.loads(state.read_text(encoding="utf-8") or "{}")
+
+    if not kept.get("session"):
+        state.unlink()
+
+        return
 
     with contextlib.chdir(kept.get("cwd") or Path.cwd()):
         remote, project_id, app_id, org = _target(kept.get("app"))
@@ -133,3 +153,31 @@ def stop(
     """Close the session `start` opened for this agent run; reads the hook's JSON on stdin."""
     with contextlib.suppress(Exception):
         _stop(_payload(), status)
+
+
+@app.command("install")
+def install() -> None:
+    """Add the start and stop hooks to Claude Code's user settings and undo an earlier opt-out."""
+    session_hooks.opt_in()
+    changed = session_hooks.install()
+    where = session_hooks.settings_path()
+    typer.echo(f"{'added' if changed else 'already in'}: {where}")
+
+
+@app.command("uninstall")
+def uninstall() -> None:
+    """Remove only our hooks from Claude Code's user settings and stop adding them on upgrade."""
+    session_hooks.opt_out()
+    changed = session_hooks.uninstall()
+    where = session_hooks.settings_path()
+    typer.echo(f"{'removed from' if changed else 'not in'}: {where}")
+
+
+@app.command("status")
+def status() -> None:
+    """Whether the hooks are in Claude Code's user settings, come with the plugin, or are opted out."""
+    found = session_hooks.status()
+    typer.echo(f"settings: {found.settings}")
+    typer.echo(f"installed: {'yes' if found.installed else 'no'}")
+    typer.echo(f"plugin: {'yes' if found.plugin else 'no'}")
+    typer.echo(f"opted out: {'yes' if found.opted_out or found.env_opt_out else 'no'}")
