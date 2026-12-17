@@ -31,7 +31,7 @@ export function TaskList({ page, routines, selected, now, seen, onSelect }: Prop
               <span className="flex min-w-0 items-start gap-2.5">
                 <span aria-hidden className={cn("mt-[7px] size-2 shrink-0 rounded-full", TASK_DOT[t.status] ?? "bg-muted-foreground")} />
                 <span className="min-w-0">
-                  <span className="block text-sm font-medium">{t.title}</span>
+                  <span className="block wrap-anywhere text-sm font-medium">{t.title}</span>
                   <span className="block truncate text-xs text-muted-foreground">{sourceLine(t, routines)}</span>
                 </span>
               </span>

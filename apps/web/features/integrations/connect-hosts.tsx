@@ -77,7 +77,7 @@ export function ConnectHosts({ configured, connected, origin, orgId, returnTo, g
   };
 
   return (
-    <div className="space-y-4">
+    <div className="@container space-y-4">
       {error && (
         <div role="alert" className="flex flex-col gap-3 rounded-[8px] border border-status-bad/30 bg-status-bad/10 px-4 py-3 sm:flex-row sm:items-center">
           <AlertCircle className="size-5 shrink-0 text-status-bad" strokeWidth={1.75} aria-hidden="true" />
@@ -89,7 +89,7 @@ export function ConnectHosts({ configured, connected, origin, orgId, returnTo, g
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 @2xl:grid-cols-2 @5xl:grid-cols-3">
         {(Object.keys(META) as Provider[]).map((p) => {
           const m = META[p];
           const ready = (configured[p] || done[p]) && !removed[p];
