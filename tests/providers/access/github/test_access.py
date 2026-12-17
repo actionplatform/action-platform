@@ -1,3 +1,4 @@
+import time
 import unittest
 
 from action_platform.core.service_access import (
@@ -347,3 +348,42 @@ class TokenChecks(World):
         self.github.scopes = None
 
         self.assertTrue(self.provider.read())
+
+
+DELAY = 0.05
+SIZE = 10
+
+
+class SlowGitHub(FakeGitHub):
+    def send(self, method, path, body=None, query=None, form=None):
+        time.sleep(DELAY)
+
+        return super().send(method, path, body, query, form)
+
+
+def acme(github: FakeGitHub) -> FakeGitHub:
+    github.members = {"ana": "admin", "ben": "member"}
+    github.teams = {
+        f"t{n}": {"members": {"ana": "maintainer"}, "repos": {f"r{n}": "push"}}
+        for n in range(SIZE)
+    }
+
+    for n in range(SIZE):
+        github.repo(f"r{n}")
+        github.repos[f"r{n}"] = {"ben": "push"}
+
+    return github
+
+
+class ConcurrentRead(unittest.TestCase):
+    def test_teams_and_repositories_are_read_at_once_with_the_same_grants(self):
+        slow = acme(SlowGitHub())
+        started = time.monotonic()
+        grants = GitHubProvider("acme", "t", http=slow).read()
+        took = time.monotonic() - started
+        serial = (3 + 2) * SIZE * DELAY
+
+        self.assertEqual(
+            grants, GitHubProvider("acme", "t", http=acme(FakeGitHub())).read()
+        )
+        self.assertLess(took, serial / 2)
