@@ -3,9 +3,11 @@
 import { Download, Package } from "lucide-react";
 import { useEffect, useState } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ListFooter } from "@/components/ui/list-footer";
 import { Panel, PanelHeader } from "@/components/ui/panel";
 import { call } from "@/lib/call";
 import { type CiArtifact, artifactHref, bytes } from "@/lib/ci-kinds";
+import { usePaged } from "@/lib/use-paged";
 import { readCiArtifacts } from "./actions";
 
 type Props = { projectId: string; appId: string; job: string; number: number };
@@ -13,6 +15,7 @@ type Props = { projectId: string; appId: string; job: string; number: number };
 export function ArtifactsPanel({ projectId, appId, job, number }: Props) {
   const [items, setItems] = useState<CiArtifact[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const page = usePaged(items ?? [], "artifacts");
 
   useEffect(() => {
     let cancelled = false;
@@ -32,7 +35,7 @@ export function ArtifactsPanel({ projectId, appId, job, number }: Props) {
     <Panel>
       <PanelHeader title="Artifacts" description="Downloaded through the platform." />
       <ul className="divide-y divide-border-subtle">
-        {items.map((a) => (
+        {page.items.map((a) => (
           <li key={a.path} className="flex min-w-0 items-center gap-3 px-4 py-2 text-[13px]">
             <span className="min-w-0 flex-1 truncate font-mono" title={a.path}>{a.path}</span>
             <span className="shrink-0 text-xs text-secondary">{bytes(a.size)}</span>
@@ -40,6 +43,7 @@ export function ArtifactsPanel({ projectId, appId, job, number }: Props) {
           </li>
         ))}
       </ul>
+      <ListFooter paging={page} shown={page.items.length} noun={["artifact", "artifacts"]} pageKey="artifacts" />
     </Panel>
   );
 }

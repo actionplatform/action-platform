@@ -3,9 +3,11 @@
 import { Hourglass, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useState } from "react";
+import { ListFooter } from "@/components/ui/list-footer";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { type PipelineRunDetail, logDownloadHref, runHref } from "@/lib/ci-kinds";
 import { formatDurationMs, relativeTime } from "@/lib/time";
+import { usePaged } from "@/lib/use-paged";
 import { useStatusPoll } from "@/lib/use-poll";
 import { cn } from "@/lib/utils";
 import { ciRunStatus } from "./actions";
@@ -127,6 +129,9 @@ export function RunView({ projectId, appId, base, repositoryUrl, detail, tab: in
 
 function Details({ detail, repositoryUrl }: { detail: PipelineRunDetail; repositoryUrl: string | null }) {
   const params = Object.entries(detail.parameters);
+  const changesKey = `changes_${detail.run.job}_${detail.run.number}`;
+  const changes = usePaged(detail.changes, changesKey);
+
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Panel>
@@ -147,7 +152,7 @@ function Details({ detail, repositoryUrl }: { detail: PipelineRunDetail; reposit
           <PanelBody className="text-[13px] text-secondary">No new commits in this run.</PanelBody>
         ) : (
           <ul className="divide-y divide-border-subtle">
-            {detail.changes.map((c) => (
+            {changes.items.map((c) => (
               <li key={c.sha} className="flex min-w-0 items-baseline gap-3 px-4 py-2 text-[13px]">
                 {repositoryUrl ? <a href={`${repositoryUrl}/commit/${c.sha}`} target="_blank" rel="noopener noreferrer" className="shrink-0 font-mono hover:underline underline-offset-4">{c.sha.slice(0, 7)}</a> : <span className="shrink-0 font-mono">{c.sha.slice(0, 7)}</span>}
                 <span className="min-w-0 flex-1 truncate" title={c.message}>{c.message}</span>
@@ -156,6 +161,7 @@ function Details({ detail, repositoryUrl }: { detail: PipelineRunDetail; reposit
             ))}
           </ul>
         )}
+        <ListFooter paging={changes} shown={changes.items.length} noun={["commit", "commits"]} pageKey={changesKey} />
       </Panel>
     </div>
   );
