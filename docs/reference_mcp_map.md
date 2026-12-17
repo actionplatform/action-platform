@@ -10,7 +10,7 @@ flowchart LR
     mcp --> orient["orient<br/>21 tools"]
     mcp --> organization["organization<br/>22 tools"]
     mcp --> apps["apps<br/>23 tools"]
-    mcp --> git_flow["git_flow<br/>27 tools"]
+    mcp --> git_flow["git_flow<br/>29 tools"]
     mcp --> release["release<br/>12 tools"]
     mcp --> deploy["deploy<br/>14 tools"]
     mcp --> ci["ci<br/>15 tools"]
@@ -103,7 +103,7 @@ Tools per domain that need each permission the tool descriptions name.
 | orient | 5 |  |  |  |  |  |  | 3 |  |  |  |  |  |  |  |  |
 | organization |  |  |  |  | 1 |  |  | 8 | 6 |  |  |  |  |  |  | 3 |
 | apps | 3 |  | 4 | 1 |  |  |  |  | 8 |  |  |  |  |  |  |  |
-| git_flow | 2 | 11 | 2 |  |  |  |  |  |  |  |  |  |  |  | 1 |  |
+| git_flow | 2 | 11 | 2 |  |  |  |  |  | 1 |  |  |  |  |  | 1 |  |
 | release |  |  | 3 |  |  |  |  |  | 3 |  |  |  |  |  |  |  |
 | deploy |  |  | 4 |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | ci |  | 3 | 1 |  | 1 |  |  |  |  |  |  |  |  |  |  |  |
@@ -213,7 +213,9 @@ Issues, branches, commits, pull requests, merge, branch protection, the agent se
 | `agent_sessions_get` | One agent session, with its summary once closed. | no |  |
 | `agent_sessions_list` | The agent sessions on an app, newest first: who runs which agent, on which issue and branch, and how each ended. Read the open ones before starting work so t... | no |  |
 | `agent_sessions_record` | Record a CI run, a test result or a decision note on an open session. Needs app.flow; only the person who opened it, or a maintainer, records on it. | yes | `app.flow` |
+| `agent_sessions_set_visibility` | Change who sees the project's agent sessions. Needs project.manage (maintainer or higher). | yes | `project.manage` |
 | `agent_sessions_update` | Change an open session: its status, title, issue or branch; what is not given stays. Needs app.flow; only the person who opened it, or a maintainer, changes it. | yes | `app.flow` |
+| `agent_sessions_visibility` | Who sees the agent sessions of the app's project: `project` (everyone who sees it), `maintainers` (only project.manage) or `owner` (the person who opened eac... | no |  |
 | `branches_audit` | Check a branch and its commits against git-flow and Conventional Commits. Without `project` it audits the platform's clone of the app, which holds only what... | no |  |
 | `branches_checkout` | Check the app out on another branch of its remote. Refuses while there are uncommitted changes. pull_requests_propose and pull_requests_open act on the branc... | yes | `app.flow` |
 | `branches_commit` | Commit what apps_configure, apps_cloud or services_add changed in the clone. | yes | `app.configure` |

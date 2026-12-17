@@ -347,7 +347,7 @@ The remote server decides every call as the account's role, narrowed by the toke
 | `hub.publish` | `hub_publish` |
 | `hub.read` | `hub_install`, `hub_search` |
 | `org.manage` | `access_audit`, `access_grant`, `access_offboard`, `access_revoke`, `access_sync`, `access_who`, `members_invitations_create`, `members_invitations_delete`, `members_invitations_list`, `members_remove`, `members_role`, `organizations_candidates`, `organizations_import`, `organizations_preview`, `security_branches`, `security_configure`, `security_defaults`, `security_settings`, `security_standardize`, `teams_create`, `teams_delete`, `teams_update` |
-| `project.manage` | `apps_add`, `apps_adopt`, `apps_archive`, `apps_init`, `apps_move`, `apps_remove`, `apps_suggest`, `projects_archive`, `projects_assign`, `projects_create`, `projects_delete`, `projects_plan`, `projects_preview`, `scopes_create`, `scopes_delete`, `scopes_update`, `set_app_host` |
+| `project.manage` | `agent_sessions_set_visibility`, `apps_add`, `apps_adopt`, `apps_archive`, `apps_init`, `apps_move`, `apps_remove`, `apps_suggest`, `projects_archive`, `projects_assign`, `projects_create`, `projects_delete`, `projects_plan`, `projects_preview`, `scopes_create`, `scopes_delete`, `scopes_update`, `set_app_host` |
 | `secrets.audit` | `services_secrets_log` |
 | `secrets.delete` | `services_secrets_delete` |
 | `secrets.token` | `services_secrets_tokens_delete` |
