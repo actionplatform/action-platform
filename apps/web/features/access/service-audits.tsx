@@ -5,19 +5,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Panel, PanelHeader } from "@/components/ui/panel";
 import type { AccessAudit, ServiceAuditRow } from "@/lib/v1";
 import { ChangeTable } from "./change-table";
+import { ChipList } from "./chip-list";
 import { needsConnection } from "./plan";
-
-function List({ title, items }: { title: string; items: string[] }) {
-  if (items.length === 0) return null;
-  return (
-    <div>
-      <div className="text-xs text-secondary">{title} ({items.length})</div>
-      <ul className="mt-1 flex flex-wrap gap-1.5">
-        {items.map((item) => <li key={item}><Badge className="font-mono">{item}</Badge></li>)}
-      </ul>
-    </div>
-  );
-}
 
 function ServiceCard({ row }: { row: ServiceAuditRow }) {
   const drift = row.drift ?? [];
@@ -46,8 +35,8 @@ function ServiceCard({ row }: { row: ServiceAuditRow }) {
             </dl>
           </div>
         )}
-        <List title="Members without an account" items={row.members_without_account ?? []} />
-        <List title="Outside accounts" items={row.outside_accounts ?? []} />
+        <ChipList id={`${row.service}_unlinked`} title="Members without an account" items={row.members_without_account ?? []} />
+        <ChipList id={`${row.service}_outside`} title="Outside accounts" items={row.outside_accounts ?? []} />
       </div>
       {drift.length > 0 && (
         <div className="border-t border-border p-4">
