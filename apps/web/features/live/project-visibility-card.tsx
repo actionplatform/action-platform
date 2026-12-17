@@ -38,7 +38,7 @@ export function ProjectVisibilityCard({ project, initial, teamName = null, save 
       className={className}
       aside={
         <div className="flex items-center gap-3">
-          <span role="status" aria-live="polite" className="min-w-14 text-right text-xs text-muted-foreground">
+          <span role="status" aria-live="polite" className="text-right sm:min-w-14 text-xs text-muted-foreground">
             {status === "saving" ? "Saving…" : status === "saved" ? "Saved" : ""}
           </span>
           <Switch on={enabled} label={`Share ${project.name} on the web`} busy={status === "saving"} onClick={toggle} />
