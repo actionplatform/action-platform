@@ -10,7 +10,7 @@ vi.mock("./actions", () => ({
   testPluginConnection: (...args: unknown[]) => testPluginConnection(...args),
   connectionFixPrompt: (slug: string) => connectionFixPrompt(slug),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }), usePathname: () => "/x", useSearchParams: () => new URLSearchParams() }));
 
 const lambda: PluginCardData = {
   slug: "aws-lambda",

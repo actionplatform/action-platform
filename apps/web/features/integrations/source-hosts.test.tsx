@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SourceHost } from "@/lib/source-host-kinds";
 import { SourceHosts } from "./source-hosts";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }), usePathname: () => "/x", useSearchParams: () => new URLSearchParams() }));
 vi.mock("./actions", () => ({ changeHostOwner: vi.fn(), createHost: vi.fn(), deleteHost: vi.fn(), rotateHostToken: vi.fn() }));
 
 const HOST: SourceHost = { id: "h1", organizationId: "o1", kind: "gitlab", name: "acme", baseUrl: null, username: null, defaultOwner: null, authKind: "oauth", login: "ana", createdAt: new Date("2026-11-01") };
