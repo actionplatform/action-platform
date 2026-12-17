@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.98.0 — 2026-12-17
+
+### Features
+- **live:** dynamic task steps (#2343) (#2349)
+
+### Bug Fixes
+- **web:** reload Live pages left on a stale build instead of polling missing server actions (#2345)
+
 ## v0.97.0 — 2026-12-17
 
 ### Features
