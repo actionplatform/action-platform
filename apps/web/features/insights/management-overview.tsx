@@ -49,7 +49,7 @@ function Weekly({ overview }: { overview: InsightsOverview }) {
       <div className="px-5 py-4">
         <div className="flex h-48 items-end gap-1.5">
           {overview.weekly.map((w) => (
-            <div key={w.start} title={`Week ${isoWeek(w.start)}: ${w.success} succeeded, ${w.failed} failed`} className="flex h-full flex-1 flex-col justify-end gap-0.5">
+            <div key={w.start} title={`Week ${isoWeek(w.start)}: ${w.success} succeeded, ${w.failed} failed`} className="flex h-full min-w-0 flex-1 flex-col justify-end gap-0.5">
               {w.failed > 0 && <div className="rounded-[3px] bg-status-warn" style={{ height: `${(w.failed / top) * 100}%` }} />}
               {w.success > 0 && <div className="rounded-t-[3px] bg-status-run" style={{ height: `${(w.success / top) * 100}%` }} />}
             </div>
@@ -57,7 +57,7 @@ function Weekly({ overview }: { overview: InsightsOverview }) {
         </div>
         <div className="mt-2 flex gap-1.5">
           {overview.weekly.map((w) => (
-            <span key={w.start} className="flex-1 text-center text-[11px] text-muted-foreground tabular-nums">W{isoWeek(w.start)}</span>
+            <span key={w.start} className="min-w-0 flex-1 overflow-hidden text-center text-[9px] text-muted-foreground tabular-nums sm:text-[11px]">W{isoWeek(w.start)}</span>
           ))}
         </div>
       </div>
