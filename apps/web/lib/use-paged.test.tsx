@@ -26,4 +26,16 @@ describe("usePaged", () => {
     const { result } = renderHook(() => usePaged(items, "grants"));
     expect(result.current.items).toEqual([21, 22, 23, 24, 25]);
   });
+
+  it("clamps a page past the end to the last page", () => {
+    search = "page=9";
+    const { result } = renderHook(() => usePaged(items));
+    expect(result.current).toMatchObject({ page: 3, items: [21, 22, 23, 24, 25] });
+  });
+
+  it("stays on page 1 for an empty list", () => {
+    search = "page=4";
+    const { result } = renderHook(() => usePaged([] as number[]));
+    expect(result.current).toMatchObject({ page: 1, items: [], total: 0 });
+  });
 });
