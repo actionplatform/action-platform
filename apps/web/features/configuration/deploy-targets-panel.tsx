@@ -8,11 +8,13 @@ import { BrandIcon } from "@/components/ui/brand-icon";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { HeldNotice } from "@/components/ui/held-notice";
+import { ListFooter } from "@/components/ui/list-footer";
 import { Menu } from "@/components/ui/menu";
 import { Panel, PanelBody, PanelHeader } from "@/components/ui/panel";
 import { PluginIcon } from "@/components/ui/plugin-icon";
 import type { Grants } from "@/lib/permissions";
 import type { Held } from "@/lib/types";
+import { usePaged } from "@/lib/use-paged";
 import type { DeployTargetList, DeployTargetRow } from "@/lib/v1";
 import { removeDeployTarget } from "./actions";
 import { ChangeRunDialog } from "./change-run-dialog";
@@ -25,6 +27,7 @@ type Props = { projectId: string; appId: string; data: DeployTargetList; can: bo
 
 export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }: Props) {
   const router = useRouter();
+  const page = usePaged(data.targets, "targets");
   const [editing, setEditing] = useState<DeployTargetRow | "new" | null>(null);
   const [removing, setRemoving] = useState<DeployTargetRow | null>(null);
   const [applying, setApplying] = useState<DeployTargetRow | null>(null);
@@ -56,44 +59,47 @@ export function DeployTargetsPanel({ projectId, appId, data, can, grants, flow }
         {data.targets.length === 0 ? (
           <p className="text-sm text-secondary">No deploy target. Add one, or apply a cloud overlay below.</p>
         ) : (
-          <ul className="divide-y divide-border-subtle rounded-md border border-border" aria-label="Deploy targets">
-            {data.targets.map((t) => {
-              const kind = kindOf(data, t.kind);
-              const overlay = OVERLAY_LABEL[t.overlay];
-              const legacy = t.legacy_names ?? [];
-              const edit = can && (release || !t.guarded);
-              const migrate = release && legacy.length > 0 ? [{ label: "Migrate name", icon: <ArrowRightLeft className="size-4" strokeWidth={1.75} />, onSelect: () => setMigrating(t) }] : [];
-              return (
-                <li key={t.name} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 text-sm">
-                  <div className="flex min-w-0 flex-1 basis-56 items-center gap-2.5">
-                    {kind?.icon ? <BrandIcon src={kind.icon} title={kind.label} /> : <PluginIcon slug={t.kind} fallback={kind?.source === "plugin" ? <Cloud className="size-5 shrink-0 text-secondary" strokeWidth={1.5} /> : <Package className="size-5 shrink-0 text-secondary" strokeWidth={1.5} />} />}
-                    <div className="min-w-0">
-                      <div className="truncate font-mono">{t.name}</div>
-                      <div className="truncate text-xs text-secondary">{kind?.label ?? t.kind}{kind && kind.label !== t.kind ? ` · ${t.kind}` : ""}</div>
+          <div className="overflow-hidden rounded-md border border-border">
+            <ul className="divide-y divide-border-subtle" aria-label="Deploy targets">
+              {page.items.map((t) => {
+                const kind = kindOf(data, t.kind);
+                const overlay = OVERLAY_LABEL[t.overlay];
+                const legacy = t.legacy_names ?? [];
+                const edit = can && (release || !t.guarded);
+                const migrate = release && legacy.length > 0 ? [{ label: "Migrate name", icon: <ArrowRightLeft className="size-4" strokeWidth={1.75} />, onSelect: () => setMigrating(t) }] : [];
+                return (
+                  <li key={t.name} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2.5 text-sm">
+                    <div className="flex min-w-0 flex-1 basis-56 items-center gap-2.5">
+                      {kind?.icon ? <BrandIcon src={kind.icon} title={kind.label} /> : <PluginIcon slug={t.kind} fallback={kind?.source === "plugin" ? <Cloud className="size-5 shrink-0 text-secondary" strokeWidth={1.5} /> : <Package className="size-5 shrink-0 text-secondary" strokeWidth={1.5} />} />}
+                      <div className="min-w-0">
+                        <div className="truncate font-mono">{t.name}</div>
+                        <div className="truncate text-xs text-secondary">{kind?.label ?? t.kind}{kind && kind.label !== t.kind ? ` · ${t.kind}` : ""}</div>
+                      </div>
                     </div>
-                  </div>
-                  <div className="basis-40 text-[13px]"><span className="block text-xs text-secondary">Scopes</span>{scopesLabel(t.stages)}</div>
-                  <div className="basis-48 text-[13px]"><span className="block text-xs text-secondary">Runs on</span><span className="flex items-center gap-1.5"><PluginIcon slug={t.run_by} className="size-4" fallback={null} />{runnerLabel(t)}</span></div>
-                  <div className="flex basis-36 flex-wrap gap-1.5">
-                    <Badge tone={overlay.tone}>{overlay.label}</Badge>
-                    {legacy.length > 0 && <Badge tone="warning">{`Old name in ${legacy.join(", ")}`}</Badge>}
-                  </div>
-                  {(edit || migrate.length > 0) && (
-                    <Menu
-                      label={`Actions for ${t.name}`}
-                      trigger={({ toggle, id }) => <Button size="sm" variant="ghost" aria-label={`Actions for ${t.name}`} aria-haspopup="menu" aria-controls={id} onClick={toggle}><MoreHorizontal className="size-4" strokeWidth={1.75} /></Button>}
-                      items={[
-                        ...(edit ? [{ label: "Edit", icon: <Pencil className="size-4" strokeWidth={1.75} />, onSelect: () => setEditing(t) }] : []),
-                        ...(edit && t.overlay === "missing" ? [{ label: "Apply overlay", icon: <Upload className="size-4" strokeWidth={1.75} />, onSelect: () => setApplying(t) }] : []),
-                        ...migrate,
-                        ...(edit ? ["separator" as const, { label: "Remove", danger: true, icon: <Trash2 className="size-4" strokeWidth={1.75} />, onSelect: () => setRemoving(t) }] : []),
-                      ]}
-                    />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                    <div className="basis-40 text-[13px]"><span className="block text-xs text-secondary">Scopes</span>{scopesLabel(t.stages)}</div>
+                    <div className="basis-48 text-[13px]"><span className="block text-xs text-secondary">Runs on</span><span className="flex items-center gap-1.5"><PluginIcon slug={t.run_by} className="size-4" fallback={null} />{runnerLabel(t)}</span></div>
+                    <div className="flex basis-36 flex-wrap gap-1.5">
+                      <Badge tone={overlay.tone}>{overlay.label}</Badge>
+                      {legacy.length > 0 && <Badge tone="warning">{`Old name in ${legacy.join(", ")}`}</Badge>}
+                    </div>
+                    {(edit || migrate.length > 0) && (
+                      <Menu
+                        label={`Actions for ${t.name}`}
+                        trigger={({ toggle, id }) => <Button size="sm" variant="ghost" aria-label={`Actions for ${t.name}`} aria-haspopup="menu" aria-controls={id} onClick={toggle}><MoreHorizontal className="size-4" strokeWidth={1.75} /></Button>}
+                        items={[
+                          ...(edit ? [{ label: "Edit", icon: <Pencil className="size-4" strokeWidth={1.75} />, onSelect: () => setEditing(t) }] : []),
+                          ...(edit && t.overlay === "missing" ? [{ label: "Apply overlay", icon: <Upload className="size-4" strokeWidth={1.75} />, onSelect: () => setApplying(t) }] : []),
+                          ...migrate,
+                          ...(edit ? ["separator" as const, { label: "Remove", danger: true, icon: <Trash2 className="size-4" strokeWidth={1.75} />, onSelect: () => setRemoving(t) }] : []),
+                        ]}
+                      />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            <ListFooter paging={page} shown={page.items.length} noun={["target", "targets"]} pageKey="targets" />
+          </div>
         )}
         {shared.length > 0 && (
           <p className="text-xs text-secondary">

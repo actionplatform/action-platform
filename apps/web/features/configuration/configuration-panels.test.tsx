@@ -7,6 +7,8 @@ vi.mock("./actions", () => ({ addDeployTarget: vi.fn(), updateDeployTarget: vi.f
 vi.mock("@/features/configuration/actions", () => ({ commitChanges: vi.fn(), discardChanges: vi.fn(), exportManifest: vi.fn(), saveManifest: vi.fn(), setCloudTarget: vi.fn() }));
 vi.mock("@/features/activity/actions", () => ({ planBranch: vi.fn() }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
+
 import { ConfigurationPanels } from "./configuration-panels";
 
 const view = { projectId: "p1", registryId: "r1", appId: "a1", can: { "app.configure": true }, workingTree: "clean", deploy: { target: "aws/lambda" }, services: [], manifest: "[deploy]\n", manifestMirrored: true, type: "web", language: "python" } as unknown as AppView;
