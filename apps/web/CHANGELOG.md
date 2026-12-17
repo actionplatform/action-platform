@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.92.0 — 2026-12-17
+
+### Features
+- **web:** move Live visibility into project settings (#2285)
+
 ## v0.91.0 — 2026-12-17
 
 ### Bug Fixes
