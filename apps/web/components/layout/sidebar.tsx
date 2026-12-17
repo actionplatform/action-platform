@@ -95,7 +95,7 @@ export function Sidebar({ versions, user, org, orgs, defaultExpanded = false, co
                 <span className="flex-1 truncate">{d.label}</span>
                 <CountPill count={counts[d.href]} noun={countNoun(d)} />
               </Link>
-              {d.pages?.map((page) => {
+              {isActive(d.href) && d.pages?.map((page) => {
                 const active = pageActive(pathname, page.href, page.exact);
                 return (
                   <Link key={page.href} href={page.href} aria-current={active ? "page" : undefined} className={cn("mx-3 flex h-8 items-center rounded-[6px] pl-[49px] pr-3 text-[13px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-foreground", active ? "bg-surface-hover text-foreground" : "text-secondary hover:text-foreground")}>

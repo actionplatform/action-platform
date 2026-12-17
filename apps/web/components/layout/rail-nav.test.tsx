@@ -126,3 +126,21 @@ describe("Rail", () => {
     expect(screen.queryByRole("link", { name: /Connected apps/ })).toBeNull();
   });
 });
+
+describe("Mobile drawer", () => {
+  afterEach(cleanup);
+
+  it("lists the pages of a destination only while it is active", () => {
+    renderAt("/dashboard");
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    const drawer = within(screen.getByRole("dialog", { name: "Navigation" }));
+
+    expect(drawer.queryByRole("link", { name: "Routines" })).toBeNull();
+
+    cleanup();
+    renderAt("/live/tasks");
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+
+    expect(within(screen.getByRole("dialog", { name: "Navigation" })).getByRole("link", { name: "Routines" })).toBeInTheDocument();
+  });
+});
