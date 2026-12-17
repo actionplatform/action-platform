@@ -110,7 +110,7 @@ function HostRow({ host, access, canManage }: { host: SourceHost; access?: HostA
         { label: "Remove host", icon: <Trash2 className="size-4" strokeWidth={1.75} />, danger: true, onSelect: () => setRemoving(true) },
       ]}
       trigger={({ open, toggle, id }) => (
-        <button type="button" aria-label="Open source host actions" aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={toggle} className="flex size-11 shrink-0 items-center justify-center rounded-[7px] text-secondary transition-colors hover:bg-surface-hover hover:text-foreground md:size-8">
+        <button type="button" aria-label={`Actions for ${host.name}`} aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={toggle} className="flex size-11 shrink-0 items-center justify-center rounded-[7px] text-secondary transition-colors hover:bg-surface-hover hover:text-foreground md:size-8">
           <MoreHorizontal className="size-4" strokeWidth={1.75} />
         </button>
       )}

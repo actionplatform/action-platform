@@ -19,4 +19,10 @@ describe("CiHosts", () => {
     expect(screen.queryByRole("button", { name: "Test Jenkins" })).not.toBeInTheDocument();
     expect(screen.getByText("https://ci.acme.io")).toBeInTheDocument();
   });
+
+  it("names each server's actions menu after the server", () => {
+    render(<CiHosts hosts={[HOST]} canManage />);
+
+    expect(screen.getByRole("button", { name: "Actions for Jenkins" })).toHaveAttribute("aria-haspopup", "menu");
+  });
 });
