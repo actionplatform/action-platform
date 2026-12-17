@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from action_platform.core.service_access import (
     AccessError,
     AccessProvider,
@@ -9,6 +11,7 @@ from action_platform.core.service_access import (
     Http,
     Op,
 )
+from action_platform.core.service_access.parallel import each
 from action_platform.providers.access.github.client import API_URL, client
 
 ROLE_NAMES = {"read": "pull", "write": "push"}
@@ -131,45 +134,60 @@ class GitHubProvider(AccessProvider):
                 level = "admin" if inv.get("role") == "admin" else "member"
                 grants.append(Grant("github", inv["login"], "org", level))
 
-        for team in self.http.pages(f"orgs/{org}/teams", {"per_page": 100}):
-            slug = team["slug"]
+        teams = list(self.http.pages(f"orgs/{org}/teams", {"per_page": 100}))
+        repos = list(
+            self.http.pages(f"orgs/{org}/repos", {"type": "all", "per_page": 100})
+        )
 
-            for role in ("maintainer", "member"):
-                for m in self.http.pages(
-                    f"orgs/{org}/teams/{slug}/members", {"role": role, "per_page": 100}
-                ):
-                    grants.append(Grant("github", m["login"], f"team/{slug}", role))
+        for found in each(self._team_grants, teams):
+            grants.extend(found)
 
-            for repo in self.http.pages(
-                f"orgs/{org}/teams/{slug}/repos", {"per_page": 100}
-            ):
-                grants.append(
-                    Grant("github", TEAM + slug, f"repo/{repo['name']}", _level(repo))
-                )
-
-        for repo in self.http.pages(
-            f"orgs/{org}/repos", {"type": "all", "per_page": 100}
-        ):
-            name = repo["name"]
-
-            for c in self.http.pages(
-                f"repos/{org}/{name}/collaborators",
-                {"affiliation": "direct", "per_page": 100},
-            ):
-                grants.append(Grant("github", c["login"], f"repo/{name}", _level(c)))
-
-            for inv in self.http.pages(
-                f"repos/{org}/{name}/invitations", {"per_page": 100}
-            ):
-                if inv.get("invitee"):
-                    level = ROLE_NAMES.get(
-                        inv.get("permissions", ""), inv.get("permissions", "pull")
-                    )
-                    grants.append(
-                        Grant("github", inv["invitee"]["login"], f"repo/{name}", level)
-                    )
+        for found in each(self._repo_grants, repos):
+            grants.extend(found)
 
         return self.strongest(grants)
+
+    def _team_grants(self, team: dict[str, Any]) -> list[Grant]:
+        org, slug = self.org, team["slug"]
+        grants: list[Grant] = []
+
+        for role in ("maintainer", "member"):
+            for m in self.http.pages(
+                f"orgs/{org}/teams/{slug}/members", {"role": role, "per_page": 100}
+            ):
+                grants.append(Grant("github", m["login"], f"team/{slug}", role))
+
+        for repo in self.http.pages(
+            f"orgs/{org}/teams/{slug}/repos", {"per_page": 100}
+        ):
+            grants.append(
+                Grant("github", TEAM + slug, f"repo/{repo['name']}", _level(repo))
+            )
+
+        return grants
+
+    def _repo_grants(self, repo: dict[str, Any]) -> list[Grant]:
+        org, name = self.org, repo["name"]
+        grants: list[Grant] = []
+
+        for c in self.http.pages(
+            f"repos/{org}/{name}/collaborators",
+            {"affiliation": "direct", "per_page": 100},
+        ):
+            grants.append(Grant("github", c["login"], f"repo/{name}", _level(c)))
+
+        for inv in self.http.pages(
+            f"repos/{org}/{name}/invitations", {"per_page": 100}
+        ):
+            if inv.get("invitee"):
+                level = ROLE_NAMES.get(
+                    inv.get("permissions", ""), inv.get("permissions", "pull")
+                )
+                grants.append(
+                    Grant("github", inv["invitee"]["login"], f"repo/{name}", level)
+                )
+
+        return grants
 
     def apply(self, op: Op) -> None:
         self.check(write=True)
