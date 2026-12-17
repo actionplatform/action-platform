@@ -14,10 +14,10 @@ export type ProjectTab = (typeof TABS)[number]["id"];
 
 export function ProjectTabs({ projectId, active }: { projectId: string; active: ProjectTab }) {
   return (
-    <nav aria-label="Project" className="-mx-4 mb-5 overflow-x-auto border-b border-border px-4 md:mx-0 md:px-0">
+    <nav aria-label="Project" className="-mx-4 mb-5 overflow-x-auto border-b border-border px-4 md:mx-0 md:px-0 snap-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-md:[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]">
       <ul className="flex gap-1">
         {TABS.map((t) => (
-          <li key={t.id} className="shrink-0">
+          <li key={t.id} className="shrink-0 snap-start">
             <Link
               href={`/projects/${projectId}${t.path}`}
               aria-current={t.id === active ? "page" : undefined}
