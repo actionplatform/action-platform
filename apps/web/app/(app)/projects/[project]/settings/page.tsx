@@ -4,13 +4,18 @@ import { PageHeader } from "@/components/layout/page";
 import { projectById } from "@/lib/projects";
 import { requireOrg } from "@/lib/session";
 import { ownableTeams } from "@/lib/teams";
+import { LiveSettingsPanel } from "@/features/live";
 import { ProjectSettings } from "@/features/projects";
+import { v1 } from "@/lib/v1";
 
 export default async function ProjectSettingsPage({ params }: { params: Promise<{ project: string }> }) {
   const { project: projectId } = await params;
   const { session, org } = await requireOrg();
   const [project, owning] = await Promise.all([projectById(org.id, projectId), ownableTeams(org.id, session.role)]);
   if (!project || !project.permissions["project.manage"]) notFound();
+
+  const canManage = project.permissions["project.manage"];
+  const live = canManage ? await v1.liveSettings(project.id).catch(() => null) : null;
 
   return (
     <>
@@ -19,8 +24,8 @@ export default async function ProjectSettingsPage({ params }: { params: Promise<
         {" / "}<Link href={`/projects/${project.id}`} className="hover:text-foreground">{project.name}</Link>
         {" / "}<span className="text-foreground">Settings</span>
       </div>
-      <PageHeader title={`Settings · ${project.name}`} description="Who looks after this project, and removing it." />
-      <ProjectSettings project={{ id: project.id, name: project.name, teamId: project.teamId, apps: project.apps }} teamName={project.teamName} teams={owning.teams.map((t) => ({ id: t.id, name: t.name }))} anyTeam={owning.anyTeam} />
+      <PageHeader title={`Settings · ${project.name}`} description="Who looks after this project, who sees its Live activity, and removing it." />
+      <ProjectSettings project={{ id: project.id, name: project.name, teamId: project.teamId, apps: project.apps }} teamName={project.teamName} teams={owning.teams.map((t) => ({ id: t.id, name: t.name }))} anyTeam={owning.anyTeam} live={live && <LiveSettingsPanel project={{ id: project.id, name: project.name }} initial={live} canManage={canManage} />} />
     </>
   );
 }

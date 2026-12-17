@@ -96,10 +96,12 @@ describe("TasksView", () => {
   it("asks a project manager to share when nothing is shared", () => {
     open("", { scope: { projects: [], shared: false, project: null } });
     expect(screen.getByText("Nothing is shared yet")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open Visibility" })).toHaveAttribute("href", "/live/visibility");
+    expect(screen.getByText("Turn on Live in a project's Settings.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Projects" })).toHaveAttribute("href", "/projects");
     cleanup();
     open("", { scope: { projects: [], shared: false, project: null }, canManage: false });
-    expect(screen.queryByRole("link", { name: "Open Visibility" })).toBeNull();
+    expect(screen.getByText("Ask a project manager to turn on Live for a project.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open Projects" })).toBeNull();
   });
 
   it("ticks the elapsed time of a running task once a second", async () => {

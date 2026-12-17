@@ -1,4 +1,4 @@
-import { v1, type LiveSettingsRow, type LiveStatusRow, type ProjectRow } from "@/lib/v1";
+import { v1, type LiveSettingsRow, type LiveStatusRow } from "@/lib/v1";
 import type { Snapshot } from "./model";
 
 const PAGE = 100;
@@ -45,15 +45,6 @@ export async function loadAudiences(snapshot: Snapshot): Promise<Record<string, 
   });
 
   return audiences;
-}
-
-export type Sharing = { project: ProjectOption; settings: LiveSettingsRow };
-
-export async function loadSharing(projects: ProjectRow[]): Promise<Sharing[]> {
-  const managed = projects.filter((p) => !p.archived_at && p.permissions["project.manage"]);
-  const found = await Promise.all(managed.map((p) => v1.liveSettings(p.id)));
-
-  return managed.map((p, i) => ({ project: { id: p.id, name: p.name }, settings: found[i] }));
 }
 
 export async function runningCount(): Promise<number> {
