@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.104.1 — 2026-12-18
+
+### Bug Fixes
+- **agent-sessions:** close a session after its worktree is gone (#2361)
+
 ## v0.104.0 — 2026-12-18
 
 ### Features
